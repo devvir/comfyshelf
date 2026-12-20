@@ -17,6 +17,7 @@ import threading
 import time
 import uuid
 from collections.abc import Callable
+from pathlib import Path
 
 from . import comfy, db, dispatch, engines, events
 from .states import ACTIVE, ENDED, IMG, JOB, sql_in
@@ -130,12 +131,14 @@ def batch(c):
 
 
 def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None, front: bool = False, source: str = "ComfyShelf",
-        after: str | None = None, also: Callable[[str], None] | None = None) -> str:
+        after: str | None = None, also: Callable[[str], None] | None = None, inputs: list[tuple[str, str]] | None = None) -> str:
     """Queue a job: at the end, or at the front (ahead of every waiting job; not the running one), or right after
     another job (the next of a batch sent to the front: the batch stays in its order). Its id.
     The job belongs to the request's user and space (users.py): its images go there.
     also: writes that belong with the job (what was sent, in submissions), given its id and made in the same
-    transaction, so no tick can hand the engine a job whose submission isn't written yet."""
+    transaction, so no tick can hand the engine a job whose submission isn't written yet.
+    inputs: the pictures the job needs, (path here, name in the engine's input folder): handed to the engine that
+    runs it when it is (hand_in), not now. Queueing is a put: it never waits on an engine."""
     from . import users
     w = users.current()
     if w and not w.can_add:
@@ -171,9 +174,9 @@ def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None,
     if getattr(_many, "jobs", None) is None and c.in_transaction:
         c.commit()  # what the caller wrote for this job is kept now: nothing written is held while waiting for the lock (see batch)
     with _lock:
-        c.execute("INSERT INTO queue (id, position, state, graph, extra, created_at, source, profile, user) VALUES (?,?,?,?,?,?,?,?,?)",
+        c.execute("INSERT INTO queue (id, position, state, graph, extra, created_at, source, profile, user, inputs) VALUES (?,?,?,?,?,?,?,?,?,?)",
                   (pid, (_behind(c, after) if after else None) or (_top(c) if front else at if at is not None else _bottom(c)), JOB.WAITING, json.dumps(graph), json.dumps(ex),
-                   time.time(), source, profile, user))
+                   time.time(), source, profile, user, json.dumps([list(x) for x in inputs]) if inputs else None))
         if also:
             also(pid)
         if getattr(_many, "jobs", None) is not None:  # one of a batch: written and said with the rest
@@ -182,6 +185,28 @@ def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None,
         c.commit()
     events.emit("job.queued", profile, ids=[pid])
     return pid
+
+
+def hand_in(c, job, client: comfy.Client) -> None:
+    """The pictures a job needs, put into the input folder of the engine about to run it (its LoadImage nodes name
+    them). One already there is left as it is (the name says what it holds: shelf-<its hash>). A picture gone from
+    the library fails the job, saying which."""
+    try:
+        wanted = json.loads(job["inputs"] or "[]")
+    except (KeyError, IndexError, ValueError):
+        return
+    if not wanted:
+        return
+    from . import engine_files
+    own = client._own("input")
+    for path, name in wanted:
+        if own and (own / name).is_file():
+            continue
+        p = Path(path)
+        try:
+            engine_files.record(c, "input", [client.upload_image(p, name)], job["profile"])
+        except OSError:  # gone from the library (deleted, moved, its drive not there)
+            raise comfy.ComfyError(f"The picture {p.name} is gone from the library. Rescan it, then queue the job again.") from None
 
 
 def _rows(c, states: tuple[str, ...]) -> list[dict]:
@@ -656,6 +681,7 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
         graph = json.loads(nxt["graph"])
         from . import shelf
         shelf.resolve(client, graph)  # a file moved since the job was queued (into its family's folder): found under its name
+        hand_in(c, nxt, client)
         client.queue_prompt(graph, prompt_id=nxt["id"], extra=_handed(c, nxt))
     except comfy.ComfyError as e:
         if e.starting or "not reachable" in str(e):

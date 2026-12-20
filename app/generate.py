@@ -23,7 +23,7 @@ from concurrent.futures import Future
 
 from pathlib import Path
 
-from . import canvas, comfy, comfymeta, converting, db, engine_files, families, jobqueue, jobvalues, media, workflow, users
+from . import canvas, comfy, comfymeta, converting, db, families, jobqueue, jobvalues, media, workflow, users
 from . import graph as graph_mod
 from . import shelf as shelf_mod
 from .anatomy import Anatomy, text_key
@@ -31,7 +31,8 @@ from .attributes import creation
 from .shelf import Shelf
 from .states import IMG, JOB, sql_in
 
-MAX_JOBS = 1000
+MAX_JOBS = 1000     # automatic enhancement queues its images in parts of this many (auto.py)
+MAX_SEEDS = 10_000  # seeds for one image: a guard against a slip (1-1000000), not a limit of the queue
 DONE_GRACE = 30 * 60
 SEED_MAX = 2**50
 
@@ -328,17 +329,6 @@ def _from_template(c, row, client: comfy.Client, name: str, model: str | None, o
     return out
 
 
-def _hand_in(c, plans: list[tuple[dict, dict]], client: comfy.Client | None) -> None:
-    """The pictures that templates' jobs read, put into the engine's input folder (one per picture, by its hash) as
-    they are queued. For an engine ComfyShelf runs, a file written to a folder it shares; a remote one is sent it."""
-    seen: set[str] = set()
-    for _, p in plans:
-        up = p.get("upload")
-        if up and p["send"] and up[1] not in seen and client is not None:
-            seen.add(up[1])
-            engine_files.record(c, "input", [client.upload_image(Path(up[0]), up[1])], users.profile_id())
-
-
 def _loras(a: Anatomy) -> list[dict]:
     """The workflow's LoRAs as the window lists them."""
     return [{"name": l["name"], "strength": l["strength"], "clip": l["clip"]} for l in workflow.loras_of(a)]
@@ -453,8 +443,8 @@ def parse_seed_spec(spec: str) -> list[int]:
         b = int(m.group(2)) if m.group(2) else a
         if b < a:
             a, b = b, a
-        if b - a + 1 + len(out) > MAX_JOBS * 10:
-            raise GenError(f"At most {MAX_JOBS} jobs can be queued at once.")
+        if b - a + 1 + len(out) > MAX_SEEDS:
+            raise GenError(f"At most {MAX_SEEDS:,} seeds can be used for one image.")
         for s in range(a, b + 1):
             if s not in seen:
                 seen.add(s)
@@ -577,7 +567,7 @@ def _prepare(c, row, req: dict, client: comfy.Client | None, o: Offer) -> dict:
     except ValueError as e:
         raise GenError(str(e)) from None
     out = {"built": built, "slot": a.slots.get("seed"), "seedable": seedable, "edits": sorted(edits), "mode": mode, "upload": ch.get("upload"),
-           "count": max(1, min(int(req.get("count") or 1), MAX_JOBS)), "next": (s.meta["seed"] or 0) + 1, "tried": 0,
+           "count": max(1, min(int(req.get("count") or 1), MAX_SEEDS)), "next": (s.meta["seed"] or 0) + 1, "tried": 0,
            "send": [], "exist": [], "trashed": [], "queued": []}
     if mode == "same":
         out["seeds"] = [s.meta["seed"] or 0]
@@ -585,8 +575,8 @@ def _prepare(c, row, req: dict, client: comfy.Client | None, o: Offer) -> dict:
         out["seeds"] = parse_seed_spec(req.get("seed_spec") or "")
         if not out["seeds"]:
             raise GenError("Enter at least one seed.")
-        if len(out["seeds"]) > MAX_JOBS * 10:
-            raise GenError(f"At most {MAX_JOBS} jobs can be queued at once.")
+        if len(out["seeds"]) > MAX_SEEDS:
+            raise GenError(f"At most {MAX_SEEDS:,} seeds can be used for one image.")
     elif mode in ("next", "random"):
         out["seeds"] = _more(out)
     else:
@@ -636,8 +626,6 @@ def _sort(c, plans: list[dict], seen: set) -> None:
 
 def _finish(p: dict, client: comfy.Client | None) -> dict:
     """A source's plan as it is given: what ComfyUI would refuse said now (the jobs differ only in their seed)."""
-    if p["mode"] == "list" and len(p["send"]) > MAX_JOBS:
-        raise GenError(f"At most {MAX_JOBS} jobs can be queued at once. This would queue {len(p['send'])}.")
     if p["send"] and client:
         try:
             problems = graph_mod.check(p["send"][0]["graph"], client.node)
@@ -737,7 +725,7 @@ def _send(c, plans: list[tuple[dict, list[dict]]], client: comfy.Client, front: 
         # exists (each is handed over with its prompt's values); what is left is each job's own
         jobs = [(row, job, own) for row, js in plans if js for own in [_own(c, row, js[0]["graph"], chosen)] for job in js]
         for row, job, own in (reversed(jobs) if front else jobs):
-            pid = jobqueue.add(c, job["graph"], front=front, also=lambda pid, row=row, job=job: c.execute(
+            pid = jobqueue.add(c, job["graph"], front=front, inputs=job.get("inputs"), also=lambda pid, row=row, job=job: c.execute(
                 "INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, profile) VALUES (?,?,?,?,?,'task',?,?)",
                 (pid, job["sig"], row["id"], job["seed"], time.time(), batch, profile)))
             ids.append((pid, own))
@@ -752,7 +740,10 @@ def _send(c, plans: list[tuple[dict, list[dict]]], client: comfy.Client, front: 
 def queue(c, worked: dict, req: dict, client: comfy.Client | None = None) -> dict:
     """Queue the jobs worked out for a request (work_out, plan_many): its new ones. req: front, and attributes (what
     New task set for the attributes: Chosen)."""
-    _hand_in(c, worked["plans"], client)
+    for _, p in worked["plans"]:  # a template's picture goes to the engine with its job (jobqueue.hand_in), not now
+        if p.get("upload"):
+            for j in p["send"]:
+                j["inputs"] = [tuple(p["upload"])]
     sent, ids, late = _send(c, [(row, p["send"]) for row, p in worked["plans"]], client, bool(req.get("front")), req.get("attributes"))
     return {"sent": sent, "skipped_existing": worked["exist"] + late["kept"], "skipped_trashed": worked["trashed"] + late["trashed"],
             "skipped_queued": worked["queued"] + late["queued"], "not_sent": worked["send"] - sent - sum(late.values()), "prompt_ids": ids, "error": None,
@@ -880,8 +871,6 @@ def plan_many(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
     n = len(req.get("image_ids") or []) + len(req.get("task_ids") or [])
     if not n:
         raise GenError("No images are selected.")
-    if n > MAX_JOBS:
-        raise GenError(f"At most {MAX_JOBS} images can be used at once. {n} are selected.")
     o, ready, reasons = Offer(c, client, shelf), [], {}
     for r in _batch_rows(c, req, client):
         try:

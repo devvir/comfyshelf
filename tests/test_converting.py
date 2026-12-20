@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-from app import converting, db, generate, prefs
+from app import converting, db, generate, jobqueue, prefs
 from tests.test_generate import _template, env  # noqa: F401 - the fixture
 
 ROOT = Path(__file__).resolve().parent.parent / "templates"
@@ -53,8 +53,11 @@ def test_new_task_with_a_template_puts_each_picture_in_its_picture_input(env, mo
     assert [n["inputs"]["image"] for n in graph.values() if n["class_type"] == "LoadImage"] == [p["upload"][1]]
     assert any(n["class_type"] == "CLIPTextEncode" and n["inputs"].get("text") == "She waves." for n in graph.values())
     sent = generate.submit(c, row, {"workflow": name, "seed_mode": "list", "seed_spec": "3", "prompt": {"positive": "She waves."}}, client)
-    assert sent["sent"] == 1
-    assert p["upload"][1] in fc.uploads  # handed to the engine as it was queued
+    assert sent["sent"] == 1 and p["upload"][1] not in fc.uploads  # queueing is a put: the engine is asked nothing
+    job = c.execute("SELECT * FROM queue WHERE id = ?", (sent["prompt_ids"][0],)).fetchone()
+    assert json.loads(job["inputs"]) == [[p["upload"][0], p["upload"][1]]]
+    jobqueue.hand_in(c, job, client)  # the queue's worker, handing the job over: its picture goes with it
+    assert p["upload"][1] in fc.uploads
     video = c.execute("SELECT * FROM images WHERE path LIKE '%.mp4' LIMIT 1").fetchone()
     if video:  # a video is no picture to convert
         assert generate.template_info(c, video, client, workflow=name)["problem"] == "Convert to video works on pictures."
@@ -82,7 +85,10 @@ def test_a_batch_makes_each_picture_s_own_video(env, monkeypatch):  # noqa: F811
         g = p["send"][0]["graph"]
         assert [n["inputs"]["image"] for n in g.values() if n["class_type"] == "LoadImage"] == [p["upload"][1]]
     got = generate.queue(c, w, req, client)
-    assert got["sent"] == 3 and pictures <= set(fc.uploads)
+    assert got["sent"] == 3 and not pictures & set(fc.uploads)
+    for pid in got["prompt_ids"]:
+        jobqueue.hand_in(c, c.execute("SELECT * FROM queue WHERE id = ?", (pid,)).fetchone(), client)
+    assert pictures <= set(fc.uploads)  # each with its job
 
 
 def test_a_wan_high_noise_model_brings_its_own_low_noise_file(env, monkeypatch):  # noqa: F811

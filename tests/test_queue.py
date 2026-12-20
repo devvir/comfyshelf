@@ -1447,3 +1447,31 @@ def test_the_finished_list_is_cleared_and_the_jobs_stay(env):
     assert [f["id"] for f in queue.finished(c)] == [mine]  # what ends after is listed
     queue.clear_finished(c, mine=5)  # a user's own space: the whole list is not theirs to clear
     assert [f["id"] for f in queue.finished(c)] == [mine]
+
+
+def test_a_jobs_pictures_go_to_the_engine_when_it_is_handed_over(tmp_path, monkeypatch):
+    """Queueing is a put: a job keeps the pictures it needs, and the queue's worker puts them in the engine's input
+    folder as it hands the job over. One already there is not sent again; one gone from the library fails the job."""
+    from app import comfy, engine_files
+    monkeypatch.setattr(engine_files, "record", lambda *a, **k: None)
+    sent: list[str] = []
+
+    class Engine:
+        def _own(self, folder):
+            return tmp_path / "input"
+
+        def upload_image(self, path, name):
+            (tmp_path / "input" / name).write_bytes(path.read_bytes())
+            sent.append(name)
+            return name
+    (tmp_path / "input").mkdir()
+    pic = tmp_path / "a.png"
+    pic.write_bytes(b"png")
+    job = {"inputs": json.dumps([[str(pic), "shelf-aaaa.png"]]), "profile": 0}
+    jobqueue.hand_in(None, job, Engine())
+    jobqueue.hand_in(None, job, Engine())  # there already: not again
+    assert sent == ["shelf-aaaa.png"]
+    gone = {"inputs": json.dumps([[str(tmp_path / "gone.png"), "shelf-bbbb.png"]]), "profile": 0}
+    with pytest.raises(comfy.ComfyError, match="gone.png is gone from the library"):
+        jobqueue.hand_in(None, gone, Engine())
+    jobqueue.hand_in(None, {"inputs": None, "profile": 0}, Engine())  # a job with none: nothing to do

@@ -455,6 +455,12 @@ def _follow(c, fc, iid):
     assert c.get("/api/images", params={"coll": "yours/own", "limit": 200}).json()["total"] >= 2  # the source and the new images
 
 
+def _inputs() -> set[str]:
+    """The pictures the waiting jobs take to the engine (by their name there)."""
+    return {name for (raw,) in db.connect().execute("SELECT inputs FROM queue WHERE state = 'waiting' AND inputs IS NOT NULL")
+            for _, name in json.loads(raw)}
+
+
 def _enhance(c, fc, it):
     t = c.get("/api/enhance/face", params={"image": it["id"]}).json()
     assert t["missing"] == [] and t["steps"][0]["detectors"] == ["bbox/face_yolov8m.pt"] and t["steps"][0]["denoise"] == 0.3 and t["seed"] == it["seed"]
@@ -467,12 +473,12 @@ def _enhance(c, fc, it):
     assert c.post("/api/enhance", json={"image_ids": [it["id"]], "kind": "face"}).status_code == 400
     fc.impact = True
     r = c.post("/api/enhance", json={"image_ids": [it["id"]], "kind": "face", "steps": {"face": {"add": "detailed eyes"}}}).json()
-    assert r["sent"] == 1 and len(fc.uploads) == 1, r["items"]
+    assert r["sent"] == 1 and len(_inputs()) == 1 and not fc.uploads, r["items"]  # its picture goes with the job, when it is handed over
     assert c.post("/api/enhance", json={"image_ids": [it["id"]], "kind": "face", "steps": {"face": {"add": "detailed eyes"}}}).json()["queued"] == 1
     shown = {"ids": _files(c)}  # files: an image being generated has none yet
     ids = shown["ids"][:3]
     r = c.post("/api/enhance", json={"image_ids": ids, "kind": "textures", "seed": 5}).json()
-    assert r["sent"] == 3 and r["failed"] == 0 and len(fc.uploads) == len({it["id"], *ids})  # one upload per image, once
+    assert r["sent"] == 3 and r["failed"] == 0 and len(_inputs()) == len({it["id"], *ids})  # one picture per image
     seeds = [n["inputs"]["seed"] for g in _queued(3) for n in g.values() if n["class_type"] == "KSampler"]
     assert len(seeds) == 3 and 5 not in seeds  # a batch: each image's own seed
     assert c.put("/api/prefs", json={"key": "enhance.model.model", "value": "sdxl_base.safetensors"}).status_code == 200

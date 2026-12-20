@@ -208,7 +208,8 @@ CREATE TABLE IF NOT EXISTS queue (   -- ComfyShelf's own queue (jobqueue.py): th
   pin         TEXT,                     -- the engine root said it runs on (Run on); NULL: any
   skips       INTEGER NOT NULL DEFAULT 0,  -- how often a job behind it was taken first (dispatch.py)
   why         TEXT,                     -- why it was taken ahead of others, as the Queue says it
-  retried     INTEGER NOT NULL DEFAULT 0  -- it ran out of memory on one card and was given to another (once)
+  retried     INTEGER NOT NULL DEFAULT 0,  -- it ran out of memory on one card and was given to another (once)
+  inputs      TEXT                      -- the pictures it needs: handed to the engine with it (JSON pairs of path and name)
 );
 CREATE TABLE IF NOT EXISTS needs (       -- the most memory a set of models took on a card (dispatch.py): learned from jobs that ran
   models TEXT PRIMARY KEY,               -- the model files, sorted, one per line

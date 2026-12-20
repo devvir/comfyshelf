@@ -22,8 +22,8 @@ from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
-from . import comfy, comfymeta, db, engine_files, jobqueue, jobvalues, made, pipeline, prefs, workflow, users
-from .generate import MAX_JOBS, GenError, _taken
+from . import comfy, comfymeta, db, jobqueue, jobvalues, made, pipeline, prefs, workflow, users
+from .generate import GenError, _taken
 from .graph import Graph, check as check_graph
 from .states import IMG
 
@@ -166,8 +166,6 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
         raise GenError(f"unknown enhancement {kind}")
     if not ids:
         raise GenError("No images are selected.")
-    if len(ids) > MAX_JOBS:
-        raise GenError(f"At most {MAX_JOBS} images can be used at once. {len(ids)} are selected.")
     order = list(order)
     upscaled = bool(req.get("upscale")) and "upscale" not in order  # upscaling asked for on top of the rest
     have = check(client, kind if isinstance(kind, str) else order)
@@ -224,29 +222,22 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
     front = bool(req.get("front"))
     batch = uuid.uuid4().hex
     sent: dict[int, str] = {}
-    # each job sent to the front goes ahead of the previous ones: send in reverse to keep the order
-    for r, path, name, graph, whole in (reversed(jobs) if front else jobs):
-        try:
-            uploaded = client.upload_image(path, name)
-            engine_files.record(c, "input", [uploaded], users.profile_id())
-            for n in graph.values():
-                if n["class_type"] == "LoadImage" and n["inputs"].get("image") == name:
-                    n["inputs"]["image"] = uploaded
-        except comfy.ComfyError as e:
-            out["error"] = str(e)
-            break
-        seed = next((n["inputs"]["seed"] for n in graph.values() if n["class_type"] in ("FaceDetailer", "KSampler")), None)
-        # the enhanced image goes where its source is (its prompt takes the source's values where it has none), and says how it was enhanced
-        from .attributes import creation
-        from .attributes.modules import core_post
-        given = {**creation.to_prompt(c, graph, creation.of_image(c, r["id"], users.profile_id()), users.profile_id(), fill=True), core_post.ID: how_enhanced}
-        sub = (workflow.signature(whole or graph), r["id"], seed, time.time(), "auto" if which == "auto" else "enhance", batch, users.profile_id())
-        began = (r["gen_w"] or r["width"], r["gen_h"] or r["height"])  # the size of the picture it began as: its original's
-        pid = jobqueue.add(c, graph, extra=made.in_extra(whole, began), front=front, also=lambda pid, sub=sub: c.execute(
-            "INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, profile) VALUES (?,?,?,?,?,?,?,?)", (pid, *sub)))
-        jobvalues.give(c, pid, users.profile_id(), given, prompt_less=not creation.has_prompt(graph))
-        sent[r["id"]] = pid
-        out["sent"] += 1
+    # each job sent to the front goes ahead of the previous ones: send in reverse to keep the order. One write for them
+    # all; each picture goes to the engine with its job (jobqueue.hand_in): queueing asks the engine nothing
+    with jobqueue.batch(c):
+        for r, path, name, graph, whole in (reversed(jobs) if front else jobs):
+            seed = next((n["inputs"]["seed"] for n in graph.values() if n["class_type"] in ("FaceDetailer", "KSampler")), None)
+            # the enhanced image goes where its source is (its prompt takes the source's values where it has none), and says how it was enhanced
+            from .attributes import creation
+            from .attributes.modules import core_post
+            given = {**creation.to_prompt(c, graph, creation.of_image(c, r["id"], users.profile_id()), users.profile_id(), fill=True), core_post.ID: how_enhanced}
+            sub = (workflow.signature(whole or graph), r["id"], seed, time.time(), "auto" if which == "auto" else "enhance", batch, users.profile_id())
+            began = (r["gen_w"] or r["width"], r["gen_h"] or r["height"])  # the size of the picture it began as: its original's
+            pid = jobqueue.add(c, graph, extra=made.in_extra(whole, began), front=front, inputs=[(str(path), name)], also=lambda pid, sub=sub: c.execute(
+                "INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, profile) VALUES (?,?,?,?,?,?,?,?)", (pid, *sub)))
+            jobvalues.give(c, pid, users.profile_id(), given, prompt_less=not creation.has_prompt(graph))
+            sent[r["id"]] = pid
+            out["sent"] += 1
     out["items"] += [{"id": r["id"], "status": "sent", "reason": None, "prompt_id": sent[r["id"]]} if r["id"] in sent
                      else {"id": r["id"], "status": "not_sent", "reason": out["error"], "prompt_id": None} for r, *_ in jobs]
     out["not_sent"] = len(jobs) - out["sent"]

@@ -9,8 +9,8 @@ import uuid
 from collections import Counter
 from pathlib import Path
 
-from .. import comfy, db, engine_files, jobqueue, manager, prefs, users, workflow
-from ..generate import MAX_JOBS, GenError, _taken
+from .. import comfy, db, jobqueue, manager, prefs, users, workflow
+from ..generate import GenError, _taken
 from . import ALL, BY_ID, Checker, Model
 from .fit import best, fit, hardware
 from ..states import IMG
@@ -256,8 +256,6 @@ def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
     {sent, exists, queued, checked, failed, reasons, error, not_sent, ask}"""
     if not ids:
         raise GenError("No images are selected.")
-    if len(ids) > MAX_JOBS:
-        raise GenError(f"At most {MAX_JOBS} images can be used at once. {len(ids)} are selected.")
     p, rule = plan(req, client)
     out = {"sent": 0, "exists": 0, "queued": 0, "checked": 0, "failed": 0, "reasons": [], "error": None, "not_sent": 0, "ask": None}
     reasons: Counter = Counter()
@@ -307,22 +305,17 @@ def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
         jobs.append((r, path, name, graph, outs))
     out["reasons"] = [f"{n} × {why}" if n > 1 else why for why, n in reasons.most_common(4)]
     front, batch = bool(req.get("front")), uuid.uuid4().hex
-    for r, path, name, graph, outs in (reversed(jobs) if front else jobs):
-        try:
-            uploaded = client.upload_image(path, name)
-            engine_files.record(c, "input", [uploaded], P)
-            graph["image"]["inputs"]["image"] = uploaded
-        except comfy.ComfyError as e:
-            out["error"] = str(e)
-            break
-        sub = (workflow.signature(graph), r["id"], None, time.time(), "inspect", batch, P)
-        job = (r["sha256"], P, json.dumps(outs), rule)
+    with jobqueue.batch(c):  # one write for them all; each picture goes to the engine with its job (jobqueue.hand_in)
+        for r, path, name, graph, outs in (reversed(jobs) if front else jobs):
+            graph["image"]["inputs"]["image"] = name
+            sub = (workflow.signature(graph), r["id"], None, time.time(), "inspect", batch, P)
+            job = (r["sha256"], P, json.dumps(outs), rule)
 
-        def also(pid, sub=sub, job=job):
-            c.execute("INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, profile) VALUES (?,?,?,?,?,?,?,?)", (pid, *sub))
-            c.execute("INSERT OR REPLACE INTO inspect_jobs (prompt_id, sha256, profile, checkers, rule) VALUES (?,?,?,?,?)", (pid, *job))
-        jobqueue.add(c, graph, front=front, also=also)
-        out["sent"] += 1
+            def also(pid, sub=sub, job=job):
+                c.execute("INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, profile) VALUES (?,?,?,?,?,?,?,?)", (pid, *sub))
+                c.execute("INSERT OR REPLACE INTO inspect_jobs (prompt_id, sha256, profile, checkers, rule) VALUES (?,?,?,?,?)", (pid, *job))
+            jobqueue.add(c, graph, front=front, also=also, inputs=[(str(path), name)])
+            out["sent"] += 1
     out["not_sent"] = len(jobs) - out["sent"]
     if out["sent"]:
         c.commit()
