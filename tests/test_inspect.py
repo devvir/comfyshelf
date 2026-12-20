@@ -337,3 +337,20 @@ def test_several_images_go_in_one_job_and_each_gets_its_own_results(app, monkeyp
         assert got["attrs"]["flaws"]["value"] == ["hands"], got["attrs"]
     again = c.post("/api/inspect", json=run).json()
     assert (again["sent"], again["checked"]) == (0, len(ids)), again
+
+
+def test_inspect_jobs_queued_before_lanes_get_theirs():
+    """A database from before jobs had lanes: its waiting Inspect jobs get theirs, so the card kept for Inspect and
+    the side engines take them wherever they are in line."""
+    import importlib
+    import sqlite3
+    m = importlib.import_module("app.migrations.0051_inspect_job_lanes")
+    c = sqlite3.connect(":memory:")
+    c.execute("CREATE TABLE queue (id TEXT, state TEXT, lane TEXT)")
+    c.execute("CREATE TABLE inspect_jobs (prompt_id TEXT, checkers TEXT)")
+    c.executemany("INSERT INTO queue VALUES (?,?,NULL)", [("a", "waiting"), ("b", "waiting"), ("c", "done"), ("d", "waiting")])
+    c.executemany("INSERT INTO inspect_jobs VALUES (?,?)", [("a", json.dumps({"counts": {"checker": "counts"}})),
+                                                            ("b", json.dumps({"counts": {"checker": "counts"}, "check-magicassessor": {"checker": "magicassessor"}})),
+                                                            ("c", json.dumps({"counts": {"checker": "counts"}}))])
+    m.up(c)
+    assert dict(c.execute("SELECT id, lane FROM queue")) == {"a": "side", "b": "inspect", "c": None, "d": None}  # d: not Inspect's

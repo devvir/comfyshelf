@@ -434,8 +434,10 @@ describe() {  # what a hardware choice means, in a few words
 }
 
 
+LAYOUT=2  # what hardware() writes: raised when that changes (2: the side engines), so a machine set up before gets it
+
 seen_now() {  # what the choice of hardware rests on: looked at again when any of it changes
-  printf '%s' "host=$HOST_OS/$(uname -m) desktop=$(port DESKTOP) engines=$(port ENGINES) cards=$(tr -s ', \n' ' ' 2>/dev/null < .shelf/engine/cards || true) $(gpus | tr "\n" " ")$(nvidia_docker && echo "nvidia-docker driver=$(nvidia_driver) build=$(port NVIDIA_BUILD)" || true)"
+  printf '%s' "layout=$LAYOUT side=$(port SIDE_MAX) host=$HOST_OS/$(uname -m) desktop=$(port DESKTOP) engines=$(port ENGINES) cards=$(tr -s ', \n' ' ' 2>/dev/null < .shelf/engine/cards || true) $(gpus | tr "\n" " ")$(nvidia_docker && echo "nvidia-docker driver=$(nvidia_driver) build=$(port NVIDIA_BUILD)" || true)"
 }
 
 # The base image as this version of ComfyShelf names it, written again on every run: a base updated in the code

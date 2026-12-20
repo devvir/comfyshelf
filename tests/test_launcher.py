@@ -73,6 +73,21 @@ def test_a_base_updated_in_the_code_reaches_a_machine_set_up_before(project):
     assert env["ENGINE_BASE"] == API_PYTHON and "Looking at this machine's hardware" not in said
 
 
+def test_a_machine_set_up_before_the_side_engines_gets_them(project):
+    """What ./shelf writes for the engines changed (LAYOUT): a machine set up with an older ./shelf gets it written
+    again on its next run, though its hardware is the same."""
+    gpu(project[1], "card0", "0x8086", "0xe223")
+    run(project)
+    env_file = project[0] / ".env"
+    old = env_file.read_text()
+    env_file.write_text(old.replace("HW_SEEN=layout=2 side= ", "HW_SEEN="))  # as an older ./shelf wrote it
+    (project[0] / "compose.hardware.yml").write_text("services:\n  engine:\n    devices: [/dev/dri:/dev/dri]\n")
+    said, env, compose = run(project)
+    assert "Looking at this machine's hardware" in said and "side-1-1:" in compose and env["SIDE_URLS"]
+    again, _, _ = run(project)
+    assert "Looking" not in again  # once
+
+
 def test_one_intel_arc_card_is_one_engine_that_sees_it(project):
     gpu(project[1], "card0", "0x8086", "0xe223")
     said, env, compose = run(project)
