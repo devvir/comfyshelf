@@ -196,7 +196,7 @@ export function DetailPanel() {
   const menu = (x: number, y: number, more = false) => {
     if (job) { taskMenu(job, x, y, true); return true; }
     const it = imageId != null ? galleryItems().find(c => c.id === imageId) || d : null;
-    if (it) imageMenu(it, [it], x, y, more).catch(toastError);
+    if (it) imageMenu(it, [it], x, y, more);
     return !!it;
   };
   const beside = phone && here ? { left: side('left'), right: side('right') } : undefined;

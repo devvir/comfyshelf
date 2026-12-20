@@ -1284,6 +1284,17 @@
       "title": "Collection",
       "type": "string"
      },
+     "extended_from": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Extended From"
+     },
      "family": {
       "anyOf": [
        {
@@ -1591,6 +1602,17 @@
        }
       ],
       "title": "Again"
+     },
+     "again_in": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Again In"
      },
      "free": {
       "anyOf": [
@@ -5564,6 +5586,17 @@
        }
       ],
       "title": "Denoise"
+     },
+     "extended_from": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Extended From"
      },
      "family": {
       "anyOf": [

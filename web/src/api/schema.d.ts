@@ -3822,6 +3822,8 @@ export interface components {
              * @default default
              */
             collection?: string;
+            /** Extended From */
+            extended_from?: number | null;
             /** Family */
             family: string | null;
             /** Family Label */
@@ -3895,6 +3897,8 @@ export interface components {
         CardEngine: {
             /** Again */
             again?: number | null;
+            /** Again In */
+            again_in?: number | null;
             /** Free */
             free?: number | null;
             /** Id */
@@ -5170,6 +5174,8 @@ export interface components {
             collection?: string;
             /** Denoise */
             denoise: number | null;
+            /** Extended From */
+            extended_from?: number | null;
             /** Family */
             family: string | null;
             /** Family Label */

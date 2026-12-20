@@ -13,10 +13,6 @@ export const ARTIFACTS = 'artifacts';
 const asked = (iid: number) => ({ queryKey: [ARTIFACTS, iid], staleTime: 60_000,
   queryFn: () => ok(client.GET('/api/images/{iid}/artifacts', { params: { path: { iid } } })) });
 export const useArtifacts = (iid: number) => useQuery(asked(iid));
-/** An image's artifacts, outside a view (a menu as it opens). */
-export const artifactsOf = (iid: number): Promise<Artifact[]> => queryClient.fetchQuery(asked(iid)).catch(() => []);
-/** The last version of a video before its last extension: undone, it comes back; tried again, it is the start. */
-export const lastBefore = (list: Artifact[]) => [...list].reverse().find(a => a.kind === 'extended');
 /** An earlier version back in the gallery (a kept original, a video before an extension). */
 export async function restoreArtifact(aid: number) {
   await ok(client.POST('/api/artifacts/{aid}/restore', { params: { path: { aid } } }));

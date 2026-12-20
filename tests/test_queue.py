@@ -767,6 +767,14 @@ def test_an_engine_that_keeps_failing_for_its_own_reasons_is_set_aside(two):
         assert not bad.aside
         bad.fault("Allocation on device failed: out of memory", alone=False)
     assert bad.aside and "memory" in bad.why
+    from app.routes import engines as engines_route
+    monkey = pytest.MonkeyPatch()
+    monkey.setattr(engines, "machine", all_)
+    try:
+        shown = next(e for e in engines_route.get_engines() if e["id"] == bad.id)
+    finally:
+        monkey.undo()
+    assert shown["state"] == "aside" and "memory" in shown["why"] and 0 < shown["again_in"] <= engines.limits()[1]  # why, and for how long
     ids = [jobqueue.add(c, graph(s)) for s in (1, 2)]
     jobqueue.set_paused(c, False)
     jobqueue.tick(c, all_)

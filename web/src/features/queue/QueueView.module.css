@@ -49,3 +49,4 @@
 
 /* a machine with several cards: each card and what it is doing */
 .cards { margin-bottom: 10px; min-height: 22px; }
+.why { display: inline-block; max-width: 360px; margin-left: 6px; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

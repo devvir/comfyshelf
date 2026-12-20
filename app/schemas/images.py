@@ -29,6 +29,7 @@ class Card(Out):
     row: int | None = None        # in rows: its row's place on the page, from 0
     row_id: str | None = None     # in rows: its row's short name (a custom order of rows is kept by it)
     attrs: dict[str, AttrValue] = {}  # the values of attributes people give (app/attributes), by attribute id
+    extended_from: int | None = None  # a video made by extending another: the artifact that is the video before
     id: int
     v: str
     thumb: str

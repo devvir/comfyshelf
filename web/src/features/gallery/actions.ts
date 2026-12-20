@@ -10,8 +10,7 @@ import { lookOnly, refresh } from '../../api/queries';
 import type { Card } from '../../api/types';
 import { ask, copy, type MenuEntry, type MenuEvent, showMenu, toast, toastError } from '../../ui';
 import { isVideo, num, shortHash, stars } from '../../lib/format';
-import { applicable, applyEntries } from '../apply/applying';
-import { artifactsOf, lastBefore } from '../artifacts/artifacts';
+import { applicableNow, applyEntries } from '../apply/applying';
 import { known } from '../attributes/api';
 import { imageEntries, jobEntries } from '../attributes/Edit';
 import { session } from '../../store/session';
@@ -248,21 +247,15 @@ export function addToFilters(key: string, label: string, values: string[]) {
 /** An image's menu (a card's, or the side panel image's): it, and sel for what acts on several. The groups
  * (Enhance, Show only, Prompt) open beside it, so the menu itself stays short. */
 /** more: Shift or Ctrl was held when the menu was asked for. Delete is offered too, under Move to trash. */
-/** A promise's answer, or the fallback when it takes longer than a menu should wait to open (or fails). */
-function soon<T>(p: Promise<T>, fallback: T, ms = 400): Promise<T> {
-  return Promise.race([p.catch(() => fallback), new Promise<T>(r => setTimeout(() => r(fallback), ms))]);
-}
-
-export async function imageMenu(it: Card, picked: Card[], x: number, y: number, more = false) {
+/** An image's menu, built at once from what the page has: the card, and the templates (asked for as the page
+ * loads). It never waits on the server to open. */
+export function imageMenu(it: Card, picked: Card[], x: number, y: number, more = false) {
   const all = picked, sel = picked.filter(c => !c.making);  // New task takes an image being made too (its job); the rest act on files
   const ids = sel.map(s => s.id), n = ids.length, many = n > 1 && ids.includes(it.id), E: MenuEntry[] = [];
   const look = lookOnly();  // root in another user's own space: nothing here that changes it, except deleting
   const video = isVideo(it.path);
-  // what the menu asks the server, waited for a moment at most: a slow server never keeps the menu from opening
-  const [arts, templates] = await Promise.all([video && !it.making && !look ? soon(artifactsOf(it.id), []) : [],
-    it.making || look ? [] : soon(applicable(), [])]);
-  const before = lastBefore(arts)?.id;
-  const applied = applyEntries(templates, it, sel, before);  // templates that work on it
+  const before = video && !it.making && !look ? it.extended_from ?? undefined : undefined;  // Retry and Undo extension
+  const applied = it.making || look ? [] : applyEntries(applicableNow(), it, sel, before);  // templates that work on it
   if (video && applied.length) E.push({ label: many ? `Enhance ${n} videos` : 'Enhance', sub: applied }, '-');  // a picture's steps don't apply
   if (it.has_meta && it.prompt_hash) {
     const cat = it.prompt_alias?.includes('/') ? it.prompt_alias.split('/')[0] : null;
@@ -332,5 +325,5 @@ export function cardMenu(i: number, x: number, y: number, more = false) {
   }
   if (!s.picked.has(it.id)) s.set({ picked: new Set([it.id]), anchor: i });
   const picked = session().picked;
-  imageMenu(it, items.filter(c => picked.has(c.id)), x, y, more).catch(toastError);
+  imageMenu(it, items.filter(c => picked.has(c.id)), x, y, more);
 }

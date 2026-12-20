@@ -2998,6 +2998,9 @@ def test_an_extension_keeps_the_video_before_and_can_be_undone_or_tried_again():
         events.emit("image.arrived", 0, id=three, sha="x", job=e3)
         events.drain()
         assert got(three) == chain
+        cards = {i["id"]: i for i in c.get("/api/images", params={"limit": 4, "sort": "old"}).json()["items"]}
+        assert cards[two]["extended_from"] == before and cards[three]["extended_from"] is not None  # its menu knows, without asking
+        assert c.get(f"/api/images/{two}").json()["extended_from"] == before  # the side panel's too
         # undone: the video before back where it was, with its own artifacts; the first try in the trash
         r = c.post(f"/api/images/{one}/undo-extension")
         assert r.status_code == 200, r.text

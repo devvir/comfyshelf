@@ -32,9 +32,10 @@ export function CardStrip({ cards }: { cards: Card[] }) {
   return <Group gap="lg" className={s.cards} role="list" aria-label="Cards">
     {cards.map(c => <span key={c.id} role="listitem" data-card-state={c.state}
       title={c.state === 'aside' ? c.why || undefined : c.models?.length ? `Loaded: ${c.models.map(short).join(', ')}` : undefined}>
-      <Tag>{c.label}</Tag> <Text span size="sm" c={c.state === 'aside' || c.state === 'silent' ? 'red' : 'dimmed'}>{STATE[c.state] ?? c.state}{c.state !== 'stopped' && c.free != null && c.total ? ` · ${gb(c.free)} of ${gb(c.total)} GB free` : ''}</Text>
+      <Tag>{c.label}</Tag> <Text span size="sm" c={c.state === 'aside' || c.state === 'silent' ? 'red' : 'dimmed'}>{STATE[c.state] ?? c.state}{c.state === 'aside' && c.again_in != null ? ` for ${Math.max(1, c.again_in)} s` : ''}{c.state !== 'stopped' && c.free != null && c.total ? ` · ${gb(c.free)} of ${gb(c.total)} GB free` : ''}</Text>
       {c.state === 'stopped' ? <IconButton icon="play" iconSize={14} size={22} label={`Start ${c.label}`} onClick={() => cardDo('start', c)} />
         : <IconButton icon="stop" iconSize={14} size={22} label={`Stop ${c.label}`} onClick={() => cardDo('stop', c, c.state === 'running')} />}
+      {c.state === 'aside' && c.why && <Text span size="xs" c="dimmed" className={s.why}>{c.why}</Text>}
     </span>)}
     {speed?.on && <span role="listitem" data-speed title={speed.why || undefined}>
       <Tag>Every card</Tag> <Text span size="sm" c={speed.ready ? 'dimmed' : 'red'}>{speed.ready ? 'Ready' : 'Not available'}</Text>

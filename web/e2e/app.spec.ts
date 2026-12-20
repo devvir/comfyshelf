@@ -2146,7 +2146,7 @@ test("a video's Enhance menu: the templates that work on a video, each with a wi
   const page = await ctx.newPage();
   await page.route(/\/api\/images\?/, async r => {  // the first card is a video (this library has none)
     const res = await r.fetch(), body = await res.json();
-    if (body.items?.[0]) body.items[0] = { ...body.items[0], path: 'videos/default/clip.webm', file: '/clip.webm' };
+    if (body.items?.[0]) body.items[0] = { ...body.items[0], path: 'videos/default/clip.webm', file: '/clip.webm', extended_from: 77 };  // made by extending another
     await r.fulfill({ response: res, json: body });
   });
   let asked = '', sent: Record<string, unknown> | null = null;

@@ -18,6 +18,14 @@ export interface ApplyRequest { path: string; menu: string; it: Card; ids: numbe
 export const useApply = create<{ req: ApplyRequest | null }>()(() => ({ req: null }));
 
 /** The templates, asked once and kept: the menu reads them as it opens. */
+/** The templates as the page has them (asked for as it loads: listeners.ts), for a menu built at once; none yet:
+ * asked for now, for the next menu. */
+export function applicableNow(): Applicable[] {
+  const have = queryClient.getQueryData<Applicable[]>(KEY);
+  if (!have) void applicable();
+  return have ?? [];
+}
+
 export async function applicable(): Promise<Applicable[]> {
   try {
     return await queryClient.ensureQueryData({ queryKey: KEY, staleTime: 600_000, queryFn: () => ok(client.GET('/api/apply')) });

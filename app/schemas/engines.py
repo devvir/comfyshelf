@@ -11,6 +11,7 @@ class CardEngine(Out):
     job: str | None = None   # the job it runs
     why: str | None = None   # set aside: what it failed on
     again: float | None = None  # set aside: when it is tried again
+    again_in: int | None = None  # set aside: in how many seconds
     models: list[str] = []   # the model files it has loaded
     free: int | None = None    # bytes free on the card (None: the engine does not say)
     total: int | None = None   # the card's memory in bytes
