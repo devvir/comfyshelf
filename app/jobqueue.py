@@ -653,7 +653,7 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
         if paused(c):
             return
         policy = _policy()
-        lanes = _lanes(lane, all_)
+        lanes = _lanes(lane, all_, eng, c)
         rows = c.execute(f"SELECT id, engine, pin, skips FROM queue WHERE state = '{JOB.WAITING}'{lanes} ORDER BY position, created_at LIMIT ?", (policy.window,)).fetchall()
         # a job kept or held for a card that is stopped or not one of the machine's any more is any card's
         usable = {e.id for e in [*all_, *all_.side]} - (set() if alone else engines.stopped(c))
@@ -715,16 +715,36 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             pass
 
 
-def _lanes(lane: str | None, all_: engines.Engines) -> str:
-    """Which jobs an engine may take, as SQL: a side engine its lane's only; a card's engine every job, but those of
-    the side lane while a side engine is running (side.py)."""
+def _lanes(lane: str | None, all_: engines.Engines, eng: engines.Engine | None = None, c=None) -> str:
+    """Which jobs an engine may take, as SQL (side.py):
+    - a side engine: its lane's only;
+    - the card kept for Inspect, while Inspect jobs wait: those only (the side lane's too, beside the side engines);
+    - any other card: every job, but the side lane's while a side engine runs, and no Inspect job while the card
+      kept for Inspect takes them."""
+    from . import side
     if lane:
         return f" AND lane = '{lane}'"
-    if all_.side:
-        from . import side
-        if side.answering(all_):
-            return " AND lane IS NULL"
-    return ""
+    quick = bool(all_.side and side.answering(all_))
+    keep = _kept_for_inspect(all_, c)
+    if keep is not None:
+        if eng is keep:
+            return f" AND lane IN ('{side.INSPECT}', '{side.LANE}')"
+        return " AND lane IS NULL"
+    return " AND (lane IS NULL OR lane != 'side')" if quick else ""
+
+
+def _kept_for_inspect(all_: engines.Engines, c) -> engines.Engine | None:
+    """The card kept for Inspect, while Inspect jobs wait and it can take them (not stopped, answering, not the
+    machine's only card); None otherwise."""
+    from . import side
+    n = side.reserved()
+    if not n or c is None or len(all_) < 2 or n > len(all_):
+        return None
+    eng = all_.all[n - 1]
+    if eng.id in engines.stopped(c) or eng.silent_since or eng.aside:
+        return None
+    waiting = c.execute(f"SELECT 1 FROM queue WHERE state = '{JOB.WAITING}' AND lane IN ('{side.INSPECT}', '{side.LANE}') LIMIT 1").fetchone()
+    return eng if waiting else None
 
 
 def _started(c, nxt, eng: engines.Engine) -> bool:

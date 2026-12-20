@@ -4,7 +4,11 @@ their own; the builder starts as many per card as root's setting says (comfy.sid
 
 A job queued with the lane "side" is theirs while any of them runs: the cards' engines pass over it, and a side
 engine takes nothing else. With none running, the cards take it as any other job, so nothing waits for an engine
-that is off."""
+that is off.
+
+Root may also keep one card for Inspect (comfy.side.reserve). While Inspect jobs wait, that card's engine takes only
+those (the side lane's too), and the other cards none of them. When none waits, the card takes any job again. A job
+it is running when Inspect jobs arrive finishes first."""
 from __future__ import annotations
 
 import logging
@@ -15,9 +19,18 @@ from . import engines, prefs
 
 log = logging.getLogger(__name__)
 
-LANE = "side"
+LANE = "side"        # Counts alone: the side engines' while one runs, else the reserved card's, else any card's
+INSPECT = "inspect"  # any other Inspect job: the reserved card's while it is reserved, else any card's
 _asked = 0.0   # when the builder was last asked to start or stop them
 _wanted = -1   # what it was asked for then
+
+
+def reserved() -> int:
+    """The card kept for Inspect while Inspect jobs wait (from 1); 0: none."""
+    try:
+        return int(prefs.now().comfy.side.reserve)
+    except Exception:  # noqa: BLE001
+        return 0
 
 
 def per_card() -> int:

@@ -1516,8 +1516,30 @@ def test_side_engines_take_their_lanes_jobs_and_the_cards_never_wait_behind_them
         assert sorted(fs.client_of) == sorted(quick) and all(p not in fs.client_of for p in slow)
         assert eng.label == "Side 1 of card 1"
         # the side engine off (not answering): the cards take that lane's jobs as any other
-        assert jobqueue._lanes(None, all_) == " AND lane IS NULL"
+        assert jobqueue._lanes(None, all_) == " AND (lane IS NULL OR lane != 'side')"
         eng.silent_since, eng.heard = _time.time() - 60, 0.0
         assert jobqueue._lanes(None, all_) == ""
     finally:
         srv.shutdown()
+
+
+def test_a_card_kept_for_inspect_takes_only_inspect_jobs_while_they_wait_then_any_job(two, monkeypatch):
+    """Root keeps card 2 for Inspect: while Inspect jobs wait, that card takes only them and the other card none of
+    them; when none waits, card 2 takes any job again."""
+    from app import side
+    c, fcs, all_ = two
+    fcs[0].run_seconds, fcs[1].run_seconds = 30, 0.2
+    monkeypatch.setattr(side, "reserved", lambda: 2)
+    gen = [jobqueue.add(c, graph(s)) for s in (1, 2)]  # first in line
+    insp = [jobqueue.add(c, graph(s), lane=side.INSPECT) for s in (3, 4)] + [jobqueue.add(c, graph(5), lane=side.LANE)]
+    jobqueue.set_paused(c, False)
+    jobqueue.tick(c, all_)
+    assert on(c, gen[0]) == "gpu0" and on(c, insp[0]) == "gpu1"  # card 2 passed over the generation jobs ahead
+    import time as _time
+    deadline = _time.time() + 10
+    while any(on(c, p) is None or c.execute("SELECT state FROM queue WHERE id = ?", (p,)).fetchone()[0] != "done" for p in insp) and _time.time() < deadline:
+        jobqueue.tick(c, all_)
+        _time.sleep(0.05)
+    assert {on(c, p) for p in insp} == {"gpu1"}  # every Inspect job on the card kept for it
+    jobqueue.tick(c, all_)
+    assert on(c, gen[1]) == "gpu1"  # none waits: the card takes any job again

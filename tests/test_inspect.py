@@ -201,7 +201,7 @@ def test_a_run_sets_checked_flaws_and_what_was_said(app, monkeypatch):
     try:
         r = c.post("/api/inspect", json={**run, "checkers": [{"id": "counts"}, {"id": "magicassessor", "options": {"people_only": True}}]}).json()
         assert r["sent"] == 1, r
-        assert [x[0] for x in db.connect().execute("SELECT lane FROM queue WHERE state = 'waiting'")] == [None]  # MagicAssessor too: the cards'
+        assert [x[0] for x in db.connect().execute("SELECT lane FROM queue WHERE state = 'waiting'")] == ["inspect"]  # MagicAssessor too: the cards'
         _done(c)
         got = c.get(f"/api/images/{it['id']}").json()
         attrs = got["attrs"]

@@ -306,6 +306,7 @@ def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
         jobs.append((r, path, name, graph, outs))
     out["reasons"] = [f"{n} × {why}" if n > 1 else why for why, n in reasons.most_common(4)]
     front, batch = bool(req.get("front")), uuid.uuid4().hex
+    from .. import side
     with jobqueue.batch(c):  # one write for them all; each picture goes to the engine with its job (jobqueue.hand_in)
         for r, path, name, graph, outs in (reversed(jobs) if front else jobs):
             graph["image"]["inputs"]["image"] = name
@@ -316,7 +317,7 @@ def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
                 c.execute("INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, profile) VALUES (?,?,?,?,?,?,?,?)", (pid, *sub))
                 c.execute("INSERT OR REPLACE INTO inspect_jobs (prompt_id, sha256, profile, checkers, rule) VALUES (?,?,?,?,?)", (pid, *job))
             quick = all(o["checker"] == "counts" for o in outs.values())  # Counts alone: the side engines' while they run
-            jobqueue.add(c, graph, front=front, also=also, inputs=[(str(path), name)], lane="side" if quick else None)
+            jobqueue.add(c, graph, front=front, also=also, inputs=[(str(path), name)], lane=side.LANE if quick else side.INSPECT)
             out["sent"] += 1
     out["not_sent"] = len(jobs) - out["sent"]
     if out["sent"]:
