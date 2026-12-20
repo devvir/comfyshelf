@@ -89,3 +89,35 @@ def test_the_side_panel_s_frames_are_served_for_a_video_only(c):
         k.execute("DELETE FROM attribute_values WHERE target IN (?, ?)", (r["sha256"], r["prompt_hash"]))
         k.commit()
         staged.unlink(missing_ok=True)
+
+
+def test_a_trimmed_video_keeps_the_frames_between_start_and_end_its_metadata_and_its_sound(tmp_path):
+    import av
+    import numpy as np
+
+    from app import media
+    src = tmp_path / "with sound.mp4"
+    out = av.open(str(src), mode="w", options={"movflags": "use_metadata_tags"})
+    out.metadata["prompt"] = json.dumps({"1": {"class_type": "X", "inputs": {}}})
+    v, a = out.add_stream("libx264", rate=8), out.add_stream("aac", rate=16000)
+    v.codec_context.width, v.codec_context.height, v.codec_context.pix_fmt = 64, 48, "yuv420p"
+    for i in range(16):
+        for p in v.encode(av.VideoFrame.from_ndarray(np.full((48, 64, 3), 10 + i * 15, np.uint8), format="rgb24")):
+            out.mux(p)
+    for k in range(32):  # two seconds of a tone
+        f = av.AudioFrame.from_ndarray((np.sin(np.arange(1024) / 8.0)[None, :] * 0.3).astype(np.float32), format="fltp", layout="mono")
+        f.sample_rate, f.pts = 16000, k * 1024
+        for p in a.encode(f):
+            out.mux(p)
+    for st in (v, a):
+        for p in st.encode():
+            out.mux(p)
+    out.close()
+    dest = tmp_path / "trimmed.mp4"
+    assert media.trim(src, dest, 0.5, 1.25) == 7
+    with av.open(str(dest)) as c:
+        frames = [round(float(f.time), 3) for f in c.decode(video=0)]
+        assert frames == [0.0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75] and c.streams.audio and "prompt" in c.metadata
+    import pytest
+    with pytest.raises(ValueError):
+        media.trim(src, tmp_path / "none.mp4", 5.0, 6.0)

@@ -2307,6 +2307,52 @@ test('a video plays in the side panel, fits it, and zooms as a picture does', as
   await ctx.close();
 });
 
+test('Trim: a video cut to the frames between a start and an end, chosen frame by frame', async ({ browser }) => {
+  const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  const clip = await import('fs').then(fs => fs.readFileSync(new URL('./files/clip.webm', import.meta.url)));  // 16 frames at 8 a second
+  await page.route('**/clip.webm*', r => {
+    const m = /bytes=(\d+)-(\d*)/.exec(r.request().headers()['range'] ?? ''), from = m ? +m[1] : 0, to = m?.[2] ? +m[2] : clip.length - 1;
+    return r.fulfill({ status: m ? 206 : 200, body: clip.subarray(from, to + 1), contentType: 'video/webm',
+      headers: { 'Accept-Ranges': 'bytes', ...(m ? { 'Content-Range': `bytes ${from}-${to}/${clip.length}` } : {}) } });
+  });
+  await page.route(/\/api\/images\?/, async r => {
+    const res = await r.fetch(), body = await res.json();
+    if (body.items?.[0]) body.items[0] = { ...body.items[0], path: 'videos/default/clip.webm', file: '/clip.webm', width: 640, height: 360 };
+    await r.fulfill({ response: res, json: body });
+  });
+  await page.route(/\/api\/images\/\d+(\?|$)/, async r => {
+    const res = await r.fetch(), body = await res.json();
+    await r.fulfill({ response: res, json: { ...body, fps: 8 } });
+  });
+  let cut: { start: number; end: number } | null = null;
+  await page.route(/\/api\/images\/\d+\/trim$/, r => { cut = r.request().postDataJSON(); return r.fulfill({ json: { id: 1 } }); });
+  await page.goto('/#tab=gallery');
+  await cards(page).first().click();
+  const panel = page.getByRole('complementary', { name: 'Image details' }), video = panel.locator('video');
+  await expect(panel.getByText('1 – 16')).toBeVisible();  // the whole video, until changed
+  await expect(panel.getByRole('button', { name: 'Trim', exact: true })).toBeDisabled();
+  const frame = () => video.evaluate(e => Math.max(0, Math.round((e as HTMLVideoElement).currentTime * 8 - 0.5)));
+  await video.evaluate(e => { const v = e as HTMLVideoElement; v.pause(); v.currentTime = 0; });  // from the first frame (it may have started playing)
+  await expect.poll(frame).toBe(0);
+  for (let i = 0; i < 3; i++) await panel.getByRole('button', { name: 'Next frame' }).click();
+  await expect.poll(frame).toBe(3);
+  await panel.getByRole('button', { name: 'Start here' }).click();
+  await page.keyboard.press('.');  // the keys too: , and . a frame back and forward
+  await page.keyboard.press('.');
+  await page.keyboard.press(',');
+  await expect.poll(frame).toBe(4);
+  await panel.getByRole('button', { name: 'Next frame' }).click();
+  await panel.getByRole('button', { name: 'Next frame' }).click();
+  await panel.getByRole('button', { name: 'End here' }).click();
+  await expect(panel.getByText('4 – 7')).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: '/tmp/trim.png' });
+  await panel.getByRole('button', { name: 'Trim', exact: true }).click();
+  await expect(page.getByText("The trimmed video took the original's place. The original is kept as its artifact.")).toBeVisible();
+  expect(cut).toEqual({ start: 3.5 / 8, end: 6.5 / 8 });  // the middle of the first and the last frame kept
+  await ctx.close();
+});
+
 test('a workflow with more than one prompt: one at a time, by name, in the side panel and in New task', async ({ page }) => {
   await page.route(/\/api\/images\/\d+(\?|$)/, async r => {  // the image's workflow has two passes, each with its prompt
     const res = await r.fetch(), body = await res.json();

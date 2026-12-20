@@ -564,6 +564,20 @@ with a workflow that loads the image and keeps the image's model, LoRAs, prompt 
 With Tools > Enhance > **Original as artifact** on (the default), the original leaves the gallery once the enhanced
 image arrives. It is kept as an artifact of the enhanced image: see [Artifacts](#artifacts).
 
+### Trimming a video
+
+A video's side panel has **Trim**, to cut it to the frames between a start and an end. It is the way to make a
+video end on its best frame before extending it.
+
+1. Go to the first frame to keep: **‹** and **›** step one frame back and forward, as do the `,` and `.` keys.
+   The Frames strip and the player take you near it.
+2. Click **Start here**. Go to the last frame to keep and click **End here**. The numbers say which frames are
+   kept; a click on one goes back to that frame.
+3. Click **Trim**.
+
+The trimmed video takes the original's place in the gallery, with its stars, tags and prompt. The original is kept
+as its artifact, **Before trimming**, so **Restore** brings it back.
+
 ### Enhancing a video
 
 A video's **Enhance** menu lists the templates that work on a video. The picture enhancements above are not there,

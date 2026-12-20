@@ -5579,6 +5579,17 @@
       "title": "File",
       "type": "string"
      },
+     "fps": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fps"
+     },
      "frames": {
       "default": [],
       "items": {
@@ -11866,6 +11877,24 @@
     "title": "TrashIn",
     "type": "object"
    },
+   "TrimIn": {
+    "properties": {
+     "end": {
+      "title": "End",
+      "type": "number"
+     },
+     "start": {
+      "title": "Start",
+      "type": "number"
+     }
+    },
+    "required": [
+     "start",
+     "end"
+    ],
+    "title": "TrimIn",
+    "type": "object"
+   },
    "TypesIn": {
     "properties": {
      "types": {
@@ -18037,6 +18066,56 @@
      }
     },
     "summary": "Image Graph"
+   }
+  },
+  "/api/images/{iid}/trim": {
+   "post": {
+    "description": "The part of the video from start to end, in its place; the original kept as its artifact.",
+    "operationId": "trim_api_images__iid__trim_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "iid",
+      "required": true,
+      "schema": {
+       "title": "Iid",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TrimIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BackInGallery"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Trim"
    }
   },
   "/api/images/{iid}/undo-extension": {

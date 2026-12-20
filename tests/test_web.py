@@ -2998,6 +2998,40 @@ def test_an_extension_keeps_the_video_before_and_can_be_undone_or_tried_again():
         con.commit()
 
 
+def test_a_trimmed_video_takes_the_originals_place_and_keeps_it_as_an_artifact():
+    """Trim: the part between start and end, in the original's place (its date, its stars), the original kept as
+    Before trimming; Restore puts the original back."""
+    import av
+
+    import app.web as web
+    from app import context
+    from app import jobs as jobs_mod
+    from tests.samples import write_mp4
+    with TestClient(web.app) as c:
+        video = write_mp4(TMP / "images" / "trim-test.mp4", {"1": {"class_type": "X", "inputs": {}}}, frames=16)
+        jobs_mod.run_now("scan", context.settings)
+        vid = next(i for i in c.get("/api/images", params={"limit": 500, "kind": "videos"}).json()["items"] if i["path"].endswith("trim-test.mp4"))
+        made = vid["made_at"] if "made_at" in vid else None
+        c.post("/api/images/rate", json={"ids": [vid["id"]], "stars": 4})
+        try:
+            assert c.post(f"/api/images/{vid['id']}/trim", json={"start": 1.0, "end": 0.5}).status_code == 422
+            r = c.post(f"/api/images/{vid['id']}/trim", json={"start": 0.5, "end": 1.25})
+            assert r.status_code == 200, r.text
+            new = c.get(f"/api/images/{r.json()['id']}").json()
+            with av.open(new["full_path"]) as f:
+                assert len(list(f.decode(video=0))) == 7
+            assert c.get(f"/api/images/{vid['id']}").status_code == 404 and not video.exists()
+            assert [(a["label"], a["kind"]) for a in c.get(f"/api/images/{new['id']}/artifacts").json()] == [("Before trimming", "original")]
+            assert new["stars"] == 4 and (made is None or new.get("made_at") == made)
+            kept = c.get(f"/api/images/{new['id']}/artifacts").json()[0]["id"]
+            back = c.post(f"/api/artifacts/{kept}/restore").json()["id"]
+            assert video.exists() and c.get(f"/api/images/{back}").status_code == 200
+        finally:
+            for f in (TMP / "images").glob("trim-test*"):
+                f.unlink()
+            jobs_mod.run_now("scan", context.settings)
+
+
 def test_a_new_task_from_an_image_leaves_it_in_the_gallery():
     """Only an enhancement takes its source as its original: a New task started from an image only starts from it."""
     import app.web as web

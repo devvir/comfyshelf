@@ -71,3 +71,69 @@ def picture(path: str | Path, at: float = FRAME_AT) -> Image.Image:
         if last is not None:
             return last.to_image()
     raise OSError(f"{path} has no frame")
+
+
+def fps(path: str | Path) -> float | None:
+    """A video's frame rate (frames a second). None: not a video, or not readable."""
+    if not is_video(path):
+        return None
+    import av
+    try:
+        with av.open(str(path)) as c:
+            s = c.streams.video[0]
+            r = s.average_rate or s.guessed_rate
+            return float(r) if r else None
+    except (OSError, IndexError, av.error.FFmpegError):
+        return None
+
+
+TRIM_CRF = 14  # near lossless: a trimmed video is encoded again (cutting at any frame), and should not look worse
+
+
+def trim(src: str | Path, dest: str | Path, start: float, end: float) -> int:
+    """The part of a video from start to end (seconds, both frames kept), written to dest: the same frame rate and
+    size, its metadata as it was (the prompt and workflow it was made with), its sound cut the same way. How many
+    frames. Encoded again, so the cut falls on any frame, not only on a key frame."""
+    import av
+    with av.open(str(src)) as i:
+        vin = i.streams.video[0]
+        rate = vin.average_rate or vin.guessed_rate or 16
+        half = 0.5 / float(rate)
+        ain = i.streams.audio[0] if i.streams.audio else None
+        out = av.open(str(dest), mode="w", options={"movflags": "use_metadata_tags"})
+        try:
+            for k, v in i.metadata.items():
+                out.metadata[k] = v
+            vout = out.add_stream("libx264", rate=rate)
+            vout.codec_context.width, vout.codec_context.height = vin.codec_context.width, vin.codec_context.height
+            vout.codec_context.pix_fmt = "yuv420p"
+            vout.codec_context.options = {"crf": str(TRIM_CRF), "preset": "veryfast"}
+            from fractions import Fraction
+            tb = 1 / Fraction(rate)  # a frame's place: its number
+            vout.codec_context.time_base = tb
+            aout = out.add_stream("aac", rate=ain.codec_context.sample_rate) if ain else None
+            n = 0
+            for f in i.decode(*(s for s in (vin, ain) if s)):
+                t = float(f.time) if f.time is not None else None
+                if t is None or t < start - half or t > end + half:
+                    continue
+                if isinstance(f, av.VideoFrame):
+                    frame = f.reformat(format="yuv420p")
+                    frame.pts, frame.time_base = n, tb  # counted again from the cut, in frames
+                    for p in vout.encode(frame):
+                        out.mux(p)
+                    n += 1
+                elif aout is not None:
+                    f.pts = None
+                    for p in aout.encode(f):
+                        out.mux(p)
+            for st in (vout, aout):
+                if st is not None:
+                    for p in st.encode():
+                        out.mux(p)
+        finally:
+            out.close()
+    if not n:
+        Path(dest).unlink(missing_ok=True)
+        raise ValueError("No frame falls between the start and the end.")
+    return n

@@ -224,6 +224,7 @@ def image_detail(iid: int):
             pass
     if media.is_video(r["path"]) and not d.get("making"):  # its frames, side by side in the side panel
         d["frames"] = [db.media_url("thumb", r["id"], r["sha256"]).replace(f"/thumb/{r['id']}", f"/frame/{r['id']}/{i}") for i in range(thumbs.FRAMES)]
+        d["fps"] = media.fps(r["path"])  # its frames, one by one (Trim, the , and . keys)
     from ..inspection import store as inspections
     d["inspections"] = inspections.of(c, r["sha256"], r["profile"])
     job = r["job"] if "job" in r.keys() else None  # (a waiting job's card has none)

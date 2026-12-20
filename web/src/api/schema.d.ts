@@ -1695,6 +1695,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/images/{iid}/trim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trim
+         * @description The part of the video from start to end, in its place; the original kept as its artifact.
+         */
+        post: operations["trim_api_images__iid__trim_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/images/{iid}/undo-extension": {
         parameters: {
             query?: never;
@@ -5151,6 +5171,8 @@ export interface components {
             family_label: string | null;
             /** File */
             file: string;
+            /** Fps */
+            fps?: number | null;
             /**
              * Frames
              * @default []
@@ -7072,6 +7094,13 @@ export interface components {
              * @default []
              */
             ids?: number[];
+        };
+        /** TrimIn */
+        TrimIn: {
+            /** End */
+            end: number;
+            /** Start */
+            start: number;
         };
         /** TypesIn */
         TypesIn: {
@@ -10376,6 +10405,41 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     } | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trim_api_images__iid__trim_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                iid: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrimIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackInGallery"];
                 };
             };
             /** @description Validation Error */

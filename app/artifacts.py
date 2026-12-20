@@ -139,7 +139,8 @@ def keep_original(c: sqlite3.Connection, settings, source_id: int, job: str, kin
            "VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
     vals = (kind, label, str(dest), r["sha256"], r["width"], r["height"], r["made_at"], r["profile"], r["graph_json"], str(src), r["job"])
     original = c.execute(add, (job, *vals)).lastrowid
-    for i, aid in enumerate([*before, original, *after], 1):  # one list: the steps to the original, it, then this job's
+    # one list: the steps to the original, it, then this job's; the original's own job (a trimmed video's): it comes last
+    for i, aid in enumerate([*after, original] if r["job"] == job else [*before, original, *after], 1):
         c.execute("UPDATE artifacts SET job = ?, ord = ? WHERE id = ?", (job, i, aid))
     for j in others:  # other enhancements of it still under way: it and what came before it come first in theirs
         copy_chain(c, original, j)
