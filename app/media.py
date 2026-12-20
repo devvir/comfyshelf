@@ -101,7 +101,19 @@ def timing(path: str | Path) -> tuple[float | None, int | None]:
         return None, None
 
 
-TRIM_CRF = 14  # near lossless: a trimmed video is encoded again (cutting at any frame), and should not look worse
+TRIM_CRF = 18  # the engine's own (ComfyUI's Save Video), with its preset: the same H.264 headers, so Extend copies a
+# trimmed video's frames instead of encoding them again (ComfyUI's Concatenate Video joins videos whose headers match)
+
+
+def _colour_tags(cc) -> dict:
+    """A video's colour tags (how its YUV is turned back into RGB): its own where it has them, else BT.709 in TV range,
+    as ComfyUI writes them. Left out, a player or the engine guesses, and the colours shift."""
+    from av.video.reformatter import ColorPrimaries, ColorRange, ColorTrc, Colorspace
+    UNSET = 2  # "unspecified" in FFmpeg's numbering
+    return {"color_primaries": cc.color_primaries if int(cc.color_primaries) != UNSET else ColorPrimaries.BT709,
+            "color_trc": cc.color_trc if int(cc.color_trc) != UNSET else ColorTrc.BT709,
+            "colorspace": cc.colorspace if int(cc.colorspace) != UNSET else Colorspace.ITU709,
+            "color_range": cc.color_range if int(cc.color_range) else ColorRange.MPEG}
 
 
 def trim(src: str | Path, dest: str | Path, start: float, end: float) -> int:
@@ -121,7 +133,10 @@ def trim(src: str | Path, dest: str | Path, start: float, end: float) -> int:
             vout = out.add_stream("libx264", rate=rate)
             vout.codec_context.width, vout.codec_context.height = vin.codec_context.width, vin.codec_context.height
             vout.codec_context.pix_fmt = "yuv420p"
-            vout.codec_context.options = {"crf": str(TRIM_CRF), "preset": "veryfast"}
+            vout.codec_context.options = {"crf": str(TRIM_CRF)}
+            tags = _colour_tags(vin.codec_context)
+            for k, v in tags.items():  # how its colours are to be read, as the original says (else as the engine writes them)
+                setattr(vout.codec_context, k, v)
             from fractions import Fraction
             tb = 1 / Fraction(rate)  # a frame's place: its number
             vout.codec_context.time_base = tb
@@ -138,6 +153,8 @@ def trim(src: str | Path, dest: str | Path, start: float, end: float) -> int:
                     continue
                 if isinstance(f, av.VideoFrame):
                     frame = f.reformat(format="yuv420p")
+                    for k, v in tags.items():
+                        setattr(frame, k, v)
                     frame.pts, frame.time_base = n, tb  # counted again from the cut, in frames
                     for p in vout.encode(frame):
                         out.mux(p)

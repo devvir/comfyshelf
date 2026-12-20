@@ -21,6 +21,10 @@ def test_the_window_shows_the_settings_on_the_box_and_a_change_reaches_the_job()
     job = canvas.to_api(wf, DEFS, random.Random(0))
     assert "a red fox runs off" in [n["inputs"].get("text") for n in job.values()]
     assert [n["inputs"]["length"] for n in job.values() if n["class_type"] == "WanImageToVideo"] == [49]
+    # the video as it was, then the new part: joined without encoding the video again (its frames copied)
+    joined = next(n for n in job.values() if n["class_type"] == "ConcatenateVideo")
+    assert job[joined["inputs"]["videos.video0"][0]]["class_type"] == "LoadVideo"
+    assert job[joined["inputs"]["videos.video1"][0]]["class_type"] == "CreateVideo"
     seeds = {n["inputs"]["noise_seed"] for n in job.values() if n["class_type"] == "KSamplerAdvanced" and n["inputs"]["add_noise"] == "enable"}
     assert len(seeds) == 1 and seeds != {0}  # a seed not given: a new try's, not the template's idle 0
     applying._set(wf, {"seed": 7}, DEFS)

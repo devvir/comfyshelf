@@ -137,3 +137,32 @@ def test_every_server_path_reaches_the_api():
     for first in sorted(firsts):
         assert first in nginx, f"/{first}/ is not passed to the API by nginx (web/docker/default.conf.template)"
         assert vite.count(f"'/{first}': api") == 2, f"/{first}/ is not passed to the API by vite (web/vite.config.ts)"
+
+
+def test_a_trimmed_video_has_the_engines_headers_and_colour_tags(tmp_path):
+    """Trimmed as the engine encodes (ComfyUI's Save Video: H.264 at CRF 18, BT.709): an extension can join it to
+    its new part by copying its frames (ComfyUI's Concatenate Video needs the same H.264 headers), and its colours
+    are read back as they were written."""
+    import av
+    import numpy as np
+    from av.video.reformatter import ColorPrimaries, ColorRange, ColorTrc, Colorspace
+
+    from app import media
+    src = tmp_path / "engine.mp4"
+    with av.open(str(src), mode="w") as out:
+        v = out.add_stream("libx264", rate=16)
+        cc = v.codec_context
+        cc.width, cc.height, cc.pix_fmt, cc.options = 128, 96, "yuv420p", {"crf": "18"}
+        cc.color_primaries, cc.color_trc, cc.colorspace, cc.color_range = ColorPrimaries.BT709, ColorTrc.BT709, Colorspace.ITU709, ColorRange.MPEG
+        for i in range(24):
+            f = av.VideoFrame.from_ndarray(np.full((96, 128, 3), (200, 90 + i, 60), np.uint8), format="rgb24").reformat(format="yuv420p", dst_colorspace=Colorspace.ITU709)
+            for p in v.encode(f):
+                out.mux(p)
+        for p in v.encode():
+            out.mux(p)
+    dest = tmp_path / "trimmed.mp4"
+    media.trim(src, dest, 0.25, 1.0)
+    with av.open(str(src)) as a, av.open(str(dest)) as b:
+        x, y = a.streams.video[0].codec_context, b.streams.video[0].codec_context
+        assert x.extradata == y.extradata
+        assert (int(y.color_primaries), int(y.colorspace), int(y.color_range)) == (1, 1, 1)  # BT.709, TV range

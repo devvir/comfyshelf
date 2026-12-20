@@ -652,7 +652,8 @@ offers the seed the extension was made with.
 **Extend** starts its prompt from the latest prompt the video was made with. Extend a video, look at the new part,
 and extend the result again: a long shot grows part by part. Each part starts from the last frame of the part
 before, so faces can drift over many parts. Colours do not: each new part is matched to the colours of the video's
-first frame. **Colour strength** sets how far, and 0 turns the matching off. For a video made before its colours
+first frame. The parts already made are copied into the longer video as they are, never encoded again, so a video
+extended many times keeps their quality. **Colour strength** sets how far, and 0 turns the matching off. For a video made before its colours
 were matched, use Fix colours first. Extend before smoothing or slowing a video, because the new
 part is made at 16 frames a second.
 
