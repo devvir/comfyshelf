@@ -1,0 +1,1482 @@
+{
+ "last_node_id": 21,
+ "last_link_id": 33,
+ "config": {},
+ "extra": {
+  "ds": {
+   "scale": 0.6,
+   "offset": [
+    60,
+    120
+   ]
+  },
+  "shelf": {
+   "title": "Image to video with sound (MiniMax H3)",
+   "purpose": "Bring a still picture to life, with its stereo sound.",
+   "description": "The picture is the first frame, and MiniMax H3 makes the motion and the sound together. Describe what happens in order, the camera and the audio, not what the picture already shows. The video takes the picture's shape at about 0.4 megapixels and 24 frames a second, in 20 steps. Seconds sets the length, 5 to 15 seconds.",
+   "tags": [
+    "Video",
+    "Image to Video",
+    "MiniMax H3"
+   ],
+   "vram": 32,
+   "stages": [
+    "Models",
+    "Prompt",
+    "Picture",
+    "Size and length",
+    "Generate",
+    "Save"
+   ]
+  }
+ },
+ "version": 0.4,
+ "nodes": [
+  {
+   "id": 6,
+   "type": "LoadImage",
+   "pos": [
+    -420,
+    0
+   ],
+   "size": [
+    340,
+    134
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      26
+     ],
+     "slot_index": 0
+    },
+    {
+     "name": "MASK",
+     "type": "MASK",
+     "links": [],
+     "slot_index": 1
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage"
+   },
+   "widgets_values": [
+    "example.png",
+    "image"
+   ],
+   "title": "First frame"
+  },
+  {
+   "id": 21,
+   "type": "1dfd2879-968d-5dd0-9f18-7926768ec670",
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    440,
+    346
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "title": "Image to video with sound (MiniMax H3)",
+   "inputs": [
+    {
+     "name": "First frame",
+     "type": "IMAGE",
+     "link": 26
+    },
+    {
+     "name": "Prompt",
+     "type": "STRING",
+     "widget": {
+      "name": "Prompt"
+     },
+     "link": null
+    },
+    {
+     "name": "MiniMax H3 model",
+     "type": "COMBO",
+     "widget": {
+      "name": "MiniMax H3 model"
+     },
+     "link": null
+    },
+    {
+     "name": "megapixels",
+     "type": "FLOAT",
+     "widget": {
+      "name": "megapixels"
+     },
+     "link": null
+    },
+    {
+     "name": "Seconds",
+     "type": "FLOAT",
+     "widget": {
+      "name": "Seconds"
+     },
+     "link": null
+    },
+    {
+     "name": "seed",
+     "type": "INT",
+     "widget": {
+      "name": "seed"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "name": "video",
+     "type": "VIDEO",
+     "links": [
+      28
+     ]
+    }
+   ],
+   "properties": {},
+   "widgets_values": [
+    "The person in the picture looks up, smiles and waves at someone off screen. The camera pushes in slowly. Audio: a busy cafe, cheerful chatter.",
+    "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+    0.4,
+    5,
+    0
+   ]
+  },
+  {
+   "id": 20,
+   "type": "SaveVideo",
+   "pos": [
+    520,
+    0
+   ],
+   "size": [
+    340,
+    204
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "video",
+     "type": "VIDEO",
+     "link": 28
+    }
+   ],
+   "outputs": [
+    {
+     "name": "video",
+     "type": "VIDEO",
+     "links": [],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "SaveVideo"
+   },
+   "widgets_values": [
+    "video/ComfyShelf",
+    "auto",
+    "auto",
+    "auto"
+   ]
+  }
+ ],
+ "links": [
+  [
+   26,
+   6,
+   0,
+   21,
+   0,
+   "IMAGE"
+  ],
+  [
+   28,
+   21,
+   0,
+   20,
+   0,
+   "VIDEO"
+  ]
+ ],
+ "groups": [],
+ "definitions": {
+  "subgraphs": [
+   {
+    "id": "1dfd2879-968d-5dd0-9f18-7926768ec670",
+    "version": 1,
+    "revision": 0,
+    "config": {},
+    "name": "Image to video with sound (MiniMax H3)",
+    "state": {
+     "lastGroupId": 6,
+     "lastNodeId": 19,
+     "lastLinkId": 33,
+     "lastRerouteId": 0
+    },
+    "inputNode": {
+     "id": -10,
+     "bounding": [
+      -260,
+      0,
+      120,
+      160
+     ]
+    },
+    "outputNode": {
+     "id": -20,
+     "bounding": [
+      5680,
+      0,
+      120,
+      60
+     ]
+    },
+    "inputs": [
+     {
+      "name": "First frame",
+      "type": "IMAGE",
+      "linkIds": [
+       1
+      ],
+      "label": "First frame",
+      "id": "11e941eb-4595-5b06-a388-7a2271b4748c"
+     },
+     {
+      "name": "Prompt",
+      "type": "STRING",
+      "linkIds": [
+       29
+      ],
+      "label": "Prompt",
+      "id": "7c2ca5ca-c42e-54af-a957-7e9de8b13ca0"
+     },
+     {
+      "name": "MiniMax H3 model",
+      "type": "COMBO",
+      "linkIds": [
+       30
+      ],
+      "label": "MiniMax H3 model",
+      "id": "308b10db-6c3c-5969-8eb7-c1de7891baea"
+     },
+     {
+      "name": "megapixels",
+      "type": "FLOAT",
+      "linkIds": [
+       31
+      ],
+      "label": "megapixels",
+      "id": "43972881-eaa9-5a97-8b74-3fc1948b9e97"
+     },
+     {
+      "name": "Seconds",
+      "type": "FLOAT",
+      "linkIds": [
+       32
+      ],
+      "label": "Seconds",
+      "id": "12f632c6-5ac9-5d5a-8623-afbf74f137b0"
+     },
+     {
+      "name": "seed",
+      "type": "INT",
+      "linkIds": [
+       33
+      ],
+      "label": "seed",
+      "id": "81510009-62f0-50ee-9270-bf16e40a5491"
+     }
+    ],
+    "outputs": [
+     {
+      "name": "video",
+      "type": "VIDEO",
+      "linkIds": [
+       27
+      ],
+      "label": "video",
+      "id": "c4bdefce-a993-597f-aa72-fc6ac3ba742c"
+     }
+    ],
+    "widgets": [],
+    "nodes": [
+     {
+      "id": 1,
+      "type": "UNETLoader",
+      "pos": [
+       0,
+       0
+      ],
+      "size": [
+       340,
+       140
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "unet_name",
+        "type": "COMBO",
+        "widget": {
+         "name": "unet_name"
+        },
+        "link": 30
+       }
+      ],
+      "outputs": [
+       {
+        "name": "MODEL",
+        "type": "MODEL",
+        "links": [
+         11,
+         13
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "UNETLoader",
+       "models": [
+        {
+         "name": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+         "directory": "diffusion_models"
+        }
+       ]
+      },
+      "widgets_values": [
+       "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+       "default"
+      ],
+      "title": "MiniMax H3 model"
+     },
+     {
+      "id": 2,
+      "type": "CLIPLoader",
+      "pos": [
+       0,
+       190
+      ],
+      "size": [
+       340,
+       172
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+       {
+        "name": "CLIP",
+        "type": "CLIP",
+        "links": [
+         4
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "CLIPLoader",
+       "models": [
+        {
+         "name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+         "directory": "text_encoders"
+        }
+       ]
+      },
+      "widgets_values": [
+       "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+       "minimax",
+       "default"
+      ],
+      "title": "MiniMax H3 text encoder"
+     },
+     {
+      "id": 3,
+      "type": "VAELoader",
+      "pos": [
+       0,
+       412
+      ],
+      "size": [
+       340,
+       108
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+       {
+        "name": "VAE",
+        "type": "VAE",
+        "links": [
+         5,
+         20
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "VAELoader",
+       "models": [
+        {
+         "name": "minimax_h3_video_vae_int8_convrot.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_video_vae_int8_convrot.safetensors",
+         "directory": "vae"
+        }
+       ]
+      },
+      "widgets_values": [
+       "minimax_h3_video_vae_int8_convrot.safetensors"
+      ],
+      "title": "MiniMax H3 video VAE"
+     },
+     {
+      "id": 4,
+      "type": "VAELoader",
+      "pos": [
+       0,
+       570
+      ],
+      "size": [
+       340,
+       108
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+       {
+        "name": "VAE",
+        "type": "VAE",
+        "links": [
+         22
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "VAELoader",
+       "models": [
+        {
+         "name": "minimax_h3_audio_vae_fp32.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_audio_vae_fp32.safetensors",
+         "directory": "vae"
+        }
+       ]
+      },
+      "widgets_values": [
+       "minimax_h3_audio_vae_fp32.safetensors"
+      ],
+      "title": "MiniMax H3 audio VAE"
+     },
+     {
+      "id": 5,
+      "type": "PrimitiveStringMultiline",
+      "pos": [
+       480,
+       0
+      ],
+      "size": [
+       340,
+       228
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "value",
+        "type": "STRING",
+        "widget": {
+         "name": "value"
+        },
+        "link": 29
+       }
+      ],
+      "outputs": [
+       {
+        "name": "STRING",
+        "type": "STRING",
+        "links": [
+         6
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "PrimitiveStringMultiline"
+      },
+      "widgets_values": [
+       "The person in the picture looks up, smiles and waves at someone off screen. The camera pushes in slowly. Audio: a busy cafe, cheerful chatter."
+      ],
+      "title": "Prompt"
+     },
+     {
+      "id": 9,
+      "type": "PrimitiveFloat",
+      "pos": [
+       1440,
+       0
+      ],
+      "size": [
+       340,
+       108
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "value",
+        "type": "FLOAT",
+        "widget": {
+         "name": "value"
+        },
+        "link": 32
+       }
+      ],
+      "outputs": [
+       {
+        "name": "FLOAT",
+        "type": "FLOAT",
+        "links": [
+         3
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "PrimitiveFloat"
+      },
+      "widgets_values": [
+       5
+      ],
+      "title": "Seconds"
+     },
+     {
+      "id": 14,
+      "type": "RandomNoise",
+      "pos": [
+       3120,
+       0
+      ],
+      "size": [
+       340,
+       108
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "noise_seed",
+        "type": "INT",
+        "widget": {
+         "name": "noise_seed"
+        },
+        "link": 33
+       }
+      ],
+      "outputs": [
+       {
+        "name": "NOISE",
+        "type": "NOISE",
+        "links": [
+         14
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "RandomNoise"
+      },
+      "widgets_values": [
+       0,
+       "randomize"
+      ]
+     },
+     {
+      "id": 15,
+      "type": "KSamplerSelect",
+      "pos": [
+       3120,
+       158
+      ],
+      "size": [
+       340,
+       108
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+       {
+        "name": "SAMPLER",
+        "type": "SAMPLER",
+        "links": [
+         16
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "KSamplerSelect"
+      },
+      "widgets_values": [
+       "res_multistep"
+      ]
+     },
+     {
+      "id": 7,
+      "type": "ImageScaleToTotalPixels",
+      "pos": [
+       1840,
+       0
+      ],
+      "size": [
+       340,
+       172
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "image",
+        "type": "IMAGE",
+        "link": 1
+       },
+       {
+        "name": "megapixels",
+        "type": "FLOAT",
+        "widget": {
+         "name": "megapixels"
+        },
+        "link": 31
+       }
+      ],
+      "outputs": [
+       {
+        "name": "IMAGE",
+        "type": "IMAGE",
+        "links": [
+         2,
+         10
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "ImageScaleToTotalPixels"
+      },
+      "widgets_values": [
+       "lanczos",
+       0.4,
+       32
+      ],
+      "title": "Video size: the picture's shape"
+     },
+     {
+      "id": 10,
+      "type": "ComfyMathExpression",
+      "pos": [
+       1840,
+       222
+      ],
+      "size": [
+       340,
+       280
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "values.a",
+        "type": "FLOAT,INT,BOOLEAN",
+        "link": 3
+       }
+      ],
+      "outputs": [
+       {
+        "name": "FLOAT",
+        "type": "FLOAT",
+        "links": [],
+        "slot_index": 0
+       },
+       {
+        "name": "INT",
+        "type": "INT",
+        "links": [
+         9
+        ],
+        "slot_index": 1
+       },
+       {
+        "name": "BOOL",
+        "type": "BOOLEAN",
+        "links": [],
+        "slot_index": 2
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "ComfyMathExpression"
+      },
+      "widgets_values": [
+       "max(5, round(a * 24)) + (5 - (max(5, round(a * 24)) % 17)) % 17"
+      ],
+      "title": "Frames"
+     },
+     {
+      "id": 13,
+      "type": "BasicScheduler",
+      "pos": [
+       3520,
+       0
+      ],
+      "size": [
+       340,
+       172
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 13
+       }
+      ],
+      "outputs": [
+       {
+        "name": "SIGMAS",
+        "type": "SIGMAS",
+        "links": [
+         17
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "BasicScheduler"
+      },
+      "widgets_values": [
+       "simple",
+       20,
+       1
+      ],
+      "title": "Steps"
+     },
+     {
+      "id": 8,
+      "type": "GetImageSize",
+      "pos": [
+       2240,
+       0
+      ],
+      "size": [
+       340,
+       142
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "image",
+        "type": "IMAGE",
+        "link": 2
+       }
+      ],
+      "outputs": [
+       {
+        "name": "width",
+        "type": "INT",
+        "links": [
+         7
+        ],
+        "slot_index": 0
+       },
+       {
+        "name": "height",
+        "type": "INT",
+        "links": [
+         8
+        ],
+        "slot_index": 1
+       },
+       {
+        "name": "batch_size",
+        "type": "INT",
+        "links": [],
+        "slot_index": 2
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "GetImageSize"
+      },
+      "widgets_values": [],
+      "title": "Video size"
+     },
+     {
+      "id": 11,
+      "type": "MiniMaxH3ImageToVideo",
+      "pos": [
+       2640,
+       0
+      ],
+      "size": [
+       340,
+       402
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "clip",
+        "type": "CLIP",
+        "link": 4
+       },
+       {
+        "name": "vae",
+        "type": "VAE",
+        "link": 5
+       },
+       {
+        "name": "prompt",
+        "type": "STRING",
+        "link": 6,
+        "widget": {
+         "name": "prompt"
+        }
+       },
+       {
+        "name": "width",
+        "type": "INT",
+        "link": 7,
+        "widget": {
+         "name": "width"
+        }
+       },
+       {
+        "name": "height",
+        "type": "INT",
+        "link": 8,
+        "widget": {
+         "name": "height"
+        }
+       },
+       {
+        "name": "length",
+        "type": "INT",
+        "link": 9,
+        "widget": {
+         "name": "length"
+        }
+       },
+       {
+        "name": "first_frame",
+        "type": "IMAGE",
+        "link": 10
+       },
+       {
+        "name": "last_frame",
+        "type": "IMAGE",
+        "link": null
+       }
+      ],
+      "outputs": [
+       {
+        "name": "positive",
+        "type": "CONDITIONING",
+        "links": [
+         12
+        ],
+        "slot_index": 0
+       },
+       {
+        "name": "LATENT",
+        "type": "LATENT",
+        "links": [
+         18
+        ],
+        "slot_index": 1
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "MiniMaxH3ImageToVideo"
+      },
+      "widgets_values": [
+       "",
+       1344,
+       768,
+       124
+      ],
+      "title": "Size and length"
+     },
+     {
+      "id": 12,
+      "type": "BasicGuider",
+      "pos": [
+       3920,
+       0
+      ],
+      "size": [
+       340,
+       118
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 11
+       },
+       {
+        "name": "conditioning",
+        "type": "CONDITIONING",
+        "link": 12
+       }
+      ],
+      "outputs": [
+       {
+        "name": "GUIDER",
+        "type": "GUIDER",
+        "links": [
+         15
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "BasicGuider"
+      },
+      "widgets_values": [],
+      "title": "Guidance"
+     },
+     {
+      "id": 16,
+      "type": "SamplerCustomAdvanced",
+      "pos": [
+       4320,
+       0
+      ],
+      "size": [
+       340,
+       214
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "noise",
+        "type": "NOISE",
+        "link": 14
+       },
+       {
+        "name": "guider",
+        "type": "GUIDER",
+        "link": 15
+       },
+       {
+        "name": "sampler",
+        "type": "SAMPLER",
+        "link": 16
+       },
+       {
+        "name": "sigmas",
+        "type": "SIGMAS",
+        "link": 17
+       },
+       {
+        "name": "latent_image",
+        "type": "LATENT",
+        "link": 18
+       }
+      ],
+      "outputs": [
+       {
+        "name": "output",
+        "type": "LATENT",
+        "links": [
+         19,
+         21
+        ],
+        "slot_index": 0
+       },
+       {
+        "name": "denoised_output",
+        "type": "LATENT",
+        "links": [],
+        "slot_index": 1
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "SamplerCustomAdvanced"
+      },
+      "widgets_values": [],
+      "title": "Video"
+     },
+     {
+      "id": 17,
+      "type": "VAEDecode",
+      "pos": [
+       4720,
+       0
+      ],
+      "size": [
+       340,
+       118
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "samples",
+        "type": "LATENT",
+        "link": 19
+       },
+       {
+        "name": "vae",
+        "type": "VAE",
+        "link": 20
+       }
+      ],
+      "outputs": [
+       {
+        "name": "IMAGE",
+        "type": "IMAGE",
+        "links": [
+         23
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "VAEDecode"
+      },
+      "widgets_values": []
+     },
+     {
+      "id": 18,
+      "type": "VAEDecodeAudio",
+      "pos": [
+       4720,
+       168
+      ],
+      "size": [
+       340,
+       118
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "samples",
+        "type": "LATENT",
+        "link": 21
+       },
+       {
+        "name": "vae",
+        "type": "VAE",
+        "link": 22
+       }
+      ],
+      "outputs": [
+       {
+        "name": "AUDIO",
+        "type": "AUDIO",
+        "links": [
+         24
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "VAEDecodeAudio"
+      },
+      "widgets_values": [],
+      "title": "Sound"
+     },
+     {
+      "id": 19,
+      "type": "CreateVideo",
+      "pos": [
+       5200,
+       0
+      ],
+      "size": [
+       340,
+       262
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "images",
+        "type": "IMAGE",
+        "link": 23
+       },
+       {
+        "name": "audio",
+        "type": "AUDIO",
+        "link": 24
+       }
+      ],
+      "outputs": [
+       {
+        "name": "VIDEO",
+        "type": "VIDEO",
+        "links": [
+         27
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "CreateVideo"
+      },
+      "widgets_values": [
+       24,
+       "auto",
+       "sRGB",
+       "auto",
+       "none"
+      ]
+     }
+    ],
+    "groups": [
+     {
+      "title": "Models",
+      "bounding": [
+       -30,
+       -70,
+       400,
+       788
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Prompt",
+      "bounding": [
+       450,
+       -70,
+       400,
+       338
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Size and length",
+      "bounding": [
+       1410,
+       -70,
+       1600,
+       612
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Generate",
+      "bounding": [
+       3090,
+       -70,
+       2000,
+       396
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Save",
+      "bounding": [
+       5170,
+       -70,
+       800,
+       372
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     }
+    ],
+    "links": [
+     {
+      "id": 1,
+      "origin_id": -10,
+      "origin_slot": 0,
+      "target_id": 7,
+      "target_slot": 0,
+      "type": "IMAGE"
+     },
+     {
+      "id": 2,
+      "origin_id": 7,
+      "origin_slot": 0,
+      "target_id": 8,
+      "target_slot": 0,
+      "type": "IMAGE"
+     },
+     {
+      "id": 3,
+      "origin_id": 9,
+      "origin_slot": 0,
+      "target_id": 10,
+      "target_slot": 0,
+      "type": "FLOAT"
+     },
+     {
+      "id": 4,
+      "origin_id": 2,
+      "origin_slot": 0,
+      "target_id": 11,
+      "target_slot": 0,
+      "type": "CLIP"
+     },
+     {
+      "id": 5,
+      "origin_id": 3,
+      "origin_slot": 0,
+      "target_id": 11,
+      "target_slot": 1,
+      "type": "VAE"
+     },
+     {
+      "id": 6,
+      "origin_id": 5,
+      "origin_slot": 0,
+      "target_id": 11,
+      "target_slot": 2,
+      "type": "STRING"
+     },
+     {
+      "id": 7,
+      "origin_id": 8,
+      "origin_slot": 0,
+      "target_id": 11,
+      "target_slot": 3,
+      "type": "INT"
+     },
+     {
+      "id": 8,
+      "origin_id": 8,
+      "origin_slot": 1,
+      "target_id": 11,
+      "target_slot": 4,
+      "type": "INT"
+     },
+     {
+      "id": 9,
+      "origin_id": 10,
+      "origin_slot": 1,
+      "target_id": 11,
+      "target_slot": 5,
+      "type": "INT"
+     },
+     {
+      "id": 10,
+      "origin_id": 7,
+      "origin_slot": 0,
+      "target_id": 11,
+      "target_slot": 6,
+      "type": "IMAGE"
+     },
+     {
+      "id": 11,
+      "origin_id": 1,
+      "origin_slot": 0,
+      "target_id": 12,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 12,
+      "origin_id": 11,
+      "origin_slot": 0,
+      "target_id": 12,
+      "target_slot": 1,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 13,
+      "origin_id": 1,
+      "origin_slot": 0,
+      "target_id": 13,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 14,
+      "origin_id": 14,
+      "origin_slot": 0,
+      "target_id": 16,
+      "target_slot": 0,
+      "type": "NOISE"
+     },
+     {
+      "id": 15,
+      "origin_id": 12,
+      "origin_slot": 0,
+      "target_id": 16,
+      "target_slot": 1,
+      "type": "GUIDER"
+     },
+     {
+      "id": 16,
+      "origin_id": 15,
+      "origin_slot": 0,
+      "target_id": 16,
+      "target_slot": 2,
+      "type": "SAMPLER"
+     },
+     {
+      "id": 17,
+      "origin_id": 13,
+      "origin_slot": 0,
+      "target_id": 16,
+      "target_slot": 3,
+      "type": "SIGMAS"
+     },
+     {
+      "id": 18,
+      "origin_id": 11,
+      "origin_slot": 1,
+      "target_id": 16,
+      "target_slot": 4,
+      "type": "LATENT"
+     },
+     {
+      "id": 19,
+      "origin_id": 16,
+      "origin_slot": 0,
+      "target_id": 17,
+      "target_slot": 0,
+      "type": "LATENT"
+     },
+     {
+      "id": 20,
+      "origin_id": 3,
+      "origin_slot": 0,
+      "target_id": 17,
+      "target_slot": 1,
+      "type": "VAE"
+     },
+     {
+      "id": 21,
+      "origin_id": 16,
+      "origin_slot": 0,
+      "target_id": 18,
+      "target_slot": 0,
+      "type": "LATENT"
+     },
+     {
+      "id": 22,
+      "origin_id": 4,
+      "origin_slot": 0,
+      "target_id": 18,
+      "target_slot": 1,
+      "type": "VAE"
+     },
+     {
+      "id": 23,
+      "origin_id": 17,
+      "origin_slot": 0,
+      "target_id": 19,
+      "target_slot": 0,
+      "type": "IMAGE"
+     },
+     {
+      "id": 24,
+      "origin_id": 18,
+      "origin_slot": 0,
+      "target_id": 19,
+      "target_slot": 1,
+      "type": "AUDIO"
+     },
+     {
+      "id": 27,
+      "origin_id": 19,
+      "origin_slot": 0,
+      "target_id": -20,
+      "target_slot": 0,
+      "type": "VIDEO"
+     },
+     {
+      "id": 29,
+      "origin_id": -10,
+      "origin_slot": 1,
+      "target_id": 5,
+      "target_slot": 0,
+      "type": "STRING"
+     },
+     {
+      "id": 30,
+      "origin_id": -10,
+      "origin_slot": 2,
+      "target_id": 1,
+      "target_slot": 0,
+      "type": "COMBO"
+     },
+     {
+      "id": 31,
+      "origin_id": -10,
+      "origin_slot": 3,
+      "target_id": 7,
+      "target_slot": 1,
+      "type": "FLOAT"
+     },
+     {
+      "id": 32,
+      "origin_id": -10,
+      "origin_slot": 4,
+      "target_id": 9,
+      "target_slot": 0,
+      "type": "FLOAT"
+     },
+     {
+      "id": 33,
+      "origin_id": -10,
+      "origin_slot": 5,
+      "target_id": 14,
+      "target_slot": 0,
+      "type": "INT"
+     }
+    ],
+    "extra": {}
+   }
+  ]
+ }
+}
