@@ -18,7 +18,7 @@ const KINDS: Record<string, string> = {
   images: 'Images and videos', artifacts: 'Artifacts', details: 'Their details', rewrites: 'Prompt helper corrections',
   inspections: 'Inspect results and scores', users: 'Users and their spaces',
   models: 'Models', workflows: 'Workflows and templates', uploads: 'Uploads', packs: 'Node packs', times: 'Generation times',
-  queue: 'Queued jobs', trash: 'Images in the trash',
+  queue: 'Queued jobs', trash: 'Images and videos in the trash',
 };
 const STEPS: Record<string, string> = { ...KINDS, templates: 'Templates', workflows: 'Workflows' };  // what the merge reports as it goes
 const HINTS: Record<string, string> = {

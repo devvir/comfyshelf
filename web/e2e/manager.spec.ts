@@ -75,16 +75,16 @@ test('import: another ComfyShelf checked, what it would bring counted per kind, 
   await page.getByRole('navigation', { name: 'Sections' }).getByText('Import').click();
   await page.getByLabel('ComfyShelf address').fill(baseURL!);  // itself: everything it has is here already
   await page.getByRole('button', { name: 'Check' }).nth(1).click();
-  await expect(page.getByRole('row').filter({ hasText: 'Images and videos' })).toContainText('all here', { timeout: 30_000 });  // its database and file lists come over first
-  await expect(page.getByRole('checkbox', { name: 'Images and videos' })).toBeChecked();
-  await expect(page.getByRole('checkbox', { name: 'Images in the trash' })).not.toBeChecked();
+  await expect(page.getByRole('row').filter({ has: page.getByRole('checkbox', { name: 'Images and videos', exact: true }) })).toContainText('all here', { timeout: 30_000 });  // its database and file lists come over first
+  await expect(page.getByRole('checkbox', { name: 'Images and videos', exact: true })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Images and videos in the trash' })).not.toBeChecked();
   await expect(page.getByRole('row').filter({ hasText: 'Users and their spaces' })).toContainText('1, 0 new');
   const all = page.getByRole('checkbox', { name: 'All', exact: true });
   await expect(all).toBeChecked();  // everything there is to import (the trash here has nothing)
   await all.click();  // everything: then nothing
-  await expect(page.getByRole('checkbox', { name: 'Images and videos' })).not.toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Images and videos', exact: true })).not.toBeChecked();
   await expect(all).not.toBeChecked();
-  await page.getByRole('checkbox', { name: 'Images and videos' }).click();  // some
+  await page.getByRole('checkbox', { name: 'Images and videos', exact: true }).click();  // some
   await expect(all).toHaveAttribute('data-indeterminate', 'true');
   await all.click();  // some: then everything there is
   await expect(page.getByRole('checkbox', { name: 'Users and their spaces' })).toBeChecked();
@@ -94,7 +94,7 @@ test('import: another ComfyShelf checked, what it would bring counted per kind, 
   await page.getByRole('button', { name: 'Import', exact: true }).last().click();  // the first: the Sections entry
   await expect(page.getByText('Everything was here already.')).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(page.getByRole('checkbox', { name: 'Images and videos' })).toBeHidden();
+  await expect(page.getByRole('checkbox', { name: 'Images and videos', exact: true })).toBeHidden();
 });
 
 test('import: a ComfyUI checked, then brought in', async ({ page }) => {

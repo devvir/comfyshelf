@@ -15,7 +15,7 @@ from .. import db, users
 
 KINDS = {"images": "Images and videos", "details": "Their details", "inspections": "Inspect results and scores",
          "users": "Users and their spaces", "models": "Models", "workflows": "Workflows and templates", "uploads": "Uploads",
-         "packs": "Node packs", "times": "Generation times", "queue": "Queued jobs", "trash": "Images in the trash"}
+         "packs": "Node packs", "times": "Generation times", "queue": "Queued jobs", "trash": "Images and videos in the trash"}
 ANSWERS = {"same": "the same people", "different": "different people", "ours": "keep this install's", "theirs": "take theirs",
            "both": "keep both", "skip": "skip theirs"}
 RUNNING = ("checking", "fetching", "applying")

@@ -1460,7 +1460,7 @@ every kind that has something to bring, or clears them all:
 | Node packs | Yes | Added to the engine's list. Apply in Tools > Node packs builds them in |
 | Generation times | Yes | They make the queue's time estimates better |
 | Queued jobs | No | Added at the end of this queue |
-| Images in the trash | No | They stay in the trash here |
+| Images and videos in the trash | No | They stay in the trash here |
 
 Where both installs have something different under the same name, a question is shown with a suggested answer:
 
