@@ -53,8 +53,9 @@ the design, the review and its reply hold. Phase 1 is built except for its last 
 
 | Side engines | State |
 | --- | --- |
-| Up to `SIDE_MAX` (8) small engines per card, `side-CARD-NUMBER`, under the Compose profile `side`; their addresses in `.env` (`SIDE_URLS`) | Built in `./shelf`, tested against a made-up `/sys` |
-| The builder runs the first N of each card and stops the rest (`POST /side`); a rebuild restarts those running | Built, tested with stand-ins for Docker |
+| Up to `SIDE_MAX` (16) small engines per card, `side-CARD-NUMBER`, under the Compose profile `side`; their addresses in `.env` (`SIDE_URLS`) | Built in `./shelf`, tested against a made-up `/sys` |
+| The builder runs the first N of each card, N per card, and stops the rest (`POST /side` with `cards`); a rebuild restarts those running | Built, tested with stand-ins for Docker |
+| Auto (`comfy.side.per_card` = `auto`, the default): side engines only while the `side` lane has jobs, on the card kept for Inspect (else every card); added up to four at a time while the card's free memory (minus 2 GB, and the card's last job peak on a card that also makes images) and the machine's available RAM (minus 6 GB) allow, at what one engine was measured to take when the last ones were added or stopped (`side.plan`) | Built, tested with made-up figures; not run on real cards |
 | A card kept for Inspect (`comfy.side.reserve`): while jobs of the lanes `inspect` or `side` wait, it takes only those and the other cards none (`jobqueue._kept_for_inspect`) | Built, tested on stand-in engines |
 | A job's lane (`queue.lane`): Inspect queues Counts alone as `side`, any other Inspect job as `inspect`. Side engines take only that lane; the cards pass over it while a side engine answers (`app/side.py`, `jobqueue._lanes`) | Built, tested on stand-in engines; not run on real cards |
 | On the owner's two B70s: does the node work on Intel, and what do freeing and reloading cost | Not done: needs the machine. The reply asked for this before building; the owner chose to build first and find out on the cards |

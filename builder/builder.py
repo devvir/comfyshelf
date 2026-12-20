@@ -81,12 +81,12 @@ def sides_running() -> list[str]:
     return [n.removeprefix("comfyshelf-") for n in p.stdout.split() if SIDE.fullmatch(n.removeprefix("comfyshelf-"))]
 
 
-def side(per_card: int) -> None:
-    """As many side engines per card as asked running (their first ones), the rest stopped."""
+def side(cards: dict[int, int]) -> None:
+    """As many side engines running on each card (from 1) as asked (their first ones), the rest stopped."""
     try:
         state["step"] = "starting"
         every = sides()
-        want = [s for s in every if int(SIDE.fullmatch(s)[2]) <= per_card]
+        want = [s for s in every if int(SIDE.fullmatch(s)[2]) <= cards.get(int(SIDE.fullmatch(s)[1]), 0)]
         rest = [s for s in sides_running() if s not in want]
         ok = run("--profile", "side", "up", "-d", "--no-deps", *want) if want else True
         if rest:
@@ -405,12 +405,14 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/side":
             n = int(self.headers.get("content-length") or 0)
             try:
-                per = int(json.loads(self.rfile.read(n) or b"{}").get("per_card"))
-            except (ValueError, TypeError):
-                per = -1
-            if not 0 <= per <= 64:
-                return self._json(400, {"error": "per_card: how many side engines each card runs"})
-            return self._start("side", side, per)
+                body = json.loads(self.rfile.read(n) or b"{}")
+                cards = ({int(k): int(v) for k, v in body["cards"].items()} if "cards" in body
+                         else {k: int(body["per_card"]) for k in {int(SIDE.fullmatch(s)[1]) for s in sides()}})
+            except (ValueError, TypeError, KeyError, AttributeError):
+                cards = {0: -1}
+            if not all(0 <= v <= 64 for v in cards.values()):
+                return self._json(400, {"error": "cards: how many side engines each card runs, by card number"})
+            return self._start("side", side, cards)
         if self.path == "/cards":
             n = int(self.headers.get("content-length") or 0)
             try:

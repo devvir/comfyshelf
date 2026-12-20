@@ -429,7 +429,7 @@ def tick(c, client) -> None:
         rounds = [(eng, None) for eng in all_] if every is None else []
         if all_.side:  # the side engines: their lane's jobs (side.py)
             from . import side
-            side.keep(all_)
+            side.keep(c, all_)
             side.look(all_)
             rounds += [(eng, side.LANE) for eng in side.on(all_)]
         _each([h for eng, lane in rounds if (h := _tick(c, eng, all_, lane=lane))])

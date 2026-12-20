@@ -611,12 +611,12 @@ engine_ports() {  # N: a port for each engine, from ENGINE_PORT up, passing thos
 }
 
 side_engines() {  # HW N CARDS: small engines beside each card's, for quick jobs that must not wait in line (Counts).
-                  # SIDE_MAX of them per card (8 unless set in .env), side-CARD-NUMBER, under the profile "side": the
+                  # SIDE_MAX of them per card (16 unless set in .env), side-CARD-NUMBER, under the profile "side": the
                   # app has the builder start as many per card as its setting says. CARDS: each card's line (card render
                   # index); empty: they see what the engine sees. Their names and addresses go in .env (SIDE_URLS)
-  sn=${2:-1} smax=$(port SIDE_MAX); smax=${smax:-8}
+  sn=${2:-1} smax=$(port SIDE_MAX); smax=${smax:-16}
   case $sn in ''|*[!0-9]*) sn=1 ;; esac
-  case $smax in ''|*[!0-9]*) smax=8 ;; esac
+  case $smax in ''|*[!0-9]*) smax=16 ;; esac
   [ "$sn" -ge 1 ] || sn=1
   sports=$(engine_ports "$((sn + 1 + sn * smax))" | cut -d, -f"$((sn + 2))"-)   # past the cards' engines' ports and the one for every card
   surls= sj=1 sk=1

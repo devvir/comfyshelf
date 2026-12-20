@@ -165,8 +165,12 @@ class Cards(Section):  # a machine with several cards: which waiting job a free 
     speed_after: int = S(20, "Only for jobs longer than", "int", "seconds", ge=0, le=86400)
 
 
+SIDE_COUNTS = ("auto", *(str(n) for n in range(17)))  # Auto, or a number for every card (0: off)
+
+
 class Side(Section):  # small engines beside each card's, for quick jobs that must not wait in line (app/side.py)
-    per_card: int = S(0, "Side engines per card", "int", "for Counts, 0 = off", ge=0, le=8)
+    per_card: Literal[SIDE_COUNTS] = S("auto", "Side engines per card", "choice", "for Counts",
+                                       options=(("auto", "Auto"), ("0", "Off"), *((str(n), str(n)) for n in range(1, 17))))
     reserve: int = S(0, "Card for Inspect", "int", "card number, 0 = none", ge=0, le=16)
     per_job: int = S(1, "Images per Inspect job", "int", "images", ge=1, le=64)
 

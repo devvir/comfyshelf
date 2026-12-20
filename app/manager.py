@@ -426,9 +426,9 @@ def engine(action: str, service: str | None = None) -> None:
         raise ManagerError(body.get("error") or f"The builder answered with error {code}.")
 
 
-def side(per_card: int) -> None:
-    """As many side engines per card running as asked (0: none), by the builder."""
-    code, body = _builder("POST", "/side", {"per_card": per_card})
+def side(cards: dict[int, int]) -> None:
+    """As many side engines running on each card (from 1) as asked (0: none), by the builder."""
+    code, body = _builder("POST", "/side", {"cards": {str(k): int(n) for k, n in cards.items()}})
     if code == 409:
         raise ManagerError("A build is running. Try again when the build has finished.")
     if code >= 300:

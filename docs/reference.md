@@ -867,9 +867,17 @@ To keep a card for other programs, write the numbers of the cards to use in `.sh
 A side engine is a small second engine on a card, beside the card's main one. Side engines run Inspect jobs that use
 Counts alone. Those jobs then never wait behind a long job, and a long job never waits behind them.
 
-Turn them on with **Side engines per card** in Settings, ComfyUI, Inspect. Each one holds Counts' detectors on
-its card, about 1 to 2 GB, and some of the machine's memory. While at least one side engine runs, the cards' main
-engines leave Counts jobs to the side engines. When none runs, the main engines take those jobs as usual.
+**Side engines per card** in Settings, ComfyUI, Inspect is **Auto** at first. Auto starts side engines when Counts
+jobs are queued, and stops them five minutes after the last one. It adds them a few at a time, as long as the card
+has memory to spare and the machine has RAM to spare. It measures what each one really takes from how the free
+memory fell when it added the last ones, so another program using the card is taken into account. On a card that
+also makes images, it keeps free what that card's last job needed.
+
+With a card for Inspect (below), Auto runs side engines on that card only. Without one, it runs them on every card.
+**Off** runs none, and a number runs that many on every card, whether jobs are queued or not.
+
+While at least one side engine runs, the cards' main engines leave Counts jobs to the side engines. When none runs,
+the main engines take those jobs as usual.
 
 Inspect runs with Counts and another checker stay on the main engines. There, Counts decides which images the other
 checker looks at.
@@ -878,12 +886,12 @@ checker looks at.
 jobs wait, that card runs only Inspect jobs, and the other cards run everything else. When no Inspect job waits, the
 card runs any job again. A job the card is running when Inspect jobs arrive finishes first.
 
-To give that card to Inspect completely, raise **Side engines per card** too. Counts then runs on the card's side
-engines and the other checkers on its main engine at the same time.
+With Auto, Counts then runs on as many side engines as that card has room for, and the other checkers on its main
+engine at the same time.
 
 | Setting (Settings, ComfyUI, Inspect) | Default |
 |---|---|
-| Side engines per card | 0 (off), up to 8 |
+| Side engines per card | Auto; or Off, or 1 to 16 on every card |
 | Card for Inspect | 0 (none) |
 | Images per Inspect job | 1, up to 64 |
 
@@ -891,7 +899,7 @@ engines and the other checkers on its main engine at the same time.
 results back. For a quick checker like Counts that cost can be most of the time. Checking several images per job
 pays it once for all of them. If one image of a job fails, the whole job fails, and its images can be checked again.
 
-`./shelf` sets up 8 side engines per card. To set up more, write `SIDE_MAX=12` in `.env`, then run `./shelf` again.
+`./shelf` sets up 16 side engines per card. To set up more, write `SIDE_MAX=24` in `.env`, then run `./shelf` again.
 
 ## The Canvas tab
 

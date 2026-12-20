@@ -1580,3 +1580,47 @@ def test_a_job_that_ends_wakes_the_queue(monkeypatch):
     m._run_event("executing", {"prompt_id": "p", "node": None})  # ComfyUI says it twice: one wake
     time.sleep(0.1)
     assert woke == [1]
+
+
+def test_auto_runs_as_many_side_engines_as_the_card_and_the_machine_have_room_for(two, monkeypatch):
+    """Auto: none while the side lane has no jobs. With some, on the card kept for Inspect only: a few at first, then
+    more as long as the card and the machine have room, by what the last ones were measured to take. All stopped a
+    while after the lane's last job."""
+    from app import side
+    c, _fcs, all_ = two
+    GIB = side.GIB
+    monkeypatch.setattr(side, "auto", {})
+    monkeypatch.setattr(side, "_looked", 0.0)
+    monkeypatch.setattr(side, "_busy_at", 0.0)
+    monkeypatch.setattr(side, "reserved", lambda: 2)
+    sides = [engines.Engine(f"side-{k}-{n}", None) for n in range(1, 17) for k in (1, 2)]
+    machine = engines.Engines(all_.all, None, sides)
+    card1, card2 = all_.all
+    card1.free, card2.free, card1.peak = 20 * GIB, 28 * GIB, 8 * GIB
+    t = 1000.0
+    assert side.plan(c, machine, now=t, mem=40 * GIB) == {1: 0, 2: 0}  # the lane has no jobs: none
+    jobqueue.add(c, graph(1), lane=side.LANE)
+    t += side.EVERY
+    assert side.plan(c, machine, now=t, mem=40 * GIB) == {1: 0, 2: 4}  # a few, on the card kept for Inspect
+    t += 1
+    assert side.plan(c, machine, now=t, mem=40 * GIB) == {1: 0, 2: 4}  # within a few seconds: as it was
+    card2.free = 22 * GIB  # the four took 6 GB of the card, and 4 GB of the machine
+    t += side.SETTLE
+    assert side.plan(c, machine, now=t, mem=36 * GIB)[2] == 8
+    assert (side.auto[2]["vram"], side.auto[2]["ram"]) == (int(1.5 * GIB), 1 * GIB)  # what one takes, measured
+    card2.free = 16 * GIB  # four more, as measured
+    t += side.SETTLE
+    assert side.plan(c, machine, now=t, mem=32 * GIB)[2] == 12
+    card2.free = 10 * GIB
+    t += side.SETTLE
+    assert side.plan(c, machine, now=t, mem=28 * GIB)[2] == 16  # (10 - 2) / 1.5: room for five more, sixteen at most
+    card2.free = 1 * GIB  # under the margin (another program took some of the card meanwhile): one fewer
+    t += side.SETTLE
+    assert side.plan(c, machine, now=t, mem=24 * GIB)[2] == 15
+    assert side.on(machine) and all(engines.side_of(e.id)[0] == 2 for e in side.on(machine))
+    c.execute("UPDATE queue SET state = 'done'")
+    c.commit()
+    t += side.IDLE + 1
+    assert side.plan(c, machine, now=t, mem=24 * GIB) == {1: 0, 2: 0}  # no jobs for a while: all stopped
+    monkeypatch.setattr(side, "per_card", lambda: None)
+    assert side.wanted(machine) == {1: 0, 2: 0}

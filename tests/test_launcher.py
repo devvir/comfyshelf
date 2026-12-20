@@ -101,12 +101,12 @@ def test_two_intel_arc_cards_get_an_engine_each_that_sees_only_its_card(project)
     said, env, compose = run(project)
     assert (env["HW_USED"], env["TORCH"]) == ("intel", "xpu")
     made = _services(compose)
-    sides = [f"side-{i}-{j}" for j in range(1, 9) for i in (1, 2)]
+    sides = [f"side-{i}-{j}" for j in range(1, 17) for i in (1, 2)]
     assert list(made) == ["engine", "engine-2", "engine-all", "api", *sides]
-    # up to eight small engines beside each card's, for Counts: on that card only, started by the app as its setting says
+    # up to sixteen small engines beside each card's, for Counts: on that card only, started by the app as its setting says
     assert made["side-1-1"][:4] == ["extends: { file: docker-compose.yml, service: engine }", "container_name: comfyshelf-side-1-1", "profiles: [side]",
                                     'environment: { PORT: "8292" }']
-    assert all("devices: [/dev/dri/renderD128:/dev/dri/renderD128, /dev/dri/card0:/dev/dri/card0]" in made[f"side-1-{j}"] for j in range(1, 9))
+    assert all("devices: [/dev/dri/renderD128:/dev/dri/renderD128, /dev/dri/card0:/dev/dri/card0]" in made[f"side-1-{j}"] for j in range(1, 17))
     assert all("devices: [/dev/dri/renderD129:/dev/dri/renderD129, /dev/dri/card1:/dev/dri/card1]" in made[f"side-2-{j}"] for j in range(1, 9))
     assert env["SIDE_URLS"].split(",")[:3] == ["side-1-1=http://127.0.0.1:8292", "side-2-1=http://127.0.0.1:8293", "side-1-2=http://127.0.0.1:8294"]
     assert "devices: [/dev/dri/renderD128:/dev/dri/renderD128, /dev/dri/card0:/dev/dri/card0]" in made["engine"]
@@ -411,7 +411,7 @@ exit 0
     calls.write_text("")
     (tmp_path / "up").write_text("comfyshelf-side-1-1\ncomfyshelf-side-2-1\ncomfyshelf-side-1-2\ncomfyshelf-engine\n")
     b.state["running"] = True
-    b.side(1)
+    b.side({1: 1, 2: 1})  # each card's own number (Auto gives the card kept for Inspect more than the other)
     assert b.state["ok"], b.log
     b.state["running"] = True
     b.build()
