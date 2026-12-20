@@ -1433,7 +1433,8 @@ An address on your own network or on Tailscale is reached with http. Any other a
 because root's password and the library cross the internet. A plain `http://` address outside your network is
 refused for the same reason.
 
-Check counts what each kind would bring, and what is here already. Each kind has a box:
+Check counts what each kind would bring, and what is here already. Each kind has a box. **All**, above them, ticks
+every kind that has something to bring, or clears them all:
 
 | Kind | Ticked at first | What comes |
 | --- | --- | --- |

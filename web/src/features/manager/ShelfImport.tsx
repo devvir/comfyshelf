@@ -72,6 +72,7 @@ export function ShelfImport() {
   const stop = () => send('stop', () => ok(client.POST('/api/import/stop')));
   const forget = () => send('forget', () => ok(client.DELETE('/api/import')));
   const kinds = s?.kinds ?? {}, choices = s?.choices ?? {}, questions = s?.questions ?? [], room = s?.room ?? [];
+  const can = Object.entries(kinds).filter(([, v]) => v.n).map(([k]) => k), on = can.filter(k => choices[k]).length;  // what there is to import, and how much of it is chosen
   const ticked = Object.values(choices).some(Boolean);
   const choosing = stage === 'ready' || (stage === 'failed' && s?.failed !== 'checking');
   const p = s?.progress;
@@ -84,7 +85,11 @@ export function ShelfImport() {
     </Group>
     {stage === 'failed' && s?.error && <Notice tone="warn">{s.error}</Notice>}
     {s && choosing && Object.keys(kinds).length > 0 && <>
-      <Table className={css.importKinds}><tbody>{Object.entries(kinds).map(([k, v]) => <tr key={k}>
+      <Table className={css.importKinds}><thead><tr>
+        <td style={{ width: 1 }}><Check aria-label="All" checked={can.length > 0 && on === can.length} indeterminate={on > 0 && on < can.length}
+          disabled={!can.length || !!sending} onChange={() => choose({ choices: Object.fromEntries(can.map(k => [k, on < can.length])) })} /></td>
+        <td>All</td><td />
+      </tr></thead><tbody>{Object.entries(kinds).map(([k, v]) => <tr key={k}>
         <td style={{ width: 1 }}><Check aria-label={KINDS[k] ?? k} checked={!!choices[k]} disabled={!v.n || !!sending}
           onChange={on => choose({ choices: { [k]: on } })} /></td>
         <td>{KINDS[k] ?? k}{HINTS[k] && <Hint>{HINTS[k]}</Hint>}</td>

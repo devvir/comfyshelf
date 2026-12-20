@@ -79,6 +79,16 @@ test('import: another ComfyShelf checked, what it would bring counted per kind, 
   await expect(page.getByRole('checkbox', { name: 'Images and videos' })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: 'Images in the trash' })).not.toBeChecked();
   await expect(page.getByRole('row').filter({ hasText: 'Users and their spaces' })).toContainText('1, 0 new');
+  const all = page.getByRole('checkbox', { name: 'All', exact: true });
+  await expect(all).toBeChecked();  // everything there is to import (the trash here has nothing)
+  await all.click();  // everything: then nothing
+  await expect(page.getByRole('checkbox', { name: 'Images and videos' })).not.toBeChecked();
+  await expect(all).not.toBeChecked();
+  await page.getByRole('checkbox', { name: 'Images and videos' }).click();  // some
+  await expect(all).toHaveAttribute('data-indeterminate', 'true');
+  await all.click();  // some: then everything there is
+  await expect(page.getByRole('checkbox', { name: 'Users and their spaces' })).toBeChecked();
+  await expect(all).toBeChecked();
   await page.getByRole('checkbox', { name: 'Users and their spaces' }).click();  // without users: one space for every image
   await expect(page.getByRole('combobox', { name: 'Images go into' })).toHaveValue('root');
   await page.getByRole('button', { name: 'Import', exact: true }).last().click();  // the first: the Sections entry
