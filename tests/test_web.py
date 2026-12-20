@@ -960,6 +960,15 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                 assert r.status_code == 422 and "film_net_fp16" in r.json()["detail"]
                 r = c.post("/api/apply", json={"path": "local:shelf/Upscale/upscale_video.json", "image_ids": [vid["id"], img["id"]]})
                 assert r.status_code == 200 and r.json() == {"sent": 1, "skipped": 1}, r.json()
+                # Extend twice from the same video: two tries, neither a repeat of the other (a new seed each)
+                from unittest import mock
+                with mock.patch("app.routes.applying.graph_mod.check", lambda job, defs: []):  # an engine with Wan 2.2
+                    extend = "local:shelf/Video/wan22_extend_video.json"
+                    for prompt in ("nil", "nil", "a fox"):
+                        assert c.post("/api/apply", json={"path": extend, "image_ids": [vid["id"]], "values": {"Prompt": prompt}}).status_code == 200
+                q = c.get("/api/queue").json()
+                tries = [j for j in q["pending"] if j.get("positive") in ("nil", "a fox")]
+                assert len(tries) == 3 and not any(j["dup_of"] for j in tries), [(j["positive"], j["dup_of"]) for j in tries]
             finally:
                 video.unlink(missing_ok=True)
                 jobs_mod.run_now("scan", context.settings)

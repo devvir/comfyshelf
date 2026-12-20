@@ -2171,11 +2171,20 @@ test("a video's Enhance menu: the templates that work on a video, each with a wi
   await menu(page).getByText('Extend...', { exact: true }).click();
   const dialog = page.getByRole('dialog', { name: /Extend a video/ });
   await expect(dialog.getByLabel('Prompt')).toBeVisible();
-  await expect(dialog.getByLabel('seed')).toBeVisible();
+  await expect(dialog.getByLabel('seed')).toHaveAttribute('placeholder', 'Random');  // a new seed for each job
+  await expect(dialog.getByLabel('seed')).toHaveValue('');
   await dialog.getByLabel('Prompt').fill('She waves at the camera.');
   await dialog.getByRole('button', { name: 'Queue', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  expect(sent).toMatchObject({ path: 'local:shelf/Video/wan22_extend_video.json', values: { Prompt: 'She waves at the camera.' } });
+  expect(sent).toEqual({ path: 'local:shelf/Video/wan22_extend_video.json', image_ids: [expect.any(Number)], front: false, values: { Prompt: 'She waves at the camera.' } });
+  // opened again: the template's settings, not the last window's; a typed seed goes with the job
+  await enhance();
+  await menu(page).getByText('Extend...', { exact: true }).click();
+  await expect(dialog.getByLabel('Prompt')).not.toHaveValue('She waves at the camera.');
+  await dialog.getByLabel('seed').fill('42');
+  await dialog.getByRole('button', { name: 'Queue', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(sent).toMatchObject({ values: { seed: 42 } });
   // Open in canvas: the whole template, the video in it
   await enhance();
   await menu(page).getByText('Slower...', { exact: true }).click();

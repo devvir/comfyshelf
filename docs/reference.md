@@ -581,7 +581,7 @@ a new video, and the video it came from stays as it is. **Open in canvas** shows
 in it. Ctrl+click in the menu queues at once with the template's settings; Shift+click queues at the top. With
 several videos selected, the same settings go to each one.
 
-The seed is new each time the window opens, so queueing again is a new try. Type a seed to make a part again exactly.
+The seed shows **Random**: each job gets a new one, so queueing again is a new try. Type a seed to make a part again exactly.
 
 **Extend** starts its prompt from the latest prompt the video was made with. Extend a video, look at the new part,
 and extend the result again: a long shot grows part by part, and a part that goes wrong is made again before the

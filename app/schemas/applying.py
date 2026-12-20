@@ -22,6 +22,7 @@ class ApplySetting(Out):
     min: float | None = None
     max: float | None = None
     step: float | None = None
+    random: bool = False             # a new random value for each job unless one is given (a seed): value is empty
 
 
 class ApplySettings(Out):

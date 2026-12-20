@@ -3,7 +3,7 @@ file in its loader, or queued for each file chosen, with the settings on its box
 menu's window). Which templates apply, and to what: their extra.shelf (applies_to, menu: app/templates.py).
 
 A setting named Prompt starts as the file's latest prompt, when it has one: Extend a video continues from the part
-before."""
+before. A seed is random for each job queued, unless one is given."""
 from __future__ import annotations
 
 import json
@@ -168,9 +168,9 @@ def settings(iid: int, path: str):
     defs = _defs().get
     out = _settings(wf, defs)
     found = _box(wf)
-    for s in out:  # a seed: a new try's, shown (and kept if queued as it is)
+    for s in out:  # a seed: random for each job unless one is typed (the window shows Random, empty)
         if found and _randomized(found[1], s["name"], defs):
-            s["value"] = random.randint(0, SEEDS)
+            s["value"], s["random"] = None, True
     prompt = next((s for s in out if s["name"] == "Prompt"), None)
     if prompt:
         prompt["value"] = _latest_prompt(db.connect(), iid) or prompt["value"]

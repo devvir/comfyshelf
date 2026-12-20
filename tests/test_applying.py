@@ -39,3 +39,12 @@ def test_the_window_lists_the_model_files_the_engine_lacks_with_where_to_get_the
     assert [(m["name"], m["where"]) for m in got] == [("film_net_fp16.safetensors", "models/frame_interpolation")] and got[0]["url"].startswith("https://")
     film = {"input": {"required": {"model_name": ["COMBO", {"options": ["film_net_fp16.safetensors"]}]}}}
     assert applying._missing(wf, lambda t: film if t == "FrameInterpolationModelLoader" else DEFS(t)) == []
+
+
+def test_a_seed_in_the_window_is_random_for_each_job_unless_one_is_typed(monkeypatch):
+    from types import SimpleNamespace
+    monkeypatch.setattr(applying, "_defs", lambda: SimpleNamespace(get=DEFS))
+    monkeypatch.setattr(applying, "_latest_prompt", lambda c, iid: None)
+    monkeypatch.setattr(applying.db, "connect", lambda: None)
+    got = {s["name"]: s for s in applying.settings(1, "local:shelf/Video/wan22_extend_video.json")["settings"]}
+    assert got["seed"]["random"] and got["seed"]["value"] is None and not got["length"].get("random")

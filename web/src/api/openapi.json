@@ -230,6 +230,11 @@
       ],
       "title": "Options"
      },
+     "random": {
+      "default": false,
+      "title": "Random",
+      "type": "boolean"
+     },
      "step": {
       "anyOf": [
        {

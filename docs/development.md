@@ -234,5 +234,5 @@ each test (`web/e2e/fixtures.ts`): import `test` and `expect` from there. `ruff 
 A template whose `extra.shelf` has `"applies_to": "videos"` (or `"images"`) and a `"menu"` name appears in the
 Enhance menu of every file of that kind. The template needs a `LoadVideo` (or `LoadImage`) node at its top level:
 the file goes there. The window shows the settings on the template's subgraph box. A setting named `Prompt` starts
-as the file's latest prompt. A setting whose widget inside randomizes after each run, such as a seed, starts with a
-new random value. The routes are in `app/routes/applying.py`.
+as the file's latest prompt. A setting whose widget inside randomizes after each run, such as a seed, shows Random:
+each job gets a new value unless one is typed. The routes are in `app/routes/applying.py`.

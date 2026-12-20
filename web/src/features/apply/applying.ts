@@ -12,7 +12,7 @@ import { toast, toastError, type MenuEntry, type MenuEvent } from '../../ui';
 const KEY = ['applying'];
 
 /** The window's request: the template, and the files it is for (the first one is the card asked on). */
-export interface ApplyRequest { path: string; menu: string; it: Card; ids: number[] }
+export interface ApplyRequest { path: string; menu: string; it: Card; ids: number[]; opened?: number }
 export const useApply = create<{ req: ApplyRequest | null }>()(() => ({ req: null }));
 
 /** The templates, asked once and kept: the menu reads them as it opens. */
@@ -29,7 +29,7 @@ export const settingsOf = (path: string, iid: number) =>
 /** Ctrl or Shift+click: queued at once, unless the engine lacks a file (the window offers it). */
 async function quick(req: ApplyRequest, front: boolean) {
   const s = await settingsOf(req.path, req.it.id);
-  if (s.missing.length) useApply.setState({ req });
+  if (s.missing.length) useApply.setState({ req: { ...req, opened: Date.now() } });
   else await queue(req.path, req.menu, req.ids, front);
 }
 
@@ -50,7 +50,7 @@ export function applyEntries(list: Applicable[], it: Card, sel: Card[]): MenuEnt
       const ids = many ? [it.id, ...same.filter(x => x !== it.id)] : [it.id];
       const req = { path: t.path, menu: t.menu, it, ids };
       if (ev.shiftKey || ev.ctrlKey || ev.metaKey) quick(req, ev.shiftKey).catch(toastError);
-      else useApply.setState({ req });
+      else useApply.setState({ req: { ...req, opened: Date.now() } });
     },
   }));
 }

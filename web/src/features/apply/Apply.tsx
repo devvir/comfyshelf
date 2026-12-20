@@ -15,9 +15,9 @@ import { queue, settingsOf, useApply } from './applying';
 
 /** One setting's field, as its widget inside the template is. */
 function Field({ s, value, onChange }: { s: ApplySetting; value: unknown; onChange: (v: unknown) => void }) {
-  if (s.kind === 'INT' || s.kind === 'FLOAT')
+  if (s.kind === 'INT' || s.kind === 'FLOAT')  // a random one (a seed): empty is a new value for each job
     return <NumberField kind={s.kind === 'INT' ? 'int' : 'float'} min={s.min ?? undefined} max={s.max ?? undefined} step={s.step ?? undefined}
-      value={value as number} onChange={onChange} aria-label={s.name} />;
+      value={value as number ?? ''} placeholder={s.random ? 'Random' : undefined} onChange={v => onChange(v === '' ? undefined : v)} aria-label={s.name} />;
   if (s.kind === 'BOOLEAN') return <Toggle checked={!!value} label={s.name} onChange={onChange} />;
   if (s.kind === 'COMBO') return <ComfySelect value={value == null ? null : String(value)} data={(s.options ?? []).map(String)} onChange={onChange} aria-label={s.name} />;
   if (s.multiline) return <TextArea value={String(value ?? '')} minRows={3} maxRows={10} onChange={onChange} aria-label={s.name} />;
@@ -26,15 +26,19 @@ function Field({ s, value, onChange }: { s: ApplySetting; value: unknown; onChan
 
 export function Apply() {
   const req = useApply(a => a.req), close = () => useApply.setState({ req: null });
-  const { data, error } = useQuery({ queryKey: ['apply-settings', req?.path, req?.it.id], enabled: !!req, queryFn: () => settingsOf(req!.path, req!.it.id) });
+  // read each time the window opens (req.opened): a window opened again starts from the template, not from before
+  const { data, error } = useQuery({ queryKey: ['apply-settings', req?.path, req?.it.id, req?.opened], enabled: !!req, gcTime: 0,
+    queryFn: () => settingsOf(req!.path, req!.it.id) });
   const blocked = !!data?.missing.length;
-  const [values, setValues] = useState<Record<string, unknown>>({}), [busy, setBusy] = useState(false), [failed, setFailed] = useState<string | null>(null);
-  useEffect(() => { setValues(Object.fromEntries((data?.settings ?? []).map(s => [s.name, s.value]))); setFailed(null); }, [data]);
+  // what was changed here; the rest as the template has it (a refresh, after a download, keeps the changes)
+  const [edits, setEdits] = useState<Record<string, unknown>>({}), [busy, setBusy] = useState(false), [failed, setFailed] = useState<string | null>(null);
+  useEffect(() => { setEdits({}); setFailed(null); }, [req]);
+  const valueOf = (s: ApplySetting) => s.name in edits ? edits[s.name] : s.value;
   const n = req?.ids.length ?? 0;
   const send = async (front: boolean) => {
     if (!req || busy) return;
     setBusy(true); setFailed(null);
-    const changed = Object.fromEntries(Object.entries(values).filter(([k, v]) => data?.settings.find(s => s.name === k)?.value !== v));
+    const changed = Object.fromEntries(Object.entries(edits).filter(([, v]) => v !== undefined));  // a seed left empty: random
     try { await queue(req.path, req.menu, req.ids, front, changed); close(); }
     catch (e) { setFailed(errorText(e)); }
     finally { setBusy(false); }
@@ -47,7 +51,7 @@ export function Apply() {
           {blocked && <FormRow full><NeededFiles items={data.missing} blocking changed={() => void queryClient.invalidateQueries({ queryKey: ['apply-settings'] })} /></FormRow>}
           {data && !data.settings.length && <FormRow full>This template has no settings to change.</FormRow>}
           {data?.settings.map(s => <FormRow key={s.name} label={s.name}>
-            <Field s={s} value={values[s.name]} onChange={v => setValues(x => ({ ...x, [s.name]: v }))} /></FormRow>)}
+            <Field s={s} value={valueOf(s)} onChange={v => setEdits(x => ({ ...x, [s.name]: v }))} /></FormRow>)}
         </FormGrid>
       </DialogLayout></DialogBody>
       <QueueFooter label={n > 1 ? `Queue ${n}` : 'Queue'} disabled={!data || blocked} busy={busy} onQueue={send} onClose={close}
