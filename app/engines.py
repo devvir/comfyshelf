@@ -55,13 +55,14 @@ class Engine:
     probe_at: float = 0.0         # while not answering: when it is asked again, beside the queue (probe)
     probing: bool = False
     looking: bool = False         # look_later: being asked on a thread of its own
+    heard: float = 0.0            # when it last answered
 
     @property
     def aside(self) -> bool:
         return time.time() < self.aside_until
 
     def answered(self) -> None:
-        self.silent_since = 0.0
+        self.silent_since, self.heard = 0.0, time.time()
 
     def silent(self) -> float:
         """Not answering: for how many seconds."""
@@ -95,6 +96,30 @@ EVERY = "Every card"      # that engine's name, as people see it
 def shared_url() -> str | None:
     """The address of the engine that sees every card (./shelf writes ENGINE_ALL_URL on a machine with several)."""
     return os.environ.get("ENGINE_ALL_URL", "").strip() or None
+
+
+SIDE = re.compile(r"side-(\d+)-(\d+)")  # a side engine's id (./shelf's service): side-CARD-NUMBER
+
+
+def side_urls() -> list[tuple[str, str]]:
+    """The side engines ./shelf wrote (SIDE_URLS: side-1-1=http://..., ...): (id, address), in its order."""
+    out = []
+    for part in os.environ.get("SIDE_URLS", "").split(","):
+        name, _, url = part.strip().partition("=")
+        if SIDE.fullmatch(name) and url:
+            out.append((name, url))
+    return out
+
+
+def side_of(eng_id: str) -> tuple[int, int] | None:
+    """A side engine's card (from 1) and its number on that card; None for any other engine."""
+    m = SIDE.fullmatch(eng_id or "")
+    return (int(m[1]), int(m[2])) if m else None
+
+
+def side_label(eng_id: str) -> str:
+    card, n = side_of(eng_id) or (0, 0)
+    return f"Side {n} of card {card}"
 
 
 KNOWN = "engines_known"  # the setting: the cards the engines had when the app last started
@@ -242,6 +267,7 @@ class Engines:
     """The machine's engines, in order (the first is the one everything that is not a job asks: nodes, models)."""
     all: list[Engine] = field(default_factory=list)
     shared: Engine | None = None  # one more engine that sees every card, for a job given all of them (speed.py); not one of all
+    side: list[Engine] = field(default_factory=list)  # small engines beside the cards' for quick jobs (side.py); not of all
 
     def __iter__(self):
         return iter(self.all)
@@ -258,7 +284,7 @@ class Engines:
         eid = (row or {}).get("engine") if isinstance(row, dict) else None
         if eid == SHARED and self.shared is not None:
             return self.shared
-        return next((e for e in self.all if e.id == eid), self.all[0])
+        return next((e for e in [*self.all, *self.side] if e.id == eid), self.all[0])
 
 
 class Monitors:
@@ -271,7 +297,7 @@ class Monitors:
         self.all = all_
 
     def _each(self):
-        return [e.monitor for e in [*self.all, *([self.all.shared] if self.all.shared else [])] if e.monitor is not None]
+        return [e.monitor for e in [*self.all, *([self.all.shared] if self.all.shared else []), *self.all.side] if e.monitor is not None]
 
     def start(self) -> None:
         for m in self._each():

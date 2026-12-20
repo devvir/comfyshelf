@@ -477,7 +477,9 @@ hardware() {  # the engine's build and devices for this machine's GPU: .env and 
     elif [ "$hw" = cpu ]; then
       echo "    {}"
       more_engines "$(port ENGINES)"   # for working on ComfyShelf: several engines without several cards
+      side_engines "$hw" "$(port ENGINES)" ""
     elif [ "$found" -le 1 ] || [ "$n" -lt 1 ]; then card_devices "$hw" all   # one card (or none told apart): the engine sees what there is, as ever
+      side_engines "$hw" 1 ""
     else   # several cards: an engine for each one used, which sees its own card and no other (docs/multi-gpu.md)
       ports=$(engine_ports "$n") urls= i=1
       printf '%s\n' "$cards" | while read -r card render idx; do
@@ -508,6 +510,7 @@ hardware() {  # the engine's build and devices for this machine's GPU: .env and 
         names=$(printf '%s\n' "$cards" | awk 'NF {printf "%s%s", (n++ ? "," : ""), $1}')   # which card each engine has: the app lets go of what it kept by engine when these change
         echo "    environment: { ENGINE_URLS: \"$urls\", ENGINE_ALL_URL: \"http://127.0.0.1:$all_port\", ENGINE_CARDS: \"$names\" }"
       fi
+      side_engines "$hw" "$n" "$cards"
     fi
   } > compose.hardware.yml.new   # whole or not at all: a question left unanswered leaves the file as it was
   mv compose.hardware.yml.new compose.hardware.yml
@@ -605,6 +608,41 @@ engine_ports() {  # N: a port for each engine, from ENGINE_PORT up, passing thos
     p=$((p + 1))
   done
   echo "$out"
+}
+
+side_engines() {  # HW N CARDS: small engines beside each card's, for quick jobs that must not wait in line (Counts).
+                  # SIDE_MAX of them per card (8 unless set in .env), side-CARD-NUMBER, under the profile "side": the
+                  # app has the builder start as many per card as its setting says. CARDS: each card's line (card render
+                  # index); empty: they see what the engine sees. Their names and addresses go in .env (SIDE_URLS)
+  sn=${2:-1} smax=$(port SIDE_MAX); smax=${smax:-8}
+  case $sn in ''|*[!0-9]*) sn=1 ;; esac
+  case $smax in ''|*[!0-9]*) smax=8 ;; esac
+  [ "$sn" -ge 1 ] || sn=1
+  sports=$(engine_ports "$((sn + 1 + sn * smax))" | cut -d, -f"$((sn + 2))"-)   # past the cards' engines' ports and the one for every card
+  surls= sj=1 sk=1
+  while [ "$sj" -le "$smax" ]; do
+    si=1
+    while [ "$si" -le "$sn" ]; do
+      sp=$(echo "$sports" | cut -d, -f"$sk")
+      surls="${surls:+$surls,}side-$si-$sj=http://127.0.0.1:$sp"
+      echo "  side-$si-$sj:"
+      echo "    extends: { file: docker-compose.yml, service: engine }"
+      echo "    container_name: comfyshelf-side-$si-$sj"; desk_net
+      echo "    profiles: [side]"
+      if [ -n "$3" ]; then
+        sline=$(printf '%s\n' "$3" | sed -n "${si}p")
+        scard=$(echo "$sline" | cut -d' ' -f1) srender=$(echo "$sline" | cut -d' ' -f2) sidx=$(echo "$sline" | cut -d' ' -f3)
+        echo "    environment: { PORT: \"$sp\"$(card_env "$1" "$scard") }"
+        card_devices "$1" "$scard" "$srender" "$sidx"
+      else
+        echo "    environment: { PORT: \"$sp\" }"
+        [ "$1" = cpu ] || card_devices "$1" all
+      fi
+      si=$((si + 1)) sk=$((sk + 1))
+    done
+    sj=$((sj + 1))
+  done
+  setenv SIDE_URLS "$surls"
 }
 
 more_engines() {  # N: the services of the engines after the first (engine-2, engine-3...), and their addresses for the API.

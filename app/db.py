@@ -209,7 +209,8 @@ CREATE TABLE IF NOT EXISTS queue (   -- ComfyShelf's own queue (jobqueue.py): th
   skips       INTEGER NOT NULL DEFAULT 0,  -- how often a job behind it was taken first (dispatch.py)
   why         TEXT,                     -- why it was taken ahead of others, as the Queue says it
   retried     INTEGER NOT NULL DEFAULT 0,  -- it ran out of memory on one card and was given to another (once)
-  inputs      TEXT                      -- the pictures it needs: handed to the engine with it (JSON pairs of path and name)
+  inputs      TEXT,                     -- the pictures it needs: handed to the engine with it (JSON pairs of path and name)
+  lane        TEXT                      -- side: a quick job for the side engines (side.py); NULL: the cards'
 );
 CREATE TABLE IF NOT EXISTS needs (       -- the most memory a set of models took on a card (dispatch.py): learned from jobs that ran
   models TEXT PRIMARY KEY,               -- the model files, sorted, one per line
@@ -217,6 +218,7 @@ CREATE TABLE IF NOT EXISTS needs (       -- the most memory a set of models took
   at     REAL
 );
 CREATE INDEX IF NOT EXISTS ix_queue_state ON queue(state, position);
+CREATE INDEX IF NOT EXISTS ix_queue_lane ON queue(state, lane, position);  -- each lane's line (side.py)
 CREATE INDEX IF NOT EXISTS ix_sub_sig ON submissions(gen_sig);
 CREATE INDEX IF NOT EXISTS ix_sub_status ON submissions(status);
 CREATE INDEX IF NOT EXISTS ix_sub_prompt ON submissions(prompt_id);  -- a job's submission, by the job's id

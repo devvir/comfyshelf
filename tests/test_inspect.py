@@ -201,6 +201,7 @@ def test_a_run_sets_checked_flaws_and_what_was_said(app, monkeypatch):
     try:
         r = c.post("/api/inspect", json={**run, "checkers": [{"id": "counts"}, {"id": "magicassessor", "options": {"people_only": True}}]}).json()
         assert r["sent"] == 1, r
+        assert [x[0] for x in db.connect().execute("SELECT lane FROM queue WHERE state = 'waiting'")] == [None]  # MagicAssessor too: the cards'
         _done(c)
         got = c.get(f"/api/images/{it['id']}").json()
         attrs = got["attrs"]
@@ -221,6 +222,9 @@ def test_a_run_sets_checked_flaws_and_what_was_said(app, monkeypatch):
             cc.execute("UPDATE inspections SET settings = NULL WHERE checker = 'counts'"); cc.commit()
         old = c.post("/api/inspect", json=run).json()
         assert old["ask"] == {"images": 1, "unknown": 1, "checkers": ["Counts"]}, old
+        c.post("/api/inspect", json={**run, "again": True})
+        assert [x[0] for x in db.connect().execute("SELECT lane FROM queue WHERE state = 'waiting'")] == ["side"]  # Counts alone: the side engines'
+        _done(c)
         kept = c.post("/api/inspect", json={**changed, "again": False}).json()
         assert (kept["sent"], kept["checked"]) == (0, 1), kept  # the earlier results stand
         r = c.post("/api/inspect", json={**changed, "again": True}).json()

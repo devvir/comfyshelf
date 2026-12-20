@@ -315,7 +315,8 @@ def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
             def also(pid, sub=sub, job=job):
                 c.execute("INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, profile) VALUES (?,?,?,?,?,?,?,?)", (pid, *sub))
                 c.execute("INSERT OR REPLACE INTO inspect_jobs (prompt_id, sha256, profile, checkers, rule) VALUES (?,?,?,?,?)", (pid, *job))
-            jobqueue.add(c, graph, front=front, also=also, inputs=[(str(path), name)])
+            quick = all(o["checker"] == "counts" for o in outs.values())  # Counts alone: the side engines' while they run
+            jobqueue.add(c, graph, front=front, also=also, inputs=[(str(path), name)], lane="side" if quick else None)
             out["sent"] += 1
     out["not_sent"] = len(jobs) - out["sent"]
     if out["sent"]:

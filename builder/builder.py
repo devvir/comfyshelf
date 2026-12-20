@@ -64,6 +64,41 @@ def engines() -> list[str]:
 SHARED = "engine-all"  # the engine that sees every card (Speed): ./shelf writes it under a profile, so it starts only when asked
 
 
+SIDE = re.compile(r"side-(\d+)-(\d+)")  # the small engines beside each card's (./shelf: side-CARD-NUMBER, under the profile "side")
+
+
+def sides() -> list[str]:
+    """Every side engine ./shelf wrote for this machine."""
+    try:
+        out = subprocess.run(["docker", "compose", "--profile", "side", "config", "--services"], capture_output=True, text=True, env=ENV, timeout=60).stdout
+    except (OSError, subprocess.SubprocessError):
+        out = ""
+    return sorted((s for s in out.split() if SIDE.fullmatch(s)), key=lambda s: tuple(int(x) for x in SIDE.fullmatch(s).groups()))
+
+
+def sides_running() -> list[str]:
+    p = subprocess.run(["docker", "ps", "--format", "{{.Names}}", "--filter", "name=comfyshelf-side-"], capture_output=True, text=True, env=ENV)
+    return [n.removeprefix("comfyshelf-") for n in p.stdout.split() if SIDE.fullmatch(n.removeprefix("comfyshelf-"))]
+
+
+def side(per_card: int) -> None:
+    """As many side engines per card as asked running (their first ones), the rest stopped."""
+    try:
+        state["step"] = "starting"
+        every = sides()
+        want = [s for s in every if int(SIDE.fullmatch(s)[2]) <= per_card]
+        rest = [s for s in sides_running() if s not in want]
+        ok = run("--profile", "side", "up", "-d", "--no-deps", *want) if want else True
+        if rest:
+            ok = run("--profile", "side", "stop", *rest) and ok
+        state["ok"] = ok
+    except Exception as e:  # noqa: BLE001
+        log.append(f"builder: {e}")
+        state["ok"] = False
+    finally:
+        state.update(running=False, finished=time.time(), step=None)
+
+
 def shared_runs() -> bool:
     p = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", "comfyshelf-engine-all"], capture_output=True, text=True, env=ENV)
     return p.stdout.strip() == "true"
@@ -100,10 +135,12 @@ def build() -> None:
         ok = run("--progress", "plain", "build", "engine")
         if ok:
             state["step"] = "restarting"
-            again = shared_runs()
+            again, side_on = shared_runs(), sides_running()
             ok = run("up", "-d", "--no-deps", *engines())
             if ok and again:  # it was running: the new build for it too
                 ok = run("--profile", "speed", "up", "-d", "--no-deps", SHARED)
+            if ok and side_on:  # so were these
+                ok = run("--profile", "side", "up", "-d", "--no-deps", *side_on)
         if ok:
             built = CONFIG / "built"
             built.mkdir(exist_ok=True)
@@ -365,6 +402,15 @@ class Handler(BaseHTTPRequestHandler):
             if only and only != SHARED and only not in engines():
                 return self._json(404, {"error": "This machine has no such engine."})
             return self._start("engine", engine, action, only)
+        if self.path == "/side":
+            n = int(self.headers.get("content-length") or 0)
+            try:
+                per = int(json.loads(self.rfile.read(n) or b"{}").get("per_card"))
+            except (ValueError, TypeError):
+                per = -1
+            if not 0 <= per <= 64:
+                return self._json(400, {"error": "per_card: how many side engines each card runs"})
+            return self._start("side", side, per)
         if self.path == "/cards":
             n = int(self.headers.get("content-length") or 0)
             try:

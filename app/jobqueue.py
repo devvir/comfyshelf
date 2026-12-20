@@ -131,14 +131,16 @@ def batch(c):
 
 
 def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None, front: bool = False, source: str = "ComfyShelf",
-        after: str | None = None, also: Callable[[str], None] | None = None, inputs: list[tuple[str, str]] | None = None) -> str:
+        after: str | None = None, also: Callable[[str], None] | None = None, inputs: list[tuple[str, str]] | None = None,
+        lane: str | None = None) -> str:
     """Queue a job: at the end, or at the front (ahead of every waiting job; not the running one), or right after
     another job (the next of a batch sent to the front: the batch stays in its order). Its id.
     The job belongs to the request's user and space (users.py): its images go there.
     also: writes that belong with the job (what was sent, in submissions), given its id and made in the same
     transaction, so no tick can hand the engine a job whose submission isn't written yet.
     inputs: the pictures the job needs, (path here, name in the engine's input folder): handed to the engine that
-    runs it when it is (hand_in), not now. Queueing is a put: it never waits on an engine."""
+    runs it when it is (hand_in), not now. Queueing is a put: it never waits on an engine.
+    lane: side for a quick job the side engines take while they run (side.py); None: the cards'."""
     from . import users
     w = users.current()
     if w and not w.can_add:
@@ -174,9 +176,9 @@ def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None,
     if getattr(_many, "jobs", None) is None and c.in_transaction:
         c.commit()  # what the caller wrote for this job is kept now: nothing written is held while waiting for the lock (see batch)
     with _lock:
-        c.execute("INSERT INTO queue (id, position, state, graph, extra, created_at, source, profile, user, inputs) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        c.execute("INSERT INTO queue (id, position, state, graph, extra, created_at, source, profile, user, inputs, lane) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                   (pid, (_behind(c, after) if after else None) or (_top(c) if front else at if at is not None else _bottom(c)), JOB.WAITING, json.dumps(graph), json.dumps(ex),
-                   time.time(), source, profile, user, json.dumps([list(x) for x in inputs]) if inputs else None))
+                   time.time(), source, profile, user, json.dumps([list(x) for x in inputs]) if inputs else None, lane))
         if also:
             also(pid)
         if getattr(_many, "jobs", None) is not None:  # one of a batch: written and said with the rest
@@ -421,6 +423,12 @@ def tick(c, client) -> None:
         if every is None:
             for eng in all_:
                 _tick(c, eng, all_)
+        if all_.side:  # the side engines: their lane's jobs (side.py)
+            from . import side
+            side.keep(all_)
+            side.look(all_)
+            for eng in side.on(all_):
+                _tick(c, eng, all_, lane=side.LANE)
         from . import placeholders
         with _lock:
             placeholders.sync(c)  # the running jobs' rows in the gallery
@@ -566,10 +574,11 @@ def _silent(c, eng: engines.Engine) -> None:
             c.commit()
 
 
-def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = False) -> None:
-    """settle_only: the engine that sees every card. Its job is settled here; what it is handed is speed.take's."""
-    client, alone = eng.client, len(all_) == 1
-    if not alone and eng.id in engines.stopped(c):
+def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = False, lane: str | None = None) -> None:
+    """settle_only: the engine that sees every card. Its job is settled here; what it is handed is speed.take's.
+    lane: a side engine's (side.py): it takes only that lane's jobs, in their order."""
+    client, alone = eng.client, len(all_) == 1 and lane is None
+    if lane is None and not alone and eng.id in engines.stopped(c):
         return  # root stopped this card's engine: nothing to settle (its job went back in line), nothing to hand it
     if eng.silent_since and not alone:  # not answering: asked beside the queue, so the other cards are fed meanwhile
         engines.probe(eng)
@@ -614,7 +623,7 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
                         c.execute(f"UPDATE queue SET state = '{JOB.WAITING}', position=?, engine=NULL, why=NULL, started_at=NULL WHERE id=?", (_top(c), run["id"]))
                         c.commit()
                         return
-                    if _again(c, run, eng, all_):  # given to a card with more room, once: this card was short of it
+                    if lane is None and _again(c, run, eng, all_):  # given to a card with more room, once: this card was short of it
                         eng.fault(ended[1] or "", alone)
                         return
                     if engines.short_of_memory(ended[1]):  # no card has more room: the job's, unless jobs of other models fail too
@@ -635,7 +644,7 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
                 return
     if settle_only or eng.aside:
         return  # it kept failing jobs: left alone for a while (engines.py)
-    if not alone and count_waiting(c) and not paused(c):
+    if lane is None and not alone and count_waiting(c) and not paused(c):
         for i, e in enumerate(all_):  # each card as it is now (asked without the queue's lock, at most once a second each)
             if not e.silent_since:
                 engines.look(e)
@@ -644,11 +653,12 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
         if paused(c):
             return
         policy = _policy()
-        rows = c.execute(f"SELECT id, engine, pin, skips FROM queue WHERE state = '{JOB.WAITING}' ORDER BY position, created_at LIMIT ?", (policy.window,)).fetchall()
+        lanes = _lanes(lane, all_)
+        rows = c.execute(f"SELECT id, engine, pin, skips FROM queue WHERE state = '{JOB.WAITING}'{lanes} ORDER BY position, created_at LIMIT ?", (policy.window,)).fetchall()
         # a job kept or held for a card that is stopped or not one of the machine's any more is any card's
-        usable = {e.id for e in all_} - (set() if alone else engines.stopped(c))
+        usable = {e.id for e in [*all_, *all_.side]} - (set() if alone else engines.stopped(c))
         ok = lambda v: v if v in usable else None  # noqa: E731
-        if alone:  # one engine: the line's order, as ever
+        if alone or lane:  # one engine, or a side engine: the line's order, as ever
             line = [dispatch.Job(r["id"], ok(r["engine"]), pin=ok(r["pin"])) for r in rows]
             took = dispatch.pick(line, eng.id, policy=policy)
         else:
@@ -703,6 +713,18 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             client._req("POST", "/queue", {"delete": [nxt["id"]]})
         except comfy.ComfyError:
             pass
+
+
+def _lanes(lane: str | None, all_: engines.Engines) -> str:
+    """Which jobs an engine may take, as SQL: a side engine its lane's only; a card's engine every job, but those of
+    the side lane while a side engine is running (side.py)."""
+    if lane:
+        return f" AND lane = '{lane}'"
+    if all_.side:
+        from . import side
+        if side.answering(all_):
+            return " AND lane IS NULL"
+    return ""
 
 
 def _started(c, nxt, eng: engines.Engine) -> bool:

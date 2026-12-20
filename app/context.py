@@ -53,13 +53,17 @@ def _engines() -> engines_.Engines:
         shared = engines_.Engine(engines_.SHARED, client, engines_.EVERY, Monitor(every, cid, lost=client.restarting, engine=engines_.SHARED))
     if len(out) > 1 or db.get_setting(db.connect(), engines_.KNOWN) is not None:
         engines_.renumbered(db.connect(), os.environ.get("ENGINE_CARDS", "").strip() or ",".join(e.client.url for e in out))
-    return engines_.Engines(out, shared)
+    side = []
+    for name, url in engines_.side_urls():  # the small engines beside each card's (side.py): there, running only when their setting says
+        client = comfy.Client(url, client_id=cid, models_dir=models, keep=_keep(name))
+        side.append(engines_.Engine(name, client, engines_.side_label(name), Monitor(url, cid, lost=client.restarting, engine=name)))
+    return engines_.Engines(out, shared, side)
 
 
 engines = engines_.machine = _engines()
 comfy_client = engines.first.client  # what is not a job (nodes, models, uploads) asks the first: every engine has the same
 # started with the web app. One engine: its own monitor, as ever; several: all of them, asked as one
-monitor = engines.first.monitor if len(engines) == 1 else engines_.Monitors(engines)
+monitor = engines.first.monitor if len(engines) == 1 and not engines.side else engines_.Monitors(engines)
 shelf = Shelf(settings.shelf_dir)
 if len(engines) == 1:  # the address in the settings is the one engine's; several are ./shelf's to set
     prefs.on("comfy.server.url", lambda url: (comfy_client.set_url(url), engines.first.monitor.set_url(url)))

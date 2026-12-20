@@ -426,6 +426,15 @@ def engine(action: str, service: str | None = None) -> None:
         raise ManagerError(body.get("error") or f"The builder answered with error {code}.")
 
 
+def side(per_card: int) -> None:
+    """As many side engines per card running as asked (0: none), by the builder."""
+    code, body = _builder("POST", "/side", {"per_card": per_card})
+    if code == 409:
+        raise ManagerError("A build is running. Try again when the build has finished.")
+    if code >= 300:
+        raise ManagerError(body.get("error") or f"The builder answered with error {code}.")
+
+
 # ---------------------------------------------------------------- bringing in a ComfyUI install (./shelf import)
 def import_check(folder: str) -> dict:
     """What bringing in the ComfyUI at FOLDER would do: whether it is one, its models' and images' size and files,

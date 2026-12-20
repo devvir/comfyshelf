@@ -50,6 +50,12 @@ the design, the review and its reply hold. Phase 1 is built except for its last 
 | A job the shared engine refuses or fails for its own reasons runs on one card, and every card is left alone for five minutes | Built, tested |
 | The image is described without the node (`speed.unsplit` in `arrival.py`), so its signature is the job's | Built, tested |
 | The Queue says Every card on the job and beside the cards (Ready, or Not available and why) | Built |
+
+| Side engines | State |
+| --- | --- |
+| Up to `SIDE_MAX` (8) small engines per card, `side-CARD-NUMBER`, under the Compose profile `side`; their addresses in `.env` (`SIDE_URLS`) | Built in `./shelf`, tested against a made-up `/sys` |
+| The builder runs the first N of each card and stops the rest (`POST /side`); a rebuild restarts those running | Built, tested with stand-ins for Docker |
+| A job's lane (`queue.lane`): Inspect queues Counts alone as `side`. Side engines take only that lane; the cards pass over it while a side engine answers (`app/side.py`, `jobqueue._lanes`) | Built, tested on stand-in engines; not run on real cards |
 | On the owner's two B70s: does the node work on Intel, and what do freeing and reloading cost | Not done: needs the machine. The reply asked for this before building; the owner chose to build first and find out on the cards |
 
 ## Goal

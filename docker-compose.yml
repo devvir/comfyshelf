@@ -46,6 +46,7 @@ services:
       WEB_PORT: ${PORT:-8865}               # the page's port: to recognise a tunnel to it (app/tunnel.py)
       ENGINE_CONFIG: /engine
       BUILDER_URL: http://127.0.0.1:${BUILDER_PORT:-8866}
+      SIDE_URLS: ${SIDE_URLS:-}             # the side engines' addresses (./shelf writes them; they run when the setting is on)
       SHELF_TOKEN: ${SHELF_TOKEN:?run ./shelf}  # sent to the engines, the builder and HADM (app/shelf_token.py)
     volumes:
       - ${DATA_FOLDER:-.}/output:/comfyui/output       # your data: here, or in DATA_FOLDER (./shelf data)

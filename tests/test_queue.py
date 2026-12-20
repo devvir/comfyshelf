@@ -1485,3 +1485,39 @@ def test_a_jobs_pictures_go_to_the_engine_when_it_is_handed_over(tmp_path, monke
     with pytest.raises(comfy.ComfyError, match="gone.png is gone from the library"):
         jobqueue.hand_in(None, gone, Engine())
     jobqueue.hand_in(None, {"inputs": None, "profile": 0}, Engine())  # a job with none: nothing to do
+
+
+def test_side_engines_take_their_lanes_jobs_and_the_cards_never_wait_behind_them(two, monkeypatch, tmp_path):
+    """Counts alone (the side lane) goes to the side engines while one runs, and only there; with none running, the
+    cards take those jobs as any other, so nothing waits for an engine that is off."""
+    import time as _time
+
+    from app import side
+    c, fcs, all_ = two
+    for fc in fcs:
+        fc.run_seconds = 30
+    fs = FakeComfy(tmp_path / "side", run_seconds=0.2)
+    srv = fs.serve()
+    try:
+        eng = engines.Engine("side-1-1", comfy.Client(f"http://127.0.0.1:{srv.server_address[1]}"), engines.side_label("side-1-1"))
+        all_.side.append(eng)
+        monkeypatch.setattr(side, "per_card", lambda: 1)
+        quick = [jobqueue.add(c, graph(s), lane=side.LANE) for s in (1, 2, 3)]  # first in line
+        slow = [jobqueue.add(c, graph(s)) for s in (4, 5)]
+        eng.answered()
+        jobqueue.set_paused(c, False)
+        jobqueue.tick(c, all_)
+        assert {on(c, slow[0]), on(c, slow[1])} == {"gpu0", "gpu1"}  # the cards passed over the side lane's jobs
+        assert on(c, quick[0]) == "side-1-1" and len(fs.received) == 1
+        deadline = _time.time() + 10
+        while jobqueue.waiting_ids(c) and _time.time() < deadline:  # the side engine works through its lane, beside the cards
+            jobqueue.tick(c, all_)
+            _time.sleep(0.05)
+        assert sorted(fs.client_of) == sorted(quick) and all(p not in fs.client_of for p in slow)
+        assert eng.label == "Side 1 of card 1"
+        # the side engine off (not answering): the cards take that lane's jobs as any other
+        assert jobqueue._lanes(None, all_) == " AND lane IS NULL"
+        eng.silent_since, eng.heard = _time.time() - 60, 0.0
+        assert jobqueue._lanes(None, all_) == ""
+    finally:
+        srv.shutdown()

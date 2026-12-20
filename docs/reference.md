@@ -862,6 +862,24 @@ A card whose engine keeps failing is set aside and tried again later. Its jobs g
 To keep a card for other programs, write the numbers of the cards to use in `.shelf/engine/cards` (for example
 `1`), then run `./shelf` again.
 
+### Side engines
+
+A side engine is a small second engine on a card, beside the card's main one. Side engines run Inspect jobs that use
+Counts alone. Those jobs then never wait behind a long job, and a long job never waits behind them.
+
+Turn them on with **Side engines per card** in Settings, ComfyUI, Side engines. Each one holds Counts' detectors on
+its card, about 1 to 2 GB, and some of the machine's memory. While at least one side engine runs, the cards' main
+engines leave Counts jobs to the side engines. When none runs, the main engines take those jobs as usual.
+
+Inspect runs with Counts and another checker stay on the main engines. There, Counts decides which images the other
+checker looks at.
+
+| Setting (Settings, ComfyUI, Side engines) | Default |
+|---|---|
+| Side engines per card | 0 (off), up to 8 |
+
+`./shelf` sets up 8 side engines per card. To set up more, write `SIDE_MAX=12` in `.env`, then run `./shelf` again.
+
 ## The Canvas tab
 
 The Canvas tab is ComfyShelf's own editor for ComfyUI workflows. It works like ComfyUI's page.
