@@ -7,6 +7,7 @@ import type { Card, NavPrompt } from '../../api/types';
 import { filterQuery, listQuery, focusOn, useUi } from '../../store/ui';
 import { session, useSession } from '../../store/session';
 import { inPin, type Pin } from '../../lib/stack';
+import { makingFirst } from '../../lib/making';
 
 export const pageSize = (mode: string) => mode === 'compare' ? 1000 : 200;
 export const CUSTOM = 'custom';  // the sort the user arranges by dragging (rows and columns)
@@ -87,7 +88,8 @@ export function useGallery() {
 
   // what was read is published once, in useGalleryPage: every view (this one's too) reads the page from there, so no
   // two of them can show different lists
-  const read: Card[] = useMemo(() => images.data?.items ?? [], [images.data]);
+  const newest = (list.sort === 'made' && list.desc !== false) || list.sort === CUSTOM;  // Generated, newest first (also within a custom row)
+  const read: Card[] = useMemo(() => newest ? makingFirst(images.data?.items ?? []) : images.data?.items ?? [], [images.data, newest]);
   useEffect(() => { useGalleryPage.setState({ items: read, total, pages }); }, [read, total, pages]);
   useEffect(() => { useGalleryPage.setState({ nav: navList }); }, [navList]);
   const shown = useGalleryPage();
