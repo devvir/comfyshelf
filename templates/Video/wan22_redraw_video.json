@@ -1,0 +1,1452 @@
+{
+ "last_node_id": 20,
+ "last_link_id": 31,
+ "config": {},
+ "extra": {
+  "ds": {
+   "scale": 0.6,
+   "offset": [
+    60,
+    120
+   ]
+  },
+  "shelf": {
+   "title": "Redraw a video (Wan 2.2)",
+   "purpose": "Sharper detail in a video, like a hires pass for pictures.",
+   "description": "The video is resized to about 1280×720 (megapixels: 0.88; 0.38 keeps Wan's 832×480), then Wan 2.2's low-noise model, the one that draws detail, redraws it at a low denoise: motion and composition stay, detail and sharpness come back. Denoise sets how much changes: 0.2 is light, 0.4 redraws more. Describe the video in the prompt. Any length works: the video is redrawn in overlapping windows of 81 frames. The sound and frame rate are kept. For faded colours, use Fix colours first.",
+   "tags": [
+    "Video",
+    "Upscale",
+    "Wan 2.2"
+   ],
+   "applies_to": "videos",
+   "menu": "Redraw",
+   "vram": 24,
+   "stages": [
+    "Models",
+    "Prompt",
+    "Video",
+    "Size",
+    "Redraw",
+    "Save"
+   ]
+  }
+ },
+ "version": 0.4,
+ "nodes": [
+  {
+   "id": 9,
+   "type": "LoadVideo",
+   "pos": [
+    -420,
+    0
+   ],
+   "size": [
+    340,
+    108
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "VIDEO",
+     "type": "VIDEO",
+     "links": [
+      24
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadVideo"
+   },
+   "widgets_values": [
+    "example.mp4",
+    "image"
+   ],
+   "title": "Video"
+  },
+  {
+   "id": 20,
+   "type": "6da790f3-7ee8-597d-b0af-dd5b7d6fb497",
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    440,
+    346
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "title": "Redraw a video (Wan 2.2)",
+   "inputs": [
+    {
+     "name": "Video",
+     "type": "VIDEO",
+     "link": 24
+    },
+    {
+     "name": "Prompt",
+     "type": "STRING",
+     "widget": {
+      "name": "Prompt"
+     },
+     "link": null
+    },
+    {
+     "name": "Wan low-noise model",
+     "type": "COMBO",
+     "widget": {
+      "name": "Wan low-noise model"
+     },
+     "link": null
+    },
+    {
+     "name": "megapixels",
+     "type": "FLOAT",
+     "widget": {
+      "name": "megapixels"
+     },
+     "link": null
+    },
+    {
+     "name": "seed",
+     "type": "INT",
+     "widget": {
+      "name": "seed"
+     },
+     "link": null
+    },
+    {
+     "name": "denoise",
+     "type": "FLOAT",
+     "widget": {
+      "name": "denoise"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "name": "video",
+     "type": "VIDEO",
+     "links": [
+      26
+     ]
+    }
+   ],
+   "properties": {},
+   "widgets_values": [
+    "Sharp details, clear focus, natural colours, high quality video.",
+    "wan2.2_t2v_low_noise_14B_fp8_scaled.safetensors",
+    0.88,
+    0,
+    0.3
+   ]
+  },
+  {
+   "id": 19,
+   "type": "SaveVideo",
+   "pos": [
+    520,
+    0
+   ],
+   "size": [
+    340,
+    204
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "video",
+     "type": "VIDEO",
+     "link": 26
+    }
+   ],
+   "outputs": [
+    {
+     "name": "video",
+     "type": "VIDEO",
+     "links": [],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "SaveVideo"
+   },
+   "widgets_values": [
+    "video/ComfyShelf",
+    "auto",
+    "auto",
+    "auto"
+   ]
+  }
+ ],
+ "links": [
+  [
+   24,
+   9,
+   0,
+   20,
+   0,
+   "VIDEO"
+  ],
+  [
+   26,
+   20,
+   0,
+   19,
+   0,
+   "VIDEO"
+  ]
+ ],
+ "groups": [],
+ "definitions": {
+  "subgraphs": [
+   {
+    "id": "6da790f3-7ee8-597d-b0af-dd5b7d6fb497",
+    "version": 1,
+    "revision": 0,
+    "config": {},
+    "name": "Redraw a video (Wan 2.2)",
+    "state": {
+     "lastGroupId": 6,
+     "lastNodeId": 18,
+     "lastLinkId": 31,
+     "lastRerouteId": 0
+    },
+    "inputNode": {
+     "id": -10,
+     "bounding": [
+      -260,
+      0,
+      120,
+      160
+     ]
+    },
+    "outputNode": {
+     "id": -20,
+     "bounding": [
+      6560,
+      0,
+      120,
+      60
+     ]
+    },
+    "inputs": [
+     {
+      "name": "Video",
+      "type": "VIDEO",
+      "linkIds": [
+       6
+      ],
+      "label": "Video",
+      "id": "91a94ea3-1d52-587f-be20-2b78b80e03ab"
+     },
+     {
+      "name": "Prompt",
+      "type": "STRING",
+      "linkIds": [
+       27
+      ],
+      "label": "Prompt",
+      "id": "c9d41100-ba43-55cc-a657-7caa100802eb"
+     },
+     {
+      "name": "Wan low-noise model",
+      "type": "COMBO",
+      "linkIds": [
+       28
+      ],
+      "label": "Wan low-noise model",
+      "id": "481e96ec-9a50-5a31-b35e-51a31e7403e7"
+     },
+     {
+      "name": "megapixels",
+      "type": "FLOAT",
+      "linkIds": [
+       29
+      ],
+      "label": "megapixels",
+      "id": "451da0b0-f064-59cc-8695-89a67d35ac6e"
+     },
+     {
+      "name": "seed",
+      "type": "INT",
+      "linkIds": [
+       30
+      ],
+      "label": "seed",
+      "id": "1e5c79a2-a7ce-592c-aaba-80e22ccb9031"
+     },
+     {
+      "name": "denoise",
+      "type": "FLOAT",
+      "linkIds": [
+       31
+      ],
+      "label": "denoise",
+      "id": "4d2c26ca-d207-526b-8444-312fd0983a31"
+     }
+    ],
+    "outputs": [
+     {
+      "name": "video",
+      "type": "VIDEO",
+      "linkIds": [
+       25
+      ],
+      "label": "video",
+      "id": "9019e730-90df-53ff-b526-3e50f59cff47"
+     }
+    ],
+    "widgets": [],
+    "nodes": [
+     {
+      "id": 1,
+      "type": "CLIPLoader",
+      "pos": [
+       0,
+       0
+      ],
+      "size": [
+       340,
+       172
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+       {
+        "name": "CLIP",
+        "type": "CLIP",
+        "links": [
+         4,
+         5
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "CLIPLoader",
+       "models": [
+        {
+         "name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+         "directory": "text_encoders"
+        }
+       ]
+      },
+      "widgets_values": [
+       "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+       "wan",
+       "default"
+      ],
+      "title": "Wan text encoder"
+     },
+     {
+      "id": 2,
+      "type": "VAELoader",
+      "pos": [
+       0,
+       222
+      ],
+      "size": [
+       340,
+       108
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+       {
+        "name": "VAE",
+        "type": "VAE",
+        "links": [
+         13,
+         19
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "VAELoader",
+       "models": [
+        {
+         "name": "wan_2.1_vae.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan_2.1_vae.safetensors",
+         "directory": "vae"
+        }
+       ]
+      },
+      "widgets_values": [
+       "wan_2.1_vae.safetensors"
+      ],
+      "title": "Wan VAE"
+     },
+     {
+      "id": 3,
+      "type": "UNETLoader",
+      "pos": [
+       0,
+       380
+      ],
+      "size": [
+       340,
+       140
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "unet_name",
+        "type": "COMBO",
+        "widget": {
+         "name": "unet_name"
+        },
+        "link": 28
+       }
+      ],
+      "outputs": [
+       {
+        "name": "MODEL",
+        "type": "MODEL",
+        "links": [
+         1
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "UNETLoader",
+       "models": [
+        {
+         "name": "wan2.2_t2v_low_noise_14B_fp8_scaled.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_t2v_low_noise_14B_fp8_scaled.safetensors",
+         "directory": "diffusion_models"
+        }
+       ]
+      },
+      "widgets_values": [
+       "wan2.2_t2v_low_noise_14B_fp8_scaled.safetensors",
+       "default"
+      ],
+      "title": "Wan low-noise model"
+     },
+     {
+      "id": 4,
+      "type": "LoraLoaderModelOnly",
+      "pos": [
+       400,
+       0
+      ],
+      "size": [
+       340,
+       142
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 1
+       }
+      ],
+      "outputs": [
+       {
+        "name": "MODEL",
+        "type": "MODEL",
+        "links": [
+         2
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "LoraLoaderModelOnly",
+       "models": [
+        {
+         "name": "wan2.2_t2v_lightx2v_4steps_lora_v1.1_low_noise.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/loras/wan2.2_t2v_lightx2v_4steps_lora_v1.1_low_noise.safetensors",
+         "directory": "loras"
+        }
+       ]
+      },
+      "widgets_values": [
+       "wan2.2_t2v_lightx2v_4steps_lora_v1.1_low_noise.safetensors",
+       1.0
+      ],
+      "title": "4-step LoRA (low noise)"
+     },
+     {
+      "id": 7,
+      "type": "CLIPTextEncode",
+      "pos": [
+       1680,
+       0
+      ],
+      "size": [
+       420,
+       228
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "clip",
+        "type": "CLIP",
+        "link": 4
+       },
+       {
+        "name": "text",
+        "type": "STRING",
+        "widget": {
+         "name": "text"
+        },
+        "link": 27
+       }
+      ],
+      "outputs": [
+       {
+        "name": "CONDITIONING",
+        "type": "CONDITIONING",
+        "links": [
+         15
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "CLIPTextEncode"
+      },
+      "widgets_values": [
+       "Sharp details, clear focus, natural colours, high quality video."
+      ],
+      "title": "Prompt"
+     },
+     {
+      "id": 8,
+      "type": "CLIPTextEncode",
+      "pos": [
+       1680,
+       278
+      ],
+      "size": [
+       420,
+       228
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "clip",
+        "type": "CLIP",
+        "link": 5
+       }
+      ],
+      "outputs": [
+       {
+        "name": "CONDITIONING",
+        "type": "CONDITIONING",
+        "links": [
+         16
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "CLIPTextEncode"
+      },
+      "widgets_values": [
+       "oversaturated colors, overexposed, static, blurry details, subtitles, style, artwork, painting, still image, dull gray overall, worst quality, low quality, JPEG artifacts, ugly, mutilated, extra fingers, poorly drawn hands, poorly drawn face, deformed, disfigured, malformed limbs, fused fingers, motionless scene, cluttered background, three legs, crowded background, walking backwards"
+      ],
+      "title": "Negative prompt (not used at CFG 1)"
+     },
+     {
+      "id": 10,
+      "type": "GetVideoComponents",
+      "pos": [
+       2640,
+       0
+      ],
+      "size": [
+       340,
+       190
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "video",
+        "type": "VIDEO",
+        "link": 6
+       }
+      ],
+      "outputs": [
+       {
+        "name": "images",
+        "type": "IMAGE",
+        "links": [
+         7
+        ],
+        "slot_index": 0
+       },
+       {
+        "name": "audio",
+        "type": "AUDIO",
+        "links": [
+         22
+        ],
+        "slot_index": 1
+       },
+       {
+        "name": "fps",
+        "type": "FLOAT",
+        "links": [
+         21
+        ],
+        "slot_index": 2
+       },
+       {
+        "name": "bit_depth",
+        "type": "COMBO",
+        "links": [],
+        "slot_index": 3
+       },
+       {
+        "name": "color_space",
+        "type": "COMBO",
+        "links": [],
+        "slot_index": 4
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "GetVideoComponents"
+      },
+      "widgets_values": []
+     },
+     {
+      "id": 5,
+      "type": "ModelSamplingSD3",
+      "pos": [
+       800,
+       0
+      ],
+      "size": [
+       340,
+       118
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 2
+       }
+      ],
+      "outputs": [
+       {
+        "name": "MODEL",
+        "type": "MODEL",
+        "links": [
+         3
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "ModelSamplingSD3"
+      },
+      "widgets_values": [
+       5
+      ]
+     },
+     {
+      "id": 11,
+      "type": "ImageScaleToTotalPixels",
+      "pos": [
+       3120,
+       0
+      ],
+      "size": [
+       340,
+       172
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "image",
+        "type": "IMAGE",
+        "link": 7
+       },
+       {
+        "name": "megapixels",
+        "type": "FLOAT",
+        "widget": {
+         "name": "megapixels"
+        },
+        "link": 29
+       }
+      ],
+      "outputs": [
+       {
+        "name": "IMAGE",
+        "type": "IMAGE",
+        "links": [
+         8,
+         10
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "ImageScaleToTotalPixels"
+      },
+      "widgets_values": [
+       "lanczos",
+       0.88,
+       16
+      ],
+      "title": "Size to redraw at"
+     },
+     {
+      "id": 6,
+      "type": "WanContextWindowsManual",
+      "pos": [
+       1200,
+       0
+      ],
+      "size": [
+       340,
+       364
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 3
+       }
+      ],
+      "outputs": [
+       {
+        "name": "MODEL",
+        "type": "MODEL",
+        "links": [
+         14
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "WanContextWindowsManual"
+      },
+      "widgets_values": [
+       81,
+       16,
+       "standard_uniform",
+       1,
+       false,
+       "pyramid",
+       true,
+       false,
+       false
+      ],
+      "title": "Windows of 81 frames"
+     },
+     {
+      "id": 12,
+      "type": "GetImageSize",
+      "pos": [
+       3520,
+       0
+      ],
+      "size": [
+       340,
+       142
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "image",
+        "type": "IMAGE",
+        "link": 8
+       }
+      ],
+      "outputs": [
+       {
+        "name": "width",
+        "type": "INT",
+        "links": [],
+        "slot_index": 0
+       },
+       {
+        "name": "height",
+        "type": "INT",
+        "links": [],
+        "slot_index": 1
+       },
+       {
+        "name": "batch_size",
+        "type": "INT",
+        "links": [
+         9
+        ],
+        "slot_index": 2
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "GetImageSize"
+      },
+      "widgets_values": [],
+      "title": "Frames in the video"
+     },
+     {
+      "id": 13,
+      "type": "ComfyMathExpression",
+      "pos": [
+       3920,
+       0
+      ],
+      "size": [
+       340,
+       280
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "values.a",
+        "type": "FLOAT,INT,BOOLEAN",
+        "link": 9
+       }
+      ],
+      "outputs": [
+       {
+        "name": "FLOAT",
+        "type": "FLOAT",
+        "links": [],
+        "slot_index": 0
+       },
+       {
+        "name": "INT",
+        "type": "INT",
+        "links": [
+         11
+        ],
+        "slot_index": 1
+       },
+       {
+        "name": "BOOL",
+        "type": "BOOLEAN",
+        "links": [],
+        "slot_index": 2
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "ComfyMathExpression"
+      },
+      "widgets_values": [
+       "a - (a - 1) % 4"
+      ],
+      "title": "Frames Wan can take (4 × n + 1)"
+     },
+     {
+      "id": 14,
+      "type": "ImageFromBatch",
+      "pos": [
+       4320,
+       0
+      ],
+      "size": [
+       340,
+       142
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "image",
+        "type": "IMAGE",
+        "link": 10
+       },
+       {
+        "name": "length",
+        "type": "INT",
+        "link": 11,
+        "widget": {
+         "name": "length"
+        }
+       }
+      ],
+      "outputs": [
+       {
+        "name": "IMAGE",
+        "type": "IMAGE",
+        "links": [
+         12
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "ImageFromBatch"
+      },
+      "widgets_values": [
+       0,
+       1
+      ]
+     },
+     {
+      "id": 15,
+      "type": "VAEEncodeTiled",
+      "pos": [
+       4800,
+       0
+      ],
+      "size": [
+       340,
+       230
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "pixels",
+        "type": "IMAGE",
+        "link": 12
+       },
+       {
+        "name": "vae",
+        "type": "VAE",
+        "link": 13
+       }
+      ],
+      "outputs": [
+       {
+        "name": "LATENT",
+        "type": "LATENT",
+        "links": [
+         17
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "VAEEncodeTiled"
+      },
+      "widgets_values": [
+       512,
+       64,
+       64,
+       8
+      ]
+     },
+     {
+      "id": 16,
+      "type": "KSampler",
+      "pos": [
+       5200,
+       0
+      ],
+      "size": [
+       340,
+       346
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 14
+       },
+       {
+        "name": "positive",
+        "type": "CONDITIONING",
+        "link": 15
+       },
+       {
+        "name": "negative",
+        "type": "CONDITIONING",
+        "link": 16
+       },
+       {
+        "name": "latent_image",
+        "type": "LATENT",
+        "link": 17
+       },
+       {
+        "name": "seed",
+        "type": "INT",
+        "widget": {
+         "name": "seed"
+        },
+        "link": 30
+       },
+       {
+        "name": "denoise",
+        "type": "FLOAT",
+        "widget": {
+         "name": "denoise"
+        },
+        "link": 31
+       }
+      ],
+      "outputs": [
+       {
+        "name": "LATENT",
+        "type": "LATENT",
+        "links": [
+         18
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "KSampler"
+      },
+      "widgets_values": [
+       0,
+       "randomize",
+       8,
+       1.0,
+       "euler",
+       "simple",
+       0.3
+      ],
+      "title": "Redraw"
+     },
+     {
+      "id": 17,
+      "type": "VAEDecodeTiled",
+      "pos": [
+       5600,
+       0
+      ],
+      "size": [
+       340,
+       230
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "samples",
+        "type": "LATENT",
+        "link": 18
+       },
+       {
+        "name": "vae",
+        "type": "VAE",
+        "link": 19
+       }
+      ],
+      "outputs": [
+       {
+        "name": "IMAGE",
+        "type": "IMAGE",
+        "links": [
+         20
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "VAEDecodeTiled"
+      },
+      "widgets_values": [
+       512,
+       64,
+       64,
+       8
+      ]
+     },
+     {
+      "id": 18,
+      "type": "CreateVideo",
+      "pos": [
+       6080,
+       0
+      ],
+      "size": [
+       340,
+       262
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "images",
+        "type": "IMAGE",
+        "link": 20
+       },
+       {
+        "name": "fps",
+        "type": "FLOAT",
+        "link": 21,
+        "widget": {
+         "name": "fps"
+        }
+       },
+       {
+        "name": "audio",
+        "type": "AUDIO",
+        "link": 22
+       }
+      ],
+      "outputs": [
+       {
+        "name": "VIDEO",
+        "type": "VIDEO",
+        "links": [
+         25
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "CreateVideo"
+      },
+      "widgets_values": [
+       30.0,
+       "auto",
+       "sRGB",
+       "auto",
+       "none"
+      ]
+     }
+    ],
+    "groups": [
+     {
+      "title": "Models",
+      "bounding": [
+       -30,
+       -70,
+       1600,
+       630
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Prompt",
+      "bounding": [
+       1650,
+       -70,
+       480,
+       616
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Video",
+      "bounding": [
+       2210,
+       -70,
+       800,
+       300
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Size",
+      "bounding": [
+       3090,
+       -70,
+       1600,
+       390
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Redraw",
+      "bounding": [
+       4770,
+       -70,
+       1200,
+       456
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Save",
+      "bounding": [
+       6050,
+       -70,
+       800,
+       372
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     }
+    ],
+    "links": [
+     {
+      "id": 1,
+      "origin_id": 3,
+      "origin_slot": 0,
+      "target_id": 4,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 2,
+      "origin_id": 4,
+      "origin_slot": 0,
+      "target_id": 5,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 3,
+      "origin_id": 5,
+      "origin_slot": 0,
+      "target_id": 6,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 4,
+      "origin_id": 1,
+      "origin_slot": 0,
+      "target_id": 7,
+      "target_slot": 0,
+      "type": "CLIP"
+     },
+     {
+      "id": 5,
+      "origin_id": 1,
+      "origin_slot": 0,
+      "target_id": 8,
+      "target_slot": 0,
+      "type": "CLIP"
+     },
+     {
+      "id": 6,
+      "origin_id": -10,
+      "origin_slot": 0,
+      "target_id": 10,
+      "target_slot": 0,
+      "type": "VIDEO"
+     },
+     {
+      "id": 7,
+      "origin_id": 10,
+      "origin_slot": 0,
+      "target_id": 11,
+      "target_slot": 0,
+      "type": "IMAGE"
+     },
+     {
+      "id": 8,
+      "origin_id": 11,
+      "origin_slot": 0,
+      "target_id": 12,
+      "target_slot": 0,
+      "type": "IMAGE"
+     },
+     {
+      "id": 9,
+      "origin_id": 12,
+      "origin_slot": 2,
+      "target_id": 13,
+      "target_slot": 0,
+      "type": "INT"
+     },
+     {
+      "id": 10,
+      "origin_id": 11,
+      "origin_slot": 0,
+      "target_id": 14,
+      "target_slot": 0,
+      "type": "IMAGE"
+     },
+     {
+      "id": 11,
+      "origin_id": 13,
+      "origin_slot": 1,
+      "target_id": 14,
+      "target_slot": 1,
+      "type": "INT"
+     },
+     {
+      "id": 12,
+      "origin_id": 14,
+      "origin_slot": 0,
+      "target_id": 15,
+      "target_slot": 0,
+      "type": "IMAGE"
+     },
+     {
+      "id": 13,
+      "origin_id": 2,
+      "origin_slot": 0,
+      "target_id": 15,
+      "target_slot": 1,
+      "type": "VAE"
+     },
+     {
+      "id": 14,
+      "origin_id": 6,
+      "origin_slot": 0,
+      "target_id": 16,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 15,
+      "origin_id": 7,
+      "origin_slot": 0,
+      "target_id": 16,
+      "target_slot": 1,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 16,
+      "origin_id": 8,
+      "origin_slot": 0,
+      "target_id": 16,
+      "target_slot": 2,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 17,
+      "origin_id": 15,
+      "origin_slot": 0,
+      "target_id": 16,
+      "target_slot": 3,
+      "type": "LATENT"
+     },
+     {
+      "id": 18,
+      "origin_id": 16,
+      "origin_slot": 0,
+      "target_id": 17,
+      "target_slot": 0,
+      "type": "LATENT"
+     },
+     {
+      "id": 19,
+      "origin_id": 2,
+      "origin_slot": 0,
+      "target_id": 17,
+      "target_slot": 1,
+      "type": "VAE"
+     },
+     {
+      "id": 20,
+      "origin_id": 17,
+      "origin_slot": 0,
+      "target_id": 18,
+      "target_slot": 0,
+      "type": "IMAGE"
+     },
+     {
+      "id": 21,
+      "origin_id": 10,
+      "origin_slot": 2,
+      "target_id": 18,
+      "target_slot": 1,
+      "type": "FLOAT"
+     },
+     {
+      "id": 22,
+      "origin_id": 10,
+      "origin_slot": 1,
+      "target_id": 18,
+      "target_slot": 2,
+      "type": "AUDIO"
+     },
+     {
+      "id": 25,
+      "origin_id": 18,
+      "origin_slot": 0,
+      "target_id": -20,
+      "target_slot": 0,
+      "type": "VIDEO"
+     },
+     {
+      "id": 27,
+      "origin_id": -10,
+      "origin_slot": 1,
+      "target_id": 7,
+      "target_slot": 1,
+      "type": "STRING"
+     },
+     {
+      "id": 28,
+      "origin_id": -10,
+      "origin_slot": 2,
+      "target_id": 3,
+      "target_slot": 0,
+      "type": "COMBO"
+     },
+     {
+      "id": 29,
+      "origin_id": -10,
+      "origin_slot": 3,
+      "target_id": 11,
+      "target_slot": 1,
+      "type": "FLOAT"
+     },
+     {
+      "id": 30,
+      "origin_id": -10,
+      "origin_slot": 4,
+      "target_id": 16,
+      "target_slot": 4,
+      "type": "INT"
+     },
+     {
+      "id": 31,
+      "origin_id": -10,
+      "origin_slot": 5,
+      "target_id": 16,
+      "target_slot": 5,
+      "type": "FLOAT"
+     }
+    ],
+    "extra": {}
+   }
+  ]
+ }
+}

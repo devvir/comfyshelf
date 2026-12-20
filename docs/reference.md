@@ -630,10 +630,15 @@ since they do not work on a video.
 | Entry | What it does |
 |---|---|
 | Extend | Five more seconds after the end of the video, from a prompt |
+| Fix colours | Colours that faded or drifted brought back to those of the first frame |
 | Fix identity | One person drawn again in every frame as they look in the first frame |
+| Redraw | Sharper detail: the video redrawn at a low denoise, at up to 720p, like a hires pass for a picture |
 | Smoother motion | Twice the frames, at twice the frame rate |
 | Slower | Slow motion without stutter, up to four times slower |
 | Upscale 2× | The video twice as large, nothing drawn again |
+
+Upscale 2× makes the video larger but adds no detail. Redraw adds detail, and can make the video larger at the same
+time. For a video whose colours faded, use Fix colours before Redraw.
 
 Each entry opens a window with the settings on the template's box. Change any of them, then **Queue**. The result is
 a new video, and the video it came from stays as it is. **Open in canvas** shows the whole template with the video
@@ -878,7 +883,7 @@ ComfyShelf's own templates cover the everyday jobs, each ready to run, with the 
 | Video: HunyuanVideo 1.5 | Text to video and image to video at 720p, or at 1080p with its super-resolution model |
 | Video: MiniMax H3 | Video with stereo sound from text or a picture, at 20 steps or 8 (FastH3). A new scene with the characters in your pictures. First frame to last frame (Pika H3 Flex) |
 | Video: Kandinsky 5 | Text to video and image to video with a small 2B model, prompts in English or Russian |
-| Video: any | Smoother motion. Slower motion |
+| Video: any | Smoother motion. Slower motion. Fix colours that fade or drift, matched to the first frame. Redraw a video for sharper detail at up to 720p, like a hires pass (Wan 2.2) |
 | Two models | Z-Image composition with an SDXL finish, also from your words. A Z-Image picture animated with Wan 2.2 |
 
 Outside Basics, a template shows as one box, as ComfyUI's own templates do. The box holds the settings people change
