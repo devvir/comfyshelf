@@ -2263,6 +2263,24 @@ test('a video plays in the side panel, fits it, and zooms as a picture does', as
   await panel.getByRole('button', { name: 'Zoom in' }).click();
   await expect(video).toHaveAttribute('style', /scale\(/);
   await page.keyboard.press('0');
+  // a server that does not answer what the menu asks: the menu opens anyway, at once, without what it could not learn
+  const hang = async (r: import('@playwright/test').Route) => { await new Promise(ok => setTimeout(ok, 5000)); await r.fallback().catch(() => {}); };
+  await page.route(/\/api\/images\/\d+\/artifacts$/, hang);
+  await page.route(/\/api\/apply$/, hang);
+  await panel.getByRole('button', { name: 'More actions' }).click();
+  await expect(menu(page).getByText('Compare with...', { exact: true })).toBeVisible({ timeout: 1500 });
+  await page.keyboard.press('Escape');
+  await page.unroute(/\/api\/images\/\d+\/artifacts$/);
+  await page.unroute(/\/api\/apply$/);
+  // a right-click on the video: its menu, as on its card
+  await expect.poll(async () => {  // once the late answers are in: what they add is there too
+    await video.click({ button: 'right' });
+    await menu(page).getByText('Compare with...', { exact: true }).waitFor();
+    const n = await menu(page).getByText('Enhance', { exact: true }).count();
+    await page.keyboard.press('Escape');
+    return n;
+  }, { timeout: 15000 }).toBe(1);
+  await expect(menu(page)).toHaveCount(0);
   // its frames along a strip: a press near the end takes the video there, paused
   await expect(panel.locator('img[src^="/test-frame/"]')).toHaveCount(8);
   const endBox = (await panel.getByRole('slider', { name: 'Keep end' }).boundingBox())!;
