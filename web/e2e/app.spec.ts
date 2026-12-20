@@ -1801,6 +1801,10 @@ test('a machine with two cards: two jobs run at once, each shown with its card; 
     // the strip says what each card is doing; Run on keeps the waiting job for one card
     const strip = page.getByRole('list', { name: 'Cards' });
     await expect(strip.getByRole('listitem')).toHaveText([/Card A\s*Running/, /Card B\s*Running/]);
+    const tall = (await strip.boundingBox())!.height;  // one line, whatever it says and however narrow the window: the queue under it never moves
+    await page.setViewportSize({ width: 640, height: 900 });
+    expect((await strip.boundingBox())!.height).toBe(tall);
+    await page.setViewportSize({ width: 1280, height: 720 });
     await page.locator('tr[data-job]').first().click({ button: 'right' });
     await menu(page).getByText('Run on').hover();
     await menu(page).getByText('Card B', { exact: true }).click();
@@ -1826,6 +1830,8 @@ test('a machine with two cards: two jobs run at once, each shown with its card; 
     await page.getByRole('tab', { name: /^Queue/ }).click();
     await page.getByRole('button', { name: 'Stop', exact: true }).click();
     await expect(runs).toHaveCount(0);
+    await expect(strip.getByRole('listitem')).toHaveText([/Card A\s*Idle/, /Card B\s*Idle/]);
+    expect((await strip.boundingBox())!.height).toBe(tall);  // between jobs: the same
     await expect(page.locator('tr[data-job]')).toHaveCount(3);
     const q = await (await request.get('/api/queue')).json();
     expect(q.ids).toEqual(sent.prompt_ids);  // the two that ran are first again, as they were

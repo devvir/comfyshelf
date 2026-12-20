@@ -16,11 +16,14 @@ const KEY = ['engines'];
 const read = () => ok(client.GET('/api/engines'));
 type Card = Awaited<ReturnType<typeof read>>[number];
 
+const useCardsQuery = (root: boolean) => useQuery({ queryKey: KEY, queryFn: read, enabled: root, refetchInterval: SAFETY, staleTime: 0 });
 /** The machine's cards, when there are several and the user is root (else none). */
-export const useCards = (root: boolean) => useQuery({ queryKey: KEY, queryFn: read, enabled: root, refetchInterval: SAFETY, staleTime: 0 }).data?.filter((_, __, all) => all.length > 1) ?? [];
+export const useCards = (root: boolean) => useCardsQuery(root).data?.filter((_, __, all) => all.length > 1) ?? [];
+/** Root's cards not read yet: the strip's line is kept for them meanwhile, so the queue under it does not move when they come. */
+export function useCardsComing(root: boolean) { const q = useCardsQuery(root); return root && q.isPending; }
 // what the cards do changes when a job starts or ends, an engine stops or answers again, or the builder changes them
 const again = gathered(() => void queryClient.invalidateQueries({ queryKey: KEY }), 200);
-onEvent(['job.started', 'job.ended', 'queue.empty', 'engine.back', 'engine.stopped', 'build.changed', 'stream.back'], again);
+onEvent(['job.started', 'job.ended', 'job.queued', 'queue.changed', 'queue.empty', 'engine.back', 'engine.stopped', 'build.changed', 'stream.back'], again);
 const cardsNow = () => { const all = queryClient.getQueryData<Card[]>(KEY) ?? []; return all.length > 1 ? all : []; };
 
 const STATE: Record<string, string> = { running: 'Running', idle: 'Idle', aside: 'Set aside', silent: 'Not answering', stopped: 'Stopped' };
@@ -38,18 +41,23 @@ function useNow(on: boolean): number {
 }
 
 /** Each card and what it is doing. */
-export function CardStrip({ cards }: { cards: Card[] }) {
+/** Each card and what it is doing: one line of a fixed height whatever it says (what does not fit is cut short and
+ * said whole on hover), so the queue under it never moves. coming: the cards are not read yet: the line is kept. */
+export function CardStrip({ cards, coming = false }: { cards: Card[]; coming?: boolean }) {
   const speed = useSpeed(cards.length > 1);
   const now = useNow(cards.some(c => c.state === 'aside' && c.again != null));
-  if (!cards.length) return null;
+  if (!cards.length) return coming ? <div className={s.cards} aria-hidden /> : null;
   return <Group gap="lg" className={s.cards} role="list" aria-label="Cards">
-    {cards.map(c => <span key={c.id} role="listitem" data-card-state={c.state}
-      title={c.state === 'aside' ? c.why || undefined : c.models?.length ? `Loaded: ${c.models.map(short).join(', ')}` : undefined}>
-      <Tag>{c.label}</Tag> <Text span size="sm" c={c.state === 'aside' || c.state === 'silent' ? 'red' : 'dimmed'}>{STATE[c.state] ?? c.state}{c.state === 'aside' && c.again != null ? ` for ${Math.max(1, Math.round(c.again - now))} s` : ''}{c.state !== 'stopped' && c.free != null && c.total ? ` · ${gb(c.free)} of ${gb(c.total)} GB free` : ''}</Text>
+    {cards.map(c => {
+      const says = `${STATE[c.state] ?? c.state}${c.state === 'aside' && c.again != null ? ` for ${Math.max(1, Math.round(c.again - now))} s` : ''}${c.state !== 'stopped' && c.free != null && c.total ? ` · ${gb(c.free)} of ${gb(c.total)} GB free` : ''}`;
+      return <span key={c.id} role="listitem" data-card-state={c.state} className={s.card}
+        title={[says, c.state === 'aside' ? c.why : c.models?.length ? `Loaded: ${c.models.map(short).join(', ')}` : null].filter(Boolean).join('\n')}>
+      <Tag>{c.label}</Tag> <Text span size="sm" className={s.says} c={c.state === 'aside' || c.state === 'silent' ? 'red' : 'dimmed'}>{says}</Text>
       {c.state === 'stopped' ? <IconButton icon="play" iconSize={14} size={22} label={`Start ${c.label}`} onClick={() => cardDo('start', c)} />
         : <IconButton icon="stop" iconSize={14} size={22} label={`Stop ${c.label}`} onClick={() => cardDo('stop', c, c.state === 'running')} />}
       {c.state === 'aside' && c.why && <Text span size="xs" c="dimmed" className={s.why}>{c.why}</Text>}
-    </span>)}
+    </span>;
+    })}
     {speed?.on && <span role="listitem" data-speed title={speed.why || undefined}>
       <Tag>Every card</Tag> <Text span size="sm" c={speed.ready ? 'dimmed' : 'red'}>{speed.ready ? 'Ready' : 'Not available'}</Text>
     </span>}

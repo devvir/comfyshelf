@@ -20,7 +20,7 @@ import {
 import { SelectMode } from '../shell/SelectMode';
 import { hopeful, type Layer } from '../../api/hopeful';
 import { jobsGone, jobsMoved, queuePaused } from './hopeful';
-import { CardStrip, runOnEntries, useCards } from './Cards';
+import { CardStrip, runOnEntries, useCards, useCardsComing } from './Cards';
 import { isRoot } from '../../app/who';
 import s from './QueueView.module.css';
 
@@ -171,7 +171,7 @@ export function QueueView() {
   // the room the running jobs take is kept once taken: a job that ends does not pull the list up under the pointer
   const runBox = useRef<HTMLDivElement>(null), [runRoom, setRunRoom] = useState(0);
   useLayoutEffect(() => { const h = runBox.current?.scrollHeight ?? 0; if (running.length && h > runRoom) setRunRoom(h); }, [running.length, runRoom]);
-  const cards = useCards(runsQueue());
+  const cards = useCards(runsQueue()), cardsComing = useCardsComing(runsQueue());
   qState.data = d || null;  // what the keys, the menus and this very render's selection bar act on: the list as shown
   useEffect(() => () => { qState.data = null; }, []);
   const [q, setQ] = useState(u.qq);
@@ -273,7 +273,7 @@ export function QueueView() {
           <Dropdown size="xs" w={phone ? 88 : 100} value={u.qgroup} data={GROUPS.map(([value, label]) => ({ value, label }))} onChange={v => { u.set({ qgroup: v }); setOffset(0); }} /></ToolbarField>
       </>}>
       <div ref={table}>
-        <CardStrip cards={cards} />
+        <CardStrip cards={cards} coming={cardsComing} />
         <div ref={runBox} style={{ minHeight: runRoom || undefined }}>
           {running.length ? running.map(j => <Running key={j.id} j={j} />) : <p className="muted">No job is running.</p>}
         </div>

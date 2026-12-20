@@ -847,6 +847,8 @@ def stop(c, client) -> dict:
             for run in reversed(runs):  # the one started first ends up first in line
                 c.execute(f"UPDATE queue SET state = '{JOB.WAITING}', position=?, started_at=NULL, engine=NULL, why=NULL WHERE id=? AND state = '{JOB.RUNNING}'", (_top(c), run["id"]))
             c.commit()
+    for run in runs:  # back in line: what shows them running (the cards, the queue, the gallery) is told
+        events.emit("job.queued", run["profile"], ids=[run["id"]])
     return {"stopped": runs[0]["id"], "requeued": runs[0]["id"], "all": [r["id"] for r in runs]}
 
 

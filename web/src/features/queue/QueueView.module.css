@@ -48,5 +48,7 @@
 .side { width: 1%; padding-block: 0; text-align: right; }  /* the row's side panel button: last, as narrow as it is */
 
 /* a machine with several cards: each card and what it is doing */
-.cards { margin-bottom: 10px; min-height: 22px; }
+.cards { margin-bottom: 10px; height: 26px; flex-wrap: nowrap !important; overflow: hidden; }  /* one line, always: the queue under it never moves */
+.card { display: inline-flex; align-items: center; gap: 4px; min-width: 0; flex-shrink: 1; white-space: nowrap; }
+.says { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .why { display: inline-block; max-width: 360px; margin-left: 6px; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
