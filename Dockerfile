@@ -3,9 +3,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /srv
 # Every package at the exact version requirements.lock names (tools/locks.sh writes it from requirements.txt): the
 # image is the same whenever it is built. PyTorch is the CPU build, from its own index (about 200 MB, instead of
-# 2+ GB with CUDA). pip check: the versions fit together.
+# 2+ GB with CUDA). pip check: the versions fit together. pip's downloads stay in a build cache, out of the image:
+# a rebuild after one package changes fetches only that one.
 COPY requirements.lock .
-RUN pip install --no-cache-dir --no-deps --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.lock && pip check
+RUN --mount=type=cache,target=/root/.cache/pip pip install --no-deps --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.lock && pip check
 COPY app ./app
 COPY templates ./templates
 # the shipped templates' specs: a template made in parts of a video is built again for each video's length

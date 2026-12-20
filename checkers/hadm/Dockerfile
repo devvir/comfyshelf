@@ -11,9 +11,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends git g++ libgl1 
 ARG HADM_COMMIT=d09f66758e169a9271efadf6233c7bb912eb1a9e
 RUN git clone https://github.com/wangkaihong/HADM /opt/hadm && git -C /opt/hadm checkout -q $HADM_COMMIT && rm -rf /opt/hadm/.git
 COPY requirements.txt /opt/requirements.txt
-RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu -r /opt/requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip pip install --extra-index-url https://download.pytorch.org/whl/cpu -r /opt/requirements.txt
 COPY patch.py /opt/patch.py
-RUN python /opt/patch.py /opt/hadm && pip install --no-cache-dir --no-build-isolation --no-deps /opt/hadm \
+RUN --mount=type=cache,target=/root/.cache/pip python /opt/patch.py /opt/hadm && pip install --no-build-isolation --no-deps /opt/hadm \
  && python -c "import detectron2._C, detectron2.modeling, detectron2.model_zoo"   # detectron2 also lists tools for training (black, tensorboard...): not here
 COPY serve.py /opt/serve.py
 ENV PORT=8290 MODELS=/models HOME=/tmp PYTHONUNBUFFERED=1 OMP_NUM_THREADS=4
