@@ -121,3 +121,19 @@ def test_a_trimmed_video_keeps_the_frames_between_start_and_end_its_metadata_and
     import pytest
     with pytest.raises(ValueError):
         media.trim(src, tmp_path / "none.mp4", 5.0, 6.0)
+
+
+def test_every_server_path_reaches_the_api():
+    """The page's web servers (nginx in Docker, vite in development) pass only listed paths to the API; the rest is
+    the page. A route under a path they do not list answers the page instead (the Frames strip once did)."""
+    import re
+    from pathlib import Path
+
+    from app.web import app
+    root = Path(__file__).resolve().parent.parent
+    firsts = {r.path.split("/")[1] for r in app.routes if getattr(r, "path", "/").count("/") > 1 and not r.path.startswith(("/docs", "/openapi", "/redoc"))}
+    nginx = set(re.search(r"location ~ \^/\(([^)]*)\)/", (root / "web/docker/default.conf.template").read_text()).group(1).split("|"))
+    vite = (root / "web/vite.config.ts").read_text()
+    for first in sorted(firsts):
+        assert first in nginx, f"/{first}/ is not passed to the API by nginx (web/docker/default.conf.template)"
+        assert vite.count(f"'/{first}': api") == 2, f"/{first}/ is not passed to the API by vite (web/vite.config.ts)"

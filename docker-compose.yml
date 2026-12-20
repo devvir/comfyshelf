@@ -84,7 +84,7 @@ services:
       - ${PROJECT_DIR}/.shelf/engine:${PROJECT_DIR}/.shelf/engine
     restart: unless-stopped
 
-  # the page: built and served by nginx, passing /api, /file and /thumb to the API. WEB_HOST (.env) says where it
+  # the page: built and served by nginx, passing /api and the media paths (/file, /thumb, /preview, /frame) to the API. WEB_HOST (.env) says where it
   # answers; the engine, the API and the builder answer this machine only (the page reaches the API through nginx)
   web:
     build: ./web
