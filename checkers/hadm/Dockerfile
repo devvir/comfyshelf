@@ -17,5 +17,6 @@ COPY patch.py /opt/patch.py
 RUN --mount=type=cache,target=/root/.cache/pip python /opt/patch.py /opt/hadm && pip install --no-build-isolation --no-deps /opt/hadm \
  && python -c "import detectron2._C, detectron2.modeling, detectron2.model_zoo"   # detectron2 also lists tools for training (black, tensorboard...): not here
 COPY serve.py /opt/serve.py
-ENV PORT=8290 MODELS=/models HOME=/tmp PYTHONUNBUFFERED=1 OMP_NUM_THREADS=4
+# no thread count: PyTorch uses every physical core of the processor (HADM_THREADS, read by serve.py, sets fewer)
+ENV PORT=8290 MODELS=/models HOME=/tmp PYTHONUNBUFFERED=1
 CMD ["python", "/opt/serve.py"]

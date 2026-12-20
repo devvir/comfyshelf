@@ -1051,7 +1051,8 @@ wrist, and a hand hidden behind someone changes the count.
 **HADM** draws a box around each malformed face, torso, arm, leg, hand or foot, and around people with a part missing
 or one too many. It looks only at people. It runs in a container of its own, because it needs an older detection
 stack than the engine. Root installs it in Tools > Inspect (or `./shelf hadm on`): it is built on your machine from
-its authors' repository. It runs on the processor, which takes tens of seconds per image.
+its authors' repository. It runs on the processor, which takes tens of seconds per image. It uses every core of the
+processor. To leave some for other work, set `HADM_THREADS` to the number of threads it may use.
 
 HADM's project has no licence. ComfyShelf does not host or copy it: your machine fetches the code and the weights
 from its authors' own links, and uses them as their README describes.

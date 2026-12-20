@@ -113,6 +113,7 @@ services:
     environment:
       PORT: ${HADM_PORT:-8290}
       SHELF_TOKEN: ${SHELF_TOKEN:?run ./shelf}  # asked of every request (app/shelf_token.py)
+      HADM_THREADS: ${HADM_THREADS:-}  # empty: every physical core
     volumes:
       - ./models:/models:ro
     restart: unless-stopped

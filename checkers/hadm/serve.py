@@ -28,6 +28,8 @@ CONFIGS = {"local": "projects/ViTDet/configs/eva2_o365_to_coco/demo_local.py", "
 RANDOM = "--random" in sys.argv
 _models: dict = {}
 _lock = threading.Lock()
+if int(os.environ.get("HADM_THREADS") or 0) > 0:  # fewer threads than the processor's cores, when asked
+    torch.set_num_threads(int(os.environ["HADM_THREADS"]))
 
 
 def device() -> str:
