@@ -4,7 +4,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Code, Group, Text } from '../../ui';
-import { client, errorText, ok, signedOut } from '../../api/client';
+import { client, errorText, ok, serverDown, signedOut } from '../../api/client';
 import { queryClient } from '../../api/queries';
 import { Button, Hint, ProgressBar, TextField } from '../../ui';
 import { identity } from './identity';
@@ -106,6 +106,11 @@ function Unreachable({ error }: { error: unknown }) {
 export function AccessGate({ children }: { children: ReactNode }) {
   const { data, error } = useAccess();
   useEffect(() => { const f = () => void again(); signedOut.add(f); return () => { signedOut.delete(f); }; }, []);
+  useEffect(() => {  // gone mid-session: asked once (not while the gate already asks), then waited for here
+    const f = () => { if (queryClient.getQueryState(['access'])?.fetchStatus !== 'fetching') void again(); };
+    serverDown.add(f);
+    return () => { serverDown.delete(f); };
+  }, []);
   const uid = data?.signed_in ? data.user?.id ?? null : null, space = data?.profile?.id ?? null, root = data?.user?.role === 'root', known = !!data;
   useEffect(() => { if (known) identity({ user: uid, root, space }); }, [known, uid, root, space]);
   if (error) return <Unreachable error={error} />;

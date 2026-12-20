@@ -539,6 +539,21 @@ test('a new task for many images: what they share or Varies; a change goes to al
   }
 });
 
+test('the server gone mid-session (an update): the page waits for it, with no error for each request that failed', async ({ browser }) => {
+  const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });  // every request the page makes, seen by the test
+  const page = await ctx.newPage();
+  await page.goto('/');
+  await expect(cards(page).first()).toBeVisible();
+  await page.route('**/api/**', r => r.fulfill({ status: 502, contentType: 'text/html', body: '<html><body>502 Bad Gateway</body></html>' }));  // the web proxy's own answer
+  await page.getByRole('tab', { name: 'Tools' }).click();  // anything that asks the server
+  await expect(page.getByText('Connecting to ComfyShelf')).toBeVisible();
+  await expect(page.getByText(/^502/)).toHaveCount(0);
+  await page.unroute('**/api/**');  // back
+  await expect(page.getByRole('tab', { name: 'Tools' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('Connecting to ComfyShelf')).toHaveCount(0);
+  await ctx.close();
+});
+
 test('two images compared: side by side, slider, difference; the other picked from the same prompt', async ({ page }) => {
   await cards(page).nth(0).click({ modifiers: ['Control'] });
   await cards(page).nth(1).click({ modifiers: ['Control'] });

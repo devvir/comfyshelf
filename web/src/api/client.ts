@@ -8,7 +8,17 @@ export class ApiError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
 }
 
+/** Said in place of a proxy's bare status (502...) or a request that got no answer: ComfyShelf's server is not
+ * answering, most often because it is restarting (an update). */
+export const UNREACHABLE = "ComfyShelf's server is not answering. It may be restarting.";
+/** Called when the server stops answering in the middle of a session: the page then waits for it as it does when it
+ * opens (AccessGate), instead of an error for each request that failed meanwhile. */
+export const serverDown = new Set<() => void>();
+// the web proxy's own answer (an HTML page, not ComfyShelf's JSON): the server behind it is not there
+const proxyDown = (r: Response) => [502, 503, 504].includes(r.status) && !(r.headers.get('content-type') ?? '').includes('application/json');
+
 const reason = (e: unknown, r: Response): string => {
+  if (proxyDown(r)) return UNREACHABLE;
   const d = (e as { detail?: unknown } | undefined)?.detail;
   return typeof d === 'string' ? d : d !== undefined ? JSON.stringify(d) : typeof e === 'string' && e ? e : `${r.status} ${r.statusText}`;
 };
@@ -19,10 +29,20 @@ export const client = createClient<paths>({ querySerializer: { array: { style: '
 export const signedOut = new Set<() => void>();
 client.use({ onRequest({ request }) { request.headers.set('X-Client', PAGE_ID); return request; } });  // events this page caused are known as its own
 client.use({ onResponse({ response }) { if (response.status === 401 && !new URL(response.url).pathname.startsWith('/api/access')) signedOut.forEach(f => f()); } });
+client.use({ onResponse({ response }) {  // not the gate's own question: it is what waits for the server
+  if (proxyDown(response) && !new URL(response.url).pathname.startsWith('/api/access')) serverDown.forEach(f => f());
+} });
 
 /** The answer's data, or ApiError with the server's reason: ok(client.GET('/api/images/{iid}', { params: { path: { iid } } })). */
 export async function ok<D>(call: Promise<{ data?: D; error?: unknown; response: Response }>): Promise<D> {
-  const { data, error, response } = await call;
+  let answer: Awaited<typeof call>;
+  try { answer = await call; }
+  catch (e) {  // no answer at all (fetch's TypeError): the server, or the network to it, is down
+    if (!(e instanceof TypeError)) throw e;
+    serverDown.forEach(f => f());
+    throw new ApiError(UNREACHABLE, 0);
+  }
+  const { data, error, response } = answer;
   if (!response.ok) throw new ApiError(reason(error, response), response.status);
   return data as D;
 }

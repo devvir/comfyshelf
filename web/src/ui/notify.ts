@@ -1,9 +1,10 @@
 // Short messages at the bottom of the window.
 import { notifications } from '@mantine/notifications';
-import { errorText } from '../api/client';
+import { errorText, UNREACHABLE } from '../api/client';
 
-export const toast = (message: string) => notifications.show({ message, autoClose: 3500, withCloseButton: false });
-export const toastError = (e: unknown) => notifications.show({ message: errorText(e), color: 'red', autoClose: 6000 });
+// the server not answering is said once, by the page waiting for it (AccessGate), not by a message for each request
+export const toast = (message: string) => { if (message !== UNREACHABLE) notifications.show({ message, autoClose: 3500, withCloseButton: false }); };
+export const toastError = (e: unknown) => { const message = errorText(e); if (message !== UNREACHABLE) notifications.show({ message, color: 'red', autoClose: 6000 }); };
 /** A message that counts (many: its title for n, "{n} jobs done"): one toast for its tag, while it shows, with the
  * latest lines. The device's own notifications group the same way (public/sw.js). */
 const counting = new Map<string, { n: number; lines: string[]; id: string }>();
