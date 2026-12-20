@@ -39,7 +39,7 @@ def build(b):
         frames = b.add("ImageFromBatch", image=frames, batch_index=0, length=keep)[0]
     with b.stage("Redraw"):
         lat = b.add("VAEEncodeTiled", pixels=frames, vae=vae, tile_size=512, overlap=64, temporal_size=64, temporal_overlap=8)[0]
-        lat = b.add("KSampler", title="Redraw", model=model, positive=pos, negative=neg, latent_image=lat, seed=0, steps=8, cfg=1.0,
+        lat = b.add("KSampler", title="Redraw", model=model, positive=pos, negative=neg, latent_image=lat, seed=0, steps=4, cfg=1.0,
                     sampler_name="euler", scheduler="simple", denoise=0.3)[0]
         frames = decode_video(b, lat, vae)
     save_video(b, frames, fps, audio)
