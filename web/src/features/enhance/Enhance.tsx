@@ -16,7 +16,7 @@ import { scopeIds, scopes, type Scope } from '../../lib/scope';
 import { autoOpenPreview, useSession, type EnhanceRequest } from '../../store/session';
 import { ui } from '../../store/ui';
 import {
-  ComfySelect, Dialog, DialogBody, DialogLayout, Dropdown, FormGrid, FormRow, Hint, NumberField, QueueFooter, ScopePicker, TextField, Thumb, Toggle,
+  ComfySelect, Dialog, DialogBody, DialogLayout, Dropdown, FormGrid, FormRow, Hint, NumberField, QueueFooter, ScopePicker, TextField, Thumb, Toggle, useDirty,
   toast, toastError,
 } from '../../ui';
 import { useGalleryPage } from '../gallery/useGallery';
@@ -80,6 +80,9 @@ function Form({ req, t, onClose }: { req: EnhanceRequest; t: EnhanceInfo; onClos
   const [upscale, setUpscale] = useState(false), [up, setUp] = useState<StepOpts | null>(() => t.upscale ? stepOpts(t.upscale) : null);
   const [seed, setSeed] = useState<number | string>(t.seed ?? ''), [sending, setSending] = useState(false), [error, setError] = useState<string | null>(null);
   const n = options.find(o => o[0] === scope)?.[2] ?? 1;
+  // changed here and not queued: closing the window asks first
+  const now = JSON.stringify([opts, model, sampling, upscale, up, seed]), first = useRef(now);
+  useDirty(!sending && now !== first.current);
   // left as it is: each image's own, or, for one image, what that image has
   const it = req.it, one = scope === 'one';
   const own = (v: unknown) => one ? (v == null || v === '' ? "The image's own" : `The image's own: ${typeof v === 'number' ? num(v) : v}`) : OWN;

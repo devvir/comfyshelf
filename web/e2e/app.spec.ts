@@ -1209,8 +1209,18 @@ test('enhance: people, with the sampling and the upscaling set in the window; ha
   await expect(win.getByLabel('Upscale model')).toHaveCount(0);  // upscaling: offered, off until asked for
   await win.getByText('Upscale', { exact: true }).last().click();
   await expect(win.getByLabel('Scale')).toBeVisible();
+  // changed: a click outside, Esc, its X or Close asks before the changes are lost
+  const discard = page.getByRole('dialog', { name: 'Discard your changes?' });
+  await page.mouse.click(4, 4);
+  await expect(discard).toBeVisible();
+  await discard.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(win).toBeVisible();
+  await win.getByRole('button', { name: 'Close', exact: true }).click();
+  await discard.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(win.getByLabel('Steps')).toHaveValue('6');  // as it was
   await win.getByRole('button', { name: 'Queue', exact: true }).click();
   await expect(page.getByText('1 People job queued.')).toBeVisible();
+  await expect(discard).toHaveCount(0);  // queued: it closes without asking
   const q = await (await request.get('/api/queue')).json();
   expect(q.running.length + q.pending.length).toBe(1);
   await cards(page).nth(3).click({ button: 'right' });
@@ -1225,6 +1235,9 @@ test('enhance: people, with the sampling and the upscaling set in the window; ha
   const sent = page.waitForRequest(r => r.url().endsWith('/api/manager/downloads') && r.method() === 'POST');
   await hands.getByRole('button', { name: 'Download', exact: true }).click();
   expect((await sent).postDataJSON()).toMatchObject({ folder: 'ultralytics/bbox', filename: 'hand_yolov8s.pt' });
+  await page.mouse.click(4, 4);  // nothing changed: it closes at once
+  await expect(hands).toHaveCount(0);
+  await expect(discard).toHaveCount(0);
 });
 
 test('selecting: a click opens the side panel; Select or Ctrl adds, Shift takes the rectangle of the grid, a click outside or Esc clears', async ({ page }) => {
@@ -2251,6 +2264,12 @@ test('Fix identity: the person is clicked on the first frame before it can be qu
   await expect(dialog.getByRole('img', { name: 'First frame: click the person' })).toHaveAttribute('src', /picked\.png/);
   expect(asked.length).toBeGreaterThanOrEqual(1);
   expect(JSON.parse(asked.at(-1)!)).toHaveLength(1);
+  // the person picked: a click outside the window (a touchpad's stray tap) asks before losing it
+  await page.keyboard.press('Escape');
+  const discard = page.getByRole('dialog', { name: 'Discard your changes?' });
+  await expect(discard).toBeVisible();
+  await discard.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(dialog.getByRole('button', { name: /^Remove point/ })).toHaveCount(1);
   await dialog.getByRole('button', { name: 'Queue', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   const person = JSON.parse((sent as unknown as { values: { Person: string } }).values.Person) as { x: number; y: number }[];

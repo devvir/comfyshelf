@@ -1,5 +1,5 @@
 // Organisms: whole sections made of molecules (a window, a form section, the context menu, the selection bar).
-export { Dialog, DialogHeader, DialogBody, QueueFooter, type DialogProps } from './Dialog';
+export { Dialog, DialogHeader, DialogBody, QueueFooter, useDirty, type DialogProps } from './Dialog';
 export { FormSection } from './FormSection';
 export { ask, askText, asking, choose, ConfirmHost, type Ask } from './Confirm';
 export { overlayOpen, useOverlay } from './overlay';

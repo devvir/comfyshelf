@@ -8,7 +8,7 @@ import { queryClient } from '../../api/queries';
 import { errorText } from '../../api/client';
 import type { ApplySetting } from '../../api/types';
 import {
-  Dialog, DialogBody, DialogHeader, DialogLayout, FormGrid, FormRow, GhostButton, Group, PointPicker, QueueFooter, SeedsPicker, Thumb, ValueField, type Point, type Seeds,
+  Dialog, DialogBody, DialogHeader, DialogLayout, FormGrid, FormRow, GhostButton, Group, PointPicker, QueueFooter, SeedsPicker, Thumb, ValueField, useDirty, type Point, type Seeds,
 } from '../../ui';
 import { openApplied } from '../canvas/actions';
 import { TaskNotices } from '../task/TaskNotices';
@@ -39,7 +39,7 @@ function Window({ req, close }: { req: ApplyRequest; close: () => void }) {
   const blocked = !!data?.missing.length;
   // what was changed here; the rest as the template has it (a refresh, after a download, keeps the changes)
   const [edits, setEdits] = useState<Record<string, unknown>>({}), [busy, setBusy] = useState(false), [failed, setFailed] = useState<string | null>(null);
-  const start = useSeedDefaults(1), [seeds, setSeeds] = useState<Seeds>(start);
+  const start = useSeedDefaults(1), [seeds, setSeeds] = useState<Seeds>(start), [seedsSet, setSeedsSet] = useState(false);
   const seeded = !!data?.settings.some(s => s.random);  // a seed on the box: chosen below, as in New task
   const valueOf = (s: ApplySetting) => s.name in edits ? edits[s.name] : s.value;
   const n = req.ids.length * (seeded ? perFile(seeds) : 1);
@@ -53,6 +53,8 @@ function Window({ req, close }: { req: ApplyRequest; close: () => void }) {
     finally { setBusy(false); }
   };
   const fields = data?.settings.filter(s => !s.random) ?? [];
+  // changed here and not queued: closing the window asks first
+  useDirty(!busy && (seedsSet || Object.entries(edits).some(([k, v]) => v !== undefined && v !== data?.settings.find(s => s.name === k)?.value)));
   const pointsOf = (s: ApplySetting): Point[] => { try { const v = JSON.parse(String(valueOf(s) || '[]')); return Array.isArray(v) ? v : []; } catch { return []; } };
   const unpicked = fields.find(s => s.points && !pointsOf(s).length);  // where a person is, not clicked yet
   const pick = fields.find(s => s.points), clicked = pick && pointsOf(pick).length ? JSON.stringify(pointsOf(pick)) : null;
@@ -73,7 +75,7 @@ function Window({ req, close }: { req: ApplyRequest; close: () => void }) {
                   onChange={v => setEdits(x => ({ ...x, [s.name]: JSON.stringify(v) }))} /></FormRow>
             : <FormRow key={s.name} label={s.name}>
                 <ValueField s={s} value={valueOf(s)} onChange={v => setEdits(x => ({ ...x, [s.name]: v }))} /></FormRow>)}
-          {seeded && <FormRow full><SeedsPicker value={seeds} onChange={setSeeds} each={req.ids.length > 1} note=""
+          {seeded && <FormRow full><SeedsPicker value={seeds} onChange={v => { setSeeds(v); setSeedsSet(true); }} each={req.ids.length > 1} note=""
             same={data?.seed != null ? `This same seed (${data.seed})` : ''} /></FormRow>}
         </FormGrid>
       </DialogLayout></DialogBody>

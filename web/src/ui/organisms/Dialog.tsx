@@ -1,11 +1,13 @@
 // A window over the page. With a title, it lays out its own header and body; without one, its content does
 // (DialogHeader, DialogBody), for a window whose title comes from what it loads. QueueFooter: the status, Close
 // and Queue (Ctrl+Enter queues at the end, Shift+Enter at the top; Esc: onEscape, unless a list is open).
-import { useEffect, useMemo, useRef } from 'react';
+// useDirty: a window whose form was changed asks before it closes (a click outside, Esc, its X, Close).
+import { createContext, useContext, useEffect, useMemo, useRef } from 'react';
 import { Modal, Text } from '@mantine/core';
 import { Button } from '../atoms';
 import { QueueButton } from '../molecules';
 import { asking, useOverlay } from './overlay';
+import { ask } from './Confirm';
 import { usePhone } from '../phone';
 import s from './Dialog.module.css';
 
@@ -46,24 +48,54 @@ function useEscape(opened: boolean, enabled: boolean, onClose: () => void) {
   }, [opened, enabled]);
 }
 
+// the window's form, changed and not yet queued or saved: closing it asks first
+interface Guard { dirty: React.MutableRefObject<boolean>; guard: (close: () => void) => () => void }
+const GuardOf = createContext<Guard | null>(null);
+
+/** Marks the window this is in as holding changes that closing would lose (false once they are sent or saved). */
+export function useDirty(dirty: boolean): void {
+  const g = useContext(GuardOf);
+  useEffect(() => { if (g) g.dirty.current = dirty; }, [g, dirty]);
+  useEffect(() => () => { if (g) g.dirty.current = false; }, [g]);
+}
+
+/** close, asked first when the window's form holds changes. */
+function useGuard(): Guard {
+  const dirty = useRef(false);
+  return useMemo(() => ({
+    dirty,
+    guard: close => async () => {
+      if (dirty.current && !await ask({ title: 'Discard your changes?', message: 'The changes made in this window will be lost.', action: 'Discard', danger: true, cancel: 'Keep editing' })) return;
+      dirty.current = false;
+      close();
+    },
+  }), []);
+}
+
+const guarded = (g: Guard | null, close: () => void) => g ? g.guard(close) : close;
+
 export function Dialog({ opened, onClose, title, subtitle, size = 620, fullScreen, flush, closeOnEscape = true, onTop, children }: DialogProps) {
-  useOverlay(opened, onClose);
+  const g = useGuard(), latest = useRef(onClose);
+  latest.current = onClose;
+  const tryClose = useMemo(() => g.guard(() => latest.current()), [g]);
+  useOverlay(opened, onClose);  // Back is a deliberate step back: it closes the window as it is
   const above = useMemo(() => opened ? stack.length : 0, [opened]);  // the windows already open when this one opened
-  useEscape(opened, closeOnEscape, onClose);
+  useEscape(opened, closeOnEscape, tryClose);
   const phone = usePhone();  // a phone: every window fills the screen
   fullScreen = fullScreen || phone;
-  return <Modal.Root opened={opened} onClose={onClose} size={size} centered fullScreen={fullScreen} closeOnEscape={false} zIndex={(onTop ? ON_TOP_Z : BASE_Z) + above}>
+  return <GuardOf.Provider value={g}><Modal.Root opened={opened} onClose={tryClose} size={size} centered fullScreen={fullScreen} closeOnEscape={false} zIndex={(onTop ? ON_TOP_Z : BASE_Z) + above}>
     <Modal.Overlay backgroundOpacity={0.55} blur={6} />
     <Modal.Content radius={fullScreen ? 0 : 'lg'}>
       {title != null ? <><DialogHeader title={title} subtitle={subtitle} onClose={onClose} />{flush ? children : <DialogBody>{children}</DialogBody>}</> : children}
     </Modal.Content>
-  </Modal.Root>;
+  </Modal.Root></GuardOf.Provider>;
 }
 
 export function DialogHeader({ title, subtitle, onClose }: { title: React.ReactNode; subtitle?: React.ReactNode; onClose: () => void }) {
+  const close = guarded(useContext(GuardOf), onClose);
   return <Modal.Header className={s.header}>
     <Modal.Title>{title}{subtitle && <Text span size="xs" c="dimmed" ml={10}>{subtitle}</Text>}</Modal.Title>
-    <Modal.CloseButton onClick={onClose} />
+    <Modal.CloseButton onClick={close} />
   </Modal.Header>;
 }
 
@@ -75,7 +107,7 @@ export function DialogBody({ children }: { children: React.ReactNode }) {
 export function QueueFooter({ status, onClose, label, disabled, busy, onQueue, onEscape, minWidth }: {
   status: React.ReactNode; onClose: () => void; label: string; disabled?: boolean; busy?: boolean /* queueing now */; onQueue: (front: boolean) => void;
   onEscape?: () => void; minWidth?: number }) {
-  const keys = useRef<(e: KeyboardEvent) => void>(() => {}), mine = useRef(0);
+  const keys = useRef<(e: KeyboardEvent) => void>(() => {}), mine = useRef(0), close = guarded(useContext(GuardOf), onClose);
   keys.current = e => {
     if (asking()) return;  // a question over the window: its keys
     if (e.key === 'Escape' && stack.length > mine.current) return;  // a window opened over this one: its Esc
@@ -88,7 +120,7 @@ export function QueueFooter({ status, onClose, label, disabled, busy, onQueue, o
   }, []);
   return <footer className={s.foot}>
     <div className={s.status}>{status}</div>
-    <Button onClick={onClose}>Close</Button>
+    <Button onClick={close}>Close</Button>
     <QueueButton label={label} disabled={disabled} busy={busy} onQueue={onQueue} minWidth={minWidth} />
   </footer>;
 }
