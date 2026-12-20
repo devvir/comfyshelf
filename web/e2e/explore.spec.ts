@@ -56,7 +56,7 @@ test('models browsed, one opened, its file downloaded', async ({ page }) => {
   await page.keyboard.press('Escape');
   await page.getByRole('tab', { name: 'Gallery' }).click();  // the downloads are the app's: in the top bar, on every tab
   await page.getByRole('banner').getByRole('button', { name: /Downloads/ }).click();
-  await expect(page.getByTitle('loras/cafe_style_v2.safetensors')).toBeVisible();
+  await expect(page.getByTitle('loras/SDXL/cafe_style_v2.safetensors')).toBeVisible();  // in its family's folder
 });
 
 test("a picture's making on the canvas: a plain workflow from what was shared", async ({ page }) => {

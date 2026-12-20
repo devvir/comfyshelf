@@ -83,7 +83,9 @@ export const useModelCatalog = (q: string, on = true) => useQuery({ queryKey: [K
   placeholderData: keepPreviousData, staleTime: 60_000 });
 /** Every model download (the user's own; root's: all), one list wherever downloads show. */
 export const useDownloads = (on = true) => useQuery({ queryKey: [K.downloads], enabled: on, queryFn: () => ok(client.GET('/api/manager/downloads')),
-  refetchInterval: SAFETY, staleTime: 0 });  // told by events (downloads/listeners.ts); read now and then in case one was missed
+  // told by events (downloads/listeners.ts); read now and then in case one was missed, and every 2 s while one is under
+  // way, so a download that ends is seen behind a proxy that holds the events back
+  refetchInterval: q => (q.state.data?.some(d => d.state === 'queued' || d.state === 'downloading') ? 2_000 : SAFETY), staleTime: 0 });
 export const useReleases = (on: boolean) => useQuery({ queryKey: [K.releases], queryFn: () => ok(client.GET('/api/manager/comfyui/releases')), enabled: on, staleTime: 600_000 });
 export const usePrompts = () => useQuery({ queryKey: [K.prompts], queryFn: () => ok(client.GET('/api/prompts')) });
 

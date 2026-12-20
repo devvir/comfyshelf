@@ -101,11 +101,12 @@ export function fillFrom(meta: NonNullable<Picture['meta']>): GenFill {
 export async function openInCanvas(p: Picture, v: Version): Promise<boolean> {
   const meta = p.meta, f = meta?.prompt ? fillFrom(meta) : null;
   const file = v.files.find(x => x.primary) ?? v.files[0], named = meta?.model ? `${meta.model}.safetensors` : undefined;
+  const kind = file?.folder.split('/')[0];  // loras/SDXL: a LoRA, in its family's folder
   const fill = f && {
     positive: f.positive, negative: f.negative ?? '', seed: f.seed, width: f.size?.[0], height: f.size?.[1],
     sampler: f.settings?.sampler as string | undefined, scheduler: f.settings?.scheduler as string | undefined,
     steps: f.settings?.steps as number | undefined, cfg: f.settings?.cfg as number | undefined,
-    checkpoint: file?.folder === 'checkpoints' ? file.name : named, lora: file?.folder === 'loras' ? file.name : undefined };
+    checkpoint: kind === 'checkpoints' ? file.name : named, lora: kind === 'loras' ? file.name : undefined };
   try {
     const r = await ok(client.POST('/api/explore/canvas', { body: { url: p.url, workflow: meta?.workflow ?? null, fill } }));
     showWorkflow(r.workflow);
