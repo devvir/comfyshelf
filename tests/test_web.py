@@ -974,6 +974,20 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                     listed = c.post("/api/apply", json={"path": extend, "image_ids": [vid["id"]], "values": {"Prompt": "a dog"}, "seeds": {"mode": "list", "spec": "5-6"}}).json()
                     assert listed["sent"] == 2
                     assert c.post("/api/apply", json={"path": extend, "image_ids": [vid["id"]], "seeds": {"mode": "list", "spec": "x"}}).status_code == 422
+                # the prompt left as the window showed it (the video's latest): the job has that, never the template's sample
+                from tests import samples as smp
+                said = write_mp4(TMP / "images" / "apply-said.mp4", smp.graph(ckpt="juggernautXL_ragnarok.safetensors", loras=()), frames=6)
+                jobs_mod.run_now("scan", context.settings)
+                vs = next(i for i in c.get("/api/images", params={"limit": 500, "kind": "videos"}).json()["items"] if i["path"].endswith("apply-said.mp4"))
+                shown = next(x["value"] for x in c.get(f"/api/apply/{vs['id']}/settings", params={"path": extend}).json()["settings"] if x["name"] == "Prompt")
+                assert shown and "turns toward the window" not in shown
+                with mock.patch("app.routes.applying.graph_mod.check", lambda job, defs: []):
+                    assert c.post("/api/apply", json={"path": extend, "image_ids": [vs["id"]]}).json()["sent"] == 1
+                mine = [j["id"] for j in c.get("/api/queue").json()["pending"] if j.get("positive") == shown]
+                assert mine
+                c.post("/api/queue/cancel", json={"ids": mine})
+                said.unlink(missing_ok=True)
+                jobs_mod.run_now("scan", context.settings)
                 takes = [j for j in c.get("/api/queue").json()["pending"] if j.get("positive") == "a cat"]
                 assert r["sent"] == 3 and len(takes) == 3 and not any(j["dup_of"] for j in takes)  # each its own seed
                 subs = {(k, s_) for k, s_ in db.connect().execute("SELECT kind, source_id FROM submissions WHERE source_id = ?", (vid["id"],))}

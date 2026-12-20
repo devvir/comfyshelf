@@ -2183,7 +2183,7 @@ test("a video's Enhance menu: the templates that work on a video, each with a wi
   await dialog.getByLabel('Prompt').fill('She waves at the camera.');
   await dialog.getByRole('button', { name: 'Queue', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  expect(sent).toEqual({ path: 'local:shelf/Video/wan22_extend_video.json', image_ids: [expect.any(Number)], front: false,
+  expect(sent).toEqual({ path: 'local:shelf/Video/wan22_extend_video.json', image_ids: [expect.any(Number)], front: false, retry: false,
     seeds: { mode: 'random', count: 1, spec: '1-100' }, values: { Prompt: 'She waves at the camera.' } });
   // opened again: the template's settings, not the last window's; a range of seeds goes with the job
   await enhance();

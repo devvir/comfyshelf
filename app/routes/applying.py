@@ -192,18 +192,14 @@ def _latest_prompt(c, iid: int, artifact: int | None = None) -> str | None:
     return m["prompts"][-1]["positive"] if m.get("prompts") else m.get("positive")
 
 
-@router.get("/api/apply/{iid}/settings", response_model=S.ApplySettings)
-def settings(iid: int, path: str, artifact: int | None = None, retry: bool = False):
-    """The settings on the template's box, to change before it is queued for this file. artifact: for one of its
-    artifacts instead (an earlier version). retry: the image is a try to make again from that artifact, so the
-    settings start as the try's."""
-    wf, _kind = _template(path)
-    meta = (wf.get("extra") or {}).get("shelf") or {}
-    defs, c = _defs().get, db.connect()
+def _starting(c, wf: dict, defs, iid: int, artifact: int | None, retry: bool) -> tuple[list[dict], int | None]:
+    """The settings as they start for this file, and the seed of the try made again (Retry: This same seed). The
+    window shows these; queueing uses them for every setting the window did not change, so what was shown is what
+    runs: the file's latest prompt (each file's own, for several), a try's own values when it is made again."""
     out = _settings(wf, defs)
     found = _box(wf)
     was = _box_values(c, iid, found[0]["type"]) if retry and found else {}
-    same = None  # the seed the try was made with (Retry: This same seed)
+    same = None
     for s in out:
         if s["name"] in was:
             s["value"] = was[s["name"]]
@@ -213,6 +209,18 @@ def settings(iid: int, path: str, artifact: int | None = None, retry: bool = Fal
     prompt = next((s for s in out if s["name"] == "Prompt"), None)
     if prompt and "Prompt" not in was:
         prompt["value"] = _latest_prompt(c, iid, None if retry else artifact) or prompt["value"]
+    return out, same
+
+
+@router.get("/api/apply/{iid}/settings", response_model=S.ApplySettings)
+def settings(iid: int, path: str, artifact: int | None = None, retry: bool = False):
+    """The settings on the template's box, to change before it is queued for this file. artifact: for one of its
+    artifacts instead (an earlier version). retry: the image is a try to make again from that artifact, so the
+    settings start as the try's."""
+    wf, _kind = _template(path)
+    meta = (wf.get("extra") or {}).get("shelf") or {}
+    defs, c = _defs().get, db.connect()
+    out, same = _starting(c, wf, defs, iid, artifact, retry)
     return {"title": meta.get("title") or "", "menu": meta.get("menu") or "", "settings": out, "missing": _missing(wf, defs), "seed": same}
 
 
@@ -238,7 +246,8 @@ class ApplyIn(BaseModel):
     image_ids: list[int]
     artifact: int | None = None  # one of the (single) image's artifacts instead: an earlier version of a video
     front: bool = False
-    values: dict[str, Any] = {}  # settings on the box changed, by name
+    values: dict[str, Any] = {}  # settings on the box changed, by name (the rest as the window showed them: _starting)
+    retry: bool = False  # the image is a try made again from the artifact: the settings start as the try's
     seeds: Seeds = Seeds()  # the seeds each file gets a job for (New task's choice)
 
 
@@ -269,9 +278,10 @@ def queue(body: ApplyIn):
                 raise
             skipped += 1
             continue
+        start = {s["name"]: s["value"] for s in _starting(c, template, defs.get, iid, body.artifact, body.retry)[0] if not s.get("random")}
         for seed in seeds if seeded else [None]:
             wf = copy.deepcopy(base)
-            _set(wf, {**body.values, **({n: seed for n in seeded} if seed is not None else {})}, defs.get)
+            _set(wf, {**start, **body.values, **({n: seed for n in seeded} if seed is not None else {})}, defs.get)
             try:
                 job = graph_mod.used(canvas.to_api(wf, defs.get), defs.get, None)
             except canvas.CanvasError as e:

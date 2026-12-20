@@ -182,6 +182,11 @@
       "title": "Path",
       "type": "string"
      },
+     "retry": {
+      "default": false,
+      "title": "Retry",
+      "type": "boolean"
+     },
      "seeds": {
       "$ref": "#/components/schemas/Seeds",
       "default": {

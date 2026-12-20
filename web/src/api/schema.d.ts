@@ -3417,6 +3417,11 @@ export interface components {
             /** Path */
             path: string;
             /**
+             * Retry
+             * @default false
+             */
+            retry?: boolean;
+            /**
              * @default {
              *       "count": 1,
              *       "mode": "random",
