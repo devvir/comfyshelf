@@ -2153,8 +2153,8 @@ test('Fix identity: the person is clicked on the first frame before it can be qu
     const res = await r.fetch();
     await r.fulfill({ response: res, json: { ...await res.json(), missing: [] } });
   });
-  await page.route(/\/api\/apply\/\d+\/first-frame/, r => r.fulfill({ contentType: 'image/svg+xml',  // 800 x 400, as a video's first frame
-    body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400"><rect width="800" height="400" fill="#345"/></svg>' }));
+  await page.route(/\/api\/apply\/\d+\/first-frame/, r => r.fulfill({ contentType: 'image/svg+xml',  // 400 x 800, a tall video's first frame
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="800"><rect width="400" height="800" fill="#345"/></svg>' }));
   let sent: Record<string, unknown> | null = null;
   await page.route(/\/api\/apply$/, async r => {
     if (r.request().method() !== 'POST') return r.fallback();
@@ -2172,14 +2172,18 @@ test('Fix identity: the person is clicked on the first frame before it can be qu
   await expect(dialog.getByText('Click the person on the first frame.')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Queue', exact: true })).toBeDisabled();
   const box = (await frame.boundingBox())!;
-  await frame.click({ position: { x: box.width / 4, y: box.height / 2 } });  // a quarter across, halfway down: (200, 200) on the frame
-  await expect(dialog.getByRole('button', { name: 'Remove point 1' })).toBeVisible();
+  await frame.click({ position: { x: box.width / 4, y: box.height / 2 } });  // a quarter across, halfway down: (100, 400) on the frame
+  const ring = dialog.getByRole('button', { name: 'Remove point 1' });
+  await expect(ring).toBeVisible();
+  const r = (await ring.boundingBox())!;  // drawn where it was clicked, on a picture narrower than the space it sits in
+  expect(Math.abs(r.x + r.width / 2 - (box.x + box.width / 4))).toBeLessThan(3);
+  expect(Math.abs(r.y + r.height / 2 - (box.y + box.height / 2))).toBeLessThan(3);
   await dialog.getByRole('button', { name: 'Queue', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   const person = JSON.parse((sent as unknown as { values: { Person: string } }).values.Person) as { x: number; y: number }[];
   expect(person).toHaveLength(1);
-  expect(Math.abs(person[0].x - 200)).toBeLessThan(4);  // in the frame's own pixels, whatever size it is shown at
-  expect(Math.abs(person[0].y - 200)).toBeLessThan(4);
+  expect(Math.abs(person[0].x - 100)).toBeLessThan(4);  // in the frame's own pixels, whatever size it is shown at
+  expect(Math.abs(person[0].y - 400)).toBeLessThan(4);
   await ctx.close();
 });
 
