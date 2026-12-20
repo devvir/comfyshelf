@@ -83,3 +83,29 @@ def test_a_batch_makes_each_picture_s_own_video(env, monkeypatch):  # noqa: F811
         assert [n["inputs"]["image"] for n in g.values() if n["class_type"] == "LoadImage"] == [p["upload"][1]]
     got = generate.queue(c, w, req, client)
     assert got["sent"] == 3 and pictures <= set(fc.uploads)
+
+
+def test_a_wan_high_noise_model_brings_its_own_low_noise_file(env, monkeypatch):  # noqa: F811
+    from app import families
+    have = ["wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors", "smoothMixWan2214B_i2vV20Low.safetensors", "wan22Enhanced_nsfwFASTMOVEV2Q8L.gguf"]
+    assert families.low_partner("smoothMixWan2214B_i2vV20High.safetensors", have) == "smoothMixWan2214B_i2vV20Low.safetensors"
+    assert families.low_partner("wan22Enhanced_nsfwFASTMOVEV2Q8H.gguf", have) == "wan22Enhanced_nsfwFASTMOVEV2Q8L.gguf"
+    assert families.low_partner("NSFW V2 Q8 High.gguf", ["NSFW V2 Q8 Low.gguf"]) == "NSFW V2 Q8 Low.gguf"
+    assert families.low_partner("model_hot.safetensors", ["model_lot.safetensors"]) is None  # a word, not a pair
+    root, fc, client = env
+    _has_wan(monkeypatch)
+    real = client.combo
+    files = {"UNETLoader": ["wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors", *have[:2], "smoothMixWan2214B_i2vV20High.safetensors"],
+             "UnetLoaderGGUF": ["wan22Enhanced_nsfwFASTMOVEV2Q8H.gguf", have[2]]}
+    monkeypatch.setattr(client, "combo", lambda node, field, cache_s=60: files[node] if field == "unet_name" and node in files else real(node, field, cache_s))
+    have_files = generate.shelf_mod.model_files
+    monkeypatch.setattr(generate.shelf_mod, "model_files", lambda client: {**have_files(client), "smoothMixWan2214B_i2vV20High.safetensors": ("UNETLoader", "unet_name", "diffusion"),
+                                                                          "wan22Enhanced_nsfwFASTMOVEV2Q8H.gguf": ("UnetLoaderGGUF", "unet_name", "diffusion")})
+    c, row = db.connect(), _template()
+    name = converting.TEMPLATE + "local:shelf/Video/wan22_image_to_video.json"
+
+    def loaders(model):
+        g = generate.plan(c, row, {"workflow": name, "model": model, "seed_mode": "list", "seed_spec": "1"}, client)["send"][0]["graph"]
+        return sorted((n["class_type"], n["inputs"]["unet_name"]) for n in g.values() if "unet_name" in n.get("inputs", {}))
+    assert loaders("smoothMixWan2214B_i2vV20High.safetensors") == [("UNETLoader", "smoothMixWan2214B_i2vV20High.safetensors"), ("UNETLoader", "smoothMixWan2214B_i2vV20Low.safetensors")]
+    assert loaders("wan22Enhanced_nsfwFASTMOVEV2Q8H.gguf") == [("UnetLoaderGGUF", "wan22Enhanced_nsfwFASTMOVEV2Q8H.gguf"), ("UnetLoaderGGUF", "wan22Enhanced_nsfwFASTMOVEV2Q8L.gguf")]

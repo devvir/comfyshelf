@@ -329,6 +329,41 @@ def alike(file: str) -> str:
 # a model's companion for one pass of a two-pass workflow (NitroFusion2: <main>_step1, the de-distillation LoRA merged in)
 COMPANION = re.compile(r"[-_]step1(?=\.\w+$)", re.I)
 
+# Wan 2.2's two models: high noise for the first pass, low noise for the second. A pair's files have the same name but
+# for that word: high_noise / low_noise, High / Low, H / L, HN / LN, Hi / Lo (each finetune names them its way).
+_HIGH = re.compile(r"high[-_ ]?noise|high|hn|hi|h", re.I)
+_LOW = {"highnoise": "lownoise", "high": "low", "hn": "ln", "hi": "lo", "h": "l"}
+
+
+def _word_at(name: str, start: int, end: int) -> bool:
+    """Whether name[start:end] is a word of its own: not inside a longer one (camelCase and digits mark edges)."""
+    before, after, first = name[start - 1:start], name[end:end + 1], name[start]
+    ok_before = not before.isalpha() or (first.isupper() and before.islower())
+    ok_after = not after.isalpha() or (after.isupper() and not name[end - 1].isupper())
+    return ok_before and ok_after
+
+
+def _as_low(word: str) -> str:
+    """high -> low, keeping how it was written (High -> Low, HIGH -> LOW, high_noise -> low_noise)."""
+    sep = next((ch for ch in word if not ch.isalpha()), "")
+    key = re.sub(r"[^a-z]", "", word.lower())
+    low = _LOW[key] if not sep else "low" + sep + "noise"
+    if key == "highnoise" and not sep:
+        low = "low" + ("Noise" if word[4].isupper() else "noise")
+    return low.upper() if word.isupper() and len(word) > 1 else low.capitalize() if word[0].isupper() else low
+
+
+def low_partner(high: str, have: list[str]) -> str | None:
+    """A Wan 2.2 high-noise model's low-noise file, if ComfyUI has it: the same name with low for high."""
+    folder, _, base = high.replace("\\", "/").rpartition("/")
+    by = {f.replace("\\", "/").lower(): f for f in have}
+    for m in _HIGH.finditer(base):
+        if _word_at(base, m.start(), m.end()):
+            want = (folder + "/" if folder else "") + base[:m.start()] + _as_low(m.group()) + base[m.end():]
+            if want.lower() in by and want.lower() != high.replace("\\", "/").lower():
+                return by[want.lower()]
+    return None
+
 
 def companion(model: str, have: list[str]) -> str | None:
     """This model's own step-1 file, if ComfyUI has it: same folder and name, plus _step1."""

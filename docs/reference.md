@@ -464,6 +464,12 @@ Below them, **Passes** shows the settings of both passes together, or of one pas
 the value the passes share, or Varies, and a change applies to both passes. The seed applies to the first pass. A
 second pass that adds no new noise does not use a seed.
 
+**Wan 2.2 models in pairs.** A Wan 2.2 model comes as two files, one for high noise and one for low noise. Pick the
+high noise file as the model, and the second pass uses its low noise file. The two files must have the same name
+except for the word that tells them apart, such as `High` and `Low`, `H` and `L`, or `high_noise` and `low_noise`.
+Without a low noise file of that name, the second pass keeps the workflow's own. Some finetunes have the 4-step
+speed LoRA merged in. With those, remove the workflow's lightx2v LoRAs in New task.
+
 **Families.** A model's family comes from its folder, such as `SDXL/`, `Pony/` or `Flux.2/`, then from its file
 name. Set it by hand in Tools > Models when ComfyShelf guesses wrong.
 

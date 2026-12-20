@@ -280,6 +280,10 @@ def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None 
         out["problem"] = f"{pick['name'].removeprefix(FILE)}: {pick['error']}"
     elif not out["own"]:
         out["graph"], out["anatomy"], out["missing"] = o.ready(pick, model)
+    elif model and sa.loader and model != sa.model_file:  # the image's own workflow with another model: its other passes' files too
+        g = _companions(src, sa, model, client)
+        if g is not src:
+            out["graph"], out["anatomy"] = g, Anatomy(g)
     return out
 
 
@@ -486,16 +490,28 @@ def _taken(c, sigs: list[str]) -> tuple[set[str], set[str]]:
 
 
 def _companions(graph: dict, a: Anatomy, model: str, client: comfy.Client) -> dict:
-    """The other passes of a two-pass workflow load the chosen model's own step-1 file when there is one."""
-    out = None
+    """The other passes of a two-pass workflow load the chosen model's own file for them when ComfyUI has it: its
+    step-1 file, or a Wan 2.2 high-noise model's low-noise file (a GGUF one through the GGUF loader)."""
+    out, main = None, a.model_file or ""
     for nid, n in graph.items():
         f = n.get("inputs", {}).get("unet_name")
-        if nid == a.loader.node or not isinstance(f, str) or not families.COMPANION.search(f):
+        if nid == a.loader.node or not isinstance(f, str):
             continue
-        mine = families.companion(model, client.combo(n["class_type"], "unet_name"))
+        if families.COMPANION.search(f):
+            mine = families.companion(model, client.combo(n["class_type"], "unet_name"))
+        elif main and families.low_partner(main, [f]):  # this pass loads the low-noise file of the workflow's own model
+            have = [*client.combo("UNETLoader", "unet_name"), *client.combo("UnetLoaderGGUF", "unet_name")]
+            mine = families.low_partner(model, have)
+        else:
+            continue
         if mine and mine != f:
             out = out or json.loads(json.dumps(graph))
-            out[nid]["inputs"]["unet_name"] = mine
+            gguf = mine.lower().endswith(".gguf")
+            if n["class_type"] in ("UNETLoader", "UnetLoaderGGUF") and gguf != (n["class_type"] == "UnetLoaderGGUF"):
+                out[nid]["class_type"] = "UnetLoaderGGUF" if gguf else "UNETLoader"
+                out[nid]["inputs"] = {"unet_name": mine} | ({} if gguf else {"weight_dtype": "default"})
+            else:
+                out[nid]["inputs"]["unet_name"] = mine
     return out or graph
 
 
