@@ -526,7 +526,7 @@ for selected jobs. The result is the same as opening each image alone and making
 - A job that several images would queue is counted once.
 - With another model for all, a different family's images get that family's native size.
 
-Up to 1000 jobs go at once. Images that cannot be generated again are counted, with the reason.
+Images that cannot be generated again are counted, with the reason.
 
 ### Enhance
 
