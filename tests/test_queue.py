@@ -843,6 +843,11 @@ def test_the_queue_lists_every_running_job_and_shares_the_waiting_ones_out_betwe
     e = snap["pending"][0]["estimate"]
     assert abs(a - b) < e / 2 and d - a > e / 2  # the next two start together, one on each engine; the third after one of them
     assert snap["done_at"] - snap["now"] < 3.5 * e  # five jobs on two engines: three jobs' time, not five
+    assert not any(j["overdue"] for j in snap["running"])
+    # a job far past its estimate says so, and says no time left it cannot know (not "~0 s left" for hours)
+    c.execute("UPDATE queue SET started_at = started_at - ? WHERE id = ?", (queue.OVERDUE_MIN_S + 10 * e, ids[0]))
+    late = next(j for j in queue.snapshot(c)["running"] if j["id"] == ids[0])
+    assert late["overdue"] and (late["left"] is None or late["progress"])
     jobqueue.stop(c, all_)
 
 

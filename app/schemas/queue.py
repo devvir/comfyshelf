@@ -22,6 +22,8 @@ class QueueJob(Task):
     elapsed: float | None = None
     progress: Progress | None = None
     left: float | None = None
+    stage: str | None = None     # what a running job is doing now (Sampling, VAE decode...)
+    overdue: bool = False        # a running job far past its estimate: the engine or the card may be stuck
     status: str | None = None
     error: str | None = None
     seconds: float | None = None

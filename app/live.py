@@ -74,6 +74,13 @@ def _stage(graph: dict, node: str | None) -> str | None:
     return next((name for p, name in STAGES if p.search(kind)), None) or _node_title(graph, node)
 
 
+def stage_of(c, job_id: str, node: str | None) -> str | None:
+    """What a running job is doing now (STAGES), from its graph."""
+    from . import jobqueue
+    graph = jobqueue.graph_of(c, job_id) if node else None
+    return _stage(graph, node) if graph else None
+
+
 def _node_title(graph: dict, node: str | None) -> str | None:
     n = graph.get(node or "") if node else None
     return ((n.get("_meta") or {}).get("title") or n.get("class_type")) if isinstance(n, dict) else None

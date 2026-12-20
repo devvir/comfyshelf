@@ -13,6 +13,10 @@ from . import db, families, jobqueue, live, matching, workflow, users
 from .anatomy import Anatomy
 from .states import ENDED, IMG, JOB
 
+# a running job is overdue (the Queue says so) once it has run this many times its estimate, and at least this long
+# past it: a stuck engine or card shows itself instead of "~0 s left" for hours
+OVERDUE, OVERDUE_MIN_S = 3.0, 300.0
+
 _info: dict[str, dict] = {}  # prompt_id -> what a job is (parsing graphs on every poll is wasteful)
 
 
@@ -249,7 +253,12 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
         if run["progress"] and run["progress"]["value"] / run["progress"]["max"] > 0.1:  # the steps done so far say better
             frac = run["progress"]["value"] / run["progress"]["max"]
             left = run["elapsed"] * (1 - frac) / frac
+        if left is not None and left < 0 and not run["progress"]:  # past its estimate, with no steps to say how far: not known
+            left = None
         run["left"] = max(0.0, left) if left is not None else None
+        # what it is doing now (Sampling, VAE decode...), and whether it has run far longer than jobs like it do
+        run["stage"] = live.stage_of(c, run_row["id"], t["node"]) if t and mine(run_row) else None
+        run["overdue"] = bool(run["estimate"]) and run["elapsed"] > max(OVERDUE * run["estimate"], run["estimate"] + OVERDUE_MIN_S)
         if root and n_engines > 1:
             run["card"] = cards.get(run_row["engine"])  # which card runs it: root's to know
         if mine(run_row):
