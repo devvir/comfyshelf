@@ -161,7 +161,13 @@ export function QueueView() {
   // moment that changes, and a running row is shown while the status says that job runs (an engine that does not answer: as listed)
   const runningIds = (engine?.running_ids ?? (engine?.running_id ? [engine.running_id] : [])).join();
   useEffect(() => { void refresh.queue(); }, [runningIds]);
-  const running = (d?.running ?? []).filter(j => engine?.ok === false || runningIds.split(',').includes(j.id));
+  const now = (d?.running ?? []).filter(j => engine?.ok === false || runningIds.split(',').includes(j.id));
+  // the list and the status are two reads: with short jobs they can name different ones. While the queue goes on,
+  // the rows last shown stay until the two agree again, rather than "No job is running" between them
+  const shown = useRef<QueueJob[]>([]);
+  const going = !!d && !d.paused && d.total > 0;
+  if (now.length || !going) shown.current = now;
+  const running = shown.current;
   // the room the running jobs take is kept once taken: a job that ends does not pull the list up under the pointer
   const runBox = useRef<HTMLDivElement>(null), [runRoom, setRunRoom] = useState(0);
   useLayoutEffect(() => { const h = runBox.current?.scrollHeight ?? 0; if (running.length && h > runRoom) setRunRoom(h); }, [running.length, runRoom]);

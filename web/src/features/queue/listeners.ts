@@ -8,6 +8,18 @@ import { gathered, onEvent } from '../../lib/events';
 const again = gathered(() => void refresh.queue(), 150);
 onEvent(['job.queued', 'job.started', 'job.ended', 'queue.empty', 'queue.changed', 'image.queued', 'stream.back'], again);
 
+// which jobs run, kept true between reads: a job that starts or ends is in the status at once (the read that follows
+// only confirms it). Short jobs (an Inspect run: one a second per card) would otherwise be seen between two of them
+const running = (s: ComfyStatus) => s.running_ids ?? (s.running_id ? [s.running_id] : []);
+onEvent(['job.started', 'job.ended'], e => {
+  const id = e.data.id as string;
+  queryClient.setQueriesData<ComfyStatus>({ queryKey: [K.status] }, s => {
+    if (!s) return s;
+    const ids = e.name === 'job.started' ? [...new Set([...running(s), id])] : running(s).filter(x => x !== id);
+    return { ...s, running_ids: ids, running_id: s.running_id && ids.includes(s.running_id) ? s.running_id : ids[0] ?? null };
+  });
+});
+
 type Progress = NonNullable<NonNullable<ComfyStatus['live']>['progress']>;
 onEvent('job.progress', e => {
   const { id, progress } = e.data as { id: string; progress: Progress };
