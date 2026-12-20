@@ -32,7 +32,10 @@ export function NumberField({ kind = 'float', onCommit, onChange, value, ...p }:
     onChange={v => { setTyped(v); if (typeof v === 'number') onChange?.(v); }}
     onFocus={e => { e.currentTarget.select(); p.onFocus?.(e); }}
     onBlur={e => {
-      if (typed !== null && typeof typed !== 'number') onChange?.(typed);
+      // what is in the field is what counts: a change the field missed (a value typed over a selection) is taken too
+      const shown = e.currentTarget.value.replace(/[^\d.eE+-]/g, '');
+      if (typed !== null && typeof typed !== 'number') onChange?.(typed);  // as typed (a seed past 2^53 stays exact)
+      else if (typed === null && shown !== '' && Number.isSafeInteger(Math.trunc(Number(shown))) && Number(shown) !== Number(value)) onChange?.(Number(shown));
       setTyped(null);
       onCommit?.(now);
       p.onBlur?.(e);

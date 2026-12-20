@@ -2196,8 +2196,12 @@ test("a video's Enhance menu: the templates that work on a video, each with a wi
   // several takes of the same part at once, each with its own random seed
   await enhance();
   await menu(page).getByText('Extend...', { exact: true }).click();
-  await dialog.getByLabel('How many random seeds').fill('3');
-  await dialog.getByLabel('How many random seeds').blur();
+  const count = dialog.getByLabel('How many random seeds');
+  await expect(count).toHaveValue('1');  // the window has its settings: typing now is kept
+  await count.click();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.type('3');
+  await count.blur();
   await dialog.getByRole('button', { name: 'Queue 3', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   expect(sent).toMatchObject({ seeds: { mode: 'random', count: 3 } });
