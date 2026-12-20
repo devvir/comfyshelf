@@ -234,6 +234,23 @@ def test_subgraphs_open_up_as_the_page_runs_them():
     assert job["9"]["inputs"]["images"] == ["10:20:8", 0] and job["10:20:3"]["inputs"]["model"] == ["4", 0]
 
 
+def test_an_instance_lists_only_some_inputs():
+    """The page leaves an unlinked promoted input out of the instance's inputs, so the instance's slot 5 can be the
+    subgraph's input 6: a link goes to the input of that name (as in ComfyUI's Wan 2.2 speech-to-video template)."""
+    wf = subgraph_workflow()
+    sub = wf["definitions"]["subgraphs"][0]
+    sub["inputs"].append({"id": "00000000-0000-4000-8000-0000000000aa", "name": "steps", "type": "INT", "linkIds": [18]})
+    sub["links"].append({"id": 18, "origin_id": -10, "origin_slot": 6, "target_id": 3, "target_slot": 5, "type": "INT"})
+    next(n for n in sub["nodes"] if n["id"] == 3)["inputs"].append({"name": "steps", "type": "INT", "widget": {"name": "steps"}, "link": 18})
+    inst = next(n for n in wf["nodes"] if n["id"] == 10)
+    inst["widgets_values"] = [42, 20]
+    inst["inputs"] = [i for i in inst["inputs"] if i["name"] != "seed"] + [{"name": "steps", "type": "INT", "widget": {"name": "steps"}, "link": 30}]
+    wf["nodes"].append(node(30, "PrimitiveInt", [33, "fixed"], outputs=[{"name": "INT", "type": "INT", "links": [30]}]))
+    wf["links"].append(link(30, 30, 0, 10, 5, "INT"))
+    job = to_api(wf, defs, Red())
+    assert job["10:3"]["inputs"]["seed"] == 42 and job["10:3"]["inputs"]["steps"] == ["30", 0]
+
+
 def test_a_muted_or_bypassed_subgraph_runs_as_one_node():
     for mode in (canvas.NEVER, canvas.BYPASS):  # bypassed: none of its inputs is an IMAGE to pass on
         job = strip(to_api(subgraph_workflow(mode=mode), defs, Red()))

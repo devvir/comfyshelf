@@ -315,10 +315,22 @@ def flatten(wf: dict) -> dict:
                               "outputs": [{"name": "", "type": s.get("type"), "links": []}], "_order": (*chain, n.get("order", 0), "~")})
             scope(sub, (*path, str(n["id"])), me, (*chain, n.get("order", 0), sub["id"]), inner)
 
+        here = {n["id"]: n for n in w.get("nodes") or []}
+
+        def io_slot(nid, slot: int, side: str) -> int:
+            """An instance's slot as its subgraph's input or output: by name, since an instance lists only the inputs
+            that are linked or shown (its slot 8 can be the subgraph's input 9)."""
+            mine = (here[nid].get(side) or [])
+            name = mine[slot].get("name") if slot < len(mine) else None
+            theirs = [x.get("name") for x in opened[nid].get(side) or []]
+            return theirs.index(name) if name in theirs else slot
+
         for l in lk.values():
             o, t = l["origin_id"], l["target_id"]
-            src = (f"{host}:in:{l['origin_slot']}", 0) if o == SUB_IN else (f"{P(o)}:out:{l['origin_slot']}", 0) if o in opened else (P(o), l["origin_slot"])
-            dst = (f"{host}:out:{l['target_slot']}", 0) if t == SUB_OUT else (f"{P(t)}:in:{l['target_slot']}", 0) if t in opened else (P(t), l["target_slot"])
+            src = (f"{host}:in:{l['origin_slot']}", 0) if o == SUB_IN else (f"{P(o)}:out:{io_slot(o, l['origin_slot'], 'outputs')}", 0) if o in opened \
+                else (P(o), l["origin_slot"])
+            dst = (f"{host}:out:{l['target_slot']}", 0) if t == SUB_OUT else (f"{P(t)}:in:{io_slot(t, l['target_slot'], 'inputs')}", 0) if t in opened \
+                else (P(t), l["target_slot"])
             links.append({"id": flat[l["id"]], "origin_id": src[0], "origin_slot": src[1], "target_id": dst[0], "target_slot": dst[1], "type": l.get("type")})
 
     scope(wf, (), None, ())
