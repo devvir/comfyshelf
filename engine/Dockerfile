@@ -20,7 +20,9 @@ RUN python3 -m venv $([ "$TORCH" = preinstalled ] && echo --system-site-packages
 ENV PATH=/opt/venv/bin:$PATH
 COPY --from=config comfyui.txt /opt/comfyui.txt
 RUN v=$(grep -v '^\s*#' /opt/comfyui.txt | grep . | head -1) && git init -q /opt/comfyui \
- && git -C /opt/comfyui fetch -q --depth 1 https://github.com/Comfy-Org/ComfyUI "$v" && git -C /opt/comfyui checkout -q FETCH_HEAD \
+ && for n in 1 2 3 4 5; do git -c http.version=HTTP/1.1 -C /opt/comfyui fetch -q --depth 1 https://github.com/Comfy-Org/ComfyUI "$v" && break; \
+      [ "$n" = 5 ] && exit 1; echo "Download failed, trying again ($n of 4)"; sleep $((n * 10)); done \
+ && git -C /opt/comfyui checkout -q FETCH_HEAD \
  && rm -rf /opt/comfyui/.git
 WORKDIR /opt/comfyui
 # Every Python package at the version named for this hardware (locks/, written by tools/locks.sh: the same on every
