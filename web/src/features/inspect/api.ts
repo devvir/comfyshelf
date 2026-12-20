@@ -8,13 +8,13 @@ import type { InspectChecker, InspectInfo } from '../../api/types';
 const KEY = 'inspect';
 
 /** What can run here, read while shown; again when a model download or a checker's install moves on (its download's
- * events, the builder's build.changed). */
+ * events, the builder's build.changed), and when the engine answers again. While it does not, read now and then. */
 export function useInspect(on = true) {
-  useEvent(['download.started', 'download.ended', 'build.changed'], gatheredRead);
+  useEvent(['download.started', 'download.ended', 'build.changed', 'stream.back'], gatheredRead);  // the engine back: everything is read (manager/listeners.ts)
   useEvent('download.progress', movingRead);  // a model's bar sums its files' downloads: read again while one moves
   return useQuery({
     queryKey: [KEY], queryFn: () => ok(client.GET('/api/inspect')), enabled: on, staleTime: 0,
-    refetchInterval: q => q.state.data?.checkers.some(c => c.models.some(m => m.download?.state === 'downloading') || c.install?.state === 'installing') ? SAFETY() : false,
+    refetchInterval: q => !q.state.data?.engine.ok || q.state.data.checkers.some(c => c.models.some(m => m.download?.state === 'downloading') || c.install?.state === 'installing') ? SAFETY() : false,
   });
 }
 const read = () => void queryClient.invalidateQueries({ queryKey: [KEY] });

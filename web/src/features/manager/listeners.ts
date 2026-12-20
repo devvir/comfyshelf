@@ -6,5 +6,7 @@ import { gathered, onEvent } from '../../lib/events';
 
 const again = gathered(() => { for (const k of [K.build, K.engine]) void queryClient.invalidateQueries({ queryKey: [k] }); }, 150);
 onEvent(['build.changed', 'stream.back'], again);
-// the engine stopped or answers again: what shows it (its state, the status, the cards) is read again
-onEvent(['engine.back', 'engine.stopped'], () => { for (const k of [K.engine, K.status]) void queryClient.invalidateQueries({ queryKey: [k] }); });
+// the engine stopped: what shows it (its state, the status) is read again. It answers again: everything is, since what
+// a window read while it was away (its nodes, its hardware, a template's needs) says it does not answer
+onEvent('engine.stopped', () => { for (const k of [K.engine, K.status]) void queryClient.invalidateQueries({ queryKey: [k] }); });
+onEvent('engine.back', gathered(() => void queryClient.invalidateQueries(), 500));
