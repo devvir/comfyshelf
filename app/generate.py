@@ -886,10 +886,7 @@ def plan_many(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
             plans.append((r, _finish(p, client)))
         except GenError as e:
             reasons[str(e)] = reasons.get(str(e), 0) + 1
-    out = _worked(plans, reasons)
-    if out["send"] > MAX_JOBS:
-        raise GenError(f"At most {MAX_JOBS} jobs can be queued at once. This would queue {out['send']}.")
-    return out
+    return _worked(plans, reasons)
 
 
 def common(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:

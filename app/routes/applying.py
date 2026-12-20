@@ -153,9 +153,10 @@ def _for_file(c, wf: dict, iid: int, artifact: int | None = None) -> dict:
     return builder.build(spec, _defs().get, parts=k)[1]
 
 
-def _with_file(c, wf: dict, kind: str, iid: int, artifact: int | None = None) -> dict:
-    """The workflow with the file uploaded to the engine and set in its first loader (the top level's). artifact:
-    one of the image's artifacts instead (an earlier version of a video)."""
+def _with_file(c, wf: dict, kind: str, iid: int, artifact: int | None = None, upload: bool = True) -> tuple[dict, tuple[str, str]]:
+    """The workflow with the file set in its first loader (the top level's), and (its path, its name on the engine).
+    upload: put on the engine now (the canvas opens it); a queued job's is handed in with it (jobqueue.hand_in).
+    artifact: one of the image's artifacts instead (an earlier version of a video)."""
     r = c.execute(f"SELECT path, sha256, kind FROM images WHERE id = ? AND missing != {IMG.QUEUED} AND profile = {users.profile_id()}",
                   (iid,)).fetchone()
     if not r:
@@ -170,14 +171,16 @@ def _with_file(c, wf: dict, kind: str, iid: int, artifact: int | None = None) ->
     loader = next((n for n in wf["nodes"] if n["type"] == LOADERS[kind]), None)
     if loader is None:
         raise HTTPException(422, f"This template has no {LOADERS[kind]} node.")
-    try:
-        uploaded = context.comfy_client.upload_image(path, inpaint.upload_name(r["sha256"], path))
-    except comfy.ComfyError as e:
-        raise HTTPException(503, str(e)) from None
-    engine_files.record(c, "input", [uploaded], users.profile_id())
+    uploaded = inpaint.upload_name(r["sha256"], path)
+    if upload:
+        try:
+            uploaded = context.comfy_client.upload_image(path, uploaded)
+        except comfy.ComfyError as e:
+            raise HTTPException(503, str(e)) from None
+        engine_files.record(c, "input", [uploaded], users.profile_id())
     at = next((i for i, w in enumerate(canvas.widgets(_defs().get(loader["type"]) or {})) if w.get("input") in ("file", "image", "video")), 0)
     loader["widgets_values"][at] = uploaded
-    return wf
+    return wf, (str(path), uploaded)
 
 
 @router.get("/api/apply", response_model=list[S.Applicable])
@@ -337,7 +340,7 @@ def on_canvas(iid: int, path: str, artifact: int | None = None):
     """The template, for the canvas, with this picture or video (or one of its artifacts) in its loader."""
     wf, kind = _template(path)
     c = db.connect()
-    out = _as_workflow(_with_file(c, _for_file(c, wf, iid, artifact), kind, iid, artifact))
+    out = _as_workflow(_with_file(c, _for_file(c, wf, iid, artifact), kind, iid, artifact)[0])
     c.commit()
     return out
 
@@ -385,14 +388,11 @@ def queue(body: ApplyIn):
                  parse_seed_spec(body.seeds.spec) if body.seeds.mode == "list" else [None])
     except GenError as e:
         raise HTTPException(422, str(e)) from None
-    if len(seeds) * len(body.image_ids) > MAX_JOBS:
-        raise HTTPException(422, f"At most {MAX_JOBS} jobs can be queued at once.")
     for iid in body.image_ids:
         try:
-            base = _with_file(c, copy.deepcopy(_for_file(c, template, iid, body.artifact)), kind, iid, body.artifact)  # uploaded once, for all its seeds
-        except HTTPException as e:
-            if e.status_code == 503:
-                raise
+            # the file goes to the engine with each job (jobqueue.hand_in): queueing asks the engine nothing
+            base, given = _with_file(c, copy.deepcopy(_for_file(c, template, iid, body.artifact)), kind, iid, body.artifact, upload=False)
+        except HTTPException:
             skipped += 1
             continue
         starting = _starting(c, template, defs.get, iid, body.artifact, body.retry)[0]
@@ -413,7 +413,7 @@ def queue(body: ApplyIn):
             sub = (workflow.signature(job), None if body.artifact else iid, body.artifact, time.time(), "extend" if keeps else "apply", profile)
             # a template with no prompt of its own (Fix colours, Smoother motion): its result is described as its source
             like = made.like_extra(_source_graph(c, iid)) if not body.artifact and not creation.has_prompt(job) else {}
-            after = jobqueue.add(c, job, workflow=wf, extra=like, front=body.front, after=after if body.front else None, also=lambda pid, sub=sub: c.execute(
+            after = jobqueue.add(c, job, workflow=wf, extra=like, inputs=[given], front=body.front, after=after if body.front else None, also=lambda pid, sub=sub: c.execute(
                 "INSERT INTO submissions(prompt_id, gen_sig, source_id, source_artifact, created, kind, profile) VALUES (?,?,?,?,?,?,?)", (pid, *sub)))
             jobvalues.give(c, after, profile, creation.to_prompt(c, job, creation.of_image(c, iid, profile), profile, fill=True),
                            prompt_less=not creation.has_prompt(job))

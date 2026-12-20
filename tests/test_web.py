@@ -964,8 +964,13 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                 assert c.get(f"/api/apply/{vid['id']}", params={"path": "local:shelf/Basics/simple_image.json"}).status_code == 422
                 r = c.post("/api/apply", json={"path": slower, "image_ids": [vid["id"]]})  # the engine lacks its model
                 assert r.status_code == 422 and "film_net_fp16" in r.json()["detail"]
+                before = set(fc.uploads)
                 r = c.post("/api/apply", json={"path": "local:shelf/Upscale/upscale_video.json", "image_ids": [vid["id"], img["id"]]})
                 assert r.status_code == 200 and r.json() == {"sent": 1, "skipped": 1}, r.json()
+                # queueing asks the engine nothing: the video goes with its job, handed in when the job runs
+                from app import db as db_mod
+                got = db_mod.connect().execute("SELECT inputs FROM queue ORDER BY created_at DESC LIMIT 1").fetchone()["inputs"]
+                assert "apply-test.mp4" in got and set(fc.uploads) == before
                 # Fix identity: the first frame to click the person on; queued only once they are clicked
                 ff = c.get(f"/api/apply/{vid['id']}/first-frame")
                 assert ff.status_code == 200 and ff.headers["content-type"] == "image/webp"
