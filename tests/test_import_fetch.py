@@ -154,3 +154,27 @@ def test_a_failure_while_others_come_stops_the_fetch_and_says_why(tmp_path):
     files = {f"{i}.png": bytes([i]) * 100 for i in range(6)}
     with pytest.raises(Unreachable, match="did not answer"):
         fetch.run(Fake(files, down=["3.png"]), {"images": [entry(k, v) for k, v in files.items()]}, lambda k: tmp_path / k, threading.Event(), lambda p: None, parallel=3)
+
+
+def test_an_import_stopped_by_a_restart_goes_on_when_comfyshelf_starts(tmp_path, monkeypatch):
+    import json as _json
+
+    from app import importing
+    monkeypatch.setattr(importing, "folder", lambda: tmp_path)
+    monkeypatch.setattr(importing, "_tell", lambda: None)
+    went: list[str] = []
+    monkeypatch.setattr(importing, "start", lambda: went.append(importing._saved()["stage"]) or {})
+    for stage in (importing.FETCHING, importing.APPLYING):  # fetching goes on from its files; merging adds nothing twice
+        (tmp_path / "state.json").write_text(_json.dumps({"stage": stage, "kinds": {}, "fetched": stage == importing.APPLYING}))
+        assert importing.resume()
+    assert went == [importing.READY, importing.READY]  # as Import pressed again
+    (tmp_path / "state.json").write_text(_json.dumps({"stage": importing.CHECKING}))
+    assert not importing.resume()  # a check: its password is not kept
+    assert importing.state()["error"] == "ComfyShelf restarted while the import was checking the other ComfyShelf. Check it again."
+
+    def no_room():
+        raise ValueError("Not enough room for the images.")
+    monkeypatch.setattr(importing, "start", no_room)
+    (tmp_path / "state.json").write_text(_json.dumps({"stage": importing.FETCHING, "kinds": {}}))
+    assert not importing.resume()
+    assert (importing.state()["stage"], importing.state()["error"]) == (importing.FAILED, "Not enough room for the images.")

@@ -1442,6 +1442,10 @@ Where both installs have something different under the same name, a question is 
 Import downloads what this install lacks, then adds everything ticked. ComfyShelf keeps working meanwhile. A
 stopped import goes on from where it stopped: the files fetched so far are kept.
 
+When ComfyShelf restarts during an import, such as after an update, the import goes on by itself once ComfyShelf is
+back. Nothing is added twice. A restart while the other ComfyShelf is still being checked is the exception: check it
+again, since its password is not kept.
+
 From the terminal, the same import is:
 
 ```bash

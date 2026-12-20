@@ -50,15 +50,47 @@ def staging(kind: str) -> Path:
     return folder() / "files" / kind
 
 
-def state() -> dict | None:
-    """Where the import stands; None: no import. A stage that was running when ComfyShelf stopped has failed."""
+def _saved() -> dict | None:
     try:
-        s = json.loads((folder() / "state.json").read_text())
+        return json.loads((folder() / "state.json").read_text())
     except (OSError, ValueError):
         return None
-    if s.get("stage") in RUNNING and not any(t.name.startswith("import-") and t.is_alive() for t in threading.enumerate()):
-        s = {**s, "stage": FAILED, "failed": s["stage"], "error": "ComfyShelf restarted while the import was running."}
+
+
+def state() -> dict | None:
+    """Where the import stands; None: no import. A stage that was running when ComfyShelf stopped has failed, until
+    ComfyShelf, starting, takes it up again (resume)."""
+    s = _saved()
+    if s and s.get("stage") in RUNNING and not any(t.name.startswith("import-") and t.is_alive() for t in threading.enumerate()):
+        s = {**s, "stage": FAILED, "failed": s["stage"], "error": "ComfyShelf restarted while the import was checking the other ComfyShelf. Check it again."
+             if s["stage"] == CHECKING else "ComfyShelf restarted while the import was running."}
     return s
+
+
+def resume() -> bool:
+    """An import that was fetching or merging when ComfyShelf stopped (an update, a restart), going on, as Import
+    pressed again: a fetch from the files it has, a merge from the start (it adds nothing twice). Not a check: the
+    password it signed in with is not kept. True when one went on."""
+    s = _saved()
+    if not s or s.get("stage") not in (FETCHING, APPLYING):
+        return False
+    was = s["stage"]
+    with _lock:
+        save({**s, "stage": READY, "error": None})
+    try:
+        start()
+    except (ValueError, Busy) as e:  # not enough room any more, say: the page says why, and Import goes on from there
+        update(stage=FAILED, failed=was, error=str(e))
+        return False
+    log.info("The import that was %s when ComfyShelf stopped goes on.", was)
+    return True
+
+
+def _saved() -> dict | None:
+    try:
+        return json.loads((folder() / "state.json").read_text())
+    except (OSError, ValueError):
+        return None
 
 
 def save(s: dict) -> dict:
