@@ -223,7 +223,7 @@ def plan(req: dict, client: comfy.Client) -> tuple[list[dict], str]:
 def build(plan_: list[dict], image: str, prompt: str) -> tuple[dict, dict]:
     """One image's job: the image, a counts node when a checker is to skip images without people (or counts was
     asked for), and each checker's nodes. (graph, {output node id: {checker, model, options}})."""
-    g = {"image": {"class_type": "LoadImage", "inputs": {"image": image}}}
+    g = {"image": {"class_type": "LoadImage", "inputs": {"image": image}, "_meta": {"title": "Image", "in": "Inspect"}}}  # in: the Queue's name for it
     img = ["image", 0]
     outs: dict = {}
     counts = next((p for p in plan_ if p["checker"].id == "counts"), None)

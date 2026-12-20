@@ -48,7 +48,7 @@ function Cells({ j, tags }: { j: QueueJob; tags?: React.ReactNode }) {
   return <>
     <td className={`${tableText.prompt} ${s.t}`} title={j.positive || ''}><span className={s.clamp}>{j.prompt_alias ? <AliasText alias={j.prompt_alias} /> : j.positive || <span className="muted">?</span>}{tags}</span></td>
     <td className="mono" title={j.prompt_hash || undefined}>{j.prompt_hash ? `#${j.prompt_hash.slice(0, 8)}` : ''}</td>
-    <td className="mono">{j.model || '?'}</td><td>{lorasOf(j)}</td><td className="mono">{j.size || ''}</td><td className="mono">{j.steps ?? ''}</td><td className="mono">{j.cfg ?? ''}</td><td>{j.sampler || ''}</td><td>{j.scheduler || ''}</td><td className="mono">{j.seed ?? ''}</td>
+    <td className="mono">{j.model || (j.steps == null ? '' : '?')}</td><td>{lorasOf(j)}</td><td className="mono">{j.size || ''}</td><td className="mono">{j.steps ?? ''}</td><td className="mono">{j.cfg ?? ''}</td><td>{j.sampler || ''}</td><td>{j.scheduler || ''}</td><td className="mono">{j.seed ?? ''}</td>
   </>;
 }
 

@@ -51,9 +51,10 @@ def test_a_built_template_is_its_spec_as_it_stands(name):
 
 
 def _plain_ids(api: dict) -> dict:
-    """A job with its node ids as they are before packing (a node inside a subgraph is "instance:node")."""
+    """A job with its node ids as they are before packing (a node inside a subgraph is "instance:node"), without the
+    name of the box each node came from (what the Queue calls the job)."""
     last = lambda v: v.rsplit(":", 1)[-1]  # noqa: E731
-    return {last(k): {**n, "inputs": {i: [last(v[0]), v[1]] if isinstance(v, list) and len(v) == 2 and isinstance(v[0], str) else v
+    return {last(k): {**n, "_meta": {m: x for m, x in n["_meta"].items() if m != "in"}, "inputs": {i: [last(v[0]), v[1]] if isinstance(v, list) and len(v) == 2 and isinstance(v[0], str) else v
                                       for i, v in n["inputs"].items()}} for k, n in api.items()}
 
 

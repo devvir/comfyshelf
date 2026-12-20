@@ -46,6 +46,9 @@ def _what(c, pid: str, graph: dict | None = None) -> dict:
                       and isinstance((n.get("inputs") or {}).get("prompt"), str)), None)
         if asked:
             s["positive"] = f"Rewrite: {asked}"
+        else:  # a job with no prompt (a template that works on a video, say): the name of its template's box
+            s["positive"] = next((n["_meta"]["in"] for n in graph.values() if isinstance(n, dict)
+                                  and isinstance(n.get("_meta"), dict) and isinstance(n["_meta"].get("in"), str)), None)
     s["sig"] = workflow.signature(graph)  # the same job: same output
     _info[pid] = s
     if len(_info) > max(KEPT, 2 * _waiting):  # the oldest half goes; never a job still in the queue's list

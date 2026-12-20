@@ -74,6 +74,16 @@ def test_pending_jobs_in_order_with_settings(env):
     assert fc.pending == [] and fc.running is None  # nothing handed to the engine while paused
 
 
+def test_a_job_without_a_prompt_is_named_by_its_template(env):
+    c, fc, client = env
+    g = {"1": {"class_type": "LoadVideo", "inputs": {"file": "shelf-0123456789abcdef.mp4"}, "_meta": {"title": "Video"}},
+         "7:4": {"class_type": "SaveVideo", "inputs": {"video": ["1", 0], "filename_prefix": "video/ComfyUI"},
+                 "_meta": {"title": "Save Video", "in": "Fix colours"}}}
+    jobqueue.add(c, g)
+    j = queue.snapshot(c)["pending"][-1]
+    assert (j["positive"], j.get("model")) == ("Fix colours", None)
+
+
 def test_the_engine_gets_one_job_at_a_time_under_its_id(env):
     c, fc, client = env
     ids = [jobqueue.add(c, graph(s)) for s in (1, 2, 3)]

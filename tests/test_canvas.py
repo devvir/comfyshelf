@@ -232,6 +232,9 @@ def test_subgraphs_open_up_as_the_page_runs_them():
     job = strip(to_api(outer, defs, Red()))
     assert set(job) == {"4", "5", "6", "7", "9", "10:20:3", "10:20:8"} and job["10:20:3"]["inputs"]["seed"] == 42
     assert job["9"]["inputs"]["images"] == ["10:20:8", 0] and job["10:20:3"]["inputs"]["model"] == ["4", 0]
+    # the nodes inside say which box they came from (the outermost one): the Queue names a job without a prompt by it
+    full = to_api(outer, defs, Red())
+    assert full["10:20:3"]["_meta"]["in"] == "Outer" and "in" not in full["4"]["_meta"]
 
 
 def test_an_instance_lists_only_some_inputs():

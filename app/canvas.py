@@ -264,7 +264,7 @@ def flatten(wf: dict) -> dict:
     links: list[dict] = []
     ids = iter(range(1, 1 << 62))
 
-    def scope(w: dict, path: tuple, host: str | None, chain: tuple, overrides: dict | None = None) -> None:
+    def scope(w: dict, path: tuple, host: str | None, chain: tuple, overrides: dict | None = None, inside: str | None = None) -> None:
         P = lambda nid: ":".join([*path, str(nid)])  # noqa: E731
         lk = _links(w)
         flat = {lid: next(ids) for lid in lk}
@@ -294,7 +294,7 @@ def flatten(wf: dict) -> dict:
                 n = {**n, "widgets_values": _with_promoted(n, sub, own)}
             if sub is None:
                 nodes.append({**n, "id": P(n["id"]), "inputs": relink(n.get("inputs"), False), "outputs": relink(n.get("outputs"), True),
-                              "_order": (*chain, n.get("order", 0))})
+                              "_order": (*chain, n.get("order", 0)), **({"_in": inside} if inside else {})})
                 continue
             if sub["id"] in [c for c in chain if isinstance(c, str)]:
                 raise CanvasError(f"The subgraph {sub.get('name') or sub['id']} contains itself.")
@@ -313,7 +313,8 @@ def flatten(wf: dict) -> dict:
             for i, s in enumerate(sub.get("outputs") or []):
                 nodes.append({"id": f"{me}:out:{i}", "type": "Reroute", "mode": 0, "_io": True, "inputs": [{"name": "", "type": s.get("type"), "link": None}],
                               "outputs": [{"name": "", "type": s.get("type"), "links": []}], "_order": (*chain, n.get("order", 0), "~")})
-            scope(sub, (*path, str(n["id"])), me, (*chain, n.get("order", 0), sub["id"]), inner)
+            # the nodes inside keep the outermost instance's name (a template's box: what the job is, in the Queue)
+            scope(sub, (*path, str(n["id"])), me, (*chain, n.get("order", 0), sub["id"]), inner, inside or n.get("title") or sub.get("name"))
 
         here = {n["id"]: n for n in w.get("nodes") or []}
 
@@ -479,7 +480,7 @@ def to_api(workflow: dict, defs: Defs, rng: random.Random = random) -> dict:
                 inputs[slot["name"]] = [str(src[0]), src[1]]
         pack = {k: v for k, v in (n.get("properties") or {}).items() if k in ("cnr_id", "aux_id", "ver") and isinstance(v, str)}
         out[str(n["id"])] = {"inputs": inputs, "class_type": n["type"],
-                             "_meta": {"title": n.get("title") or d.get("display_name") or n["type"], **pack}}
+                             "_meta": {"title": n.get("title") or d.get("display_name") or n["type"], **pack, **({"in": n["_in"]} if n.get("_in") else {})}}
     for node in out.values():  # wired to a node that isn't sent: dropped
         for k, v in list(node["inputs"].items()):
             if isinstance(v, list) and len(v) == 2 and v[0] not in out:
