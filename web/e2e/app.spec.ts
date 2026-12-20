@@ -508,7 +508,12 @@ test('a new task for many images: what they share or Varies; a change goes to al
     await menu(page).getByText(/^New task for \d+ images\.\.\.$/).click();
     const dialog = page.getByRole('dialog', { name: 'New task' });
     await expect(dialog.getByText(/^\d+ images$/)).toBeVisible();
-    await expect(dialog.getByRole('textbox', { name: /^Prompt( G)?$/ }).first()).toHaveAttribute('placeholder', 'Varies');  // two prompts among them
+    const field = dialog.getByRole('textbox', { name: /^Prompt( G)?$/ }).first();
+    await expect(field).toHaveAttribute('placeholder', 'Varies');  // two prompts among them
+    await field.fill('a red fox in the snow');  // one prompt for all, in place of each one's own: nothing to add around it
+    await expect(dialog.getByRole('button', { name: 'Append...' })).toHaveCount(0);
+    await field.fill('');  // each one's own again
+    await expect(field).toHaveAttribute('placeholder', 'Varies');
     await dialog.getByRole('button', { name: 'Append...' }).first().click();
     const add = page.getByRole('dialog', { name: /^Append to prompt( g)?$/ });
     await add.getByLabel('Text').fill('golden hour');
@@ -2185,6 +2190,7 @@ test('Convert to video: a picture\'s menu offers your templates; New task opens 
   await expect(task.getByRole('combobox', { name: /A story in 3 parts/ })).toBeVisible();
   await expect(task.getByRole('combobox', { name: /wan2\.2_i2v_high_noise/ })).toBeVisible();  // the template's model, not the pictures'
   await expect(task.getByText('Your words', { exact: true })).toBeVisible();  // one story: the prompt helper writes each part's prompt from it
+  await expect(task.getByText("Each image's own")).toHaveCount(0);  // the pictures' LoRAs are not the video model's: only those listed here
   await page.goto('/#tab=tools&tool=convert');
   await page.reload();  // New task closed
   // Tools: the entries, in order; a template that fits added, named and described; one removed

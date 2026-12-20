@@ -65,6 +65,9 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   const touched = useRef(new Set<string>()), seedPicked = useRef(false);
   const [batchModel, setBatchModel] = useState(!!src.workflow);  // batch: one model for all (else each image's own); a template is for all
   const [adds, setAdds] = useState<Adds>({});           // batch: text before and after each image's own prompt
+  // a batch made with a template (Convert to video): one workflow for all, of its own family, so the images' LoRAs are
+  // not its own; it takes the LoRAs listed here
+  const forAll = (x: GenTemplate) => batch && batchModel && x.workflow.startsWith('template:');
 
   // a template arrived: the first one fills the window; the next ones (another model or workflow) keep what you set
   useEffect(() => {
@@ -98,7 +101,8 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
         prompt_add: Object.keys(adds).length ? adds as Record<string, Record<string, string>> : null,
         size: touched.current.has('size') && form.size.every(x => x > 0) ? form.size : null,
         settings: Object.fromEntries(Object.entries(form.settings).filter(([k, v]) => touched.current.has('set:' + k) && v !== '' && v != null)),
-        loras: form.lorasMode === 'own' ? null : lorasOut(form.loras, t.lora_clip), loras_mode: form.lorasMode === 'add' ? 'add' as const : 'set' as const,
+        loras: form.lorasMode === 'own' && !forAll(t) ? null : lorasOut(form.loras, t.lora_clip),
+        loras_mode: form.lorasMode === 'add' && !forAll(t) ? 'add' as const : 'set' as const,
         seed_mode: seeds.mode, seed_spec: seeds.spec, count: seeds.count,
       };
     }
@@ -108,7 +112,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
       size: t.resizable ? form.size : null, settings: form.settings, loras: lorasOut(form.loras, t.lora_clip),
       seed_mode: seeds.mode, seed_spec: seeds.spec, count: seeds.count,
     };
-  }, [t, form, batch, batchModel, blank, adds]);
+  }, [t, form, batch, batchModel, blank, adds]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   // anything changed from the image: "this same seed" is for comparing. Unchanged, it would be the image itself: other seeds then.
   const changed = useMemo(() => {
@@ -232,12 +236,16 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     });
     return <>
       <SectionTitle as="h4">{label}</SectionTitle>
-      {mine || cv != null
-        ? <TextArea minRows={rows[0]} maxRows={rows[1]} value={mine ? form.prompt[k] : cv!} aria-label={label}
+      {cv != null
+        ? <TextArea minRows={rows[0]} maxRows={rows[1]} value={mine ? form.prompt[k] : cv} aria-label={label}
             onChange={v => { touch('prompt:' + k); setF(f => ({ ...f, prompt: { ...f.prompt, [k]: v } })); }} />
         : <>
-          <div title={VARIES_TIP}><TextArea minRows={1} maxRows={1} value="" placeholder={VARIES} disabled aria-label={label} onChange={() => {}} /></div>
-          <Group gap={6} mt={4}>
+          <div title={VARIES_TIP}><TextArea minRows={mine ? rows[0] : 1} maxRows={rows[1]} value={mine ? form.prompt[k] : ''} placeholder={VARIES} aria-label={label}
+            onChange={v => {  // typed: one prompt for all, in place of each one's own; emptied: each one's own again
+              if (v) { touch('prompt:' + k); setAdds(a => { const out = { ...a }; delete out[k]; return out; }); } else touched.current.delete('prompt:' + k);
+              setF(f => ({ ...f, prompt: { ...f.prompt, [k]: v } }));
+            }} /></div>
+          {!mine && <><Group gap={6} mt={4}>
             <Button size="compact-xs" onClick={() => addText('before')}>Prepend...</Button>
             <Button size="compact-xs" onClick={() => addText('after')}>Append...</Button>
           </Group>
@@ -245,7 +253,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
             <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>{w === 'before' ? 'Before:' : 'After:'}</Text>
             <Text size="xs" truncate="end" title={add[w]}>{add[w]}</Text>
             <IconButton icon="close" size="sm" label={`Remove the text ${w} the ${label.toLowerCase()}`} tip="Remove" onClick={() => drop(w)} />
-          </Group>)}
+          </Group>)}</>}
         </>}
     </>;
   };
@@ -279,13 +287,13 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
         {p.negative_used ? prompt('negative', 'Negative', [2, 6]) : <SectionTitle as="h4" aside={`Not used by ${tt.family_label}`}>Negative</SectionTitle>}
       </>}
     <SectionTitle as="h4" aside={!tt.lora_clip && form.loras.length > 0 ? 'This workflow has no CLIP strength' : undefined}>LoRAs</SectionTitle>
-    {batch && <Segmented size="xs" aria-label="LoRAs for these images" value={form.lorasMode}
+    {batch && !forAll(tt) && <Segmented size="xs" aria-label="LoRAs for these images" value={form.lorasMode}
       data={[{ value: 'own', label: `Each ${jobs ? "job's" : "image's"} own` }, { value: 'add', label: 'Add to each' }, { value: 'set', label: 'Same for all' }]}
       onChange={m => {
         touch('loras');
         setF(f => ({ ...f, lorasMode: m as Form['lorasMode'], loras: m === 'set' ? (common?.loras ?? tt.loras).map(l => ({ ...l })) : [] }));  // the same for all: starts from what they share, else from this image's
       }} />}
-    {batch && form.lorasMode === 'own'
+    {batch && form.lorasMode === 'own' && !forAll(tt)
       ? <Text size="sm" c="dimmed">{common?.loras ? (common.loras.length ? common.loras.map(l => `${shortName(l.name)} ×${l.strength}`).join(', ') : 'None') : 'Varies'}</Text>
       : <LoraList value={form.loras} names={tt.lora_names} clip={tt.lora_clip}
           quick={tt.lora_suggested.map(q => ({ label: q.label, name: q.file ?? null, strength: q.strength }))}

@@ -514,10 +514,13 @@ for selected jobs. The result is the same as opening each image alone and making
 - Only the fields you change apply to every image. Everything else stays as each image has it: its prompt, size,
   model, settings and LoRAs.
 - LoRAs offer three choices: each image's own, the listed LoRAs added to each image's own, or the same list for
-  all.
+  all. With a template for all of them, such as Convert to video, the images' own LoRAs do not apply: the task uses
+  only the LoRAs listed.
 - Collection, tags and other attributes are locked until a prompt field is changed. Then a value given here goes
   to every new prompt. Emptying a field that shows Varies goes back to each source's own.
 - A prompt field that varies has Prepend and Append. The text goes before or after each image's own prompt.
+  Typing in the field instead gives every image that prompt in place of its own. Emptying it goes back to each
+  image's own.
 - The seed options work per image. This same seed keeps each image's own seed. A range like 1-10 gives every image
   those seeds. Seeds already generated or queued are skipped, as for one image.
 - A job that several images would queue is counted once.
