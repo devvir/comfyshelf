@@ -274,7 +274,7 @@ export function QueueView() {
       </>}>
       <div ref={table}>
         <CardStrip cards={cards} coming={cardsComing} />
-        <div ref={runBox} style={{ minHeight: runRoom || undefined }}>
+        <div ref={runBox} style={{ minHeight: runRoom || undefined, display: 'flow-root' }}>{/* flow-root: the last job's margin is inside the room kept */}
           {running.length ? running.map(j => <Running key={j.id} j={j} />) : <p className="muted">No job is running.</p>}
         </div>
         {d.pending.length ? <Table className={`${s.list} ${s.wait}`} data-sorted={u.qsort || undefined}

@@ -1782,6 +1782,32 @@ test('Delete is offered under Move to trash when a key is held: the image is del
   await expect(made).toHaveCount(before);
 });
 
+test('a machine with two cards running short jobs: the waiting list never moves as the cards go between jobs', async ({ page, request }) => {
+  test.setTimeout(90_000);
+  await request.post('/api/test/engines?n=2&seconds=1');
+  await request.post('/api/test/engine?paused=false&seconds=1');
+  try {
+    const it = (await (await request.get('/api/images', { params: { limit: 1, meta: 'with' } })).json()).items[0];
+    await request.put('/api/queue/paused', { data: { paused: true } });
+    await request.post('/api/gen/submit', { data: { image_id: it.id, seed_mode: 'list', seed_spec: '771001-771030' } });
+    await request.put('/api/queue/paused', { data: { paused: false } });
+    await page.goto('/#tab=queue');
+    await expect(page.locator('[data-run]')).toHaveCount(2, { timeout: 15_000 });
+    const tops = new Set<number>(), counts = new Set<number>();
+    for (let i = 0; i < 120; i++) {  // about ten seconds: each card ends and starts a job several times
+      const [top, n, waiting] = await page.evaluate(() => [Math.round(document.querySelector('tr[data-job]')?.getBoundingClientRect().top ?? -1),
+        document.querySelectorAll('[data-run]').length, document.querySelectorAll('tr[data-job]').length]);
+      if (waiting > 2) { tops.add(top); counts.add(n); }
+      await page.waitForTimeout(80);
+    }
+    expect(counts.size).toBeGreaterThan(1);  // one job and two jobs running were both seen
+    expect([...tops]).toHaveLength(1);
+  } finally {
+    await request.post('/api/queue/clear');
+    await request.post('/api/test/engines?n=1');
+  }
+});
+
 test('a machine with two cards: two jobs run at once, each shown with its card; Stop puts both back in order', async ({ page, request }) => {
   test.setTimeout(60_000);
   await request.post('/api/test/engines?n=2&seconds=20');
