@@ -63,7 +63,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   const [formOf, setFormOf] = useState<GenTemplate | null>(null);  // the template the form was last made to fit
   const base = useRef<Form | null>(null), baseT = useRef<GenTemplate | null>(null), family = useRef('');
   const touched = useRef(new Set<string>()), seedPicked = useRef(false);
-  const [batchModel, setBatchModel] = useState(false);  // batch: one model for all (else each image's own)
+  const [batchModel, setBatchModel] = useState(!!src.workflow);  // batch: one model for all (else each image's own); a template is for all
   const [adds, setAdds] = useState<Adds>({});           // batch: text before and after each image's own prompt
 
   // a template arrived: the first one fills the window; the next ones (another model or workflow) keep what you set
@@ -270,12 +270,12 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     </Group>
     {names.length > 1 && <PromptPager at={promptAt} names={names} onChange={setPromptAt} />}
     {promptAt > 0 ? otherPrompt(names[promptAt]) : batch ? (p.editable ? <>
-        {p.kind === 'gl' ? <>{batchPrompt('g', 'Prompt G', [3, 8])}{batchPrompt('l', 'Prompt L', [2, 6])}</> : batchPrompt('positive', 'Prompt', [4, 10])}
+        {p.kind === 'gl' ? <>{batchPrompt('g', 'Prompt G', [3, 8])}{batchPrompt('l', 'Prompt L', [2, 6])}</> : batchPrompt('positive', tt.prompt_label ?? 'Prompt', [4, 10])}
         {p.negative_used ? batchPrompt('negative', 'Negative', [2, 6]) : <SectionTitle as="h4" aside={`Not used by ${tt.family_label}`}>Negative</SectionTitle>}
       </> : <Text size="sm" c="dimmed" mt="sm">Each {jobs ? 'job' : 'image'} keeps its own prompt. The prompt of this workflow cannot be changed.</Text>) : !p.editable
       ? <><SectionTitle as="h4" aside="Read-only in this workflow">Prompt</SectionTitle><TextBlock>{p.positive}</TextBlock></>
       : <>
-        {p.kind === 'gl' ? <>{prompt('g', 'Prompt G', [3, 8], true)}{prompt('l', 'Prompt L', [2, 6], true)}</> : prompt('positive', 'Prompt', [4, 10])}
+        {p.kind === 'gl' ? <>{prompt('g', 'Prompt G', [3, 8], true)}{prompt('l', 'Prompt L', [2, 6], true)}</> : prompt('positive', tt.prompt_label ?? 'Prompt', [4, 10])}
         {p.negative_used ? prompt('negative', 'Negative', [2, 6]) : <SectionTitle as="h4" aside={`Not used by ${tt.family_label}`}>Negative</SectionTitle>}
       </>}
     <SectionTitle as="h4" aside={!tt.lora_clip && form.loras.length > 0 ? 'This workflow has no CLIP strength' : undefined}>LoRAs</SectionTitle>
@@ -301,7 +301,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
           <TaskNotices engine={tt.comfy} problem={tt.problem} warning={tt.warning} missing={tt.missing.map(neededModel)} onFilesChanged={() => refresh.workflows()} />
           <CreateRows shown={sourceValues} varies={varies} changed={given} onChange={setGiven} locked={!promptEdited} />
           <FormRow label="Model">
-            <ComfySelect value={own ? common?.model ?? '' : tt.model} auto={batch ? OWN : undefined}
+            <ComfySelect value={own ? common?.model ?? '' : tt.model} auto={batch && !tt.workflow.startsWith('template:') ? OWN : undefined}
               data={tt.models.map(g => ({ group: g.label, items: g.files.map(f => ({ value: f.file, label: f.label })) }))}
               onChange={v => {
                 const kept = /^(file|template):/.test(tt.workflow) ? tt.workflow : '';  // an opened file or a template stays: the model goes into it

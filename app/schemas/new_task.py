@@ -88,6 +88,7 @@ class GenTemplate(Out):
     resizable: bool
     settings: list[GenSetting]
     passes: int = 1  # a schedule split in passes (Wan 2.2's high and low noise): how many
+    prompt_label: str | None = None  # the prompt's own name, when it is a plain text the workflow writes its prompts from ("Your words")
     prompt_names: list[str] = []  # more than one prompt: their names, the main one's first (the others' words: settings of type text)
     loras: list[GenLora]
     lora_names: list[str]  # every LoRA the engine has

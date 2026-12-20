@@ -2152,6 +2152,16 @@ test('Convert to video: a picture\'s menu offers your templates; New task opens 
   const task = page.getByRole('dialog', { name: 'New task' });
   await expect(task.getByRole('combobox', { name: 'Image to video (Wan 2.2, 4 steps)' })).toBeVisible();  // the template, named by its title
   await expect(task.getByText(/wan2\.2_i2v_high_noise_14B_fp8_scaled/).first()).toBeVisible();  // this engine has no Wan: its files offered
+  // several pictures: the template is for all of them, with its own model and its parts' prompts
+  await page.reload();
+  await cards(page).nth(0).click({ modifiers: ['Control'] });
+  await cards(page).nth(1).click({ modifiers: ['Control'] });
+  await cards(page).nth(1).click({ button: 'right' });
+  await menu(page).getByText('Convert 2 to video', { exact: true }).hover();
+  await menu(page).getByText('Wan 2.2, a story in 3 parts...', { exact: true }).click();
+  await expect(task.getByRole('combobox', { name: /A story in 3 parts/ })).toBeVisible();
+  await expect(task.getByRole('combobox', { name: /wan2\.2_i2v_high_noise/ })).toBeVisible();  // the template's model, not the pictures'
+  await expect(task.getByText('Your words', { exact: true })).toBeVisible();  // one story: the prompt helper writes each part's prompt from it
   await page.goto('/#tab=tools&tool=convert');
   await page.reload();  // New task closed
   // Tools: the entries, in order; a template that fits added, named and described; one removed

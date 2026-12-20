@@ -5346,6 +5346,17 @@
      "prompt": {
       "$ref": "#/components/schemas/GenPrompt"
      },
+     "prompt_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prompt Label"
+     },
      "prompt_names": {
       "default": [],
       "items": {

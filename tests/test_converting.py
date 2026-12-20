@@ -41,7 +41,12 @@ def test_new_task_with_a_template_puts_each_picture_in_its_picture_input(env, mo
     info = generate.template_info(c, row, client, workflow=name)
     assert info["workflow"] == name and info["family"] == "wan" and not info["problem"]
     assert info["prompt"]["positive"] == row["positive"]  # the picture's prompt to start from
-    assert info["seedable"]
+    assert info["seedable"] and info["prompt_label"] is None  # an ordinary prompt
+    story = converting.TEMPLATE + "local:shelf/Video/wan22_story_3_parts.json"
+    s = generate.template_info(c, row, client, workflow=story)
+    assert s["prompt_label"] == "Your words" and not s["prompt_names"]  # one text: the prompt helper writes each part's prompt from it
+    g = generate.plan(c, row, {"workflow": story, "seed_mode": "list", "seed_spec": "1", "prompt": {"positive": "She waves, then runs."}}, client)["send"][0]["graph"]
+    assert any(n["_meta"]["title"] == "Your words" and n["inputs"]["value"] == "She waves, then runs." for n in g.values() if "_meta" in n)
     p = generate.plan(c, row, {"workflow": name, "seed_mode": "list", "seed_spec": "1, 2", "prompt": {"positive": "She waves."}}, client)
     assert len(p["send"]) == 2 and p["upload"][1].startswith("shelf-")
     graph = p["send"][0]["graph"]

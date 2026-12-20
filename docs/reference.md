@@ -573,7 +573,11 @@ becomes the first frame of its own video.
 The window works as New task always does. The prompt starts as the picture's own: say what moves and how the camera
 moves. In a batch, a prompt typed once goes to every picture. Seeds, collection and tags are set as for any task, and
 files the template needs are offered for download. A hundred pictures of one collection are a hundred videos from
-one prompt, queued at once.
+one prompt, queued at once. The template decides the model: every picture uses the template's, whatever model made
+the picture.
+
+Some templates write their prompts for you. A story in 3 parts has one box, **Your words**: write the whole story
+there, in any language. The prompt helper splits it into parts and writes a prompt for each part.
 
 The entries are yours to change in Tools > **Convert to video**:
 

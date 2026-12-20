@@ -5169,6 +5169,8 @@ export interface components {
             /** Problem */
             problem: string | null;
             prompt: components["schemas"]["GenPrompt"];
+            /** Prompt Label */
+            prompt_label?: string | null;
             /**
              * Prompt Names
              * @default []
