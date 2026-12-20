@@ -978,6 +978,17 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                 assert r["sent"] == 3 and len(takes) == 3 and not any(j["dup_of"] for j in takes)  # each its own seed
                 subs = {(k, s_) for k, s_ in db.connect().execute("SELECT kind, source_id FROM submissions WHERE source_id = ?", (vid["id"],))}
                 assert subs == {("apply", vid["id"]), ("extend", vid["id"])}  # each job knows the video it started from
+                # what a template makes goes where its source is: the video's collection and tags, with a prompt or without
+                from tests.samples import label
+                from app.attributes import creation
+                assert label(c, images=[vid["id"]], collection="inherit/video", tags=["blue"]).status_code < 300
+                with mock.patch("app.routes.applying.graph_mod.check", lambda job, defs: []):
+                    c.post("/api/apply", json={"path": extend, "image_ids": [vid["id"]], "values": {"Prompt": "a heron"}})
+                c.post("/api/apply", json={"path": "local:shelf/Upscale/upscale_video.json", "image_ids": [vid["id"]]})
+                cc = db.connect()
+                for j in cc.execute("SELECT q.id FROM queue q JOIN submissions s ON s.prompt_id = q.id WHERE s.source_id = ? ORDER BY s.created DESC LIMIT 2", (vid["id"],)):
+                    space = cc.execute("SELECT profile FROM queue WHERE id = ?", (j[0],)).fetchone()[0]
+                    assert creation.of_job(cc, j[0], space) == {"collection": "inherit/video", "tags": ["blue"]}, (j[0], creation.of_job(cc, j[0], space))
             finally:
                 video.unlink(missing_ok=True)
                 jobs_mod.run_now("scan", context.settings)

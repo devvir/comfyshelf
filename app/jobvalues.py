@@ -19,10 +19,13 @@ from .attributes import storage
 RATED = "stars"  # kept in attribute_values too, by rating.py and hooks of its own (not storage.stored, like the rest)
 
 
-def _ownable() -> dict:
+def _ownable(prompt_less: bool = False) -> dict:
     """The attributes a job can have a value of its own for, by id: an image's (not set on the prompt), kept in
-    attribute_values."""
-    return {a.id: a for a in attributes.all() if not a.on_prompt and (a.hooks.stored or a.id == RATED)}
+    attribute_values. prompt_less: a job whose workflow has no prompt (Upscale video, say) keeps the prompt's too
+    (collection, tags), as a file without a prompt does (creation.arrived): they have no prompt to live on."""
+    from .attributes.creation import FOLDER
+    return {a.id: a for a in attributes.all()
+            if (prompt_less or not a.on_prompt) and (a.hooks.stored or a.id == RATED or (prompt_less and a.role == FOLDER))}
 
 
 def _there(c: sqlite3.Connection, pid: str) -> bool:
@@ -37,11 +40,12 @@ def forget(c: sqlite3.Connection, pids: list[str]) -> None:
     c.executemany("DELETE FROM attribute_values WHERE kind = 'image' AND target = ?", [(placeholders.sha_of(p),) for p in pids])
 
 
-def give(c: sqlite3.Connection, pid: str, profile: int, values: dict) -> bool:
+def give(c: sqlite3.Connection, pid: str, profile: int, values: dict, prompt_less: bool = False) -> bool:
     """A job's own values, each in place of what it had of that attribute (None, "" or []: none of its own). Values
-    that are a prompt's are left out: they are not a job's to keep. False when the job has no image to come any more
-    (it ended, or its image arrived: the image is the one to give them to)."""
-    known = _ownable()
+    that are a prompt's are left out: they are not a job's to keep, unless its workflow has no prompt (prompt_less).
+    False when the job has no image to come any more (it ended, or its image arrived: the image is the one to give
+    them to)."""
+    known = _ownable(prompt_less)
     mine = {k: v for k, v in (values or {}).items() if k in known}
     if not mine:
         return True
@@ -62,7 +66,7 @@ def give(c: sqlite3.Connection, pid: str, profile: int, values: dict) -> bool:
 
 def of_many(c: sqlite3.Connection, pids: list[str], profile: int | None = None) -> dict[str, dict]:
     """Jobs' own values by job id ({} for one with none): a list for an attribute with many values, else the value."""
-    known, out = _ownable(), {pid: {} for pid in pids}
+    known, out = _ownable(True), {pid: {} for pid in pids}  # a prompt's attributes are a job's only when it has no prompt
     by_sha = {placeholders.sha_of(pid): pid for pid in pids}
     shas = list(by_sha)
     for i in range(0, len(shas), 500):

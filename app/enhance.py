@@ -244,7 +244,7 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
         began = (r["gen_w"] or r["width"], r["gen_h"] or r["height"])  # the size of the picture it began as: its original's
         pid = jobqueue.add(c, graph, extra=made.in_extra(whole, began), front=front, also=lambda pid, sub=sub: c.execute(
             "INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, profile) VALUES (?,?,?,?,?,?,?,?)", (pid, *sub)))
-        jobvalues.give(c, pid, users.profile_id(), given)
+        jobvalues.give(c, pid, users.profile_id(), given, prompt_less=not creation.has_prompt(graph))
         sent[r["id"]] = pid
         out["sent"] += 1
     out["items"] += [{"id": r["id"], "status": "sent", "reason": None, "prompt_id": sent[r["id"]]} if r["id"] in sent

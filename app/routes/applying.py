@@ -282,7 +282,8 @@ def queue(body: ApplyIn):
             sub = (workflow.signature(job), None if body.artifact else iid, body.artifact, time.time(), "extend" if keeps else "apply", profile)
             after = jobqueue.add(c, job, workflow=wf, front=body.front, after=after if body.front else None, also=lambda pid, sub=sub: c.execute(
                 "INSERT INTO submissions(prompt_id, gen_sig, source_id, source_artifact, created, kind, profile) VALUES (?,?,?,?,?,?,?)", (pid, *sub)))
-            jobvalues.give(c, after, profile, creation.to_prompt(c, job, creation.of_image(c, iid, profile), profile, fill=True))
+            jobvalues.give(c, after, profile, creation.to_prompt(c, job, creation.of_image(c, iid, profile), profile, fill=True),
+                           prompt_less=not creation.has_prompt(job))
             sent += 1
     c.commit()
     jobqueue.queued(c)

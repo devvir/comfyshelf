@@ -58,13 +58,22 @@ def _as_list(v) -> list:
     return v if isinstance(v, list) else [v]
 
 
+def has_prompt(graph: dict) -> bool:
+    """The workflow has a prompt we can name: its job's collection and tags are that prompt's."""
+    from .. import comfymeta
+    try:
+        return bool(comfymeta.parse_graph(graph).get("prompt_hash"))
+    except Exception:  # noqa: BLE001 - not a workflow we understand
+        return False
+
+
 def queued(c: sqlite3.Connection, pid: str, graph: dict, want: dict | None, profile: int) -> None:
     """A job queued with values (the canvas's output node): those set on the prompt are its prompt's now, so the
     queue, the gallery and the images all show them at once; the rest are the job's own (jobvalues.py)."""
     from .. import jobvalues
     want = clean(want)
     if want:
-        jobvalues.give(c, pid, profile, to_prompt(c, graph, want, profile))
+        jobvalues.give(c, pid, profile, to_prompt(c, graph, want, profile), prompt_less=not has_prompt(graph))
         c.commit()
 
 
