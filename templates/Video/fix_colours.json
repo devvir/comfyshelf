@@ -86,18 +86,18 @@
      "link": 9
     },
     {
-     "name": "method",
+     "name": "colour method",
      "type": "COMBO",
      "widget": {
-      "name": "method"
+      "name": "colour method"
      },
      "link": null
     },
     {
-     "name": "strength",
+     "name": "colour strength",
      "type": "FLOAT",
      "widget": {
-      "name": "strength"
+      "name": "colour strength"
      },
      "link": null
     }
@@ -219,22 +219,22 @@
       "id": "baeb5c65-cd07-53eb-be91-018ba0d407ee"
      },
      {
-      "name": "method",
+      "name": "colour method",
       "type": "COMBO",
       "linkIds": [
        12
       ],
-      "label": "method",
-      "id": "7cb5da5b-ba40-5106-a449-cb1be426e119"
+      "label": "colour method",
+      "id": "b4624241-1787-5a24-98c5-0c0fb009b6f3"
      },
      {
-      "name": "strength",
+      "name": "colour strength",
       "type": "FLOAT",
       "linkIds": [
        13
       ],
-      "label": "strength",
-      "id": "3a1fd2e9-74ba-5793-8155-53c60b649f18"
+      "label": "colour strength",
+      "id": "8db2ff88-36b3-5137-adf7-f87d01973015"
      }
     ],
     "outputs": [

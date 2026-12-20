@@ -6,7 +6,8 @@ SPEC = {
     "description": "Wan 2.2 makes about 5 seconds at once. Longer videos need far more memory and lose quality. Here the "
                    "video is made in three parts. Each part starts from the last frame of the part before and has its own "
                    "prompt, so the story can move on. The parts are joined into one video of 241 frames, 15 seconds at 16 "
-                   "frames a second, in the shape of the first picture. Colours can drift a little from part to part.",
+                   "frames a second, in the shape of the first picture. Each part's colours are matched to the first picture's, so "
+                   "they do not drift from part to part. When the story moves to other light, lower colour strength.",
     "tags": ["Video", "Image to Video", "Wan 2.2"],
     "vram": 24,
 }

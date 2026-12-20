@@ -132,18 +132,18 @@
      "link": null
     },
     {
-     "name": "method",
+     "name": "colour method",
      "type": "COMBO",
      "widget": {
-      "name": "method"
+      "name": "colour method"
      },
      "link": null
     },
     {
-     "name": "strength",
+     "name": "colour strength",
      "type": "FLOAT",
      "widget": {
-      "name": "strength"
+      "name": "colour strength"
      },
      "link": null
     },
@@ -323,22 +323,22 @@
       "id": "07923c5d-77b4-584f-a1f4-b83f1ca137fd"
      },
      {
-      "name": "method",
+      "name": "colour method",
       "type": "COMBO",
       "linkIds": [
        107
       ],
-      "label": "method",
-      "id": "22a280f0-3c7f-5c5d-ba41-570f2a4d97d4"
+      "label": "colour method",
+      "id": "3a3f3e6b-7c51-52ab-8094-d074f78ea3db"
      },
      {
-      "name": "strength",
+      "name": "colour strength",
       "type": "FLOAT",
       "linkIds": [
        108
       ],
-      "label": "strength",
-      "id": "681266da-4e27-51e6-9450-14d44755842a"
+      "label": "colour strength",
+      "id": "c9fc1bfb-6006-51e4-8839-fb00fefc5e40"
      },
      {
       "name": "Longest side",
