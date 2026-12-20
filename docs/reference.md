@@ -1287,6 +1287,10 @@ from the prompt and settings, with this model in it. A message says when the wor
 Each file has a folder, already chosen from the kind of model, and a Download button. A file that is in your models
 folder is marked Installed. The Downloads button in the toolbar lists what is on its way and what arrived.
 
+Sites often call a file a checkpoint when it holds only the diffusion model, without the VAE and text encoder. Most
+Wan, Flux and other newer models come this way. ComfyUI loads those from `diffusion_models`, so a file like that
+meant for `checkpoints` goes to `diffusion_models` once it has arrived. The Downloads list shows the folder it went to.
+
 A download that stops part way, such as a dropped connection or a restart, keeps what it had. Retry, or ComfyShelf
 started again, goes on from there, unless the file changed on the site meanwhile. Then it starts over. A file whose
 site gives its checksum, as Hugging Face does, is checked once it arrives. Removing a failed download from the list

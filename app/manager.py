@@ -567,6 +567,45 @@ def _validator(headers) -> str | None:
     return etag if etag and not etag.startswith("W/") else headers.get("Last-Modified")
 
 
+# a full checkpoint carries its VAE and text encoder; a file without either is a diffusion model alone
+_WHOLE = ("first_stage_model.", "vae.", "cond_stage_model.", "conditioner.", "text_encoders.", "text_encoder.")
+
+
+def diffusion_only(path: Path, name: str | None = None) -> bool:
+    """Whether a model file holds a diffusion model alone (no VAE, no text encoder): ComfyUI loads one of those from
+    diffusion_models, not as a checkpoint. Sites call many of them checkpoints (Wan, Flux finetunes). Told by the
+    tensor names in a .safetensors file's header; a GGUF file always is one. name: the file's name, when path is
+    its .part."""
+    ext = Path(name or path.name).suffix.lower()
+    if ext == ".gguf":
+        return True
+    if ext not in (".safetensors", ".sft"):
+        return False
+    try:
+        with path.open("rb") as f:
+            size = int.from_bytes(f.read(8), "little")
+            if not 0 < size < 200 * 2**20:
+                return False
+            keys = [k for k in json.loads(f.read(size)) if k != "__metadata__"]
+    except (OSError, ValueError):
+        return False
+    return bool(keys) and not any(k.startswith(_WHOLE) for k in keys)
+
+
+def _placed(d: Download, part: Path, dest: Path) -> Path:
+    """Where a finished file goes: a diffusion model alone that was meant for checkpoints goes to diffusion_models
+    (the same subfolder), where ComfyUI can load it. Otherwise, or with a file of that name there, where it was meant."""
+    parts = d.folder.split("/")
+    if parts[0] != "checkpoints" or not diffusion_only(part, dest.name):
+        return dest
+    moved = _models_root().joinpath("diffusion_models", *parts[1:], dest.name)
+    if moved.exists():
+        return dest
+    moved.parent.mkdir(parents=True, exist_ok=True)
+    d.folder = "/".join(["diffusion_models", *parts[1:]])
+    return moved
+
+
 def _download(d: Download, dest: Path, token: str | None) -> None:
     """The file, into <name>.part, then its name once whole. What a stopped download (a restart, a dropped
     connection) left in the .part is kept, and the site is asked for the rest only (a Range request, with If-Range:
@@ -590,7 +629,7 @@ def _download(d: Download, dest: Path, token: str | None) -> None:
             _drop_part(part)
             d.state, d.error = "failed", "The downloaded file does not match the site's checksum. Retry downloads it again."
         else:
-            part.replace(dest)
+            part.replace(_placed(d, part, dest))
             _part_meta(part).unlink(missing_ok=True)
             d.state = "done"
     except InterruptedError:  # cancelled: nothing of it kept

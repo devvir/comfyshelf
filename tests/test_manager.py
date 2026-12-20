@@ -395,3 +395,40 @@ def test_a_failed_download_removed_takes_what_it_fetched_with_it(cfg, tmp_path):
     manager.downloads["f1"] = manager.Download("f1", "https://x/gave.safetensors", "loras", "gave.safetensors", state="failed")
     manager.cancel_download("f1")
     assert "f1" not in manager.downloads and not (loras / "gave.safetensors.part").exists()
+
+
+def _safetensors(*keys: str) -> bytes:
+    head = json.dumps({k: {"dtype": "F16", "shape": [1], "data_offsets": [2 * i, 2 * i + 2]} for i, k in enumerate(keys)}).encode()
+    return len(head).to_bytes(8, "little") + head + b"\0\0" * len(keys)
+
+
+def test_a_diffusion_model_meant_for_checkpoints_goes_to_diffusion_models(cfg, tmp_path):
+    files = {"/wan_high.safetensors": _safetensors("blocks.0.self_attn.q.weight", "head.head.weight"),  # a Wan finetune: the model alone
+             "/sdxl.safetensors": _safetensors("model.diffusion_model.out.0.weight", "first_stage_model.decoder.conv_in.weight")}  # a whole checkpoint
+
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = files[self.path]
+            self.send_response(200)
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        base = f"http://127.0.0.1:{srv.server_address[1]}"
+        got = [manager.start_download(base + p, "checkpoints/wan") for p in files]
+        for _ in range(200):
+            if all(d.state not in ("queued", "downloading") for d in got):
+                break
+            time.sleep(0.02)
+        assert [d.state for d in got] == ["done", "done"]
+        assert (tmp_path / "models" / "diffusion_models" / "wan" / "wan_high.safetensors").exists() and got[0].folder == "diffusion_models/wan"
+        assert (tmp_path / "models" / "checkpoints" / "wan" / "sdxl.safetensors").exists() and got[1].folder == "checkpoints/wan"
+        assert manager.diffusion_only(Path("x.gguf"))
+    finally:
+        srv.shutdown()
