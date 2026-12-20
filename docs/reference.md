@@ -470,6 +470,9 @@ except for the word that tells them apart, such as `High` and `Low`, `H` and `L`
 Without a low noise file of that name, the second pass keeps the workflow's own. Some finetunes have the 4-step
 speed LoRA merged in. With those, remove the workflow's lightx2v LoRAs in New task.
 
+A Wan model starts either from text (T2V in its name) or from a picture (I2V). New task warns when the model and the
+workflow start from different things.
+
 **Families.** A model's family comes from its folder, such as `SDXL/`, `Pony/` or `Flux.2/`, then from its file
 name. Set it by hand in Tools > Models when ComfyShelf guesses wrong.
 

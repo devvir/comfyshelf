@@ -429,7 +429,8 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
         "attributes": creation.inherited(c, row, users.profile_id()),  # what its new images take from it
         "source_family": s.anatomy.family, "family": ch["family"], "family_label": families.label(ch["family"]),
         "model": ch["model"], "models": groups,
-        "workflow": ch["name"], "workflows": ch["workflows"], "missing": ch["missing"], "problem": ch["problem"], "warning": ch.get("warning"),
+        "workflow": ch["name"], "workflows": ch["workflows"], "missing": ch["missing"], "problem": ch["problem"],
+        "warning": ch.get("warning") or families.video_kind_warning(ch["model"], ch["anatomy"].model_file if ch.get("anatomy") else None),
         **f,
         **(_lora_offer(c, client, ch["family"], a) if opts is not None else {"lora_names": [], "lora_suggested": [], "lora_clip": False}),
         "comfy": {"ok": opts is not None, "error": err, "starting": starting, "url": client.url},

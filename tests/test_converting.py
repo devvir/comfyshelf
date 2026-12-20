@@ -92,6 +92,11 @@ def test_a_wan_high_noise_model_brings_its_own_low_noise_file(env, monkeypatch):
     assert families.low_partner("wan22Enhanced_nsfwFASTMOVEV2Q8H.gguf", have) == "wan22Enhanced_nsfwFASTMOVEV2Q8L.gguf"
     assert families.low_partner("NSFW V2 Q8 High.gguf", ["NSFW V2 Q8 Low.gguf"]) == "NSFW V2 Q8 Low.gguf"
     assert families.low_partner("model_hot.safetensors", ["model_lot.safetensors"]) is None  # a word, not a pair
+    # a model for text in a workflow that starts from a picture (or the other way): told by the file names
+    assert families.video_kind("smoothMixWan2214B_t2vV40High.safetensors") == "t2v" and families.video_kind("wan22RemixT2VI2V_x.safetensors") is None
+    assert families.video_kind_warning("smoothMixWan2214B_t2vV40High.safetensors", "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors")
+    assert not families.video_kind_warning("smoothMixWan2214B_i2vV20High.safetensors", "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors")
+    assert not families.video_kind_warning("wan2.2_ti2v_5B_fp16.safetensors", "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors")
     root, fc, client = env
     _has_wan(monkeypatch)
     real = client.combo
@@ -107,5 +112,7 @@ def test_a_wan_high_noise_model_brings_its_own_low_noise_file(env, monkeypatch):
     def loaders(model):
         g = generate.plan(c, row, {"workflow": name, "model": model, "seed_mode": "list", "seed_spec": "1"}, client)["send"][0]["graph"]
         return sorted((n["class_type"], n["inputs"]["unet_name"]) for n in g.values() if "unet_name" in n.get("inputs", {}))
+    info = generate.template_info(c, row, client, model="smoothMixWan2214B_i2vV20High.safetensors", workflow=name)
+    assert not info["warning"] and not info["problem"]
     assert loaders("smoothMixWan2214B_i2vV20High.safetensors") == [("UNETLoader", "smoothMixWan2214B_i2vV20High.safetensors"), ("UNETLoader", "smoothMixWan2214B_i2vV20Low.safetensors")]
     assert loaders("wan22Enhanced_nsfwFASTMOVEV2Q8H.gguf") == [("UnetLoaderGGUF", "wan22Enhanced_nsfwFASTMOVEV2Q8H.gguf"), ("UnetLoaderGGUF", "wan22Enhanced_nsfwFASTMOVEV2Q8L.gguf")]
