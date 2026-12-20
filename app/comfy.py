@@ -46,6 +46,7 @@ MODEL_FOLDERS = {"ckpt_name": ("checkpoints",), "unet_name": ("diffusion_models"
 
 
 NODE = "/object_info/"  # a node's own definition (its lists of models, samplers...): what is kept across restarts
+EVERY_NODE = "/object_info"  # every node's: kept across an engine's restart too (not in the keep file: it is large)
 STALE_S = 1800  # how old a kept answer may be and still be given while a new one is fetched
 
 
@@ -77,7 +78,7 @@ class Client:
     def restarting(self) -> None:
         """The engine went away (the monitor lost it): the one that comes back may offer other nodes and models, so
         nothing kept from before is given as current. Views (known()) still give it until the engine answers again."""
-        self._before.update({p: v for p, (_, v) in self._cache.items() if p.startswith(NODE)})
+        self._before.update({p: v for p, (_, v) in self._cache.items() if p.startswith(NODE) or p == EVERY_NODE})
         self._cache.clear()
 
     def drop(self) -> None:
@@ -284,8 +285,14 @@ class Client:
         self._user_call("DELETE", "/userdata/" + urllib.parse.quote(path, safe=""), f"delete {path}")
 
     def object_info(self, cache_s: float = 60) -> dict:
-        """Every node's definition."""
-        return self.get("/object_info", cache_s=cache_s) or {}
+        """Every node's definition. A request's view (known()) that has none kept asks the engine now: nothing that
+        reads a workflow can go on without them (every node would look not installed)."""
+        got = self.get(EVERY_NODE, cache_s=cache_s)
+        if not got and self._seen is not None:
+            self._needed.add(EVERY_NODE)
+            self._seen.pop(EVERY_NODE, None)
+            got = self.get(EVERY_NODE, cache_s=cache_s)
+        return got or {}
 
     # ---- what ComfyUI offers
     def node(self, name: str, cache_s: float = 60) -> dict | None:

@@ -64,3 +64,17 @@ def test_a_deleted_model_drops_what_was_kept(tmp_path):
     c._req = lambda *a, **k: (_ for _ in ()).throw(comfy.ComfyError("The engine is not answering."))
     with pytest.raises(comfy.ComfyError):
         c.node("KSampler")
+
+
+def test_every_nodes_definitions_are_kept_across_an_engine_restart_and_asked_for_when_none_are(tmp_path):
+    """A template is read with every node's definition: a view never gives none (LoadImage would look not
+    installed). Kept across the engine's restart; when none are kept (a model deleted), asked for now."""
+    every = {"LoadImage": {"input": {}}, "KSampler": SAID["KSampler"]}
+    asked: list = []
+    c = _client(tmp_path, {"/object_info": every}, asked)
+    assert c.object_info(cache_s=300) == every
+    c.restarting()
+    asked.clear()
+    assert c.known().object_info(cache_s=300) == every  # the one from before, at once
+    c.drop()  # nothing kept
+    assert c.known().object_info(cache_s=300) == every and "/object_info" in asked
