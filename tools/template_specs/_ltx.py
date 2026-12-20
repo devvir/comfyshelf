@@ -17,6 +17,8 @@ HF = "https://huggingface.co"
 MODELS = {
     "ltx-2-19b-distilled.safetensors": ("checkpoints", f"{HF}/Lightricks/LTX-2/resolve/main/ltx-2-19b-distilled.safetensors"),
     "ltx-2-spatial-upscaler-x2-1.0.safetensors": ("latent_upscale_models", f"{HF}/Lightricks/LTX-2/resolve/main/ltx-2-spatial-upscaler-x2-1.0.safetensors"),
+    "ltx-2-19b-dev-fp8.safetensors": ("checkpoints", f"{HF}/Lightricks/LTX-2/resolve/main/ltx-2-19b-dev-fp8.safetensors"),
+    "ltx-2-19b-distilled-lora-384.safetensors": ("loras", f"{HF}/Lightricks/LTX-2/resolve/main/ltx-2-19b-distilled-lora-384.safetensors"),
     "ltx-2-19b-ic-lora-canny-control.safetensors": ("loras", f"{HF}/Lightricks/LTX-2-19b-IC-LoRA-Canny-Control/resolve/main/ltx-2-19b-ic-lora-canny-control.safetensors"),
     "ltx-2-19b-ic-lora-depth-control.safetensors": ("loras", f"{HF}/Lightricks/LTX-2-19b-IC-LoRA-Depth-Control/resolve/main/ltx-2-19b-ic-lora-depth-control.safetensors"),
     "lotus-depth-d-v1-1.safetensors": ("diffusion_models", f"{HF}/Comfy-Org/lotus/resolve/main/lotus-depth-d-v1-1.safetensors"),
