@@ -31,8 +31,15 @@ function Form({ t, it, sel, onClose }: { t: InspectInfo; it: number; sel: number
   const [sending, setSending] = useState(false), [error, setError] = useState<string | null>(null);
   const n = options.find(o => o[0] === scope)?.[2] ?? 1;
   const chosen = t.checkers.filter(c => picked[c.id] && fitOf(c, models[c.id]).ok);
-  const lacking = chosen.filter(c => c.models.find(m => m.id === models[c.id])?.installed === false || c.engine_lacks.length);
-  const blocked = !t.engine.ok || !chosen.length || lacking.length > 0;
+  const model = (c: InspectInfo['checkers'][number]) => c.models.find(m => m.id === models[c.id]);
+  const lacking = chosen.find(c => model(c)?.installed === false || c.engine_lacks.length);
+  const lacks = lacking && model(lacking);
+  // what stops a run, in red beside the button
+  const why = !t.engine.ok ? 'The engine is not answering.' : !chosen.length ? 'Pick a checker.'
+    : !lacking ? null : lacking.engine_lacks.length ? 'The engine needs rebuilding. Run ./shelf up.'
+    : lacks?.download?.state === 'downloading' ? `${lacking.label} can run once ${lacks.label} finishes downloading.`
+    : `${lacking.label} needs ${lacks?.label ?? 'its model'}. Download it first, or untick ${lacking.label}.`;
+  const blocked = !!why;
   const send = async (front: boolean) => {
     if (sending || blocked) return;
     setSending(true); setError(null);
@@ -55,8 +62,7 @@ function Form({ t, it, sel, onClose }: { t: InspectInfo; it: number; sel: number
     } catch (e) { setError(errorText(e)); }
     finally { setSending(false); }
   };
-  const status = !t.engine.ok ? 'The engine is not answering.' : !chosen.length ? 'Pick a checker.'
-    : lacking.length ? (lacking[0].engine_lacks.length ? 'The engine needs rebuilding.' : `Download what ${lacking[0].label} needs first.`) : error ? <span className="bad">{error}</span> : n > 1 ? <small>Checks already done are skipped</small> : '';
+  const status = error ? <span className="bad">{error}</span> : n > 1 ? <small>Checks already done are skipped</small> : '';
   return <>
     <DialogBody>
       {!t.engine.ok && <Notice>{t.engine.error}</Notice>}
@@ -71,7 +77,7 @@ function Form({ t, it, sel, onClose }: { t: InspectInfo; it: number; sel: number
       {chosen.length > 1 && <div className={s.rule}><FormRow label="Flag when">
         <Segmented size="sm" w="max-content" value={rule} onChange={v => setRule(v as typeof rule)} data={RULES} /></FormRow></div>}
     </DialogBody>
-    <QueueFooter label={n > 1 ? `Queue ${n}` : 'Queue'} disabled={blocked} busy={sending} onQueue={send} onClose={onClose} status={status} />
+    <QueueFooter label={n > 1 ? `Queue ${n}` : 'Queue'} why={why} busy={sending} onQueue={send} onClose={onClose} status={status} />
   </>;
 }
 

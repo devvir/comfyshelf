@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import threading
 import time
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -66,6 +67,24 @@ SHARED = "engine-all"  # the engine that sees every card (Speed): ./shelf writes
 def shared_runs() -> bool:
     p = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", "comfyshelf-engine-all"], capture_output=True, text=True, env=ENV)
     return p.stdout.strip() == "true"
+
+
+def docker_time(text: str) -> float | None:
+    """A time as Docker says it (2026-12-20T14:05:03.123456789Z: nanoseconds, in UTC), in seconds; None if it is not one."""
+    m = re.fullmatch(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d+))?(Z|[+-]\d\d:\d\d)", text.strip())
+    if not m:
+        return None
+    zone = "+00:00" if m[3] == "Z" else m[3]
+    return datetime.fromisoformat(m[1] + zone).timestamp() + float("0." + (m[2] or "0"))
+
+
+def rebuilt_since(when: float | None) -> bool:
+    """Whether the engine's container was made after `when`: built and started again since, from the terminal."""
+    if not when or NATIVE:
+        return False
+    p = subprocess.run(["docker", "inspect", "-f", "{{.Created}}", "comfyshelf-engine"], capture_output=True, text=True, env=ENV)
+    made = docker_time(p.stdout)
+    return made is not None and made > when
 
 
 NATIVE = os.environ.get("NATIVE_ENGINE") == "1"  # a Mac: the engine is a program there (engine/native.sh), run through ./shelf engine
@@ -317,7 +336,11 @@ class Handler(BaseHTTPRequestHandler):
         if url.path != "/status":
             return self._json(404, {"error": "not found"})
         with lock:
-            return self._json(200, {**state, "log": log[-300:]})
+            now = dict(state)
+        if now["task"] == "build" and now["ok"] is False and rebuilt_since(now["finished"]):
+            now["ok"] = None  # built since from the terminal (./shelf up, ./shelf update): that failure is over
+        with lock:
+            return self._json(200, {**now, "log": log[-300:]})
 
     def _start(self, task: str, fn, *args) -> None:
         with lock:

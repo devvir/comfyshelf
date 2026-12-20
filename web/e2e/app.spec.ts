@@ -1196,7 +1196,8 @@ test('inspect: what runs on this hardware is picked, the rest says why; a run se
   await expect(win.locator('[data-checker="magicassessor"]').getByText(/Needs a GPU\. On the processor it takes minutes per image\./)).toBeVisible();
   await expect(win.locator('[data-checker="hadm"]').getByText(/no licence/)).toBeVisible();
   const queue = win.getByRole('button', { name: 'Queue', exact: true });
-  await expect(queue).toBeDisabled();   // its detectors are not downloaded yet
+  await expect(queue).toBeDisabled();   // its detectors are not downloaded yet, and the window says so
+  await expect(win.getByRole('alert')).toHaveText(/^Counts needs .*\. Download it first, or untick Counts\.$/);
   await win.locator('[data-checker="counts"]').getByRole('button', { name: 'Download' }).click();
   await expect(win.locator('[data-checker="counts"]').getByRole('button', { name: 'Download' })).toHaveCount(0, { timeout: 15_000 });
   await expect(queue).toBeEnabled();
