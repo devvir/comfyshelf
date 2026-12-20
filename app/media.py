@@ -112,7 +112,7 @@ def trim(src: str | Path, dest: str | Path, start: float, end: float) -> int:
     with av.open(str(src)) as i:
         vin = i.streams.video[0]
         rate = vin.average_rate or vin.guessed_rate or 16
-        half = 0.5 / float(rate)
+        first, last = int(start * float(rate)), int(end * float(rate))  # the frames kept, by number (start, end: inside them)
         ain = i.streams.audio[0] if i.streams.audio else None
         out = av.open(str(dest), mode="w", options={"movflags": "use_metadata_tags"})
         try:
@@ -129,7 +129,12 @@ def trim(src: str | Path, dest: str | Path, start: float, end: float) -> int:
             n = 0
             for f in i.decode(*(s for s in (vin, ain) if s)):
                 t = float(f.time) if f.time is not None else None
-                if t is None or t < start - half or t > end + half:
+                if t is None:
+                    continue
+                if isinstance(f, av.VideoFrame):
+                    if not first <= round(t * float(rate)) <= last:  # a frame's number, from its time
+                        continue
+                elif t < first / float(rate) or t >= (last + 1) / float(rate):  # sound: the kept frames' time
                     continue
                 if isinstance(f, av.VideoFrame):
                     frame = f.reformat(format="yuv420p")
