@@ -21,6 +21,10 @@ PREVIEW_IMAGE = 1                 # binary event: 4 bytes type, 4 bytes format (
 FORMATS = {1: "image/jpeg", 2: "image/png"}
 
 
+# told when a job moved on (a step, a node, a preview frame): (the monitor, the job's id). live.py sends it to the pages
+listener: Callable[["Monitor", str], None] | None = None
+
+
 class Monitor:
     name = "monitor"
 
@@ -121,6 +125,12 @@ class Monitor:
             return {**r, "done": list(dict.fromkeys(r["done"])), "outputs": dict(r["outputs"])} if r else None
 
     def _event(self, m: dict) -> None:
+        moved = self._take(m)
+        if moved and listener:
+            listener(self, moved)
+
+    def _take(self, m: dict) -> str | None:
+        """An engine message taken in; the job it moved on (a node, a step), if any."""
         kind, d = m.get("type"), m.get("data") or {}
         now = time.time()
         with self.lock:
@@ -133,20 +143,23 @@ class Monitor:
                 t = self.task = {"prompt_id": pid, "started": now, "node": None, "value": 0, "max": 0, "steps": []}
                 self.frame = None  # never show the previous task's picture for this one
             if t is None or (pid and pid != t["prompt_id"]):
-                return
+                return None
             if kind == "executing":
                 if d.get("node") is None:   # the task is over
                     self.task = None
-                else:
-                    t.update(node=str(d["node"]), value=0, max=0, steps=[])
+                    return None
+                t.update(node=str(d["node"]), value=0, max=0, steps=[])
+                return t["prompt_id"]
             elif kind == "progress":
                 node = str(d.get("node")) if d.get("node") is not None else t["node"]
                 if node != t["node"] or d.get("value", 0) < t["value"]:
                     t.update(node=node, steps=[])
                 t.update(value=d.get("value", 0), max=d.get("max", 0))
                 t["steps"] = (t["steps"] + [(now, t["value"])])[-12:]
+                return t["prompt_id"]
             elif kind in ("execution_success", "execution_error", "execution_interrupted"):
                 self.task = None
+            return None
 
     def _binary(self, b: bytes) -> None:
         if len(b) < 8 or int.from_bytes(b[:4], "big") != PREVIEW_IMAGE:
@@ -155,8 +168,11 @@ class Monitor:
             if self.task is None:
                 return
             self.frames += 1
-            self.frame = {"n": self.frames, "prompt_id": self.task["prompt_id"],
+            pid = self.task["prompt_id"]
+            self.frame = {"n": self.frames, "prompt_id": pid,
                           "mime": FORMATS.get(int.from_bytes(b[4:8], "big"), "image/jpeg"), "data": b[8:]}
+        if listener:
+            listener(self, pid)
 
     def snapshot(self, of: str | None = None) -> dict:
         """What the page shows: the node, step x/y, seconds per step, time left on this node. of: a job's id, for

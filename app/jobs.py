@@ -1,4 +1,4 @@
-"""Run scan / move one at a time in a background thread, with a log the web page can poll."""
+"""Run scan / move one at a time in a background thread, with a log the web page reads when told (scan.changed)."""
 from __future__ import annotations
 
 import threading
@@ -13,15 +13,18 @@ from .states import IMG
 _lock = threading.Lock()
 state = {"name": None, "auto": False, "running": False, "started": None, "finished": None, "done": 0, "total": 0, "result": None, "error": None}
 log_lines: deque[str] = deque(maxlen=400)
+_changed = events.throttled("scan.changed")  # the pages that show the scan read it again: twice a second at most
 
 
 def _log(msg: str) -> None:
     for line in str(msg).splitlines():
         log_lines.append(time.strftime("%H:%M:%S ") + line)
+    _changed()
 
 
 def _progress(done: int, total: int) -> None:
     state["done"], state["total"] = done, total
+    _changed()
 
 
 def start(name: str, settings: Settings, auto: bool = False, **kw) -> bool:
@@ -35,6 +38,7 @@ def start(name: str, settings: Settings, auto: bool = False, **kw) -> bool:
     began = time.time()
     if not silent:
         state.update(name=name, auto=auto, running=True, started=began, finished=None, done=0, total=0, result=None, error=None)
+        _changed()
 
     def run():
         try:
@@ -49,6 +53,7 @@ def start(name: str, settings: Settings, auto: bool = False, **kw) -> bool:
         finally:
             if not silent or state["started"] == began:
                 state.update(running=False, finished=time.time())
+                _changed()
             _lock.release()
 
     threading.Thread(target=run, daemon=True, name=f"job-{name}").start()

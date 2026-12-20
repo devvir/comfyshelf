@@ -33,6 +33,7 @@ def set_paused(c, on: bool, client=None) -> bool:
     """The queue paused, or going again. client (or the engines): on resuming, the next jobs are handed over at once."""
     db.set_setting(c, "queue_paused", "1" if on else "0")
     c.commit()
+    events.emit("queue.changed")
     if client is not None and not on:
         tick(c, client)
     return on
@@ -735,6 +736,7 @@ def move(c, ids: list[str], to: str, ref: str | None = None) -> dict:
         hi = rest[at]["position"] if at < len(rest) else lo + len(moving) + 1
         c.executemany("UPDATE queue SET position=? WHERE id=?", [(n, it["id"]) for it, n in zip(moving, _numbers(lo, hi, len(moving)))])
         c.commit()
+        events.emit("queue.changed")
         return {"moved": len(moving), "skipped": len(ids) - len(moving)}
 
 
@@ -746,6 +748,7 @@ def pin(c, ids: list[str], engine: str | None) -> dict:
             part = ids[i:i + 900]
             n += c.execute(f"UPDATE queue SET pin = ? WHERE state = '{JOB.WAITING}' AND id IN ({','.join('?' * len(part))})", (engine, *part)).rowcount
         c.commit()
+    events.emit("queue.changed")
     return {"pinned": n}
 
 

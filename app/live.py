@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 
 import hashlib
+import threading
 import time
 
 from . import comfy, comfymeta, db
@@ -153,3 +154,72 @@ def preview(client: comfy.Client, monitor: Monitor, running_id: str | None = Non
     if etag == _bleh["stale"]:
         return 204, b"", None, None, min(refresh, 1500), None
     return 200, body, headers.get("Content-Type") or headers.get("content-type") or "image/webp", etag, refresh, running_id
+
+
+# --- a running job's progress, sent to the pages as it happens (job.progress), not asked for -------------------------
+
+EVERY_S = 0.25  # at most this often per job: a step and its frame come together; the last one is always sent
+_sent: dict[str, float] = {}          # job -> when its progress was last sent
+_later: dict[str, threading.Timer] = {}
+_whose: dict[str, int | None] = {}    # job -> its space
+_send_lock = threading.Lock()
+
+
+def _space(pid: str) -> int | None:
+    if pid not in _whose:
+        r = db.connect().execute("SELECT profile FROM queue WHERE id = ?", (pid,)).fetchone()
+        _whose[pid] = r["profile"] if r else None
+        for k in list(_whose)[:-200]:
+            _whose.pop(k)
+    return _whose[pid]
+
+
+def progress_of(monitor: Monitor, pid: str) -> dict | None:
+    """What the page shows of a running job's progress: the node (and its title, its stage), step x of y, time, frame."""
+    lt = monitor.snapshot(pid)["task"]
+    if not lt:
+        return None
+    if pid not in _tasks:
+        from . import jobqueue
+        graph = jobqueue.graph_of(db.connect(), pid) or {}
+        _tasks[pid] = {"graph": graph, "summary": parse(graph), "since": time.time()}
+        for k in list(_tasks)[:-20]:
+            _tasks.pop(k)
+    g = _tasks[pid]["graph"]
+    return {**lt, "node_title": _node_title(g, lt["node"]), "stage": _stage(g, lt["node"])}
+
+
+def _send(monitor: Monitor, pid: str) -> None:
+    with _send_lock:
+        _later.pop(pid, None)
+        _sent[pid] = time.time()
+        for k in list(_sent)[:-200]:
+            _sent.pop(k)
+    try:
+        p = progress_of(monitor, pid)
+    except Exception:  # noqa: BLE001 - the library busy, say: the next step is sent
+        return
+    if p is None:
+        return
+    from . import events, users
+    space = _space(pid)
+    events.emit("job.progress", space, id=pid, progress=p)
+    try:
+        root = users.root(db.connect())["id"]
+    except TypeError:  # no users yet
+        return
+    if space is not None:  # root follows every space's jobs: told wherever it looks
+        events.emit("job.progress", None, id=pid, progress=p, user=root)
+
+
+def tell(monitor: Monitor, pid: str) -> None:
+    """The monitor's listener: a job moved on. Sent now, or once the wait since the last one is over."""
+    with _send_lock:
+        wait = _sent.get(pid, 0) + EVERY_S - time.time()
+        if wait > 0:
+            if pid not in _later:
+                t = _later[pid] = threading.Timer(wait, _send, (monitor, pid))
+                t.daemon = True
+                t.start()
+            return
+    _send(monitor, pid)

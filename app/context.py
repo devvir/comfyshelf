@@ -7,7 +7,10 @@ from pathlib import Path
 
 from . import comfy, config, db, prefs, reindex
 from . import engines as engines_
+from . import live, monitor as monitor_mod
 from .monitor import Monitor
+
+monitor_mod.listener = live.tell  # a running job's progress goes to the pages as it happens (job.progress)
 from .shelf import Shelf
 
 settings = config.load()

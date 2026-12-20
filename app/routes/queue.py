@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from .. import comfy, context, db, jobqueue, may, queue, users
+from .. import comfy, context, db, events, jobqueue, may, queue, users
 
 from .. import schemas as S
 from ..states import JOB
@@ -97,7 +97,9 @@ def clear():
 def clear_finished():
     """The Finished list emptied: root's, for every space; a user's, for their space. The jobs themselves stay."""
     w = users.current()
-    queue.clear_finished(db.connect(), None if w is None or w.root else w.profile["id"])
+    space = None if w is None or w.root else w.profile["id"]
+    queue.clear_finished(db.connect(), space)
+    events.emit("queue.changed", space)
     return {"ok": True}
 
 

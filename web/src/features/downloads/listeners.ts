@@ -1,12 +1,18 @@
-// A download that ended: every list of downloads is read again, and what lists the models (the canvas's loaders,
-// Enhance's and New task's needs, Tools > Workflows, the models in Tools) sees the new file, whichever tab or window
-// asked for it. Told by the server's events, and seen in the list of downloads itself (read every second while one
-// is on its way): a page whose events do not come through (a proxy holding them) still sees the file.
+// Downloads as the server tells them: one started is listed at once, how far each is goes into the list as it is said
+// (download.progress, about once a second), and one that ended is read again, with what lists the models (the canvas's
+// loaders, Enhance's and New task's needs, Tools > Workflows, the models in Tools), whichever tab or window asked for
+// it. The list is also read now and then, slowly: a page whose events do not come through still catches up.
 import { K } from '../../api/keys';
 import { queryClient } from '../../api/queries';
 import { onEvent } from '../../lib/events';
 
 onEvent('download.started', () => void queryClient.invalidateQueries({ queryKey: [K.downloads] }));  // on its way: shown at once, wherever it was asked for
+
+type Going = { id: string; done: number; total: number; state: string };
+onEvent('download.progress', e => {
+  const { id, done, total } = e.data as { id: string; done: number; total: number };
+  queryClient.setQueryData<Going[]>([K.downloads], list => list?.map(d => d.id === id ? { ...d, done, total, state: 'downloading' } : d));
+});
 
 let last = 0;
 /** What lists the models, read again (once for downloads that end together). */

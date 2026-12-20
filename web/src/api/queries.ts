@@ -44,23 +44,26 @@ export function usePref<T = unknown>(key: string): T | undefined {
   return usePrefs().data?.find(p => p.key === key)?.value as T | undefined;
 }
 
-// ComfyUI and the shelf's jobs: polled, faster while something runs
+/** Data the server's events keep fresh (lib/events.ts) is still read now and then, slowly: in case one was missed. */
+export const SAFETY = 60_000;
+
+// ComfyUI and the shelf's jobs: told by events (queue/listeners.ts: a job queued, started, moved on, ended)
 const statusQuery = {
   // with several jobs running (a machine with several cards): the one the live preview was turned to (session.previewJob)
   queryKey: [K.status], queryFn: () => ok(client.GET('/api/comfy/status', { params: { query: session().previewJob ? { job: session().previewJob! } : {} } })).catch((e: Error): ComfyStatus => ({
     ok: false, error: String(e.message), url: '', running: 0, pending: 0, running_id: null, running_ids: [], ours: 0, finished_now: 0, failed_24h: 0, task: null, live: null })),
-  refetchInterval: (q: { state: { data?: ComfyStatus } }) => q.state.data && q.state.data.running + q.state.data.pending ? 1000 : 6000, staleTime: 0,
+  refetchInterval: SAFETY, staleTime: 0,
 };
 export const useStatus = () => useQuery(statusQuery);
 /** Whether this job is running now, as the status says (a card or a row asks; it is drawn again only when the answer changes). */
 export const useIsRunning = (job: string | null | undefined) => useQuery({ ...statusQuery, select: d => !!job && (d.running_ids ?? (d.running_id ? [d.running_id] : [])).includes(job) }).data ?? false;  // (a server from before several engines names one job)
 export const useJobs = () => useQuery({
-  queryKey: [K.jobs], queryFn: () => ok(client.GET('/api/jobs')), refetchInterval: q => q.state.data?.running ? 700 : 3000, staleTime: 0,
+  queryKey: [K.jobs], queryFn: () => ok(client.GET('/api/jobs')), refetchInterval: SAFETY, staleTime: 0,  // scan.changed says when to read it
 });
 
 export const useQueue = (params: QueueQuery, enabled: boolean) => useQuery({
   queryKey: [K.queue, params], queryFn: () => ok(client.GET('/api/queue', { params: { query: params } })), enabled, placeholderData: keepPreviousData,
-  refetchInterval: q => q.state.data && (q.state.data.running.length || q.state.data.pending.length) ? 2000 : 6000, staleTime: 0,
+  refetchInterval: SAFETY, staleTime: 0,  // read again when jobs are queued, start, end or are moved (queue/listeners.ts)
 });
 
 export const useModels = () => useQuery({ queryKey: [K.models], queryFn: () => ok(client.GET('/api/models')) });
@@ -80,7 +83,7 @@ export const useModelCatalog = (q: string, on = true) => useQuery({ queryKey: [K
   placeholderData: keepPreviousData, staleTime: 60_000 });
 /** Every model download (the user's own; root's: all), one list wherever downloads show. */
 export const useDownloads = (on = true) => useQuery({ queryKey: [K.downloads], enabled: on, queryFn: () => ok(client.GET('/api/manager/downloads')),
-  refetchInterval: q => q.state.data?.some(d => d.state === 'downloading' || d.state === 'queued') ? 1000 : 10_000, staleTime: 0 });
+  refetchInterval: SAFETY, staleTime: 0 });  // told by events (downloads/listeners.ts); read now and then in case one was missed
 export const useReleases = (on: boolean) => useQuery({ queryKey: [K.releases], queryFn: () => ok(client.GET('/api/manager/comfyui/releases')), enabled: on, staleTime: 600_000 });
 export const usePrompts = () => useQuery({ queryKey: [K.prompts], queryFn: () => ok(client.GET('/api/prompts')) });
 

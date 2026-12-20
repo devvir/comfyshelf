@@ -41,6 +41,10 @@ EVENTS: dict[str, str] = {
     "job.queued": "Jobs were added to the queue. ids.",
     "image.queued": "Jobs started: the images they are making are in the gallery (placeholders.py). ids; was: [waiting card, new card] for each.",
     "job.started": "The engine started a job. id.",
+    "job.progress": "A running job moved on: a node, a step, a preview frame. id, progress (node, node_title, stage, value, max, elapsed, sec_per_step, left, frame). At most a few a second.",
+    "queue.changed": "The queue's order, its pins or its pause changed (not a job added or ended: job.queued, job.ended).",
+    "download.progress": "A model download moved on. id, done, total. About once a second.",
+    "scan.changed": "The scan or the move (app/jobs.py) moved on or ended: GET /api/jobs says where it stands.",
     "job.ended": "A job ended. id, state: done, failed or cancelled, error. card: the id its card had, for one cancelled while it waited.",
     "queue.empty": "The queue ran out of jobs. done, failed (how many since it was last empty).",
     "download.started": "A model download began. name, user.",
@@ -89,6 +93,30 @@ def emit(event: str, profile: int | None = None, /, **data: Any) -> None:
         raise ValueError(f"no such event: {event}")
     _start()
     _queue.put(Event(event, profile, data, origin=origin.get()))
+
+
+def throttled(event: str, every: float = 0.5, profile: int | None = None):
+    """A way to say an event that comes in bursts (a scan's progress, its log): said at once, then at most once per
+    `every` seconds; the last one of a burst is always said."""
+    lock, last, later = threading.Lock(), [0.0], [None]
+
+    def say():
+        with lock:
+            later[0] = None
+            last[0] = time.monotonic()
+        emit(event, profile)
+
+    def go() -> None:
+        with lock:
+            wait = last[0] + every - time.monotonic()
+            if wait > 0:
+                if later[0] is None:
+                    t = later[0] = threading.Timer(wait, say)
+                    t.daemon = True
+                    t.start()
+                return
+        say()
+    return go
 
 
 class Batch:

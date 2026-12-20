@@ -26,12 +26,15 @@ export const useFrame = (job: string | null | undefined) => useFrameStore(s => (
 /** The latest frame, whoever's (the live preview's box). */
 export const useLatestFrame = () => useFrameStore(s => s.latest);
 
-/** Frames fetched at the server's pace (each new step's right away) while on is true: of every job running (a
- *  machine with several cards runs several at once). What to say when the job the box shows has none. */
+/** Frames fetched as they come, while on is true: of every job running (a machine with several cards runs several at
+ *  once). A job of ours says each new frame (job.progress, in the status), and its frame is fetched then; a job
+ *  queued on the engine by something else says nothing, so its frames are asked for at the server's pace. What to say
+ *  when the job the box shows has none. */
 export function useFramePolling(on: boolean, st: ComfyStatus | undefined): string | null {
   const [msg, setMsg] = useState<string | null>('Waiting for ComfyUI…');
   const etags = useRef<Record<string, string | null>>({}), timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const busy = !!st && st.running + st.pending > 0, step = st?.live?.progress?.frame;
+  const told = !!st?.task?.ours;  // its frames are said: nothing to ask for meanwhile
   // the job the preview box shows first: its frame is the box's
   const jobs = [...new Set([st?.running_id, ...(st?.running_ids ?? [])].filter((x): x is string => !!x))].join();
   useEffect(() => {
@@ -60,10 +63,10 @@ export function useFramePolling(on: boolean, st: ComfyStatus | undefined): strin
         const ids = jobs ? jobs.split(',') : [''];  // the first is the one the preview box shows
         next = Math.min(...await Promise.all(ids.map((job, i) => one(ids.length > 1 ? job : '', i === 0))));
       } catch { next = 5000; }
-      if (alive) timer.current = setTimeout(poll, busy ? next : 10000);
+      if (alive && busy && !told) timer.current = setTimeout(poll, next);
     };
     void poll();
     return () => { alive = false; clearTimeout(timer.current); };
-  }, [on, busy, step, jobs]);
+  }, [on, busy, step, jobs, told]);
   return msg;
 }

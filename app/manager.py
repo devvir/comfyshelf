@@ -705,6 +705,7 @@ def _fetch_into(d: Download, part: Path, token: str | None) -> None:
         if not going_on:  # a new start: what this file is, for a resume and for the check at the end
             meta = {"validator": _validator(r.headers), "sha256": req.seen.get("sha256")}
             meta_p.write_text(json.dumps(meta))
+        said = 0.0
         with open(part, "ab" if going_on else "wb") as f:
             while True:
                 if d.state == "cancelled":
@@ -714,6 +715,10 @@ def _fetch_into(d: Download, part: Path, token: str | None) -> None:
                     break
                 f.write(chunk)
                 d.done += len(chunk)
+                if time.monotonic() - said >= 1:  # how far it is, to the pages that show it (about once a second)
+                    said = time.monotonic()
+                    from . import events
+                    events.emit("download.progress", None, id=d.id, done=d.done, total=d.total)  # numbers only: a list without it ignores it
     if d.total and d.done != d.total:
         raise http.client.IncompleteRead(b"", d.total - d.done)
 
