@@ -100,19 +100,26 @@ def installed(m: Model) -> bool:
 
 
 def _downloads(m: Model) -> list:
-    return [d for d in manager.downloads.values()
-            if any(d.folder == "/".join([m.folder, *f.name.split("/")[:-1]]) and d.filename == f.name.split("/")[-1] for f in m.files)]
+    """The model's files' downloads in the downloads list: each file's latest (one tried again is that one)."""
+    latest: dict[tuple[str, str], object] = {}
+    for d in sorted(manager.downloads.values(), key=lambda d: d.started):
+        if any(d.folder == "/".join([m.folder, *f.name.split("/")[:-1]]) and d.filename == f.name.split("/")[-1] for f in m.files):
+            latest[(d.folder, d.filename)] = d
+    return list(latest.values())
 
 
 def progress(m: Model) -> dict | None:
-    """The model's download, while one runs or after it failed: {done, total, state, error}."""
+    """The model's download, while one runs or after it failed: {done, total, state, error}. None when none does (it
+    ended well: the model is installed). A file of no known size counts its download's (what the site said)."""
     ds = _downloads(m)
-    if not ds:
-        return None
-    live = [d for d in ds if d.state in ("queued", "downloading")]
+    live = [d for d in ds if d.state in ("queued", "downloading", "paused")]
     failed = next((d for d in ds if d.state == "failed"), None)
-    state = "downloading" if live else "failed" if failed else "done"
-    return {"done": sum(d.done for d in ds), "total": m.size, "state": state, "error": failed.error if failed and not live else None}
+    if not live and not failed:
+        return None
+    sizes = {(d.folder, d.filename): d.total for d in ds}
+    total = sum(f.size or sizes.get(("/".join([m.folder, *f.name.split("/")[:-1]]), f.name.split("/")[-1]), 0) for f in m.files)
+    return {"done": sum(d.done for d in ds), "total": total, "state": "downloading" if live else "failed",
+            "error": failed.error if failed and not live else None}
 
 
 def download(cid: str, mid: str) -> dict:

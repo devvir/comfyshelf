@@ -280,3 +280,22 @@ def test_hadm_is_installed_by_root_and_answers_through_the_queue(app, monkeypatc
     got = c.get(f"/api/images/{it['id']}").json()
     assert got["attrs"]["checked"]["value"] == "flagged" and "hands" in got["attrs"]["flaws"]["value"]
     assert next(x for x in got["inspections"] if x["checker"] == "hadm")["said"] == "Malformed: hand (0.91)."
+
+
+def test_a_models_download_counts_each_file_once_at_the_size_its_download_says(monkeypatch):
+    from app import manager
+    from app.inspection import jobs as ijobs
+    from app.inspection.checkers import hadm
+    monkeypatch.setattr(manager, "downloads", {})
+    d = manager.Download
+
+    def put(i, name, state, done, total, at):
+        manager.downloads[i] = d(id=i, url="u", folder="hadm", filename=name, state=state, done=done, total=total, started=at)
+    put("old", "HADM-L_0249999.pth", "done", 4 << 30, 4 << 30, 1.0)         # an earlier try of the same file
+    put("new", "HADM-L_0249999.pth", "downloading", 1 << 30, 4 << 30, 2.0)  # tried again: this one counts
+    put("g", "HADM-G_0249999.pth", "queued", 0, 5 << 30, 3.0)
+    p = ijobs.progress(hadm.WEIGHTS)  # its files have no size of their own: the downloads say
+    assert (p["done"], p["total"], p["state"]) == (1 << 30, 9 << 30, "downloading")
+    for x in manager.downloads.values():
+        x.state, x.done = "done", x.total
+    assert ijobs.progress(hadm.WEIGHTS) is None  # arrived: installed, no bar
