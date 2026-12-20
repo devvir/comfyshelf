@@ -381,6 +381,33 @@ class Auto(Page):
     upscale: Upscale = section(Upscale, "Upscale")
 
 
+class VideoTemplate(BaseModel):  # an entry of a picture's Convert to video menu (app/converting.py)
+    path: Annotated[str, AfterValidator(str.strip), Field(min_length=1, max_length=400)]  # the template (templates.file)
+    name: Annotated[str, AfterValidator(str.strip), Field(min_length=1, max_length=60)]   # the menu entry
+    description: Annotated[str, AfterValidator(str.strip), Field(max_length=800)] = ""     # shown on hovering it
+
+
+VideoTemplates = Annotated[list[VideoTemplate], Field(max_length=20)]
+_VIDEO = "local:shelf/Video/"
+VIDEO_TEMPLATES = [
+    {"path": _VIDEO + "wan22_image_to_video.json", "name": "Wan 2.2, 4 steps",
+     "description": "About 5 seconds from the picture, quick. The picture is the first frame. Describe what moves and how the camera moves."},
+    {"path": _VIDEO + "wan22_image_to_video_varied.json", "name": "Wan 2.2, more variety",
+     "description": "About 5 seconds that differ more from seed to seed and follow the prompt closer. Slower than 4 steps."},
+    {"path": _VIDEO + "wan22_story_3_parts.json", "name": "Wan 2.2, a story in 3 parts",
+     "description": "About 15 seconds told in your own words, in any language. The story is split into 3 parts of about 5 seconds each."},
+]
+
+
+class ConvertMenu(Section):
+    entries: VideoTemplates = S(VIDEO_TEMPLATES, "Menu entries", "video_templates")
+
+
+class Convert(Page):
+    model_config = page("Convert to video", "play", "tools")
+    menu: ConvertMenu = section(ConvertMenu, "")
+
+
 class Reach(Section):
     level: Literal["local", "lan", "everywhere"] = S("local", "Reach", "choice",
                                                       options=(("local", "This machine only"), ("lan", "The local network"), ("everywhere", "Everywhere")))
@@ -417,6 +444,7 @@ class Prefs(BaseModel):
     new_task: NewTask = Field(default_factory=NewTask)
     enhance: Enhance = Field(default_factory=Enhance)
     auto: Auto = Field(default_factory=Auto)
+    convert: Convert = Field(default_factory=Convert)
     inspect: Inspect = Field(default_factory=Inspect)
 
 
@@ -581,7 +609,7 @@ def put(path: str, value: Any) -> Any:
 
 
 # ---------------------------------------------------------------- a user's own settings
-USER = ("new_task.", "gallery.pages.", "gallery.prompts.", "gallery.similar.")  # these belong to each user and affect only that user; every other setting is the system's (root's)
+USER = ("new_task.", "gallery.pages.", "gallery.prompts.", "gallery.similar.", "convert.")  # these belong to each user and affect only that user; every other setting is the system's (root's)
 
 
 def own(path: str) -> bool:

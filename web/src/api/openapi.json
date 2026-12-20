@@ -7796,6 +7796,25 @@
       ],
       "title": "Folder"
      },
+     "have": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Have",
+      "type": "array"
+     },
+     "key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Key"
+     },
      "kind": {
       "anyOf": [
        {
@@ -7806,6 +7825,17 @@
        }
       ],
       "title": "Kind"
+     },
+     "node": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Node"
      },
      "url": {
       "anyOf": [
@@ -12217,6 +12247,35 @@
     "title": "VersionIn",
     "type": "object"
    },
+   "VideoCandidate": {
+    "additionalProperties": false,
+    "properties": {
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "group": {
+      "title": "Group",
+      "type": "string"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "title",
+     "description",
+     "group"
+    ],
+    "title": "VideoCandidate",
+    "type": "object"
+   },
    "WorkerState": {
     "additionalProperties": false,
     "properties": {
@@ -12332,6 +12391,17 @@
        }
       ],
       "title": "Error"
+     },
+     "label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label"
      },
      "name": {
       "title": "Name",
@@ -14952,6 +15022,29 @@
      }
     },
     "summary": "Comfy Task"
+   }
+  },
+  "/api/convert/candidates": {
+   "get": {
+    "description": "Every template, ours and yours, that takes one picture and makes a video: what a menu entry can be.",
+    "operationId": "candidates_api_convert_candidates_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/VideoCandidate"
+         },
+         "title": "Response Candidates Api Convert Candidates Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Candidates"
    }
   },
   "/api/engines": {

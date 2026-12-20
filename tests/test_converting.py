@@ -1,0 +1,80 @@
+"""Convert to video: the templates that make a video from one picture, and New task with one of them."""
+import json
+from pathlib import Path
+
+from app import converting, db, generate, prefs
+from tests.test_generate import _template, env  # noqa: F401 - the fixture
+
+ROOT = Path(__file__).resolve().parent.parent / "templates"
+
+
+def test_the_templates_that_make_a_video_from_one_picture_are_found_by_their_nodes():
+    found = {c["path"]: c for c in converting.candidates()}
+    assert "local:shelf/Video/wan22_image_to_video.json" in found and "local:shelf/Video/wan22_story_3_parts.json" in found
+    assert not any("extend" in p or "fix_identity" in p or "slower" in p for p in found)  # a video in: not from a picture
+    assert not any("/Basics/" in p for p in found)  # pictures out
+    first = found["local:shelf/Video/wan22_image_to_video.json"]
+    assert first["title"] and first["description"]
+    for e in prefs.default("convert.menu.entries"):  # every entry shipped is one of them
+        assert e["path"] in found and e["name"] and e["description"]
+    assert converting.makes_video_from_a_picture({"1": {"class_type": "LoadImage"}, "2": {"class_type": "SaveVideo"}})
+    assert not converting.makes_video_from_a_picture({"1": {"class_type": "LoadImage"}, "2": {"class_type": "LoadImage"}, "3": {"class_type": "SaveVideo"}})
+
+
+def _has_wan(monkeypatch):
+    """An engine that has Wan 2.2's files (the test engine has none)."""
+    monkeypatch.setattr(generate.shelf_mod, "missing", lambda client, graph: [])
+    monkeypatch.setattr(generate.graph_mod, "check", lambda graph, node: [])
+    have = generate.shelf_mod.model_files
+    monkeypatch.setattr(generate.shelf_mod, "model_files", lambda client: {**have(client), **{
+        f"wan2.2_i2v_{k}_noise_14B_fp8_scaled.safetensors": ("UNETLoader", "unet_name", "diffusion") for k in ("high", "low")}})
+
+
+def test_new_task_with_a_template_puts_each_picture_in_its_picture_input(env, monkeypatch):  # noqa: F811
+    root, fc, client = env
+    info0 = generate.template_info(db.connect(), _template(), client, workflow=converting.TEMPLATE + "local:shelf/Video/wan22_image_to_video.json")
+    gone = {m["file"]: m for m in info0["missing"]}  # this engine has none of Wan's files: the window offers them, the model too
+    assert "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors" in gone and all(m["url"] for m in gone.values())
+    _has_wan(monkeypatch)
+    c, row = db.connect(), _template()
+    name = converting.TEMPLATE + "local:shelf/Video/wan22_image_to_video.json"
+    info = generate.template_info(c, row, client, workflow=name)
+    assert info["workflow"] == name and info["family"] == "wan" and not info["problem"]
+    assert info["prompt"]["positive"] == row["positive"]  # the picture's prompt to start from
+    assert info["seedable"]
+    p = generate.plan(c, row, {"workflow": name, "seed_mode": "list", "seed_spec": "1, 2", "prompt": {"positive": "She waves."}}, client)
+    assert len(p["send"]) == 2 and p["upload"][1].startswith("shelf-")
+    graph = p["send"][0]["graph"]
+    assert [n["inputs"]["image"] for n in graph.values() if n["class_type"] == "LoadImage"] == [p["upload"][1]]
+    assert any(n["class_type"] == "CLIPTextEncode" and n["inputs"].get("text") == "She waves." for n in graph.values())
+    sent = generate.submit(c, row, {"workflow": name, "seed_mode": "list", "seed_spec": "3", "prompt": {"positive": "She waves."}}, client)
+    assert sent["sent"] == 1
+    assert p["upload"][1] in fc.uploads  # handed to the engine as it was queued
+    video = c.execute("SELECT * FROM images WHERE path LIKE '%.mp4' LIMIT 1").fetchone()
+    if video:  # a video is no picture to convert
+        assert generate.template_info(c, video, client, workflow=name)["problem"] == "Convert to video works on pictures."
+
+
+def test_the_shipped_entries_name_templates_that_exist():
+    for e in prefs.default("convert.menu.entries"):
+        rid, _, rel = e["path"].removeprefix("local:").partition("/")
+        assert (ROOT / rel).is_file(), e["path"]
+        assert converting.makes_video_from_a_picture(json.loads((ROOT / rel).read_text()))
+
+
+def test_a_batch_makes_each_picture_s_own_video(env, monkeypatch):  # noqa: F811
+    root, fc, client = env
+    _has_wan(monkeypatch)
+    c = db.connect()
+    ids = [r["id"] for r in c.execute("SELECT id FROM images WHERE path LIKE '%.png' ORDER BY id LIMIT 3")]
+    name = converting.TEMPLATE + "local:shelf/Video/wan22_image_to_video.json"
+    req = {"image_ids": ids, "workflow": name, "seed_mode": "list", "seed_spec": "7", "prompt": {"positive": "The wind moves the leaves."}}
+    w = generate.plan_many(c, req, client, None)
+    assert w["send"] == 3 and not w["failed"]
+    pictures = {p["upload"][1] for _, p in w["plans"]}
+    assert len(pictures) == 3  # each job reads its own picture
+    for _, p in w["plans"]:
+        g = p["send"][0]["graph"]
+        assert [n["inputs"]["image"] for n in g.values() if n["class_type"] == "LoadImage"] == [p["upload"][1]]
+    got = generate.queue(c, w, req, client)
+    assert got["sent"] == 3 and pictures <= set(fc.uploads)

@@ -10,6 +10,7 @@ import { lookOnly, refresh } from '../../api/queries';
 import type { Card } from '../../api/types';
 import { ask, copy, type MenuEntry, type MenuEvent, showMenu, toast, toastError } from '../../ui';
 import { isVideo, num, shortHash, stars } from '../../lib/format';
+import { convertMenu } from '../convert/menu';
 import { applicableNow, applyEntries } from '../apply/applying';
 import { known } from '../attributes/api';
 import { imageEntries, jobEntries } from '../attributes/Edit';
@@ -149,11 +150,12 @@ export const doubleClickCard = (i: number) => openDetail(i);
 
 /** New task from a card, or from several (it: the one acted on). An image being made is its job: New task from that
  *  job, as from the live preview; picked with images, it is one more of the batch. */
-export function newTask(it: Card, all: Card[] = [it]) {
-  const jobs = all.flatMap(x => x.making ? [x.making] : []), made = all.filter(x => !x.making && x.has_meta);
+export function newTask(it: Card, all: Card[] = [it], workflow?: string) {
+  const jobs = all.flatMap(x => x.making ? [x.making] : []), made = all.filter(x => !x.making && (x.has_meta || workflow));  // a template takes any picture
+  const wf = workflow ? { workflow } : {};
   if (made.length) {
     const lead = made.includes(it) ? it : made[0];
-    return session().set({ gen: made.length > 1 || jobs.length ? { image: lead.id, images: made.map(x => x.id), ...(jobs.length ? { tasks: jobs } : {}) } : { image: lead.id } });
+    return session().set({ gen: made.length > 1 || jobs.length ? { image: lead.id, images: made.map(x => x.id), ...(jobs.length ? { tasks: jobs } : {}), ...wf } : { image: lead.id, ...wf } });
   }
   if (jobs.length) session().set({ gen: jobs.length > 1 ? { task: it.making ?? jobs[0], tasks: jobs } : { task: jobs[0] } });
 }
@@ -257,6 +259,8 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number, more =
   const before = video && !it.making && !look ? it.extended_from ?? undefined : undefined;  // Retry and Undo extension
   const applied = it.making || look ? [] : applyEntries(applicableNow(), it, sel, before);  // templates that work on it
   if (video && applied.length) E.push({ label: many ? `Enhance ${n} videos` : 'Enhance', sub: applied }, '-');  // a picture's steps don't apply
+  const toVideo = look ? null : convertMenu(it, all);  // any picture, made here or not
+  if (toVideo && !(it.has_meta && it.prompt_hash)) E.push(toVideo, '-');
   if (it.has_meta && it.prompt_hash) {
     const cat = it.prompt_alias?.includes('/') ? it.prompt_alias.split('/')[0] : null;
     const enhance = (kind: 'all' | 'face' | 'hands' | 'people' | 'textures' | 'upscale', label: string, title?: string) => ({
@@ -270,6 +274,7 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number, more =
         enhance('all', 'Everything...'),
         ...(many ? [] : ['-' as const, { label: 'Inpaint...', title: 'Opens in the canvas', run: () => openInpaint(it.id) }]),
         ...(applied.length ? ['-' as const, ...applied] : [])] } as MenuEntry]),
+      ...(toVideo ? [toVideo] : []),
       '-');
     E.push(
       { label: 'Show only', sub: [

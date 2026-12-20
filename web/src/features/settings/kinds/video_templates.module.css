@@ -1,0 +1,6 @@
+/* each entry: its handle, its name and description, the template it opens, and Remove; Add under them */
+.list { display: flex; flex-direction: column; gap: 10px; max-width: 620px; }
+.entry { display: flex; align-items: flex-start; gap: 8px; padding: 8px; border: 1px solid var(--cs-line); border-radius: 6px; }
+.fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.template { color: var(--cs-muted); }
+.gone { color: var(--cs-bad, #e06c6c); }

@@ -29,7 +29,7 @@ import { PromptPager } from '../detail/prompt';
 import { keepsOrChanges } from './promptNow';
 import { usePlan } from './usePlan';
 
-const wfLabel = (w: { name: string; error: string | null }) => w.name === 'own' ? "This image's" : w.name.startsWith('file:') ? w.name.slice(5).replace(/^.*\//, '') + ' (file)'
+const wfLabel = (w: { name: string; error: string | null; label?: string | null }) => w.label ? w.label : w.name === 'own' ? "This image's" : w.name.startsWith('file:') ? w.name.slice(5).replace(/^.*\//, '') + ' (file)'
   : w.name + (w.error ? ` (${w.error})` : '');
 
 const OWN = "Each image's own";
@@ -51,7 +51,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   const jobs = !sel.length && (src.tasks?.length || 0) > 1 ? src.tasks! : null;  // jobs selected in the Queue tab
   const batch = scope !== 'one' || !!jobs;
 
-  const [pick, setPick] = useState({ model: '', workflow: '', shelfFirst: false, by: null as null | 'model' | 'workflow' });
+  const [pick, setPick] = useState({ model: '', workflow: src.workflow ?? '', shelfFirst: false, by: (src.workflow ? 'workflow' : null) as null | 'model' | 'workflow' });
   const params = useMemo(() => ({ image: src.image, prompt: src.prompt, task: src.task, blank, model: pick.model, workflow: pick.workflow, shelf_first: pick.shelfFirst }), [src, pick, blank]);
   const tq = useGenTemplate(params);
   const t = tq.data && !tq.isPlaceholderData ? tq.data : null;  // the template for the current pick
@@ -304,10 +304,11 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
             <ComfySelect value={own ? common?.model ?? '' : tt.model} auto={batch ? OWN : undefined}
               data={tt.models.map(g => ({ group: g.label, items: g.files.map(f => ({ value: f.file, label: f.label })) }))}
               onChange={v => {
-                if (!v) { setBatchModel(false); reload({ model: '', workflow: '', by: 'model' }); return; }
+                const kept = /^(file|template):/.test(tt.workflow) ? tt.workflow : '';  // an opened file or a template stays: the model goes into it
+                if (!v) { setBatchModel(false); reload({ model: '', workflow: kept, by: 'model' }); return; }
                 setBatchModel(true);
                 // another model may mean another family and workflow; away from the image's own workflow, stay away
-                reload({ model: v, workflow: tt.workflow.startsWith('file:') ? tt.workflow : '', shelfFirst: tt.workflow !== 'own', by: 'model' });
+                reload({ model: v, workflow: kept, shelfFirst: tt.workflow !== 'own', by: 'model' });
               }} />
           </FormRow>
           <FormRow label="Workflow">

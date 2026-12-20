@@ -21,7 +21,9 @@ import uuid
 from collections import Counter
 from concurrent.futures import Future
 
-from . import comfy, comfymeta, db, families, jobqueue, jobvalues, workflow, users
+from pathlib import Path
+
+from . import canvas, comfy, comfymeta, converting, db, engine_files, families, jobqueue, jobvalues, media, workflow, users
 from . import graph as graph_mod
 from . import shelf as shelf_mod
 from .anatomy import Anatomy, text_key
@@ -201,6 +203,11 @@ class Offer:
     def options(self) -> dict:
         return self.client.options()
 
+    @functools.cached_property
+    def defs(self) -> dict:
+        """Every node's definition (a template is read with them)."""
+        return self.client.object_info(cache_s=300) if self.client else {}
+
     def flows(self, family: str) -> list[dict]:
         """A family's shelf workflows, each with what it is made of (its recipes written first, when missing)."""
         if family not in self._flows:
@@ -229,6 +236,8 @@ def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None 
     workflow that can load the model. {model, loader, family, workflows, name, graph, anatomy, own, missing,
     problem, warning}"""
     o = offer or Offer(c, client, shelf)
+    if name and name.startswith(converting.TEMPLATE):
+        return _from_template(c, row, client, name, model, o)
     s = o.source(row)
     src, sa = s.graph, s.anatomy
     files = o.files
@@ -272,6 +281,56 @@ def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None 
     elif not out["own"]:
         out["graph"], out["anatomy"], out["missing"] = o.ready(pick, model)
     return out
+
+
+def _from_template(c, row, client: comfy.Client, name: str, model: str | None, o: Offer) -> dict:
+    """A template that makes a video from a picture (converting.py), with this picture in its picture input: the
+    template's model (or the one picked, of its family), workflow and settings; the picture's prompt to start from.
+    upload: the picture, put into the engine's input folder when its jobs are queued (_hand_in)."""
+    out = {"model": model, "loader": None, "family": None, "workflows": [{"name": name, "error": None, "label": None}], "name": name, "graph": None,
+           "anatomy": None, "own": False, "missing": [], "problem": None, "warning": None, "upload": None}
+    keys = row.keys() if hasattr(row, "keys") else ()
+    path = Path(row["path"]) if "path" in keys and row["path"] else None  # a task (a job, no file yet) has none
+    if not row["id"] or path is None or media.is_video(path):
+        out["problem"] = "Convert to video works on pictures."
+        return out
+    try:
+        wf = converting.read(name[len(converting.TEMPLATE):])
+        graph = canvas.to_api(wf, o.defs.get, random.Random(0))
+    except (ValueError, canvas.CanvasError) as e:
+        out["problem"] = str(e)
+        return out
+    from .inpaint import upload_name  # inpaint uses this module
+    upload = upload_name(row["sha256"], path)
+    shelf = (wf.get("extra") or {}).get("shelf") or {}
+    out["workflows"][0]["label"] = shelf.get("title") or Path(name).stem.replace("_", " ")
+    for n in graph.values():
+        if n.get("class_type") in converting.IMAGE_IN:
+            n["inputs"]["image"] = upload
+    a = Anatomy(graph)
+    model = model or a.model_file
+    files = o.files
+    out.update(model=model, loader=files[model][0] if model in files else None, family=a.family, upload=(str(path), upload))
+    out["graph"], out["anatomy"], missing = o.ready({"graph": graph, "anatomy": a}, model)
+    # the template says where its files come from (its nodes' models); the model is one of them here: it comes with it
+    links = {m.get("name"): m for n in [*wf.get("nodes", []), *(x for sg in (wf.get("definitions") or {}).get("subgraphs") or [] for x in sg.get("nodes", []))]
+             for m in (n.get("properties") or {}).get("models") or [] if isinstance(m, dict)}
+    if model and files and model not in files and a.loader:
+        missing = [{"node": a.loader.node, "key": a.loader.key, "file": model, "kind": "model", "folder": None, "url": None, "have": []}, *missing]
+    out["missing"] = [m if m.get("url") or m["file"] not in links else {**m, "url": links[m["file"]].get("url"), "folder": links[m["file"]].get("directory")}
+                      for m in missing]
+    return out
+
+
+def _hand_in(c, plans: list[tuple[dict, dict]], client: comfy.Client | None) -> None:
+    """The pictures that templates' jobs read, put into the engine's input folder (one per picture, by its hash) as
+    they are queued. For an engine ComfyShelf runs, a file written to a folder it shares; a remote one is sent it."""
+    seen: set[str] = set()
+    for _, p in plans:
+        up = p.get("upload")
+        if up and p["send"] and up[1] not in seen and client is not None:
+            seen.add(up[1])
+            engine_files.record(c, "input", [client.upload_image(Path(up[0]), up[1])], users.profile_id())
 
 
 def _loras(a: Anatomy) -> list[dict]:
@@ -441,6 +500,9 @@ def _prepare(c, row, req: dict, client: comfy.Client | None, o: Offer) -> dict:
     if ch["problem"]:
         raise GenError(ch["problem"])
     if ch["missing"]:
+        if ch["name"].startswith(converting.TEMPLATE):
+            raise GenError("This template needs files that ComfyUI does not have: " + ", ".join(_plain(m["file"]) for m in ch["missing"])
+                           + ". New task offers them for download.")
         raise GenError(f"The workflow {families.label(ch['family'])}/{ch['name']} needs files that ComfyUI does not have: "
                        + ", ".join(_plain(m["file"]) for m in ch["missing"]) + ". The Workflows tool has the download links.")
     graph, a = ch["graph"], ch["anatomy"]
@@ -485,7 +547,7 @@ def _prepare(c, row, req: dict, client: comfy.Client | None, o: Offer) -> dict:
         built = workflow.build(graph, seed=0 if seedable else None, anatomy=a, **edits)  # every job: this, with its own seed
     except ValueError as e:
         raise GenError(str(e)) from None
-    out = {"built": built, "slot": a.slots.get("seed"), "seedable": seedable, "edits": sorted(edits), "mode": mode,
+    out = {"built": built, "slot": a.slots.get("seed"), "seedable": seedable, "edits": sorted(edits), "mode": mode, "upload": ch.get("upload"),
            "count": max(1, min(int(req.get("count") or 1), MAX_JOBS)), "next": (s.meta["seed"] or 0) + 1, "tried": 0,
            "send": [], "exist": [], "trashed": [], "queued": []}
     if mode == "same":
@@ -554,7 +616,7 @@ def _finish(p: dict, client: comfy.Client | None) -> dict:
             problems = []  # ComfyUI unreachable: it says so when the jobs are sent
         if problems and not any(m.startswith("/object_info/") for m in client.missed):  # a node never described yet can't be checked
             raise GenError("; ".join(problems[:3]))
-    return {k: p[k] for k in ("send", "exist", "trashed", "queued", "edits")}
+    return {k: p[k] for k in ("send", "exist", "trashed", "queued", "edits", "upload")}
 
 
 def plan(c, row, req: dict, client: comfy.Client | None = None, shelf: Shelf | None = None, seen: set | None = None) -> dict:
@@ -661,6 +723,7 @@ def _send(c, plans: list[tuple[dict, list[dict]]], client: comfy.Client, front: 
 def queue(c, worked: dict, req: dict, client: comfy.Client | None = None) -> dict:
     """Queue the jobs worked out for a request (work_out, plan_many): its new ones. req: front, and attributes (what
     New task set for the attributes: Chosen)."""
+    _hand_in(c, worked["plans"], client)
     sent, ids, late = _send(c, [(row, p["send"]) for row, p in worked["plans"]], client, bool(req.get("front")), req.get("attributes"))
     return {"sent": sent, "skipped_existing": worked["exist"] + late["kept"], "skipped_trashed": worked["trashed"] + late["trashed"],
             "skipped_queued": worked["queued"] + late["queued"], "not_sent": worked["send"] - sent - sum(late.values()), "prompt_ids": ids, "error": None,

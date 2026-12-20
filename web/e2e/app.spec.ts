@@ -2141,6 +2141,42 @@ test('the gallery shows one kind of file at a time: images unless another is pic
   await expect(cards(page).first()).toBeVisible();
 });
 
+test('Convert to video: a picture\'s menu offers your templates; New task opens with one; Tools lists them', async ({ page }) => {
+  await page.goto('/#tab=gallery');
+  await cards(page).first().click({ button: 'right' });
+  await menu(page).getByText('Convert to video', { exact: true }).hover();
+  const entry = menu(page).getByText('Wan 2.2, 4 steps...', { exact: true });
+  await expect(entry).toBeVisible();
+  await expect(menu(page).getByRole('menuitem', { name: 'Wan 2.2, 4 steps...' })).toHaveAttribute('title', /Describe what moves/);  // its description on hover
+  await entry.click();
+  const task = page.getByRole('dialog', { name: 'New task' });
+  await expect(task.getByRole('combobox', { name: 'Image to video (Wan 2.2, 4 steps)' })).toBeVisible();  // the template, named by its title
+  await expect(task.getByText(/wan2\.2_i2v_high_noise_14B_fp8_scaled/).first()).toBeVisible();  // this engine has no Wan: its files offered
+  await page.goto('/#tab=tools&tool=convert');
+  await page.reload();  // New task closed
+  // Tools: the entries, in order; a template that fits added, named and described; one removed
+  const names = page.getByRole('textbox', { name: 'Name' });
+  await expect(names).toHaveCount(3);
+  await expect(names.first()).toHaveValue('Wan 2.2, 4 steps');
+  await page.getByRole('combobox', { name: 'Add a template' }).click();
+  await page.getByRole('option', { name: /Longer video in parts/ }).click();
+  await expect(names).toHaveCount(4);
+  await names.nth(3).fill('Wan 2.2, 15 s');
+  await names.nth(3).blur();
+  await page.getByRole('button', { name: 'Remove Wan 2.2, more variety' }).click();
+  await expect(names).toHaveCount(3);
+  await page.reload();
+  await expect(names).toHaveCount(3);
+  await expect(names.nth(2)).toHaveValue('Wan 2.2, 15 s');  // kept
+  await page.goto('/#tab=gallery');
+  await cards(page).first().click({ button: 'right' });
+  await menu(page).getByText('Convert to video', { exact: true }).hover();
+  await expect(menu(page).getByText('Wan 2.2, 15 s...', { exact: true })).toBeVisible();
+  await expect(menu(page).getByText('Wan 2.2, more variety...', { exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.request.put('/api/prefs', { data: { key: 'convert.menu.entries', value: null } });  // back to the entries everyone starts with
+});
+
 test('Fix identity: the person is clicked on the first frame before it can be queued', async ({ browser }) => {
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();

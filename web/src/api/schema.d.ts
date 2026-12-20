@@ -1004,6 +1004,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/convert/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Candidates
+         * @description Every template, ours and yours, that takes one picture and makes a video: what a menu entry can be.
+         */
+        get: operations["candidates_api_convert_candidates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/engines": {
         parameters: {
             query?: never;
@@ -5831,8 +5851,17 @@ export interface components {
             file: string;
             /** Folder */
             folder?: string | null;
+            /**
+             * Have
+             * @default []
+             */
+            have?: string[];
+            /** Key */
+            key?: string | null;
             /** Kind */
             kind?: string | null;
+            /** Node */
+            node?: string | null;
             /** Url */
             url?: string | null;
         };
@@ -7257,6 +7286,17 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** VideoCandidate */
+        VideoCandidate: {
+            /** Description */
+            description: string;
+            /** Group */
+            group: string;
+            /** Path */
+            path: string;
+            /** Title */
+            title: string;
+        };
         /** WorkerState */
         WorkerState: {
             /** Alive */
@@ -7284,6 +7324,8 @@ export interface components {
         WorkflowChoice: {
             /** Error */
             error: string | null;
+            /** Label */
+            label?: string | null;
             /** Name */
             name: string;
         };
@@ -9217,6 +9259,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    candidates_api_convert_candidates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoCandidate"][];
                 };
             };
         };

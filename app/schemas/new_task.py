@@ -45,6 +45,7 @@ class ModelGroup(Out):
 class WorkflowChoice(Out):
     name: str
     error: str | None
+    label: str | None = None  # how it is named, where the name says nothing (a template: its title)
 
 
 class MissingFile(Out):
@@ -52,6 +53,9 @@ class MissingFile(Out):
     kind: str | None = None
     url: str | None = None
     folder: str | None = None
+    node: str | None = None   # where the workflow names it (shelf.fix_file: another file of yours in its place)
+    key: str | None = None
+    have: list[str] = []      # the files of that kind the engine has
 
 
 class GenPrompt(Out):

@@ -252,6 +252,11 @@ as the file's latest prompt. A seed (a setting whose widget inside randomizes af
 ones, or a list. Settings the window does not change are queued as the window showed them. The routes are in
 `app/routes/applying.py`.
 
+Convert to video (`app/converting.py`) needs no key. A template that takes one picture (`LoadImage`) and saves a video,
+with no video in, is listed by its nodes. New task opens it as the workflow `template:<path>`
+(`generate.choose`). Each picture is put in the template's picture input and handed to the engine as its jobs are
+queued. Each user's menu entries are the setting `convert.menu.entries`.
+
 Two more keys, used by Fix identity (`tools/template_specs/video/wan22_fix_identity.py`):
 
 | Key | Meaning |

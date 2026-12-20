@@ -564,6 +564,25 @@ with a workflow that loads the image and keeps the image's model, LoRAs, prompt 
 With Tools > Enhance > **Original as artifact** on (the default), the original leaves the gallery once the enhanced
 image arrives. It is kept as an artifact of the enhanced image: see [Artifacts](#artifacts).
 
+### Converting pictures to video
+
+A picture's menu has **Convert to video**, with a few ways to turn it into a video. Hover an entry to read what it
+does. Picking one opens New task with that template, for the picture or for every picture selected. Each picture
+becomes the first frame of its own video.
+
+The window works as New task always does. The prompt starts as the picture's own: say what moves and how the camera
+moves. In a batch, a prompt typed once goes to every picture. Seeds, collection and tags are set as for any task, and
+files the template needs are offered for download. A hundred pictures of one collection are a hundred videos from
+one prompt, queued at once.
+
+The entries are yours to change in Tools > **Convert to video**:
+
+- Drag an entry to move it in the menu, and edit its name and the description shown on hover.
+- **Add a template** lists every template that takes one picture and makes a video, ours and yours.
+- An entry removed leaves the menu. With no entries, the menu has no Convert to video.
+
+Each user has their own list. It starts with three Wan 2.2 entries: 4 steps, more variety, and a story in 3 parts.
+
 ### Trimming a video
 
 The Frames strip has a handle at each end, as a phone's video editor has. Use it to cut a video to the part you
@@ -1034,7 +1053,7 @@ Tools work on your own models, workflows, prompts and engine. Preferences are in
 | Group | Tools |
 |---|---|
 | Your library | Models, Workflows, Prompts, Clean up |
-| Image tools | Enhance, Auto enhance, Inspect |
+| Image tools | Enhance, Auto enhance, Convert to video, Inspect |
 | The engine | Node packs, Model downloads, ComfyUI (Start, Stop, Restart), Import |
 
 The search above the tools narrows the open tool's list: models, workflows, prompts, node packs, downloads, or the
