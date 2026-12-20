@@ -1543,3 +1543,40 @@ def test_a_card_kept_for_inspect_takes_only_inspect_jobs_while_they_wait_then_an
     assert {on(c, p) for p in insp} == {"gpu1"}  # every Inspect job on the card kept for it
     jobqueue.tick(c, all_)
     assert on(c, gen[1]) == "gpu1"  # none waits: the card takes any job again
+
+
+def test_the_engines_are_handed_their_jobs_at_the_same_time(two, monkeypatch):
+    """Each engine's hand-over (its pictures sent, the job sent) runs beside the others': two slow ones take the time
+    of one, not of both."""
+    c, fcs, all_ = two
+    for fc in fcs:
+        fc.run_seconds = 5
+    slow = 0.8
+    for e in all_:
+        real = e.client.queue_prompt
+        monkeypatch.setattr(e.client, "queue_prompt", lambda *a, real=real, **k: (time.sleep(slow), real(*a, **k))[1])
+    ids = [jobqueue.add(c, graph(s)) for s in (1, 2, 3)]
+    jobqueue.set_paused(c, False)
+    t0 = time.time()
+    jobqueue.tick(c, all_)
+    took = time.time() - t0
+    runs = jobqueue.running_jobs(c)
+    assert [r["id"] for r in runs] == ids[:2] and {r["engine"] for r in runs} == {"gpu0", "gpu1"}
+    assert took < 1.6 * slow, took
+    jobqueue.stop(c, all_)
+
+
+def test_a_job_that_ends_wakes_the_queue(monkeypatch):
+    """An engine says a job ended: the queue is asked for its next round then, not at its next half second."""
+    from app import monitor
+    woke = []
+    monkeypatch.setattr(monitor, "ended", lambda: woke.append(1))
+    monkeypatch.setattr(monitor, "ENDED_AFTER", 0.01)
+    m = monitor.Monitor("http://127.0.0.1:1", "test")
+    m._run_event("execution_start", {"prompt_id": "p"})
+    m._run_event("executing", {"prompt_id": "p", "node": "3"})
+    assert not woke
+    m._run_event("execution_success", {"prompt_id": "p"})
+    m._run_event("executing", {"prompt_id": "p", "node": None})  # ComfyUI says it twice: one wake
+    time.sleep(0.1)
+    assert woke == [1]

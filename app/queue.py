@@ -206,7 +206,7 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
     # a user sees their own space's jobs and nothing else: not that others wait or run, nor where theirs stand among them
     w0 = users.current()
     only = None if (w0 is None or w0.root) else users.profile_id()
-    run_rows = sorted(jobqueue.listed(c, (JOB.RUNNING,), only), key=lambda r: r["started_at"] or 0)  # one for each engine at work
+    run_rows = jobqueue.listed(c, (JOB.RUNNING,), only)  # one for each engine at work, in line order (jobqueue.running_jobs)
     pending = jobqueue.listed(c, (JOB.WAITING,), only)
     est = Estimator(c)
     global _waiting

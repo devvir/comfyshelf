@@ -523,6 +523,18 @@ def natkey(text):
     return _DIGITS.sub(lambda m: f"{len(m.group().lstrip('0')) or 1:02d}{m.group().lstrip('0') or '0'}", str(text).casefold())
 
 
+def release() -> None:
+    """This thread's connection closed, for a thread that is not ComfyShelf's own (a pool's): its next connect()
+    opens one to the database open then."""
+    c = getattr(_local, "conn", None)
+    _local.conn = None
+    if c is not None:
+        try:
+            c.close()
+        except sqlite3.Error:
+            pass
+
+
 def connect() -> sqlite3.Connection:
     """One connection per thread."""
     c = getattr(_local, "conn", None)

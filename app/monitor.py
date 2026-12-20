@@ -19,6 +19,14 @@ from . import shelf_token
 log = logging.getLogger("comfyshelf.monitor")
 PREVIEW_IMAGE = 1                 # binary event: 4 bytes type, 4 bytes format (1 JPEG, 2 PNG), image
 FORMATS = {1: "image/jpeg", 2: "image/png"}
+ENDED_AFTER = 0.1                 # seconds after a job's end that the queue is asked for its next round (ended)
+
+
+def _nobody() -> None:
+    pass
+
+
+ended: Callable[[], None] = _nobody  # a job ended on an engine: the queue's worker woken (background/queue.py)
 
 
 # told when a job moved on (a step, a node, a preview frame): (the monitor, the job's id). live.py sends it to the pages
@@ -39,6 +47,7 @@ class Monitor:
         self.lost = lost  # called when the connection to the engine drops: it stopped, or is restarting
         self.ws_url = (ws_url or self._ws(url)) + f"?clientId={client_id}"
         self.lock = threading.Lock()
+        self._told: set[str] = set()  # jobs whose end the queue was told of (ended): once each
         self.connected = False
         self.error: str | None = None
         self.task: dict | None = None    # the running task of ours: prompt_id, started, node, value, max, steps
@@ -132,6 +141,11 @@ class Monitor:
                      finished=True, node=None)
         elif kind in ("execution_success", "execution_interrupted"):
             r.update(finished=True, node=None)
+        if r["finished"] and pid not in self._told:
+            self._told = {*list(self._told)[-50:], pid}
+            # the queue's next round now, not at its next half second: the engine is free. A moment later, since
+            # ComfyUI says a job ended just before it writes the job's history, which the round settles it from
+            threading.Timer(ENDED_AFTER, lambda: ended()).start()
 
     def run(self, prompt_id: str) -> dict | None:
         with self.lock:

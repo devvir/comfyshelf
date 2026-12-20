@@ -17,6 +17,7 @@ import threading
 import time
 import uuid
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import comfy, db, dispatch, engines, events
@@ -254,12 +255,13 @@ def busy(c) -> bool:
 
 
 def running_jobs(c) -> list[dict]:
-    """The jobs the engines are running: one for each engine at most, the one started first first."""
-    return sorted(_rows(c, (JOB.RUNNING,)), key=lambda r: r["started_at"] or 0)
+    """The jobs the engines are running: one for each engine at most, in their order in line (the engines are
+    handed their jobs at the same time: which one the engine started a moment sooner says nothing)."""
+    return _rows(c, (JOB.RUNNING,))
 
 
 def running(c) -> dict | None:
-    """The job running (with several engines: the one started first). For what shows or asks about one."""
+    """The job running (with several engines: the one first in line). For what shows or asks about one."""
     r = running_jobs(c)
     return r[0] if r else None
 
@@ -371,6 +373,8 @@ def _ended(client: comfy.Client, pid: str) -> tuple[str, str | None] | None:
     return JOB.DONE, None
 
 
+_taking: dict[str, str] = {}  # jobs being handed to an engine now, and to which (under _lock): no other engine picks them
+                              # meanwhile, and that engine counts as at work with that job's models
 _ticking = threading.Lock()  # one tick at a time; a tick asked for while one runs is that one
 
 
@@ -420,20 +424,42 @@ def tick(c, client) -> None:
                     run = None
             if run is None and not speed.take(c, all_):
                 every = None  # no job has every card: each card's engine goes on with its own
-        if every is None:
-            for eng in all_:
-                _tick(c, eng, all_)
+        # each engine's job settled and its next one picked in turn (each pick knows the ones before it), then every
+        # hand-over at the same time: one engine's (its pictures sent, an engine slow to answer) never holds up another's
+        rounds = [(eng, None) for eng in all_] if every is None else []
         if all_.side:  # the side engines: their lane's jobs (side.py)
             from . import side
             side.keep(all_)
             side.look(all_)
-            for eng in side.on(all_):
-                _tick(c, eng, all_, lane=side.LANE)
+            rounds += [(eng, side.LANE) for eng in side.on(all_)]
+        _each([h for eng, lane in rounds if (h := _tick(c, eng, all_, lane=lane))])
         from . import placeholders
         with _lock:
             placeholders.sync(c)  # the running jobs' rows in the gallery
     finally:
         _ticking.release()
+
+
+_pool = ThreadPoolExecutor(max_workers=32, thread_name_prefix="queue-engine")
+
+
+def _each(hands: list[Callable[[], None]]) -> None:
+    """The hand-overs at once, each on a thread of its own (with its own connection); returns when all are done.
+    One alone runs here."""
+    if len(hands) == 1:
+        hands[0]()
+        return
+    def run(h):
+        try:
+            db.owned(h)()
+        finally:
+            db.release()  # a pool's thread keeps no connection between rounds
+    for f in [_pool.submit(run, h) for h in hands]:
+        try:
+            f.result()
+        except Exception:  # noqa: BLE001 - one engine's failed round spoils nothing for the others (logged by the worker)
+            import logging
+            logging.getLogger(__name__).exception("queue round")
 
 
 def _policy() -> dispatch.Policy:
@@ -574,8 +600,10 @@ def _silent(c, eng: engines.Engine) -> None:
             c.commit()
 
 
-def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = False, lane: str | None = None) -> None:
-    """settle_only: the engine that sees every card. Its job is settled here; what it is handed is speed.take's.
+def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = False, lane: str | None = None) -> Callable[[], None] | None:
+    """The engine's job settled if it ended, and the next one picked for it if it is free: how to hand that job over
+    (done by the caller, beside the other engines' hand-overs), or None.
+    settle_only: the engine that sees every card. Its job is settled here; what it is handed is speed.take's.
     lane: a side engine's (side.py): it takes only that lane's jobs, in their order."""
     client, alone = eng.client, len(all_) == 1 and lane is None
     if lane is None and not alone and eng.id in engines.stopped(c):
@@ -654,7 +682,8 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             return
         policy = _policy()
         lanes = _lanes(lane, all_, eng, c)
-        rows = c.execute(f"SELECT id, engine, pin, skips FROM queue WHERE state = '{JOB.WAITING}'{lanes} ORDER BY position, created_at LIMIT ?", (policy.window,)).fetchall()
+        rows = [r for r in c.execute(f"SELECT id, engine, pin, skips FROM queue WHERE state = '{JOB.WAITING}'{lanes} ORDER BY position, created_at LIMIT ?",
+                                     (policy.window + len(_taking),)).fetchall() if r["id"] not in _taking][:policy.window]
         # a job kept or held for a card that is stopped or not one of the machine's any more is any card's
         usable = {e.id for e in [*all_, *all_.side]} - (set() if alone else engines.stopped(c))
         ok = lambda v: v if v in usable else None  # noqa: E731
@@ -664,29 +693,50 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
         else:
             where = eng.client.models_dir
             line = [dispatch.Job(r["id"], ok(r["engine"]), _models(c, r["id"]), ok(r["pin"]), r["skips"], _need(c, r["id"], where)) for r in rows]
-            at_work = {all_.of(r).id for r in running_jobs(c)}
+            at_work = {all_.of(r).id for r in running_jobs(c)} | set(_taking.values())
             others = {e.id: dispatch.Card(_holds(c, e), e.room, e.id in at_work) for e in all_ if e is not eng}
             sizes = {m: _size(where, m) or 0 for j in line for m in j.models}
             took = dispatch.pick(line, eng.id, _holds(c, eng), others, policy, eng.room, _ram_free(), sizes)
         nxt = took and c.execute(f"SELECT * FROM queue WHERE id = ? AND state = '{JOB.WAITING}'", (took.job.id,)).fetchone()
         nxt = dict(nxt) if nxt else None
+        if nxt:
+            _taking[nxt["id"]] = eng.id  # being handed to this engine: the others, handed out at the same time, pick past it
+            held, eng.models = eng.models, _models(c, nxt["id"])  # and know what it will hold
     if not nxt:
-        return
+        return None
+
+    def hand() -> None:  # the slow part (its pictures sent, the engine asked): run beside the other engines' (_each)
+        sent = False
+        try:
+            sent = _hand(db.connect(), eng, all_, nxt, took, client)
+        finally:
+            with _lock:
+                _taking.pop(nxt["id"], None)
+                if not sent:
+                    eng.models = held  # not handed over: it holds what it held
+    return hand
+
+
+def _hand(c, eng: engines.Engine, all_: engines.Engines, nxt: dict, took, client) -> bool:
+    """The job picked for this engine sent to it, unless the engine has it already (an answer lost) or is busy.
+    Whether the engine has it now."""
     nxt["why"], passed = took.why, took.passed
     try:
         engine_running, engine_pending = client.queue()
         eng.answered()
         if nxt["id"] in engine_running or nxt["id"] in engine_pending:
             _started(c, nxt, eng)  # sent before, the answer lost (a timeout): the engine has it, so it is not sent again
-            return
+            return True
         if engine_running:
-            return  # it still runs something (just handed, or interrupted and not yet done)
+            return False  # it still runs something (just handed, or interrupted and not yet done)
         if client.history(nxt["id"]) is not None:  # sent before and already over: settled on the next tick
             _started(c, nxt, eng)
-            return
-        with _lock:  # held for this engine before it is sent: if the answer is lost, no other engine is sent it too
-            if not c.execute(f"UPDATE queue SET engine = ? WHERE id = ? AND state = '{JOB.WAITING}'", (eng.id, nxt["id"])).rowcount:
-                return
+            return True
+        with _lock:  # held for this engine before it is sent: if the answer is lost, no other engine is sent it too.
+            # Only as it was when picked: another engine, handed out at the same time, may have taken it meanwhile
+            if not c.execute(f"UPDATE queue SET engine = ? WHERE id = ? AND state = '{JOB.WAITING}' AND engine IS ?",
+                             (eng.id, nxt["id"], nxt["engine"])).rowcount:
+                return False
             c.commit()
         graph = json.loads(nxt["graph"])
         from . import shelf
@@ -696,12 +746,12 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
     except comfy.ComfyError as e:
         if e.starting or "not reachable" in str(e):
             _silent(c, eng)
-            return  # later (a timeout too: whether the engine took it is asked before sending again)
+            return False  # later (a timeout too: whether the engine took it is asked before sending again)
         with _lock:
             if c.execute(f"SELECT 1 FROM queue WHERE id = ? AND state = '{JOB.WAITING}'", (nxt["id"],)).fetchone():
                 _finish(c, nxt["id"], JOB.FAILED, str(e))  # the engine refused it (a node it lacks, a bad value): the job's failure, not the engine's
                 c.commit()
-        return
+        return False
     eng.models = _models(c, nxt["id"])  # what it holds from now on
     if passed:  # the jobs it was taken ahead of: passed over once more (too often, and they are taken next)
         with _lock:
@@ -713,6 +763,7 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             client._req("POST", "/queue", {"delete": [nxt["id"]]})
         except comfy.ComfyError:
             pass
+    return True
 
 
 def outputs_of(c, pid: str) -> dict:
