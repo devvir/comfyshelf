@@ -10,6 +10,7 @@ SPEC = {
                    "part is made at 16 frames a second. The new video has no sound.",
     "tags": ["Video", "Image to Video", "Wan 2.2"],
     "applies_to": "videos", "menu": "Extend",  # the Enhance menu of a video
+    "keeps_source": True,  # the video before becomes an artifact of the longer one (Undo extension puts it back)
     "vram": 24,
 }
 

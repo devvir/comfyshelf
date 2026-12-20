@@ -8,13 +8,14 @@ from __future__ import annotations
 
 import json
 import random
+import time
 from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from .. import canvas, comfy, comfymeta, context, db, engine_files, inpaint, jobqueue, may, templates, users
+from .. import canvas, comfy, comfymeta, context, db, engine_files, inpaint, jobqueue, jobvalues, may, templates, users, workflow
 from .. import graph as graph_mod
 from .. import schemas as S
 from ..states import IMG
@@ -37,14 +38,26 @@ def _template(path: str) -> tuple[dict, str]:
     return wf, kind
 
 
-def _with_file(c, wf: dict, kind: str, iid: int) -> dict:
-    """The workflow with the file uploaded to the engine and set in its first loader (the top level's)."""
+def _artifact(c, iid: int, aid: int):
+    """An artifact of this image (an earlier version of a video), as a file to start from."""
+    a = c.execute(f"""SELECT a.path, a.sha256, a.graph_json FROM artifacts a JOIN images i ON i.job = a.job
+                      WHERE a.id = ? AND i.id = ? AND i.profile = {users.profile_id()}""", (aid, iid)).fetchone()
+    if not a:
+        raise HTTPException(404, "That earlier version no longer exists.")
+    return a
+
+
+def _with_file(c, wf: dict, kind: str, iid: int, artifact: int | None = None) -> dict:
+    """The workflow with the file uploaded to the engine and set in its first loader (the top level's). artifact:
+    one of the image's artifacts instead (an earlier version of a video)."""
     r = c.execute(f"SELECT path, sha256, kind FROM images WHERE id = ? AND missing != {IMG.QUEUED} AND profile = {users.profile_id()}",
                   (iid,)).fetchone()
     if not r:
         raise HTTPException(404, "That file no longer exists.")
     if r["kind"] != kind:
         raise HTTPException(422, f"This template works on {kind}." if kind == "videos" else "This template works on pictures.")
+    if artifact is not None:
+        r = _artifact(c, iid, artifact)
     path = Path(r["path"])
     if not path.exists():
         raise HTTPException(404, "The file was not found. Rescan the library.")
@@ -149,10 +162,27 @@ def _missing(wf: dict, defs) -> list[dict]:
     return out
 
 
-def _latest_prompt(c, iid: int) -> str | None:
-    r = c.execute(f"SELECT positive, graph_json FROM images WHERE id = ? AND profile = {users.profile_id()}", (iid,)).fetchone()
+def _box_values(c, iid: int, sub_id: str) -> dict:
+    """The settings an image was made with, when the same template made it: its file's workflow, the box's values by
+    name (an extension tried again starts as the try was)."""
+    r = c.execute(f"SELECT path FROM images WHERE id = ? AND profile = {users.profile_id()}", (iid,)).fetchone()
+    try:
+        from .. import media
+        wf = json.loads(media.info(r["path"])[0].get("workflow") or "null") if r else None
+    except (OSError, ValueError, TypeError):
+        return {}
+    box = next((n for n in (wf or {}).get("nodes") or [] if n.get("type") == sub_id), None)
+    if not box:
+        return {}
+    shown = [i["name"] for i in box.get("inputs") or [] if i.get("widget")]
+    return dict(zip(shown, box.get("widgets_values") or []))
+
+
+def _latest_prompt(c, iid: int, artifact: int | None = None) -> str | None:
+    r = (_artifact(c, iid, artifact) if artifact is not None else
+         c.execute(f"SELECT positive, graph_json FROM images WHERE id = ? AND profile = {users.profile_id()}", (iid,)).fetchone())
     if not r or not r["graph_json"]:
-        return r["positive"] if r else None
+        return (r["positive"] if r and "positive" in r.keys() else None)
     try:
         m = comfymeta.parse_graph(json.loads(r["graph_json"]))
     except Exception:  # noqa: BLE001 - a workflow it cannot read: no prompt to start from
@@ -161,28 +191,33 @@ def _latest_prompt(c, iid: int) -> str | None:
 
 
 @router.get("/api/apply/{iid}/settings", response_model=S.ApplySettings)
-def settings(iid: int, path: str):
-    """The settings on the template's box, to change before it is queued for this file."""
+def settings(iid: int, path: str, artifact: int | None = None, retry: bool = False):
+    """The settings on the template's box, to change before it is queued for this file. artifact: for one of its
+    artifacts instead (an earlier version). retry: the image is a try to make again from that artifact, so the
+    settings start as the try's."""
     wf, _kind = _template(path)
     meta = (wf.get("extra") or {}).get("shelf") or {}
-    defs = _defs().get
+    defs, c = _defs().get, db.connect()
     out = _settings(wf, defs)
     found = _box(wf)
-    for s in out:  # a seed: random for each job unless one is typed (the window shows Random, empty)
-        if found and _randomized(found[1], s["name"], defs):
+    was = _box_values(c, iid, found[0]["type"]) if retry and found else {}
+    for s in out:
+        if s["name"] in was:
+            s["value"] = was[s["name"]]
+        if found and _randomized(found[1], s["name"], defs):  # a seed: random for each job unless one is typed (the window shows Random, empty)
             s["value"], s["random"] = None, True
     prompt = next((s for s in out if s["name"] == "Prompt"), None)
-    if prompt:
-        prompt["value"] = _latest_prompt(db.connect(), iid) or prompt["value"]
+    if prompt and "Prompt" not in was:
+        prompt["value"] = _latest_prompt(c, iid, None if retry else artifact) or prompt["value"]
     return {"title": meta.get("title") or "", "menu": meta.get("menu") or "", "settings": out, "missing": _missing(wf, defs)}
 
 
 @router.get("/api/apply/{iid}", response_model=S.Json)
-def on_canvas(iid: int, path: str):
-    """The template, for the canvas, with this picture or video in its loader."""
+def on_canvas(iid: int, path: str, artifact: int | None = None):
+    """The template, for the canvas, with this picture or video (or one of its artifacts) in its loader."""
     wf, kind = _template(path)
     c = db.connect()
-    out = _as_workflow(_with_file(c, wf, kind, iid))
+    out = _as_workflow(_with_file(c, wf, kind, iid, artifact))
     c.commit()
     return out
 
@@ -190,19 +225,24 @@ def on_canvas(iid: int, path: str):
 class ApplyIn(BaseModel):
     path: str
     image_ids: list[int]
+    artifact: int | None = None  # one of the (single) image's artifacts instead: an earlier version of a video
     front: bool = False
     values: dict[str, Any] = {}  # settings on the box changed, by name
 
 
 @router.post("/api/apply", response_model=S.Applied)
 def queue(body: ApplyIn):
-    """The template queued as it is, once for each picture or video chosen (those of another kind are skipped)."""
+    """The template queued, once for each picture or video chosen (those of another kind are skipped). Each job
+    remembers the file it started from: an extension keeps that video as an artifact (listeners/artifacts.py), and
+    every result goes where its source is, with its tags."""
+    from ..attributes import creation
     defs, c, sent, skipped = _defs(), db.connect(), 0, 0
-    after = None
+    after, profile = None, users.profile_id()
+    keeps = (_template(body.path)[0].get("extra") or {}).get("shelf", {}).get("keeps_source")
     for iid in body.image_ids:
         wf, kind = _template(body.path)
         try:
-            wf = _with_file(c, wf, kind, iid)
+            wf = _with_file(c, wf, kind, iid, body.artifact)
             _set(wf, body.values, defs.get)
             job = graph_mod.used(canvas.to_api(wf, defs.get), defs.get, None)
         except HTTPException as e:
@@ -215,7 +255,10 @@ def queue(body: ApplyIn):
         problems = graph_mod.check(job, defs.get)
         if problems:
             raise HTTPException(422, "; ".join(problems[:5]))
-        after = jobqueue.add(c, job, workflow=wf, front=body.front, after=after if body.front else None)
+        sub = (workflow.signature(job), None if body.artifact else iid, body.artifact, time.time(), "extend" if keeps else "apply", profile)
+        after = jobqueue.add(c, job, workflow=wf, front=body.front, after=after if body.front else None, also=lambda pid, sub=sub: c.execute(
+            "INSERT INTO submissions(prompt_id, gen_sig, source_id, source_artifact, created, kind, profile) VALUES (?,?,?,?,?,?,?)", (pid, *sub)))
+        jobvalues.give(c, after, profile, creation.to_prompt(c, job, creation.of_image(c, iid, profile), profile, fill=True))
         sent += 1
     c.commit()
     jobqueue.queued(c)

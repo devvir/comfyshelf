@@ -49,3 +49,29 @@ def thumb(aid: int, v: str = ""):
         return FileResponse(artifacts.thumb(p), media_type="image/webp", headers=_KEEP if v else {})
     except OSError:  # no thumbnail can be made of it: the file itself
         return FileResponse(p)
+
+
+@router.post("/api/artifacts/{aid}/restore", response_model=S.BackInGallery, dependencies=[may.adds])
+def restore(aid: int):
+    """An earlier version (a kept original, a video before an extension) back in the gallery, where it was."""
+    from .. import context
+    c = db.connect()
+    if not c.execute("SELECT 1 FROM artifacts WHERE id = ? AND profile = ?", (aid, users.profile_id())).fetchone():
+        raise HTTPException(404, "That earlier version no longer exists.")
+    try:
+        return {"id": artifacts.restore(c, context.settings, aid)}
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+
+
+@router.post("/api/images/{iid}/undo-extension", response_model=S.BackInGallery, dependencies=[may.adds])
+def undo_extension(iid: int):
+    """The extension undone: the video before it back in the gallery, this one in the trash."""
+    from .. import context
+    c = db.connect()
+    if not c.execute("SELECT 1 FROM images WHERE id = ? AND profile = ?", (iid, users.profile_id())).fetchone():
+        raise HTTPException(404, "That video no longer exists.")
+    try:
+        return {"id": artifacts.undo_extension(c, context.settings, iid)}
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None

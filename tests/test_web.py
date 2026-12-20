@@ -969,6 +969,8 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                 q = c.get("/api/queue").json()
                 tries = [j for j in q["pending"] if j.get("positive") in ("nil", "a fox")]
                 assert len(tries) == 3 and not any(j["dup_of"] for j in tries), [(j["positive"], j["dup_of"]) for j in tries]
+                subs = {(k, s_) for k, s_ in db.connect().execute("SELECT kind, source_id FROM submissions WHERE source_id = ?", (vid["id"],))}
+                assert subs == {("apply", vid["id"]), ("extend", vid["id"])}  # each job knows the video it started from
             finally:
                 video.unlink(missing_ok=True)
                 jobs_mod.run_now("scan", context.settings)
@@ -2936,6 +2938,60 @@ def test_an_enhanced_image_keeps_its_original_as_an_artifact_and_deleting_it_tak
         events.drain()
         assert not db.connect().execute("SELECT 1 FROM artifacts WHERE job IN (?, ?)", (first, made)).fetchone()
         assert files and not any(f.exists() for f in files)
+
+
+def test_an_extension_keeps_the_video_before_and_can_be_undone_or_tried_again():
+    """Extend: the video before leaves the gallery as an artifact of the longer one, after its own artifacts; a second
+    try of the same video gets them too. Undo extension puts the video before back where it was, with its own
+    artifacts, and the extension in the trash; the second try keeps its copies. A try made again from a video
+    before gets the way to it."""
+    import app.web as web
+    from app import artifacts, context, events
+    from app.states import IMG
+    prefs.put("enhance.result.extended_artifact", True)
+    with TestClient(web.app) as c:
+        con = db.connect()
+        first, e1, e2, e3 = ("a7b2c3d4" + "0" * 24, "a8b2c3d4" + "0" * 24, "a9b2c3d4" + "0" * 24, "aab2c3d4" + "0" * 24)
+        for j in (e1, e2, e3):
+            _artifact_job(con, j, {})
+        _artifact_job(con, first, {"3": {"class_type": "ShelfArtifact", "inputs": {"label": "Before hires pass"}}})
+        _stage_artifact("3", first, 1)
+        artifacts.file_staged(con, context.settings)
+        items = c.get("/api/images", params={"limit": 4, "sort": "old"}).json()["items"]
+        video, one, two, three = (i["id"] for i in items)
+        src = Path(c.get(f"/api/images/{video}").json()["full_path"])
+        for iid, j in ((video, first), (one, e1), (two, e2), (three, e3)):
+            con.execute("UPDATE images SET job = ? WHERE id = ?", (j, iid))
+        for j in (e1, e2):
+            con.execute("INSERT INTO submissions (prompt_id, gen_sig, source_id, created, kind) VALUES (?, 'x', ?, 0, 'extend')", (j, video))
+        con.commit()
+        events.emit("image.arrived", 0, id=one, sha="x", job=e1)  # the first try arrived, the second still under way
+        events.drain()
+        chain = [("Before hires pass", "step"), ("Before extending", "extended")]
+        got = lambda iid: [(a["label"], a["kind"]) for a in c.get(f"/api/images/{iid}/artifacts").json()]  # noqa: E731
+        assert got(one) == chain and got(two) == chain and c.get(f"/api/images/{video}").status_code == 404 and not src.exists()
+        events.emit("image.arrived", 0, id=two, sha="x", job=e2)
+        events.drain()
+        assert got(two) == chain  # the second try: the same, once
+        # tried again from the video before (the second try's copy): the way to it
+        before = c.get(f"/api/images/{two}/artifacts").json()[1]["id"]
+        con.execute("INSERT INTO submissions (prompt_id, gen_sig, source_artifact, created, kind) VALUES (?, 'x', ?, 0, 'extend')", (e3, before))
+        con.commit()
+        events.emit("image.arrived", 0, id=three, sha="x", job=e3)
+        events.drain()
+        assert got(three) == chain
+        # undone: the video before back where it was, with its own artifacts; the first try in the trash
+        r = c.post(f"/api/images/{one}/undo-extension")
+        assert r.status_code == 200, r.text
+        back = r.json()["id"]
+        assert src.exists() and c.get(f"/api/images/{back}").status_code == 200 and got(back) == [("Before hires pass", "step")]
+        assert db.connect().execute("SELECT missing FROM images WHERE id = ?", (one,)).fetchone()[0] == IMG.TRASHED
+        assert got(two) == chain and all(Path(p).exists() for (p,) in db.connect().execute("SELECT path FROM artifacts WHERE job = ?", (e2,)))
+        assert c.post(f"/api/images/{back}/undo-extension").status_code == 422  # not made by extending
+        c.post("/api/images/restore", json={"ids": [one]})
+        for iid in (back, one, two, three):
+            con.execute("UPDATE images SET job = NULL WHERE id = ?", (iid,))
+        con.commit()
 
 
 def test_a_new_task_from_an_image_leaves_it_in_the_gallery():

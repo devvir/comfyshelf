@@ -49,7 +49,7 @@ CREATE INDEX IF NOT EXISTS ix_images_kind ON images(profile, kind);
 CREATE TABLE IF NOT EXISTS artifacts (   -- what a job kept along the way, outside the gallery (artifacts.py)
   id        INTEGER PRIMARY KEY AUTOINCREMENT,
   job       TEXT NOT NULL,        -- the job whose image they belong to (images.job)
-  kind      TEXT NOT NULL,        -- step: a picture a Keep as artifact node saved | original: the image an enhancement started from
+  kind      TEXT NOT NULL,        -- step: a picture a Keep as artifact node saved | original: the image an enhancement started from | extended: the video an extension started from
   label     TEXT NOT NULL,        -- what it shows ("Before hires pass", "Original")
   ord       INTEGER NOT NULL DEFAULT 0,  -- their order: originals first, then the steps as the job ran them
   path      TEXT NOT NULL,        -- its file, under the output folder's .artifacts/
@@ -57,7 +57,9 @@ CREATE TABLE IF NOT EXISTS artifacts (   -- what a job kept along the way, outsi
   width     INTEGER, height INTEGER,
   made_at   REAL,
   profile   INTEGER NOT NULL DEFAULT 0,
-  graph_json TEXT                 -- an original's own workflow (what made it), as its image had it
+  graph_json TEXT,                -- an original's own workflow (what made it), as its image had it
+  source_path TEXT,               -- an original's: where its file was in the gallery (Undo extension puts it back there)
+  source_job  TEXT                -- an original's: the job its image had (its own artifacts go back to it)
 );
 CREATE INDEX IF NOT EXISTS ix_artifacts_job ON artifacts(job, ord);
 CREATE TABLE IF NOT EXISTS prompt_rewrites (   -- the prompt helper's rewrites (app/prompting): later ones learn from them
@@ -166,7 +168,8 @@ CREATE TABLE IF NOT EXISTS submissions (   -- jobs sent to ComfyUI
   created    REAL,
   status     TEXT NOT NULL DEFAULT 'queued',  -- queued | done | error
   error      TEXT,
-  kind       TEXT,                         -- what sent it: task | enhance | auto
+  kind       TEXT,                         -- what sent it: task | enhance | auto | extend | apply
+  source_artifact INTEGER,                 -- the artifact it was made from (an extension tried again from the video before)
   batch      TEXT,                         -- the submit it was part of
   profile    INTEGER NOT NULL DEFAULT 0    -- the space it was sent from: its images are found among that space's only
 );

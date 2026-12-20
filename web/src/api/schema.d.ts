@@ -218,7 +218,9 @@ export interface paths {
         put?: never;
         /**
          * Queue
-         * @description The template queued as it is, once for each picture or video chosen (those of another kind are skipped).
+         * @description The template queued, once for each picture or video chosen (those of another kind are skipped). Each job
+         *     remembers the file it started from: an extension keeps that video as an artifact (listeners/artifacts.py), and
+         *     every result goes where its source is, with its tags.
          */
         post: operations["queue_api_apply_post"];
         delete?: never;
@@ -236,7 +238,7 @@ export interface paths {
         };
         /**
          * On Canvas
-         * @description The template, for the canvas, with this picture or video in its loader.
+         * @description The template, for the canvas, with this picture or video (or one of its artifacts) in its loader.
          */
         get: operations["on_canvas_api_apply__iid__get"];
         put?: never;
@@ -256,7 +258,9 @@ export interface paths {
         };
         /**
          * Settings
-         * @description The settings on the template's box, to change before it is queued for this file.
+         * @description The settings on the template's box, to change before it is queued for this file. artifact: for one of its
+         *     artifacts instead (an earlier version). retry: the image is a try to make again from that artifact, so the
+         *     settings start as the try's.
          */
         get: operations["settings_api_apply__iid__settings_get"];
         put?: never;
@@ -278,6 +282,26 @@ export interface paths {
         get: operations["file_api_artifacts__aid__file_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/artifacts/{aid}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore
+         * @description An earlier version (a kept original, a video before an extension) back in the gallery, where it was.
+         */
+        post: operations["restore_api_artifacts__aid__restore_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1665,6 +1689,26 @@ export interface paths {
         get: operations["image_graph_api_images__iid__graph_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/images/{iid}/undo-extension": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Extension
+         * @description The extension undone: the video before it back in the gallery, this one in the trash.
+         */
+        post: operations["undo_extension_api_images__iid__undo_extension_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3336,6 +3380,8 @@ export interface components {
         };
         /** ApplyIn */
         ApplyIn: {
+            /** Artifact */
+            artifact?: number | null;
             /**
              * Front
              * @default false
@@ -3603,6 +3649,11 @@ export interface components {
         AutoSent: {
             /** Sent */
             sent: number;
+        };
+        /** BackInGallery */
+        BackInGallery: {
+            /** Id */
+            id: number;
         };
         /** BuildState */
         BuildState: {
@@ -7640,6 +7691,7 @@ export interface operations {
         parameters: {
             query: {
                 path: string;
+                artifact?: number | null;
             };
             header?: never;
             path: {
@@ -7675,6 +7727,8 @@ export interface operations {
         parameters: {
             query: {
                 path: string;
+                artifact?: number | null;
+                retry?: boolean;
             };
             header?: never;
             path: {
@@ -7724,6 +7778,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_api_artifacts__aid__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                aid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackInGallery"];
                 };
             };
             /** @description Validation Error */
@@ -10281,6 +10366,37 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     } | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_extension_api_images__iid__undo_extension_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                iid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackInGallery"];
                 };
             };
             /** @description Validation Error */

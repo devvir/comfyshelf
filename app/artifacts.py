@@ -8,6 +8,9 @@ Two kinds:
             moves them to the output folder's .artifacts/<job>/ and records them.
   original  the image an enhancement started from, once the enhanced image arrives (keep_original(), when the
             Enhance setting says so): its file moves beside the steps and its image leaves the gallery.
+  extended  the same for the video an extension started from (Extend a video): every version before is kept, so
+            an extension can be undone (undo_extension(): the video before goes back, the extension to the trash)
+            and tried again from any of them (copy_chain()).
 
 An image finds its artifacts through the job that made it (images.job = artifacts.job): artifacts may arrive before
 their image, and an image an enhancement replaced hands its own artifacts on to the enhanced one, so the whole way
@@ -28,6 +31,7 @@ from .states import IMG
 FOLDER = ".artifacts"   # under the output folder, and under a space's staging folder while they wait
 NODE = "ShelfArtifact"  # the engine's "Keep as artifact"
 ENHANCING = "('enhance', 'auto')"  # the kinds of submission that enhance their source (a New task from an image only starts from it)
+EXTENDING = "('extend')"           # the kind that extends a video: its source is kept as an artifact the same way
 SETTLE_S = 1.0          # how long a staged file waits before it is taken: the engine may still be writing it
 _NAME = re.compile(r"cs-(.+?)~([0-9a-f]{8})_(\d+)_\.(png|jpe?g|webp)$", re.I)  # cs-<node>~<job>_<counter>_ (jobqueue.in_space)
 
@@ -112,10 +116,13 @@ def file_staged(c: sqlite3.Connection, settings) -> list[str]:
     return list(dict.fromkeys(jobs))
 
 
-def keep_original(c: sqlite3.Connection, settings, source_id: int, job: str) -> bool:
+def keep_original(c: sqlite3.Connection, settings, source_id: int, job: str, kind: str = "original", label: str = "Original",
+                  siblings: str = ENHANCING) -> bool:
     """The image an enhancement started from, made an artifact of the job that enhanced it: its file moves beside
     the job's artifacts, its own artifacts become the job's (they come first), and it leaves the gallery. Other
-    enhancements of it still under way get it too. False: it is not in the gallery (gone, or kept already)."""
+    enhancements of it still under way (siblings: their kinds of submission) get it too, with its artifacts. Where
+    its file was and its job are kept, so it can go back (restore()). False: it is not in the gallery (gone, or kept
+    already)."""
     r = c.execute(f"SELECT * FROM images WHERE id = ? AND missing = {IMG.PRESENT}", (source_id,)).fetchone()
     if r is None or not Path(r["path"]).is_file():
         return False
@@ -123,25 +130,82 @@ def keep_original(c: sqlite3.Connection, settings, source_id: int, job: str) -> 
     dest = folder(settings) / job / f"original-{r['sha256'][:16]}{src.suffix.lower()}"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(src), dest)
-    others = [p for (p,) in c.execute(f"SELECT prompt_id FROM submissions WHERE source_id = ? AND prompt_id IS NOT NULL AND prompt_id != ? AND kind IN {ENHANCING}",
+    others = [p for (p,) in c.execute(f"SELECT prompt_id FROM submissions WHERE source_id = ? AND prompt_id IS NOT NULL AND prompt_id != ? AND kind IN {siblings}",
                                        (source_id, job))]
     ids = lambda j: [i for (i,) in c.execute("SELECT id FROM artifacts WHERE job = ? ORDER BY ord, id", (j,))]  # noqa: E731
     before = ids(r["job"]) if r["job"] and r["job"] != job else []  # what was kept on the way to the original
     after = ids(job)                                                   # what this enhancement kept so far
-    add = ("INSERT INTO artifacts(job, kind, label, ord, path, sha256, width, height, made_at, profile, graph_json) "
-           "VALUES (?, 'original', 'Original', 0, ?, ?, ?, ?, ?, ?, ?)")
-    vals = (str(dest), r["sha256"], r["width"], r["height"], r["made_at"], r["profile"], r["graph_json"])
+    add = ("INSERT INTO artifacts(job, kind, label, ord, path, sha256, width, height, made_at, profile, graph_json, source_path, source_job) "
+           "VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+    vals = (kind, label, str(dest), r["sha256"], r["width"], r["height"], r["made_at"], r["profile"], r["graph_json"], str(src), r["job"])
     original = c.execute(add, (job, *vals)).lastrowid
     for i, aid in enumerate([*before, original, *after], 1):  # one list: the steps to the original, it, then this job's
         c.execute("UPDATE artifacts SET job = ?, ord = ? WHERE id = ?", (job, i, aid))
-    for j in others:  # other enhancements of it still under way: it comes first in theirs
-        c.execute(add, (j, *vals))
-        c.execute("UPDATE artifacts SET ord = ord + 1 WHERE job = ? AND id != last_insert_rowid()", (j,))
+    for j in others:  # other enhancements of it still under way: it and what came before it come first in theirs
+        copy_chain(c, original, j)
     c.execute("DELETE FROM images WHERE id = ?", (source_id,))
     c.commit()
     from . import events
     events.emit("image.gone", r["profile"], ids=[source_id], shas=[r["sha256"]], how="deleted")
     return True
+
+
+_COLS = "kind, label, path, sha256, width, height, made_at, profile, graph_json, source_path, source_job"
+
+
+def copy_chain(c: sqlite3.Connection, aid: int, job: str) -> None:
+    """An artifact and those before it, given to another job too (the same files), ahead of that job's own: an
+    extension tried again from a video before gets the way to it. Files are shared: forget() deletes a file only
+    once no artifact uses it."""
+    a = c.execute("SELECT job, ord FROM artifacts WHERE id = ?", (aid,)).fetchone()
+    if a is None:
+        return
+    chain = [r[0] for r in c.execute("SELECT id FROM artifacts WHERE job = ? AND (ord < ? OR id = ?) ORDER BY ord, id", (a["job"], a["ord"], aid))]
+    own = [r[0] for r in c.execute("SELECT id FROM artifacts WHERE job = ? ORDER BY ord, id", (job,))]
+    copies = [c.execute(f"INSERT INTO artifacts(job, ord, {_COLS}) SELECT ?, 0, {_COLS} FROM artifacts WHERE id = ?", (job, x)).lastrowid for x in chain]
+    for i, x in enumerate([*copies, *own], 1):
+        c.execute("UPDATE artifacts SET ord = ? WHERE id = ?", (i, x))
+
+
+def restore(c: sqlite3.Connection, settings, aid: int) -> int:
+    """A kept original or video before an extension back in the gallery, where its file was, with the artifacts
+    that came before it. Its id there. A file another artifact also uses (a second try's) is copied, not moved."""
+    from . import arrival, events
+    a = c.execute("SELECT * FROM artifacts WHERE id = ?", (aid,)).fetchone()
+    if a is None or a["kind"] not in ("original", "extended") or not Path(a["path"]).is_file():
+        raise ValueError("This artifact cannot go back to the gallery.")
+    src = Path(a["path"])
+    dest = Path(a["source_path"]) if a["source_path"] else folder(settings).parent / src.name
+    k = 2
+    while dest.exists():  # a file there since: another name beside it
+        dest = dest.with_name(f"{Path(a['source_path'] or src.name).stem} ({k}){dest.suffix}")
+        k += 1
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shared = c.execute("SELECT 1 FROM artifacts WHERE path = ? AND id != ? LIMIT 1", (a["path"], aid)).fetchone()
+    (shutil.copy2 if shared else shutil.move)(str(src), str(dest))
+    if a["source_job"]:  # what came before it goes back to its own job, in order
+        for i, (x,) in enumerate(c.execute("SELECT id FROM artifacts WHERE job = ? AND ord < ? ORDER BY ord, id", (a["job"], a["ord"])).fetchall(), 1):
+            c.execute("UPDATE artifacts SET job = ?, ord = ? WHERE id = ?", (a["source_job"], i, x))
+    c.execute("DELETE FROM artifacts WHERE id = ?", (aid,))
+    told = events.Batch()
+    iid, _ = arrival.new_image(c, dest, a["sha256"] or _sha(dest), dest.stat(), a["profile"], told)
+    if a["source_job"]:
+        c.execute("UPDATE images SET job = ? WHERE id = ?", (a["source_job"], iid))
+    c.commit()
+    told.flush()
+    return iid
+
+
+def undo_extension(c: sqlite3.Connection, settings, image_id: int) -> int:
+    """An extension undone: the video before it back in the gallery, the extension in the trash. The video's id."""
+    from . import trash
+    r = c.execute(f"SELECT id, sha256, job, profile FROM images WHERE id = ? AND missing = {IMG.PRESENT}", (image_id,)).fetchone()
+    before = r and r["job"] and c.execute("SELECT id FROM artifacts WHERE job = ? AND kind = 'extended' ORDER BY ord DESC LIMIT 1", (r["job"],)).fetchone()
+    if not before:
+        raise ValueError("This video was not made by extending another one.")
+    back = restore(c, settings, before[0])
+    trash.delete(c, settings, r["profile"], [(r["id"], r["sha256"])])
+    return back
 
 
 def of_image(c: sqlite3.Connection, image_id: int) -> list[sqlite3.Row]:

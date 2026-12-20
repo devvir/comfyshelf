@@ -8,7 +8,8 @@ name (.webp, .png, .jpg) is its thumbnail. A workflow's extra.shelf may say {tit
 the title is the file's name. It may also say what the template is for (purpose, one line), its stages in order,
 the video memory it needs (vram, in GB), and the steps it keeps as artifacts (their labels): the Templates window
 shows them on the template's page. A template that works on one picture or video says so, applies_to ("images" or
-"videos") with its name in the menu: the Enhance menu of a picture or video of that kind lists it (routes/applying.py)."""
+"videos") with its name in the menu: the Enhance menu of a picture or video of that kind lists it (routes/applying.py).
+keeps_source: the file it started from becomes an artifact of the result, out of the gallery (Extend a video)."""
 from __future__ import annotations
 
 import json

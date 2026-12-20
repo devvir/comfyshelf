@@ -293,6 +293,7 @@ class Upscaling(Section):
 
 class EnhanceResult(Section):
     original_artifact: Bool = S(True, "Original as artifact", "bool", "kept with the result, out of the gallery")
+    extended_artifact: Bool = S(True, "Video before an extension as artifact", "bool", "kept with the longer video, out of the gallery")
 
 
 class Enhance(Page):

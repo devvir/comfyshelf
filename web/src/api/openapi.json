@@ -150,6 +150,17 @@
    },
    "ApplyIn": {
     "properties": {
+     "artifact": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Artifact"
+     },
      "front": {
       "default": false,
       "title": "Front",
@@ -829,6 +840,20 @@
      "sent"
     ],
     "title": "AutoSent",
+    "type": "object"
+   },
+   "BackInGallery": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "title": "BackInGallery",
     "type": "object"
    },
    "BuildState": {
@@ -12910,7 +12935,7 @@
     "summary": "Applicable"
    },
    "post": {
-    "description": "The template queued as it is, once for each picture or video chosen (those of another kind are skipped).",
+    "description": "The template queued, once for each picture or video chosen (those of another kind are skipped). Each job\nremembers the file it started from: an extension keeps that video as an artifact (listeners/artifacts.py), and\nevery result goes where its source is, with its tags.",
     "operationId": "queue_api_apply_post",
     "requestBody": {
      "content": {
@@ -12949,7 +12974,7 @@
   },
   "/api/apply/{iid}": {
    "get": {
-    "description": "The template, for the canvas, with this picture or video in its loader.",
+    "description": "The template, for the canvas, with this picture or video (or one of its artifacts) in its loader.",
     "operationId": "on_canvas_api_apply__iid__get",
     "parameters": [
      {
@@ -12968,6 +12993,22 @@
       "schema": {
        "title": "Path",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "artifact",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Artifact"
       }
      }
     ],
@@ -13000,7 +13041,7 @@
   },
   "/api/apply/{iid}/settings": {
    "get": {
-    "description": "The settings on the template's box, to change before it is queued for this file.",
+    "description": "The settings on the template's box, to change before it is queued for this file. artifact: for one of its\nartifacts instead (an earlier version). retry: the image is a try to make again from that artifact, so the\nsettings start as the try's.",
     "operationId": "settings_api_apply__iid__settings_get",
     "parameters": [
      {
@@ -13019,6 +13060,32 @@
       "schema": {
        "title": "Path",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "artifact",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Artifact"
+      }
+     },
+     {
+      "in": "query",
+      "name": "retry",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Retry",
+       "type": "boolean"
       }
      }
     ],
@@ -13092,6 +13159,46 @@
      }
     },
     "summary": "File"
+   }
+  },
+  "/api/artifacts/{aid}/restore": {
+   "post": {
+    "description": "An earlier version (a kept original, a video before an extension) back in the gallery, where it was.",
+    "operationId": "restore_api_artifacts__aid__restore_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "aid",
+      "required": true,
+      "schema": {
+       "title": "Aid",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BackInGallery"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Restore"
    }
   },
   "/api/artifacts/{aid}/thumb": {
@@ -17918,6 +18025,46 @@
      }
     },
     "summary": "Image Graph"
+   }
+  },
+  "/api/images/{iid}/undo-extension": {
+   "post": {
+    "description": "The extension undone: the video before it back in the gallery, this one in the trash.",
+    "operationId": "undo_extension_api_images__iid__undo_extension_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "iid",
+      "required": true,
+      "schema": {
+       "title": "Iid",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BackInGallery"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Undo Extension"
    }
   },
   "/api/import": {

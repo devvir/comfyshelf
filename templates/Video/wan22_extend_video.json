@@ -21,6 +21,7 @@
    ],
    "applies_to": "videos",
    "menu": "Extend",
+   "keeps_source": true,
    "vram": 24,
    "stages": [
     "Models",

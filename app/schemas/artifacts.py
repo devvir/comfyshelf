@@ -13,3 +13,7 @@ class Artifact(Out):
     thumb: str         # a small one
     width: int | None = None
     height: int | None = None
+
+
+class BackInGallery(Out):
+    id: int  # the image back in the gallery
