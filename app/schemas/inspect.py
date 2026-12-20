@@ -97,7 +97,8 @@ class InspectAsk(Out):
 
 
 class InspectResult(Out):
-    sent: int
+    sent: int             # images queued
+    jobs: int             # the jobs they went in (Images per Inspect job)
     exists: int
     queued: int
     checked: int          # images every asked-for checker has looked at already, with these settings: not queued

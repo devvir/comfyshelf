@@ -6936,6 +6936,10 @@
       "title": "Failed",
       "type": "integer"
      },
+     "jobs": {
+      "title": "Jobs",
+      "type": "integer"
+     },
      "not_sent": {
       "title": "Not Sent",
       "type": "integer"
@@ -6958,6 +6962,7 @@
     },
     "required": [
      "sent",
+     "jobs",
      "exists",
      "queued",
      "checked",

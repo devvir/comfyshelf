@@ -5715,6 +5715,8 @@ export interface components {
             exists: number;
             /** Failed */
             failed: number;
+            /** Jobs */
+            jobs: number;
             /** Not Sent */
             not_sent: number;
             /** Queued */

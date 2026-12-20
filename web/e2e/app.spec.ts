@@ -1204,7 +1204,7 @@ test('inspect: what runs on this hardware is picked, the rest says why; a run se
   await request.post('/api/test/engine?paused=false&seconds=0.2');
   try {
     await queue.click();
-    await expect(page.getByText('1 Inspect job queued.')).toBeVisible();
+    await expect(page.getByText('1 image queued for Inspect.')).toBeVisible();
     await expect.poll(async () => (await (await request.get('/api/images', { params: { checked: ['clean'] } })).json()).total, { timeout: 15_000 }).toBe(1);
     await details(cards(page).first());
     const panel = page.locator('[data-checker="counts"]').filter({ hasText: 'No flaws found' });
@@ -1214,7 +1214,7 @@ test('inspect: what runs on this hardware is picked, the rest says why; a run se
     await cards(page).first().click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Inspect...' }).click();
     await queue.click();
-    await expect(page.getByText('0 Inspect jobs queued. 1 image skipped.')).toBeVisible();
+    await expect(page.getByText('0 images queued for Inspect. 1 image skipped.')).toBeVisible();
     // other settings: one question; keeping the results queues nothing, checking again queues the image
     const counts = win.locator('[data-checker="counts"]');
     await counts.getByText('Options').click();
@@ -1223,10 +1223,10 @@ test('inspect: what runs on this hardware is picked, the rest says why; a run se
     const q = page.getByRole('dialog', { name: 'Check again with the new settings?' });
     await expect(q.getByText('Counts already checked 1 of these images with other settings.', { exact: false })).toBeVisible();
     await q.getByRole('button', { name: 'Keep results' }).click();
-    await expect(page.getByText('0 Inspect jobs queued. 1 image skipped.').last()).toBeVisible();
+    await expect(page.getByText('0 images queued for Inspect. 1 image skipped.').last()).toBeVisible();
     await queue.click();
     await q.getByRole('button', { name: 'Check again' }).click();
-    await expect(page.getByText('1 Inspect job queued.').last()).toBeVisible();
+    await expect(page.getByText('1 image queued for Inspect.').last()).toBeVisible();
   } finally {
     await request.post('/api/test/engine?paused=true');
   }

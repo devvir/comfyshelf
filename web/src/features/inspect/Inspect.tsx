@@ -58,7 +58,7 @@ function Form({ t, it, sel, onClose }: { t: InspectInfo; it: number; sel: number
         r = await run(a === 'action');
       }
       const skipped = r.exists + r.queued + r.failed + r.checked;
-      toast(`${r.sent} Inspect job${r.sent === 1 ? '' : 's'} queued${front ? ' at the top' : ''}.${skipped ? ` ${skipped} image${skipped === 1 ? '' : 's'} skipped.` : ''}`);
+      toast(`${r.sent} image${r.sent === 1 ? '' : 's'} queued for Inspect${front ? ' at the top' : ''}.${skipped ? ` ${skipped} image${skipped === 1 ? '' : 's'} skipped.` : ''}`);
       if (r.error) toast(`Queueing stopped: ${r.error}`);
       if (r.sent) { autoOpenPreview(); refresh.queue(); onClose(); }
     } catch (e) { setError(errorText(e)); }

@@ -715,6 +715,20 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             pass
 
 
+def outputs_of(c, pid: str) -> dict:
+    """What a finished job made, as its engine keeps it: asked of the engine that ran it (each engine keeps its own
+    history), else what the live connection saw of it."""
+    from . import context
+    row = c.execute("SELECT engine FROM queue WHERE id = ?", (pid,)).fetchone()
+    try:
+        eng = context.engines.of(dict(row) if row else None)
+        h = (context.comfy_client if eng is context.engines.first else eng.client).history(pid) or {}  # (the first's: the app's client)
+    except comfy.ComfyError:
+        h = {}
+    run = context.monitor.run(pid) if context.monitor and not h.get("outputs") else None
+    return h.get("outputs") or (run or {}).get("outputs") or {}
+
+
 def _lanes(lane: str | None, all_: engines.Engines, eng: engines.Engine | None = None, c=None) -> str:
     """Which jobs an engine may take, as SQL (side.py):
     - a side engine: its lane's only;

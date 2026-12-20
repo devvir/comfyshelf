@@ -168,13 +168,14 @@ class Cards(Section):  # a machine with several cards: which waiting job a free 
 class Side(Section):  # small engines beside each card's, for quick jobs that must not wait in line (app/side.py)
     per_card: int = S(0, "Side engines per card", "int", "for Counts, 0 = off", ge=0, le=8)
     reserve: int = S(0, "Card for Inspect", "int", "card number, 0 = none", ge=0, le=16)
+    per_job: int = S(1, "Images per Inspect job", "int", "images", ge=1, le=64)
 
 
 class Comfy(Page):
     model_config = page("ComfyUI", "comfy")
     server: Server = section(Server, "")
     cards: Cards = section(Cards, "Several cards")
-    side: Side = section(Side, "Side engines")
+    side: Side = section(Side, "Inspect")
     tokens: Tokens = section(Tokens, "Downloads")
     explore: Explore = section(Explore, "Explore")
 

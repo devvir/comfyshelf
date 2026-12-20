@@ -257,7 +257,7 @@ def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
     if not ids:
         raise GenError("No images are selected.")
     p, rule = plan(req, client)
-    out = {"sent": 0, "exists": 0, "queued": 0, "checked": 0, "failed": 0, "reasons": [], "error": None, "not_sent": 0, "ask": None}
+    out = {"sent": 0, "jobs": 0, "exists": 0, "queued": 0, "checked": 0, "failed": 0, "reasons": [], "error": None, "not_sent": 0, "ask": None}
     reasons: Counter = Counter()
     jobs, seen = [], set()
     P = users.profile_id()
@@ -307,23 +307,54 @@ def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
     out["reasons"] = [f"{n} × {why}" if n > 1 else why for why, n in reasons.most_common(4)]
     front, batch = bool(req.get("front")), uuid.uuid4().hex
     from .. import side
+    groups = _grouped(jobs, side.per_job())
     with jobqueue.batch(c):  # one write for them all; each picture goes to the engine with its job (jobqueue.hand_in)
-        for r, path, name, graph, outs in (reversed(jobs) if front else jobs):
-            graph["image"]["inputs"]["image"] = name
-            sub = (workflow.signature(graph), r["id"], None, time.time(), "inspect", batch, P)
-            job = (r["sha256"], P, json.dumps(outs), rule)
+        for group in (reversed(groups) if front else groups):
+            graph, items, subs, inputs = {}, [], [], []
+            for k, (r, path, name, one, outs) in enumerate(group):
+                pre = f"{k}." if len(group) > 1 else ""  # each image's nodes apart in the job's graph
+                graph.update(_prefixed(one, pre))
+                items.append([r["sha256"], {pre + key: v for key, v in outs.items()}])
+                subs.append((workflow.signature(one), r["id"], None, time.time(), "inspect", batch, P))  # each image's own: what a later run compares
+                inputs.append((str(path), name))
+            job = (items[0][0], P, json.dumps(items[0][1]), rule, json.dumps(items) if len(items) > 1 else None)
 
-            def also(pid, sub=sub, job=job):
-                c.execute("INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, profile) VALUES (?,?,?,?,?,?,?,?)", (pid, *sub))
-                c.execute("INSERT OR REPLACE INTO inspect_jobs (prompt_id, sha256, profile, checkers, rule) VALUES (?,?,?,?,?)", (pid, *job))
-            quick = all(o["checker"] == "counts" for o in outs.values())  # Counts alone: the side engines' while they run
-            jobqueue.add(c, graph, front=front, also=also, inputs=[(str(path), name)], lane=side.LANE if quick else side.INSPECT)
-            out["sent"] += 1
+            def also(pid, subs=subs, job=job):
+                c.executemany("INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, profile) VALUES (?,?,?,?,?,?,?,?)", [(pid, *s) for s in subs])
+                c.execute("INSERT OR REPLACE INTO inspect_jobs (prompt_id, sha256, profile, checkers, rule, items) VALUES (?,?,?,?,?,?)", (pid, *job))
+            jobqueue.add(c, graph, front=front, also=also, inputs=inputs, lane=side.LANE if _quick(group[0][4]) else side.INSPECT)
+            out["sent"] += len(group)
+            out["jobs"] += 1
     out["not_sent"] = len(jobs) - out["sent"]
     if out["sent"]:
         c.commit()
         jobqueue.queued(c)  # the worker hands them over; queueing asks the engine nothing
     return out
+
+
+def _quick(outs: dict) -> bool:
+    """Counts alone: the side engines' while they run (side.py)."""
+    return all(o["checker"] == "counts" for o in outs.values())
+
+
+def _grouped(jobs: list, per: int) -> list[list]:
+    """The images' jobs, `per` to a job, in their order; a job holds images of one lane only."""
+    out: list[list] = []
+    for j in jobs:
+        if out and len(out[-1]) < per and _quick(out[-1][0][4]) == _quick(j[4]):
+            out[-1].append(j)
+        else:
+            out.append([j])
+    return out
+
+
+def _prefixed(graph: dict, pre: str) -> dict:
+    """A graph with every node's id, and every link to one, starting with pre."""
+    if not pre:
+        return graph
+    def link(v):
+        return [pre + v[0], v[1]] if isinstance(v, list) and len(v) == 2 and isinstance(v[0], str) and v[0] in graph else v
+    return {pre + nid: {**node, "inputs": {k: link(v) for k, v in (node.get("inputs") or {}).items()}} for nid, node in graph.items()}
 
 
 def finished(c, pid: str, outputs: dict) -> list[int] | None:
@@ -333,12 +364,15 @@ def finished(c, pid: str, outputs: dict) -> list[int] | None:
     if not j:
         return None
     from .store import save, show
-    for node, what in json.loads(j["checkers"]).items():
-        checker = BY_ID.get(what["checker"])
-        answers = (outputs.get(node) or {}).get("inspection") or []
-        if not checker or not answers:
-            continue
-        save(c, j["sha256"], j["profile"], checker.id, what.get("model"), checker.read(answers[0], what.get("options") or {}), what.get("options") or {})
-    show(c, j["sha256"], j["profile"], j["rule"])
+    items = json.loads(j["items"]) if j["items"] else [[j["sha256"], json.loads(j["checkers"])]]  # several images to a job, or one
+    for sha, checkers in items:
+        for node, what in checkers.items():
+            checker = BY_ID.get(what["checker"])
+            answers = (outputs.get(node) or {}).get("inspection") or []
+            if not checker or not answers:
+                continue
+            save(c, sha, j["profile"], checker.id, what.get("model"), checker.read(answers[0], what.get("options") or {}), what.get("options") or {})
+        show(c, sha, j["profile"], j["rule"])
     c.execute("DELETE FROM inspect_jobs WHERE prompt_id = ?", (pid,))
-    return [r[0] for r in c.execute("SELECT id FROM images WHERE sha256 = ? AND profile = ?", (j["sha256"], j["profile"]))]
+    shas = [sha for sha, _ in items]
+    return [r[0] for r in c.execute(f"SELECT id FROM images WHERE profile = ? AND sha256 IN ({','.join('?' * len(shas))})", (j["profile"], *shas))]

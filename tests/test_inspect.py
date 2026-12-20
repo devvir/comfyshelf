@@ -308,3 +308,32 @@ def test_a_models_download_counts_each_file_once_at_the_size_its_download_says(m
     for x in manager.downloads.values():
         x.state, x.done = "done", x.total
     assert ijobs.progress(hadm.WEIGHTS) is None  # arrived: installed, no bar
+
+
+def test_several_images_go_in_one_job_and_each_gets_its_own_results(app, monkeypatch):
+    """Images per Inspect job: one job checks them all, its nodes kept apart, and each image gets what its own
+    nodes found; a later run with the same settings finds each one checked."""
+    c, fc = app
+    from app import side
+    from app.inspection import jobs
+    monkeypatch.setattr(jobs, "installed", lambda m: True)
+    monkeypatch.setattr(side, "per_job", lambda: 8)
+    items = c.get("/api/images", params={"meta": "with", "limit": 3}).json()["items"]
+    assert len(items) >= 2
+    ids = [it["id"] for it in items]
+    run = {"image_ids": ids, "checkers": [{"id": "counts"}]}
+    fc.inspect_answers["counts"] = {"people": 1, "hands": 3, "faces": 1, "boxes": {}}
+    r = c.post("/api/inspect", json={**run, "again": True}).json()
+    n = r["sent"]
+    assert r["jobs"] == 1 and n >= 2 and n + r["checked"] == len(ids), r  # (one checked earlier with these settings is left out)
+    row = db.connect().execute("SELECT graph, inputs, lane FROM queue WHERE state = 'waiting'").fetchone()
+    graph = json.loads(row["graph"])
+    assert sorted(k for k, v in graph.items() if v["class_type"] == "LoadImage") == [f"{k}.image" for k in range(n)]
+    assert len(json.loads(row["inputs"])) == n and row["lane"] == "side"
+    assert all(v["inputs"]["image"] == [k.split(".")[0] + ".image", 0] for k, v in graph.items() if v["class_type"] != "LoadImage")
+    _done(c)
+    for i in ids:
+        got = c.get(f"/api/images/{i}").json()
+        assert got["attrs"]["flaws"]["value"] == ["hands"], got["attrs"]
+    again = c.post("/api/inspect", json=run).json()
+    assert (again["sent"], again["checked"]) == (0, len(ids)), again

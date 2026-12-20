@@ -26,7 +26,8 @@ CREATE TABLE IF NOT EXISTS inspect_jobs (   -- the runs' jobs: which image, whic
   sha256    TEXT NOT NULL,
   profile   INTEGER NOT NULL,
   checkers  TEXT NOT NULL,   -- JSON {output node id: {checker, model, options}}
-  rule      TEXT NOT NULL    -- any | all
+  rule      TEXT NOT NULL,   -- any | all
+  items     TEXT             -- a job of several images: JSON [[sha256, checkers], ...] (sha256 and checkers: the first's)
 );
 """
 

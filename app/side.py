@@ -33,6 +33,14 @@ def reserved() -> int:
         return 0
 
 
+def per_job() -> int:
+    """How many images an Inspect job checks."""
+    try:
+        return max(1, int(prefs.now().comfy.side.per_job))
+    except Exception:  # noqa: BLE001
+        return 1
+
+
 def per_card() -> int:
     try:
         return int(prefs.now().comfy.side.per_card)

@@ -9,15 +9,8 @@ def rewritten(e: events.Event) -> None:
     c = db.connect()
     if not c.execute("SELECT 1 FROM prompt_rewrites WHERE job = ?", (e.data["id"],)).fetchone():
         return
-    from .. import comfy, context, prompting
-    outputs = {}
-    if e.data.get("state") == "done":
-        try:
-            outputs = (context.comfy_client.history(e.data["id"]) or {}).get("outputs") or {}
-        except comfy.ComfyError:
-            pass
-        if not outputs and context.monitor:
-            outputs = (context.monitor.run(e.data["id"]) or {}).get("outputs") or {}
+    from .. import jobqueue, prompting
+    outputs = jobqueue.outputs_of(c, e.data["id"]) if e.data.get("state") == "done" else {}
     rid = prompting.finished(c, e.data["id"], e.data.get("state") or "", outputs, e.data.get("error"))
     if rid is not None:
         events.emit("prompt.rewritten", e.profile, id=rid)
