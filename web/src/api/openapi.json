@@ -5602,6 +5602,17 @@
       ],
       "title": "Fps"
      },
+     "frame_count": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Frame Count"
+     },
      "frames": {
       "default": [],
       "items": {

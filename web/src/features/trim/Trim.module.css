@@ -3,3 +3,4 @@
 .range { font-variant-numeric: tabular-nums; font-size: 13px; }
 .at { background: none; border: 0; padding: 0; color: var(--cs-acc); cursor: pointer; font: inherit; text-decoration: underline dotted; }
 .of { color: var(--cs-muted); }
+.now { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; font-size: 13px; color: var(--cs-muted); white-space: nowrap; }

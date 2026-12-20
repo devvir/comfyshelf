@@ -3017,6 +3017,8 @@ def test_a_trimmed_video_takes_the_originals_place_and_keeps_it_as_an_artifact()
         made = vid["made_at"] if "made_at" in vid else None
         c.post("/api/images/rate", json={"ids": [vid["id"]], "stars": 4})
         try:
+            detail = c.get(f"/api/images/{vid['id']}").json()
+            assert detail["frame_count"] == 16 and detail["fps"] > 0  # Trim knows the length without the player
             assert c.post(f"/api/images/{vid['id']}/trim", json={"start": 1.0, "end": 0.5}).status_code == 422
             r = c.post(f"/api/images/{vid['id']}/trim", json={"start": 0.5, "end": 1.25})
             assert r.status_code == 200, r.text

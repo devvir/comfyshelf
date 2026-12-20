@@ -126,7 +126,8 @@ class ImageDetail(Card):
     shift: float | None = None
     passes: list[SamplingPass] = []  # a schedule split in passes (Wan 2.2's high and low noise): each one
     frames: list[str] = []
-    fps: float | None = None  # a video's frame rate  # a video: evenly spaced frames, to look through it without playing it
+    fps: float | None = None  # a video's frame rate
+    frame_count: int | None = None  # a video's frames (Trim)  # a video: evenly spaced frames, to look through it without playing it
     prompts: list[NamedPrompt] = []  # more than one prompt (two passes, a video's parts, a face fix's own): each one, the main first
     target: str | None = None
     inspections: list[Inspection] = []

@@ -5178,6 +5178,8 @@ export interface components {
             file: string;
             /** Fps */
             fps?: number | null;
+            /** Frame Count */
+            frame_count?: number | null;
             /**
              * Frames
              * @default []

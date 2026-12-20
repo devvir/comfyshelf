@@ -78,16 +78,27 @@ def picture(path: str | Path, at: float = FRAME_AT) -> Image.Image:
 
 def fps(path: str | Path) -> float | None:
     """A video's frame rate (frames a second). None: not a video, or not readable."""
+    return timing(path)[0]
+
+
+def timing(path: str | Path) -> tuple[float | None, int | None]:
+    """A video's frame rate and how many frames it has (counted from its length when the file does not say).
+    None: not a video, or not readable."""
     if not is_video(path):
-        return None
+        return None, None
     import av
     try:
         with av.open(str(path)) as c:
             s = c.streams.video[0]
             r = s.average_rate or s.guessed_rate
-            return float(r) if r else None
+            rate = float(r) if r else None
+            n = s.frames or None
+            if not n and rate:
+                secs = float(s.duration * s.time_base) if s.duration else (c.duration / 1_000_000 if c.duration else None)
+                n = round(secs * rate) if secs else None
+            return rate, n
     except (OSError, IndexError, av.error.FFmpegError):
-        return None
+        return None, None
 
 
 TRIM_CRF = 14  # near lossless: a trimmed video is encoded again (cutting at any frame), and should not look worse
