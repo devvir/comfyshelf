@@ -407,6 +407,8 @@ def widget_values(n: dict, d: dict) -> dict[str, Any]:
     if isinstance(vals, dict):  # some packs save them by name
         return {w["input"]: vals[w["name"]] for w in ws if w["prompt"] and w["name"] in vals}
     vals = vals or []
+    while len(vals) > len(ws) and vals[-1] is None:  # a display the page adds after the fields (Load Audio's player): never sent
+        vals = vals[:-1]
     if len(vals) < len(ws):
         # saved before the node had its last fields (an older ComfyUI): as the page does, each value goes to its
         # widget in order and the fields after them keep their defaults

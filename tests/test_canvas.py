@@ -127,6 +127,14 @@ def test_primitive_and_set_get():
     assert not {"30", "40", "41"} & set(job)
 
 
+def test_load_audio_with_its_player():
+    """The page keeps an empty value for Load Audio's player after the file and the upload button."""
+    n = {"id": 9, "type": "LoadAudio", "widgets_values": ["voice.mp3", None, None]}
+    assert canvas.widget_values(n, DEFS["LoadAudio"]) == {"audio": "voice.mp3"}
+    n["widgets_values"] = ["voice.mp3", None]
+    assert canvas.widget_values(n, DEFS["LoadAudio"]) == {"audio": "voice.mp3"}
+
+
 def test_what_it_wont_guess():
     wf = default_workflow()
     next(n for n in wf["nodes"] if n["id"] == 3)["widgets_values"].append("extra")  # a pack's own widget
