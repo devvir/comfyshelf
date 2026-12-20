@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import json
+import os
 import random
+import time
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -139,4 +141,6 @@ def write_mp4(path: Path, g: dict | None, frames: int = 8, size=(64, 48)) -> Pat
     for p in s.encode():
         out.mux(p)
     out.close()
+    done = time.time() - 10  # written a while ago: a video changed just now is left for the watch's next look
+    os.utime(path, (done, done))
     return path

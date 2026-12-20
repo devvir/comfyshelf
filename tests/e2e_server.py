@@ -348,6 +348,33 @@ def main(port: int) -> None:
         c.commit()
         return {"gone": len(made)}
     web_app.app.add_api_route("/api/test/unmake", unmake, methods=["POST"])
+
+    def drop_video(name: str = "cs-9~feedbeef_00001_.mp4", steps: int = 2):
+        """A video the engine writes into the staging folder, as it does: in parts, over a second or two, the
+        workflow's prompt in its metadata at the end."""
+        import threading
+
+        from app import users
+        from tests.samples import write_mp4
+        g = {"3": {"class_type": "KSampler", "inputs": {"seed": 5, "steps": 4, "cfg": 1, "sampler_name": "euler", "scheduler": "simple",
+                                                        "denoise": 1, "model": ["4", 0], "positive": ["6", 0], "negative": ["7", 0], "latent_image": ["5", 0]}},
+             "4": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "juggernautXL_ragnarok.safetensors"}},
+             "5": {"class_type": "EmptyLatentImage", "inputs": {"width": 64, "height": 48, "batch_size": 1}},
+             "6": {"class_type": "CLIPTextEncode", "inputs": {"text": "a video arrives", "clip": ["4", 1]}},
+             "7": {"class_type": "CLIPTextEncode", "inputs": {"text": "", "clip": ["4", 1]}},
+             "9": {"class_type": "SaveVideo", "inputs": {"filename_prefix": "x", "video": ["3", 0]}}}
+        full = write_mp4(TMP / "video-src" / name, g, frames=40).read_bytes()
+        dest = TMP / "images" / ".staging" / users.own_slug(users.ROOT) / name  # the space's own folder, as a job's files
+        dest.parent.mkdir(parents=True, exist_ok=True)
+
+        def write():
+            for k in range(1, steps + 1):
+                dest.write_bytes(full[: len(full) * k // steps])
+                time.sleep(1.2)
+        threading.Thread(target=write, daemon=True).start()
+        return {"ok": True}
+    web_app.app.add_api_route("/api/test/drop-video", drop_video, methods=["POST"])
+    web_app.app.router.routes.insert(0, web_app.app.router.routes.pop())
     web_app.app.router.routes.insert(0, web_app.app.router.routes.pop())
     db.set_setting(db.connect(), "import_offered", "1")  # answered (start.spec.ts offers it again)
     db.connect().commit()

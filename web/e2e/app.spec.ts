@@ -2307,6 +2307,19 @@ test('a video plays in the side panel, fits it, and zooms as a picture does', as
   await ctx.close();
 });
 
+test('a video the engine is still writing shows in the gallery once it is written, without reloading', async ({ page, request }) => {
+  await page.goto('/#tab=gallery');
+  await page.getByRole('radio', { name: 'All' }).or(page.getByText('All', { exact: true })).first().click();  // pictures and videos
+  const videos = () => page.locator('[data-gallery] [aria-label="Video"]').count();
+  const before = await videos();
+  try {
+    await request.post('/api/test/drop-video');  // half of it, then the rest a second later
+    await expect.poll(videos, { timeout: 15_000 }).toBe(before + 1);
+  } finally {
+    await request.post('/api/test/unmake');
+  }
+});
+
 test('Trim: a video cut to the frames between a start and an end, chosen frame by frame', async ({ browser }) => {
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();

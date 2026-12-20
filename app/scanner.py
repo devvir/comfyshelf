@@ -43,6 +43,72 @@ def walk(roots: list[Path], exclude: list[str]) -> list[Path]:
     return out
 
 
+STILL_WRITING_S = 3.0  # a video in the staging folder changed this recently is still being written by the engine: left for the next look
+
+
+def _one(c, i, p, files, seen, stats, told, space, log, progress, quick) -> None:
+    """One file looked at: new, moved, copied, changed or as it was."""
+    from .media import is_video
+    if progress and (i % 25 == 0 or i == len(files)):
+        progress(i, len(files))
+    sp = str(p)
+    seen.add(sp)
+    try:
+        st = p.stat()
+    except FileNotFoundError:
+        return
+    if quick and is_video(p) and time.time() - st.st_mtime < STILL_WRITING_S:  # the engine is still writing it
+        return
+    row = c.execute("SELECT id,sha256,size,mtime_ns,missing FROM images WHERE path=?", (sp,)).fetchone()
+    if row and row["size"] == st.st_size and row["mtime_ns"] == st.st_mtime_ns:
+        if row["missing"]:
+            c.execute(f"UPDATE images SET missing = {IMG.PRESENT} WHERE id=?", (row["id"],))
+        stats["unchanged"] += 1
+        return
+    try:
+        sha = sha256_file(p)
+    except OSError as e:  # one file that cannot be read: said, and the scan goes on
+        log(f"scan: {p} cannot be read ({e.strerror or e})")
+        stats["errors"] += 1
+        return
+    now = time.time()
+    if row:  # same path, different content: the file was overwritten
+        if row["sha256"] == sha:
+            c.execute(f"UPDATE images SET size=?, mtime_ns=?, missing = {IMG.PRESENT}, last_seen=? WHERE id=?", (st.st_size, st.st_mtime_ns, now, row["id"]))
+            stats["unchanged"] += 1
+            return
+        c.execute("DELETE FROM images WHERE id=?", (row["id"],))
+        told.add("image.gone", space(p), ids=[row["id"]], how="replaced")  # its file holds another picture now: that one arrives
+        stats["changed"] += 1
+    same = c.execute("SELECT * FROM images WHERE sha256=? ORDER BY id", (sha,)).fetchall()
+    gone = next((r for r in same if r["path"] not in seen and not Path(r["path"]).exists()), None)
+    if gone:
+        c.execute(f"UPDATE images SET path=?, size=?, mtime_ns=?, missing = {IMG.PRESENT}, last_seen=?, profile=? WHERE id=?",
+                  (sp, st.st_size, st.st_mtime_ns, now, space(p), gone["id"]))
+        if gone["prompt_hash"]:  # moved into another space, maybe: its prompt is known there, by its text
+            db.know_prompts(c, space(p), [gone["prompt_hash"]])
+        told.add("image.moved", space(p), ids=[gone["id"]])
+        stats["moved"] += 1
+    elif same:
+        src = dict(same[0])
+        for k in ("id",):
+            src.pop(k)
+        src.update(path=sp, size=st.st_size, mtime_ns=st.st_mtime_ns, missing=IMG.PRESENT, trashed=None, origin=None, first_seen=now, last_seen=now, profile=space(p))
+        cols = ",".join(src)
+        cur = c.execute(f"INSERT INTO images({cols}) VALUES ({','.join('?' * len(src))})", tuple(src.values()))
+        if src.get("prompt_hash"):
+            db.know_prompts(c, src["profile"], [src["prompt_hash"]])
+        told.add("image.arrived", src["profile"], id=cur.lastrowid, sha=sha, prompt_hash=src.get("prompt_hash"), gen_sig=src.get("gen_sig"))
+        stats["copies"] += 1
+    else:
+        _iid, err = arrival.new_image(c, p, sha, st, space(p), told)
+        stats["new"] += 1
+        if err:
+            stats["errors"] += 1
+    if c.in_transaction:  # each file's rows kept at once: the next file is read with the database free
+        c.commit()
+
+
 def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Callable[[int, int], None] | None = None, quick: bool = False) -> dict:
     """quick: no look for files that disappeared (the watch of the staging folder, every second). A full scan
     walks everything under the roots and finds what went missing."""
@@ -57,65 +123,21 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
     log(f"scan: {len(files)} PNG files under {', '.join(map(str, roots))}")
     seen: set[str] = set()
     told = events.Batch()  # what happened, said once it is committed
-    for i, p in enumerate(files, 1):
-        if progress and (i % 25 == 0 or i == len(files)):
-            progress(i, len(files))
-        sp = str(p)
-        seen.add(sp)
-        try:
-            st = p.stat()
-        except FileNotFoundError:
-            continue
-        row = c.execute("SELECT id,sha256,size,mtime_ns,missing FROM images WHERE path=?", (sp,)).fetchone()
-        if row and row["size"] == st.st_size and row["mtime_ns"] == st.st_mtime_ns:
-            if row["missing"]:
-                c.execute(f"UPDATE images SET missing = {IMG.PRESENT} WHERE id=?", (row["id"],))
-            stats["unchanged"] += 1
-            continue
-        try:
-            sha = sha256_file(p)
-        except OSError as e:  # one file that cannot be read: said, and the scan goes on
-            log(f"scan: {p} cannot be read ({e.strerror or e})")
-            stats["errors"] += 1
-            continue
-        now = time.time()
-        if row:  # same path, different content: the file was overwritten
-            if row["sha256"] == sha:
-                c.execute(f"UPDATE images SET size=?, mtime_ns=?, missing = {IMG.PRESENT}, last_seen=? WHERE id=?", (st.st_size, st.st_mtime_ns, now, row["id"]))
-                stats["unchanged"] += 1
-                continue
-            c.execute("DELETE FROM images WHERE id=?", (row["id"],))
-            told.add("image.gone", space(p), ids=[row["id"]], how="replaced")  # its file holds another picture now: that one arrives
-            stats["changed"] += 1
-        same = c.execute("SELECT * FROM images WHERE sha256=? ORDER BY id", (sha,)).fetchall()
-        gone = next((r for r in same if r["path"] not in seen and not Path(r["path"]).exists()), None)
-        if gone:
-            c.execute(f"UPDATE images SET path=?, size=?, mtime_ns=?, missing = {IMG.PRESENT}, last_seen=?, profile=? WHERE id=?",
-                      (sp, st.st_size, st.st_mtime_ns, now, space(p), gone["id"]))
-            if gone["prompt_hash"]:  # moved into another space, maybe: its prompt is known there, by its text
-                db.know_prompts(c, space(p), [gone["prompt_hash"]])
-            told.add("image.moved", space(p), ids=[gone["id"]])
-            stats["moved"] += 1
-        elif same:
-            src = dict(same[0])
-            for k in ("id",):
-                src.pop(k)
-            src.update(path=sp, size=st.st_size, mtime_ns=st.st_mtime_ns, missing=IMG.PRESENT, trashed=None, origin=None, first_seen=now, last_seen=now, profile=space(p))
-            cols = ",".join(src)
-            cur = c.execute(f"INSERT INTO images({cols}) VALUES ({','.join('?' * len(src))})", tuple(src.values()))
-            if src.get("prompt_hash"):
-                db.know_prompts(c, src["profile"], [src["prompt_hash"]])
-            told.add("image.arrived", src["profile"], id=cur.lastrowid, sha=sha, prompt_hash=src.get("prompt_hash"), gen_sig=src.get("gen_sig"))
-            stats["copies"] += 1
-        else:
-            _iid, err = arrival.new_image(c, p, sha, st, space(p), told)
-            stats["new"] += 1
-            if err:
+    try:
+        for i, p in enumerate(files, 1):
+            mine = events.Batch()  # this file's news: said only once its rows are kept
+            try:
+                _one(c, i, p, files, seen, stats, mine, space, log, progress, quick)
+                told.held += mine.held
+            except Exception as e:  # noqa: BLE001 - one file that cannot be taken is said and left; the others go on
+                if c.in_transaction:
+                    c.rollback()
+                log(f"scan: {p} was left for now ({e!r})")
                 stats["errors"] += 1
-        if c.in_transaction:  # each file's rows kept at once: the next file is read with the database free
-            c.commit()
-        if i % 50 == 0:
-            told.flush()
+            if i % 50 == 0:
+                told.flush()
+    finally:  # what was recorded is said, even when the scan stops early: a page is never left without the news
+        told.flush()
     # files that disappeared (only those under the scanned roots)
     root_strs = [str(r).rstrip("/") + "/" for r in roots]
     gone_ids: dict[int, list[int]] = {}

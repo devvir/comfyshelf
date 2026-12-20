@@ -40,10 +40,13 @@ def info(path: str | Path) -> tuple[dict[str, str], int, int]:
         with Image.open(path) as im:
             return {k: v for k, v in im.info.items() if isinstance(v, str)}, *im.size
     import av
-    with av.open(str(path)) as c:
-        tags = {k.lower(): v for k, v in c.metadata.items()}
-        v = c.streams.video[0] if c.streams.video else None
-        w, h = (v.codec_context.width, v.codec_context.height) if v else (0, 0)
+    try:  # a video still being written (no index yet, no codec) cannot be read: said as such, like any unreadable file
+        with av.open(str(path)) as c:
+            tags = {k.lower(): v for k, v in c.metadata.items()}
+            v = c.streams.video[0] if c.streams.video else None
+            w, h = (v.codec_context.width, v.codec_context.height) if v and v.codec_context else (0, 0)
+    except (av.error.FFmpegError, AttributeError, IndexError) as e:
+        raise OSError(f"{Path(path).name} cannot be read as a video: {e}") from None
     if "prompt" not in tags and tags.get("comment", "").lstrip().startswith("{"):  # one tag holding them all
         import json
         try:

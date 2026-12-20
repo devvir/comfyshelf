@@ -106,6 +106,29 @@ def test_scan_then_rescan_is_incremental(lib):
     assert s2["unchanged"] == 29 and s2["new"] == 0
 
 
+def test_a_file_that_cannot_be_taken_does_not_stop_the_others_nor_their_news(lib, monkeypatch):
+    """A video still being written made the reader fail in a way the scan did not expect: the whole look stopped, and
+    the news of what it had recorded was never said (the gallery waited for a reload)."""
+    from app import arrival, events
+    real, said = arrival.new_image, []
+    monkeypatch.setattr(events, "emit", lambda name, profile=None, /, **d: said.append(name))
+    odd = lambda c, path, *a, **k: (_ for _ in ()).throw(AttributeError("no width")) if path.name == "ComfyUI_00001_.png" else real(c, path, *a, **k)  # noqa: E731
+    monkeypatch.setattr(arrival, "new_image", odd)
+    s = scanner.scan([lib], [], log=lambda *_: None, quick=True)
+    assert s["new"] == s["files"] - 1 and s["errors"] == 2  # that one, and the PNG without metadata
+    assert said.count("image.arrived") == s["new"]
+
+
+def test_a_video_still_being_written_is_left_for_the_next_look(lib):
+    from tests.samples import write_mp4
+    v = write_mp4(lib / "writing.mp4", {"1": {"class_type": "X", "inputs": {}}})
+    os.utime(v, None)  # written just now
+    assert scanner.scan([lib], [], log=lambda *_: None, quick=True)["new"] == 29  # the pictures; the video changed just now
+    old = time.time() - 60
+    os.utime(v, (old, old))
+    assert scanner.scan([lib], [], log=lambda *_: None, quick=True)["new"] == 1
+
+
 def test_scan_detects_moved_file_by_hash(lib):
     scanner.scan([lib], [], log=lambda *_: None)
     src = lib / "ComfyUI_00001_.png"
