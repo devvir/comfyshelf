@@ -1,5 +1,6 @@
 """Counts: people, hands and faces found by small detectors (the ones Enhance uses), compared. More hands than two
-per person, or more faces than people, is flagged. Cheap: a fraction of a second per image, on a processor too.
+per person, or more faces than people, is flagged. Cheap: a fraction of a second per image, on a processor too. The
+engine runs the detectors on its card, and on the processor only where the card cannot run them.
 
 Crude by nature: it finds a third hand, not a twisted wrist, and a hand cut off by the frame or hidden behind
 another person changes the count. Its people count also lets the vision checkers skip images without people.

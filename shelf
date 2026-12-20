@@ -616,8 +616,8 @@ side_engines() {  # HW N CARDS: small engines beside each card's, for quick jobs
                   # SIDE_MAX of them per card (16 unless set in .env), side-CARD-NUMBER, under the profile "side": the
                   # app has the builder start as many per card as its setting says. CARDS: each card's line (card render
                   # index); empty: they see what the engine sees. Their names and addresses go in .env (SIDE_URLS)
-  # one processor thread each: Counts' detectors run on the processor, and many engines each using every thread
-  # spend their time waiting on each other (the app runs at most as many as the machine has threads: side.py)
+  # one processor thread each: many engines each using every thread to read and prepare their pictures spend their
+  # time waiting on each other (the app runs at most as many as the machine has threads: side.py)
   SIDE_THREADS='OMP_NUM_THREADS: "1", MKL_NUM_THREADS: "1", OPENBLAS_NUM_THREADS: "1"'
   sn=${2:-1} smax=$(port SIDE_MAX); smax=${smax:-16}
   case $sn in ''|*[!0-9]*) sn=1 ;; esac

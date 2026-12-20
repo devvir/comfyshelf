@@ -873,8 +873,9 @@ has memory to spare and the machine has RAM to spare. It measures what each one 
 memory fell when it added the last ones, so another program using the card is taken into account. On a card that
 also makes images, it keeps free what that card's last job needed.
 
-Counts' detectors run on the processor, so each side engine uses one processor thread. Auto runs at most as many
-side engines as the machine has threads, less two for everything else.
+Counts runs its detectors on the engine's card, and on the processor only where the card cannot run them. Reading
+each picture and preparing it for the detectors still takes the processor, so each side engine uses one processor
+thread, and Auto runs at most as many side engines as the machine has threads, less two for everything else.
 
 With a card for Inspect (below), Auto runs side engines on that card only. Without one, it runs them on every card.
 **Off** runs none, and a number runs that many on every card, whether jobs are queued or not.

@@ -77,8 +77,8 @@ def on(all_: engines.Engines) -> list[engines.Engine]:
 GIB = 1 << 30
 MARGIN = 2 * GIB        # left free on the card
 RAM_MARGIN = 6 * GIB    # left free in the machine's memory
-CPU_KEEP = 2            # processor threads left to everything else: each side engine uses one (./shelf sets it), since
-                        # Counts' detectors run on the processor
+CPU_KEEP = 2            # processor threads left to everything else: each side engine uses one (./shelf sets it) to read
+                        # and prepare the pictures its detectors look at
 VRAM_GUESS = 2 * GIB    # what one side engine takes of its card, until it is measured
 RAM_GUESS = 3 * GIB     # and of the machine's memory
 SETTLE = 20.0           # seconds after a change before the next: the engines started, their figures read

@@ -135,6 +135,31 @@ class ShelfAsk:
         return {"ui": {"inspection": [out]}, "result": (out,)}
 
 
+_count_device: list[str | None] = [None]  # where Counts' detectors run here: the engine's card, else the processor
+
+
+def _card() -> str:
+    """The engine's card as the detectors' library names it (cuda:0, xpu:0), or cpu."""
+    dev = mm.get_torch_device()
+    kind = getattr(dev, "type", "cpu")
+    return f"{kind}:{dev.index or 0}" if kind in ("cuda", "xpu") else "cpu"
+
+
+def _predict(model, img, threshold):
+    """One detector on one picture: on the engine's card, where the detectors' library can use it; on the processor
+    if the card refuses (said once in the log), and from then on in this engine."""
+    if _count_device[0] is None:
+        _count_device[0] = _card()
+    try:
+        return model.predict(img, conf=threshold, device=_count_device[0], verbose=False)[0]
+    except Exception as e:  # noqa: BLE001 - a card the library cannot use: the processor, as before
+        if _count_device[0] == "cpu":
+            raise
+        print(f"[ComfyShelf] Counts cannot use {_count_device[0]} ({e}); it runs on the processor.")
+        _count_device[0] = "cpu"
+        return model.predict(img, conf=threshold, device="cpu", verbose=False)[0]
+
+
 class ShelfCount:
     CATEGORY = "ComfyShelf"
     FUNCTION = "count"
@@ -158,7 +183,7 @@ class ShelfCount:
             path = os.path.join(_models_dir(), "ultralytics", name)
             if path not in _detectors:
                 _detectors[path] = YOLO(path)
-            found = _detectors[path].predict(img, conf=threshold, device="cpu", verbose=False)[0].boxes
+            found = _predict(_detectors[path], img, threshold).boxes
             boxes = [[round(float(v), 1) for v in b] + [round(float(cf), 3)] for b, cf in zip(found.xyxy.tolist(), found.conf.tolist())]
             out[what], out["boxes"][what] = len(boxes), boxes
         return {"ui": {"inspection": [out]}, "result": (out,)}
