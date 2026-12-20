@@ -78,7 +78,8 @@ export type Seeds = { mode: 'same' | 'random' | 'list'; count: number; spec: str
  * note: a line under the choices (what happens to seeds already made). */
 export function SeedsPicker({ value, onChange, onPick, same, each, note = 'Finished images are skipped' }: { value: Seeds; onChange: (v: Seeds) => void;
   onPick?: () => void; same: string; each?: boolean; note?: string }) {
-  const to = (mode: Seeds['mode']) => { onPick?.(); onChange({ ...value, mode }); };
+  // a field taken (focused) picks its choice; only a change of choice is told, so it never undoes what is typed meanwhile
+  const to = (mode: Seeds['mode']) => { onPick?.(); if (mode !== value.mode) onChange({ ...value, mode }); };
   return <RadioGroup className={s.seeds} value={value.mode} aria-label="Seeds" onChange={v => to(v as Seeds['mode'])}>
     <Stack gap={8}>
       {same && <Radio value="same" label={same} />}
