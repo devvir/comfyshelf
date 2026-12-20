@@ -72,6 +72,8 @@ COPY comfyshelf_live /opt/comfyui/custom_nodes/comfyshelf_live
 COPY comfyshelf_inspect /opt/comfyui/custom_nodes/comfyshelf_inspect
 # Keep as artifact: a step's pictures kept beside the final image, outside the gallery
 COPY comfyshelf_artifacts /opt/comfyui/custom_nodes/comfyshelf_artifacts
+# TEMPORARY: undoes the colour cast of videos trimmed before 2026-12-20 (remove once those are repaired)
+COPY comfyshelf_repair /opt/comfyui/custom_nodes/comfyshelf_repair
 # the engine runs as your user (compose): packs may write their own config files next to themselves
 RUN chmod -R a+rwX /opt/comfyui/custom_nodes
 COPY start.sh /opt/start.sh
