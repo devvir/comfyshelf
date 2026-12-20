@@ -182,12 +182,13 @@
       "title": "Path",
       "type": "string"
      },
-     "tries": {
-      "default": 1,
-      "maximum": 8.0,
-      "minimum": 1.0,
-      "title": "Tries",
-      "type": "integer"
+     "seeds": {
+      "$ref": "#/components/schemas/Seeds",
+      "default": {
+       "count": 1,
+       "mode": "random",
+       "spec": ""
+      }
      },
      "values": {
       "additionalProperties": true,
@@ -293,6 +294,17 @@
       },
       "title": "Missing",
       "type": "array"
+     },
+     "seed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seed"
      },
      "settings": {
       "items": {
@@ -10166,6 +10178,11 @@
       ],
       "title": "Ours"
      },
+     "overdue": {
+      "default": false,
+      "title": "Overdue",
+      "type": "boolean"
+     },
      "pin": {
       "anyOf": [
        {
@@ -10318,6 +10335,17 @@
        }
       ],
       "title": "Space"
+     },
+     "stage": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stage"
      },
      "starts": {
       "anyOf": [
@@ -10902,6 +10930,35 @@
      "total"
     ],
     "title": "SearchFacet",
+    "type": "object"
+   },
+   "Seeds": {
+    "description": "New task's choice of seeds: the one in values (same), this many random ones, or a list such as 1-100, 250.",
+    "properties": {
+     "count": {
+      "default": 1,
+      "maximum": 1000.0,
+      "minimum": 1.0,
+      "title": "Count",
+      "type": "integer"
+     },
+     "mode": {
+      "default": "random",
+      "enum": [
+       "same",
+       "random",
+       "list"
+      ],
+      "title": "Mode",
+      "type": "string"
+     },
+     "spec": {
+      "default": "",
+      "title": "Spec",
+      "type": "string"
+     }
+    },
+    "title": "Seeds",
     "type": "object"
    },
    "SharedAttrs": {

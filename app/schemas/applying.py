@@ -23,7 +23,7 @@ class ApplySetting(Out):
     min: float | None = None
     max: float | None = None
     step: float | None = None
-    random: bool = False             # a new random value for each job unless one is given (a seed): value is empty
+    random: bool = False             # a seed: chosen as New task's seeds (this same, random, a list), not as a field
 
 
 class ApplySettings(Out):
@@ -31,6 +31,7 @@ class ApplySettings(Out):
     menu: str
     settings: list[ApplySetting]
     missing: list[Missing]  # model files the engine lacks, with where to get them
+    seed: int | None = None  # the seed of the try made again (Retry): "This same seed"
 
 
 class Applied(Out):

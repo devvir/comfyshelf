@@ -3417,10 +3417,13 @@ export interface components {
             /** Path */
             path: string;
             /**
-             * Tries
-             * @default 1
+             * @default {
+             *       "count": 1,
+             *       "mode": "random",
+             *       "spec": ""
+             *     }
              */
-            tries?: number;
+            seeds?: components["schemas"]["Seeds"];
             /**
              * Values
              * @default {}
@@ -3462,6 +3465,8 @@ export interface components {
             menu: string;
             /** Missing */
             missing: components["schemas"]["Missing"][];
+            /** Seed */
+            seed?: number | null;
             /** Settings */
             settings: components["schemas"]["ApplySetting"][];
             /** Title */
@@ -6545,6 +6550,11 @@ export interface components {
             other?: boolean | null;
             /** Ours */
             ours?: boolean | null;
+            /**
+             * Overdue
+             * @default false
+             */
+            overdue?: boolean;
             /** Pin */
             pin?: string | null;
             /** Pos */
@@ -6572,6 +6582,8 @@ export interface components {
             source?: string | null;
             /** Space */
             space?: string | null;
+            /** Stage */
+            stage?: string | null;
             /** Starts */
             starts?: number | null;
             /** State */
@@ -6759,6 +6771,28 @@ export interface components {
             items: (components["schemas"]["PromptItem"] | components["schemas"]["FacetItem"])[];
             /** Total */
             total: number;
+        };
+        /**
+         * Seeds
+         * @description New task's choice of seeds: the one in values (same), this many random ones, or a list such as 1-100, 250.
+         */
+        Seeds: {
+            /**
+             * Count
+             * @default 1
+             */
+            count?: number;
+            /**
+             * Mode
+             * @default random
+             * @enum {string}
+             */
+            mode?: "same" | "random" | "list";
+            /**
+             * Spec
+             * @default
+             */
+            spec?: string;
         };
         /** SharedAttrs */
         SharedAttrs: {

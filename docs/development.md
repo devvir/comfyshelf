@@ -146,6 +146,20 @@ cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot 
 - React + TypeScript with Mantine (components, theme in `src/theme.ts`), TanStack Query for everything read from the server (`src/api/queries.ts`: polling, caching, and `refresh.*` after a change, so whatever shows a name or an image updates by itself), Zustand for what the page remembers (`src/store/ui.ts`, kept in the browser) and what lives while it's open (`src/store/session.ts`). A store the browser keeps is kept per user: it calls `perUser` (`src/store/kept.ts`), so another user signing in on the same browser starts with their own.
 - Components in `src/ui/`, by level (atomic design): `atoms/` (one control or piece of text each: Button, IconButton, Dropdown, NumberField with presets for denoise, CFG, steps, seed and size, TextField, Notice, Tag, SectionTitle...), `molecules/` (a few atoms as one unit: FormRow, ComfySelect, LoraList, LoraToggles, SeedsPicker, ScopePicker, QueueButton, AutoButton, Pager, InlineEdit, KeyValues, MissingNotice...), `organisms/` (Dialog with its QueueFooter, FormSection, the context menu, the selection bar, the zoomable image), `templates/` (TabView, SidebarLayout, DialogLayout).
 - The views, one folder per part in `src/features/` (gallery, detail, canvas, queue, gen, enhance, settings, attributes, access and the rest), are the pages: data and wiring built from `src/ui`, never from Mantine's controls directly (`npm run lint` fails on that); a new kind of control goes into `src/ui` first.
+- Windows that queue work (New task, Enhance, a template's window from the Enhance menu) are built from the same pieces, so a new one composes them rather than drawing its own:
+
+  | Piece | Where | What it is |
+  |---|---|---|
+  | `TaskNotices` | `src/features/task/` | Engine down, problem, warning, missing files with Download and Install, last error |
+  | `useSeedDefaults` | `src/features/task/` | The seeds a window starts with, from Settings |
+  | `SeedsPicker` | `src/ui/molecules/` | This same seed, N random seeds, or a list such as 1-100, 250 |
+  | `SettingField` | `src/ui/molecules/` | A model setting (steps, cfg, sampler), with Varies for a batch |
+  | `ValueField` | `src/ui/molecules/` | A workflow input by its kind: number, toggle, choice, text |
+  | `ScopePicker` | `src/ui/molecules/` | Which images the window acts on |
+  | `QueueFooter` | `src/ui/organisms/` | Status, Close and Queue (Ctrl+Enter, Shift+Enter for the top) |
+  | `DialogLayout` | `src/ui/templates/` | The picture beside the fields |
+
+  A field a new window needs that none of these has goes into `src/ui` as a new molecule, or as an option on an existing one.
 - `src/lib/` holds formatting, compare-table values, seeds and which images a window acts on.
 - Features may use each other in one direction only, never in a circle. What two features both need goes to `src/app/` (the page's own wiring, such as Ctrl+F and deleting images for good) or `src/store/`.
 

@@ -6,11 +6,12 @@ A setting named Prompt starts as the file's latest prompt, when it has one: Exte
 before. A seed is random for each job queued, unless one is given."""
 from __future__ import annotations
 
+import copy
 import json
 import random
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -19,12 +20,12 @@ from .. import canvas, comfy, comfymeta, context, db, engine_files, inpaint, job
 from .. import graph as graph_mod
 from .. import schemas as S
 from ..states import IMG
+from ..generate import MAX_JOBS, GenError, parse_seed_spec
 from .canvas import _as_workflow, _defs
 
 router = APIRouter(dependencies=[may.anyone, may.adds])
 
 LOADERS = {"images": "LoadImage", "videos": "LoadVideo"}  # where a template reads the file it applies to
-MAX_TRIES = 8
 
 
 def _template(path: str) -> tuple[dict, str]:
@@ -202,15 +203,17 @@ def settings(iid: int, path: str, artifact: int | None = None, retry: bool = Fal
     out = _settings(wf, defs)
     found = _box(wf)
     was = _box_values(c, iid, found[0]["type"]) if retry and found else {}
+    same = None  # the seed the try was made with (Retry: This same seed)
     for s in out:
         if s["name"] in was:
             s["value"] = was[s["name"]]
-        if found and _randomized(found[1], s["name"], defs):  # a seed: random for each job unless one is typed (the window shows Random, empty)
+        if found and _randomized(found[1], s["name"], defs):  # a seed: the window's seed choice (New task's), not a field
+            same = was.get(s["name"]) if retry else None
             s["value"], s["random"] = None, True
     prompt = next((s for s in out if s["name"] == "Prompt"), None)
     if prompt and "Prompt" not in was:
         prompt["value"] = _latest_prompt(c, iid, None if retry else artifact) or prompt["value"]
-    return {"title": meta.get("title") or "", "menu": meta.get("menu") or "", "settings": out, "missing": _missing(wf, defs)}
+    return {"title": meta.get("title") or "", "menu": meta.get("menu") or "", "settings": out, "missing": _missing(wf, defs), "seed": same}
 
 
 @router.get("/api/apply/{iid}", response_model=S.Json)
@@ -223,13 +226,20 @@ def on_canvas(iid: int, path: str, artifact: int | None = None):
     return out
 
 
+class Seeds(BaseModel):
+    """New task's choice of seeds: the one in values (same), this many random ones, or a list such as 1-100, 250."""
+    mode: Literal["same", "random", "list"] = "random"
+    count: int = Field(1, ge=1, le=MAX_JOBS)
+    spec: str = ""
+
+
 class ApplyIn(BaseModel):
     path: str
     image_ids: list[int]
     artifact: int | None = None  # one of the (single) image's artifacts instead: an earlier version of a video
     front: bool = False
-    tries: int = Field(1, ge=1, le=MAX_TRIES)  # jobs for each file, each with its own random seed: takes to pick from
     values: dict[str, Any] = {}  # settings on the box changed, by name
+    seeds: Seeds = Seeds()  # the seeds each file gets a job for (New task's choice)
 
 
 @router.post("/api/apply", response_model=S.Applied)
@@ -240,28 +250,40 @@ def queue(body: ApplyIn):
     from ..attributes import creation
     defs, c, sent, skipped = _defs(), db.connect(), 0, 0
     after, profile = None, users.profile_id()
-    keeps = (_template(body.path)[0].get("extra") or {}).get("shelf", {}).get("keeps_source")
-    for iid in [i for i in body.image_ids for _ in range(body.tries)]:
-        wf, kind = _template(body.path)
+    template, kind = _template(body.path)
+    keeps = (template.get("extra") or {}).get("shelf", {}).get("keeps_source")
+    found = _box(template)
+    seeded = [s["name"] for s in _settings(template, defs.get) if found and _randomized(found[1], s["name"], defs.get)]
+    try:
+        seeds = (random.sample(range(SEEDS), body.seeds.count) if body.seeds.mode == "random" else
+                 parse_seed_spec(body.seeds.spec) if body.seeds.mode == "list" else [None])
+    except GenError as e:
+        raise HTTPException(422, str(e)) from None
+    if len(seeds) * len(body.image_ids) > MAX_JOBS:
+        raise HTTPException(422, f"At most {MAX_JOBS} jobs can be queued at once.")
+    for iid in body.image_ids:
         try:
-            wf = _with_file(c, wf, kind, iid, body.artifact)
-            _set(wf, body.values, defs.get)
-            job = graph_mod.used(canvas.to_api(wf, defs.get), defs.get, None)
+            base = _with_file(c, copy.deepcopy(template), kind, iid, body.artifact)  # uploaded once, for all its seeds
         except HTTPException as e:
             if e.status_code == 503:
                 raise
             skipped += 1
             continue
-        except canvas.CanvasError as e:
-            raise HTTPException(422, str(e)) from None
-        problems = graph_mod.check(job, defs.get)
-        if problems:
-            raise HTTPException(422, "; ".join(problems[:5]))
-        sub = (workflow.signature(job), None if body.artifact else iid, body.artifact, time.time(), "extend" if keeps else "apply", profile)
-        after = jobqueue.add(c, job, workflow=wf, front=body.front, after=after if body.front else None, also=lambda pid, sub=sub: c.execute(
-            "INSERT INTO submissions(prompt_id, gen_sig, source_id, source_artifact, created, kind, profile) VALUES (?,?,?,?,?,?,?)", (pid, *sub)))
-        jobvalues.give(c, after, profile, creation.to_prompt(c, job, creation.of_image(c, iid, profile), profile, fill=True))
-        sent += 1
+        for seed in seeds if seeded else [None]:
+            wf = copy.deepcopy(base)
+            _set(wf, {**body.values, **({n: seed for n in seeded} if seed is not None else {})}, defs.get)
+            try:
+                job = graph_mod.used(canvas.to_api(wf, defs.get), defs.get, None)
+            except canvas.CanvasError as e:
+                raise HTTPException(422, str(e)) from None
+            problems = graph_mod.check(job, defs.get)
+            if problems:
+                raise HTTPException(422, "; ".join(problems[:5]))
+            sub = (workflow.signature(job), None if body.artifact else iid, body.artifact, time.time(), "extend" if keeps else "apply", profile)
+            after = jobqueue.add(c, job, workflow=wf, front=body.front, after=after if body.front else None, also=lambda pid, sub=sub: c.execute(
+                "INSERT INTO submissions(prompt_id, gen_sig, source_id, source_artifact, created, kind, profile) VALUES (?,?,?,?,?,?,?)", (pid, *sub)))
+            jobvalues.give(c, after, profile, creation.to_prompt(c, job, creation.of_image(c, iid, profile), profile, fill=True))
+            sent += 1
     c.commit()
     jobqueue.queued(c)
     return {"sent": sent, "skipped": skipped}

@@ -74,19 +74,21 @@ export function LoraList({ value, names, onChange, onCommit, disabled, clip, qui
 }
 
 export type Seeds = { mode: 'same' | 'random' | 'list'; count: number; spec: string };
-/** This same seed (when there is one: `same` names it), N random ones, or a range. onPick: you chose (the window stops choosing for you). */
-export function SeedsPicker({ value, onChange, onPick, same, each }: { value: Seeds; onChange: (v: Seeds) => void; onPick: () => void; same: string; each?: boolean }) {
-  const to = (mode: Seeds['mode']) => { onPick(); onChange({ ...value, mode }); };
+/** This same seed (when there is one: `same` names it), N random ones, or a range. onPick: you chose (the window stops choosing for you).
+ * note: a line under the choices (what happens to seeds already made). */
+export function SeedsPicker({ value, onChange, onPick, same, each, note = 'Finished images are skipped' }: { value: Seeds; onChange: (v: Seeds) => void;
+  onPick?: () => void; same: string; each?: boolean; note?: string }) {
+  const to = (mode: Seeds['mode']) => { onPick?.(); onChange({ ...value, mode }); };
   return <RadioGroup className={s.seeds} value={value.mode} aria-label="Seeds" onChange={v => to(v as Seeds['mode'])}>
     <Stack gap={8}>
       {same && <Radio value="same" label={same} />}
       <Group gap={8}><Radio value="random" aria-label="Random seeds" />
-        <NumberField kind="count" w={110} value={value.count} onFocus={() => to('random')} onChange={v => onChange({ ...value, count: Number(v) || 1 })} />
+        <NumberField kind="count" w={110} value={value.count} aria-label="How many random seeds" onFocus={() => to('random')} onChange={v => onChange({ ...value, count: Number(v) || 1 })} />
         <Text size="sm">random seeds{each ? ' each' : ''}</Text></Group>
       <Group gap={8}><Radio value="list" aria-label="Seed range" />
-        <TextField w={110} placeholder="1-100, 250" value={value.spec} onFocus={() => to('list')} onChange={v => onChange({ ...value, spec: v })} />
+        <TextField w={110} placeholder="1-100, 250" value={value.spec} aria-label="Seeds to use" onFocus={() => to('list')} onChange={v => onChange({ ...value, spec: v })} />
         <Text size="sm">range{each ? ', each' : ''}</Text></Group>
-      <Text size="xs" c="dimmed">Finished images are skipped</Text>
+      {note && <Text size="xs" c="dimmed">{note}</Text>}
     </Stack>
   </RadioGroup>;
 }

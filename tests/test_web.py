@@ -970,7 +970,10 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                 tries = [j for j in q["pending"] if j.get("positive") in ("nil", "a fox")]
                 assert len(tries) == 3 and not any(j["dup_of"] for j in tries), [(j["positive"], j["dup_of"]) for j in tries]
                 with mock.patch("app.routes.applying.graph_mod.check", lambda job, defs: []):  # three takes at once
-                    r = c.post("/api/apply", json={"path": extend, "image_ids": [vid["id"]], "values": {"Prompt": "a cat"}, "tries": 3}).json()
+                    r = c.post("/api/apply", json={"path": extend, "image_ids": [vid["id"]], "values": {"Prompt": "a cat"}, "seeds": {"mode": "random", "count": 3}}).json()
+                    listed = c.post("/api/apply", json={"path": extend, "image_ids": [vid["id"]], "values": {"Prompt": "a dog"}, "seeds": {"mode": "list", "spec": "5-6"}}).json()
+                    assert listed["sent"] == 2
+                    assert c.post("/api/apply", json={"path": extend, "image_ids": [vid["id"]], "seeds": {"mode": "list", "spec": "x"}}).status_code == 422
                 takes = [j for j in c.get("/api/queue").json()["pending"] if j.get("positive") == "a cat"]
                 assert r["sent"] == 3 and len(takes) == 3 and not any(j["dup_of"] for j in takes)  # each its own seed
                 subs = {(k, s_) for k, s_ in db.connect().execute("SELECT kind, source_id FROM submissions WHERE source_id = ?", (vid["id"],))}

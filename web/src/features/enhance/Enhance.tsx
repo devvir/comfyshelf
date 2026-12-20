@@ -9,14 +9,14 @@ import { Text } from '../../ui';
 import { client, errorText, ok } from '../../api/client';
 import { K } from '../../api/keys';
 import { queryClient, refresh, useEnhanceInfo } from '../../api/queries';
-import { NeededFiles } from '../manager/NeededFiles';
+import { TaskNotices } from '../task/TaskNotices';
 import type { EnhanceInfo, EnhanceStep } from '../../api/types';
 import { shortName } from '../../lib/format';
 import { scopeIds, scopes, type Scope } from '../../lib/scope';
 import { autoOpenPreview, useSession, type EnhanceRequest } from '../../store/session';
 import { ui } from '../../store/ui';
 import {
-  ComfySelect, Dialog, DialogBody, DialogLayout, Dropdown, FormGrid, FormRow, Hint, Notice, NumberField, QueueFooter, ScopePicker, TextField, Thumb, Toggle,
+  ComfySelect, Dialog, DialogBody, DialogLayout, Dropdown, FormGrid, FormRow, Hint, NumberField, QueueFooter, ScopePicker, TextField, Thumb, Toggle,
   toast, toastError,
 } from '../../ui';
 import { useGalleryPage } from '../gallery/useGallery';
@@ -99,9 +99,8 @@ function Form({ req, t, onClose }: { req: EnhanceRequest; t: EnhanceInfo; onClos
   return <>
     <DialogBody><DialogLayout aside={<Thumb src={t.thumb} />}>
       <FormGrid>
-        {!t.comfy.ok && <FormRow full><Notice>{t.comfy.error}</Notice></FormRow>}
-        {t.problem && <FormRow full><Notice>{t.problem}</Notice></FormRow>}
-        {t.missing.length > 0 && <FormRow full><NeededFiles items={t.missing} blocking={blocked(t)} changed={() => void queryClient.invalidateQueries({ queryKey: [K.enhance] })} /></FormRow>}
+        <TaskNotices engine={t.comfy} problem={t.problem} missing={t.missing} blocking={blocked(t)}
+          onFilesChanged={() => void queryClient.invalidateQueries({ queryKey: [K.enhance] })} />
         {options.length > 1 && <FormRow full><ScopePicker value={scope} onChange={setScope} options={options} /></FormRow>}
         <FormRow label="Model">
           <ComfySelect value={model} onChange={setModel} auto={own(it.model_alias || it.model)} data={t.models} aria-label="Model" />

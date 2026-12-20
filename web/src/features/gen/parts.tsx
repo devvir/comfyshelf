@@ -1,10 +1,9 @@
-// Pieces of the New task window that stand alone: the plan's line, the picture, a setting's field, the button
+// Pieces of the New task window that stand alone: the plan's line, the picture, the passes' settings, the button
 // that opens a saved workflow.
 import { useEffect, useRef, useState } from 'react';
 import { useWorkflowFiles } from '../../api/queries';
 import type { GenPlan, GenTemplate } from '../../api/types';
-import { VARIES, VARIES_TIP } from '../attributes/Create';
-import { Dropdown, FormRow, IconButton, NumberField, Segmented, showMenuAt, Thumb } from '../../ui';
+import { FormRow, IconButton, Segmented, SettingField, showMenuAt, Thumb } from '../../ui';
 import { usePreviewUrl } from '../preview/LivePreview';
 
 export function PlanLine({ plan, error, checking }: { plan: GenPlan | null; error: string | null; checking: boolean }) {
@@ -22,18 +21,6 @@ export function PlanLine({ plan, error, checking }: { plan: GenPlan | null; erro
 export function ThumbOrPreview({ src }: { src: string | null }) {
   const preview = usePreviewUrl();
   return <Thumb src={src || preview} />;
-}
-
-/** A setting. A batch: what all have (all), or Varies; a change sets it for all. */
-export function SettingField({ x, value, batch, set, all, mixed, onChange }: { x: GenTemplate['settings'][0]; value: any; batch: boolean; set: boolean; all?: any;
-  mixed?: boolean; onChange: (v: any) => void }) {  // mixed: the places it is written to hold different values
-  const varies = mixed || (batch && !set && all == null), shown = varies ? null : batch && !set ? all : value;
-  return <FormRow label={x.label}><div title={varies ? VARIES_TIP : undefined}>
-    {x.type === 'select'
-      ? <Dropdown searchable value={shown ?? null} placeholder={varies ? VARIES : undefined} data={x.options || []} onChange={onChange} aria-label={x.label} />
-      : <NumberField kind={x.type === 'int' ? 'int' : 'float'} value={shown ?? ''} placeholder={varies ? VARIES : undefined} min={0} aria-label={x.label}
-          onChange={v => onChange(v === '' ? '' : Number(v))} />}
-  </div></FormRow>;
 }
 
 /** A workflow of yours from ComfyUI's workflows folder (it must be for the model's family). */

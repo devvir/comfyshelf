@@ -2178,28 +2178,28 @@ test("a video's Enhance menu: the templates that work on a video, each with a wi
   await menu(page).getByText('Extend...', { exact: true }).click();
   const dialog = page.getByRole('dialog', { name: /Extend a video/ });
   await expect(dialog.getByLabel('Prompt')).toBeVisible();
-  await expect(dialog.getByLabel('seed')).toHaveAttribute('placeholder', 'Random');  // a new seed for each job
-  await expect(dialog.getByLabel('seed')).toHaveValue('');
+  await expect(dialog.getByLabel('seed', { exact: true })).toHaveCount(0);  // the seed: New task's choice instead of a field
+  await expect(dialog.getByLabel('Random seeds', { exact: true })).toBeChecked();
   await dialog.getByLabel('Prompt').fill('She waves at the camera.');
   await dialog.getByRole('button', { name: 'Queue', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  expect(sent).toEqual({ path: 'local:shelf/Video/wan22_extend_video.json', image_ids: [expect.any(Number)], front: false, tries: 1,
-    values: { Prompt: 'She waves at the camera.' } });
-  // opened again: the template's settings, not the last window's; a typed seed goes with the job
+  expect(sent).toEqual({ path: 'local:shelf/Video/wan22_extend_video.json', image_ids: [expect.any(Number)], front: false,
+    seeds: { mode: 'random', count: 1, spec: '1-100' }, values: { Prompt: 'She waves at the camera.' } });
+  // opened again: the template's settings, not the last window's; a range of seeds goes with the job
   await enhance();
   await menu(page).getByText('Extend...', { exact: true }).click();
   await expect(dialog.getByLabel('Prompt')).not.toHaveValue('She waves at the camera.');
-  await dialog.getByLabel('seed').fill('42');
-  await dialog.getByRole('button', { name: 'Queue', exact: true }).click();
-  await expect(dialog).toHaveCount(0);
-  expect(sent).toMatchObject({ values: { seed: 42 } });
-  // several takes of the same part at once, each with its own seed
-  await enhance();
-  await menu(page).getByText('Extend...', { exact: true }).click();
-  await dialog.getByLabel('Tries').fill('3');
+  await dialog.getByLabel('Seeds to use').fill('42-44');
   await dialog.getByRole('button', { name: 'Queue 3', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  expect(sent).toMatchObject({ tries: 3 });
+  expect(sent).toMatchObject({ seeds: { mode: 'list', spec: '42-44' } });
+  // several takes of the same part at once, each with its own random seed
+  await enhance();
+  await menu(page).getByText('Extend...', { exact: true }).click();
+  await dialog.getByLabel('How many random seeds').fill('3');
+  await dialog.getByRole('button', { name: 'Queue 3', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(sent).toMatchObject({ seeds: { mode: 'random', count: 3 } });
   // a video made by extending another: Retry extension starts from the video before, Undo extension puts it back
   let settingsAsked = '', undone = false;
   page.on('request', q => { if (/\/api\/apply\/\d+\/settings/.test(q.url())) settingsAsked = q.url(); });

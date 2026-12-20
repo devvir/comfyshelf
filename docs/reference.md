@@ -595,8 +595,9 @@ a new video, and the video it came from stays as it is. **Open in canvas** shows
 in it. Ctrl+click in the menu queues at once with the template's settings; Shift+click queues at the top. With
 several videos selected, the same settings go to each one.
 
-The seed shows **Random**: each job gets a new one, so queueing again is a new try. Type a seed to make a part again exactly.
-**Tries** queues several jobs at once, each with its own seed, to pick the best take.
+Seeds work as in New task. **Random seeds** queues that many jobs, each with a new seed, to pick the best take. A
+list such as `42` or `40-45` queues one job for each seed, to make a part again exactly. **Retry extension** also
+offers the seed the extension was made with.
 
 **Extend** starts its prompt from the latest prompt the video was made with. Extend a video, look at the new part,
 and extend the result again: a long shot grows part by part. Each part starts from the last frame of the part
@@ -612,7 +613,7 @@ made by extending another has two more entries in its Enhance menu:
 | Retry extension | Opens Extend for the video before, with this extension's prompt and settings and a new seed. This extension stays |
 | Undo extension | Puts the video before back in the gallery and moves this extension to the trash |
 
-Tries of the same video sit side by side in the gallery, each with the earlier versions as its artifacts. Keep the
+Takes of the same video sit side by side in the gallery, each with the earlier versions as its artifacts. Keep the
 one that works and delete the others. Extending from the canvas does not keep the video before.
 
 A template you make can be in these menus too. See "Templates that work on a picture or video" in

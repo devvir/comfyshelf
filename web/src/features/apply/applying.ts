@@ -7,7 +7,7 @@ import type { Applicable, Card } from '../../api/types';
 import { isVideo } from '../../lib/format';
 import { autoOpenPreview } from '../../store/session';
 import { create } from 'zustand';
-import { toast, toastError, type MenuEntry, type MenuEvent } from '../../ui';
+import { toast, toastError, type MenuEntry, type MenuEvent, type Seeds } from '../../ui';
 import { undoExtension } from '../artifacts/artifacts';
 
 const KEY = ['applying'];
@@ -38,9 +38,10 @@ async function quick(req: ApplyRequest, front: boolean) {
   else await queue(req, front);
 }
 
-export async function queue(req: ApplyRequest, front: boolean, values: Record<string, unknown> = {}, tries = 1) {
+/** seeds: New task's choice; by default one random seed for each file. */
+export async function queue(req: ApplyRequest, front: boolean, values: Record<string, unknown> = {}, seeds: Seeds = { mode: 'random', count: 1, spec: '' }) {
   const { path, menu, ids, artifact } = req;
-  const r = await ok(client.POST('/api/apply', { body: { path, image_ids: ids, artifact, front, values, tries } }));
+  const r = await ok(client.POST('/api/apply', { body: { path, image_ids: ids, artifact, front, values, seeds } }));
   toast(`${r.sent} ${menu} job${r.sent === 1 ? '' : 's'} queued${front ? ' at the top' : ''}.${r.skipped ? ` ${r.skipped} file${r.skipped === 1 ? ' was' : 's were'} skipped.` : ''}`);
   if (r.sent) { autoOpenPreview(); refresh.queue(); }
 }

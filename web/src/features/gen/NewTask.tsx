@@ -9,21 +9,22 @@ import { RewriteWindow } from '../prompting/RewriteWindow';
 import { Group, Stack, Text } from '../../ui';
 import { useQuery } from '@tanstack/react-query';
 import { client, errorText, ok } from '../../api/client';
-import { refresh, useGenTemplate, usePref } from '../../api/queries';
+import { refresh, useGenTemplate } from '../../api/queries';
 import type { GenTemplate } from '../../api/types';
 import { autoOpenPreview, useSession, type GenSource } from '../../store/session';
 import { known } from '../attributes/api';
 import { CreateRows, fromFilters, VARIES, VARIES_TIP, type Values } from '../attributes/Create';
 import { ui } from '../../store/ui';
-import { GetFile } from '../downloads/GetFile';
+import { neededModel, TaskNotices } from '../task/TaskNotices';
+import { useSeedDefaults } from '../task/seeds';
 import { scopeIds, scopes, type Scope } from '../../lib/scope';
 import {
-  ask, askText, Button, ComfySelect, MissingNotice, EngineNotice, Dialog, DialogBody, DialogHeader, DialogLayout, Dropdown, FormGrid, FormRow, GhostButton, IconButton, LoraList, Segmented, Notice, NumberField, QueueFooter, ScopePicker, SectionTitle, SeedsPicker, TextArea, TextBlock, toast, toastError,
+  ask, askText, Button, ComfySelect, Dialog, DialogBody, DialogHeader, DialogLayout, Dropdown, FormGrid, FormRow, GhostButton, IconButton, LoraList, Segmented, Notice, NumberField, QueueFooter, ScopePicker, SectionTitle, SeedsPicker, SettingField, TextArea, TextBlock, toast, toastError,
 } from '../../ui';
 import { useGalleryPage } from '../gallery/useGallery';
 import { shortName } from '../../lib/format';
 import { carry, filled, formFrom, lorasOut, promptChanged, sameLoras, type Form } from './form';
-import { OpenWorkflow, PassSettings, PlanLine, SettingField, ThumbOrPreview } from './parts';
+import { OpenWorkflow, PassSettings, PlanLine, ThumbOrPreview } from './parts';
 import { PromptPager } from '../detail/prompt';
 import { keepsOrChanges } from './promptNow';
 import { usePlan } from './usePlan';
@@ -37,7 +38,7 @@ type Adds = Partial<Record<Field, { before?: string; after?: string }>>;
 
 function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObject<() => void> }) {
   const set = useSession(x => x.set);
-  const randomDefault = usePref<number>('new_task.seeds.random_count') ?? 10, rangeDefault = usePref<string>('new_task.seeds.range') ?? '1-100';
+  const seedDefaults = useSeedDefaults();
   const total = useGalleryPage(p => p.total), inGallery = ui().tab === 'gallery';
   const sel = src.images || [];
   const withJobs = sel.length && src.tasks?.length ? src.tasks : [];  // images being made, picked with the images: their jobs
@@ -69,7 +70,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   useEffect(() => {
     if (!t) return;
     if (!base.current) {
-      const f = formFrom(t, { mode: 'random', count: randomDefault, spec: rangeDefault });
+      const f = formFrom(t, seedDefaults);
       base.current = f; baseT.current = t;
       if (blank) seedPicked.current = true;  // no seed to keep: random ones, or the one that came along
       setForm(src.fill ? filled(t, f, src.fill, touched.current) : f);
@@ -297,12 +298,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     <DialogBody>
       <DialogLayout aside={aside} asideWidth="1fr" mainWidth="1.1fr">
         <FormGrid>
-          {!tt.comfy.ok && <FormRow full><EngineNotice conn={tt.comfy} /></FormRow>}
-          {tt.problem && <FormRow full><Notice>{tt.problem}</Notice></FormRow>}
-          {tt.warning && <FormRow full><Notice tone="warn">{tt.warning}</Notice></FormRow>}
-          {tt.missing.length > 0 && <FormRow full><MissingNotice blocking
-            items={tt.missing.map(m => ({ name: m.file.split('/').pop()!, url: m.url ?? '', where: m.folder ? `models/${m.folder}` : 'models' }))}
-            action={n => { const m = tt.missing.find(x => x.file.split('/').pop() === n.name); return m && <GetFile url={m.url} folder={m.folder} file={n.name} />; }} /></FormRow>}
+          <TaskNotices engine={tt.comfy} problem={tt.problem} warning={tt.warning} missing={tt.missing.map(neededModel)} onFilesChanged={() => refresh.workflows()} />
           <CreateRows shown={sourceValues} varies={varies} changed={given} onChange={setGiven} locked={!promptEdited} />
           <FormRow label="Model">
             <ComfySelect value={own ? common?.model ?? '' : tt.model} auto={batch ? OWN : undefined}

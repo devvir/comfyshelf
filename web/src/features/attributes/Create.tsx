@@ -2,14 +2,14 @@
 // node's fields, each its type's field. They are the prompt's (app/attributes/creation.py).
 import { useFacetValues } from '../../api/queries';
 import type { Filters } from '../../store/ui';
-import { FormRow } from '../../ui';
+import { FormRow, VARIES, VARIES_TIP } from '../../ui';
 import { useAttributes, type Attribute } from './api';
 import { EditorOf } from './ui';
 import s from './Create.module.css';
 
 export type Values = Record<string, unknown>;
 
-export const VARIES = 'Varies', VARIES_TIP = 'Values differ';
+export { VARIES, VARIES_TIP };
 
 export const useCreatable = () => (useAttributes() ?? []).filter(a => a.settable && a.show.create);
 

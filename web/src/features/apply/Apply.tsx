@@ -1,27 +1,28 @@
 // The Enhance menu's window for a template that works on a file (Extend, Slower...): the settings on the template's
-// box, to change before it is queued for the file, or for each file chosen. Open in canvas shows the whole template
-// with the file in it. The settings come from the template itself (routes/applying.py).
+// box, to change before it is queued for the file, or for each file chosen, and the seeds as New task offers them.
+// Open in canvas shows the whole template with the file in it. The settings come from the template itself
+// (routes/applying.py). Built from the shared task pieces: TaskNotices, ValueField, SeedsPicker, QueueFooter.
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { queryClient } from '../../api/queries';
 import { errorText } from '../../api/client';
 import type { ApplySetting } from '../../api/types';
 import {
-  ComfySelect, Dialog, DialogBody, DialogLayout, FormGrid, FormRow, GhostButton, Group, NumberField, QueueFooter, TextArea, TextField, Thumb, Toggle,
+  Dialog, DialogBody, DialogLayout, FormGrid, FormRow, GhostButton, Group, QueueFooter, SeedsPicker, Thumb, ValueField, type Seeds,
 } from '../../ui';
 import { openApplied } from '../canvas/actions';
-import { NeededFiles } from '../manager/NeededFiles';
+import { TaskNotices } from '../task/TaskNotices';
+import { useSeedDefaults } from '../task/seeds';
 import { queue, settingsOf, useApply } from './applying';
 
-/** One setting's field, as its widget inside the template is. */
-function Field({ s, value, onChange }: { s: ApplySetting; value: unknown; onChange: (v: unknown) => void }) {
-  if (s.kind === 'INT' || s.kind === 'FLOAT')  // a random one (a seed): empty is a new value for each job
-    return <NumberField kind={s.kind === 'INT' ? 'int' : 'float'} min={s.min ?? undefined} max={s.max ?? undefined} step={s.step ?? undefined}
-      value={value as number ?? ''} placeholder={s.random ? 'Random' : undefined} onChange={v => onChange(v === '' ? undefined : v)} aria-label={s.name} />;
-  if (s.kind === 'BOOLEAN') return <Toggle checked={!!value} label={s.name} onChange={onChange} />;
-  if (s.kind === 'COMBO') return <ComfySelect value={value == null ? null : String(value)} data={(s.options ?? []).map(String)} onChange={onChange} aria-label={s.name} />;
-  if (s.multiline) return <TextArea value={String(value ?? '')} minRows={3} maxRows={10} onChange={onChange} aria-label={s.name} />;
-  return <TextField value={String(value ?? '')} onChange={onChange} aria-label={s.name} />;
+/** How many jobs a choice of seeds makes for each file (a range counts its seeds; one that does not read counts as one). */
+function perFile(s: Seeds): number {
+  if (s.mode === 'same') return 1;
+  if (s.mode === 'random') return s.count;
+  return s.spec.split(/[,\s]+/).filter(Boolean).reduce((n, p) => {
+    const m = /^(\d+)(?:-(\d+))?$/.exec(p);
+    return n + (m ? Math.abs(Number(m[2] ?? m[1]) - Number(m[1])) + 1 : 1);
+  }, 0) || 1;
 }
 
 export function Apply() {
@@ -32,35 +33,36 @@ export function Apply() {
   const blocked = !!data?.missing.length;
   // what was changed here; the rest as the template has it (a refresh, after a download, keeps the changes)
   const [edits, setEdits] = useState<Record<string, unknown>>({}), [busy, setBusy] = useState(false), [failed, setFailed] = useState<string | null>(null);
-  const [tries, setTries] = useState(1);
-  useEffect(() => { setEdits({}); setFailed(null); setTries(1); }, [req]);
-  const random = !!data?.settings.some(s => s.random);  // a seed: several tries make different takes
+  const start = useSeedDefaults(1), [seeds, setSeeds] = useState<Seeds>(start);
+  useEffect(() => { setEdits({}); setFailed(null); setSeeds(start); }, [req]);  // eslint-disable-line react-hooks/exhaustive-deps
+  const seeded = !!data?.settings.some(s => s.random);  // a seed on the box: chosen below, as in New task
   const valueOf = (s: ApplySetting) => s.name in edits ? edits[s.name] : s.value;
-  const n = req?.ids.length ?? 0;
+  const n = (req?.ids.length ?? 0) * (seeded ? perFile(seeds) : 1);
   const send = async (front: boolean) => {
     if (!req || busy) return;
     setBusy(true); setFailed(null);
-    const changed = Object.fromEntries(Object.entries(edits).filter(([, v]) => v !== undefined));  // a seed left empty: random
-    try { await queue(req, front, changed, tries); close(); }
+    const changed = Object.fromEntries(Object.entries(edits).filter(([, v]) => v !== undefined));
+    const chosen = seeds.mode === 'same' ? { ...seeds, mode: 'list' as const, spec: String(data?.seed) } : seeds;  // this same seed: the try's own
+    try { await queue(req, front, changed, chosen); close(); }
     catch (e) { setFailed(errorText(e)); }
     finally { setBusy(false); }
   };
+  const fields = data?.settings.filter(s => !s.random) ?? [];
   return <Dialog opened={!!req} onClose={close} size={620} title={data?.title || req?.menu || ''} flush>
     {req && <>
       <DialogBody><DialogLayout aside={<Thumb src={req.it.thumb} />}>
         <FormGrid>
-          {error && <FormRow full><span className="bad">{errorText(error)}</span></FormRow>}
-          {blocked && <FormRow full><NeededFiles items={data.missing} blocking changed={() => void queryClient.invalidateQueries({ queryKey: ['apply-settings'] })} /></FormRow>}
+          <TaskNotices error={error} missing={data?.missing} onFilesChanged={() => void queryClient.invalidateQueries({ queryKey: ['apply-settings'] })} />
           {data && !data.settings.length && <FormRow full>This template has no settings to change.</FormRow>}
-          {data?.settings.map(s => <FormRow key={s.name} label={s.name}>
-            <Field s={s} value={valueOf(s)} onChange={v => setEdits(x => ({ ...x, [s.name]: v }))} /></FormRow>)}
-          {random && <FormRow label="Tries" hint="Each with its own seed">
-            <NumberField kind="count" min={1} max={8} value={tries} onChange={v => setTries(typeof v === 'number' ? v : 1)} aria-label="Tries" /></FormRow>}
+          {fields.map(s => <FormRow key={s.name} label={s.name}>
+            <ValueField s={s} value={valueOf(s)} onChange={v => setEdits(x => ({ ...x, [s.name]: v }))} /></FormRow>)}
+          {seeded && <FormRow full><SeedsPicker value={seeds} onChange={setSeeds} each={req.ids.length > 1} note=""
+            same={data?.seed != null ? `This same seed (${data.seed})` : ''} /></FormRow>}
         </FormGrid>
       </DialogLayout></DialogBody>
-      <QueueFooter label={n * tries > 1 ? `Queue ${n * tries}` : 'Queue'} disabled={!data || blocked} busy={busy} onQueue={send} onClose={close}
+      <QueueFooter label={n > 1 ? `Queue ${n}` : 'Queue'} disabled={!data || blocked} busy={busy} onQueue={send} onClose={close}
         status={failed ? <span className="bad">{failed}</span>
-          : n > 1 ? <small>The same settings for each video</small>
+          : req.ids.length > 1 ? <small>The same settings for each video</small>
           : <Group gap={8}>
             <GhostButton size="compact-sm" onClick={() => { close(); void openApplied(req.it.id, req.path, req.artifact); }}>Open in canvas</GhostButton>
             {req.artifact != null && <small>{req.retry ? 'From the video before this extension' : 'From this earlier version'}</small>}
