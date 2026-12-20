@@ -1478,13 +1478,16 @@ def test_a_jobs_pictures_go_to_the_engine_when_it_is_handed_over(tmp_path, monke
     pic = tmp_path / "a.png"
     pic.write_bytes(b"png")
     job = {"inputs": json.dumps([[str(pic), "shelf-aaaa.png"]]), "profile": 0}
-    jobqueue.hand_in(None, job, Engine())
-    jobqueue.hand_in(None, job, Engine())  # there already: not again
+    class Db:  # what is written of it is engine_files' (stood in for above)
+        def commit(self):
+            pass
+    jobqueue.hand_in(Db(), job, Engine())
+    jobqueue.hand_in(Db(), job, Engine())  # there already: not again
     assert sent == ["shelf-aaaa.png"]
     gone = {"inputs": json.dumps([[str(tmp_path / "gone.png"), "shelf-bbbb.png"]]), "profile": 0}
     with pytest.raises(comfy.ComfyError, match="gone.png is gone from the library"):
-        jobqueue.hand_in(None, gone, Engine())
-    jobqueue.hand_in(None, {"inputs": None, "profile": 0}, Engine())  # a job with none: nothing to do
+        jobqueue.hand_in(Db(), gone, Engine())
+    jobqueue.hand_in(Db(), {"inputs": None, "profile": 0}, Engine())  # a job with none: nothing to do
 
 
 def test_side_engines_take_their_lanes_jobs_and_the_cards_never_wait_behind_them(two, monkeypatch, tmp_path):
@@ -1624,3 +1627,20 @@ def test_auto_runs_as_many_side_engines_as_the_card_and_the_machine_have_room_fo
     assert side.plan(c, machine, now=t, mem=24 * GIB) == {1: 0, 2: 0}  # no jobs for a while: all stopped
     monkeypatch.setattr(side, "per_card", lambda: None)
     assert side.wanted(machine) == {1: 0, 2: 0}
+
+
+def test_a_round_left_with_a_write_open_does_not_lock_out_the_hand_overs(two):
+    """The hand-overs write on connections of their own. Whatever the round wrote is committed before them, so they
+    never wait for it (they waited 30 seconds, and every request with them, then failed: database is locked)."""
+    c, fcs, all_ = two
+    for fc in fcs:
+        fc.run_seconds = 5
+    ids = [jobqueue.add(c, graph(s)) for s in (1, 2)]
+    jobqueue.set_paused(c, False)
+    c.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('test.open', '1')")  # a write this round left open
+    assert c.in_transaction
+    t0 = time.time()
+    jobqueue.tick(c, all_)
+    assert time.time() - t0 < 5
+    assert {r["id"] for r in jobqueue.running_jobs(c)} == set(ids)
+    jobqueue.stop(c, all_)

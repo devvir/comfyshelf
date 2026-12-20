@@ -208,6 +208,7 @@ def hand_in(c, job, client: comfy.Client) -> None:
         p = Path(path)
         try:
             engine_files.record(c, "input", [client.upload_image(p, name)], job["profile"])
+            c.commit()  # never held while the next picture is sent: other engines' hand-overs write too
         except OSError:  # gone from the library (deleted, moved, its drive not there)
             raise comfy.ComfyError(f"The picture {p.name} is gone from the library. Rescan it, then queue the job again.") from None
 
@@ -432,7 +433,10 @@ def tick(c, client) -> None:
             side.keep(c, all_)
             side.look(all_)
             rounds += [(eng, side.LANE) for eng in side.on(all_)]
-        _each([h for eng, lane in rounds if (h := _tick(c, eng, all_, lane=lane))])
+        hands = [h for eng, lane in rounds if (h := _tick(c, eng, all_, lane=lane))]
+        if c.in_transaction:  # nothing of this round left open: the hand-overs write on connections of their own
+            c.commit()
+        _each(hands)
         from . import placeholders
         with _lock:
             placeholders.sync(c)  # the running jobs' rows in the gallery
