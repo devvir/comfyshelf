@@ -1658,3 +1658,29 @@ def test_a_round_left_with_a_write_open_does_not_lock_out_the_hand_overs(two):
     assert time.time() - t0 < 5
     assert {r["id"] for r in jobqueue.running_jobs(c)} == set(ids)
     jobqueue.stop(c, all_)
+
+
+def test_a_job_on_a_side_engine_no_longer_meant_to_run_goes_back_in_line(two, monkeypatch, tmp_path):
+    """Fewer side engines wanted (Auto, short of memory): one that is stopped is never asked again, so the job it was
+    running goes back in line, rather than being listed as running for good."""
+    from app import side
+    c, _fcs, all_ = two
+    fs = FakeComfy(tmp_path / "side", run_seconds=30)
+    srv = fs.serve()
+    try:
+        eng = engines.Engine("side-1-1", comfy.Client(f"http://127.0.0.1:{srv.server_address[1]}"), engines.side_label("side-1-1"))
+        all_.side.append(eng)
+        monkeypatch.setattr(side, "per_card", lambda: 1)
+        monkeypatch.setattr(side, "keep", lambda c, all_: None)
+        job = jobqueue.add(c, graph(1), lane=side.LANE)
+        eng.answered()
+        jobqueue.set_paused(c, False)
+        jobqueue.tick(c, all_)
+        assert on(c, job) == "side-1-1"
+        monkeypatch.setattr(side, "per_card", lambda: 0)  # stopped
+        jobqueue.tick(c, all_)
+        state, engine = c.execute("SELECT state, engine FROM queue WHERE id = ?", (job,)).fetchone()
+        assert (state, engine) in (("waiting", None), ("running", "gpu0"), ("running", "gpu1"))  # back in line, or taken by a card
+    finally:
+        jobqueue.stop(c, all_)
+        srv.shutdown()

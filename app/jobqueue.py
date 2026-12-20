@@ -432,7 +432,15 @@ def tick(c, client) -> None:
             from . import side
             side.keep(c, all_)
             side.look(all_)
-            rounds += [(eng, side.LANE) for eng in side.on(all_)]
+            on = side.on(all_)
+            rounds += [(eng, side.LANE) for eng in on]
+            # a side engine no longer meant to run (stopped, or fewer wanted) is never asked again: its job back in line
+            off = [e.id for e in all_.side if e not in on]
+            if off:
+                with _lock:
+                    stuck = [r[0] for r in c.execute(f"SELECT engine FROM queue WHERE state = '{JOB.RUNNING}' AND engine IN ({','.join('?' * len(off))})", off)]
+                for eid in stuck:
+                    release(c, eid)
         hands = [h for eng, lane in rounds if (h := _tick(c, eng, all_, lane=lane))]
         if c.in_transaction:  # nothing of this round left open: the hand-overs write on connections of their own
             c.commit()
