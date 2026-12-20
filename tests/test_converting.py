@@ -21,13 +21,25 @@ def test_the_templates_that_make_a_video_from_one_picture_are_found_by_their_nod
     assert not converting.makes_video_from_a_picture({"1": {"class_type": "LoadImage"}, "2": {"class_type": "LoadImage"}, "3": {"class_type": "SaveVideo"}})
 
 
-def _has_wan(monkeypatch):
-    """An engine that has Wan 2.2's files (the test engine has none)."""
+def _has_wan(monkeypatch, folder: str = ""):
+    """An engine that has Wan 2.2's files (the test engine has none). folder: the subfolder they are in."""
     monkeypatch.setattr(generate.shelf_mod, "missing", lambda client, graph: [])
     monkeypatch.setattr(generate.graph_mod, "check", lambda graph, node: [])
     have = generate.shelf_mod.model_files
     monkeypatch.setattr(generate.shelf_mod, "model_files", lambda client: {**have(client), **{
-        f"wan2.2_i2v_{k}_noise_14B_fp8_scaled.safetensors": ("UNETLoader", "unet_name", "diffusion") for k in ("high", "low")}})
+        f"{folder}wan2.2_i2v_{k}_noise_14B_fp8_scaled.safetensors": ("UNETLoader", "unet_name", "diffusion") for k in ("high", "low")}})
+
+
+def test_a_templates_model_in_a_folder_of_its_own_is_found_not_missing(env, monkeypatch):  # noqa: F811
+    """The template names its model as downloaded (no folder); yours is in diffusion_models/Wan, or a folder you
+    made: found by its name, and that file is the one the job loads."""
+    root, fc, client = env
+    name = converting.TEMPLATE + "local:shelf/Video/wan22_image_to_video.json"
+    for folder in ("Wan/", "my own/Wan 2.2/"):
+        _has_wan(monkeypatch, folder)
+        info = generate.template_info(db.connect(), _template(), client, workflow=name)
+        assert not info["missing"] and info["model"] == f"{folder}wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors", info["missing"]
+        monkeypatch.undo()
 
 
 def test_new_task_with_a_template_puts_each_picture_in_its_picture_input(env, monkeypatch):  # noqa: F811

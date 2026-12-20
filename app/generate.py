@@ -317,6 +317,8 @@ def _from_template(c, row, client: comfy.Client, name: str, model: str | None, o
     a = Anatomy(graph)
     model = model or a.model_file
     files = o.files
+    if model and files and model not in files:  # yours under the same name in a folder of its own (diffusion_models/Wan/...)
+        model = families.find(model, list(files), pattern="") or model
     out.update(model=model, loader=files[model][0] if model in files else None, family=a.family, upload=(str(path), upload))
     out["graph"], out["anatomy"], missing = o.ready({"graph": graph, "anatomy": a}, model)
     # the template says where its files come from (its nodes' models); the model is one of them here: it comes with it
