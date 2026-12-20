@@ -1084,6 +1084,16 @@ With several checkers, **Flag when** decides. **Any checker flags it** catches t
 Vision checkers have **Only images with people**. Counts' people detector decides, and images without people are
 not looked at.
 
+### Running again
+
+Each checker remembers which images it has checked, and with which settings. A new run leaves out the checks already
+done the same way, so adding a few images to a large collection and inspecting it again checks only the new ones.
+Each checker counts on its own: ticking another checker runs that one on every image, and only that one.
+
+When a checker already checked some of the images with other settings, Inspect asks once for the whole run.
+**Check again** runs that checker again on those images and replaces its earlier results. **Keep results** leaves
+them as they are.
+
 ### Defaults
 
 Tools > Inspect sets what the window starts with, for you alone. Each checker is **Auto** (ticked when it is among

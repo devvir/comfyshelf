@@ -1,5 +1,6 @@
 """Inspect: checkers read their models' answers, fit the engine's hardware, and their jobs set Checked, Flaws and
 Inspection on the images they looked at."""
+import json
 import os
 import time
 from pathlib import Path
@@ -208,13 +209,25 @@ def test_a_run_sets_checked_flaws_and_what_was_said(app, monkeypatch):
         assert "six fingers" in got["inspections"][1]["said"] and got["inspections"][0]["said"] == "1 person, 2 hands, 1 face."
         assert c.get("/api/images", params={"checked": ["flagged"]}).json()["total"] == 1
         assert c.get("/api/images", params={"flaws": ["hands"]}).json()["total"] == 1
-        # every checker has to agree: Counts found none, so the image is clean by that rule
-        c.post("/api/inspect", json={**run, "rule": "all", "checkers": [{"id": "counts"}, {"id": "magicassessor", "options": {"max_tokens": 1024}}]})
+        # the same checkers with the same settings: they looked already, nothing is queued
+        same = c.post("/api/inspect", json={**run, "checkers": [{"id": "counts"}, {"id": "magicassessor", "options": {"people_only": True}}]}).json()
+        assert (same["sent"], same["checked"], same["ask"]) == (0, 1, None), same
+        # MagicAssessor with other settings: asked once, nothing queued until answered; Counts looked already either way
+        changed = {**run, "rule": "all", "checkers": [{"id": "counts"}, {"id": "magicassessor", "options": {"max_tokens": 1024}}]}
+        asked = c.post("/api/inspect", json=changed).json()
+        assert asked["sent"] == 0 and asked["ask"]["images"] == 1 and len(asked["ask"]["checkers"]) == 1, asked
+        kept = c.post("/api/inspect", json={**changed, "again": False}).json()
+        assert (kept["sent"], kept["checked"]) == (0, 1), kept  # the earlier results stand
+        r = c.post("/api/inspect", json={**changed, "again": True}).json()
+        assert r["sent"] == 1, r
+        sent = c.get("/api/queue").json()
+        assert not any("counts" in json.dumps(j).lower() and "magicassessor" not in json.dumps(j).lower() for j in sent.get("pending", []))
         _done(c)
+        # every checker has to agree: Counts found none, so the image is clean by that rule
         assert c.get(f"/api/images/{it['id']}").json()["attrs"]["checked"]["value"] == "clean"
         # no people: MagicAssessor does not look, Counts alone decides
         fc.inspect_answers["counts"] = {"people": 0, "hands": 0, "faces": 0, "boxes": {}}
-        c.post("/api/inspect", json={**run, "checkers": [{"id": "magicassessor", "options": {"people_only": True, "short_side": 768}}]})
+        c.post("/api/inspect", json={**run, "again": True, "checkers": [{"id": "magicassessor", "options": {"people_only": True, "short_side": 768}}]})
         _done(c)
         ma = c.get(f"/api/images/{it['id']}").json()["inspections"][1]
         assert (ma["verdict"], ma["said"]) == ("skipped", "No people in the image.")

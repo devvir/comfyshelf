@@ -23,6 +23,7 @@ class InspectIn(BaseModel):
     checkers: list[CheckerIn]
     rule: str = "any"
     front: bool = False
+    again: bool | None = None  # checkers that looked at an image with other settings: run again (true) or not; unset: asked
 
 
 class DefaultsIn(BaseModel):

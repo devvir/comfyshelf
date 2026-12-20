@@ -1197,6 +1197,23 @@ test('inspect: what runs on this hardware is picked, the rest says why; a run se
     const panel = page.locator('[data-checker="counts"]').filter({ hasText: 'No flaws found' });
     await expect(panel).toBeVisible();
     await expect(panel.getByText('1 person, 2 hands, 1 face.')).toBeVisible();
+    // the same check again: done already, nothing is queued
+    await cards(page).first().click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Inspect...' }).click();
+    await queue.click();
+    await expect(page.getByText('0 Inspect jobs queued. 1 image skipped.')).toBeVisible();
+    // other settings: one question; keeping the results queues nothing, checking again queues the image
+    const counts = win.locator('[data-checker="counts"]');
+    await counts.getByText('Options').click();
+    await counts.getByRole('textbox', { name: 'Detector confidence' }).fill('0.6');
+    await queue.click();
+    const q = page.getByRole('dialog', { name: 'Check again with the new settings?' });
+    await expect(q.getByText('Counts already checked 1 of these images with other settings.', { exact: false })).toBeVisible();
+    await q.getByRole('button', { name: 'Keep results' }).click();
+    await expect(page.getByText('0 Inspect jobs queued. 1 image skipped.').last()).toBeVisible();
+    await queue.click();
+    await q.getByRole('button', { name: 'Check again' }).click();
+    await expect(page.getByText('1 Inspect job queued.').last()).toBeVisible();
   } finally {
     await request.post('/api/test/engine?paused=true');
   }

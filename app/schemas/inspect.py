@@ -90,10 +90,17 @@ class InspectInfo(Out):
     checkers: list[InspectChecker]
 
 
+class InspectAsk(Out):
+    images: int           # images some asked-for checkers looked at with other settings (or before settings were kept)
+    checkers: list[str]   # those checkers' names
+
+
 class InspectResult(Out):
     sent: int
     exists: int
     queued: int
+    checked: int          # images every asked-for checker has looked at already, with these settings: not queued
+    ask: InspectAsk | None  # set: nothing was queued; run again with again true (check those again) or false
     failed: int
     not_sent: int
     reasons: list[str]

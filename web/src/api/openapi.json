@@ -6329,6 +6329,28 @@
     "title": "ImportOffer",
     "type": "object"
    },
+   "InspectAsk": {
+    "additionalProperties": false,
+    "properties": {
+     "checkers": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Checkers",
+      "type": "array"
+     },
+     "images": {
+      "title": "Images",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "images",
+     "checkers"
+    ],
+    "title": "InspectAsk",
+    "type": "object"
+   },
    "InspectChecker": {
     "additionalProperties": false,
     "properties": {
@@ -6569,6 +6591,17 @@
    },
    "InspectIn": {
     "properties": {
+     "again": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Again"
+     },
      "checkers": {
       "items": {
        "$ref": "#/components/schemas/CheckerIn"
@@ -6865,6 +6898,20 @@
    "InspectResult": {
     "additionalProperties": false,
     "properties": {
+     "ask": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/InspectAsk"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "checked": {
+      "title": "Checked",
+      "type": "integer"
+     },
      "error": {
       "anyOf": [
        {
@@ -6908,6 +6955,8 @@
      "sent",
      "exists",
      "queued",
+     "checked",
+     "ask",
      "failed",
      "not_sent",
      "reasons",

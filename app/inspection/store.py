@@ -18,6 +18,7 @@ TABLE = """CREATE TABLE IF NOT EXISTS inspections (   -- what each checker found
   said    TEXT,              -- what it said (its reasoning)
   model   TEXT,
   at      REAL,
+  settings TEXT,             -- JSON {model, options} it ran with (settings_of): a run with the same ones skips it
   PRIMARY KEY (sha256, profile, checker)
 );
 CREATE TABLE IF NOT EXISTS inspect_jobs (   -- the runs' jobs: which image, which checkers, which rule
@@ -30,9 +31,14 @@ CREATE TABLE IF NOT EXISTS inspect_jobs (   -- the runs' jobs: which image, whic
 """
 
 
-def save(c, sha: str, profile: int, checker: str, model: str | None, r: Result) -> None:
-    c.execute("INSERT OR REPLACE INTO inspections (sha256, profile, checker, verdict, flaws, said, model, at) VALUES (?,?,?,?,?,?,?,?)",
-              (sha, profile, checker, r.verdict, json.dumps(list(r.flaws)), r.text, model, time.time()))
+def settings_of(model: str | None, options: dict) -> str:
+    """A checker's settings as kept with its result, so two runs' compare equal when they are the same."""
+    return json.dumps({"model": model, "options": options}, sort_keys=True)
+
+
+def save(c, sha: str, profile: int, checker: str, model: str | None, r: Result, options: dict | None = None) -> None:
+    c.execute("INSERT OR REPLACE INTO inspections (sha256, profile, checker, verdict, flaws, said, model, at, settings) VALUES (?,?,?,?,?,?,?,?,?)",
+              (sha, profile, checker, r.verdict, json.dumps(list(r.flaws)), r.text, model, time.time(), settings_of(model, options or {})))
 
 
 def of(c, sha: str, profile: int) -> list[dict]:

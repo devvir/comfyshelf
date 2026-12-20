@@ -5524,6 +5524,13 @@ export interface components {
             /** Offer */
             offer: boolean;
         };
+        /** InspectAsk */
+        InspectAsk: {
+            /** Checkers */
+            checkers: string[];
+            /** Images */
+            images: number;
+        };
         /** InspectChecker */
         InspectChecker: {
             /** Engine Lacks */
@@ -5602,6 +5609,8 @@ export interface components {
         };
         /** InspectIn */
         InspectIn: {
+            /** Again */
+            again?: boolean | null;
             /** Checkers */
             checkers: components["schemas"]["CheckerIn"][];
             /**
@@ -5695,6 +5704,9 @@ export interface components {
         };
         /** InspectResult */
         InspectResult: {
+            ask: components["schemas"]["InspectAsk"] | null;
+            /** Checked */
+            checked: number;
             /** Error */
             error: string | null;
             /** Exists */

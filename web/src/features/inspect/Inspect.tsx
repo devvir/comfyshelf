@@ -8,7 +8,7 @@ import type { InspectInfo } from '../../api/types';
 import { scopeIds, scopes, type Scope } from '../../lib/scope';
 import { autoOpenPreview, useSession } from '../../store/session';
 import { ui } from '../../store/ui';
-import { Check, Dialog, DialogBody, FormRow, Hint, Notice, QueueFooter, ScopePicker, Segmented, toast } from '../../ui';
+import { Check, choose, Dialog, DialogBody, FormRow, Hint, Notice, QueueFooter, ScopePicker, Segmented, toast } from '../../ui';
 import { useGalleryPage } from '../gallery/useGallery';
 import { useInspect } from './api';
 import { Checker, fitOf, type Values } from './Checker';
@@ -38,9 +38,17 @@ function Form({ t, it, sel, onClose }: { t: InspectInfo; it: number; sel: number
     setSending(true); setError(null);
     try {
       const ids = await scopeIds(scope, it, sel);
-      const r = await ok(client.POST('/api/inspect', { body: { image_ids: ids, rule, front,
+      const run = (again?: boolean) => ok(client.POST('/api/inspect', { body: { image_ids: ids, rule, front, again,
         checkers: chosen.map(c => ({ id: c.id, model: models[c.id], options: values[c.id] })) } }));
-      const skipped = r.exists + r.queued + r.failed;
+      let r = await run();
+      if (r.ask) {  // some checkers looked at some images with other settings: one question for the whole run
+        const a = await choose({ title: 'Check again with the new settings?', action: 'Check again', other: 'Keep results',
+          message: `${r.ask.checkers.join(', ')} already checked ${r.ask.images} of these images with other settings. `
+            + 'Checking again replaces those results. Keeping them skips those checks on those images.' });
+        if (!a) return;
+        r = await run(a === 'action');
+      }
+      const skipped = r.exists + r.queued + r.failed + r.checked;
       toast(`${r.sent} Inspect job${r.sent === 1 ? '' : 's'} queued${front ? ' at the top' : ''}.${skipped ? ` ${skipped} image${skipped === 1 ? '' : 's'} skipped.` : ''}`);
       if (r.error) toast(`Queueing stopped: ${r.error}`);
       if (r.sent) { autoOpenPreview(); refresh.queue(); onClose(); }
@@ -48,7 +56,7 @@ function Form({ t, it, sel, onClose }: { t: InspectInfo; it: number; sel: number
     finally { setSending(false); }
   };
   const status = !t.engine.ok ? 'The engine is not answering.' : !chosen.length ? 'Pick a checker.'
-    : lacking.length ? (lacking[0].engine_lacks.length ? 'The engine needs rebuilding.' : `Download what ${lacking[0].label} needs first.`) : error ? <span className="bad">{error}</span> : n > 1 ? <small>Images inspected the same way already are skipped</small> : '';
+    : lacking.length ? (lacking[0].engine_lacks.length ? 'The engine needs rebuilding.' : `Download what ${lacking[0].label} needs first.`) : error ? <span className="bad">{error}</span> : n > 1 ? <small>Checks already done are skipped</small> : '';
   return <>
     <DialogBody>
       {!t.engine.ok && <Notice>{t.engine.error}</Notice>}

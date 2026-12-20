@@ -241,17 +241,39 @@ def build(plan_: list[dict], image: str, prompt: str) -> tuple[dict, dict]:
 
 
 def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
-    """Queue one job per image with every checker asked for. Images whose same job is done or queued are skipped.
-    {sent, exists, queued, failed, reasons, error, not_sent}"""
+    """Queue one job per image with the checkers asked for that have not looked at it yet. A checker that looked at
+    an image with the same settings is left out for it (its result stands); one that looked with other settings (or
+    before settings were kept) runs again only when req["again"] says so: with again unset and such images, nothing
+    is queued and the answer asks (ask: how many images, which checkers). An image with nothing left to run is
+    counted as checked; one whose same job is queued, as queued.
+    {sent, exists, queued, checked, failed, reasons, error, not_sent, ask}"""
     if not ids:
         raise GenError("No images are selected.")
     if len(ids) > MAX_JOBS:
         raise GenError(f"At most {MAX_JOBS} images can be used at once. {len(ids)} are selected.")
     p, rule = plan(req, client)
-    out = {"sent": 0, "exists": 0, "queued": 0, "failed": 0, "reasons": [], "error": None, "not_sent": 0}
+    out = {"sent": 0, "exists": 0, "queued": 0, "checked": 0, "failed": 0, "reasons": [], "error": None, "not_sent": 0, "ask": None}
     reasons: Counter = Counter()
     jobs, seen = [], set()
     P = users.profile_id()
+    from .store import settings_of
+    wanted = {x["checker"].id: settings_of(x["model"].id if x["model"] else None, x["options"]) for x in p}
+    again = req.get("again")
+    todo: dict[int, list[dict]] = {}  # each image's checkers still to run
+    changed, changed_by = 0, set()
+    for iid in ids:
+        r = c.execute(f"SELECT sha256 FROM images WHERE id=? AND profile = {P}", (iid,)).fetchone()
+        had = {row["checker"]: row["settings"] for row in c.execute(
+            f"SELECT checker, settings FROM inspections WHERE sha256 = ? AND profile = ? AND checker IN ({','.join('?' * len(wanted))})",
+            (r["sha256"], P, *wanted))} if r else {}
+        other = [x for x in p if x["checker"].id in had and had[x["checker"].id] != wanted[x["checker"].id]]
+        if other:
+            changed += 1
+            changed_by.update(x["checker"].label for x in other)
+        todo[iid] = [x for x in p if x["checker"].id not in had or (x in other and again)]
+    if changed and again is None:  # one question for the whole run, before anything is queued
+        out["ask"] = {"images": changed, "checkers": sorted(changed_by)}
+        return out
     for iid in ids:
         r = c.execute(f"SELECT * FROM images WHERE id=? AND missing != {IMG.QUEUED} AND profile = {P}", (iid,)).fetchone()  # a queued one has no file
         try:
@@ -261,7 +283,10 @@ def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
             if not path.exists():
                 raise GenError("The image file was not found. Rescan the library.")
             name = f"shelf-{r['sha256'][:16]}{path.suffix.lower() or '.png'}"
-            graph, outs = build(p, name, r["positive"] or "")
+            if not todo.get(iid):  # every checker asked for has looked at it: its results stand
+                out["checked"] += 1
+                continue
+            graph, outs = build(todo[iid], name, r["positive"] or "")
         except GenError as e:
             out["failed"] += 1
             reasons[str(e)] += 1
@@ -310,7 +335,7 @@ def finished(c, pid: str, outputs: dict) -> list[int] | None:
         answers = (outputs.get(node) or {}).get("inspection") or []
         if not checker or not answers:
             continue
-        save(c, j["sha256"], j["profile"], checker.id, what.get("model"), checker.read(answers[0], what.get("options") or {}))
+        save(c, j["sha256"], j["profile"], checker.id, what.get("model"), checker.read(answers[0], what.get("options") or {}), what.get("options") or {})
     show(c, j["sha256"], j["profile"], j["rule"])
     c.execute("DELETE FROM inspect_jobs WHERE prompt_id = ?", (pid,))
     return [r[0] for r in c.execute("SELECT id FROM images WHERE sha256 = ? AND profile = ?", (j["sha256"], j["profile"]))]
