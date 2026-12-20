@@ -168,6 +168,9 @@ def family_source(file: str, overrides: dict, known: dict) -> tuple[str, str | N
     f = families.match(parts[-1])
     if f:
         return f, "name"
+    for i, part in enumerate(parts):  # Wan: its folder, else its name
+        if (f := families.other_match(part)):
+            return f, "folder" if i < len(parts) - 1 else "name"
     if file in known:
         return known[file], "images"
     return "", None

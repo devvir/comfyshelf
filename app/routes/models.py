@@ -73,7 +73,7 @@ def models():
                                                   "used_by": sorted(set(by.get(f, [])))} for f in others[k]]}
            for k, (label, _l) in OTHERS.items()]
     return {"denoisers": _group(den), "loras": _group(lo), "others": oth,
-            "families": [[k, f.label] for k, f in families.FAMILIES.items()]}
+            "families": [[k, f.label] for k, f in families.FAMILIES.items()] + [[k, families.label(k)] for k in families.OTHER_NAMES]}
 
 
 # where each kind of model is kept, under the models folder (a file is named from one of them, as ComfyUI lists it)

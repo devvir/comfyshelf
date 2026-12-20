@@ -16,8 +16,10 @@ function Alias({ kind, r }: { kind: string; r: ModelFile }) {
 }
 
 function FamilyPick({ r, fams }: { r: ModelFile; fams: Record<string, string> }) {
-  const auto = r.source && r.source !== 'set' ? `${r.family ? fams[r.family] || r.family : '?'} (${r.source})` : 'unknown';
-  const data = [{ value: '', label: `auto: ${r.source === 'set' ? 'reset' : auto}` }, ...Object.entries(fams).map(([value, label]) => ({ value, label })), { value: 'none', label: 'Not a model' }];
+  const how: Record<string, string> = { folder: 'from its folder', name: 'from its name', images: 'from its images' };  // how the family was told
+  const auto = r.source && r.source !== 'set' ? `${r.family ? fams[r.family] || r.family : '?'}, ${how[r.source] ?? r.source}` : 'unknown';
+  const data = [{ value: '', label: `auto: ${r.source === 'set' ? 'reset' : auto}` }, ...Object.entries(fams).map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base', numeric: true })),
+    { value: 'none', label: 'Not a model' }];  // A to Z; Not a model last
   return <Dropdown size="xs" value={r.source === 'set' ? r.family || 'none' : ''} data={data.slice(1)} auto={data[0].label}
     onChange={async v => { try { await ok(client.PUT('/api/models/family', { body: { file: r.file, family: v || null } })); toast('Family set'); refresh.models(); } catch (e) { toastError(e); } }} />;
 }

@@ -1939,6 +1939,16 @@ test("an enhanced image's original leaves the gallery and is its first artifact,
 test('Tools > Models: root can delete a model file, after being told what goes', async ({ page }) => {
   await page.goto('/#tab=tools&tool=models');
   await page.getByRole('button', { name: /SDXL/ }).first().click();  // a family's files
+  // a file's family: said how it was told; the families A to Z, Wan among them, Not a model last
+  const fam = page.getByRole('combobox').filter({ hasText: /^$/ }).or(page.locator('input[value^="auto:"]')).first();
+  await expect(fam).toHaveValue(/^auto: SDXL, from its (folder|name|images)$/);
+  await fam.click();
+  const names = await page.getByRole('option').allTextContents();
+  expect(names.at(-1)).toBe('Not a model');
+  expect(names).toContain('Wan');
+  const fams = names.slice(0, -1).filter(n => !n.startsWith('auto'));
+  expect(fams).toEqual([...fams].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true })));
+  await page.keyboard.press('Escape');
   const del = page.getByRole('button', { name: 'Delete' }).first();
   await expect(del).toBeVisible();
   await del.click();

@@ -147,6 +147,14 @@ FAMILIES: dict[str, Family] = {f.key: f for f in _FAMILIES}
 # families ComfyShelf recognises in workflows but has no recipe for
 OTHER_LABELS = {"wan": "Wan", "other": "Other"}
 OTHER_CLIP = {"wan": "wan"}
+# the families with no picture recipes, told by a file's or folder's name too (smoothMixWan2214B, Wan2.1_14B_FusionX, wan/)
+OTHER_NAMES = {"wan": r"wan[-_ .]?2|wan[-_ ]?video|^wan$"}
+
+
+def other_match(text: str) -> str | None:
+    """The family without picture recipes (Wan) a folder or file name says, if any."""
+    t = text.lower()
+    return next((k for k, rx in OTHER_NAMES.items() if re.search(rx, t)), None)
 # when matching names: specific families before the looser ones they'd also match (SDXL's "xl" last)
 MATCH_ORDER = ["auraflow", "flux2_klein9b", "flux2_klein4b", "flux3_klein", "flux2", "flux", "chroma_radiance", "chroma",
                "qwen_image2", "qwen_image", "krea2", "hidream_o1", "hidream", "p_h3", "minimax_h3", "zimage", "sd35"]
