@@ -63,8 +63,9 @@ function Trim({ d }: { d: ImageDetail }) {
       <GhostButton size="compact-sm" onClick={() => { const f = here(); setEnd(f); if (f < start) setStart(0); }}>End here</GhostButton>
     </Group>
     <Group gap={6} wrap="nowrap" justify="space-between">
-      <span className={s.range}>{changed && last != null
-        ? <>Keep {at(start, 'Go to the start')}–{at(last, 'Go to the end')} <span className={s.of}>· {last - start + 1} frames · {clock((last - start + 1) / fps)}</span></>
+      <span className={s.range}>{(start > 0 || end != null) && last != null
+        ? <>Keep {at(start, 'Go to the start')}–{at(last, 'Go to the end')} <span className={s.of}>· {changed
+          ? `${last - start + 1} frames · ${clock((last - start + 1) / fps)}` : 'the whole video'}</span></>
         : <span className={s.of}>Pick a start or an end</span>}</span>
       <Group gap={4} wrap="nowrap">
         {changed && <GhostButton size="compact-sm" onClick={() => { setStart(0); setEnd(null); }}>Reset</GhostButton>}

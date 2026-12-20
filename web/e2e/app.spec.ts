@@ -2197,6 +2197,7 @@ test("a video's Enhance menu: the templates that work on a video, each with a wi
   await enhance();
   await menu(page).getByText('Extend...', { exact: true }).click();
   await dialog.getByLabel('How many random seeds').fill('3');
+  await dialog.getByLabel('How many random seeds').blur();
   await dialog.getByRole('button', { name: 'Queue 3', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   expect(sent).toMatchObject({ seeds: { mode: 'random', count: 3 } });
@@ -2344,6 +2345,11 @@ test('Trim: a video cut to the frames between a start and an end, chosen frame b
   await cards(page).first().click();
   const panel = page.getByRole('complementary', { name: 'Image details' }), video = panel.locator('video');
   await expect(panel.getByText('Pick a start or an end')).toBeVisible();  // the whole video, until changed
+  await expect(panel.getByRole('button', { name: 'Trim', exact: true })).toBeDisabled();
+  await video.evaluate(e => { const v = e as HTMLVideoElement; v.pause(); v.currentTime = 15.5 / 8; });  // the last frame as the end: still all of it
+  await expect(panel.getByText('Frame 16 of 16')).toBeVisible();
+  await panel.getByRole('button', { name: 'End here' }).click();
+  await expect(panel.getByText('· the whole video')).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Trim', exact: true })).toBeDisabled();
   const frame = () => video.evaluate(e => Math.max(0, Math.round((e as HTMLVideoElement).currentTime * 8 - 0.5)));
   await video.evaluate(e => { const v = e as HTMLVideoElement; v.pause(); v.currentTime = 0; });  // from the first frame (it may have started playing)

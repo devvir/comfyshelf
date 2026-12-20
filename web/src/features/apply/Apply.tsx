@@ -2,18 +2,18 @@
 // box, to change before it is queued for the file, or for each file chosen, and the seeds as New task offers them.
 // Open in canvas shows the whole template with the file in it. The settings come from the template itself
 // (routes/applying.py). Built from the shared task pieces: TaskNotices, ValueField, SeedsPicker, QueueFooter.
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { queryClient } from '../../api/queries';
 import { errorText } from '../../api/client';
 import type { ApplySetting } from '../../api/types';
 import {
-  Dialog, DialogBody, DialogLayout, FormGrid, FormRow, GhostButton, Group, QueueFooter, SeedsPicker, Thumb, ValueField, type Seeds,
+  Dialog, DialogBody, DialogHeader, DialogLayout, FormGrid, FormRow, GhostButton, Group, QueueFooter, SeedsPicker, Thumb, ValueField, type Seeds,
 } from '../../ui';
 import { openApplied } from '../canvas/actions';
 import { TaskNotices } from '../task/TaskNotices';
 import { useSeedDefaults } from '../task/seeds';
-import { queue, settingsOf, useApply } from './applying';
+import { queue, settingsOf, useApply, type ApplyRequest } from './applying';
 
 /** How many jobs a choice of seeds makes for each file (a range counts its seeds; one that does not read counts as one). */
 function perFile(s: Seeds): number {
@@ -27,19 +27,23 @@ function perFile(s: Seeds): number {
 
 export function Apply() {
   const req = useApply(a => a.req), close = () => useApply.setState({ req: null });
-  // read each time the window opens (req.opened): a window opened again starts from the template, not from before
-  const { data, error } = useQuery({ queryKey: ['apply-settings', req?.path, req?.it.id, req?.opened], enabled: !!req, gcTime: 0,
-    queryFn: () => settingsOf(req!) });
+  // a window opened again (req.opened) is a new one: it starts from the template, not from the last window's choices
+  return <Dialog opened={!!req} onClose={close} size={620}>
+    {req && <Window key={`${req.opened}`} req={req} close={close} />}
+  </Dialog>;
+}
+
+function Window({ req, close }: { req: ApplyRequest; close: () => void }) {
+  const { data, error } = useQuery({ queryKey: ['apply-settings', req.path, req.it.id, req.opened], gcTime: 0, queryFn: () => settingsOf(req) });
   const blocked = !!data?.missing.length;
   // what was changed here; the rest as the template has it (a refresh, after a download, keeps the changes)
   const [edits, setEdits] = useState<Record<string, unknown>>({}), [busy, setBusy] = useState(false), [failed, setFailed] = useState<string | null>(null);
   const start = useSeedDefaults(1), [seeds, setSeeds] = useState<Seeds>(start);
-  useEffect(() => { setEdits({}); setFailed(null); setSeeds(start); }, [req]);  // eslint-disable-line react-hooks/exhaustive-deps
   const seeded = !!data?.settings.some(s => s.random);  // a seed on the box: chosen below, as in New task
   const valueOf = (s: ApplySetting) => s.name in edits ? edits[s.name] : s.value;
-  const n = (req?.ids.length ?? 0) * (seeded ? perFile(seeds) : 1);
+  const n = req.ids.length * (seeded ? perFile(seeds) : 1);
   const send = async (front: boolean) => {
-    if (!req || busy) return;
+    if (busy) return;
     setBusy(true); setFailed(null);
     const changed = Object.fromEntries(Object.entries(edits).filter(([, v]) => v !== undefined));
     const chosen = seeds.mode === 'same' ? { ...seeds, mode: 'list' as const, spec: String(data?.seed) } : seeds;  // this same seed: the try's own
@@ -48,8 +52,8 @@ export function Apply() {
     finally { setBusy(false); }
   };
   const fields = data?.settings.filter(s => !s.random) ?? [];
-  return <Dialog opened={!!req} onClose={close} size={620} title={data?.title || req?.menu || ''} flush>
-    {req && <>
+  return <>
+      <DialogHeader title={data?.title || req.menu} onClose={close} />
       <DialogBody><DialogLayout aside={<Thumb src={req.it.thumb} />}>
         <FormGrid>
           <TaskNotices error={error} missing={data?.missing} onFilesChanged={() => void queryClient.invalidateQueries({ queryKey: ['apply-settings'] })} />
@@ -67,6 +71,5 @@ export function Apply() {
             <GhostButton size="compact-sm" onClick={() => { close(); void openApplied(req.it.id, req.path, req.artifact); }}>Open in canvas</GhostButton>
             {req.artifact != null && <small>{req.retry ? 'From the video before this extension' : 'From this earlier version'}</small>}
           </Group>} />
-    </>}
-  </Dialog>;
+  </>;
 }
