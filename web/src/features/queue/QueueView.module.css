@@ -1,6 +1,9 @@
 .ink { color: var(--cs-ink); }
 .run { border: 1px solid rgba(255, 178, 36, .35); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; background: var(--cs-gloss), rgba(255, 178, 36, .05); }
 .runRow { display: flex; align-items: center; gap: 12px; }
+.runList { margin-top: 8px; border-top: 1px solid var(--cs-line, rgba(255, 255, 255, .08)); }
+.runInner { padding: 6px 0; border-bottom: 1px solid var(--cs-line, rgba(255, 255, 255, .06)); }
+.runInner:last-child { border-bottom: none; }
 .runWhat { flex: 1; }
 .runTime { white-space: nowrap; }
 .runStop { flex: none; display: flex; align-items: center; gap: 8px; }

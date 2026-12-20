@@ -70,17 +70,37 @@ function Details({ j }: { j: QueueJob }) {
 const Panel = ({ id }: { id: string }) => <IconButton icon="details" label="Side panel" size={26} iconSize={16}
   onClick={e => { e.stopPropagation(); session().set({ detail: { kind: 'task', id } }); }} onDoubleClick={e => e.stopPropagation()} />;
 
-function Running({ j }: { j: QueueJob }) {
+function Running({ j, inner }: { j: QueueJob; inner?: boolean /* one of a card's several: a line, no bar */ }) {
   const p = j.progress, pct = p ? 100 * p.value / p.max : j.estimate && j.elapsed ? Math.min(99, 100 * j.elapsed / j.estimate) : 0;
-  return <div className={s.run} data-run draggable onDragStart={e => { dragToComfy(e, jobWorkflowUrl(j.id, j.prompt_alias)); e.dataTransfer.effectAllowed = 'copy'; dragGhost(e, { label: '1 job' }); }}
+  return <div className={inner ? s.runInner : s.run} data-run draggable onDragStart={e => { dragToComfy(e, jobWorkflowUrl(j.id, j.prompt_alias)); e.dataTransfer.effectAllowed = 'copy'; dragGhost(e, { label: '1 job' }); }}
     onContextMenu={e => { e.preventDefault(); taskMenu(j.id, e.clientX, e.clientY, false); }}>
     <div className={s.runRow}>
-      <b className="acc">Running</b>{j.card && <span data-card><Tag title="Card">{j.card}</Tag></span>}{j.why && <Tag tone="info" title="Taken ahead of other jobs">{j.why}</Tag>}{j.overdue && <Tag tone="warn" title="The engine or the card may be stuck">Much longer than usual</Tag>}<span className={`${s.ellipsis} ${s.runName}`}>{promptOf(j)}</span>
+      {!inner && <b className="acc">Running</b>}{j.side ? <Tag title="Side engine">{j.side}</Tag> : j.card && <span data-card><Tag title="Card">{j.card}</Tag></span>}{j.why && <Tag tone="info" title="Taken ahead of other jobs">{j.why}</Tag>}{j.overdue && <Tag tone="warn" title="The engine or the card may be stuck">Much longer than usual</Tag>}<span className={`${s.ellipsis} ${s.runName}`}>{promptOf(j)}</span>
       <span className={`muted ${s.ellipsis} ${s.runWhat}`}>{[j.model, lorasOf(j), j.size, settingsOf(j), j.seed != null && `seed ${j.seed}`].filter(Boolean).join(' · ')}</span>
       <span className={`mono ${s.runTime}`}>{j.stage ? `${j.stage} · ` : ''}{p ? `step ${p.value}/${p.max} · ` : ''}{dur(j.elapsed)}{j.left != null ? ` · ~${dur(j.left)} left` : ''}</span>
       <span className={s.runStop}><Panel id={j.id} /><Button size="compact-sm" tone="danger" onClick={() => cancel([j.id])}>Cancel</Button></span>
     </div>
-    <ProgressBar value={pct} mt={8} />
+    {!inner && <ProgressBar value={pct} mt={8} />}
+  </div>;
+}
+
+const HOLD_BAR_MS = 5000;  // a card's bar stays this long after its last job, so the gap before its next one shows nothing
+
+/** One card's running jobs as one bar: a job alone as itself; several (its side engines') as how many, and what,
+ * with each of them listed when opened. */
+function CardRunning({ jobs, open, onToggle }: { jobs: QueueJob[]; open: boolean; onToggle: () => void }) {
+  if (jobs.length === 1) return <Running j={jobs[0]} />;
+  const names = [...new Set(jobs.map(promptOf))];
+  const card = jobs.find(j => j.card)?.card;
+  return <div className={s.run} data-run data-card-jobs={jobs.length}>
+    <div className={s.runRow}>
+      <b className="acc">Running</b>{card && <span data-card><Tag title="Card">{card}</Tag></span>}
+      <span className={`${s.ellipsis} ${s.runName}`}>{names.length === 1 ? names[0] : `${names[0]} and ${names.length - 1} more`}</span>
+      <span className={`muted ${s.runWhat}`}>{jobs.length} jobs at once</span>
+      <span className={s.runStop}><ExpandButton open={open} onToggle={onToggle} label={open ? 'Hide jobs' : 'Show jobs'} /></span>
+    </div>
+    <ProgressBar value={100} striped animated mt={8} />
+    {open && <div className={s.runList}>{jobs.map(j => <Running key={j.id} j={j} inner />)}</div>}
   </div>;
 }
 
@@ -160,7 +180,6 @@ export function QueueView() {
   // which jobs run is what the status says (what the cards and the live preview go by): the list is read again the
   // moment that changes, and a running row is shown while the status says that job runs (an engine that does not answer: as listed)
   const runningIds = (engine?.running_ids ?? (engine?.running_id ? [engine.running_id] : [])).join();
-  useEffect(() => { void refresh.queue(); }, [runningIds]);
   const now = (d?.running ?? []).filter(j => engine?.ok === false || runningIds.split(',').includes(j.id));
   // the list and the status are two reads: with short jobs they can name different ones. While the queue goes on,
   // the rows last shown stay until the two agree again, rather than "No job is running" between them
@@ -168,6 +187,15 @@ export function QueueView() {
   const going = !!d && !d.paused && d.total > 0;
   if (now.length || !going) shown.current = now;
   const running = shown.current;
+  // one bar per card, in the cards' order: a card keeps its bar while the queue goes on, between two of its jobs too,
+  // so bars neither come nor go as the jobs on its side engines start and end
+  const byCard = useRef(new Map<string, { jobs: QueueJob[]; seen: number }>());
+  const fresh = new Map<string, QueueJob[]>(), clock = performance.now();  // eslint-disable-line react/purity -- when each card was last seen running: the render's own time
+  for (const j of running) fresh.set(j.card ?? '', [...(fresh.get(j.card ?? '') ?? []), j]);
+  for (const [k, v] of byCard.current) if (!going || (!fresh.has(k) && clock - v.seen > HOLD_BAR_MS)) byCard.current.delete(k);
+  for (const [k, jobs] of fresh) byCard.current.set(k, { jobs, seen: clock });
+  const bars = [...byCard.current].map(([k, v]) => [k, v.jobs] as const).sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
+  const [openCards, setOpenCards] = useState<Set<string>>(new Set());
   // the room the running jobs take is kept once taken: a job that ends does not pull the list up under the pointer
   const runBox = useRef<HTMLDivElement>(null), [runRoom, setRunRoom] = useState(0);
   useLayoutEffect(() => { const h = runBox.current?.scrollHeight ?? 0; if (running.length && h > runRoom) setRunRoom(h); }, [running.length, runRoom]);
@@ -275,7 +303,9 @@ export function QueueView() {
       <div ref={table}>
         <CardStrip cards={cards} coming={cardsComing} />
         <div ref={runBox} style={{ minHeight: runRoom || undefined, display: 'flow-root' }}>{/* flow-root: the last job's margin is inside the room kept */}
-          {running.length ? running.map(j => <Running key={j.id} j={j} />) : <p className="muted">No job is running.</p>}
+          {bars.length ? bars.map(([k, js]) => <CardRunning key={k} jobs={js} open={openCards.has(k)}
+            onToggle={() => { setRunRoom(0); setOpenCards(o => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; }); }} />)
+            : <p className="muted">No job is running.</p>}
         </div>
         {d.pending.length ? <Table className={`${s.list} ${s.wait}`} data-sorted={u.qsort || undefined}
           onDragOver={e => { if (!dragging || !runsQueue()) return; const a = dropAt(e); setDrop(a); if (a) e.preventDefault(); }}

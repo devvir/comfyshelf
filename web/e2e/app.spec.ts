@@ -1782,7 +1782,7 @@ test('Delete is offered under Move to trash when a key is held: the image is del
   await expect(made).toHaveCount(before);
 });
 
-test('a machine with two cards running short jobs: the waiting list never moves as the cards go between jobs', async ({ page, request }) => {
+test('a machine with two cards running short jobs: a bar per card, and the waiting list never moves as the cards go between jobs', async ({ page, request }) => {
   test.setTimeout(90_000);
   await request.post('/api/test/engines?n=2&seconds=1');
   await request.post('/api/test/engine?paused=false&seconds=1');
@@ -1800,7 +1800,7 @@ test('a machine with two cards running short jobs: the waiting list never moves 
       if (waiting > 2) { tops.add(top); counts.add(n); }
       await page.waitForTimeout(80);
     }
-    expect(counts.size).toBeGreaterThan(1);  // one job and two jobs running were both seen
+    expect([...counts]).toEqual([2]);  // a bar per card all along: a card between two jobs keeps its bar
     expect([...tops]).toHaveLength(1);
   } finally {
     await request.post('/api/queue/clear');
