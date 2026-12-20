@@ -44,13 +44,18 @@ EVENTS: dict[str, str] = {
     "job.progress": "A running job moved on: a node, a step, a preview frame. id, progress (node, node_title, stage, value, max, elapsed, sec_per_step, left, frame). At most a few a second.",
     "queue.changed": "The queue's order, its pins or its pause changed (not a job added or ended: job.queued, job.ended).",
     "download.progress": "A model download moved on. id, done, total. About once a second.",
+    "build.changed": "The engine's build moved on or ended (the builder, app/manager.py): GET /api/manager/build says where it stands.",
+    "engine.log": "An engine said something new in its log (its console). engine: its id (gpu0...). Twice a second at most.",
+    "identify.changed": "Identifying the installed models at Civitai moved on or ended (app/explore/mine.py): GET /api/explore/identify says where it stands.",
     "scan.changed": "The scan or the move (app/jobs.py) moved on or ended: GET /api/jobs says where it stands.",
+    "queue_import.changed": "Bringing another ComfyUI's queue moved on or ended (app/queue_import.py): its state route says where it stands.",
     "job.ended": "A job ended. id, state: done, failed or cancelled, error. card: the id its card had, for one cancelled while it waited.",
     "queue.empty": "The queue ran out of jobs. done, failed (how many since it was last empty).",
     "download.started": "A model download began. name, user.",
     "download.ended": "A model download ended. name, state: done, failed or cancelled, error, user.",
     "import.changed": "The import of another ComfyShelf moved on (app/importing): GET /api/import says where it stands. user (root).",
     "engine.stopped": "The engine stopped answering, with nothing meant to stop it.",
+    "engine.back": "An engine answers again (after a build, a restart or a stop). engine: its id.",
 }
 
 
@@ -95,16 +100,16 @@ def emit(event: str, profile: int | None = None, /, **data: Any) -> None:
     _queue.put(Event(event, profile, data, origin=origin.get()))
 
 
-def throttled(event: str, every: float = 0.5, profile: int | None = None):
+def throttled(event: str, every: float = 0.5, profile: int | None = None, **data: Any):
     """A way to say an event that comes in bursts (a scan's progress, its log): said at once, then at most once per
-    `every` seconds; the last one of a burst is always said."""
+    `every` seconds; the last one of a burst is always said. data: what every one of them says."""
     lock, last, later = threading.Lock(), [0.0], [None]
 
     def say():
         with lock:
             later[0] = None
             last[0] = time.monotonic()
-        emit(event, profile)
+        emit(event, profile, **data)
 
     def go() -> None:
         with lock:

@@ -6,7 +6,8 @@ import { DownloadEnd, removeDownload } from '../downloads/DownloadEnd';
 import { K } from '../../api/keys';
 import { useEffect, useState } from 'react';
 import { Group } from '../../ui';
-import { queryClient, useBuild, useDownloads, useEngine, usePackCatalog, useReleases } from '../../api/queries';
+import { SAFETY, queryClient, useBuild, useDownloads, useEngine, usePackCatalog, useReleases } from '../../api/queries';
+import { useEvent } from '../../lib/events';
 import type { components } from '../../api/schema';
 import { Button, Code, Dialog, Dropdown, Hint, KeyValues, Link, Notice, ProgressBar, SectionTitle, TabView, Table, Tag, TextBlock, TextField } from '../../ui';
 import { Cards } from './Cards';
@@ -172,8 +173,9 @@ function Import() {
 
 /** What an engine has said lately. card: one card's engine, on a machine with several (else the first engine's). */
 function EngineLog({ opened, card, onClose }: { opened: boolean; card?: { id: string; label: string }; onClose: () => void }) {
-  const { data, error } = useQuery({ queryKey: ['engine-log', card?.id ?? ''], queryFn: () => ok(client.GET('/api/manager/engine-log', { params: { query: card ? { engine: card.id } : {} } })),
-    enabled: opened, staleTime: 0, refetchInterval: opened ? 2000 : false });
+  const { data, error, refetch } = useQuery({ queryKey: ['engine-log', card?.id ?? ''], queryFn: () => ok(client.GET('/api/manager/engine-log', { params: { query: card ? { engine: card.id } : {} } })),
+    enabled: opened, staleTime: 0, refetchInterval: opened ? SAFETY() : false });
+  useEvent('engine.log', e => { if (opened && e.data.engine === (card?.id ?? 'gpu0')) void refetch(); });  // read when it has new lines
   return <Dialog opened={opened} onClose={onClose} title={card ? `Engine log: ${card.label}` : 'Engine log'} size={1000}>
     <TextBlock maxHeight="65vh" follow>{error ? String((error as Error).message) : data?.text.split('\n').slice(-600).join('\n') ?? ''}</TextBlock>
   </Dialog>;

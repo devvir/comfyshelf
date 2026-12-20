@@ -75,6 +75,7 @@ let again: ReturnType<typeof setTimeout> | undefined;
 /** The stream opened anew: for another user or space (the server fixes both when it opens: features/access/identity.ts). */
 export function reconnect(): void {
   clearTimeout(again);
+  open = false;
   source?.close();
   source = null;
   seen = false;  // someone else's stream now: its first hello is a first one
@@ -82,6 +83,18 @@ export function reconnect(): void {
 }
 
 let seen = false;  // the stream has said hello before: the next hello means it was away (a drop, or a refusal tried again)
+let open = false;  // the stream is working now (its hello came, and it has not dropped since)
+
+/** Whether the server's events come through now: while they don't (a proxy holding them, the stream down), what they
+ * keep fresh is read every few seconds instead (SAFETY in api/queries.ts). */
+export const live = (): boolean => open;
+
+/** fn called every `ms` while the events do not come through (and never while they do): what waits for an event
+ * still sees the change. Returns how to stop. */
+export function whileDown(fn: () => void, ms = 3000): () => void {
+  const t = setInterval(() => { if (!open) fn(); }, ms);
+  return () => clearInterval(t);
+}
 
 /** The page's stream (once). The browser reconnects by itself after a drop; after a refusal (the server restarting,
  * a session that ended) it does not, so that is tried again here. */
@@ -89,6 +102,7 @@ export function connect(): void {
   if (source || typeof EventSource === 'undefined') return;
   const mine = source = new EventSource('/api/events');
   mine.onerror = () => {
+    open = false;
     if (mine.readyState !== EventSource.CLOSED || source !== mine) return;  // the browser is retrying, or another stream took over
     source = null;
     again = setTimeout(connect, 5000);
@@ -97,6 +111,7 @@ export function connect(): void {
     let raw: { name: string; profile?: number | null; data?: Record<string, unknown>; at?: number; origin?: string | null };
     try { raw = JSON.parse(m.data); } catch { return; }
     if (raw.name === 'hello') {
+      open = true;
       if (seen) dispatch({ name: 'stream.back', profile: raw.profile ?? null, data: {}, at: Date.now() / 1000, mine: false });
       seen = true;
       return;

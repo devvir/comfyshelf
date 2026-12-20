@@ -4,7 +4,9 @@ import { useQuery } from '@tanstack/react-query';
 import { client, ok } from '../../api/client';
 import { hopeful, over } from '../../api/hopeful';
 import { K } from '../../api/keys';
-import { queryClient, refresh } from '../../api/queries';
+import { useEffect, useState } from 'react';
+import { SAFETY, queryClient, refresh } from '../../api/queries';
+import { gathered, onEvent } from '../../lib/events';
 import type { QueueData } from '../../api/types';
 import { Group, IconButton, type MenuEntry, Tag, Text, toastError } from '../../ui';
 import { cardDo } from '../manager/actions';
@@ -15,7 +17,10 @@ const read = () => ok(client.GET('/api/engines'));
 type Card = Awaited<ReturnType<typeof read>>[number];
 
 /** The machine's cards, when there are several and the user is root (else none). */
-export const useCards = (root: boolean) => useQuery({ queryKey: KEY, queryFn: read, enabled: root, refetchInterval: 3000, staleTime: 0 }).data?.filter((_, __, all) => all.length > 1) ?? [];
+export const useCards = (root: boolean) => useQuery({ queryKey: KEY, queryFn: read, enabled: root, refetchInterval: SAFETY, staleTime: 0 }).data?.filter((_, __, all) => all.length > 1) ?? [];
+// what the cards do changes when a job starts or ends, an engine stops or answers again, or the builder changes them
+const again = gathered(() => void queryClient.invalidateQueries({ queryKey: KEY }), 200);
+onEvent(['job.started', 'job.ended', 'queue.empty', 'engine.back', 'engine.stopped', 'build.changed', 'stream.back'], again);
 const cardsNow = () => { const all = queryClient.getQueryData<Card[]>(KEY) ?? []; return all.length > 1 ? all : []; };
 
 const STATE: Record<string, string> = { running: 'Running', idle: 'Idle', aside: 'Set aside', silent: 'Not answering', stopped: 'Stopped' };
@@ -23,16 +28,24 @@ const gb = (bytes: number) => (bytes / 2 ** 30).toFixed(bytes < 10 * 2 ** 30 ? 1
 const short = (file: string) => file.split('/').pop()!.replace(/\.(safetensors|ckpt|gguf|pt)$/, '');
 
 /** Every card on one job (experimental, a setting): on, and whether a job could be given every card now. */
-const useSpeed = (on: boolean) => useQuery({ queryKey: [...KEY, 'speed'], queryFn: () => ok(client.GET('/api/engines/speed')), enabled: on, refetchInterval: 15_000, staleTime: 0 }).data;
+const useSpeed = (on: boolean) => useQuery({ queryKey: [...KEY, 'speed'], queryFn: () => ok(client.GET('/api/engines/speed')), enabled: on, refetchInterval: SAFETY, staleTime: 0 }).data;
+
+/** The time now, in seconds, kept every second while on: a set-aside card's "for N s" counts down here, from when it ends. */
+function useNow(on: boolean): number {
+  const [now, setNow] = useState(() => Date.now() / 1000);
+  useEffect(() => { if (!on) return; const t = setInterval(() => setNow(Date.now() / 1000), 1000); return () => clearInterval(t); }, [on]);
+  return now;
+}
 
 /** Each card and what it is doing. */
 export function CardStrip({ cards }: { cards: Card[] }) {
   const speed = useSpeed(cards.length > 1);
+  const now = useNow(cards.some(c => c.state === 'aside' && c.again != null));
   if (!cards.length) return null;
   return <Group gap="lg" className={s.cards} role="list" aria-label="Cards">
     {cards.map(c => <span key={c.id} role="listitem" data-card-state={c.state}
       title={c.state === 'aside' ? c.why || undefined : c.models?.length ? `Loaded: ${c.models.map(short).join(', ')}` : undefined}>
-      <Tag>{c.label}</Tag> <Text span size="sm" c={c.state === 'aside' || c.state === 'silent' ? 'red' : 'dimmed'}>{STATE[c.state] ?? c.state}{c.state === 'aside' && c.again_in != null ? ` for ${Math.max(1, c.again_in)} s` : ''}{c.state !== 'stopped' && c.free != null && c.total ? ` · ${gb(c.free)} of ${gb(c.total)} GB free` : ''}</Text>
+      <Tag>{c.label}</Tag> <Text span size="sm" c={c.state === 'aside' || c.state === 'silent' ? 'red' : 'dimmed'}>{STATE[c.state] ?? c.state}{c.state === 'aside' && c.again != null ? ` for ${Math.max(1, Math.round(c.again - now))} s` : ''}{c.state !== 'stopped' && c.free != null && c.total ? ` · ${gb(c.free)} of ${gb(c.total)} GB free` : ''}</Text>
       {c.state === 'stopped' ? <IconButton icon="play" iconSize={14} size={22} label={`Start ${c.label}`} onClick={() => cardDo('start', c)} />
         : <IconButton icon="stop" iconSize={14} size={22} label={`Stop ${c.label}`} onClick={() => cardDo('stop', c, c.state === 'running')} />}
       {c.state === 'aside' && c.why && <Text span size="xs" c="dimmed" className={s.why}>{c.why}</Text>}

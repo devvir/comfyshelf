@@ -6,7 +6,8 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { client, ok } from '../../api/client';
 import { toast, toastError } from '../../ui';
 import { showWorkflow } from '../canvas/actions';
-import { queryClient } from '../../api/queries';
+import { SAFETY, queryClient } from '../../api/queries';
+import { useEvent } from '../../lib/events';
 import type { components } from '../../api/schema';
 import type { GenFill } from '../../store/session';
 import { perUser } from '../../store/kept';
@@ -52,11 +53,14 @@ export const saveNsfw = (on: boolean) => { try { localStorage.setItem(NSFW, on ?
 
 export { useDownloads } from '../../api/queries';  // one list of downloads, the top bar's (downloads/DownloadsButton.tsx)
 
-/** Identifying the models here (root): how far it is, asked every second while it runs. */
-export const useIdentify = (source: string, on: boolean) => useQuery({
-  queryKey: ['explore-identify', source], enabled: on, queryFn: () => ok(client.GET('/api/explore/identify', { params: { query: { source } } })),
-  refetchInterval: q => q.state.data?.running ? 1000 : false,
-});
+/** Identifying the models here (root): how far it is, read again when it moves on (identify.changed). */
+export function useIdentify(source: string, on: boolean) {
+  useEvent('identify.changed', () => { if (on) void queryClient.invalidateQueries({ queryKey: ['explore-identify', source] }); });
+  return useQuery({
+    queryKey: ['explore-identify', source], enabled: on, queryFn: () => ok(client.GET('/api/explore/identify', { params: { query: { source } } })),
+    refetchInterval: q => q.state.data?.running ? SAFETY() : false,
+  });
+}
 export async function identify(source: string) {
   queryClient.setQueryData(['explore-identify', source], await ok(client.POST('/api/explore/identify', { params: { query: { source } } })));
 }

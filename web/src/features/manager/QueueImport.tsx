@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { Group } from '../../ui';
 import { useQuery } from '@tanstack/react-query';
 import { client, errorText, ok } from '../../api/client';
+import { SAFETY } from '../../api/queries';
+import { useEvent } from '../../lib/events';
 import type { components } from '../../api/schema';
 import { Button, Dialog, EngineNotice, Hint, KeyValues, Notice, ProgressBar, SectionTitle, TextField, toastError } from '../../ui';
 import { PacksFor } from './PacksFor';
@@ -14,7 +16,8 @@ export function QueueImport() {
   const [url, setUrl] = useState('http://127.0.0.1:8188'), [c, setC] = useState<Check | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const [packs, setPacks] = useState(false);
   const { data: st, refetch } = useQuery({ queryKey: ['queue-import'], queryFn: () => ok(client.GET('/api/manager/queue-import/state')),
-    refetchInterval: q => q.state.data?.running ? 700 : false });
+    refetchInterval: q => q.state.data?.running ? SAFETY() : false });  // queue_import.changed says when it moves on
+  useEvent('queue_import.changed', () => void refetch());
   const [waiting, setWaiting] = useState(false);
   const check = async () => {  // a ComfyUI still starting answers in a moment: tried for a while before it is an error
     if (!/^https?:\/\//.test(url)) setUrl('http://' + url.trim());

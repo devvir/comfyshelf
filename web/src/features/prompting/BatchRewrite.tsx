@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { client, ok } from '../../api/client';
-import { queryClient } from '../../api/queries';
+import { SAFETY, queryClient } from '../../api/queries';
 import type { components } from '../../api/schema';
 import { useEvent } from '../../lib/events';
 import { Button, copy, Dialog, Dropdown, Group, Hint, Notice, Table, tableText, TextArea, toast, toastError } from '../../ui';
@@ -16,7 +16,7 @@ function useRewrites(ids: number[]) {
   useEvent('prompt.rewritten', e => { if (ids.includes(e.data?.id as number)) void queryClient.invalidateQueries({ queryKey: key }); });
   return useQuery({ queryKey: key, enabled: ids.length > 0,
     queryFn: () => ok(client.GET('/api/prompting/rewrites', { params: { query: { ids: ids.join(',') } } })) as Promise<Rewrite[]>,
-    refetchInterval: q => (q.state.data?.some(r => r.state === 'waiting') ? 2000 : false) });
+    refetchInterval: q => (q.state.data?.some(r => r.state === 'waiting') ? SAFETY() : false) });  // prompt.rewritten says when each is answered
 }
 
 export function BatchRewrite({ texts, onClose }: { texts: string[]; onClose: () => void }) {

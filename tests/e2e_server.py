@@ -65,6 +65,8 @@ def manager_world(on_built=lambda packs: None) -> None:
 
     asked, cards = ASKED, CARDS
 
+    signed_in_at = [0.0]
+
     class Builder(BaseHTTPRequestHandler):
         def do_POST(self):
             if self.path == "/remote":
@@ -78,6 +80,7 @@ def manager_world(on_built=lambda packs: None) -> None:
                 on = json.loads(self.rfile.read(int(self.headers["content-length"])))["on"]
                 ts.clear()
                 ts.update({"state": "login", "login": "https://login.tailscale.com/a/e2e"} if on else {"state": "off"})
+                signed_in_at[0] = time.time() + 3  # someone signs in, in another tab, a few seconds later
                 state.update(running=False, ok=True, step=None, task="tailscale", log=[])
                 self.send_response(202)
                 self.end_headers()
@@ -127,11 +130,9 @@ def manager_world(on_built=lambda packs: None) -> None:
                 return
             if self.path.startswith("/tailscale"):
                 self.wfile.write(json.dumps(ts).encode())
-                if ts["state"] == "login":  # signed in once the page has shown the link a few times
-                    ts["seen"] = ts.get("seen", 0) + 1
-                    if ts["seen"] >= 2:
-                        ts.clear()
-                        ts.update(state="running", address="https://comfyshelf.tail-e2e.ts.net")
+                if ts["state"] == "login" and time.time() >= signed_in_at[0]:  # signed in, a few seconds after the link was shown
+                    ts.clear()
+                    ts.update(state="running", address="https://comfyshelf.tail-e2e.ts.net")
                 return
             if self.path.startswith("/cards"):
                 self.wfile.write(json.dumps({"cards": cards}).encode())

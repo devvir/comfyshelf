@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import type { ComfyStatus } from '../../api/types';
+import { live } from '../../lib/events';
 
 const KEEP = 4;  // jobs whose last frame is kept
 const useFrameStore = create<{ latest: string | null; byJob: Record<string, string> }>(() => ({ latest: null, byJob: {} }));
@@ -34,7 +35,7 @@ export function useFramePolling(on: boolean, st: ComfyStatus | undefined): strin
   const [msg, setMsg] = useState<string | null>('Waiting for ComfyUI…');
   const etags = useRef<Record<string, string | null>>({}), timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const busy = !!st && st.running + st.pending > 0, step = st?.live?.progress?.frame;
-  const told = !!st?.task?.ours;  // its frames are said: nothing to ask for meanwhile
+  const told = !!st?.task?.ours && live();  // its frames are said: nothing to ask for meanwhile (unless the events don't come through)
   // the job the preview box shows first: its frame is the box's
   const jobs = [...new Set([st?.running_id, ...(st?.running_ids ?? [])].filter((x): x is string => !!x))].join();
   useEffect(() => {

@@ -13,7 +13,7 @@ import urllib.error
 import urllib.parse
 from dataclasses import asdict, dataclass
 
-from .. import db, manager
+from .. import db, events, manager
 from . import civitai
 from ._base import Site
 
@@ -87,6 +87,7 @@ class Progress:
 
 state = Progress()
 _lock = threading.Lock()
+_changed = events.throttled("identify.changed")  # the page that shows it reads it again: twice a second at most
 
 
 def _sha256(path) -> str:
@@ -126,6 +127,7 @@ def _run() -> None:
         c.executemany("DELETE FROM model_files WHERE path = ?", [(p,) for p in set(have) - {f["path"] for f in todo}])
         for f in todo:
             state.current = f["name"]
+            _changed()
             h = have.get(f["path"])
             sha = h["sha256"] if h and (h["size"], h["mtime"]) == (f["size"], f["mtime"]) else _sha256(root / f["path"])
             c.execute("INSERT OR REPLACE INTO model_files(path, size, mtime, sha256) VALUES (?,?,?,?)", (f["path"], f["size"], f["mtime"], sha))
@@ -142,6 +144,7 @@ def _run() -> None:
     finally:
         c.commit()
         state.running, state.current = False, ""
+        _changed()
 
 
 def identify() -> dict:

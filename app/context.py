@@ -11,6 +11,8 @@ from . import live, monitor as monitor_mod
 from .monitor import Monitor
 
 monitor_mod.listener = live.tell  # a running job's progress goes to the pages as it happens (job.progress)
+monitor_mod.log_listener = live.logged  # and an engine's new log lines are said (engine.log)
+monitor_mod.back_listener = live.back   # and an engine that answers again (engine.back)
 from .shelf import Shelf
 
 settings = config.load()
@@ -44,11 +46,11 @@ def _engines() -> engines_.Engines:
     out = []
     for i, url in enumerate(engines_.urls(prefs.now().comfy.server.url)):
         client = comfy.Client(url, client_id=cid, models_dir=models, keep=_keep(f"gpu{i}"))
-        out.append(engines_.Engine(f"gpu{i}", client, monitor=Monitor(url, cid, lost=client.restarting)))
+        out.append(engines_.Engine(f"gpu{i}", client, monitor=Monitor(url, cid, lost=client.restarting, engine=f"gpu{i}")))
     every, shared = engines_.shared_url() if len(out) > 1 else None, None
     if every:  # the engine that sees every card (speed.py): there, though it runs only while Speed is on
         client = comfy.Client(every, client_id=cid, models_dir=models, keep=_keep(engines_.SHARED))
-        shared = engines_.Engine(engines_.SHARED, client, engines_.EVERY, Monitor(every, cid, lost=client.restarting))
+        shared = engines_.Engine(engines_.SHARED, client, engines_.EVERY, Monitor(every, cid, lost=client.restarting, engine=engines_.SHARED))
     if len(out) > 1 or db.get_setting(db.connect(), engines_.KNOWN) is not None:
         engines_.renumbered(db.connect(), os.environ.get("ENGINE_CARDS", "").strip() or ",".join(e.client.url for e in out))
     return engines_.Engines(out, shared)

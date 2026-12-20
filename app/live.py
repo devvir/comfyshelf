@@ -8,6 +8,7 @@ import re
 import hashlib
 import threading
 import time
+from collections.abc import Callable
 
 from . import comfy, comfymeta, db
 from .monitor import Monitor
@@ -223,3 +224,21 @@ def tell(monitor: Monitor, pid: str) -> None:
                 t.start()
             return
     _send(monitor, pid)
+
+
+_logs: dict[str, Callable[[], None]] = {}  # each engine's engine.log, said twice a second at most
+
+
+def logged(monitor: Monitor) -> None:
+    """The monitor's log listener: the engine wrote to its log. Said with its engine's id."""
+    from . import events
+    say = _logs.get(monitor.engine)
+    if say is None:
+        say = _logs[monitor.engine] = events.throttled("engine.log", 0.5, None, engine=monitor.engine)
+    say()
+
+
+def back(monitor: Monitor) -> None:
+    """The monitor's back listener: the engine answers again (a restart, a build). Said with its engine's id."""
+    from . import events
+    events.emit("engine.back", None, engine=monitor.engine)

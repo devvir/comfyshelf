@@ -23,13 +23,19 @@ FORMATS = {1: "image/jpeg", 2: "image/png"}
 
 # told when a job moved on (a step, a node, a preview frame): (the monitor, the job's id). live.py sends it to the pages
 listener: Callable[["Monitor", str], None] | None = None
+# told when the engine's log has new lines: (the monitor). The engine log window reads the log then, not on a timer
+log_listener: Callable[["Monitor"], None] | None = None
+# told when the engine answers again after it did not (a restart, a build): (the monitor)
+back_listener: Callable[["Monitor"], None] | None = None
 
 
 class Monitor:
     name = "monitor"
 
-    def __init__(self, url: str, client_id: str, ws_url: str | None = None, lost: Callable[[], None] | None = None):
+    def __init__(self, url: str, client_id: str, ws_url: str | None = None, lost: Callable[[], None] | None = None, engine: str = ""):
         self.client_id = client_id
+        self.engine = engine  # its engine's id (gpu0...): the log it says is that engine's
+        self.url = url
         self.lost = lost  # called when the connection to the engine drops: it stopped, or is restarting
         self.ws_url = (ws_url or self._ws(url)) + f"?clientId={client_id}"
         self.lock = threading.Lock()
@@ -41,12 +47,14 @@ class Monitor:
         self.runs: dict[str, dict] = {}  # the canvas's jobs (and any other) by prompt_id: nodes done, their outputs, an error
         self._stop = threading.Event()
         self._moved = threading.Event()  # another address: drop the connection, connect there
+        self._down = False               # a try to connect failed since the last connection: the next one is a return
 
     @staticmethod
     def _ws(url: str) -> str:
         return url.rstrip("/").replace("http", "ws", 1) + "/ws"
 
     def set_url(self, url: str) -> None:
+        self.url = url
         self.ws_url = self._ws(url) + f"?clientId={self.client_id}"
         self._moved.set()
 
@@ -75,6 +83,11 @@ class Monitor:
                     with self.lock:
                         self.connected, self.error = True, None
                     wait = 1.0
+                    self._logs_on()
+                    if self._down:
+                        self._down = False
+                        if back_listener:
+                            back_listener(self)
                     while not self._stop.is_set() and not self._moved.is_set():
                         try:
                             msg = ws.recv(timeout=1)
@@ -85,6 +98,7 @@ class Monitor:
                         else:
                             self._event(json.loads(msg))
             except Exception as e:  # ComfyUI down or restarting: try again, slower and slower
+                self._down = True
                 with self.lock:
                     was, self.connected, self.error, self.task = self.connected, False, str(e) or type(e).__name__, None
                 if was and self.lost:
@@ -124,7 +138,25 @@ class Monitor:
             r = self.runs.get(prompt_id)
             return {**r, "done": list(dict.fromkeys(r["done"])), "outputs": dict(r["outputs"])} if r else None
 
+    def _logs_on(self) -> None:
+        """The engine asked to send its new log lines over this connection too (ComfyUI's logs subscription): said
+        to the pages as engine.log. An engine without it (another ComfyUI) is simply not followed."""
+        if log_listener is None:
+            return
+        import urllib.request
+        body = json.dumps({"clientId": self.client_id, "enabled": True}).encode()
+        req = urllib.request.Request(self.url.rstrip("/") + "/internal/logs/subscribe", data=body, method="PATCH",
+                                     headers={"Content-Type": "application/json", **shelf_token.headers()})
+        try:
+            urllib.request.urlopen(req, timeout=5).close()
+        except Exception as e:  # noqa: BLE001 - its log is read when the window opens, as before
+            log.debug("the engine's log is not followed: %s", e)
+
     def _event(self, m: dict) -> None:
+        if m.get("type") == "logs":
+            if log_listener:
+                log_listener(self)
+            return
         moved = self._take(m)
         if moved and listener:
             listener(self, moved)

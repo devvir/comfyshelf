@@ -1,16 +1,24 @@
 // Inspect's reads and writes: which checkers run here (and each user's defaults), their models' downloads, the jobs.
 import { useQuery } from '@tanstack/react-query';
 import { client, ok } from '../../api/client';
-import { queryClient } from '../../api/queries';
+import { SAFETY, queryClient } from '../../api/queries';
+import { gathered, spaced, useEvent } from '../../lib/events';
 import type { InspectChecker, InspectInfo } from '../../api/types';
 
 const KEY = 'inspect';
 
-/** What can run here, read while shown; again every two seconds while a model downloads. */
-export const useInspect = (on = true) => useQuery({
-  queryKey: [KEY], queryFn: () => ok(client.GET('/api/inspect')), enabled: on, staleTime: 0,
-  refetchInterval: q => q.state.data?.checkers.some(c => c.models.some(m => m.download?.state === 'downloading') || c.install?.state === 'installing') ? 2000 : false,
-});
+/** What can run here, read while shown; again when a model download or a checker's install moves on (its download's
+ * events, the builder's build.changed). */
+export function useInspect(on = true) {
+  useEvent(['download.started', 'download.ended', 'build.changed'], gatheredRead);
+  useEvent('download.progress', movingRead);  // a model's bar sums its files' downloads: read again while one moves
+  return useQuery({
+    queryKey: [KEY], queryFn: () => ok(client.GET('/api/inspect')), enabled: on, staleTime: 0,
+    refetchInterval: q => q.state.data?.checkers.some(c => c.models.some(m => m.download?.state === 'downloading') || c.install?.state === 'installing') ? SAFETY() : false,
+  });
+}
+const read = () => void queryClient.invalidateQueries({ queryKey: [KEY] });
+const gatheredRead = gathered(read, 300), movingRead = spaced(read, 1500);
 
 export const setInspect = (t: InspectInfo) => queryClient.setQueryData([KEY], t);
 

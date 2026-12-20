@@ -8,6 +8,7 @@ export { K };
 import type { paths } from './schema';
 import type { ComfyStatus } from './types';
 import { session } from '../store/session';
+import { live } from '../lib/events';
 
 export const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 5_000, refetchOnWindowFocus: false, retry: 1 } },
@@ -44,8 +45,9 @@ export function usePref<T = unknown>(key: string): T | undefined {
   return usePrefs().data?.find(p => p.key === key)?.value as T | undefined;
 }
 
-/** Data the server's events keep fresh (lib/events.ts) is still read now and then, slowly: in case one was missed. */
-export const SAFETY = 60_000;
+/** How often data the server's events keep fresh (lib/events.ts) is read anyway: once a minute while the events come
+ * through, in case one was missed; every few seconds while they don't (a proxy holding them back, the stream down). */
+export const SAFETY = (): number => (live() ? 60_000 : 3_000);
 
 // ComfyUI and the shelf's jobs: told by events (queue/listeners.ts: a job queued, started, moved on, ended)
 const statusQuery = {
@@ -74,18 +76,19 @@ export const useLabels = () => useQuery({ queryKey: [K.labels], queryFn: () => o
 export const useCanvasNodes = () => useQuery({ queryKey: [K.canvasNodes], queryFn: () => ok(client.GET('/api/canvas/nodes')), staleTime: 300_000 });
 export const useCanvasWorkflows = (enabled: boolean) => useQuery({ queryKey: [K.canvasWorkflows], queryFn: () => ok(client.GET('/api/canvas/workflows')), enabled, staleTime: 0 });
 // the Manager: the engine's release and packs, the builder, catalogues, downloads
-export const useEngine = (building: boolean) => useQuery({ queryKey: [K.engine], queryFn: () => ok(client.GET('/api/manager/engine')), refetchInterval: building ? 3000 : 15_000, staleTime: 0 });
+// the engine and its build: read again when the build moves on (build.changed, manager/listeners.ts)
+export const useEngine = (_building: boolean) => useQuery({ queryKey: [K.engine], queryFn: () => ok(client.GET('/api/manager/engine')), refetchInterval: SAFETY, staleTime: 0 });
 export const useBuild = () => useQuery({ queryKey: [K.build], queryFn: () => ok(client.GET('/api/manager/build')),
-  refetchInterval: q => q.state.data?.running ? 1500 : 10_000, staleTime: 0, retry: false });
+  refetchInterval: SAFETY, staleTime: 0, retry: false });
 export const usePackCatalog = (q: string) => useQuery({ queryKey: [K.packCatalog, q], queryFn: () => ok(client.GET('/api/manager/catalog', { params: { query: { q } } })),
   placeholderData: keepPreviousData, staleTime: 60_000 });
 export const useModelCatalog = (q: string, on = true) => useQuery({ queryKey: [K.modelCatalog, q], queryFn: () => ok(client.GET('/api/manager/models', { params: { query: { q } } })), enabled: on,
   placeholderData: keepPreviousData, staleTime: 60_000 });
 /** Every model download (the user's own; root's: all), one list wherever downloads show. */
 export const useDownloads = (on = true) => useQuery({ queryKey: [K.downloads], enabled: on, queryFn: () => ok(client.GET('/api/manager/downloads')),
-  // told by events (downloads/listeners.ts); read now and then in case one was missed, and every 2 s while one is under
-  // way, so a download that ends is seen behind a proxy that holds the events back
-  refetchInterval: q => (q.state.data?.some(d => d.state === 'queued' || d.state === 'downloading') ? 2_000 : SAFETY), staleTime: 0 });
+  // told by events (downloads/listeners.ts); read now and then in case one was missed, and every few seconds while the
+  // events don't come through (a proxy holding them back): a download that ends is seen there too
+  refetchInterval: () => SAFETY(), staleTime: 0 });
 export const useReleases = (on: boolean) => useQuery({ queryKey: [K.releases], queryFn: () => ok(client.GET('/api/manager/comfyui/releases')), enabled: on, staleTime: 600_000 });
 export const usePrompts = () => useQuery({ queryKey: [K.prompts], queryFn: () => ok(client.GET('/api/prompts')) });
 

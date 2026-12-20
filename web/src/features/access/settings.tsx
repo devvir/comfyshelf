@@ -6,7 +6,8 @@ import { useState } from 'react';
 import { Group, Stack, Text } from '../../ui';
 import { useQuery } from '@tanstack/react-query';
 import { client, errorText, ok } from '../../api/client';
-import { queryClient, useBuild, usePrefs } from '../../api/queries';
+import { SAFETY, queryClient, useBuild, usePrefs } from '../../api/queries';
+import { onEvent } from '../../lib/events';
 import type { SettingsPageDef } from '../../app/settingsPages';
 import { ask, Button, Code, Dropdown, FormRow, FormSection, Hint, NumberField, Table, Tag, TextField, toast, Toggle } from '../../ui';
 import { useAccess } from './AccessGate';
@@ -39,11 +40,16 @@ function Password({ has, root }: { has: boolean; root: boolean }) {
   </FormSection>;
 }
 
+// What can change outside ComfyShelf (a tunnel started in a terminal, Tailscale's sign-in finished in another tab) is
+// read again when you come back to this tab; what the builder changes, when it says so (build.changed).
+const OUTSIDE = { refetchOnWindowFocus: true, refetchInterval: SAFETY } as const;
+onEvent(['build.changed', 'engine.back'], () => { for (const k of ['reach', 'tailscale']) void queryClient.invalidateQueries({ queryKey: [k] }); });
+
 /** How far the page reaches (root): this machine, the local network, everywhere; and the guest, when everywhere. */
 function Reach({ has }: { has: boolean }) {
-  const { data, error } = useQuery({ queryKey: ['reach'], queryFn: () => ok(client.GET('/api/access/reach')), staleTime: 0, refetchInterval: 5000 });  // a tunnel started meanwhile shows
+  const { data, error } = useQuery({ queryKey: ['reach'], queryFn: () => ok(client.GET('/api/access/reach')), staleTime: 0, ...OUTSIDE });  // a tunnel started meanwhile shows
   const { data: build } = useBuild();
-  const { data: ts } = useQuery({ queryKey: ['tailscale'], queryFn: () => ok(client.GET('/api/access/tailscale')), refetchInterval: 4000 });
+  const { data: ts } = useQuery({ queryKey: ['tailscale'], queryFn: () => ok(client.GET('/api/access/tailscale')), staleTime: 0, ...OUTSIDE });
   const prefs = usePrefs();
   const busy = !!build?.running && build.task === 'remote';
   // the menu shows the new choice at once, with a spinner until it is applied (the page's server restarts with it);
@@ -81,7 +87,7 @@ function Reach({ has }: { has: boolean }) {
 
 /** The page on your Tailscale network, over HTTPS (root): installing the app and notifications need it. */
 function Tailscale({ has }: { has: boolean }) {
-  const { data } = useQuery({ queryKey: ['tailscale'], queryFn: () => ok(client.GET('/api/access/tailscale')), refetchInterval: 4000 });
+  const { data } = useQuery({ queryKey: ['tailscale'], queryFn: () => ok(client.GET('/api/access/tailscale')), staleTime: 0, ...OUTSIDE });
   const { data: build } = useBuild();
   const busy = !!build?.running && build.task === 'tailscale';
   if (!data || data.state === 'unavailable') return null;

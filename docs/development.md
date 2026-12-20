@@ -143,7 +143,7 @@ cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot 
 
 **Frontend** (`web/`)
 
-- React + TypeScript with Mantine (components, theme in `src/theme.ts`), TanStack Query for everything read from the server (`src/api/queries.ts`: polling, caching, and `refresh.*` after a change, so whatever shows a name or an image updates by itself), Zustand for what the page remembers (`src/store/ui.ts`, kept in the browser) and what lives while it's open (`src/store/session.ts`). A store the browser keeps is kept per user: it calls `perUser` (`src/store/kept.ts`), so another user signing in on the same browser starts with their own.
+- React + TypeScript with Mantine (components, theme in `src/theme.ts`), TanStack Query for everything read from the server (`src/api/queries.ts`: caching, reading again when an event says so, and `refresh.*` after a change, so whatever shows a name or an image updates by itself), Zustand for what the page remembers (`src/store/ui.ts`, kept in the browser) and what lives while it's open (`src/store/session.ts`). A store the browser keeps is kept per user: it calls `perUser` (`src/store/kept.ts`), so another user signing in on the same browser starts with their own.
 - Components in `src/ui/`, by level (atomic design): `atoms/` (one control or piece of text each: Button, IconButton, Dropdown, NumberField with presets for denoise, CFG, steps, seed and size, TextField, Notice, Tag, SectionTitle...), `molecules/` (a few atoms as one unit: FormRow, ComfySelect, LoraList, LoraToggles, SeedsPicker, ScopePicker, QueueButton, AutoButton, Pager, InlineEdit, KeyValues, MissingNotice...), `organisms/` (Dialog with its QueueFooter, FormSection, the context menu, the selection bar, the zoomable image), `templates/` (TabView, SidebarLayout, DialogLayout).
 - The views, one folder per part in `src/features/` (gallery, detail, canvas, queue, gen, enhance, settings, attributes, access and the rest), are the pages: data and wiring built from `src/ui`, never from Mantine's controls directly (`npm run lint` fails on that); a new kind of control goes into `src/ui` first.
 - Windows that queue work (New task, Enhance, a template's window from the Enhance menu) are built from the same pieces, so a new one composes them rather than drawing its own:
@@ -172,6 +172,12 @@ The page gets the events of the space it shows as a stream (`/api/events`); `src
 listeners, and marks the ones the page itself caused (it showed those already). When the stream drops and comes back,
 `stream.back` is said, and the listeners read again what they show.
 
+The page does not poll. What changes is said by an event, and the page either takes the new value from it (a job's
+progress, a download's) or reads that one thing again. Something that changes in bursts is said a few times a second
+at most, and the last of a burst is always said (`events.throttled`). Data the events keep fresh is still read once a
+minute (`SAFETY` in `src/api/queries.ts`), in case one was missed. What changes outside ComfyShelf, such as the
+builder's tasks, is followed on the server, once for every page, and said as an event.
+
 | Event | When |
 |---|---|
 | `image.arrived` | A new image is in the library |
@@ -180,9 +186,14 @@ listeners, and marks the ones the page itself caused (it showed those already). 
 | `image.gone` | Images were trashed, deleted, went missing, or their file holds another picture |
 | `image.restored` | Images came back from the trash |
 | `job.queued`, `job.started`, `job.ended` | A job was added, handed to the engine, or ended (done, failed, cancelled) |
+| `job.progress` | A running job moved on: a node, a step or a preview frame (a few a second at most) |
 | `queue.empty` | The queue ran out of jobs (with how many were done and failed) |
-| `download.ended` | A model download ended |
-| `engine.stopped` | The engine stopped answering |
+| `queue.changed` | The queue's order, its pins or its pause changed |
+| `download.started`, `download.progress`, `download.ended` | A model download began, moved on (about once a second), or ended |
+| `scan.changed`, `identify.changed`, `queue_import.changed`, `import.changed` | A long task moved on or ended; its state route says where it stands |
+| `build.changed` | A task of the builder (a build, a container, Tailscale) moved on or ended |
+| `engine.stopped`, `engine.back` | An engine stopped answering, or answers again |
+| `engine.log` | An engine wrote to its log |
 
 ### Actions that show at once
 

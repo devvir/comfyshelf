@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Group } from '../../ui';
 import { useCanvasNodes, useDownloads, useStatus } from '../../api/queries';
+import { onEvent, spaced, whileDown } from '../../lib/events';
 import { ui } from '../../store/ui';
 import { goTool } from '../../app/nav';
 import { Button, ComfySelect, EngineNotice, Hint, Notice, ProgressBar, SectionTitle, Segmented, TextArea, toastError, Tour, type TourStep } from '../../ui';
@@ -56,14 +57,22 @@ function Create() {
   const [pid, setPid] = useState<string | null>(null), [state, setState] = useState<Awaited<ReturnType<typeof runState>> | null>(null);
   const [made, setMade] = useState<unknown>(null);
   const use = model && models.includes(model) ? model : models[0];
-  useEffect(() => {
+  useEffect(() => {  // the job, read as it moves on (job.progress, once a second at most) and when it ends
     if (!pid) return;
-    const t = setInterval(async () => {
+    let over = false;
+    const read = async () => {
+      if (over) return;
       const r = await runState(pid).catch(() => null);
       if (r) setState(r);
-      if (r?.finished) clearInterval(t);
-    }, 800);
-    return () => clearInterval(t);
+      if (r?.finished) over = true;
+    };
+    const moving = spaced(read, 1000);
+    const stop = onEvent(['job.progress', 'job.started', 'job.ended', 'stream.back'], e => {
+      if (e.name === 'stream.back' || e.data.id === pid) { if (e.name === 'job.progress') moving(); else void read(); }
+    });
+    const asked = whileDown(() => void read(), 1000);
+    void read();
+    return () => { over = true; stop(); asked(); };
   }, [pid]);
   const create = async () => {
     try {

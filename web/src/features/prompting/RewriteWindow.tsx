@@ -4,7 +4,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { client, ok } from '../../api/client';
-import { queryClient } from '../../api/queries';
+import { SAFETY, queryClient } from '../../api/queries';
 import type { components } from '../../api/schema';
 import { useEvent } from '../../lib/events';
 import { Button, Dialog, Dropdown, Group, Hint, Notice, SectionTitle, TextArea, toastError } from '../../ui';
@@ -25,7 +25,7 @@ function useRewrite(id: number | null) {
   useEvent('prompt.rewritten', e => { if (e.data?.id === id) void queryClient.invalidateQueries({ queryKey: [KEY, 'rewrite', id] }); });
   return useQuery({ queryKey: [KEY, 'rewrite', id], enabled: id != null,
     queryFn: () => ok(client.GET('/api/prompting/rewrite/{rid}', { params: { path: { rid: id! } } })) as Promise<Rewrite>,
-    refetchInterval: q => (q.state.data?.state === 'waiting' ? 2000 : false) });
+    refetchInterval: q => (q.state.data?.state === 'waiting' ? SAFETY() : false) });  // prompt.rewritten says when it is answered
 }
 
 export function RewriteWindow({ opened, text, family, onUse, onClose }: {

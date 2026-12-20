@@ -16,7 +16,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from . import comfy, jobqueue
+from . import comfy, events, jobqueue
 
 QM = "/queue_manager"  # the Queue Manager extension (github.com/QuietNoise/comfyui_queue_manager) in the other ComfyUI
 
@@ -106,8 +106,12 @@ def _node_types(engine: comfy.Client) -> dict:
             if not e.starting:
                 raise
             state["waiting"] = True
+            _changed()
             time.sleep(2)
     raise comfy.ComfyError("The engine did not start in time.")
+
+
+_changed = events.throttled("queue_import.changed")  # the page that shows it reads it again: twice a second at most
 
 
 def _bring(url: str, source: str, engine: comfy.Client) -> None:
@@ -137,11 +141,13 @@ def _bring(url: str, source: str, engine: comfy.Client) -> None:
                 if state["added"] % 50 == 0:
                     _keep()
             state["done"] += 1
+            _changed()
     except comfy.ComfyError as e:
         state["error"] = str(e)
     finally:
         _keep()
         state.update(running=False, waiting=False)
+        _changed()
 
 
 def start(url: str, source: str, engine: comfy.Client) -> None:
@@ -150,4 +156,5 @@ def start(url: str, source: str, engine: comfy.Client) -> None:
             raise RuntimeError("A queue import is already running.")
         state.update(running=True, done=0, total=0, added=0, skipped=0, failed=0, reasons={}, missing={}, lacking=0, error=None, url=url, source=source, waiting=False)
     here = contextvars.copy_context()  # the jobs land in the space of whoever started this
+    _changed()
     threading.Thread(target=here.run, args=(_bring, url, source, engine), daemon=True, name="queue-import").start()

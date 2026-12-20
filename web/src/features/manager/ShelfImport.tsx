@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { client, ok } from '../../api/client';
+import { SAFETY } from '../../api/queries';
 import type { components } from '../../api/schema';
 import { bytes, count, plural } from '../../lib/format';
 import { useEvent } from '../../lib/events';
@@ -53,7 +54,7 @@ function asked(q: Question): [string, string[]] {
 
 export function ShelfImport() {
   const { data: s, refetch } = useQuery({ queryKey: ['shelf-import'], queryFn: () => ok(client.GET('/api/import')),
-    refetchInterval: q => RUNNING.includes(q.state.data?.stage ?? '') ? 3000 : false });  // the events say more often; this, if one is missed
+    refetchInterval: q => RUNNING.includes(q.state.data?.stage ?? '') ? SAFETY() : false });  // import.changed says when it moves on; this, if one is missed
   useEvent('import.changed', () => void refetch());
   const [address, setAddress] = useState(''), [password, setPassword] = useState(''), [sending, setSending] = useState('');
   useEffect(() => { if (s?.address && !address) setAddress(s.address); }, [s?.address]);  // eslint-disable-line react-hooks/exhaustive-deps

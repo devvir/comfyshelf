@@ -289,7 +289,10 @@ def _builder(method: str, path: str, body: dict | None = None, timeout: float = 
     req = urllib.request.Request(base + path, method=method, data=data, headers={"content-type": "application/json", **shelf_token.headers()})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            return r.status, json.loads(r.read() or b"{}")
+            out = r.status, json.loads(r.read() or b"{}")
+        if method == "POST" and out[0] < 300:
+            follow()  # it may have begun a task: the pages are told how it goes
+        return out
     except urllib.error.HTTPError as e:
         return e.code, json.loads(e.read() or b"{}")
     except (urllib.error.URLError, TimeoutError, OSError):
@@ -302,6 +305,49 @@ def apply() -> None:
         raise ManagerError("A build is already running.")
     if code >= 300:
         raise ManagerError(body.get("error") or f"The builder answered with error {code}.")
+
+
+
+_following = threading.Lock()
+_follow_until = [0.0]  # followed at least until then: each request to the builder moves it on
+
+
+def follow() -> None:
+    """What the builder was just asked to do (a build, HADM's container, Tailscale, the cards...), followed until it
+    ends: the builder is another process, so its state is asked for here, once a second, and said to the pages when
+    it changed (build.changed). One look for every page, however many asked: each ask keeps the one follower going
+    for a few seconds more (a task the builder has not begun yet is waited for). Tailscale starting or waiting for
+    its sign-in (done in another tab) is followed too, until it runs or is off."""
+    _follow_until[0] = time.monotonic() + 5
+    if not _following.acquire(blocking=False):
+        return  # the one following now goes on until then
+
+    def go():
+        from . import events
+        seen = None
+        try:
+            for _ in range(4 * 3600):  # a task takes minutes, a sign-in a while; never forever
+                try:
+                    now = build_status()
+                except ManagerError:
+                    now = None
+                try:
+                    ts = tailscale().get("state")
+                except Exception:  # noqa: BLE001 - no Tailscale here
+                    ts = None
+                key = json.dumps([now, ts], sort_keys=True, default=str)
+                if key != seen:
+                    seen = key
+                    events.emit("build.changed")
+                busy = (now is not None and now.get("running")) or ts in ("starting", "login")
+                if not busy and time.monotonic() > _follow_until[0]:
+                    return
+                time.sleep(1)
+        finally:
+            _following.release()
+            if time.monotonic() < _follow_until[0]:  # asked again as this one ended: followed again
+                follow()
+    threading.Thread(target=go, daemon=True, name="builder-follow").start()
 
 
 def build_status() -> dict:

@@ -2,6 +2,7 @@
 // downloaded into their folder, node packs installed. Root's to do; anyone else sees where each comes from.
 import { useEffect, useRef, useState } from 'react';
 import { useBuild, useDownloads } from '../../api/queries';
+import { onEvent, whileDown } from '../../lib/events';
 import { ask, Button, MissingNotice, toastError, type Needed } from '../../ui';
 import { GetFile } from '../downloads/GetFile';
 import { useAccess } from '../access/AccessGate';
@@ -38,15 +39,16 @@ export function NeededFiles({ items, blocking, changed }: { items: Needed[]; blo
     all={waiting.length > 1 ? <Button size="xs" onClick={() => waiting.forEach(get)}>Download all</Button> : undefined} />;
 }
 
-/** After an install's build ends, the engine restarts with the pack: the needs are read again every few seconds
- * until fewer packs are missing, or a minute passes. */
+/** After an install's build ends, the engine restarts with the pack: the needs are read again when it answers again
+ * (engine.back), until fewer packs are missing, or a minute passes. */
 function useWhileStarting(on: boolean, packs: number, changed: () => void, done: () => void) {
   const before = useRef(packs);
   useEffect(() => {
     if (!on) { before.current = packs; return; }
     if (packs < before.current) { done(); return; }
-    let tries = 0;
-    const t = setInterval(() => { changed(); if (++tries > 20) { clearInterval(t); done(); } }, 3000);
-    return () => clearInterval(t);
+    const stop = onEvent(['engine.back', 'build.changed', 'stream.back'], () => changed()), asked = whileDown(changed);
+    changed();  // it may be back already
+    const t = setTimeout(done, 60_000);
+    return () => { stop(); asked(); clearTimeout(t); };
   }, [on, packs]);  // eslint-disable-line react-hooks/exhaustive-deps
 }

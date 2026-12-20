@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Group } from '../../ui';
 import { client, ok } from '../../api/client';
 import { queryClient, useBuild } from '../../api/queries';
+import { onEvent, whileDown } from '../../lib/events';
 import { ask, Button, Check, ExpandButton, Hint, Link, Notice, ProgressBar, Table, toast, toastError } from '../../ui';
 import { installPacks, short } from './actions';
 import { BuildLog } from './BuildLog';
@@ -42,15 +43,17 @@ export function PacksFor({ types, onClose }: { types: string[]; onClose: () => v
   useEffect(() => {  // the build ended
     if (phase === 'building' && build?.running === false && build.ok != null) setPhase(build.ok ? 'starting' : 'failed');
   }, [phase, build?.running, build?.ok]);
-  useEffect(() => {  // then the engine restarts: wait for it to answer with the new nodes
+  useEffect(() => {  // then the engine restarts: its nodes read when it answers again (engine.back), with the new ones
     if (phase !== 'starting') return;
-    let tries = 0;
-    const t = setInterval(async () => {
+    let over = false;
+    const look = async () => {
       const d = await reloadNodes().catch(() => null);
-      if (d && types.every(x => x in d.nodes)) { clearInterval(t); setPhase('done'); toast('Installed'); onClose(); }
-      else if (++tries > 60) { clearInterval(t); setPhase('done'); }
-    }, 3000);
-    return () => clearInterval(t);
+      if (!over && d && types.every(x => x in d.nodes)) { over = true; setPhase('done'); toast('Installed'); onClose(); }
+    };
+    const stop = onEvent(['engine.back', 'build.changed', 'stream.back'], () => void look()), asked = whileDown(() => void look());
+    void look();  // it may be back already
+    const t = setTimeout(() => { if (!over) { over = true; setPhase('done'); } }, 180_000);
+    return () => { over = true; stop(); asked(); clearTimeout(t); };
   }, [phase]);  // eslint-disable-line react-hooks/exhaustive-deps
   const busy = phase === 'building' || phase === 'starting';
   const packs = new Map<string, { title: string; stars?: number; types: string[] }>();
