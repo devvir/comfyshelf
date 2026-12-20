@@ -7,7 +7,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from .. import comfy, context, db, families, may, shelf, users
+from .. import comfy, context, db, families, may, model_folders, shelf, users
 from ..explore import mine
 from ..comfymeta import strip_ext
 
@@ -43,7 +43,9 @@ def models():
         raise HTTPException(502, str(e))
     over, known, al, notes = shelf.family_overrides(c), shelf.known_families(c), db.aliases(c), db.notes(c)
     P = users.profile_id()
-    used = dict(c.execute(f"SELECT model_file, COUNT(*) FROM images WHERE missing = {IMG.PRESENT} AND profile=? AND model_file IS NOT NULL GROUP BY model_file", (P,)).fetchall())  # how much this space uses each
+    used: dict[str, int] = {}  # how much this space uses each, by name: a file moved into another folder is the same model
+    for f, n in c.execute(f"SELECT model_file, COUNT(*) FROM images WHERE missing = {IMG.PRESENT} AND profile=? AND model_file IS NOT NULL GROUP BY model_file", (P,)):
+        used[strip_ext(f)] = used.get(strip_ext(f), 0) + n
     lora_used: dict[str, int] = {}
     for r in c.execute(f"SELECT lora_names, COUNT(*) n FROM images WHERE missing = {IMG.PRESENT} AND profile=? AND lora_names != '' GROUP BY lora_names", (P,)):
         for x in (r["lora_names"] or "").split("|"):
@@ -52,7 +54,7 @@ def models():
     den = []
     for f, (cls, _key, kind) in files.items():
         fam, src = shelf.family_source(f, over, known)
-        den.append({"file": f, "kind": shelf.KIND_LABEL[kind], "loader": cls, "family": fam, "source": src, "images": used.get(f, 0),
+        den.append({"file": f, "kind": shelf.KIND_LABEL[kind], "loader": cls, "family": fam, "source": src, "images": used.get(strip_ext(f), 0),
                     "short": strip_ext(f), "alias": al.get(("model", strip_ext(f)), ""), "note": notes.get(("model", strip_ext(f)), "")})
     lo, words = [], mine.words()
     for f in loras:
@@ -73,7 +75,8 @@ def models():
                                                   "used_by": sorted(set(by.get(f, [])))} for f in others[k]]}
            for k, (label, _l) in OTHERS.items()]
     return {"denoisers": _group(den), "loras": _group(lo), "others": oth,
-            "families": [[k, f.label] for k, f in families.FAMILIES.items()] + [[k, families.label(k)] for k in families.OTHER_NAMES]}
+            "families": [[k, f.label] for k, f in families.FAMILIES.items()] + [[k, families.label(k)] for k in families.OTHER_NAMES],
+            "unmoved": list(model_folders.unmoved)}
 
 
 # where each kind of model is kept, under the models folder (a file is named from one of them, as ComfyUI lists it)

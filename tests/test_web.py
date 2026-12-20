@@ -1794,7 +1794,7 @@ def test_explorer(monkeypatch):
             m = c.get("/api/explore/model", params={"source": "civitai", "id": "11"}).json()
             v = m["versions"][0]
             assert m["description"] == "A style.\nUse it well." and v["words"] == ["cafestyle"] and len(v["pictures"]) == 1
-            assert [(f["name"], f["folder"], f["installed"], f["size"]) for f in v["files"]] == [("cafe_style_v2.safetensors", "loras", "loras", 2048 * 1024)]  # here already, by name
+            assert [(f["name"], f["folder"], f["installed"], f["size"]) for f in v["files"]] == [("cafe_style_v2.safetensors", "loras/SDXL", "loras", 2048 * 1024)]  # into its family's folder; here already, by name
             ex = c.get("/api/explore/examples", params={"source": "civitai", "version": "111"}).json()
             assert "withMeta=true" in asked[-1]  # the site leaves out how pictures were generated unless asked
             assert {k: v for k, v in ex[0]["meta"].items() if v is not None} == {"prompt": "a cafe", "negative": "blurry", "sampler": "Euler a", "steps": 28, "cfg": 5, "seed": 7}

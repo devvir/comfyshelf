@@ -5996,6 +5996,11 @@ export interface components {
             loras: components["schemas"]["FamilyFiles"][];
             /** Others */
             others: components["schemas"]["KindFiles"][];
+            /**
+             * Unmoved
+             * @default []
+             */
+            unmoved?: string[];
         };
         /** ModuleAttribute */
         ModuleAttribute: {

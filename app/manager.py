@@ -606,6 +606,21 @@ def _placed(d: Download, part: Path, dest: Path) -> Path:
     return moved
 
 
+def _into_family(d: Download, at: Path) -> None:
+    """A model that arrived directly in a kind's folder (checkpoints/), into its family's folder when its family is
+    known (model_folders)."""
+    from . import db, model_folders
+    kind = d.folder.split("/")
+    if len(kind) != 1 or kind[0] not in model_folders.KINDS:
+        return
+    try:
+        rel = model_folders.place(db.connect(), _models_root(), kind[0], at.name)
+    except OSError:
+        return  # it stays where it arrived
+    if rel:
+        d.folder = f"{kind[0]}/{rel.rsplit('/', 1)[0]}"
+
+
 def _download(d: Download, dest: Path, token: str | None) -> None:
     """The file, into <name>.part, then its name once whole. What a stopped download (a restart, a dropped
     connection) left in the .part is kept, and the site is asked for the rest only (a Range request, with If-Range:
@@ -629,8 +644,10 @@ def _download(d: Download, dest: Path, token: str | None) -> None:
             _drop_part(part)
             d.state, d.error = "failed", "The downloaded file does not match the site's checksum. Retry downloads it again."
         else:
-            part.replace(_placed(d, part, dest))
+            at = _placed(d, part, dest)
+            part.replace(at)
             _part_meta(part).unlink(missing_ok=True)
+            _into_family(d, at)
             d.state = "done"
     except InterruptedError:  # cancelled: nothing of it kept
         _drop_part(part)

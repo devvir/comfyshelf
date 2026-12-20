@@ -1,0 +1,112 @@
+"""Models in their family's folder: a model file directly in a kind's folder (checkpoints/x.safetensors) whose family is
+known goes into that family's folder (checkpoints/SDXL/x.safetensors), where the folder itself tells its family. Done
+when ComfyShelf starts and when a download arrives. Files already in a folder stay where they are: that is the
+user's own order.
+
+The same file already in the family's folder (an import brought it, or it was downloaded twice): the copy in the
+kind's folder is removed. A different file of that name there: neither moves, and Tools > Models lists it.
+
+Workflows that name the file where it was find it under the same name (shelf.resolve, when a job is handed to the
+engine), so nothing made before the move stops working."""
+from __future__ import annotations
+
+import logging
+import os
+from pathlib import Path
+
+from . import db, families, shelf
+
+log = logging.getLogger("comfyshelf.models")
+
+KINDS = ("checkpoints", "diffusion_models", "unet", "loras")  # the kinds of model that have a family
+MODEL = (".safetensors", ".sft", ".ckpt", ".pt", ".pth", ".gguf")
+
+unmoved: list[str] = []  # what could not go into its family's folder (a different file of that name is there)
+
+
+def folder_for(family: str, file: str) -> str:
+    """A family's folder name: its line of its own (Pony, Illustrious), else its name (SDXL, Flux.2, Wan)."""
+    return families.kin(family, file) or families.label(family)
+
+
+def same_file(a: Path, b: Path) -> bool:
+    """The same file twice: the same size, start and end (a model file is too big to read whole for this)."""
+    try:
+        if os.path.samefile(a, b):
+            return True
+        size = a.stat().st_size
+        if size != b.stat().st_size:
+            return False
+        part = 1 << 20
+        with a.open("rb") as x, b.open("rb") as y:
+            if x.read(part) != y.read(part):
+                return False
+            x.seek(max(0, size - part))
+            y.seek(max(0, size - part))
+            return x.read(part) == y.read(part)
+    except OSError:
+        return False
+
+
+def _companions(src: Path) -> list[Path]:
+    """The files that go with a model beside it: a preview picture, a model site's info (x.preview.png, x.civitai.info)."""
+    stem = src.name[: -len(src.suffix)]
+    return [p for p in src.parent.iterdir() if p != src and p.is_file() and p.name.startswith(stem + ".") and not p.name.endswith(".part")
+            and p.suffix.lower() not in MODEL]
+
+
+def place(c, root: Path, kind: str, name: str, over: dict | None = None, known: dict | None = None) -> str | None:
+    """One file directly in a kind's folder, into its family's folder when its family is known: its new path
+    within the kind's folder, or None when it stays."""
+    over = shelf.family_overrides(c) if over is None else over
+    known = shelf.known_families(c) if known is None else known
+    family, _how = shelf.family_source(name, over, known)
+    if not family or family == shelf.NOT_A_MODEL:
+        return None
+    rel = f"{folder_for(family, name)}/{name}"
+    src, dest = root / kind / name, root / kind / rel
+    if dest.exists():
+        if not same_file(src, dest):
+            unmoved.append(f"{kind}/{name}")
+            return None
+        for p in [src, *_companions(src)]:
+            if not (dest.parent / p.name).exists():  # a picture or info only this copy had: kept with the one that stays
+                os.replace(p, dest.parent / p.name)
+            elif p != src:
+                p.unlink()
+        src.unlink(missing_ok=True)
+        log.info("removed %s/%s: the same file is in %s", kind, name, rel)
+    else:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        for p in _companions(src):
+            if not (dest.parent / p.name).exists():
+                os.replace(p, dest.parent / p.name)
+        os.replace(src, dest)
+        log.info("moved %s/%s into %s", kind, name, rel)
+    if name in over:  # the family you said goes with the file
+        shelf.set_family(c, rel, over[name])
+        shelf.set_family(c, name, None)
+    return rel
+
+
+def tidy(root: Path | None, c=None) -> int:
+    """Every model file directly in a kind's folder, into its family's folder: how many moved (or were duplicates).
+    c: the connection to write a moved file's family on (an import's own, mid-import)."""
+    unmoved.clear()
+    if not root or not root.is_dir():
+        return 0
+    c = c or db.connect()
+    over, known = shelf.family_overrides(c), shelf.known_families(c)
+    n = 0
+    for kind in KINDS:
+        top = root / kind
+        if not top.is_dir():
+            continue
+        for p in sorted(top.iterdir()):
+            if p.is_file() and not p.is_symlink() and p.suffix.lower() in MODEL:
+                try:
+                    if place(c, root, kind, p.name, over, {} if kind == "loras" else known):  # images tell a model's family, not a LoRA's
+                        n += 1
+                except OSError as e:  # a file in use elsewhere, a read-only folder: it stays where it is
+                    log.warning("could not move %s/%s: %s", kind, p.name, e)
+    return n

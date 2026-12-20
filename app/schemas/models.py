@@ -36,6 +36,7 @@ class Models(Out):
     loras: list[FamilyFiles]
     others: list[KindFiles]
     families: list[tuple[str, str]]
+    unmoved: list[str] = []  # models left outside their family's folder: a different file of that name is there
 
 
 class WorkflowMissing(Out):

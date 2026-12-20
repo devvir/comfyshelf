@@ -1,0 +1,58 @@
+"""Models in their family's folder: moved there when ComfyShelf starts, downloaded there, and found there by the
+workflows that named them where they were."""
+from pathlib import Path
+
+from app import db, model_folders, shelf
+from app.explore import civitai
+
+
+def _put(p: Path, data: bytes = b"m" * 4096) -> Path:
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_bytes(data)
+    return p
+
+
+def test_a_model_in_a_kinds_folder_goes_into_its_familys_folder(tmp_path):
+    db.init(tmp_path / "t.sqlite")
+    c = db.connect()
+    root = tmp_path / "models"
+    _put(root / "checkpoints" / "juggernautXL_v9.safetensors")       # its name says SDXL
+    _put(root / "checkpoints" / "juggernautXL_v9.preview.png", b"p")  # what goes with it
+    _put(root / "checkpoints" / "mystery.safetensors")               # a family nothing tells: it stays
+    _put(root / "loras" / "pony_style_v2.safetensors")              # Pony, a line of SDXL: its own folder
+    _put(root / "diffusion_models" / "smoothMixWan2214B_i2vV20High.safetensors")
+    _put(root / "checkpoints" / "mine" / "fluxDev.safetensors")       # already in a folder: yours, left there
+    _put(root / "checkpoints" / "SDXL" / "dreamshaperXL.safetensors", b"same" * 1024)
+    _put(root / "checkpoints" / "dreamshaperXL.safetensors", b"same" * 1024)  # the same file twice: one stays
+    _put(root / "checkpoints" / "SDXL" / "realvisXL.safetensors", b"one" * 1024)
+    _put(root / "checkpoints" / "realvisXL.safetensors", b"two" * 1024)       # another file of that name: neither moves
+    _put(root / "checkpoints" / "odd_one.safetensors")
+    shelf.set_family(c, "odd_one.safetensors", "flux")                   # its family, said by hand: kept with it
+    assert model_folders.tidy(root) == 5
+    has = sorted(str(p.relative_to(root)) for p in root.rglob("*") if p.is_file())
+    assert has == ["checkpoints/Flux/odd_one.safetensors", "checkpoints/SDXL/dreamshaperXL.safetensors", "checkpoints/SDXL/juggernautXL_v9.preview.png",
+                   "checkpoints/SDXL/juggernautXL_v9.safetensors", "checkpoints/SDXL/realvisXL.safetensors", "checkpoints/mine/fluxDev.safetensors",
+                   "checkpoints/mystery.safetensors", "checkpoints/realvisXL.safetensors", "diffusion_models/Wan/smoothMixWan2214B_i2vV20High.safetensors",
+                   "loras/Pony/pony_style_v2.safetensors"]
+    assert model_folders.unmoved == ["checkpoints/realvisXL.safetensors"]
+    assert shelf.family_overrides(c) == {"Flux/odd_one.safetensors": "flux"}
+    assert model_folders.tidy(root) == 0  # nothing more to do
+
+
+def test_explore_downloads_into_the_family_s_folder_its_base_model_names():
+    f = {"name": "x.safetensors", "downloadUrl": "https://civitai.com/api/download/models/1", "type": "Model"}
+    assert civitai._file(f, "LORA", "Pony")["folder"] == "loras/Pony"
+    assert civitai._file(f, "Checkpoint", "SDXL 1.0")["folder"] == "checkpoints/SDXL"
+    assert civitai._file(f, "Checkpoint", "Wan Video 2.2 I2V-A14B")["folder"] == "checkpoints/Wan"  # a diffusion model alone: moved once it arrives
+    assert civitai._file(f, "Checkpoint", "Some new thing")["folder"] == "checkpoints"
+    assert civitai._file({**f, "type": "VAE"}, "Checkpoint", "SDXL 1.0")["folder"] == "vae"
+
+
+def test_a_job_naming_a_file_where_it_was_finds_it_in_its_new_folder():
+    class Engine:
+        def combo(self, node, key):
+            return {"lora_name": ["SDXL/detail.safetensors"], "ckpt_name": ["SDXL/juggernautXL_v9.safetensors"]}.get(key, [])
+    graph = {"1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "juggernautXL_v9.safetensors"}},
+             "2": {"class_type": "LoraLoader", "inputs": {"lora_name": "detail.safetensors"}}}
+    assert shelf.resolve(Engine(), graph)
+    assert graph["1"]["inputs"]["ckpt_name"] == "SDXL/juggernautXL_v9.safetensors" and graph["2"]["inputs"]["lora_name"] == "SDXL/detail.safetensors"

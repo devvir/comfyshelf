@@ -51,6 +51,8 @@ export function ModelsView() {
     <Segmented size="sm" value={sub} onChange={v => set({ modelsTab: v })} data={[['denoisers', 'Denoisers'], ['loras', 'LoRAs'], ['others', 'Others']]} />
     <Text size="sm">Short name</Text></>}>
     {error && <Notice>{String((error as Error).message)}</Notice>}
+    {!!m?.unmoved?.length && <Notice tone="warn">
+      {`These files were not moved into their family's folder, because a different file with the same name is already there: ${m.unmoved!.join(', ')}.`}</Notice>}
     {m && !groups.length && <Text c="dimmed">{q ? 'No model here matches the search.' : 'No models installed.'}</Text>}
     <Accordion value={q ? groups.map(g => g.key) : open.filter(k => k.startsWith(sub + ':')).map(k => k.slice(sub.length + 1))}
       onChange={v => { if (!q) set({ openGroups: [...open.filter(k => !k.startsWith(sub + ':')), ...v.map(k => sub + ':' + k)] }); }}>

@@ -15,7 +15,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from .. import db, events, export, users
+from .. import db, events, export, model_folders, users
 from ..states import IMG, JOB
 from . import match
 from .paths import under
@@ -305,10 +305,18 @@ class Merge:
         if to is None or not staged.is_dir():
             return
         n = 0
+        here: dict[tuple[str, str], list[Path]] = {}  # models: the files of each kind here by name, in any folder
+        if kind == "models":
+            for p in to.rglob("*"):
+                if p.is_file() and len(p.relative_to(to).parts) > 1:
+                    here.setdefault((p.relative_to(to).parts[0], p.name.lower()), []).append(p)
         for f in self.manifests.get(kind, []):
             src = under(staged, f["path"])
             if not src.is_file():
                 continue
+            parts = f["path"].split("/")
+            if any(model_folders.same_file(src, p) for p in here.get((parts[0], parts[-1].lower()), [])):
+                continue  # the same model is here already, maybe in another folder (its family's): not a second copy
             dest = under(to, f["path"])
             if dest.exists():
                 if self.answer(question, "both") == "skip":
@@ -318,6 +326,9 @@ class Merge:
             _move(src, dest)
             n += 1
         if kind == "models":
+            if model_folders.tidy(to, self.c):  # what came into a kind's folder, into its family's folder
+                from .. import manager
+                manager._engines_look_again()
             cols = self.columns("model_info")
             self.copy_rows("model_info", self.src.execute(f"SELECT {','.join(cols)} FROM model_info"))  # noqa: S608
         self.done[kind] = n

@@ -652,7 +652,10 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             if not c.execute(f"UPDATE queue SET engine = ? WHERE id = ? AND state = '{JOB.WAITING}'", (eng.id, nxt["id"])).rowcount:
                 return
             c.commit()
-        client.queue_prompt(json.loads(nxt["graph"]), prompt_id=nxt["id"], extra=_handed(c, nxt))
+        graph = json.loads(nxt["graph"])
+        from . import shelf
+        shelf.resolve(client, graph)  # a file moved since the job was queued (into its family's folder): found under its name
+        client.queue_prompt(graph, prompt_id=nxt["id"], extra=_handed(c, nxt))
     except comfy.ComfyError as e:
         if e.starting or "not reachable" in str(e):
             _silent(c, eng)

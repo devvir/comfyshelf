@@ -242,6 +242,8 @@ def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None 
     src, sa = s.graph, s.anatomy
     files = o.files
     model = model or sa.model_file
+    if model and files and model not in files:  # the same file in another folder (moved into its family's folder)
+        model = families.find(model, list(files), pattern="") or model
     family = o.family_of.get(model) or families.of_file(model) or sa.family  # a name the lists don't have: told by its name
     if family not in families.FAMILIES and family != sa.family:
         family = sa.family  # a model of no known family: it can only go into the image's own workflow

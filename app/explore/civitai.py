@@ -8,6 +8,7 @@ import time
 import urllib.parse
 
 from ..sources._base import get_json, guess_folder, token
+from .. import families, model_folders
 from ..sources.civitai import KINDS
 from ._base import Site, mark
 
@@ -114,15 +115,23 @@ def original(url: str) -> str:
     return re.sub(r"/(width=\d+|original=true|anim=|transcode=)[^/]*/", "/original=true/", url)
 
 
-def _file(f: dict, kind: str) -> dict:
+def _family_folder(folder: str, base: str) -> str:
+    """A kind's folder with the family's folder the site's base model names (Pony, SDXL, Wan...): loras/Pony."""
+    if folder.split("/")[0] not in model_folders.KINDS:
+        return folder
+    fam = families.match(base) or families.other_match(base)
+    return f"{folder}/{model_folders.folder_for(fam, base)}" if fam else folder
+
+
+def _file(f: dict, kind: str, base: str = "") -> dict:
     name = f.get("name") or ""
     return {"name": name, "size": int((f.get("sizeKB") or 0) * 1024), "url": f.get("downloadUrl") or "", "kind": f.get("type") or "Model",
             "primary": bool(f.get("primary")), "format": ((f.get("metadata") or {}).get("format")) or "", "sha256": ((f.get("hashes") or {}).get("SHA256") or "").lower(),
-            "folder": "diffusion_models" if name.lower().endswith(".gguf") else ("vae" if f.get("type") == "VAE" else KINDS.get(kind.lower()) or guess_folder(name, kind))}
+            "folder": _family_folder("diffusion_models" if name.lower().endswith(".gguf") else ("vae" if f.get("type") == "VAE" else KINDS.get(kind.lower()) or guess_folder(name, kind)), base)}
 
 
 def _version(v: dict, kind: str, adult: bool) -> dict:
-    files = [_file(f, kind) for f in v.get("files") or [] if f.get("downloadUrl") and f.get("type") in (None, "Model", "Pruned Model", "VAE", "Text Encoder")]
+    files = [_file(f, kind, v.get("baseModel") or "") for f in v.get("files") or [] if f.get("downloadUrl") and f.get("type") in (None, "Model", "Pruned Model", "VAE", "Text Encoder")]
     return {"id": str(v.get("id")), "name": v.get("name") or "", "base": v.get("baseModel") or "", "words": [w for w in v.get("trainedWords") or [] if w],
             "published": v.get("publishedAt") or v.get("createdAt"), "files": mark(files), "pictures": _own(v.get("id"), _pictures(v.get("images"), adult))}
 

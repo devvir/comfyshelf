@@ -8219,6 +8219,14 @@
       },
       "title": "Others",
       "type": "array"
+     },
+     "unmoved": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Unmoved",
+      "type": "array"
      }
     },
     "required": [
