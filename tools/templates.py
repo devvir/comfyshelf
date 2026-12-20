@@ -4,6 +4,8 @@
 
 Each spec is one module in tools/template_specs/<group>/<name>.py (a new template is a new file): a SPEC dict
 (title, purpose, description, tags, vram) and build(b), which adds the nodes stage by stage with the Builder below.
+A spec can also have MODELS (file name -> folder, download link) for the model files MODELS below does not know;
+a family's module (tools/template_specs/_<family>.py) usually has them for all its templates.
 The graph is laid out for the canvas (app/canvas.to_workflow), its stages framed as groups left to right, and every
 model file named in it given its download link (properties.models, as ComfyUI's own templates carry them). Each
 gets a card picture beside it (<name>.webp): its title, stages and model families.
@@ -129,9 +131,9 @@ def _layout(wf: dict, b: Builder, defs) -> None:
     wf["groups"] = groups
 
 
-def _finish(wf: dict, defs) -> None:
+def _finish(wf: dict, defs, links: dict[str, tuple[str, str]]) -> None:
     """Seeds random on each run, but for a pass that adds no noise (its seed is never used: 0, fixed, as ComfyUI's
-    own templates have it); every model file named gets its download link."""
+    own templates have it); every model file named gets its download link (links: file name -> folder, link)."""
     for n in wf["nodes"]:
         d = defs(n["type"]) or {}
         values = n.get("widgets_values") or []
@@ -139,7 +141,7 @@ def _finish(wf: dict, defs) -> None:
             if w["name"] == "control_after_generate" and i < len(values):
                 values[i] = "randomize"
         named = [v.split("/")[-1] for v in values if isinstance(v, str)]
-        models = [{"name": m, "url": MODELS[m][1], "directory": MODELS[m][0]} for m in named if m in MODELS]
+        models = [{"name": m, "url": links[m][1], "directory": links[m][0]} for m in named if m in links]
         if models:
             n["properties"]["models"] = models
         shown = [w for w in canvas.widgets(d) if w["name"] not in ("control_after_generate", "control_filter_list", "upload")]
@@ -157,7 +159,7 @@ def build(name: str, defs, **options) -> tuple[Path, dict]:
     b = Builder()
     mod.build(b, **options)
     wf = canvas.to_workflow(b.g.api(), defs)
-    _finish(wf, defs)
+    _finish(wf, defs, {**MODELS, **getattr(mod, "MODELS", {})})  # a spec (or its family's module) can name its own models
     _layout(wf, b, defs)
     spec = dict(mod.SPEC)
     kept = [n["inputs"]["label"] for n in b.g.nodes.values() if n["class_type"] == "ShelfArtifact"]
@@ -171,7 +173,8 @@ def build(name: str, defs, **options) -> tuple[Path, dict]:
 
 PLAIN = {"Basics"}  # left unpacked: every node in sight, for learning how a workflow is made (and the Start page reads them)
 
-FAMILIES = ("SDXL", "Z-Image", "Wan 2.2", "Qwen-Image", "Flux")  # the tags drawn on a card's picture
+FAMILIES = ("SDXL", "Z-Image", "Wan 2.2", "Wan 2.1", "Qwen-Image", "Flux", "LTX-2", "LTX-2.3", "LTX-2.5", "HunyuanVideo 1.5",
+            "MiniMax H3", "Kandinsky 5")  # the tags drawn on a card's picture
 ACCENT, INK, DIM, CARD, PILL = (255, 176, 46), (230, 234, 240), (140, 150, 165), (17, 22, 29), (34, 41, 52)
 
 
