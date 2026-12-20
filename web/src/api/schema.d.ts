@@ -269,6 +269,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/apply/{iid}/picked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Picked
+         * @description Who the points pick on the first frame, as SAM3 finds them: a job at the front of the queue that shows the
+         *     frame with everything else dimmed (a preview, nothing kept: no card). Its picture: /api/canvas/run/{prompt_id}.
+         */
+        post: operations["picked_api_apply__iid__picked_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/apply/{iid}/settings": {
         parameters: {
             query?: never;
@@ -6216,6 +6237,18 @@ export interface components {
             /** Removed */
             removed: string[];
         };
+        /** PickIn */
+        PickIn: {
+            /** Artifact */
+            artifact?: number | null;
+            /** Points */
+            points: string;
+        };
+        /** PickPreview */
+        PickPreview: {
+            /** Prompt Id */
+            prompt_id: string;
+        };
         /** PictureCanvas */
         PictureCanvas: {
             /** Full */
@@ -7897,6 +7930,41 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                     "image/webp": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    picked_api_apply__iid__picked_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                iid: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickPreview"];
                 };
             };
             /** @description Validation Error */

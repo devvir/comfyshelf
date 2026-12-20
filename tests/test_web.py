@@ -1008,6 +1008,14 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                 for j in cc.execute("SELECT q.id FROM queue q JOIN submissions s ON s.prompt_id = q.id WHERE s.source_id = ? ORDER BY s.created DESC LIMIT 2", (vid["id"],)):
                     space = cc.execute("SELECT profile FROM queue WHERE id = ?", (j[0],)).fetchone()[0]
                     assert creation.of_job(cc, j[0], space) == {"collection": "inherit/video", "tags": ["blue"]}, (j[0], creation.of_job(cc, j[0], space))
+                # who a click picks: a job at the front that keeps nothing and has no card in the gallery
+                assert c.post(f"/api/apply/{vid['id']}/picked", json={"points": "[]"}).status_code == 422
+                pk = c.post(f"/api/apply/{vid['id']}/picked", json={"points": '[{"x": 4, "y": 4}]'})
+                assert pk.status_code == 200, pk.text
+                row = db.connect().execute("SELECT source, graph FROM queue WHERE id = ?", (pk.json()["prompt_id"],)).fetchone()
+                assert row["source"] == "Preview" and '"positive_coords": "[{\\"x\\": 4' in row["graph"]
+                assert not any(i["path"] == f"job:{pk.json()['prompt_id']}" for i in c.get("/api/images", params={"limit": 500, "kind": "videos"}).json()["items"])
+                c.post("/api/queue/cancel", json={"ids": [pk.json()["prompt_id"]]})
             finally:
                 q = c.get("/api/queue").json()  # what these checks queued: cancelled, so the runs below do not wait behind it
                 c.post("/api/queue/cancel", json={"ids": [j["id"] for j in q["running"] + q["pending"] if j.get("id") != "other"]})

@@ -12,6 +12,7 @@ import {
 } from '../../ui';
 import { openApplied } from '../canvas/actions';
 import { TaskNotices } from '../task/TaskNotices';
+import { usePicked } from './picked';
 import { useSeedDefaults } from '../task/seeds';
 import { queue, settingsOf, useApply, type ApplyRequest } from './applying';
 
@@ -54,6 +55,8 @@ function Window({ req, close }: { req: ApplyRequest; close: () => void }) {
   const fields = data?.settings.filter(s => !s.random) ?? [];
   const pointsOf = (s: ApplySetting): Point[] => { try { const v = JSON.parse(String(valueOf(s) || '[]')); return Array.isArray(v) ? v : []; } catch { return []; } };
   const unpicked = fields.find(s => s.points && !pointsOf(s).length);  // where a person is, not clicked yet
+  const pick = fields.find(s => s.points), clicked = pick && pointsOf(pick).length ? JSON.stringify(pointsOf(pick)) : null;
+  const found = usePicked(req.it.id, req.artifact, blocked ? null : clicked);  // who that click picks (needs the files the window offers)
   return <>
       <DialogHeader title={data?.title || req.menu} onClose={close} />
       <DialogBody><DialogLayout aside={<Thumb src={req.it.thumb} />}>
@@ -62,8 +65,11 @@ function Window({ req, close }: { req: ApplyRequest; close: () => void }) {
           {data && !data.settings.length && <FormRow full>This template has no settings to change.</FormRow>}
           {fields.map(s => s.points
             ? <FormRow key={s.name} label={s.name}>
-                <PointPicker label={`First frame: click the ${s.name.toLowerCase()}`} value={pointsOf(s)}
+                <PointPicker label={`First frame: click the ${s.name.toLowerCase()}`} value={pointsOf(s)} max={1}
                   src={`/api/apply/${req.it.id}/first-frame${req.artifact != null ? `?artifact=${req.artifact}` : ''}`}
+                  shown={s === pick ? found.src : null} busy={s === pick && found.busy}
+                  hint={s !== pick || !pointsOf(s).length ? `Click the ${s.name.toLowerCase()}` : found.busy ? `Finding the ${s.name.toLowerCase()}...`
+                    : found.error ?? (found.src ? `The ${s.name.toLowerCase()} is the bright part` : `Click the ${s.name.toLowerCase()}`)}
                   onChange={v => setEdits(x => ({ ...x, [s.name]: JSON.stringify(v) }))} /></FormRow>
             : <FormRow key={s.name} label={s.name}>
                 <ValueField s={s} value={valueOf(s)} onChange={v => setEdits(x => ({ ...x, [s.name]: v }))} /></FormRow>)}

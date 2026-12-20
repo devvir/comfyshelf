@@ -84,6 +84,54 @@ def first_frame(iid: int, artifact: int | None = None):
     return Response(buf.getvalue(), media_type="image/webp", headers={"Cache-Control": "private, max-age=3600"})
 
 
+class PickIn(BaseModel):
+    points: str                 # [{"x", "y"}] on the first frame, in its pixels
+    artifact: int | None = None
+
+
+SAM3 = "sam3.1_multiplex_fp16.safetensors"
+
+
+@router.post("/api/apply/{iid}/picked", response_model=S.PickPreview, dependencies=[may.adds])
+def picked(iid: int, body: PickIn):
+    """Who the points pick on the first frame, as SAM3 finds them: a job at the front of the queue that shows the
+    frame with everything else dimmed (a preview, nothing kept: no card). Its picture: /api/canvas/run/{prompt_id}."""
+    import io
+    if not _points(body.points):
+        raise HTTPException(422, "Click where the person is on the first frame.")
+    c = db.connect()
+    path = _path_of(c, iid, body.artifact)
+    if path is None or not path.exists():
+        raise HTTPException(404, "That file no longer exists.")
+    r = c.execute("SELECT sha256 FROM images WHERE id = ?", (iid,)).fetchone()
+    try:
+        with media.picture(path, 0) as im:
+            buf = io.BytesIO()
+            im.convert("RGB").save(buf, "PNG")
+        name = context.comfy_client.upload(buf.getvalue(), f"shelf-frame-{(r['sha256'] if r else str(iid))[:16]}.png")
+    except OSError:
+        raise HTTPException(422, "The first frame could not be read.") from None
+    except comfy.ComfyError as e:
+        raise HTTPException(503, str(e)) from None
+    engine_files.record(c, "input", [name], users.profile_id())
+    job = {
+        "1": {"class_type": "LoadImage", "inputs": {"image": name}},
+        "2": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": SAM3}},
+        "3": {"class_type": "SAM3_Detect", "inputs": {"model": ["2", 0], "image": ["1", 0], "positive_coords": body.points, "threshold": 0.5,
+                                                       "refine_iterations": 2, "individual_masks": False}},
+        "4": {"class_type": "GetImageSize", "inputs": {"image": ["1", 0]}},
+        "5": {"class_type": "EmptyImage", "inputs": {"width": ["4", 0], "height": ["4", 1], "batch_size": 1, "color": 0}},
+        "6": {"class_type": "ImageBlend", "inputs": {"image1": ["1", 0], "image2": ["5", 0], "blend_factor": 0.7, "blend_mode": "normal"}},
+        "7": {"class_type": "ImageCompositeMasked", "inputs": {"destination": ["6", 0], "source": ["1", 0], "x": 0, "y": 0, "resize_source": False,
+                                                                "mask": ["3", 0]}},
+        "8": {"class_type": "PreviewImage", "inputs": {"images": ["7", 0]}},
+    }
+    pid = jobqueue.add(c, job, front=True, source=jobqueue.PREVIEW)
+    c.commit()
+    jobqueue.queued(c)
+    return {"prompt_id": pid}
+
+
 def parts_for(frames: int | None, part: dict) -> int:
     """How many parts a video of this many frames is made in: each part has part["frames"], and starts part["step"]
     frames after the one before (the rest is the part before's end, continued from)."""

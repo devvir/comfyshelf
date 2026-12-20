@@ -58,7 +58,8 @@ def _bottom(c) -> float:
 
 
 TEXT_ONLY = "Prompt helper"  # the source of jobs that make text, no image (app/prompting): no card in the gallery
-MAKES_CARD = f"coalesce(source, '') != '{TEXT_ONLY}'"  # a queue row's condition: its job gets a card while it waits and runs
+PREVIEW = "Preview"          # the source of jobs that show something in a window and keep nothing (who a point picks): no card
+MAKES_CARD = f"coalesce(source, '') NOT IN ('{TEXT_ONLY}', '{PREVIEW}')"  # a queue row's condition: its job gets a card while it waits and runs
 
 
 def mark(node_id) -> str:

@@ -8924,6 +8924,44 @@
     "title": "Pending",
     "type": "object"
    },
+   "PickIn": {
+    "properties": {
+     "artifact": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Artifact"
+     },
+     "points": {
+      "title": "Points",
+      "type": "string"
+     }
+    },
+    "required": [
+     "points"
+    ],
+    "title": "PickIn",
+    "type": "object"
+   },
+   "PickPreview": {
+    "additionalProperties": false,
+    "properties": {
+     "prompt_id": {
+      "title": "Prompt Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "prompt_id"
+    ],
+    "title": "PickPreview",
+    "type": "object"
+   },
    "PictureCanvas": {
     "additionalProperties": false,
     "properties": {
@@ -13314,6 +13352,56 @@
      }
     },
     "summary": "First Frame"
+   }
+  },
+  "/api/apply/{iid}/picked": {
+   "post": {
+    "description": "Who the points pick on the first frame, as SAM3 finds them: a job at the front of the queue that shows the\nframe with everything else dimmed (a preview, nothing kept: no card). Its picture: /api/canvas/run/{prompt_id}.",
+    "operationId": "picked_api_apply__iid__picked_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "iid",
+      "required": true,
+      "schema": {
+       "title": "Iid",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PickIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PickPreview"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Picked"
    }
   },
   "/api/apply/{iid}/settings": {

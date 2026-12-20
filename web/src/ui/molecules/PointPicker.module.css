@@ -1,6 +1,10 @@
-/* the picture at the width it has, points as rings over it (a ring: what is under it stays visible) */
-.picker { position: relative; line-height: 0; }
+/* the picture at the width it has, points as rings over it (a ring: what is under it stays visible); a small
+   spinner in a corner while what the points found is on its way; the hint under it */
+.wrap { display: flex; flex-direction: column; gap: 4px; }
+.picker { position: relative; line-height: 0; align-self: flex-start; }
 .picker img { display: block; max-width: 100%; max-height: 360px; border-radius: 6px; cursor: crosshair; user-select: none; }
 .point { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; padding: 0; border-radius: 50%; border: 3px solid var(--cs-acc);
   background: rgb(0 0 0 / 0.35); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.7); cursor: pointer; }
 .point:hover, .point:focus-visible { border-color: #fff; }
+.busy { position: absolute; top: 6px; right: 6px; line-height: 0; padding: 4px; border-radius: 50%; background: rgb(0 0 0 / 0.55); }
+.hint { color: var(--cs-muted); }

@@ -27,6 +27,10 @@ class ApplySetting(Out):
     points: bool = False             # points on the file's first frame (where a person is): JSON [{"x", "y"}] in its pixels
 
 
+class PickPreview(Out):
+    prompt_id: str  # the job that shows who the points pick (/api/canvas/run/{prompt_id}: its picture)
+
+
 class ApplySettings(Out):
     title: str
     menu: str

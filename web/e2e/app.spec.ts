@@ -2197,6 +2197,12 @@ test('Fix identity: the person is clicked on the first frame before it can be qu
     sent = r.request().postDataJSON();
     await r.fulfill({ json: { sent: 1, skipped: 0 } });
   });
+  const asked: string[] = [];  // who a click picks: SAM3's answer, the frame with the rest dimmed
+  await page.route(/\/api\/apply\/\d+\/picked$/, async r => { asked.push(r.request().postDataJSON().points); await r.fulfill({ json: { prompt_id: 'pick1' } }); });
+  await page.route(/\/api\/canvas\/run\/pick1$/, r => r.fulfill({ json: { done: ['8'], node: null, error: null, finished: true, progress: null,
+    outputs: { 8: { images: [{ filename: 'picked.png', subfolder: '', type: 'temp' }] } } } }));
+  await page.route(/\/api\/canvas\/view\?.*picked\.png/, r => r.fulfill({ contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="800"><rect width="400" height="800" fill="#111"/></svg>' }));
   await page.goto('/#tab=gallery');
   await expect(cards(page).first().getByLabel('Video')).toBeVisible();
   await cards(page).first().click({ button: 'right' });
@@ -2206,6 +2212,7 @@ test('Fix identity: the person is clicked on the first frame before it can be qu
   const frame = dialog.getByRole('img', { name: 'First frame: click the person' });
   await expect(frame).toBeVisible();
   await expect(dialog.getByText('Click the person on the first frame.')).toBeVisible();
+  await expect(dialog.getByText('Click the person', { exact: true })).toBeVisible();  // under the frame
   await expect(dialog.getByRole('button', { name: 'Queue', exact: true })).toBeDisabled();
   const box = (await frame.boundingBox())!;
   await frame.click({ position: { x: box.width / 4, y: box.height / 2 } });  // a quarter across, halfway down: (100, 400) on the frame
@@ -2214,6 +2221,16 @@ test('Fix identity: the person is clicked on the first frame before it can be qu
   const r = (await ring.boundingBox())!;  // drawn where it was clicked, on a picture narrower than the space it sits in
   expect(Math.abs(r.x + r.width / 2 - (box.x + box.width / 4))).toBeLessThan(3);
   expect(Math.abs(r.y + r.height / 2 - (box.y + box.height / 2))).toBeLessThan(3);
+  // a second click moves it: one person, one ring
+  await frame.click({ position: { x: box.width / 2, y: box.height / 4 } });
+  await expect(dialog.getByRole('button', { name: /^Remove point/ })).toHaveCount(1);
+  await frame.click({ position: { x: box.width / 4, y: box.height / 2 } });
+  await expect(dialog.getByRole('button', { name: /^Remove point/ })).toHaveCount(1);
+  // who it picks: shown on the frame, asked once the clicks settle
+  await expect(dialog.getByText('The person is the bright part')).toBeVisible();
+  await expect(dialog.getByRole('img', { name: 'First frame: click the person' })).toHaveAttribute('src', /picked\.png/);
+  expect(asked.length).toBeGreaterThanOrEqual(1);
+  expect(JSON.parse(asked.at(-1)!)).toHaveLength(1);
   await dialog.getByRole('button', { name: 'Queue', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   const person = JSON.parse((sent as unknown as { values: { Person: string } }).values.Person) as { x: number; y: number }[];

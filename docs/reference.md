@@ -641,8 +641,9 @@ one that works and delete the others. Extending from the canvas does not keep th
 Over several extensions a face slowly changes. **Fix identity** draws one person again in every frame, as they look
 in the video's first frame, and keeps their motion and everything around them.
 
-1. Click the person on the first frame shown in the window. A ring marks each click; click a ring to remove it. One
-   click on the face or body is usually enough.
+1. Click the person on the first frame shown in the window, anywhere on their face or body. A ring marks the
+   click, and a second click moves it. ComfyShelf then shows who was found: the person stays bright and the rest
+   of the frame dims. If the wrong person or only part of them is bright, click again somewhere else on them.
 2. Check the prompt. It starts as the video's latest prompt and describes the whole video.
 3. Click **Queue**.
 
