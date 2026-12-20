@@ -94,5 +94,8 @@ export function useGallery() {
   useEffect(() => { useGalleryPage.setState({ nav: navList }); }, [navList]);
   const shown = useGalleryPage();
   return { items: shown.items, total: shown.total, pages: shown.pages, rows: !!rows, navList, focus, page, size,
-    loading: nav.isFetching || images.isFetching || !valid, error: nav.error || images.error };
+    // loading: something else is being listed (filters, order, page), and the old cards stand in until it comes.
+    // A refresh of the same list (new images, a change elsewhere) reads quietly: the cards stay usable meanwhile
+    loading: !valid || nav.isPlaceholderData || images.isPlaceholderData || (images.isPending && images.fetchStatus === 'fetching'),
+    error: nav.error || images.error };
 }

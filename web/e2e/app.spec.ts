@@ -244,6 +244,18 @@ test('a change made elsewhere (another tab, another device) shows here as it hap
   await expect(cards(page).first().getByText('★★', { exact: true })).toBeVisible();
   await request.post('/api/images/rate', { data: { ids: [id], stars: 0 } });
   await expect(cards(page).first().getByText('★★', { exact: true })).toHaveCount(0);
+  // while it reads the change (slowed down here), the gallery stays usable: not dimmed, cards take clicks
+  let held = 0;
+  await page.route(/\/api\/images\?/, async r => { held++; await new Promise(f => setTimeout(f, 1500)); await r.continue(); });
+  await request.post('/api/images/rate', { data: { ids: [id], stars: 3 } });
+  await expect.poll(() => held).toBeGreaterThan(0);
+  await page.waitForTimeout(500);  // well into the read
+  expect(await page.locator('[data-gallery]').getAttribute('data-slow')).toBeNull();
+  await cards(page).nth(1).click({ timeout: 300 });
+  await expect(cards(page).nth(1)).toHaveAttribute('data-current', 'true');
+  await expect(cards(page).first().getByText('★★★', { exact: true })).toBeVisible();
+  await page.unroute(/\/api\/images\?/);
+  await request.post('/api/images/rate', { data: { ids: [id], stars: 0 } });
 });
 
 test('the card menu, and its submenus open beside it', async ({ page }) => {
