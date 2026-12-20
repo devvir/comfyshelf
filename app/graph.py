@@ -179,6 +179,13 @@ def used(graph: dict, defs: Defs, only: list[str] | None = None) -> dict:
     return {k: n for k, n in graph.items() if k in keep}
 
 
+def _moved(file: str, opts: list) -> bool:
+    """A file the engine has under the same name in another folder (moved into its family's folder): the job finds
+    it there when it is sent (shelf.resolve)."""
+    from . import families  # families reads workflows: imported when asked
+    return families.present(file, [str(o) for o in opts])
+
+
 def check(graph: dict, defs: Defs) -> list[str]:
     """What ComfyUI would refuse in this graph, in a few words each (none: fine)."""
     out, seen = [], {}
@@ -220,7 +227,7 @@ def check(graph: dict, defs: Defs) -> list[str]:
             if opts is not None and any(o.get(u) for u in UPLOADS):
                 continue  # a file in the input folder: sent with the job (uploaded just before), ComfyUI checks it
             if opts is not None:
-                if v not in opts and str(v) not in [str(o) for o in opts]:
+                if v not in opts and str(v) not in [str(o) for o in opts] and not (isinstance(v, str) and "." in v and _moved(v, opts)):
                     out.append(f"{_title(nid, n)}: {k} {v} isn't in ComfyUI" if isinstance(v, str) and "." in v
                                else f"{_title(nid, n)}: {k} can't be {v}")
                 continue

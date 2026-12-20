@@ -312,7 +312,7 @@ def missing(client: comfy.Client, graph: dict) -> list[dict]:
             if not isinstance(v, str) or (loader and (nid, key) == (loader.node, loader.key)):
                 continue
             have = client.combo(n["class_type"], key)
-            if not have or v in have:  # an unknown node (no list) can't be checked
+            if not have or families.present(v, have):  # an unknown node (no list) can't be checked
                 continue
             dl = families.download(v) or {}
             out.append({"node": nid, "key": key, "file": v, "kind": FILE_KIND.get(key, "text encoder"),

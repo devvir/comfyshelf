@@ -16,7 +16,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import canvas, comfy, comfymeta, context, db, engine_files, inpaint, jobqueue, jobvalues, may, media, templates, users, workflow
+from .. import canvas, comfy, comfymeta, context, db, engine_files, families, inpaint, jobqueue, jobvalues, may, media, templates, users, workflow
 from .. import graph as graph_mod
 from .. import schemas as S
 from ..states import IMG
@@ -261,7 +261,7 @@ def _missing(wf: dict, defs) -> list[dict]:
             if not isinstance(v, str) or v in seen or v not in links or not spec or canvas._spec_type(spec) != "COMBO":
                 continue
             have = spec[0] if isinstance(spec[0], list) else canvas._spec_options(spec).get("options") or []
-            if v not in have:
+            if not families.present(v, [str(x) for x in have]):
                 seen.add(v)
                 m = links[v]
                 out.append({"name": v, "url": m.get("url") or "", "where": f"models/{m.get('directory') or ''}".rstrip("/")})

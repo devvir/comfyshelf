@@ -409,6 +409,12 @@ def loader_kind(class_type: str) -> str:
     return CHECKPOINT if class_type.startswith("Checkpoint") else DIFFUSION
 
 
+def present(wanted: str, have: list[str]) -> bool:
+    """Whether the engine has this file: at this path, or under the same name in another folder (moved into its
+    family's folder since the workflow was written; the job finds it there when it is sent, shelf.resolve)."""
+    return wanted in have or find(wanted, have, pattern="") is not None
+
+
 def find(wanted: str, have: list[str], pattern: str | None = None) -> str | None:
     """The wanted file among yours: the same name (in any subfolder), else one named alike."""
     base = lambda f: f.replace("\\", "/").rsplit("/", 1)[-1]

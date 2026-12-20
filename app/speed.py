@@ -145,6 +145,8 @@ def take(c, all_: engines.Engines) -> bool:
         free(e)
         e.models = frozenset()
     try:
+        from . import shelf
+        shelf.resolve(shared.client, graph)  # a file moved since the job was queued: found under its name
         shared.client.queue_prompt(graph, prompt_id=row["id"], extra=jobqueue._handed(c, row))
     except comfy.ComfyError as e:  # refused, or not there: the job is any card's again, and this is left alone for a while
         log.warning("a job for every card was not taken: %s", e)

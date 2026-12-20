@@ -59,3 +59,23 @@ def test_a_job_naming_a_file_where_it_was_finds_it_in_its_new_folder():
              "2": {"class_type": "LoraLoader", "inputs": {"lora_name": "detail.safetensors"}}}
     assert shelf.resolve(Engine(), graph)
     assert graph["1"]["inputs"]["ckpt_name"] == "SDXL/juggernautXL_v9.safetensors" and graph["2"]["inputs"]["lora_name"] == "SDXL/detail.safetensors"
+
+
+def test_a_moved_file_is_not_missing_and_does_not_stop_a_job():
+    from app import graph as graph_mod
+    lists = {"unet_name": ["Wan/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors"], "lora_name": ["Wan/wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors"]}
+
+    class Engine:
+        def combo(self, node, key):
+            return lists.get(key, [])
+    graph = {"1": {"class_type": "UNETLoader", "inputs": {"unet_name": "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors", "weight_dtype": "default"}},
+             "2": {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["1", 0], "lora_name": "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors", "strength_model": 1.0}}}
+    sampled = {**graph, "3": {"class_type": "KSampler", "inputs": {"model": ["2", 0], "seed": 1, "steps": 4, "cfg": 1.0, "sampler_name": "euler",
+                                                                 "scheduler": "simple", "denoise": 1.0, "positive": ["9", 0], "negative": ["9", 0], "latent_image": ["9", 0]}},
+               "9": {"class_type": "EmptyLatentImage", "inputs": {"width": 832, "height": 480, "batch_size": 1}}}
+    assert shelf.missing(Engine(), sampled) == []  # where it was written: found by its name in Wan/
+    defs = {"UNETLoader": {"input": {"required": {"unet_name": [lists["unet_name"]], "weight_dtype": [["default"]]}}, "output": ["MODEL"]},
+            "LoraLoaderModelOnly": {"input": {"required": {"model": ["MODEL"], "lora_name": [lists["lora_name"]], "strength_model": ["FLOAT", {}]}}, "output": ["MODEL"]}}
+    assert graph_mod.check(graph, defs.get) == []
+    graph["2"]["inputs"]["lora_name"] = "another.safetensors"
+    assert len(graph_mod.check(graph, defs.get)) == 1  # a file the engine has under no name: still refused

@@ -36,7 +36,9 @@ export function modelsOf(wf: Workflow, defs: Record<string, NodeDef>, layouts: L
     const o = specOpts(spec), models = (n.properties?.models as { name: string; url: string; directory: string }[] | undefined) ?? [];
     if (o.image_upload || o.remote) return;
     const m = models.find(x => x.name === v || v.endsWith('/' + x.name));
-    if (!files.some(f => f.value === v)) files.push({ node: n.type, input, value: v, url: m?.url, folder: m?.directory, here: comboOptions(spec).includes(v) });
+    const name = v.split('/').pop()!.toLowerCase(), options = comboOptions(spec).map(String);  // here: at this path, or by name in another folder (its family's)
+    const here = options.includes(v) || options.some(o => o.split('/').pop()!.toLowerCase() === name);
+    if (!files.some(f => f.value === v)) files.push({ node: n.type, input, value: v, url: m?.url, folder: m?.directory, here });
   };
   for (const n of allNodes(wf)) {
     if (VIRTUAL.has(n.type)) continue;
