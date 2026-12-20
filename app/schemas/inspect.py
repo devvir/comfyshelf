@@ -92,6 +92,7 @@ class InspectInfo(Out):
 
 class InspectAsk(Out):
     images: int           # images some asked-for checkers looked at with other settings (or before settings were kept)
+    unknown: int          # of those, the ones only looked at before settings were kept: their settings are not known
     checkers: list[str]   # those checkers' names
 
 

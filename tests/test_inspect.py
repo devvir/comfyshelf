@@ -215,7 +215,12 @@ def test_a_run_sets_checked_flaws_and_what_was_said(app, monkeypatch):
         # MagicAssessor with other settings: asked once, nothing queued until answered; Counts looked already either way
         changed = {**run, "rule": "all", "checkers": [{"id": "counts"}, {"id": "magicassessor", "options": {"max_tokens": 1024}}]}
         asked = c.post("/api/inspect", json=changed).json()
-        assert asked["sent"] == 0 and asked["ask"]["images"] == 1 and len(asked["ask"]["checkers"]) == 1, asked
+        assert asked["sent"] == 0 and asked["ask"]["images"] == 1 and asked["ask"]["unknown"] == 0 and len(asked["ask"]["checkers"]) == 1, asked
+        # results from before settings were kept: asked about as not known, not as other settings
+        with db.connect() as cc:
+            cc.execute("UPDATE inspections SET settings = NULL WHERE checker = 'counts'"); cc.commit()
+        old = c.post("/api/inspect", json=run).json()
+        assert old["ask"] == {"images": 1, "unknown": 1, "checkers": ["Counts"]}, old
         kept = c.post("/api/inspect", json={**changed, "again": False}).json()
         assert (kept["sent"], kept["checked"]) == (0, 1), kept  # the earlier results stand
         r = c.post("/api/inspect", json={**changed, "again": True}).json()

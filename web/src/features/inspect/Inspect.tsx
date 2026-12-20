@@ -49,8 +49,10 @@ function Form({ t, it, sel, onClose }: { t: InspectInfo; it: number; sel: number
         checkers: chosen.map(c => ({ id: c.id, model: models[c.id], options: values[c.id] })) } }));
       let r = await run();
       if (r.ask) {  // some checkers looked at some images with other settings: one question for the whole run
-        const a = await choose({ title: 'Check again with the new settings?', action: 'Check again', other: 'Keep results',
-          message: `${r.ask.checkers.join(', ')} already checked ${r.ask.images} of these images with other settings. `
+        const who = r.ask.checkers.join(', '), old = r.ask.unknown, other = r.ask.images - old;
+        const a = await choose({ title: other ? 'Check again with the new settings?' : 'Check these images again?', action: 'Check again', other: 'Keep results',
+          message: (other ? `${who} already checked ${other} of these images with other settings. ` : '')
+            + (old ? `${who} checked ${old} of these images with an earlier version of ComfyShelf, which did not record the settings used. ` : '')
             + 'Checking again replaces those results. Keeping them skips those checks on those images.' });
         if (!a) return;
         r = await run(a === 'action');

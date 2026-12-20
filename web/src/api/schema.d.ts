@@ -5530,6 +5530,8 @@ export interface components {
             checkers: string[];
             /** Images */
             images: number;
+            /** Unknown */
+            unknown: number;
         };
         /** InspectChecker */
         InspectChecker: {

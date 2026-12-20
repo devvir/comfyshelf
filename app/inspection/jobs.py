@@ -265,7 +265,7 @@ def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
     wanted = {x["checker"].id: settings_of(x["model"].id if x["model"] else None, x["options"]) for x in p}
     again = req.get("again")
     todo: dict[int, list[dict]] = {}  # each image's checkers still to run
-    changed, changed_by = 0, set()
+    changed, unknown, changed_by = 0, 0, set()
     for iid in ids:
         r = c.execute(f"SELECT sha256 FROM images WHERE id=? AND profile = {P}", (iid,)).fetchone()
         had = {row["checker"]: row["settings"] for row in c.execute(
@@ -274,10 +274,11 @@ def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
         other = [x for x in p if x["checker"].id in had and had[x["checker"].id] != wanted[x["checker"].id]]
         if other:
             changed += 1
+            unknown += all(had[x["checker"].id] is None for x in other)  # looked before settings were kept: not known to differ
             changed_by.update(x["checker"].label for x in other)
         todo[iid] = [x for x in p if x["checker"].id not in had or (x in other and again)]
     if changed and again is None:  # one question for the whole run, before anything is queued
-        out["ask"] = {"images": changed, "checkers": sorted(changed_by)}
+        out["ask"] = {"images": changed, "unknown": unknown, "checkers": sorted(changed_by)}
         return out
     for iid in ids:
         r = c.execute(f"SELECT * FROM images WHERE id=? AND missing != {IMG.QUEUED} AND profile = {P}", (iid,)).fetchone()  # a queued one has no file

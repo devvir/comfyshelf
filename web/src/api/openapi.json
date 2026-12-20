@@ -6342,10 +6342,15 @@
      "images": {
       "title": "Images",
       "type": "integer"
+     },
+     "unknown": {
+      "title": "Unknown",
+      "type": "integer"
      }
     },
     "required": [
      "images",
+     "unknown",
      "checkers"
     ],
     "title": "InspectAsk",
