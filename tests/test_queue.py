@@ -1609,17 +1609,24 @@ def test_auto_runs_as_many_side_engines_as_the_card_and_the_machine_have_room_fo
     assert side.plan(c, machine, now=t, mem=40 * GIB, cpus=32) == {1: 0, 2: 4}  # within a few seconds: as it was
     card2.free = 22 * GIB  # the four took 6 GB of the card, and 4 GB of the machine
     t += side.SETTLE
+    assert side.plan(c, machine, now=t, mem=36 * GIB, cpus=32)[2] == 4  # none of them has finished a job yet: not measured
+    for n in range(1, 5):  # each of the four finished one: what they take now is what they take working
+        c.execute("INSERT INTO queue (id, position, state, graph, engine, finished_at) VALUES (?, 0, 'done', '{}', ?, ?)", (f"w{n}", f"side-2-{n}", t))
+    c.commit()
+    t += side.EVERY
     assert side.plan(c, machine, now=t, mem=36 * GIB, cpus=32)[2] == 8
     assert (side.auto[2]["vram"], side.auto[2]["ram"]) == (int(1.5 * GIB), 1 * GIB)  # what one takes, measured
     card2.free = 16 * GIB  # four more, as measured
-    t += side.SETTLE
+    t += side.SETTLE_MAX
     assert side.plan(c, machine, now=t, mem=32 * GIB, cpus=32)[2] == 12
     card2.free = 10 * GIB
-    t += side.SETTLE
+    t += side.SETTLE_MAX
     assert side.plan(c, machine, now=t, mem=28 * GIB, cpus=32)[2] == 16  # (10 - 2) / 1.5: room for five more, sixteen at most
     card2.free = 1 * GIB  # under the margin (another program took some of the card meanwhile): one fewer
-    t += side.SETTLE
+    t += side.SETTLE_MAX
     assert side.plan(c, machine, now=t, mem=24 * GIB, cpus=32)[2] == 15
+    t += side.EVERY  # the machine short of memory: fewer at once, whatever is settling
+    assert side.plan(c, machine, now=t, mem=5 * GIB, cpus=32)[2] == 12  # 3 GB under the margin, at 1 GB each
     assert side.on(machine) and all(engines.side_of(e.id)[0] == 2 for e in side.on(machine))
     c.execute("UPDATE queue SET state = 'done'")
     c.commit()
@@ -1631,7 +1638,7 @@ def test_auto_runs_as_many_side_engines_as_the_card_and_the_machine_have_room_fo
     jobqueue.add(c, graph(9), lane=side.LANE)
     card2.free = 28 * GIB
     for _ in range(4):
-        t += side.SETTLE
+        t += side.SETTLE_MAX
         side.plan(c, machine, now=t, mem=60 * GIB, cpus=8)
     assert side.auto[2]["n"] == 6
 

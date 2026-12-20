@@ -76,12 +76,14 @@ def on(all_: engines.Engines) -> list[engines.Engine]:
 # ---------------------------------------------------------------- Auto: as many as the card and the machine have room for
 GIB = 1 << 30
 MARGIN = 2 * GIB        # left free on the card
-RAM_MARGIN = 6 * GIB    # left free in the machine's memory
+RAM_MARGIN = 8 * GIB    # left free in the machine's memory
 CPU_KEEP = 2            # processor threads left to everything else: each side engine uses one (./shelf sets it) to read
                         # and prepare the pictures its detectors look at
 VRAM_GUESS = 2 * GIB    # what one side engine takes of its card, until it is measured
 RAM_GUESS = 3 * GIB     # and of the machine's memory
-SETTLE = 20.0           # seconds after a change before the next: the engines started, their figures read
+SETTLE = 20.0           # seconds after a change before the next, at least: the engines started, their figures read
+SETTLE_MAX = 180.0      # and at most: until then, each engine started has finished a job (only then does it hold
+                        # what it takes while working, so what it takes is not measured short)
 STEP = 4                # engines added at most at once (each step measured before the next)
 IDLE = 300.0            # seconds without side-lane jobs before they are all stopped
 EVERY = 5.0             # seconds between two looks
@@ -121,7 +123,14 @@ def plan(c, all_: engines.Engines, now: float | None = None, mem: int | None = N
         if not busy or (kept and k != kept) or card is None:
             _change(a, 0, now, card, mem)
             continue
-        if now - a["at"] < SETTLE:
+        short = mem is not None and mem < RAM_MARGIN or card.free is not None and card.free < MARGIN // 2
+        if short and a["n"]:  # the machine or the card short of memory now: fewer at once, without waiting
+            over = max(-(-(RAM_MARGIN - mem) // a["ram"]) if mem is not None and mem < RAM_MARGIN else 0,
+                       -(-(MARGIN - card.free) // a["vram"]) if card.free is not None and card.free < MARGIN // 2 else 0, 1)
+            _change(a, max(0, a["n"] - over), now, card, mem)
+            a["was"] = a["n"]  # a cut, not a measure: what one takes is measured on growing only
+            continue
+        if now - a["at"] < SETTLE or (now - a["at"] < SETTLE_MAX and a["n"] > a["was"] and not _worked(c, k, a)):
             continue  # the last change still settling
         if a["n"] != a["was"] and a["free"] is not None and card.free is not None:  # what the last change cost, per engine
             d = a["n"] - a["was"]
@@ -140,6 +149,14 @@ def plan(c, all_: engines.Engines, now: float | None = None, mem: int | None = N
         top = min(most[k], threads - others)
         _change(a, max(0, min(top, a["n"] + max(-a["n"], min(int(fit), STEP)))), now, card, mem)
     return {k: a["n"] for k, a in auto.items()}
+
+
+def _worked(c, card: int, a: dict) -> bool:
+    """Has each side engine started by the last change finished a job since?"""
+    new = [f"side-{card}-{n}" for n in range(a["was"] + 1, a["n"] + 1)]
+    done = c.execute(f"SELECT COUNT(DISTINCT engine) FROM queue WHERE engine IN ({','.join('?' * len(new))}) AND finished_at > ?",
+                     (*new, a["at"])).fetchone()[0]
+    return done >= len(new)
 
 
 def _change(a: dict, n: int, now: float, card, mem: int | None) -> None:
