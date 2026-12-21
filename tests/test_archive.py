@@ -431,3 +431,40 @@ def test_the_archive_settings_become_model_folders(tmp_path):
         assert dict(c.execute("SELECT key, value FROM settings")) == {
             "pref:models.folder2.folder": '"/mnt/a/shelf"', "pref:models.folder2.role": role,
             "pref:models.builtin.max_gb": "500", "pref:models.archiving.unused_days": "3"}
+
+
+def test_empty_files_are_notes_never_copied_nor_listed_and_a_file_removed_leaves_the_list_at_once(arch, monkeypatch):
+    """A 0-byte file (a note that a model was tried) is never copied to the backup, listed as stored, or called
+    incomplete. A file removed from the store by hand leaves its list in the next round."""
+    c, models, where, told = arch
+    monkeypatch.setenv("MODELS2_ROLE", "backup")
+    _mount(where)
+    _put(models / "checkpoints" / "tried" / "note.safetensors", b"")
+    (models / "checkpoints" / "tried" / "note.safetensors").write_bytes(b"")
+    _put(where / "checkpoints" / "tried" / "old_note.safetensors").write_bytes(b"")  # copied there by an older ComfyShelf
+    gone = _put(where / "loras" / "SDXL" / "gone.safetensors")
+    archive.work()
+    monkeypatch.setattr(archive, "_limit_checked", 0.0)
+    archive.work()
+    assert not (where / "checkpoints" / "tried" / "note.safetensors").exists()
+    assert list(archive.archived(c)) == ["loras/SDXL/gone.safetensors"]
+    gone.unlink()
+    archive.work()  # the next round, not ten minutes later
+    assert archive.archived(c) == {}
+
+
+def test_an_empty_file_in_any_folder_is_left_out_of_the_engine_s_lists(tmp_path, monkeypatch):
+    from app import comfy, folders
+    models, store = tmp_path / "models", tmp_path / "store"
+    (models / "checkpoints").mkdir(parents=True)
+    (store / "checkpoints" / "tried").mkdir(parents=True)
+    (store / folders.MARKER).write_text("0123456789abcdef\n")
+    (store / "checkpoints" / "tried" / "note.safetensors").write_bytes(b"")
+    (store / "checkpoints" / "real.safetensors").write_bytes(b"x")
+    for k, v in (("MODELS2_ID", "0123456789abcdef"), ("MODELS2_ROLE", "backup"), ("MODELS2_SUB", "")):
+        monkeypatch.setenv(k, v)
+    monkeypatch.delenv("MODELS3_ID", raising=False)
+    monkeypatch.setattr(folders, "MOUNTS", {2: store, 3: tmp_path / "none"})
+    monkeypatch.setattr(folders, "builtin_dir", lambda: models)
+    client = comfy.Client("http://127.0.0.1:1", models_dir=models)
+    assert client._real("ckpt_name", ["real.safetensors", "tried/note.safetensors"]) == ["real.safetensors"]

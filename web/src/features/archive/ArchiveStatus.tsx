@@ -8,6 +8,11 @@ import { dismissMoves } from './actions';
 
 const ROLE: Record<string, string> = { main: 'Main', archive: 'Archive', backup: 'Backup' };
 
+const SHOWN = 3;  // names a notice lists before "and N more"
+
+/** A few names, then how many more: a notice stays a few lines long. */
+const few = (names: string[]) => names.length > SHOWN ? `${names.slice(0, SHOWN).join(', ')} and ${names.length - SHOWN} more` : names.join(', ');
+
 /** A folder named in a sentence: "the built-in folder", "folder 2". */
 const named = (slot: number) => slot === 1 ? 'the built-in folder' : `folder ${slot}`;
 const Named = (slot: number) => slot === 1 ? 'The built-in folder' : `Folder ${slot}`;
@@ -37,9 +42,10 @@ export function ArchiveStatus() {
     {a.folders.filter(f => f.kept_over).map(f => <Notice key={f.slot} tone="warn" title={`⚠ ${Named(f.slot)} cannot stay under its max size`}>
       {`The models marked Always keep take ${bytes(f.kept)} in ${named(f.slot)}, more than its ${bytes(f.limit)} max size.`}</Notice>)}
     {!!broken.length && <Notice tone="warn" title={`⚠ ${plural(broken.length, 'model')} in the ${store} incomplete`}>
-      {`${broken.map(m => baseName(m.rel)).join(', ')}. ${broken.length === 1 ? 'This file is' : 'These files are'} shorter than ${broken.length === 1 ? 'its' : 'their'} own header says, so a copy was cut short. Download ${broken.length === 1 ? 'the model' : 'the models'} again. An incomplete file is never brought back.`}</Notice>}
+      {`${few(broken.map(m => baseName(m.rel)))}. ${broken.length === 1 ? 'This file is' : 'These files are'} shorter than ${broken.length === 1 ? 'its' : 'their'} own header says, so a copy was cut short. An incomplete file is never brought back.`}</Notice>}
     {!!a.unreadable.length && <Notice tone="warn" title={`⚠ ${plural(a.unreadable.length, 'file')} in the ${store} cannot be read`}>
-      {a.unreadable.map(u => <div key={u.rel}>{u.error}</div>)}</Notice>}
+      {a.unreadable.slice(0, SHOWN).map(u => <div key={u.rel}>{u.error}</div>)}
+      {a.unreadable.length > SHOWN && <div>{`And ${a.unreadable.length - SHOWN} more.`}</div>}</Notice>}
     {p && <div data-archive-progress>
       <Text size="sm">{`${doing(p.action, store)} ${baseName(p.rel)} · ${Math.floor(100 * p.done / Math.max(1, p.total))}%`}</Text>
       <ProgressBar value={100 * p.done / Math.max(1, p.total)} />

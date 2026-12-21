@@ -149,7 +149,8 @@ KINDS_USED = ("checkpoints", "diffusion_models", "unet", "loras")  # whose use t
 
 
 def scan(f: folders.Folder) -> dict[str, dict]:
-    """Every model file in one folder: {rel: {size, mtime}} (links to files elsewhere left out: not ours to move)."""
+    """Every model file in one folder: {rel: {size, mtime}}. Links to files elsewhere are left out (not ours to move),
+    and so are empty files."""
     from .model_folders import MODEL
     out: dict[str, dict] = {}
     if f.path is None or not f.reachable():
@@ -157,7 +158,8 @@ def scan(f: folders.Folder) -> dict[str, dict]:
     for p in f.path.rglob("*"):
         if p.suffix.lower() in MODEL and p.is_file() and not p.is_symlink() and not p.name.endswith(".part"):
             st = p.stat()
-            out[p.relative_to(f.path).as_posix()] = {"size": st.st_size, "mtime": st.st_mtime}
+            if st.st_size:  # an empty file is a note (a model tried and deleted), not a model: never moved or copied
+                out[p.relative_to(f.path).as_posix()] = {"size": st.st_size, "mtime": st.st_mtime}
     return out
 
 
@@ -546,24 +548,28 @@ def _same_store(c) -> None:
 
 
 def _reconcile(c) -> None:
-    """The archive's list made to match the folder (files put there by hand, or removed): at most every ten minutes."""
+    """The store's list made to match its folder (files put there or removed by hand): every round. Empty files are
+    notes, not models: never listed."""
     global _reconciled
-    if time.time() - _reconciled < 600:
-        return
     _reconciled = time.time()
     from .model_folders import MODEL
     base, have = root(), {}
     for p in base.rglob("*"):
-        if p.is_file() and p.suffix.lower() in MODEL and not p.name.endswith(".part"):
-            have[p.relative_to(base).as_posix()] = p.stat().st_size
+        if p.is_file() and p.suffix.lower() in MODEL and not p.name.endswith(".part") and (n := p.stat().st_size):
+            have[p.relative_to(base).as_posix()] = n
     listed = archived(c)
     now = time.time()
     # a file of another size than listed (replaced by hand) is checked and hashed again
     c.executemany("INSERT INTO model_archive (rel, size, archived_at) VALUES (?,?,?) ON CONFLICT(rel) DO UPDATE SET "
                   "sha256 = CASE WHEN size = excluded.size THEN sha256 END, complete = CASE WHEN size = excluded.size THEN complete END, "
                   "size = excluded.size", [(r, s, now) for r, s in have.items()])
-    c.executemany("DELETE FROM model_archive WHERE rel = ?", [(r,) for r in listed if r not in have])
+    gone = [r for r in listed if r not in have]
+    c.executemany("DELETE FROM model_archive WHERE rel = ?", [(r,) for r in gone])
     c.commit()
+    for r in gone:
+        unreadable.pop(r, None)
+    if gone or len(have) != len(listed):
+        events.emit("archive.changed", None)
 
 
 def _checked(c) -> None:

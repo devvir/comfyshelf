@@ -326,18 +326,22 @@ class Client:
         return []
 
     def _real(self, field: str, files: list[str]) -> list[str]:
-        """Model files without the empty ones (0 bytes): those are notes, not models."""
-        folders = MODEL_FOLDERS.get(field)
-        if not self.models_dir or not folders:
+        """Model files without the empty ones (0 bytes): those are notes, not models. Looked for in every model folder,
+        in the order the engine reads them (app/folders.py): the first that has the file says."""
+        kinds = MODEL_FOLDERS.get(field)
+        if not self.models_dir or not kinds:
             return files
+        from . import folders
+        bases = [self.models_dir, *(f.path for f in folders.every() if f.slot != 1 and f.reachable())]
 
         def empty(f: str) -> bool:
-            for d in folders:
-                try:
-                    return (self.models_dir / d / f).stat().st_size == 0
-                except OSError:
-                    continue
-            return False  # not under this models folder (extra_model_paths): can't tell
+            for base in bases:
+                for d in kinds:
+                    try:
+                        return (base / d / f).stat().st_size == 0
+                    except OSError:
+                        continue
+            return False  # in no folder this process sees (an engine elsewhere): can't tell
         return [f for f in files if not empty(f)]
 
     def options(self) -> dict:
