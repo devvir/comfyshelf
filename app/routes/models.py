@@ -42,15 +42,17 @@ def models():
     except comfy.ComfyError as e:
         raise HTTPException(502, str(e))
     over, known, al, notes = shelf.family_overrides(c), shelf.known_families(c), db.aliases(c), db.notes(c)
-    from .. import archive
+    from .. import archive, model_check
     disk, held, keep, last = archive.on_disk(), archive.archived(c), archive.kept(c), archive.last_used(c)
+    base = archive.models_dir()
 
     def facts(kind: str, f: str) -> dict:
-        """Its file, size, last use, Always keep and whether the archive has it."""
+        """Its file, size, last use, Always keep, whether the archive has it, and whether it is whole."""
         rel = next((f"{fo}/{f}" for fo in FOLDERS[kind] if f"{fo}/{f}" in disk), None)
         name = f.replace("\\", "/").rsplit("/", 1)[-1]
+        whole = model_check.complete_now(base / rel, disk[rel]["size"], disk[rel]["mtime"]) if rel and base else None
         return {"rel": rel, "size": disk[rel]["size"] if rel else None, "last_used": last.get(archive._stem(f)),
-                "kept": name in keep, "archived": bool(rel) and rel in held}
+                "kept": name in keep, "archived": bool(rel) and rel in held, "complete": whole}
     P = users.profile_id()
     used: dict[str, int] = {}  # how much this space uses each, by name: a file moved into another folder is the same model
     for f, n in c.execute(f"SELECT model_file, COUNT(*) FROM images WHERE missing = {IMG.PRESENT} AND profile=? AND model_file IS NOT NULL GROUP BY model_file", (P,)):

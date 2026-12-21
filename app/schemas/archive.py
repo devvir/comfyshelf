@@ -31,6 +31,7 @@ class ArchivedModel(Out):
     size: int
     archived_at: float
     on_disk: bool          # in the models folder too (a copy, or restored)
+    complete: bool | None = None  # False: shorter than its own header says (a copy cut short); None: not told yet
 
 
 class ArchiveSetting(Out):

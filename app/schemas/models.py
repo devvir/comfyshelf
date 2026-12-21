@@ -21,6 +21,7 @@ class ModelFile(Out):
     last_used: float | None = None  # when it last made an image (None: never, as far as the images tell)
     kept: bool = False              # Always keep: never archived by the size limit
     archived: bool = False          # the model archive has a copy
+    complete: bool | None = None    # False: shorter than its own header says (a download or copy cut short); None: cannot tell
 
 
 class FamilyFiles(Out):

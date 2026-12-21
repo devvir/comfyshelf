@@ -9,9 +9,18 @@ from app import archive, db
 APPLY_FOLDER = archive._apply_folder
 
 
+def _st(data: bytes) -> bytes:
+    """A whole .safetensors file holding data as one tensor."""
+    import json
+    import struct
+    head = json.dumps({"t": {"dtype": "U8", "shape": [len(data)], "data_offsets": [0, len(data)]}}).encode()
+    return struct.pack("<Q", len(head)) + head + data
+
+
 def _put(p: Path, data: bytes = b"m" * 4096) -> Path:
+    """A model file: a whole .safetensors one around data (as a downloaded model is)."""
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_bytes(data)
+    p.write_bytes(_st(data) if p.suffix == ".safetensors" else data)
     return p
 
 
@@ -59,8 +68,8 @@ def test_a_model_waits_for_an_unreachable_archive_and_root_is_told_once(arch):
     assert archive.state(c)["reachable"] is False and archive.state(c)["moves"][0]["error"] is None
     _mount(where)
     archive.work()
-    assert not (models / REL).exists() and (where / REL).read_bytes() == b"m" * 4096
-    assert archive.archived(c)[REL]["size"] == 4096 and archive.state(c)["moves"] == []
+    assert not (models / REL).exists() and (where / REL).read_bytes() == _st(b"m" * 4096)
+    assert archive.archived(c)[REL]["size"] == len(_st(b"m" * 4096)) and archive.state(c)["moves"] == []
 
 
 def test_archived_then_restored_then_archived_again_without_copying(arch, monkeypatch):
@@ -77,7 +86,7 @@ def test_archived_then_restored_then_archived_again_without_copying(arch, monkey
     assert archive.find(c, "Wan/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors") == REL
     archive.ask(c, [REL], archive.RESTORE)
     archive.work()
-    assert (models / REL).read_bytes() == b"m" * 4096 and (where / REL).exists()  # the archive keeps its copy
+    assert (models / REL).read_bytes() == _st(b"m" * 4096) and (where / REL).exists()  # the archive keeps its copy
     copied: list = []
     monkeypatch.setattr(archive, "_copy", lambda *a: copied.append(a))
     archive.ask(c, [REL], archive.ARCHIVE)
@@ -96,7 +105,7 @@ def test_moves_that_cannot_be_done_say_why_and_are_not_tried_again_until_asked(a
     errors = {m["rel"]: m["error"] for m in archive.state(c)["moves"]}
     assert errors == {REL: "The archive has a different file of the same name. Rename one of the two files.",
                       gone: "This file is no longer in the models folder."}
-    assert (models / REL).read_bytes() == b"one" * 100  # nothing removed
+    assert (models / REL).read_bytes() == _st(b"one" * 100)  # nothing removed
     archive.dismiss(c, [REL, gone])
     assert archive.state(c)["moves"] == []
 
@@ -132,14 +141,15 @@ def test_over_the_limit_the_models_unused_longest_are_archived_but_never_kept_on
     os.utime(models / "checkpoints" / "SDXL" / "fresh.safetensors", (9e9, 9e9))  # downloaded just now, never used yet
     _put(models / "vae" / "big.safetensors", b"v" * 1000)  # use not told by the images: never archived by the limit
     monkeypatch.setattr(archive, "last_used", lambda c: {"used": 5e9})
-    monkeypatch.setattr(archive, "limit_bytes", lambda: 3000)
+    one = len(_st(b"m" * 1000))  # each file's size, header included
+    monkeypatch.setattr(archive, "limit_bytes", lambda: 3 * one)
     archive.keep(c, ["SDXL/kept.safetensors"], True)
     archive.work()
     left = sorted(p.name for p in models.rglob("*.safetensors"))
     assert left == ["big.safetensors", "fresh.safetensors", "kept.safetensors"]  # "old" then "used" (used long ago) went
     assert sorted(archive.archived(c)) == ["checkpoints/SDXL/old.safetensors", "checkpoints/SDXL/used.safetensors"]
     sp = archive.state(c)["space"]
-    assert (sp["total"], sp["limit"], sp["kept"], sp["kept_over"]) == (3000, 3000, 1000, False)
+    assert (sp["total"], sp["limit"], sp["kept"], sp["kept_over"]) == (3 * one, 3 * one, one, False)
     monkeypatch.setattr(archive, "limit_bytes", lambda: 500)
     assert archive.state(c)["space"]["kept_over"] is True  # the kept models alone take more than the limit: the page warns
 
@@ -189,3 +199,50 @@ def test_every_model_is_copied_to_the_archive_or_space_is_divided(arch, monkeypa
     archive.ask(c, [REL], archive.RESTORE)
     archive.work()
     assert (models / REL).exists() and not (where / REL).exists() and REL not in archive.archived(c)
+
+
+def test_a_copy_cut_short_is_never_restored_and_is_replaced_by_a_whole_one(arch, monkeypatch):
+    """An archived file shorter than its header says (copied in by hand, and the copy stopped) under its full name:
+    shown as incomplete, not restored, and copied over whole when the models folder has the model."""
+    c, models, where, told = arch
+    monkeypatch.setattr(archive, "copy_all", lambda: True)
+    _mount(where)
+    whole = _st(b"m" * 4096)
+    (where / REL).parent.mkdir(parents=True, exist_ok=True)
+    (where / REL).write_bytes(whole[:-100])
+    archive.work()
+    assert archive.archived(c)[REL]["complete"] is False
+    archive.ask(c, [REL], archive.RESTORE)
+    archive.work()
+    assert not (models / REL).exists() and "incomplete" in archive.state(c)["moves"][0]["error"]
+    _put(models / REL)  # the model downloaded again: archiving it copies it over the broken one
+    archive.ask(c, [REL], archive.ARCHIVE)
+    archive.work()
+    assert (where / REL).read_bytes() == whole and archive.archived(c)[REL]["complete"] is True and not (models / REL).exists()
+
+
+def test_two_files_of_the_same_name_and_size_are_told_apart_by_their_content(arch, monkeypatch):
+    """The same size, start and end, one byte apart in the middle: a different file, so neither is deleted."""
+    c, models, where, told = arch
+    monkeypatch.setattr(archive, "copy_all", lambda: True)
+    _mount(where)
+    a = bytearray(b"m" * (5 << 20))
+    _put(models / REL, bytes(a))
+    a[len(a) // 2] = ord("x")
+    _put(where / REL, bytes(a))
+    archive.ask(c, [REL], archive.ARCHIVE)
+    archive.work()
+    assert (models / REL).exists() and "different file" in archive.state(c)["moves"][0]["error"]
+
+
+def test_archived_files_are_hashed_in_the_background_and_a_copy_keeps_the_hash_it_made(arch, monkeypatch):
+    import hashlib
+    c, models, where, told = arch
+    _mount(where)
+    _put(where / "loras" / "Wan" / "by_hand.safetensors")  # put there by hand: hashed when nothing else waits
+    _put(models / REL)
+    archive.ask(c, [REL], archive.ARCHIVE)
+    archive.work()
+    got = dict(c.execute("SELECT rel, sha256 FROM model_archive").fetchall())
+    assert got[REL] == hashlib.sha256((where / REL).read_bytes()).hexdigest()  # made while copying
+    assert got["loras/Wan/by_hand.safetensors"] == hashlib.sha256((where / "loras/Wan/by_hand.safetensors").read_bytes()).hexdigest()

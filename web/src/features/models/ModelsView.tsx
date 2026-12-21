@@ -74,9 +74,9 @@ export function ModelsView() {
             <tbody>{g.files.map(r => <tr key={r.file}>
               <td className="mono" title={r.file} data-row>{sub === 'others' ? r.file : baseName(r.file)}{sub !== 'others' && r.file !== baseName(r.file) && <div className={tableText.folder}>{r.file.slice(0, -baseName(r.file).length)}</div>}</td>
               {sub === 'others' ? <><td className={tableText.prompt} data-row data-label="Used by">{r.used_by?.join(', ') || <span className="muted">—</span>}</td>
-                <td className="mono" data-label="Size">{bytes(r.size)}</td></> : <>
+                <td className="mono" data-label="Size"><Size bytes={r.size} whole={r.complete} /></td></> : <>
                 {den && <td className="mono">{r.kind}</td>}<td data-label="Family"><FamilyPick r={r} fams={fams} /></td><td className="mono" data-label="Images">{r.images}</td>
-                <td className="mono" data-label="Size">{bytes(r.size)}</td>
+                <td className="mono" data-label="Size"><Size bytes={r.size} whole={r.complete} /></td>
                 <td data-label="Last used">{r.last_used ? day(r.last_used) : <span className="muted">—</span>}</td>
                 {!den && <td data-label="Trigger words">{r.words?.length ? <CopyWords words={r.words} what="Trigger word" /> : <span className="muted">—</span>}</td>}</>}
               <td data-label="Short name"><Alias kind={g.kind} r={r} /></td><td data-label="Note"><NoteInput kind={g.kind} name={r.short} note={r.note} /></td>
@@ -92,11 +92,16 @@ export function ModelsView() {
             <thead><tr>{['File', 'Size', 'Archived'].map(h => <th key={h}>{h}</th>)}{root && <th aria-label="Restore" />}</tr></thead>
             <tbody>{onlyArchived.map(x => <tr key={x.rel} data-archived>
               <td className="mono" title={x.rel} data-row>{baseName(x.rel)}<div className={tableText.folder}>{x.rel.slice(0, -baseName(x.rel).length)}</div></td>
-              <td className="mono" data-label="Size">{bytes(x.size)}</td><td data-label="Archived">{day(x.archived_at)}</td>
+              <td className="mono" data-label="Size"><Size bytes={x.size} whole={x.complete} /></td><td data-label="Archived">{day(x.archived_at)}</td>
               {root && <td data-end><ModelMove rel={x.rel} file={x.rel} kept={arch!.kept.includes(baseName(x.rel))} onDisk={false} /></td>}
             </tr>)}</tbody></Table>
         </Accordion.Panel>
       </Accordion.Item>}
     </Accordion>
   </TabView>;
+}
+
+/** A file's size; a file shorter than its own header says (a download or copy cut short) is marked. */
+function Size({ bytes: n, whole }: { bytes?: number | null; whole?: boolean | null }) {
+  return <>{bytes(n)}{whole === false && <Text span size="sm" c="red" title="Shorter than its own header says: download or copy it again"> ⚠ Incomplete</Text>}</>;
 }

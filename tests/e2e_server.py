@@ -357,11 +357,18 @@ def main(port: int) -> None:
             marker.write_text("e2e0e2e0e2e0e2e0\n")
             mine = models / "checkpoints" / "juggernautXL_ragnarok.safetensors"
             mine.parent.mkdir(parents=True, exist_ok=True)
+            def whole(p, size: int) -> None:  # a whole .safetensors file of this size (sparse: its tensor is zeros)
+                import json
+                import struct
+                n = size - 8 - 128  # the header: 128 bytes, its JSON padded with spaces
+                head = json.dumps({"t": {"dtype": "U8", "shape": [n], "data_offsets": [0, n]}}).encode().ljust(128)
+                with open(p, "wb") as f:
+                    f.write(struct.pack("<Q", len(head)) + head)
+                    f.truncate(size)
             if not mine.exists() and not (drive / "models" / "checkpoints" / mine.name).exists():
-                mine.write_bytes(b"m" * 4096)
+                whole(mine, 4096)
             if big_gb:  # a big model (a sparse file): what Always keep and the size limit weigh
-                with open(models / "checkpoints" / "sdxl_base.safetensors", "wb") as f:
-                    f.truncate(big_gb * 1_000_000_000)
+                whole(models / "checkpoints" / "sdxl_base.safetensors", big_gb * 1_000_000_000)
             archive._reconciled = 0.0
         archive.work()
         return {"mode": mode}

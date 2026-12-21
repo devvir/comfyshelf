@@ -548,6 +548,17 @@
       "title": "Archived At",
       "type": "number"
      },
+     "complete": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Complete"
+     },
      "on_disk": {
       "title": "On Disk",
       "type": "boolean"
@@ -8395,6 +8406,17 @@
       "default": false,
       "title": "Archived",
       "type": "boolean"
+     },
+     "complete": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Complete"
      },
      "family": {
       "anyOf": [

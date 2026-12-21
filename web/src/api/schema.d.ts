@@ -3815,6 +3815,8 @@ export interface components {
         ArchivedModel: {
             /** Archived At */
             archived_at: number;
+            /** Complete */
+            complete?: boolean | null;
             /** On Disk */
             on_disk: boolean;
             /** Rel */
@@ -6267,6 +6269,8 @@ export interface components {
              * @default false
              */
             archived?: boolean;
+            /** Complete */
+            complete?: boolean | null;
             /** Family */
             family?: string | null;
             /** File */

@@ -17,6 +17,7 @@ archive cannot be read."""
 from __future__ import annotations
 
 import logging
+import hashlib
 import os
 import shutil
 import time
@@ -29,13 +30,16 @@ log = logging.getLogger("comfyshelf.archive")
 MARKER = ".comfyshelf-archive"
 MOUNT = Path("/archive")  # where the API sees the archive's drive (docker-compose.yml)
 ARCHIVE, RESTORE, COPY = "archive", "restore", "copy"  # copy: into the archive, kept in the models folder too
+CHECK = "check"  # not a move: an archived file read whole for its hash (shown as the archive's progress)
 CHUNK = 16 << 20
 
 TABLES = """
 CREATE TABLE IF NOT EXISTS model_archive (
   rel         TEXT PRIMARY KEY,          -- the file under the models folder, and under the archive (diffusion_models/Wan/x.safetensors)
   size        INTEGER NOT NULL,
-  archived_at REAL NOT NULL
+  archived_at REAL NOT NULL,
+  sha256      TEXT,                      -- its content's hash (made while copying it, or read in the background)
+  complete    INTEGER                    -- 1: whole; 0: shorter than its own header says (cut short); NULL: not checked, or cannot tell
 );
 CREATE TABLE IF NOT EXISTS model_moves (
   rel      TEXT PRIMARY KEY,             -- a model file to move (as above)
@@ -116,8 +120,9 @@ def _wake() -> None:
 
 
 def archived(c) -> dict[str, dict]:
-    """What the archive holds: {rel: {size, archived_at}}."""
-    return {r["rel"]: {"size": r["size"], "archived_at": r["archived_at"]} for r in c.execute("SELECT rel, size, archived_at FROM model_archive")}
+    """What the archive holds: {rel: {size, archived_at, complete}}."""
+    return {r["rel"]: {"size": r["size"], "archived_at": r["archived_at"], "complete": None if r["complete"] is None else bool(r["complete"])}
+            for r in c.execute("SELECT rel, size, archived_at, complete FROM model_archive")}
 
 
 def find(c, name: str) -> str | None:
@@ -379,6 +384,7 @@ def work() -> None:
         _told_unreachable = False
         events.emit("archive.changed", None)
     _reconcile(c)
+    _checked(c)
     if time.time() - _limit_checked > 600:
         _limit_checked = time.time()
         _limit_round(c)
@@ -399,6 +405,8 @@ def work() -> None:
             progress.clear()
             c.commit()
             events.emit("archive.changed", None, **({"moved": moved} if moved else {}))
+    if reachable() and not c.execute("SELECT 1 FROM model_moves WHERE error IS NULL LIMIT 1").fetchone():
+        _hash_round(c)  # nothing waits: archived files hashed, a minute a round
 
 
 _reconciled = 0.0
@@ -417,10 +425,55 @@ def _reconcile(c) -> None:
             have[p.relative_to(base).as_posix()] = p.stat().st_size
     listed = archived(c)
     now = time.time()
-    c.executemany("INSERT OR REPLACE INTO model_archive (rel, size, archived_at) VALUES (?,?,?)",
-                  [(r, s, listed.get(r, {}).get("archived_at", now)) for r, s in have.items()])
+    # a file of another size than listed (replaced by hand) is checked and hashed again
+    c.executemany("INSERT INTO model_archive (rel, size, archived_at) VALUES (?,?,?) ON CONFLICT(rel) DO UPDATE SET "
+                  "sha256 = CASE WHEN size = excluded.size THEN sha256 END, complete = CASE WHEN size = excluded.size THEN complete END, "
+                  "size = excluded.size", [(r, s, now) for r, s in have.items()])
     c.executemany("DELETE FROM model_archive WHERE rel = ?", [(r,) for r in listed if r not in have])
     c.commit()
+
+
+def _checked(c) -> None:
+    """Every archived file not checked yet: whole or cut short, from its header (a few kilobytes each)."""
+    from . import model_check
+    for (rel,) in c.execute("SELECT rel FROM model_archive WHERE complete IS NULL").fetchall():
+        ok = model_check.complete(root() / rel)
+        if ok is not None:
+            c.execute("UPDATE model_archive SET complete = ? WHERE rel = ?", (int(ok), rel))
+    c.commit()
+
+
+HASH_FOR = 60.0  # seconds of hashing in a round, when nothing else waits: a big archive is hashed over many rounds
+
+
+def _hash_round(c) -> None:
+    """Archived files without a hash yet hashed, for a minute at most (the next round goes on)."""
+    from . import model_check
+    until = time.time() + HASH_FOR
+    for (rel, size) in c.execute("SELECT rel, size FROM model_archive WHERE sha256 IS NULL ORDER BY rel").fetchall():
+        if time.time() > until or not reachable():
+            return
+        p = root() / rel
+        progress.update(rel=rel, action=CHECK, done=0, total=size)
+        try:
+            sha = model_check.sha256(p, lambda n: _progress(n))
+        except OSError:
+            continue
+        finally:
+            progress.clear()
+        c.execute("UPDATE model_archive SET sha256 = ? WHERE rel = ? AND size = ?", (sha, rel, size))
+        c.commit()
+        events.emit("archive.changed", None)
+
+
+_last_said = [0.0]
+
+
+def _progress(done: int) -> None:
+    progress["done"] = done
+    if time.time() - _last_said[0] > 1:
+        _last_said[0] = time.time()
+        events.emit("archive.changed", None, progress=dict(progress))
 
 
 class MoveError(Exception):
@@ -433,8 +486,9 @@ def _companions(p: Path) -> list[Path]:
     return [q for q in p.parent.glob(f"{stem}.*") if q != p and q.is_file()] if p.parent.is_dir() else []
 
 
-def _copy(src: Path, dst: Path, rel: str, action: str) -> None:
-    """src copied to dst through dst.part: complete and on disk before it has its name."""
+def _copy(src: Path, dst: Path, rel: str, action: str) -> str:
+    """src copied to dst through dst.part: complete and on disk before it has its name. Returns its SHA-256, made
+    from what was copied."""
     size = src.stat().st_size
     near = dst.parent
     while not near.exists():  # the nearest folder there is: the same disk
@@ -445,10 +499,11 @@ def _copy(src: Path, dst: Path, rel: str, action: str) -> None:
     dst.parent.mkdir(parents=True, exist_ok=True)
     part = dst.with_name(dst.name + ".part")
     progress.update(rel=rel, action=action, done=0, total=size)
-    last = 0.0
+    last, h = 0.0, hashlib.sha256()
     with open(src, "rb") as fi, open(part, "wb") as fo:
         while chunk := fi.read(CHUNK):
             fo.write(chunk)
+            h.update(chunk)
             progress["done"] += len(chunk)
             if time.time() - last > 1:
                 last = time.time()
@@ -462,10 +517,10 @@ def _copy(src: Path, dst: Path, rel: str, action: str) -> None:
     for q in _companions(src):
         if not (dst.parent / q.name).exists():
             shutil.copy2(q, dst.parent / q.name)
+    return h.hexdigest()
 
 
 def _archive(c, rel: str) -> None:
-    from .model_folders import same_file
     base = models_dir()
     if base is None:
         raise MoveError("ComfyShelf cannot reach the models folder.")
@@ -480,12 +535,7 @@ def _archive(c, rel: str) -> None:
     n = _in_queue(c, rel)
     if n:
         raise MoveError(f"{n} queued job{'s' if n != 1 else ''} use{'s' if n == 1 else ''} this model. It will be archived when asked again.")
-    if dst.is_file():
-        if not same_file(src, dst):
-            raise MoveError("The archive has a different file of the same name. Rename one of the two files.")
-    else:
-        _copy(src, dst, rel, ARCHIVE)
-    _listed(c, rel, dst)
+    _into_archive(c, rel, src, dst, ARCHIVE)
     for q in [src, *_companions(src)]:
         q.unlink(missing_ok=True)
     _forget_lists()
@@ -494,19 +544,51 @@ def _archive(c, rel: str) -> None:
 
 def _copy_in(c, rel: str) -> None:
     """A model copied into the archive, kept in the models folder too."""
-    from .model_folders import same_file
     base = models_dir()
     if base is None:
         raise MoveError("ComfyShelf cannot reach the models folder.")
     src, dst = base / rel, root() / rel
     if not src.is_file() or src.is_symlink():
         return  # gone, or a link to a file elsewhere: nothing of ours to copy
-    if dst.is_file():
-        if not same_file(src, dst):
+    _into_archive(c, rel, src, dst, COPY)
+
+
+def _into_archive(c, rel: str, src: Path, dst: Path, action: str) -> None:
+    """The archive made to hold this models-folder file: copied, unless it holds the same content already (by
+    hash, not by name and size). A copy there cut short is replaced; a different whole file is left, and said."""
+    from . import model_check
+    if model_check.complete(src) is False:
+        raise MoveError(f"{rel.rsplit('/', 1)[-1]} in the models folder is incomplete, so it was not archived. Download it again.")
+    if dst.is_file() and model_check.complete(dst) is not False:
+        if src.stat().st_size != dst.stat().st_size or _hash_of(c, rel, dst) != _models_hash(src):
             raise MoveError("The archive has a different file of the same name. Rename one of the two files.")
-    else:
-        _copy(src, dst, rel, COPY)
-    _listed(c, rel, dst)
+        return
+    sha = _copy(src, dst, rel, action)  # not there, or cut short there: copied whole
+    _listed(c, rel, dst, sha, model_check.complete(dst))
+
+
+def _hash_of(c, rel: str, p: Path) -> str:
+    """An archived file's hash: kept, else read now (and kept)."""
+    from . import model_check
+    r = c.execute("SELECT sha256, size FROM model_archive WHERE rel = ?", (rel,)).fetchone()
+    if r and r["sha256"] and r["size"] == p.stat().st_size:
+        return r["sha256"]
+    sha = model_check.sha256(p)
+    _listed(c, rel, p, sha, model_check.complete(p))
+    return sha
+
+
+def _models_hash(p: Path) -> str:
+    """A models-folder file's hash: the one Explore keeps for it when the file has not changed since, else read now."""
+    from . import db, model_check
+    base = models_dir()
+    st = p.stat()
+    try:
+        r = db.connect().execute("SELECT sha256 FROM model_files WHERE path = ? AND size = ? AND mtime = ?",
+                                 (p.relative_to(base).as_posix() if base else "", st.st_size, st.st_mtime)).fetchone()
+    except Exception:  # noqa: BLE001 - no such table yet: read it
+        r = None
+    return r["sha256"] if r and r["sha256"] else model_check.sha256(p)
 
 
 def _restore(c, rel: str) -> None:
@@ -519,6 +601,10 @@ def _restore(c, rel: str) -> None:
     if not src.is_file():
         c.execute("DELETE FROM model_archive WHERE rel = ?", (rel,))
         raise MoveError("The archive no longer has this file.")
+    from . import model_check
+    if model_check.complete(src) is False:
+        c.execute("UPDATE model_archive SET complete = 0 WHERE rel = ?", (rel,))
+        raise MoveError("The archived copy is incomplete. Download the model again, or put a whole copy in the archive.")
     _copy(src, dst, rel, RESTORE)
     if not copy_all():  # space divided: the model leaves the archive
         for q in [src, *_companions(src)]:
@@ -528,8 +614,9 @@ def _restore(c, rel: str) -> None:
     log.info("restored %s", rel)
 
 
-def _listed(c, rel: str, p: Path) -> None:
-    c.execute("INSERT OR REPLACE INTO model_archive (rel, size, archived_at) VALUES (?,?,?)", (rel, p.stat().st_size, time.time()))
+def _listed(c, rel: str, p: Path, sha: str | None = None, complete: bool | None = None) -> None:
+    c.execute("INSERT OR REPLACE INTO model_archive (rel, size, archived_at, sha256, complete) VALUES (?,?,?,?,?)",
+              (rel, p.stat().st_size, time.time(), sha, None if complete is None else int(complete)))
 
 
 def _in_queue(c, rel: str) -> int:
