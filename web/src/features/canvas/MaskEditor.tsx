@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Group } from '../../ui';
 import { Button, Dialog, Segmented, Slider, toastError } from '../../ui';
 import { uploadFile } from './actions';
+import { png, pixels } from '../../lib/png';
 import s from './Canvas.module.css';
 
 export function MaskEditor({ src, name, opened, onClose, onSaved }: {
@@ -73,14 +74,20 @@ export function MaskEditor({ src, name, opened, onClose, onSaved }: {
     if (!i || !m) return;
     setBusy(true);
     try {
-      const c = document.createElement('canvas');
-      c.width = m.width; c.height = m.height;
-      const g = c.getContext('2d')!;
-      g.drawImage(i, 0, 0);
-      const d = g.getImageData(0, 0, c.width, c.height), md = m.getContext('2d')!.getImageData(0, 0, c.width, c.height);
-      for (let p = 3; p < d.data.length; p += 4) d.data[p] = 255 - md.data[p];  // painted: transparent (the mask)
-      g.putImageData(d, 0, 0);
-      const blob = await new Promise<Blob>((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('no image')), 'image/png'));
+      // the picture's own pixels, colours under any transparent part included, with the painted part made transparent.
+      // Written as a PNG here: a canvas would turn what is under the mask black, and the model that draws the part
+      // again would be shown a black hole where the picture was
+      const md = m.getContext('2d')!.getImageData(0, 0, m.width, m.height);
+      let px = await pixels(await (await fetch(src)).blob());
+      if (!px || px.width !== m.width || px.height !== m.height) {  // no WebGL: the canvas's copy (exact where the picture is opaque)
+        const c = document.createElement('canvas');
+        c.width = m.width; c.height = m.height;
+        const g = c.getContext('2d')!;
+        g.drawImage(i, 0, 0);
+        px = { data: new Uint8Array(g.getImageData(0, 0, c.width, c.height).data.buffer), width: c.width, height: c.height };
+      }
+      for (let p = 3; p < px.data.length; p += 4) px.data[p] = 255 - md.data[p];  // painted: transparent (the mask)
+      const blob = await png(px.data, px.width, px.height);
       const base = name.replace(/ \[\w+\]$/, '').split('/').pop()!.replace(/\.\w+$/, '');
       onSaved(await uploadFile(new File([blob], `${base}-mask.png`, { type: 'image/png' })));
       onClose();

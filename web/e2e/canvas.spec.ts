@@ -79,6 +79,21 @@ test('an image opens in the canvas; a node is added and the workflow saved', asy
   await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 + 2, box.y + box.height / 2); await page.mouse.up();
   await mask.getByRole('button', { name: 'Save' }).click();
   await expect(load.locator('input[aria-label="image"]')).toHaveValue('mine-mask.png');
+  // the picture is still there under the mask: transparent pixels keep their colours (a canvas made them black, and
+  // the model drawing the part again saw a black hole)
+  const { inflateSync } = await import('node:zlib');
+  const shown = await load.locator('img[alt="mine-mask.png"]').getAttribute('src');
+  const file = await (await page.request.get(shown!)).body(), w = file.readUInt32BE(16), h = file.readUInt32BE(20);
+  let at = 8; const idat: Buffer[] = [];
+  while (at < file.length) { const n = file.readUInt32BE(at), type = file.toString('latin1', at + 4, at + 8); if (type === 'IDAT') idat.push(file.subarray(at + 8, at + 8 + n)); at += 12 + n; }
+  const raw = inflateSync(Buffer.concat(idat));
+  let clear = 0, black = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const p = y * (1 + w * 4) + 1 + x * 4;
+    if (raw[p + 3] === 0) { clear++; if (raw[p] + raw[p + 1] + raw[p + 2] === 0) black++; }
+  }
+  expect(clear).toBeGreaterThan(0);
+  expect(black).toBe(0);
 
   await load.click({ position: { x: 30, y: 12 } });
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
