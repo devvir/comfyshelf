@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import logging
 import hashlib
+import json
 import os
 import shutil
 import time
@@ -47,6 +48,10 @@ CREATE TABLE IF NOT EXISTS model_moves (
   why      TEXT NOT NULL,                -- you | limit | job | copy (every model copied to the archive): who asked
   asked_at REAL NOT NULL,
   error    TEXT                          -- why it was not done (it stays listed until asked again or dismissed)
+);
+CREATE TABLE IF NOT EXISTS model_use (
+  name TEXT PRIMARY KEY,                 -- a model file's name, without folders or extension: every file a job loaded
+  last REAL NOT NULL                     -- when it last made an image
 );
 CREATE TABLE IF NOT EXISTS model_keep (
   name TEXT PRIMARY KEY                  -- a model file's name, without folders: never archived by the size limit
@@ -170,10 +175,50 @@ def _stem(name: str) -> str:
     return name.replace("\\", "/").rsplit("/", 1)[-1].rsplit(".", 1)[0]
 
 
+USE_KEY, USE_BATCH = "archive.use_upto", 2000  # the last image read into model_use; how many images a round reads
+
+
+def _use_round(c) -> None:
+    """Every model file the images' workflows loaded (the second model of a two-pass job, its LoRAs, VAE and text
+    encoders too) noted as used when each image was made: read from the images not read yet, a batch a round."""
+    from . import db
+    until = time.time() + 5  # a few seconds a round: a large library is read over a few minutes
+    while time.time() < until:
+        upto = int(db.get_setting(c, USE_KEY, "0") or 0)
+        rows = c.execute("SELECT id, made_at, graph_json FROM images WHERE id > ? AND graph_json IS NOT NULL ORDER BY id LIMIT ?",
+                         (upto, USE_BATCH)).fetchall()
+        if not rows:
+            return
+        seen: dict[str, float] = {}
+        for r in rows:
+            for name in _files_in(r["graph_json"]):
+                seen[name] = max(seen.get(name, 0.0), r["made_at"] or 0.0)
+        c.executemany("INSERT INTO model_use (name, last) VALUES (?,?) ON CONFLICT(name) DO UPDATE SET last = MAX(last, excluded.last)",
+                      list(seen.items()))
+        db.set_setting(c, USE_KEY, str(rows[-1]["id"]))
+        c.commit()
+
+
+def _files_in(graph_json: str) -> set[str]:
+    """The model files a job's workflow (its API form) names, by name without folders or extension."""
+    from .model_folders import MODEL
+    try:
+        g = json.loads(graph_json)
+    except ValueError:
+        return set()
+    out = set()
+    for n in g.values() if isinstance(g, dict) else []:
+        for v in (n.get("inputs") or {}).values() if isinstance(n, dict) else []:
+            if isinstance(v, str) and v.lower().endswith(tuple(MODEL)):
+                out.add(_stem(v))
+    return out
+
+
 def last_used(c) -> dict[str, float]:
     """When each model last made an image, by its file name without folders or extension (a file moved into
-    another folder is the same model): denoisers by the images' model, LoRAs by their LoRAs."""
-    out: dict[str, float] = {}
+    another folder is the same model): every file the images' workflows loaded (model_use, read in the background),
+    and meanwhile the images' model and LoRAs."""
+    out: dict[str, float] = dict(c.execute("SELECT name, last FROM model_use").fetchall())
     for f, t in c.execute("SELECT model_file, MAX(made_at) FROM images WHERE model_file IS NOT NULL AND model_file != '' GROUP BY model_file"):
         k = _stem(f)
         out[k] = max(out.get(k, 0.0), t or 0.0)
@@ -369,6 +414,7 @@ def work() -> None:
     global _told_unreachable, _limit_checked
     from . import db
     c = db.connect()
+    _use_round(c)  # Last used, for Tools > Models and the size limit: with or without an archive
     _apply_folder(c)
     if not configured():
         return

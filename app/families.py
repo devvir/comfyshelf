@@ -145,10 +145,12 @@ _FAMILIES = (
 )
 FAMILIES: dict[str, Family] = {f.key: f for f in _FAMILIES}
 # families ComfyShelf recognises in workflows but has no recipe for
-OTHER_LABELS = {"wan": "Wan", "other": "Other"}
-OTHER_CLIP = {"wan": "wan"}
-# the families with no picture recipes, told by a file's or folder's name too (smoothMixWan2214B, Wan2.1_14B_FusionX, wan/)
-OTHER_NAMES = {"wan": r"wan[-_ .]?2|wan[-_ ]?video|^wan$"}
+OTHER_LABELS = {"wan": "Wan", "ltx": "LTX", "hunyuan_video": "Hunyuan Video", "other": "Other"}
+OTHER_CLIP = {"wan": "wan", "ltxv": "ltx"}  # a text encoder loader's type: the family it is for
+# the families with no picture recipes, told by a file's or folder's name too (smoothMixWan2214B, Wan2.1_14B_FusionX,
+# wan/, ltx-2.3-22b-dev, LTX/, hunyuan_video_t2v)
+OTHER_NAMES = {"wan": r"wan[-_ .]?2|wan[-_ ]?video|^wan$", "ltx": r"ltx[-_ .]?(?:v|video|\d)|^ltx$",
+               "hunyuan_video": r"hunyuan[-_ ]?video|^hunyuan$"}
 # families whose models come as a diffusion model alone, never a whole checkpoint: what a site calls a checkpoint of
 # them goes to diffusion_models (Explore's suggested folder; a download is also told by its contents: manager.diffusion_only)
 DIFFUSION_ONLY = {"wan"}

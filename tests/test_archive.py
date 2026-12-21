@@ -246,3 +246,21 @@ def test_archived_files_are_hashed_in_the_background_and_a_copy_keeps_the_hash_i
     got = dict(c.execute("SELECT rel, sha256 FROM model_archive").fetchall())
     assert got[REL] == hashlib.sha256((where / REL).read_bytes()).hexdigest()  # made while copying
     assert got["loras/Wan/by_hand.safetensors"] == hashlib.sha256((where / "loras/Wan/by_hand.safetensors").read_bytes()).hexdigest()
+
+
+def test_every_model_a_job_loaded_counts_as_used_the_second_model_and_loras_too(arch):
+    """A Wan 2.2 video: its low-noise model and its LoRAs made it too, so none of them is "never used" (which the
+    size limit would archive first)."""
+    import json
+    c, models, where, told = arch
+    graph = {"1": {"class_type": "UNETLoader", "inputs": {"unet_name": "Wan/remix_high_v3.safetensors"}},
+             "2": {"class_type": "UNETLoader", "inputs": {"unet_name": "Wan/remix_low_v3.safetensors"}},
+             "3": {"class_type": "LoraLoaderModelOnly", "inputs": {"lora_name": "Wan/lightx2v_low.safetensors", "strength_model": 1}},
+             "4": {"class_type": "KSampler", "inputs": {"sampler_name": "euler"}}}
+    c.execute("INSERT INTO images (sha256, size, mtime_ns, path, made_at, graph_json, has_meta) VALUES ('x', 1, 1, 'v.mp4', 5000, ?, 1)",
+              (json.dumps(graph),))
+    c.commit()
+    archive.work()  # no archive set: Last used is read all the same
+    used = archive.last_used(c)
+    assert {k: used.get(k) for k in ("remix_high_v3", "remix_low_v3", "lightx2v_low")} == {"remix_high_v3": 5000, "remix_low_v3": 5000, "lightx2v_low": 5000}
+    assert "euler" not in used
