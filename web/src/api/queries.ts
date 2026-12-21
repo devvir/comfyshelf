@@ -31,15 +31,54 @@ const SWITCHED: Record<string, (c: Card) => boolean> = {
   kept: c => !c.trashed && !c.making, queued: c => !!c.making && c.id < 0, trashed: c => !!c.trashed,
 };
 const on = (q: Record<string, unknown>, k: string) => k === 'kept' ? q[k] !== '0' : q[k] === '1';
-/** The page as it was, less what a switch just turned off takes away (nothing else changed): what the server will
- *  answer, shown before it does. Anything else: the page as it was, until the answer. */
-function narrowed(prev: ImagesPage | undefined, was: Record<string, unknown> | undefined, now: Record<string, unknown>): ImagesPage | undefined {
+/** The filters a card answers exactly by itself: a column of the image, any of the values picked (app/attributes/
+ *  columns.py). A filter not here (ranges, "all of", prompt groups, text search...) is left to the server. */
+const PICKED: Record<string, 'text' | 'number'> = { model: 'text', sampler: 'text', scheduler: 'text', steps: 'number', cfg: 'number', seed: 'number' };
+/** The orders a page can show by itself, from what its cards carry. */
+const ORDERED = new Set(['model', 'sampler', 'scheduler', 'steps', 'cfg', 'seed']);
+const list = (v: unknown): string[] => v == null || v === '' ? [] : Array.isArray(v) ? v.map(String) : [String(v)];
+const RANGE = /^\s*-?\d*\.?\d+\s*(?:-|\.\.|to)\s*-?\d*\.?\d+\s*$/;  // a number's pick that is a range ("2-8", "5..7.5"), as the server reads it (columns.RANGE)
+
+/** The pages shown from the page before, without waiting for the server (it answers after, and its answer replaces
+ *  these): what changed only takes cards away (a switch off, a filter's values narrowed) or reorders them. */
+export const localPages = new WeakSet<object>();
+
+/** The page as it was, less the cards that what just changed takes away, or reordered as now asked: what the server
+ *  will answer, shown before it does. Anything the page can't tell by itself: the page as it was, until the answer. */
+export function narrowed(prev: ImagesPage | undefined, was: Record<string, unknown> | undefined, now: Record<string, unknown>): ImagesPage | undefined {
   if (!prev || !was) return prev;
-  const off = Object.keys(SWITCHED).filter(k => on(was, k) && !on(now, k));
-  const same = Object.keys({ ...was, ...now }).every(k => k in SWITCHED || String(was[k] ?? '') === String(now[k] ?? ''));
-  if (!off.length || !same || Object.keys(SWITCHED).some(k => !on(was, k) && on(now, k))) return prev;
-  const items = prev.items.filter(c => !off.some(k => SWITCHED[k](c)));
-  return { ...prev, items, total: Math.max(0, prev.total - items.length + prev.items.length) };
+  const keep: ((c: Card) => boolean)[] = [];
+  let order = false;
+  for (const k of new Set([...Object.keys(was), ...Object.keys(now)])) {
+    const a = list(was[k]), b = list(now[k]);
+    if (a.join('\u0001') === b.join('\u0001')) continue;
+    if (k in SWITCHED) {
+      if (!on(was, k) && on(now, k)) return prev;  // turned on: cards to come
+      if (on(was, k) && !on(now, k)) keep.push(c => !SWITCHED[k](c));
+      continue;
+    }
+    if (k in PICKED && b.length && (!a.length || b.every(v => a.includes(v))) && !b.some(v => RANGE.test(v))) {
+      const num = PICKED[k] === 'number', want = new Set<string | number>(num ? b.map(Number) : b);
+      keep.push(c => { const v = (c as Record<string, unknown>)[k]; return v != null && want.has(num ? Number(v) : String(v)); });
+      continue;
+    }
+    if ((k === 'sort' || k === 'desc') && ORDERED.has(String(now.sort)) && !now.rows) { order = true; continue; }
+    return prev;  // widened, or a change the cards can't answer
+  }
+  if (!keep.length && !order) return prev;
+  let items = prev.items.filter(c => keep.every(f => f(c)));
+  if (order) {
+    const k = String(now.sort), dir = now.desc === false || now.desc === 'false' ? 1 : -1;
+    const key = (c: Card) => (c as Record<string, unknown>)[k];
+    items = [...items].sort((x, y) => {
+      const a = key(x), b = key(y);
+      if (a == null || b == null) return a == null ? (b == null ? 0 : 1) : -1;  // no value: last either way
+      return dir * (typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' }));
+    });
+  }
+  const page = { ...prev, items, total: Math.max(0, prev.total - (prev.items.length - items.length)) };
+  localPages.add(page);
+  return page;
 }
 export const useImages = (params: ImageQuery, enabled: boolean) =>
   useQuery({ queryKey: [K.images, params], queryFn: () => ok(client.GET('/api/images', { params: { query: params } })), enabled,

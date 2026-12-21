@@ -2,7 +2,7 @@
 // when it's no longer there), and the page of images.
 import { useEffect, useMemo, useRef } from 'react';
 import { create } from 'zustand';
-import { useImages, usePref, usePromptNav } from '../../api/queries';
+import { localPages, useImages, usePref, usePromptNav } from '../../api/queries';
 import type { Card, NavPrompt } from '../../api/types';
 import { filterQuery, listQuery, focusOn, useUi } from '../../store/ui';
 import { session, useSession } from '../../store/session';
@@ -96,6 +96,7 @@ export function useGallery() {
   return { items: shown.items, total: shown.total, pages: shown.pages, rows: !!rows, navList, focus, page, size,
     // loading: something else is being listed (filters, order, page), and the old cards stand in until it comes.
     // A refresh of the same list (new images, a change elsewhere) reads quietly: the cards stay usable meanwhile
-    loading: !valid || nav.isPlaceholderData || images.isPlaceholderData || (images.isPending && images.fetchStatus === 'fetching'),
+    // (a page worked out here from the one before is what will be listed: not dimmed while the server confirms it)
+    loading: !valid || nav.isPlaceholderData || (images.isPlaceholderData && !(images.data && localPages.has(images.data))) || (images.isPending && images.fetchStatus === 'fetching'),
     error: nav.error || images.error };
 }

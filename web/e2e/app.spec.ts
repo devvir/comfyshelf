@@ -2850,3 +2850,15 @@ test('the Queue sends one page; Select all, Ctrl+A and a group header ask for ev
   await request.post('/api/queue/cancel', { data: { ids } });
   await request.put('/api/queue/paused', { data: { paused: false } });
 });
+
+test('a filter narrowed or a switch turned off shows at once, before the server answers', async ({ page }) => {
+  await page.route(/\/api\/images\?/, async r => { await new Promise(f => setTimeout(f, 4000)); await r.fallback(); });  // a slow server
+  const side = page.getByRole('complementary').first(), shown = page.locator('[data-gallery] [data-i]');
+  await page.getByLabel('Search model').click();
+  await side.getByRole('option', { name: /cyberrealisticXL_v60/ }).click();
+  await expect(shown).toHaveCount(12, { timeout: 1500 });  // the cards of the other model gone at once
+  await expect(page.locator('section[data-scroll]').first()).not.toHaveAttribute('data-loading', 'true');  // not dimmed: it is what will be listed
+  await page.unroute(/\/api\/images\?/);
+  await side.getByRole('button', { name: /Remove cyberrealisticXL_v60/ }).click();
+  await expect(shown).toHaveCount(28);
+});
