@@ -48,10 +48,10 @@ describe('the queue, shown at once', () => {
   const apply = (layers: ReturnType<typeof jobsGone>, d: QueueData) => layers.reduce((x, l) => l.change(x, ['queue']) as QueueData, d);
   const order = (d: QueueData) => d.pending.map(j => j.id).join('');
 
-  it('cancelled jobs leave the page and the count; the running one stops being shown', () => {
+  it('cancelled jobs leave the page and the count; the running one is shown stopping until its engine lets go', () => {
     const d = apply(jobsGone(['b', 'r']), q(['a', 'b', 'c'], { running: [{ id: 'r' }, { id: 's' }] }));
     expect(order(d)).toBe('ac');
-    expect([d.total, d.shown, d.running]).toEqual([2, 2, [{ id: 's' }]]);  // the other engine's job stays
+    expect([d.total, d.shown, d.running]).toEqual([2, 2, [{ id: 'r', stopping: true }, { id: 's' }]]);
     expect(apply(jobsGone(['b']), d)).toBe(d);  // applied again: the same
   });
 

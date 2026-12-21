@@ -11,8 +11,9 @@ export function jobsGone(ids: string[]): Layer[] {
   const these = new Set(ids);
   return [over<Data>(K.queue, d => {
     if (!d || !(d.pending.some(j => these.has(j.id)) || d.running.some(j => these.has(j.id)))) return d;
-    const pending = d.pending.filter(j => !these.has(j.id)), running = d.running.filter(j => !these.has(j.id));
-    const gone = Math.max(0, these.size - (d.running.length - running.length));  // waiting ones: every id not running
+    // a running job stays, stopping, until its engine has let go of it (that is when it is gone)
+    const pending = d.pending.filter(j => !these.has(j.id)), running = d.running.map(j => these.has(j.id) ? { ...j, stopping: true } : j);
+    const gone = Math.max(0, these.size - d.running.filter(j => these.has(j.id)).length);  // waiting ones: every id not running
     return { ...d, pending, running, total: Math.max(0, d.total - gone), shown: Math.max(0, d.shown - gone) };
   })];
 }

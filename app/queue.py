@@ -389,7 +389,8 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
         run["left"] = max(0.0, left) if left is not None else None
         # what it is doing now (Sampling, VAE decode...), and whether it has run far longer than jobs like it do
         run["stage"] = live.stage_of(c, run_row["id"], t["node"]) if t and mine(run_row) else None
-        run["overdue"] = bool(run["estimate"]) and run["elapsed"] > max(OVERDUE * run["estimate"], run["estimate"] + OVERDUE_MIN_S)
+        run["stopping"] = run_row["id"] in jobqueue.stopping  # cancelled: its engine is letting go of it
+        run["overdue"] = not run["stopping"] and bool(run["estimate"]) and run["elapsed"] > max(OVERDUE * run["estimate"], run["estimate"] + OVERDUE_MIN_S)
         if root and (n_engines > 1 or run_row["engine"] in sides):
             run["card"] = cards.get(run_row["engine"])  # which card runs it: root's to know
             run["card_id"] = card_of.get(run_row["engine"], run_row["engine"])  # the same card whatever it is called

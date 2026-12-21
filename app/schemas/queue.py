@@ -23,6 +23,7 @@ class QueueJob(Task):
     progress: Progress | None = None
     left: float | None = None
     stage: str | None = None     # what a running job is doing now (Sampling, VAE decode...)
+    stopping: bool = False       # a running job that was cancelled: its engine has been told, and has not let go yet
     overdue: bool = False        # a running job far past its estimate: the engine or the card may be stuck
     status: str | None = None
     error: str | None = None

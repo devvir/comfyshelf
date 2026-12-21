@@ -293,6 +293,8 @@ IDLE = "notify.idle_at"  # when the queue was last empty (settings table): what 
 done_count = 0  # jobs that ended well since the server started: whoever looks for their images compares it with what it saw last
 
 
+stopping: dict[str, float] = {}  # running jobs that were cancelled, and when: their engines have been told
+
 LOST_AT_MOST = 2  # times a job goes back in line after its engine restarted under it; once more, and it has failed
 _lost: dict[str, int] = {}  # job -> how often its engine restarted while running it (since this server started)
 
@@ -941,6 +943,10 @@ def cancel(c, client, ids: list[str], wait: bool = True) -> dict:
         gone = _cancel_waiting(c, [p for p in wanted if p not in at_work])
         from . import placeholders
         placeholders.sync(c)  # a running job's row leaves the gallery now, not at the next tick
+    for r in runs:  # told to stop: the Queue says so until its engine has let go (in the middle of a step, that can take a while)
+        stopping[r["id"]] = time.time()
+    for k in [k for k, t in stopping.items() if time.time() - t > 3600]:
+        stopping.pop(k, None)
     def interrupt():  # the engines are asked with the queue free for others
         for r in runs:
             all_.of(r).client.interrupt(r["id"])

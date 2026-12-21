@@ -7165,6 +7165,11 @@ export interface components {
             status?: string | null;
             /** Steps */
             steps?: number | null;
+            /**
+             * Stopping
+             * @default false
+             */
+            stopping?: boolean;
             /** Why */
             why?: string | null;
         };
