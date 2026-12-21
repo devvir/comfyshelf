@@ -19,6 +19,7 @@ from .states import ACTIVE, ENDED, IMG, JOB, sql_in
 OVERDUE, OVERDUE_MIN_S = 3.0, 300.0
 
 _labels: dict[str, str] = {}  # engine id -> its card's name as last read (engines.machine)
+_sums: dict[tuple, object] = {}  # the database's sums over the queue (snapshot), by what the queue was when they were read
 _info: dict[str, dict] = {}  # job id -> its summary: read from its queue row (or its graph) once per server run
 
 KEPT = 20000  # summaries kept in memory (the rest are read from job_info when asked for)
@@ -272,14 +273,16 @@ def _dups(c, only: int | None, profile: int, ids: bool = False):
     made = f"EXISTS (SELECT 1 FROM images i WHERE i.gen_sig = {{}} AND i.missing = {IMG.PRESENT} AND i.profile = {int(profile)})"
     if ids:
         sql = f"""WITH a AS (SELECT q.id, q.state, j.job_sig, ROW_NUMBER() OVER (PARTITION BY j.job_sig ORDER BY q.state = '{JOB.RUNNING}' DESC, q.position, q.created_at) AS n
-                             FROM queue q JOIN job_info j ON j.id = q.id WHERE q.state IN {sql_in(ACTIVE)}{mine} AND j.job_sig IS NOT NULL)
+                             FROM queue q JOIN job_info j INDEXED BY ix_job_info_key ON j.id = q.id WHERE q.state IN {sql_in(ACTIVE)}{mine} AND j.job_sig IS NOT NULL)
                   SELECT id FROM a WHERE state = '{JOB.WAITING}' AND (n > 1 OR {made.format("a.job_sig")})"""
         return [r[0] for r in c.execute(sql)]
     # a job repeats one ahead unless it is the first of its kind: as many repeats as jobs, less one per kind (a kind
     # with a job running: none less). The first of a kind whose image is made is a duplicate too
-    n = c.execute(f"SELECT COUNT(*) FROM queue q JOIN job_info j ON j.id = q.id WHERE q.state = '{JOB.WAITING}'{mine} AND j.job_sig IS NOT NULL").fetchone()[0]
-    first = f"""SELECT DISTINCT j.job_sig AS s FROM queue q JOIN job_info j ON j.id = q.id WHERE q.state = '{JOB.WAITING}'{mine} AND j.job_sig IS NOT NULL
-                AND NOT EXISTS (SELECT 1 FROM job_info i JOIN queue r ON r.id = i.id WHERE i.job_sig = j.job_sig AND r.state = '{JOB.RUNNING}'{mine.replace("q.", "r.")})"""
+    n = c.execute(f"SELECT COUNT(*) FROM queue q JOIN job_info j INDEXED BY ix_job_info_key ON j.id = q.id WHERE q.state = '{JOB.WAITING}'{mine} AND j.job_sig IS NOT NULL").fetchone()[0]
+    # the kinds of the jobs running (a few), read once: not once per waiting job
+    running = f"SELECT i.job_sig FROM queue r JOIN job_info i ON i.id = r.id WHERE r.state = '{JOB.RUNNING}'{mine.replace('q.', 'r.')} AND i.job_sig IS NOT NULL"
+    first = f"""SELECT s FROM (SELECT DISTINCT j.job_sig AS s FROM queue q JOIN job_info j INDEXED BY ix_job_info_key ON j.id = q.id WHERE q.state = '{JOB.WAITING}'{mine}
+                AND j.job_sig IS NOT NULL) WHERE s NOT IN ({running})"""
     leads, made_n = c.execute(f"SELECT COUNT(*), TOTAL({made.format('f.s')}) FROM ({first}) f").fetchone()
     repeats = n - leads
     return repeats, repeats + int(made_n)
@@ -379,12 +382,26 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
     base = {"running": runs, "finished": [_public(f, nm) for f in finished(c, mine=None if root else P)], "now": now,
             "paused": jobqueue.paused(c) if only is None else False}  # pausing is root's, and root's to know
 
+    mark = (db._path, only, *c.execute(f"""SELECT COUNT(*), TOTAL(rowid), TOTAL(CASE WHEN state = '{JOB.RUNNING}' THEN rowid END), TOTAL(position), MAX(created_at) FROM queue
+                                           INDEXED BY ix_queue_waiting WHERE state IN {sql_in(ACTIVE)}""").fetchone(),
+            c.execute("SELECT MAX(rowid) FROM job_info").fetchone()[0], c.execute("SELECT MAX(id) FROM images").fetchone()[0])
+
+    def counts(ahead: int | None) -> list[tuple]:
+        """How many waiting jobs there are of each model, size and steps (the first `ahead` only): the database's
+        sums, kept until the queue changes (a refresh between two changes reads nothing)."""
+        k = (mark, ahead)
+        if k not in _sums:
+            line = f"SELECT q.id FROM queue q WHERE {waiting_sql}" + (f" ORDER BY q.position, q.created_at LIMIT {int(ahead)}" if ahead is not None else "")
+            if len(_sums) > 16:
+                _sums.clear()
+            _sums[k] = c.execute(f"""SELECT j.k_model, j.k_w, j.k_h, j.k_steps, COUNT(*) FROM ({line}) l
+                                     LEFT JOIN job_info j INDEXED BY ix_job_info_key ON j.id = l.id GROUP BY 1, 2, 3, 4""").fetchall()
+        return _sums[k]
+
     def work(ahead: int | None = None) -> tuple[float, int]:
         """The seconds the waiting jobs take (the first `ahead` of them only), and how many of them can't be told."""
         secs, unknown = 0.0, 0
-        line = f"SELECT q.id FROM queue q WHERE {waiting_sql}" + (f" ORDER BY q.position, q.created_at LIMIT {int(ahead)}" if ahead is not None else "")
-        src = f"(SELECT j.k_model, j.k_w, j.k_h, j.k_steps FROM ({line}) l LEFT JOIN job_info j ON j.id = l.id)"
-        for m, wd, ht, st, n in c.execute(f"SELECT k_model, k_w, k_h, k_steps, COUNT(*) FROM {src} GROUP BY 1, 2, 3, 4"):
+        for m, wd, ht, st, n in counts(ahead):
             e = est.seconds({"model": m, "w": wd, "h": ht, "steps": st}) if m else None
             if e is None:
                 unknown += n
@@ -425,7 +442,9 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
             j["starts"] = clock[k] if only is None else None
             clock[k] = clock[k] + j["estimate"] if clock[k] is not None and j["estimate"] is not None else None
             jobs.append(j)
-        repeats, dups = _dups(c, only, P)
+        if (mark, "dups", P) not in _sums:
+            _sums[(mark, "dups", P)] = _dups(c, only, P)
+        repeats, dups = _sums[(mark, "dups", P)]
         done = _fill(free, all_secs) if known and not all_unknown else None  # type: ignore[arg-type]
         return base | {"pending": jobs, "total": total, "shown": total, "offset": offset, "limit": limit, "groups": [],
                        "dups": dups, "repeats": repeats, "done_at": max(done) if done and (runs or total) and only is None else None,

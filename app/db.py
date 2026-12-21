@@ -224,7 +224,7 @@ CREATE TABLE IF NOT EXISTS job_info (   -- what a job in line is, read from its 
   k_model  TEXT, k_w INTEGER, k_h INTEGER, k_steps INTEGER,  -- what its time depends on (queue.Estimator)
   as_image TEXT                          -- what its image will have, as the images table's columns (JSON): its card while it waits (waiting.py)
 );
-CREATE INDEX IF NOT EXISTS ix_job_info_key ON job_info(id, k_model, k_w, k_h, k_steps);  -- the time the queue takes, summed (queue.snapshot)
+CREATE INDEX IF NOT EXISTS ix_job_info_key ON job_info(id, k_model, k_w, k_h, k_steps, job_sig);  -- the time the queue takes, summed (queue.snapshot)
 CREATE INDEX IF NOT EXISTS ix_job_info_sig ON job_info(job_sig, id);  -- jobs that make the same image
 CREATE TABLE IF NOT EXISTS needs (       -- the most memory a set of models took on a card (dispatch.py): learned from jobs that ran
   models TEXT PRIMARY KEY,               -- the model files, sorted, one per line
@@ -232,6 +232,7 @@ CREATE TABLE IF NOT EXISTS needs (       -- the most memory a set of models took
   at     REAL
 );
 CREATE INDEX IF NOT EXISTS ix_queue_state ON queue(state, position);
+CREATE INDEX IF NOT EXISTS ix_queue_line ON queue(state, position, id);  -- the jobs in line, their ids from the index alone (the rows hold workflows; these columns come before them, so building it reads no workflow)
 CREATE INDEX IF NOT EXISTS ix_queue_lane ON queue(state, lane, position);  -- each lane's line (side.py)
 CREATE INDEX IF NOT EXISTS ix_sub_sig ON submissions(gen_sig);
 CREATE INDEX IF NOT EXISTS ix_sub_status ON submissions(status);
