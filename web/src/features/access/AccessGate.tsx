@@ -1,7 +1,7 @@
 // Before the page: signing in (a name and a password; the guest without one, when root lets it in), on the
 // first visit whether root wants a password, and for a user on the password root gave them, their own. The
 // server decides (app/access.py, app/users.py); a "sign in" answer to any request brings the sign-in back.
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Code, Group, Text } from '../../ui';
 import { client, errorText, ok, serverDown, signedOut } from '../../api/client';
@@ -113,7 +113,11 @@ export function AccessGate({ children }: { children: ReactNode }) {
   }, []);
   const uid = data?.signed_in ? data.user?.id ?? null : null, space = data?.profile?.id ?? null, root = data?.user?.role === 'root', known = !!data;
   useEffect(() => { if (known) identity({ user: uid, root, space }); }, [known, uid, root, space]);
-  if (error) return <Unreachable error={error} />;
+  // asked again, the error is gone until the answer: the card stays through that (it went blank and came back at each
+  // try, and its count of tries started over), until the server answers
+  const failed = useRef<unknown>(null);
+  if (error) failed.current = error; else if (data) failed.current = null;
+  if (error || (!data && failed.current)) return <Unreachable error={error ?? failed.current} />;
   if (!data) return null;
   if (!data.signed_in) return <SignIn guest={data.guest} open={!data.protected} />;
   if (!data.protected && !data.asked) return <FirstVisit />;
