@@ -2914,6 +2914,39 @@ def test_clean_up_finds_and_deletes_what_no_image_uses():
         assert con.execute("SELECT 1 FROM prompts WHERE hash = ?", (used["prompt_hash"],)).fetchone()
 
 
+def test_clean_up_takes_a_prompts_collection_its_images_all_left():
+    """A prompt's collection that none of its images has (each was given its own), with no job waiting: the sidebar
+    counts it empty, and Clean up lists it. Cleaned, the prompt takes the collection its images share; when they
+    differ, it has none. A collection its images do show is left alone."""
+    import app.web as web
+    with TestClient(web.app) as c:
+        if c.get("/api/facets").json()["counts"]["total"] == 0:
+            make_demo(TMP / "images")
+            c.post("/api/jobs/scan"); _wait(c)
+        con = db.connect()
+        two = con.execute("""SELECT prompt_hash FROM images WHERE profile = 0 AND prompt_hash IS NOT NULL
+                             GROUP BY prompt_hash HAVING COUNT(*) >= 2 LIMIT 2""").fetchall()
+        assert len(two) == 2, "the demo has prompts with two images or more"
+        same, mixed = two[0][0], two[1][0]
+        shas = lambda h: [r[0] for r in con.execute("SELECT sha256 FROM images WHERE profile = 0 AND prompt_hash = ?", (h,))]  # noqa: E731
+        put = lambda kind, t, v: con.execute("INSERT OR REPLACE INTO attribute_values (profile, attr, kind, target, value, at) VALUES (0, 'collection', ?, ?, ?, 1)", (kind, t, v))  # noqa: E731
+        for h in (same, mixed):  # what earlier tests gave them
+            con.execute(f"DELETE FROM attribute_values WHERE profile = 0 AND attr = 'collection' AND target IN ({','.join('?' * (len(shas(h)) + 1))})", [h, *shas(h)])
+        put("prompt", same, "left/behind"); put("prompt", mixed, "left/too")
+        for s in shas(same):
+            put("image", s, "moved/here")
+        for i, s in enumerate(shas(mixed)):
+            put("image", s, f"split/{i % 2}")
+        con.commit()
+        names = c.get("/api/cleanup").json()["collections"]["names"]
+        assert "left/behind" in names and "left/too" in names and "moved/here" not in names, names
+        c.post("/api/cleanup", json={"kinds": ["collections"]})
+        con = db.connect()
+        prompt_coll = lambda h: con.execute("SELECT value FROM attribute_values WHERE profile = 0 AND attr = 'collection' AND kind = 'prompt' AND target = ?", (h,)).fetchone()  # noqa: E731
+        assert prompt_coll(same)[0] == "moved/here" and prompt_coll(mixed) is None
+        assert not con.execute("SELECT 1 FROM attribute_values WHERE value IN ('left/behind', 'left/too')").fetchone()
+        assert {r[0] for r in con.execute(f"SELECT value FROM attribute_values WHERE kind = 'image' AND target IN ({','.join('?' * len(shas(same)))})", shas(same))} == {"moved/here"}
+
 def _artifact_job(con, pid: str, graph: dict) -> None:
     con.execute("INSERT INTO queue (id, position, state, graph, created_at, profile) VALUES (?, 0, 'done', ?, ?, 0)", (pid, json.dumps(graph), time.time()))
     con.commit()

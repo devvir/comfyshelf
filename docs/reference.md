@@ -1192,7 +1192,14 @@ collections and tags they had, and the stars and other values of deleted images.
 with how many there are and the first names.
 
 An image keeps what it uses while it is in the space at all: kept, in the trash, missing its file, being made, or
-waiting in the queue. Each kind has its own Delete button, and **Delete all unused** deletes every kind at once.
+waiting in the queue. A collection whose images are all in the trash still shows 0 in the sidebar, but Clean up keeps
+it, because restoring them puts them back there. Empty the trash first to have it cleaned up.
+
+A prompt's collection is also cleaned up when every image of that prompt was moved to another collection. The prompt
+then takes the collection its images are in, so its next images go there too. A prompt's tags are cleaned up when
+every image of that prompt has tags of its own.
+
+Each kind has its own Delete button, and **Delete all unused** deletes every kind at once.
 ComfyShelf asks before deleting. Clean up works on the space you are in.
 
 Root also sees **Unfinished downloads**: model downloads that stopped and were never finished. Their files stay in

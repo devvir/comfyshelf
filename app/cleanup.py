@@ -4,7 +4,9 @@ An image uses something while it is in the space at all: kept, in the trash, mis
 waiting in the queue as a job. What none of them uses is unused:
 
 - prompts: a prompt no image or job has (every image of it deleted for good), with its name, tags, notes;
-- collections and tags: a value that only unused prompts or deleted images still carry;
+- collections and tags: a value that only unused prompts or deleted images still carry, or a prompt whose images all
+  have their own (moved to another collection, say) and for which no job waits: none of them shows it. A prompt's
+  collection cleaned that way becomes the one its images share, so its next images go where the others went;
 - leftovers: what deleted images still had of their own (stars, flaws, any other attribute).
 
 Found from the space's own rows: the images and the waiting jobs give what is used (two temp tables, by index), and
@@ -30,11 +32,27 @@ def _used(c: sqlite3.Connection, P: int) -> None:
     c.execute(f"INSERT OR IGNORE INTO temp.used_img SELECT sha256 FROM {w} WHERE profile = ?", (P,))
     c.execute("INSERT OR IGNORE INTO temp.used_prompt SELECT prompt_hash FROM images WHERE profile = ? AND prompt_hash IS NOT NULL", (P,))
     c.execute(f"INSERT OR IGNORE INTO temp.used_prompt SELECT prompt_hash FROM {w} WHERE profile = ? AND prompt_hash IS NOT NULL", (P,))
+    # the prompts whose every image has its own value of attr, and no job waiting: their value shows nowhere
+    c.execute("CREATE TEMP TABLE IF NOT EXISTS shadowed (attr TEXT, h TEXT, PRIMARY KEY (attr, h))")
+    c.execute("DELETE FROM temp.shadowed")
+    c.execute(f"""INSERT OR IGNORE INTO temp.shadowed SELECT DISTINCT v.attr, v.target FROM attribute_values v
+                   WHERE v.profile = ? AND v.attr IN ('collection', 'tags') AND v.kind = 'prompt'
+                   AND EXISTS (SELECT 1 FROM images i WHERE i.profile = v.profile AND i.prompt_hash = v.target)
+                   AND NOT EXISTS (SELECT 1 FROM images i WHERE i.profile = v.profile AND i.prompt_hash = v.target
+                                   AND NOT EXISTS (SELECT 1 FROM attribute_values o WHERE o.profile = i.profile AND o.attr = v.attr
+                                                   AND o.kind = 'image' AND o.target = i.sha256))
+                   AND NOT EXISTS (SELECT 1 FROM {w} j WHERE j.profile = v.profile AND j.prompt_hash = v.target)""", (P,))
 
 
-# values on what is gone: an image's own on an image no longer in the space, a prompt's on a prompt nothing uses
+# values on what is gone: an image's own on an image no longer in the space, a prompt's on a prompt nothing uses or
+# whose images all have their own
 _DEAD = """(v.kind = 'image' AND NOT EXISTS (SELECT 1 FROM temp.used_img u WHERE u.h = v.target))
-            OR (v.kind = 'prompt' AND NOT EXISTS (SELECT 1 FROM temp.used_prompt u WHERE u.h = v.target))"""
+            OR (v.kind = 'prompt' AND (NOT EXISTS (SELECT 1 FROM temp.used_prompt u WHERE u.h = v.target)
+                                       OR EXISTS (SELECT 1 FROM temp.shadowed s WHERE s.attr = v.attr AND s.h = v.target)))"""
+# the one collection a shadowed prompt's images have of their own (none when they differ)
+_SHARED = """(SELECT MIN(o.value) FROM images i JOIN attribute_values o ON o.profile = i.profile AND o.attr = 'collection'
+                AND o.kind = 'image' AND o.target = i.sha256
+              WHERE i.profile = v.profile AND i.prompt_hash = v.target HAVING COUNT(DISTINCT lower(o.value)) = 1)"""
 
 
 def _prompts(c: sqlite3.Connection, P: int) -> list[sqlite3.Row]:
@@ -79,6 +97,10 @@ def clean(c: sqlite3.Connection, P: int, kinds: list[str]) -> dict:
         if k in kinds:
             names = _values(c, P, attr)
             for n in names:
+                if attr == "collection":  # a prompt whose images all went to one other collection follows them there
+                    c.execute(f"""UPDATE attribute_values AS v SET value = {_SHARED} WHERE v.profile = ? AND v.attr = 'collection'
+                                   AND v.kind = 'prompt' AND lower(v.value) = lower(?) AND {_SHARED} IS NOT NULL
+                                   AND EXISTS (SELECT 1 FROM temp.shadowed s WHERE s.attr = v.attr AND s.h = v.target)""", (P, n))
                 c.execute(f"DELETE FROM attribute_values AS v WHERE v.profile = ? AND v.attr = ? AND lower(v.value) = lower(?) AND ({_DEAD})", (P, attr, n))
             gone[k] = len(names)
     if "leftovers" in kinds:
