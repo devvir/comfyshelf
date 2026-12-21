@@ -61,11 +61,17 @@ export function useDirty(dirty: boolean): void {
 
 /** close, asked first when the window's form holds changes. */
 function useGuard(): Guard {
-  const dirty = useRef(false);
+  const dirty = useRef(false), asked = useRef(false);
   return useMemo(() => ({
     dirty,
     guard: close => async () => {
-      if (dirty.current && !await ask({ title: 'Discard your changes?', message: 'The changes made in this window will be lost.', action: 'Discard', danger: true, cancel: 'Keep editing' })) return;
+      // one click can close twice (the ×: its own handler and the window's): asked once
+      if (asked.current) return;
+      if (dirty.current) {
+        asked.current = true;
+        try { if (!await ask({ title: 'Discard your changes?', message: 'The changes made in this window will be lost.', action: 'Discard', danger: true, cancel: 'Keep editing' })) return; }
+        finally { asked.current = false; }
+      }
       dirty.current = false;
       close();
     },

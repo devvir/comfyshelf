@@ -2482,6 +2482,12 @@ test('a template window: a missing model drops away when another is picked for i
   await page.getByRole('option', { name: 'Wan/remix_i2v_high', exact: true }).click();  // shown without its extension
   await expect(dialog.getByText('Missing files')).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: 'Queue', exact: true })).toBeEnabled();
+  // changed, then closed with the ×: asked once, and one Discard closes the window and the question
+  await dialog.locator('.mantine-Modal-close').click();
+  const discard = page.getByRole('dialog', { name: 'Discard your changes?' });
+  await discard.getByRole('button', { name: 'Discard' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(discard).toHaveCount(0);
   await ctx.close();
 });
 
