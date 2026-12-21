@@ -211,22 +211,27 @@ CREATE TABLE IF NOT EXISTS queue (   -- ComfyShelf's own queue (jobqueue.py): th
   retried     INTEGER NOT NULL DEFAULT 0,  -- it ran out of memory on one card and was given to another (once)
   inputs      TEXT,                     -- the pictures it needs: handed to the engine with it (JSON pairs of path and name)
   lane        TEXT,                     -- side: a quick job for the side engines (side.py); NULL: the cards'
-  -- what the job is, read from its graph once (queue.describe; NULL: not read yet): a job's graph never changes
-  summary     TEXT,                     -- as the Queue shows it (JSON)
-  job_sig     TEXT,                     -- what it makes (workflow.signature): the same job, the same image
-  k_model TEXT, k_w INTEGER, k_h INTEGER, k_steps INTEGER,  -- what its time depends on (queue.Estimator)
-  as_image    TEXT                      -- what its image will have, as the images table's columns (JSON): its card while it waits (waiting.py)
+  -- no longer used (0054: kept in job_info, whose rows are small). Left in place: dropping them rewrites every row
+  summary     TEXT,
+  job_sig     TEXT,
+  k_model TEXT, k_w INTEGER, k_h INTEGER, k_steps INTEGER,
+  as_image    TEXT
 );
+CREATE TABLE IF NOT EXISTS job_info (   -- what a job in line is, read from its graph once (queue.describe): a job's graph never changes
+  id       TEXT PRIMARY KEY,             -- the job's (queue.id)
+  summary  TEXT NOT NULL,                -- as the Queue shows it (JSON)
+  job_sig  TEXT,                         -- what it makes (workflow.signature): the same job, the same image
+  k_model  TEXT, k_w INTEGER, k_h INTEGER, k_steps INTEGER,  -- what its time depends on (queue.Estimator)
+  as_image TEXT                          -- what its image will have, as the images table's columns (JSON): its card while it waits (waiting.py)
+);
+CREATE INDEX IF NOT EXISTS ix_job_info_key ON job_info(id, k_model, k_w, k_h, k_steps);  -- the time the queue takes, summed (queue.snapshot)
+CREATE INDEX IF NOT EXISTS ix_job_info_sig ON job_info(job_sig, id);  -- jobs that make the same image
 CREATE TABLE IF NOT EXISTS needs (       -- the most memory a set of models took on a card (dispatch.py): learned from jobs that ran
   models TEXT PRIMARY KEY,               -- the model files, sorted, one per line
   peak   INTEGER NOT NULL,               -- bytes
   at     REAL
 );
 CREATE INDEX IF NOT EXISTS ix_queue_state ON queue(state, position);
-CREATE INDEX IF NOT EXISTS ix_queue_unread ON queue(state, position) WHERE summary IS NULL;  -- the jobs not read yet (queue.describe)
-CREATE INDEX IF NOT EXISTS ix_queue_key ON queue(state, profile, k_model, k_w, k_h, k_steps);  -- the time the queue takes, summed (queue.snapshot)
-CREATE INDEX IF NOT EXISTS ix_queue_line ON queue(state, position, created_at, profile, k_model, k_w, k_h, k_steps);  -- the time the jobs ahead take
-CREATE INDEX IF NOT EXISTS ix_queue_sig ON queue(job_sig, state, position);  -- jobs that make the same image
 CREATE INDEX IF NOT EXISTS ix_queue_lane ON queue(state, lane, position);  -- each lane's line (side.py)
 CREATE INDEX IF NOT EXISTS ix_sub_sig ON submissions(gen_sig);
 CREATE INDEX IF NOT EXISTS ix_sub_status ON submissions(status);

@@ -1,17 +1,14 @@
 """The jobs waiting in the queue, read as the images they will be.
 
 A waiting job is a row of the queue and nothing else. When something asks about waiting jobs as images (the gallery
-with "Queued" on, the Attributes window opened on jobs, a rating given to one), they are read here: each job's
-workflow says what its image will have, and those values are put in a table in memory with the columns of the images
-table. The gallery's own filters, order and cards then work on that table as they do on images. Nothing is written
-to the library, and nothing is read until it is asked for.
+with "Queued" on, the Attributes window opened on jobs, a rating given to one), they are read here: what each job's
+image will have, kept when the job was first read (queue.describe, job_info.as_image), is read by the database as the
+columns of the images table, through a view. The gallery's own filters, order and cards then work on it as they do
+on images. Nothing is copied: a hundred thousand waiting jobs take no memory until a query reads them.
 
 A waiting job's card has a negative id (ID): no image has one, and it is the same for as long as the job waits. A
-job that starts gets a row of the images table (placeholders.py) with an id of its own.
-
-What a job's workflow says is worked out once for each job and kept with it in the queue (queue.describe: a job's
-workflow does not change). The table belongs to one database connection and is filled again only when the waiting
-jobs are not the ones it holds, from what was kept, by the database alone."""
+job that starts gets a row of the images table (placeholders.py) with an id of its own. A job is among them once it
+has been read: the first in line when the view is asked for, the rest by the background (background/describe.py)."""
 from __future__ import annotations
 
 import sqlite3
@@ -23,61 +20,20 @@ from .states import JOB
 TABLE = "temp.waiting"
 ID = "-q.rowid"  # a waiting job's id as a card, from its row of the queue
 
-_held = threading.local()        # .conn (the connection itself: an id() can be a new connection's once the old one is
-                                 # gone), .mark, .jobs ({job: card}): what this thread's connection has in its table
-
-
-def _mark(c: sqlite3.Connection) -> tuple:
-    """Which jobs wait, in a few numbers read from indexes alone (ix_queue_waiting, ix_queue_unread): a new job, one
-    that started, was cancelled or went back in line each changes them, and so does a job read for the first time
-    (queue.describe). When each was queued is among them: row numbers alone are used again once the queue is
-    emptied, and the jobs queued after that would look like the ones before."""
-    return (*c.execute(f"""SELECT COUNT(*), TOTAL(rowid), TOTAL(rowid * rowid), TOTAL(created_at), MAX(created_at)
-                           FROM queue INDEXED BY ix_queue_waiting WHERE state = '{JOB.WAITING}'""").fetchone(),
-            c.execute(f"SELECT COUNT(*) FROM queue INDEXED BY ix_queue_unread WHERE state = '{JOB.WAITING}' AND summary IS NULL").fetchone()[0])
-
-
-def _insert(c: sqlite3.Connection, where: str, args: list) -> None:
-    """The jobs' cards into this connection's table, from what was kept of each (queue.as_image): by the database
-    itself, no job's workflow read again."""
-    cols = [r[1] for r in c.execute(f"PRAGMA {TABLE.split('.')[0]}.table_info(waiting)")]
-    vals = [f"{ID}" if x == "id" else "NULL" if x == "graph_json" else f"json_extract(q.as_image, '$.\"{x}\"')" for x in cols]
-    c.execute(f"""INSERT INTO {TABLE}({','.join(cols)}) SELECT {','.join(vals)} FROM queue q
-                  WHERE q.state = '{JOB.WAITING}' AND q.as_image IS NOT NULL AND {where}""", args)
+_made = threading.local()  # .conn: the connection whose view is made (each connection has its own temp schema)
 
 
 def table(c: sqlite3.Connection) -> str:
-    """The table of the waiting jobs, as they are now. Its name, to read FROM. Brought up to date only when the
-    waiting jobs changed, and then only by the jobs that came and went. A job is in it once it has been read
-    (queue.describe): the first in line are read here, the rest in the background, and they join it as they are."""
+    """The waiting jobs as images: a view over the queue and what was kept of each job. Its name, to read FROM."""
     from . import queue
-    mark = _mark(c)
-    if getattr(_held, "conn", None) is c and getattr(_held, "mark", None) == mark:
-        return TABLE
-    if mark[-1] and queue.describe(c):  # the first in line, if not read yet
-        mark = _mark(c)
-    c.execute("CREATE TEMP TABLE IF NOT EXISTS waiting AS SELECT * FROM main.images WHERE 0")
-    c.execute("CREATE INDEX IF NOT EXISTS temp.waiting_id ON waiting(id)")
-    c.execute("CREATE INDEX IF NOT EXISTS temp.waiting_sha ON waiting(sha256)")
-    c.execute("CREATE INDEX IF NOT EXISTS temp.waiting_prompt ON waiting(prompt_hash)")
-    held: dict[str, int] = _held.jobs if getattr(_held, "conn", None) is c else {}  # job id -> its card's id
-    if c.execute(f"SELECT COUNT(*) FROM {TABLE}").fetchone()[0] != len(held):  # another connection's, or not as thought
-        c.execute(f"DELETE FROM {TABLE}")
-        held = {}
-    now = {r[0]: r[1] for r in c.execute(f"SELECT q.id, {ID} FROM queue q WHERE q.state = '{JOB.WAITING}' AND q.as_image IS NOT NULL")}
-    gone = [held.pop(j) for j in list(held) if j not in now]
-    if gone:
-        c.executemany(f"DELETE FROM {TABLE} WHERE id = ?", [(x,) for x in gone])
-    new = [j for j in now if j not in held]
-    if len(new) > len(now) // 2:  # most of them: all at once
-        c.execute(f"DELETE FROM {TABLE}")
-        _insert(c, "1", [])
-    else:
-        for at in range(0, len(new), 500):
-            part = new[at:at + 500]
-            _insert(c, f"q.id IN ({','.join('?' * len(part))})", part)
-    c.commit()  # (only this connection's table in memory was written)
-    _held.conn, _held.jobs, _held.mark = c, now, mark
+    if getattr(_made, "conn", None) is not c:
+        cols = [r[1] for r in c.execute("PRAGMA main.table_info(images)")]
+        vals = [f"{ID} AS id" if x == "id" else f"NULL AS {x}" if x == "graph_json" else f"json_extract(j.as_image, '$.\"{x}\"') AS {x}" for x in cols]
+        c.execute("DROP VIEW IF EXISTS temp.waiting")
+        c.execute(f"""CREATE TEMP VIEW waiting AS SELECT {', '.join(vals)} FROM queue q JOIN job_info j ON j.id = q.id
+                      WHERE q.state = '{JOB.WAITING}' AND j.as_image IS NOT NULL""")
+        _made.conn = c
+    queue.describe(c)  # the first in line, if not read yet
     return TABLE
 
 

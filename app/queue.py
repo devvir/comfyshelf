@@ -21,8 +21,9 @@ OVERDUE, OVERDUE_MIN_S = 3.0, 300.0
 _labels: dict[str, str] = {}  # engine id -> its card's name as last read (engines.machine)
 _info: dict[str, dict] = {}  # job id -> its summary: read from its queue row (or its graph) once per server run
 
-KEPT = 20000  # summaries kept in memory: more than most queues hold (a longer queue keeps those it was asked for)
-_waiting = 0  # the jobs waiting at the last look: a queue longer than KEPT keeps all of its own
+KEPT = 20000  # summaries kept in memory (the rest are read from job_info when asked for)
+_waiting = 0  # the jobs waiting at the last look
+_read_upto: tuple = ()  # (the database, the queue's last row) when every job in line had been read: none newer, nothing to read
 DESCRIBE_AT_ONCE = 300  # jobs first in line read by a look at the queue itself; the rest by background/describe.py
 EVERY_AT_ONCE = 3000  # jobs not read yet that a search, sort or grouping reads itself; the rest are listed unread
 # a job not read yet: listed by its place in line, with nothing to say what it is until the background reads it
@@ -55,7 +56,7 @@ def _parse(graph: dict) -> dict:
 
 def _keep(pid: str, s: dict) -> dict:
     _info[pid] = s
-    if len(_info) > max(KEPT, 2 * _waiting):  # the oldest half goes
+    if len(_info) > KEPT:  # the oldest half goes
         for k in list(_info)[:len(_info) // 2]:
             _info.pop(k)
     return s
@@ -66,22 +67,30 @@ def _what(c, pid: str, graph: dict | None = None) -> dict:
     given)."""
     if pid in _info:
         return _info[pid]
-    r = c.execute("SELECT summary FROM queue WHERE id = ?", (pid,)).fetchone()
-    if r and r[0]:
+    r = c.execute("SELECT summary FROM job_info WHERE id = ?", (pid,)).fetchone()
+    if r:
         return _keep(pid, json.loads(r[0]))
     return _keep(pid, _parse(graph if graph is not None else jobqueue.graph_of(c, pid) or {}))
 
 
 def describe(c, limit: int | None = DESCRIBE_AT_ONCE, ids: list[str] | None = None) -> int:
-    """What the jobs in line are, read from their graphs and kept with them: those not read yet, first in line first
-    (or these ones). A job's graph never changes, so each is read once. Kept: its summary for the Queue, what its time
-    depends on, and what its image will have (its card in the gallery while it waits: waiting.py). How many were read."""
+    """What the jobs in line are, read from their graphs and kept in job_info (a small row each: the queue's own rows,
+    which hold the workflows, are never written again): those not read yet, first in line first (or these ones). A
+    job's graph never changes, so each is read once. Kept: its summary for the Queue, what its time depends on, and
+    what its image will have (its card in the gallery while it waits: waiting.py). How many were read."""
+    global _read_upto
     from . import placeholders
+    last = (db._path, c.execute("SELECT MAX(rowid) FROM queue").fetchone()[0] or 0)
+    if not ids and last == _read_upto:  # no job came since all were read
+        return 0
     pick = f"AND q.id IN ({','.join('?' * len(ids))})" if ids else ""
-    rows = c.execute(f"""SELECT q.rowid AS card, q.*, {placeholders.SIG}, {jobqueue.MAKES_CARD} AS makes_card FROM queue q
-                         WHERE q.state IN {sql_in(ACTIVE)} AND q.summary IS NULL {pick}
+    rows = c.execute(f"""SELECT q.rowid AS card, q.id, q.graph, q.extra, q.created_at, q.profile, q.source, {placeholders.SIG},
+                         {jobqueue.MAKES_CARD} AS makes_card FROM queue q
+                         WHERE q.state IN {sql_in(ACTIVE)} AND NOT EXISTS (SELECT 1 FROM job_info j WHERE j.id = q.id) {pick}
                          ORDER BY q.state = '{JOB.RUNNING}' DESC, q.position, q.created_at LIMIT ?""", [*(ids or []), limit or -1]).fetchall()
     if not rows:
+        if not ids:
+            _read_upto = last
         return 0
     out = []
     for r in rows:
@@ -92,10 +101,18 @@ def describe(c, limit: int | None = DESCRIBE_AT_ONCE, ids: list[str] | None = No
             image = {x: v for x, v in placeholders.values(r)[0].items() if x != "graph_json"} if r["makes_card"] else None
         except Exception:  # noqa: BLE001 - a workflow we don't understand: its card shows without its settings
             image = None
-        out.append((json.dumps(info), info["sig"], k["model"], k["w"], k["h"], k["steps"], json.dumps(image) if image else None, pid))
-    c.executemany("UPDATE queue SET summary = ?, job_sig = ?, k_model = ?, k_w = ?, k_h = ?, k_steps = ?, as_image = ? WHERE id = ?", out)
+        out.append((pid, json.dumps(info), info["sig"], k["model"], k["w"], k["h"], k["steps"], json.dumps(image) if image else None))
+    c.executemany("INSERT OR REPLACE INTO job_info (id, summary, job_sig, k_model, k_w, k_h, k_steps, as_image) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", out)
     c.commit()
     return len(rows)
+
+
+def forget(c) -> int:
+    """What was kept of jobs no longer in line (job_info): a job that ended is read again from its graph when the
+    Finished list shows it."""
+    n = c.execute(f"""DELETE FROM job_info WHERE NOT EXISTS (SELECT 1 FROM queue q WHERE q.id = job_info.id AND q.state IN {sql_in(ACTIVE)})""").rowcount
+    c.commit()
+    return n
 
 
 # ---------------------------------------------------------------- durations and estimates
@@ -254,15 +271,15 @@ def _dups(c, only: int | None, profile: int, ids: bool = False):
     mine = "" if only is None else f" AND q.profile = {int(only)}"
     made = f"EXISTS (SELECT 1 FROM images i WHERE i.gen_sig = {{}} AND i.missing = {IMG.PRESENT} AND i.profile = {int(profile)})"
     if ids:
-        sql = f"""WITH a AS (SELECT q.id, q.state, q.job_sig, ROW_NUMBER() OVER (PARTITION BY q.job_sig ORDER BY q.state = '{JOB.RUNNING}' DESC, q.position, q.created_at) AS n
-                             FROM queue q WHERE q.state IN {sql_in(ACTIVE)}{mine} AND q.job_sig IS NOT NULL)
+        sql = f"""WITH a AS (SELECT q.id, q.state, j.job_sig, ROW_NUMBER() OVER (PARTITION BY j.job_sig ORDER BY q.state = '{JOB.RUNNING}' DESC, q.position, q.created_at) AS n
+                             FROM queue q JOIN job_info j ON j.id = q.id WHERE q.state IN {sql_in(ACTIVE)}{mine} AND j.job_sig IS NOT NULL)
                   SELECT id FROM a WHERE state = '{JOB.WAITING}' AND (n > 1 OR {made.format("a.job_sig")})"""
         return [r[0] for r in c.execute(sql)]
     # a job repeats one ahead unless it is the first of its kind: as many repeats as jobs, less one per kind (a kind
     # with a job running: none less). The first of a kind whose image is made is a duplicate too
-    n, kinds = c.execute(f"SELECT COUNT(*), COUNT(DISTINCT q.job_sig) FROM queue q WHERE q.state = '{JOB.WAITING}'{mine} AND q.job_sig IS NOT NULL").fetchone()
-    first = f"""SELECT DISTINCT q.job_sig AS s FROM queue q WHERE q.state = '{JOB.WAITING}'{mine} AND q.job_sig IS NOT NULL
-                AND NOT EXISTS (SELECT 1 FROM queue r WHERE r.job_sig = q.job_sig AND r.state = '{JOB.RUNNING}'{mine.replace("q.", "r.")})"""
+    n = c.execute(f"SELECT COUNT(*) FROM queue q JOIN job_info j ON j.id = q.id WHERE q.state = '{JOB.WAITING}'{mine} AND j.job_sig IS NOT NULL").fetchone()[0]
+    first = f"""SELECT DISTINCT j.job_sig AS s FROM queue q JOIN job_info j ON j.id = q.id WHERE q.state = '{JOB.WAITING}'{mine} AND j.job_sig IS NOT NULL
+                AND NOT EXISTS (SELECT 1 FROM job_info i JOIN queue r ON r.id = i.id WHERE i.job_sig = j.job_sig AND r.state = '{JOB.RUNNING}'{mine.replace("q.", "r.")})"""
     leads, made_n = c.execute(f"SELECT COUNT(*), TOTAL({made.format('f.s')}) FROM ({first}) f").fetchone()
     repeats = n - leads
     return repeats, repeats + int(made_n)
@@ -365,8 +382,8 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
     def work(ahead: int | None = None) -> tuple[float, int]:
         """The seconds the waiting jobs take (the first `ahead` of them only), and how many of them can't be told."""
         secs, unknown = 0.0, 0
-        src = f"(SELECT q.k_model, q.k_w, q.k_h, q.k_steps FROM queue q WHERE {waiting_sql} ORDER BY q.position, q.created_at LIMIT {int(ahead)})" \
-            if ahead is not None else f"(SELECT q.k_model, q.k_w, q.k_h, q.k_steps FROM queue q WHERE {waiting_sql})"
+        line = f"SELECT q.id FROM queue q WHERE {waiting_sql}" + (f" ORDER BY q.position, q.created_at LIMIT {int(ahead)}" if ahead is not None else "")
+        src = f"(SELECT j.k_model, j.k_w, j.k_h, j.k_steps FROM ({line}) l LEFT JOIN job_info j ON j.id = l.id)"
         for m, wd, ht, st, n in c.execute(f"SELECT k_model, k_w, k_h, k_steps, COUNT(*) FROM {src} GROUP BY 1, 2, 3, 4"):
             e = est.seconds({"model": m, "w": wd, "h": ht, "steps": st}) if m else None
             if e is None:
@@ -389,7 +406,7 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
         made = _made(c, list(set(sigs.values())))
         first: dict[str, str] = {}
         for sig in set(sigs.values()):
-            f = c.execute(f"""SELECT q.id FROM queue q WHERE q.job_sig = ? AND q.state IN {sql_in(ACTIVE)}{mine_sql}
+            f = c.execute(f"""SELECT q.id FROM job_info j JOIN queue q ON q.id = j.id WHERE j.job_sig = ? AND q.state IN {sql_in(ACTIVE)}{mine_sql}
                               ORDER BY q.state = '{JOB.RUNNING}' DESC, q.position, q.created_at LIMIT 1""", (sig,)).fetchone()
             if f:
                 first[sig] = f[0]
@@ -417,13 +434,15 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
     # a search, a sort or a grouping: every job's summary, read from the queue at once (those not read yet: by their
     # graphs, as the background would)
     pending = jobqueue.listed(c, (JOB.WAITING,), only)
-    unread = [r["id"] for r in pending if r["id"] not in _info]
+    # (held here for this answer, not in the memory kept between answers: a long queue's would not fit)
+    loaded: dict[str, dict] = {r["id"]: _info[r["id"]] for r in pending if r["id"] in _info}
+    unread = [r["id"] for r in pending if r["id"] not in loaded]
+    describe(c, EVERY_AT_ONCE, unread)
     for i in range(0, len(unread), 500):
         part = unread[i:i + 500]
-        for pid, info in c.execute(f"SELECT id, summary FROM queue WHERE summary IS NOT NULL AND id IN ({','.join('?' * len(part))})", part):
-            _keep(pid, json.loads(info))
-    describe(c, EVERY_AT_ONCE, [x for x in unread if x not in _info])
-    infos = {r["id"]: _info.get(r["id"]) or (_what(c, r["id"]) if r in run_rows else UNREAD) for r in run_rows + pending}
+        for pid, info in c.execute(f"SELECT id, summary FROM job_info WHERE id IN ({','.join('?' * len(part))})", part):
+            loaded[pid] = json.loads(info)
+    infos = {r["id"]: loaded.get(r["id"]) or (_what(c, r["id"]) if r in run_rows else UNREAD) for r in run_rows + pending}
     sigs = {k: v["sig"] for k, v in infos.items()}
     made = _made(c, list(set(sigs.values())))
     first: dict[str, str] = {}
