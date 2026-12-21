@@ -42,6 +42,15 @@ def models():
     except comfy.ComfyError as e:
         raise HTTPException(502, str(e))
     over, known, al, notes = shelf.family_overrides(c), shelf.known_families(c), db.aliases(c), db.notes(c)
+    from .. import archive
+    disk, held, keep, last = archive.on_disk(), archive.archived(c), archive.kept(c), archive.last_used(c)
+
+    def facts(kind: str, f: str) -> dict:
+        """Its file, size, last use, Always keep and whether the archive has it."""
+        rel = next((f"{fo}/{f}" for fo in FOLDERS[kind] if f"{fo}/{f}" in disk), None)
+        name = f.replace("\\", "/").rsplit("/", 1)[-1]
+        return {"rel": rel, "size": disk[rel]["size"] if rel else None, "last_used": last.get(archive._stem(f)),
+                "kept": name in keep, "archived": bool(rel) and rel in held}
     P = users.profile_id()
     used: dict[str, int] = {}  # how much this space uses each, by name: a file moved into another folder is the same model
     for f, n in c.execute(f"SELECT model_file, COUNT(*) FROM images WHERE missing = {IMG.PRESENT} AND profile=? AND model_file IS NOT NULL GROUP BY model_file", (P,)):
@@ -55,13 +64,14 @@ def models():
     for f, (cls, _key, kind) in files.items():
         fam, src = shelf.family_source(f, over, known)
         den.append({"file": f, "kind": shelf.KIND_LABEL[kind], "loader": cls, "family": fam, "source": src, "images": used.get(strip_ext(f), 0),
-                    "short": strip_ext(f), "alias": al.get(("model", strip_ext(f)), ""), "note": notes.get(("model", strip_ext(f)), "")})
+                    "short": strip_ext(f), "alias": al.get(("model", strip_ext(f)), ""), "note": notes.get(("model", strip_ext(f)), ""),
+                    **facts("model", f)})
     lo, words = [], mine.words()
     for f in loras:
         fam, src = shelf.family_source(f, over, {})
         lo.append({"file": f, "family": fam, "source": src, "images": lora_used.get(strip_ext(f), 0),
                    "short": strip_ext(f), "alias": al.get(("lora", strip_ext(f)), ""), "note": notes.get(("lora", strip_ext(f)), ""),
-                   "words": words.get(f.replace("\\", "/").rsplit("/", 1)[-1])})
+                   "words": words.get(f.replace("\\", "/").rsplit("/", 1)[-1]), **facts("lora", f)})
     # which shelf workflows use each VAE / text encoder
     by: dict[str, list[str]] = {}
     for fam in families.FAMILIES:
@@ -72,7 +82,7 @@ def models():
                     if isinstance(v, str):
                         by.setdefault(v, []).append(f"{families.label(fam)}/{w['name']}")
     oth = [{"kind": k, "label": label, "files": [{"file": f, "short": strip_ext(f), "alias": al.get((k, strip_ext(f)), ""), "note": notes.get((k, strip_ext(f)), ""),
-                                                  "used_by": sorted(set(by.get(f, [])))} for f in others[k]]}
+                                                  "used_by": sorted(set(by.get(f, []))), **facts(k, f)} for f in others[k]]}
            for k, (label, _l) in OTHERS.items()]
     return {"denoisers": _group(den), "loras": _group(lo), "others": oth,
             "families": [[k, f.label] for k, f in families.FAMILIES.items()] + [[k, families.label(k)] for k in families.OTHER_NAMES],

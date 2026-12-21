@@ -694,8 +694,10 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             return
         policy = _policy()
         lanes = _lanes(lane, all_, eng, c)
+        from . import archive
+        held = archive.holding(c)  # waiting for a model to come back from the archive
         rows = [r for r in c.execute(f"SELECT id, engine, pin, skips FROM queue WHERE state = '{JOB.WAITING}'{lanes} ORDER BY position, created_at LIMIT ?",
-                                     (policy.window + len(_taking),)).fetchall() if r["id"] not in _taking][:policy.window]
+                                     (policy.window + len(_taking) + len(held),)).fetchall() if r["id"] not in _taking and r["id"] not in held][:policy.window]
         # a job kept or held for a card that is stopped or not one of the machine's any more is any card's
         usable = {e.id for e in [*all_, *all_.side]} - (set() if alone else engines.stopped(c))
         ok = lambda v: v if v in usable else None  # noqa: E731
@@ -753,6 +755,15 @@ def _hand(c, eng: engines.Engine, all_: engines.Engines, nxt: dict, took, client
         graph = json.loads(nxt["graph"])
         from . import shelf
         shelf.resolve(client, graph)  # a file moved since the job was queued (into its family's folder): found under its name
+        from . import archive
+        need = archive.needed(c, client, graph) if archive.configured() else []
+        if need:  # in the model archive: brought back first, the job held meanwhile (no engine takes it)
+            archive.hold(c, nxt["id"], need)
+            with _lock:
+                c.execute("UPDATE queue SET engine = ?, why = ? WHERE id = ?", (nxt["engine"], archive.waiting_text(need), nxt["id"]))
+                c.commit()
+            events.emit("queue.changed")
+            return False
         hand_in(c, nxt, client)
         client.queue_prompt(graph, prompt_id=nxt["id"], extra=_handed(c, nxt))
     except comfy.ComfyError as e:

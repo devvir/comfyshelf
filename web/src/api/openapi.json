@@ -337,6 +337,197 @@
     "title": "ApplySettings",
     "type": "object"
    },
+   "ArchiveMove": {
+    "additionalProperties": false,
+    "properties": {
+     "action": {
+      "title": "Action",
+      "type": "string"
+     },
+     "asked_at": {
+      "title": "Asked At",
+      "type": "number"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "rel": {
+      "title": "Rel",
+      "type": "string"
+     },
+     "why": {
+      "title": "Why",
+      "type": "string"
+     }
+    },
+    "required": [
+     "rel",
+     "action",
+     "why",
+     "asked_at",
+     "error"
+    ],
+    "title": "ArchiveMove",
+    "type": "object"
+   },
+   "ArchiveProgress": {
+    "additionalProperties": false,
+    "properties": {
+     "action": {
+      "title": "Action",
+      "type": "string"
+     },
+     "done": {
+      "title": "Done",
+      "type": "integer"
+     },
+     "rel": {
+      "title": "Rel",
+      "type": "string"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "rel",
+     "action",
+     "done",
+     "total"
+    ],
+    "title": "ArchiveProgress",
+    "type": "object"
+   },
+   "ArchiveSpace": {
+    "additionalProperties": false,
+    "properties": {
+     "kept": {
+      "title": "Kept",
+      "type": "integer"
+     },
+     "kept_over": {
+      "title": "Kept Over",
+      "type": "boolean"
+     },
+     "limit": {
+      "title": "Limit",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "limit",
+     "kept",
+     "kept_over"
+    ],
+    "title": "ArchiveSpace",
+    "type": "object"
+   },
+   "ArchiveState": {
+    "additionalProperties": false,
+    "properties": {
+     "archived": {
+      "items": {
+       "$ref": "#/components/schemas/ArchivedModel"
+      },
+      "title": "Archived",
+      "type": "array"
+     },
+     "configured": {
+      "title": "Configured",
+      "type": "boolean"
+     },
+     "folder": {
+      "title": "Folder",
+      "type": "string"
+     },
+     "kept": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Kept",
+      "type": "array"
+     },
+     "moves": {
+      "items": {
+       "$ref": "#/components/schemas/ArchiveMove"
+      },
+      "title": "Moves",
+      "type": "array"
+     },
+     "progress": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ArchiveProgress"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "reachable": {
+      "title": "Reachable",
+      "type": "boolean"
+     },
+     "space": {
+      "$ref": "#/components/schemas/ArchiveSpace"
+     }
+    },
+    "required": [
+     "configured",
+     "folder",
+     "reachable",
+     "moves",
+     "progress",
+     "space",
+     "archived",
+     "kept"
+    ],
+    "title": "ArchiveState",
+    "type": "object"
+   },
+   "ArchivedModel": {
+    "additionalProperties": false,
+    "properties": {
+     "archived_at": {
+      "title": "Archived At",
+      "type": "number"
+     },
+     "on_disk": {
+      "title": "On Disk",
+      "type": "boolean"
+     },
+     "rel": {
+      "title": "Rel",
+      "type": "string"
+     },
+     "size": {
+      "title": "Size",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "rel",
+     "size",
+     "archived_at",
+     "on_disk"
+    ],
+    "title": "ArchivedModel",
+    "type": "object"
+   },
    "Artifact": {
     "additionalProperties": false,
     "properties": {
@@ -7273,6 +7464,27 @@
     "title": "JobsIn",
     "type": "object"
    },
+   "KeepIn": {
+    "properties": {
+     "names": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Names",
+      "type": "array"
+     },
+     "on": {
+      "title": "On",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "names",
+     "on"
+    ],
+    "title": "KeepIn",
+    "type": "object"
+   },
    "Keys": {
     "properties": {
      "auth": {
@@ -8126,6 +8338,11 @@
       "title": "Alias",
       "type": "string"
      },
+     "archived": {
+      "default": false,
+      "title": "Archived",
+      "type": "boolean"
+     },
      "family": {
       "anyOf": [
        {
@@ -8152,6 +8369,11 @@
       ],
       "title": "Images"
      },
+     "kept": {
+      "default": false,
+      "title": "Kept",
+      "type": "boolean"
+     },
      "kind": {
       "anyOf": [
        {
@@ -8162,6 +8384,17 @@
        }
       ],
       "title": "Kind"
+     },
+     "last_used": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Used"
      },
      "loader": {
       "anyOf": [
@@ -8178,9 +8411,31 @@
       "title": "Note",
       "type": "string"
      },
+     "rel": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rel"
+     },
      "short": {
       "title": "Short",
       "type": "string"
+     },
+     "size": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Size"
      },
      "source": {
       "anyOf": [
@@ -10799,6 +11054,22 @@
     "title": "ReachIn",
     "type": "object"
    },
+   "RelsIn": {
+    "properties": {
+     "rels": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Rels",
+      "type": "array"
+     }
+    },
+    "required": [
+     "rels"
+    ],
+    "title": "RelsIn",
+    "type": "object"
+   },
    "Restored": {
     "additionalProperties": false,
     "properties": {
@@ -12759,6 +13030,27 @@
     "title": "WorkflowsOverview",
     "type": "object"
    },
+   "app__routes__archive__MoveIn": {
+    "properties": {
+     "action": {
+      "title": "Action",
+      "type": "string"
+     },
+     "rels": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Rels",
+      "type": "array"
+     }
+    },
+    "required": [
+     "rels",
+     "action"
+    ],
+    "title": "MoveIn",
+    "type": "object"
+   },
    "app__routes__attributes__IdsIn": {
     "properties": {
      "ids": {
@@ -13643,6 +13935,138 @@
      }
     },
     "summary": "Settings"
+   }
+  },
+  "/api/archive": {
+   "get": {
+    "operationId": "state_api_archive_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ArchiveState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "State"
+   }
+  },
+  "/api/archive/dismiss": {
+   "post": {
+    "operationId": "dismiss_api_archive_dismiss_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RelsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Dismiss"
+   }
+  },
+  "/api/archive/keep": {
+   "post": {
+    "operationId": "keep_api_archive_keep_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KeepIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Keep"
+   }
+  },
+  "/api/archive/move": {
+   "post": {
+    "operationId": "move_api_archive_move_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/app__routes__archive__MoveIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Move"
    }
   },
   "/api/artifacts/{aid}/file": {

@@ -282,6 +282,54 @@ def _apply_folder(c) -> None:
         log.warning("archive folder: %s", e)
 
 
+# ---------------------------------------------------------------- jobs that need an archived model
+_held: dict[str, list[str]] = {}  # a job's id: the archived models it waits for (restored first)
+
+
+def needed(c, client, graph: dict) -> list[str]:
+    """The archived models a job's graph names that the engine does not have: what to restore before it runs."""
+    from . import families, shelf
+    out = []
+    for n in graph.values():
+        if not isinstance(n, dict):
+            continue
+        for key in shelf.FILE_KEYS:
+            v = n.get("inputs", {}).get(key)
+            if not isinstance(v, str) or "{" in v:
+                continue
+            have = client.combo(n["class_type"], key)
+            if not have or v in have or families.find(v, have, pattern=""):
+                continue
+            rel = find(c, v)
+            if rel and rel not in out:
+                out.append(rel)
+    return out
+
+
+def hold(c, job_id: str, rels: list[str]) -> None:
+    """A job waits while its archived models are restored: asked for now, and no engine takes it meanwhile."""
+    ask(c, rels, RESTORE, why="job")
+    _held[job_id] = rels
+
+
+def holding(c) -> set[str]:
+    """The jobs still waiting for a restore. A restore that failed lets its job go: the engine then says what is
+    missing. One that waits for an unreachable archive keeps it."""
+    if not _held:
+        return set()
+    pending = {r[0] for r in c.execute("SELECT rel FROM model_moves WHERE action = 'restore' AND error IS NULL")}
+    for jid, rels in list(_held.items()):
+        if not any(r in pending for r in rels):
+            del _held[jid]
+    return set(_held)
+
+
+def waiting_text(rels: list[str]) -> str:
+    names = [r.rsplit("/", 1)[-1] for r in rels]
+    return f"Waiting for {names[0]} to be restored from the archive." if len(names) == 1 else \
+        f"Waiting for {len(names)} models to be restored from the archive."
+
+
 # ---------------------------------------------------------------- the worker's round
 _limit_checked = 0.0
 

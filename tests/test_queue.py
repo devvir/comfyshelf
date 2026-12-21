@@ -1684,3 +1684,31 @@ def test_a_job_on_a_side_engine_no_longer_meant_to_run_goes_back_in_line(two, mo
     finally:
         jobqueue.stop(c, all_)
         srv.shutdown()
+
+
+def test_a_job_that_needs_an_archived_model_waits_for_it_to_be_restored(env, monkeypatch):
+    """A model the engine does not have, but the archive does: asked back, the job held meanwhile (no engine takes
+    it, its line says why); once restored, it runs. A restore that fails lets it go (the engine says what is missing)."""
+    from app import archive
+    c, fc, client = env
+    monkeypatch.setenv("ARCHIVE_ID", "x")
+    monkeypatch.setattr(archive, "_held", {})
+    rel = "diffusion_models/Wan/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors"
+    c.execute("INSERT INTO model_archive (rel, size, archived_at) VALUES (?, 1, 0)", (rel,))
+    g = graph(7)
+    g["90"] = {"class_type": "UNETLoader", "inputs": {"unet_name": "wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors", "weight_dtype": "default"}}
+    pid = jobqueue.add(c, g)
+    plain = jobqueue.add(c, graph(8))  # behind it
+    jobqueue.set_paused(c, False)
+    tick(c, client)
+    moves = archive.state(c)["moves"]
+    assert [(m["rel"], m["action"], m["why"]) for m in moves] == [(rel, "restore", "job")]
+    row = c.execute("SELECT state, engine, why FROM queue WHERE id = ?", (pid,)).fetchone()
+    assert row["state"] == "waiting" and row["engine"] is None
+    assert row["why"] == "Waiting for wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors to be restored from the archive."
+    wait_done(c, client, 1)
+    assert c.execute("SELECT state FROM queue WHERE id = ?", (plain,)).fetchone()[0] == "done"  # the job behind it was not held up
+    assert c.execute("SELECT state FROM queue WHERE id = ?", (pid,)).fetchone()[0] == "waiting"
+    c.execute("UPDATE model_moves SET error = 'The archive no longer has this file.'")  # the restore failed
+    c.commit()
+    assert archive.holding(c) == set()

@@ -312,6 +312,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** State */
+        get: operations["state_api_archive_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/archive/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss */
+        post: operations["dismiss_api_archive_dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/archive/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keep */
+        post: operations["keep_api_archive_keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/archive/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move */
+        post: operations["move_api_archive_move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/artifacts/{aid}/file": {
         parameters: {
             query?: never;
@@ -3623,6 +3691,69 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** ArchiveMove */
+        ArchiveMove: {
+            /** Action */
+            action: string;
+            /** Asked At */
+            asked_at: number;
+            /** Error */
+            error: string | null;
+            /** Rel */
+            rel: string;
+            /** Why */
+            why: string;
+        };
+        /** ArchiveProgress */
+        ArchiveProgress: {
+            /** Action */
+            action: string;
+            /** Done */
+            done: number;
+            /** Rel */
+            rel: string;
+            /** Total */
+            total: number;
+        };
+        /** ArchiveSpace */
+        ArchiveSpace: {
+            /** Kept */
+            kept: number;
+            /** Kept Over */
+            kept_over: boolean;
+            /** Limit */
+            limit: number;
+            /** Total */
+            total: number;
+        };
+        /** ArchiveState */
+        ArchiveState: {
+            /** Archived */
+            archived: components["schemas"]["ArchivedModel"][];
+            /** Configured */
+            configured: boolean;
+            /** Folder */
+            folder: string;
+            /** Kept */
+            kept: string[];
+            /** Moves */
+            moves: components["schemas"]["ArchiveMove"][];
+            progress: components["schemas"]["ArchiveProgress"] | null;
+            /** Reachable */
+            reachable: boolean;
+            space: components["schemas"]["ArchiveSpace"];
+        };
+        /** ArchivedModel */
+        ArchivedModel: {
+            /** Archived At */
+            archived_at: number;
+            /** On Disk */
+            on_disk: boolean;
+            /** Rel */
+            rel: string;
+            /** Size */
+            size: number;
+        };
         /** Artifact */
         Artifact: {
             /** File */
@@ -5815,6 +5946,13 @@ export interface components {
             /** Ids */
             ids: string[];
         };
+        /** KeepIn */
+        KeepIn: {
+            /** Names */
+            names: string[];
+            /** On */
+            on: boolean;
+        };
         /** Keys */
         Keys: {
             /** Auth */
@@ -6054,20 +6192,36 @@ export interface components {
         ModelFile: {
             /** Alias */
             alias: string;
+            /**
+             * Archived
+             * @default false
+             */
+            archived?: boolean;
             /** Family */
             family?: string | null;
             /** File */
             file: string;
             /** Images */
             images?: number | null;
+            /**
+             * Kept
+             * @default false
+             */
+            kept?: boolean;
             /** Kind */
             kind?: string | null;
+            /** Last Used */
+            last_used?: number | null;
             /** Loader */
             loader?: string | null;
             /** Note */
             note: string;
+            /** Rel */
+            rel?: string | null;
             /** Short */
             short: string;
+            /** Size */
+            size?: number | null;
             /** Source */
             source?: string | null;
             /** Used By */
@@ -6862,6 +7016,11 @@ export interface components {
             /** Level */
             level: string;
         };
+        /** RelsIn */
+        RelsIn: {
+            /** Rels */
+            rels: string[];
+        };
         /** Restored */
         Restored: {
             /** Gone */
@@ -7529,6 +7688,13 @@ export interface components {
             /** Folder */
             folder: string | null;
         };
+        /** MoveIn */
+        app__routes__archive__MoveIn: {
+            /** Action */
+            action: string;
+            /** Rels */
+            rels: string[];
+        };
         /** IdsIn */
         app__routes__attributes__IdsIn: {
             /**
@@ -8132,6 +8298,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApplySettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    state_api_archive_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchiveState"];
+                };
+            };
+        };
+    };
+    dismiss_api_archive_dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RelsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_api_archive_keep_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeepIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_api_archive_move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__routes__archive__MoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
                 };
             };
             /** @description Validation Error */

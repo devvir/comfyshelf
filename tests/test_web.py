@@ -3153,3 +3153,26 @@ def test_a_finished_download_makes_the_engines_list_their_models_again(monkeypat
     monkeypatch.setattr(context.comfy_client, "drop", lambda: dropped.append(1))
     manager._engines_look_again()
     assert dropped
+
+
+def test_the_model_archive_routes(monkeypatch, tmp_path):
+    """The archive's state for the page, and the moves root asks for: listed for the worker, never done in the
+    request. With no archive folder, a move is refused and says where to set one."""
+    import app.web as web
+    from app import archive
+    with TestClient(web.app) as c:
+        r = c.post("/api/archive/move", json={"rels": ["checkpoints/SDXL/x.safetensors"], "action": "archive"})
+        assert r.status_code == 409 and "Settings, ComfyUI, Model archive" in r.json()["detail"]
+        monkeypatch.setenv("ARCHIVE_ID", "abc")
+        monkeypatch.setenv("ARCHIVE_DIR", "/mnt/archive/models")
+        monkeypatch.setattr(archive, "MOUNT", tmp_path)
+        assert c.post("/api/archive/move", json={"rels": ["checkpoints/SDXL/x.safetensors"], "action": "archive"}).json() == {"ok": True}
+        assert c.post("/api/archive/keep", json={"names": ["SDXL/y.safetensors"], "on": True}).json() == {"ok": True}
+        s = c.get("/api/archive").json()
+        assert (s["configured"], s["folder"], s["reachable"], s["kept"]) == (True, "/mnt/archive/models", False, ["y.safetensors"])
+        assert [(m["rel"], m["action"], m["why"]) for m in s["moves"]] == [("checkpoints/SDXL/x.safetensors", "archive", "you")]
+        assert c.post("/api/archive/move", json={"rels": ["x"], "action": "delete"}).status_code == 400
+        c.post("/api/archive/dismiss", json={"rels": ["checkpoints/SDXL/x.safetensors"]})
+        c.post("/api/archive/keep", json={"names": ["y.safetensors"], "on": False})
+        s = c.get("/api/archive").json()
+        assert s["moves"] == [] and s["kept"] == []

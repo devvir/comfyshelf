@@ -16,6 +16,11 @@ class ModelFile(Out):
     images: int | None = None
     used_by: list[str] | None = None
     words: list[str] | None = None  # a LoRA's trigger words, once its file was identified (Explore > Installed)
+    rel: str | None = None          # its file under the models folder (checkpoints/SDXL/x.safetensors): what the archive moves
+    size: int | None = None         # bytes
+    last_used: float | None = None  # when it last made an image (None: never, as far as the images tell)
+    kept: bool = False              # Always keep: never archived by the size limit
+    archived: bool = False          # the model archive has a copy
 
 
 class FamilyFiles(Out):
