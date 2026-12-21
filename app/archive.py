@@ -2,8 +2,10 @@
 wanted. Optional: root sets the folder in Settings (./shelf archive, through the builder), and nothing is archived
 without one.
 
-The archive holds the same tree as the models folder (diffusion_models/Wan/x.safetensors in both). A file restored
-keeps its copy in the archive, so archiving it again only removes it from the models folder.
+The archive holds the same tree as the models folder (diffusion_models/Wan/x.safetensors in both). With "Copy every
+model to the archive" (the default), every model gets a copy there in the background: restoring is then a copy, and
+archiving a model the archive has only removes it from the models folder. Without it, space is divided: a model
+restored leaves the archive.
 
 The folder has a marker (.comfyshelf-archive) whose id ./shelf keeps in .env (ARCHIVE_ID). The archive is reachable
 only where that marker is: a drive that is not mounted leaves an empty folder, which is never filled.
@@ -26,7 +28,7 @@ log = logging.getLogger("comfyshelf.archive")
 
 MARKER = ".comfyshelf-archive"
 MOUNT = Path("/archive")  # where the API sees the archive's drive (docker-compose.yml)
-ARCHIVE, RESTORE = "archive", "restore"
+ARCHIVE, RESTORE, COPY = "archive", "restore", "copy"  # copy: into the archive, kept in the models folder too
 CHUNK = 16 << 20
 
 TABLES = """
@@ -37,10 +39,13 @@ CREATE TABLE IF NOT EXISTS model_archive (
 );
 CREATE TABLE IF NOT EXISTS model_moves (
   rel      TEXT PRIMARY KEY,             -- a model file to move (as above)
-  action   TEXT NOT NULL,                -- archive | restore
-  why      TEXT NOT NULL,                -- you | limit | job: who asked
+  action   TEXT NOT NULL,                -- archive | restore | copy
+  why      TEXT NOT NULL,                -- you | limit | job | copy (every model copied to the archive): who asked
   asked_at REAL NOT NULL,
   error    TEXT                          -- why it was not done (it stays listed until asked again or dismissed)
+);
+CREATE TABLE IF NOT EXISTS model_keep (
+  name TEXT PRIMARY KEY                  -- a model file's name, without folders: never archived by the size limit
 );
 """
 
@@ -124,12 +129,170 @@ def find(c, name: str) -> str | None:
     return None
 
 
+# ---------------------------------------------------------------- always keep
+def kept(c) -> set[str]:
+    return {r[0] for r in c.execute("SELECT name FROM model_keep")}
+
+
+def keep(c, names: list[str], on: bool) -> None:
+    names = [n.replace("\\", "/").rsplit("/", 1)[-1] for n in names if n]
+    if on:
+        c.executemany("INSERT OR IGNORE INTO model_keep (name) VALUES (?)", [(n,) for n in names])
+    else:
+        c.executemany("DELETE FROM model_keep WHERE name = ?", [(n,) for n in names])
+    c.commit()
+    events.emit("archive.changed", None)
+
+
+# ---------------------------------------------------------------- the models folder, and each model's last use
+KINDS_USED = ("checkpoints", "diffusion_models", "unet", "loras")  # whose use the images tell: the size limit archives only these
+
+
+def on_disk() -> dict[str, dict]:
+    """Every model file in the models folder: {rel: {size, mtime}} (links to files elsewhere left out: not ours to move)."""
+    from .model_folders import MODEL
+    base, out = models_dir(), {}
+    if base is None or not base.is_dir():
+        return out
+    for p in base.rglob("*"):
+        if p.suffix.lower() in MODEL and p.is_file() and not p.is_symlink() and not p.name.endswith(".part"):
+            st = p.stat()
+            out[p.relative_to(base).as_posix()] = {"size": st.st_size, "mtime": st.st_mtime}
+    return out
+
+
+def _stem(name: str) -> str:
+    return name.replace("\\", "/").rsplit("/", 1)[-1].rsplit(".", 1)[0]
+
+
+def last_used(c) -> dict[str, float]:
+    """When each model last made an image, by its file name without folders or extension (a file moved into
+    another folder is the same model): denoisers by the images' model, LoRAs by their LoRAs."""
+    out: dict[str, float] = {}
+    for f, t in c.execute("SELECT model_file, MAX(made_at) FROM images WHERE model_file IS NOT NULL AND model_file != '' GROUP BY model_file"):
+        k = _stem(f)
+        out[k] = max(out.get(k, 0.0), t or 0.0)
+    for names, t in c.execute("SELECT lora_names, MAX(made_at) FROM images WHERE lora_names IS NOT NULL AND lora_names != '' GROUP BY lora_names"):
+        for x in names.split("|"):
+            if x:
+                k = _stem(x)
+                out[k] = max(out.get(k, 0.0), t or 0.0)
+    return out
+
+
+def copy_all() -> bool:
+    from . import prefs
+    try:
+        return bool(prefs.now().comfy.archive.copy_all)
+    except Exception:  # noqa: BLE001
+        return True
+
+
+def _copy_round(c) -> None:
+    """Every model of the models folder the archive lacks, asked to be copied there (after the moves asked for)."""
+    if not copy_all():
+        return
+    have, asked = archived(c), {r[0] for r in c.execute("SELECT rel FROM model_moves")}
+    missing = [rel for rel, v in on_disk().items() if rel not in asked and have.get(rel, {}).get("size") != v["size"]]
+    if missing:
+        ask(c, missing, COPY, why="copy")
+
+
+def limit_bytes() -> int:
+    from . import prefs
+    try:
+        return int(prefs.now().comfy.archive.limit_gb) * 1_000_000_000
+    except Exception:  # noqa: BLE001 - no settings (a bare database)
+        return 0
+
+
+def over_limit(c) -> dict:
+    """The models folder against the size limit: total, limit, what the kept models alone take, and whether they
+    alone are over it (the limit then cannot be met: the page warns)."""
+    disk, k = on_disk(), kept(c)
+    total = sum(v["size"] for v in disk.values())
+    keep_size = sum(v["size"] for rel, v in disk.items() if rel.rsplit("/", 1)[-1] in k)
+    lim = limit_bytes()
+    return {"total": total, "limit": lim, "kept": keep_size, "kept_over": bool(lim) and keep_size > lim}
+
+
+def _limit_round(c) -> None:
+    """Over the size limit: the models unused longest are asked to be archived until the folder is under it.
+    Only models whose use the images tell; never one kept, one asked for already, or one a queued job needs. A
+    model never used counts from when it arrived, so a fresh download is not archived at once."""
+    lim = limit_bytes()
+    if not lim:
+        return
+    disk = on_disk()
+    total = sum(v["size"] for v in disk.values())
+    if total <= lim:
+        return
+    k, used = kept(c), last_used(c)
+    asked = {r[0] for r in c.execute("SELECT rel FROM model_moves")}
+    cands = sorted((max(used.get(_stem(rel), 0.0), v["mtime"]), rel, v["size"]) for rel, v in disk.items()
+                   if rel.split("/", 1)[0] in KINDS_USED and rel.rsplit("/", 1)[-1] not in k and rel not in asked)
+    pick = []
+    for _t, rel, size in cands:
+        if total <= lim:
+            break
+        if _in_queue(c, rel):
+            continue
+        pick.append(rel)
+        total -= size
+    if pick:
+        log.info("over the size limit: archiving %d models", len(pick))
+        ask(c, pick, ARCHIVE, why="limit")
+
+
+# ---------------------------------------------------------------- the archive's folder, as root set it
+_folder_asked: list = [None, 0.0]  # the folder the builder was last asked to set, and when
+_folder_told: str | None = None    # the folder whose failure root was told of
+
+
+def _apply_folder(c) -> None:
+    """The folder root set in Settings, made the archive's by the builder (./shelf archive), which starts the API
+    again with it. Asked once per folder; a failure (no such folder, a drive not mounted) is told to root once."""
+    global _folder_told
+    from . import manager, prefs
+    try:
+        want = prefs.now().comfy.archive.folder
+    except Exception:  # noqa: BLE001
+        return
+    if want == folder():
+        _folder_asked[0] = None
+        return
+    if _folder_asked[0] == want:
+        try:
+            st = manager.build_status()
+        except manager.ManagerError:
+            return
+        if st.get("task") == "archive" and not st.get("running") and st.get("ok") is False and _folder_told != want:
+            _folder_told = want
+            said = next((x for x in reversed(st.get("log") or []) if x.strip()), "")
+            _tell(c, "The archive folder could not be set", said or f"The archive folder {want or '(none)'} could not be set.")
+        return
+    if time.time() - _folder_asked[1] < 60:
+        return
+    _folder_asked[:] = [want, time.time()]
+    try:
+        manager.archive_folder(want)
+        manager.follow()
+    except manager.ManagerError as e:
+        _folder_asked[0] = None
+        log.warning("archive folder: %s", e)
+
+
 # ---------------------------------------------------------------- the worker's round
+_limit_checked = 0.0
+
+
 def work() -> None:
-    """One round: the archive's state noted, then each move asked for, one at a time."""
-    global _told_unreachable
+    """One round: the folder root set applied, the archive's state noted, the size limit looked at (at most every
+    ten minutes), then each move asked for, one at a time."""
+    global _told_unreachable, _limit_checked
     from . import db
     c = db.connect()
+    _apply_folder(c)
     if not configured():
         return
     if not reachable():
@@ -144,11 +307,15 @@ def work() -> None:
         _told_unreachable = False
         events.emit("archive.changed", None)
     _reconcile(c)
-    for r in c.execute("SELECT rel, action FROM model_moves WHERE error IS NULL ORDER BY asked_at").fetchall():
+    if time.time() - _limit_checked > 600:
+        _limit_checked = time.time()
+        _limit_round(c)
+        _copy_round(c)
+    for r in c.execute("SELECT rel, action FROM model_moves WHERE error IS NULL ORDER BY action = 'copy', asked_at").fetchall():
         if not reachable():  # the drive went away during the round: the rest wait
             return
         try:
-            (_archive if r["action"] == ARCHIVE else _restore)(c, r["rel"])
+            {ARCHIVE: _archive, RESTORE: _restore, COPY: _copy_in}[r["action"]](c, r["rel"])
             c.execute("DELETE FROM model_moves WHERE rel = ?", (r["rel"],))
         except MoveError as e:
             c.execute("UPDATE model_moves SET error = ? WHERE rel = ?", (str(e), r["rel"]))
@@ -251,6 +418,23 @@ def _archive(c, rel: str) -> None:
     log.info("archived %s", rel)
 
 
+def _copy_in(c, rel: str) -> None:
+    """A model copied into the archive, kept in the models folder too."""
+    from .model_folders import same_file
+    base = models_dir()
+    if base is None:
+        raise MoveError("ComfyShelf cannot reach the models folder.")
+    src, dst = base / rel, root() / rel
+    if not src.is_file() or src.is_symlink():
+        return  # gone, or a link to a file elsewhere: nothing of ours to copy
+    if dst.is_file():
+        if not same_file(src, dst):
+            raise MoveError("The archive has a different file of the same name. Rename one of the two files.")
+    else:
+        _copy(src, dst, rel, COPY)
+    _listed(c, rel, dst)
+
+
 def _restore(c, rel: str) -> None:
     base = models_dir()
     if base is None:
@@ -262,6 +446,10 @@ def _restore(c, rel: str) -> None:
         c.execute("DELETE FROM model_archive WHERE rel = ?", (rel,))
         raise MoveError("The archive no longer has this file.")
     _copy(src, dst, rel, RESTORE)
+    if not copy_all():  # space divided: the model leaves the archive
+        for q in [src, *_companions(src)]:
+            q.unlink(missing_ok=True)
+        c.execute("DELETE FROM model_archive WHERE rel = ?", (rel,))
     _forget_lists()
     log.info("restored %s", rel)
 
@@ -300,4 +488,4 @@ def state(c) -> dict:
     """What the page shows of the archive."""
     moves = [dict(r) for r in c.execute("SELECT rel, action, why, asked_at, error FROM model_moves ORDER BY asked_at")]
     return {"configured": configured(), "folder": folder(), "reachable": reachable(), "moves": moves,
-            "progress": dict(progress) or None}
+            "progress": dict(progress) or None, "space": over_limit(c)}

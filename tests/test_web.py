@@ -2137,7 +2137,8 @@ def test_notifications(monkeypatch):
         con.execute("UPDATE queue SET state = 'cancelled' WHERE state IN ('waiting', 'running')"); con.commit()
         s = c.get("/api/notify").json()
         assert len(base64.urlsafe_b64decode(s["key"] + "==")) == 65 and s["allowed"]
-        assert {e["id"]: e["on"] for e in s["events"]} == {"job_done": False, "queue_done": True, "job_failed": True, "download_done": True, "engine_stopped": True}
+        assert {e["id"]: e["on"] for e in s["events"]} == {"job_done": False, "queue_done": True, "job_failed": True, "download_done": True, "engine_stopped": True,
+                                                          "archive_problem": True}
         keys = {"p256dh": "k", "auth": "a"}
         assert c.post("/api/notify/devices", json={"endpoint": "http://fcm.googleapis.com/x", "keys": keys}).status_code == 400
         assert c.post("/api/notify/devices", json={"endpoint": "https://push.example/x", "keys": keys}).status_code == 400  # not a browser's push service

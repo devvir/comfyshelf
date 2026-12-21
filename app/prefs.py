@@ -54,6 +54,14 @@ def _folder(v: str) -> str:
     return v
 
 
+def _host_folder(v: str) -> str:
+    v = v.strip()
+    v = v.rstrip("/") if len(v) > 1 else v
+    if v and (not v.startswith("/") or v == "/" or "\n" in v):
+        _bad("a folder on this machine, like /mnt/archive/models")
+    return v
+
+
 def _names(v: Any) -> list:
     return [x.strip() for x in (v if isinstance(v, list) else str(v).split(",")) if str(x).strip()]
 
@@ -101,6 +109,7 @@ Cuts = Annotated[list[float], BeforeValidator(_cuts)]
 Seeds = Annotated[str, AfterValidator(_seeds)]
 Picked = Annotated[str, AfterValidator(_picked)]  # one of ComfyUI's, never none
 Text = Annotated[str, AfterValidator(str.strip), Field(max_length=200)]
+HostFolder = Annotated[str, AfterValidator(_host_folder), Field(max_length=500)]  # a folder of the machine ComfyShelf runs on
 Loras = Annotated[list[Lora], AfterValidator(_loras)]
 
 
@@ -175,11 +184,18 @@ class Side(Section):  # small engines beside each card's, for quick jobs that mu
     per_job: int = S(1, "Images per Inspect job", "int", "images", ge=1, le=64)
 
 
+class Archive(Section):  # models moved off the models folder to another drive, and back when wanted (app/archive.py)
+    folder: HostFolder = S("", "Archive folder", "text", "empty = off")
+    copy_all: Bool = S(True, "Copy every model to the archive", "bool", "restoring is then a copy", needs="archive.folder")
+    limit_gb: int = S(0, "Keep models under", "int", "GB, 0 = no limit", ge=0, le=1_000_000, needs="archive.folder")
+
+
 class Comfy(Page):
     model_config = page("ComfyUI", "comfy")
     server: Server = section(Server, "")
     cards: Cards = section(Cards, "Several cards")
     side: Side = section(Side, "Inspect")
+    archive: Archive = section(Archive, "Model archive")
     tokens: Tokens = section(Tokens, "Downloads")
     explore: Explore = section(Explore, "Explore")
 

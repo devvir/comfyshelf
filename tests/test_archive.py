@@ -6,6 +6,8 @@ import pytest
 
 from app import archive, db
 
+APPLY_FOLDER = archive._apply_folder
+
 
 def _put(p: Path, data: bytes = b"m" * 4096) -> Path:
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -15,6 +17,7 @@ def _put(p: Path, data: bytes = b"m" * 4096) -> Path:
 
 @pytest.fixture
 def arch(tmp_path, monkeypatch):
+    db.release()  # a database of its own: not the connection an earlier test left open
     db.init(tmp_path / "t.sqlite")
     models, drive = tmp_path / "models", tmp_path / "drive"
     models.mkdir()
@@ -27,6 +30,11 @@ def arch(tmp_path, monkeypatch):
     monkeypatch.setattr(archive, "_forget_lists", lambda: None)
     monkeypatch.setattr(archive, "_reconciled", 0.0)
     monkeypatch.setattr(archive, "_told_unreachable", False)
+    monkeypatch.setattr(archive, "_limit_checked", 0.0)
+    monkeypatch.setattr(archive, "_folder_asked", [None, 0.0])
+    monkeypatch.setattr(archive, "_folder_told", None)
+    monkeypatch.setattr(archive, "_apply_folder", lambda c: None)  # the folder of Settings: its own test
+    monkeypatch.setattr(archive, "copy_all", lambda: False)  # each test says when it wants every model copied
     told: list = []
     monkeypatch.setattr(archive, "_tell", lambda c, title, body: told.append(body))
     return db.connect(), models, drive / "models", told
@@ -57,6 +65,7 @@ def test_a_model_waits_for_an_unreachable_archive_and_root_is_told_once(arch):
 
 def test_archived_then_restored_then_archived_again_without_copying(arch, monkeypatch):
     c, models, where, told = arch
+    monkeypatch.setattr(archive, "copy_all", lambda: True)  # restoring is a copy: the archive keeps its own
     _mount(where)
     _put(models / REL)
     _put(models / REL.replace(".safetensors", ".preview.png"), b"p")  # what goes with it
@@ -111,3 +120,61 @@ def test_files_put_in_the_archive_by_hand_are_listed(arch):
     archive.work()
     assert list(archive.archived(c)) == ["loras/SDXL/style.safetensors"]
 
+
+
+def test_over_the_limit_the_models_unused_longest_are_archived_but_never_kept_ones(arch, monkeypatch):
+    c, models, where, told = arch
+    _mount(where)
+    import os
+    for i, name in enumerate(["old", "kept", "used", "fresh"]):
+        p = _put(models / "checkpoints" / "SDXL" / f"{name}.safetensors", b"m" * 1000)
+        os.utime(p, (1000 + i, 1000 + i))  # when each arrived
+    os.utime(models / "checkpoints" / "SDXL" / "fresh.safetensors", (9e9, 9e9))  # downloaded just now, never used yet
+    _put(models / "vae" / "big.safetensors", b"v" * 1000)  # use not told by the images: never archived by the limit
+    monkeypatch.setattr(archive, "last_used", lambda c: {"used": 5e9})
+    monkeypatch.setattr(archive, "limit_bytes", lambda: 3000)
+    archive.keep(c, ["SDXL/kept.safetensors"], True)
+    archive.work()
+    left = sorted(p.name for p in models.rglob("*.safetensors"))
+    assert left == ["big.safetensors", "fresh.safetensors", "kept.safetensors"]  # "old" then "used" (used long ago) went
+    assert sorted(archive.archived(c)) == ["checkpoints/SDXL/old.safetensors", "checkpoints/SDXL/used.safetensors"]
+    sp = archive.state(c)["space"]
+    assert (sp["total"], sp["limit"], sp["kept"], sp["kept_over"]) == (3000, 3000, 1000, False)
+    monkeypatch.setattr(archive, "limit_bytes", lambda: 500)
+    assert archive.state(c)["space"]["kept_over"] is True  # the kept models alone take more than the limit: the page warns
+
+
+def test_the_folder_set_in_settings_is_given_to_the_builder_once_and_a_failure_is_told_once(arch, monkeypatch):
+    c, models, where, told = arch
+    from app import manager, prefs
+    asked: list = []
+    monkeypatch.setattr(manager, "archive_folder", lambda f: asked.append(f))
+    monkeypatch.setattr(manager, "follow", lambda: None)
+    monkeypatch.setattr(manager, "build_status", lambda: {"task": "archive", "running": False, "ok": False,
+                                                          "log": ["The folder /mnt/other does not exist. If it is on a drive that is not mounted, mount the drive first.", ""]})
+    monkeypatch.setattr(archive, "_apply_folder", APPLY_FOLDER)
+    prefs.put("comfy.archive.folder", "/mnt/other/")
+    archive.work()
+    archive.work()
+    archive.work()
+    assert asked == ["/mnt/other"]
+    assert told == ["The folder /mnt/other does not exist. If it is on a drive that is not mounted, mount the drive first."]
+
+
+def test_every_model_is_copied_to_the_archive_or_space_is_divided(arch, monkeypatch):
+    """Copy every model (the default): each model gets a copy in the archive and stays; restoring keeps the
+    archive's. Off: restoring takes the model out of the archive."""
+    c, models, where, told = arch
+    monkeypatch.setattr(archive, "copy_all", lambda: True)
+    _mount(where)
+    _put(models / REL)
+    lora = _put(models / "loras" / "SDXL" / "style.safetensors")
+    archive.work()
+    assert (where / REL).exists() and (where / "loras" / "SDXL" / "style.safetensors").exists() and (models / REL).exists() and lora.exists()
+    assert sorted(archive.archived(c)) == ["diffusion_models/Wan/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors", "loras/SDXL/style.safetensors"]
+    monkeypatch.setattr(archive, "copy_all", lambda: False)
+    archive.ask(c, [REL], archive.ARCHIVE)
+    archive.work()
+    archive.ask(c, [REL], archive.RESTORE)
+    archive.work()
+    assert (models / REL).exists() and not (where / REL).exists() and REL not in archive.archived(c)
