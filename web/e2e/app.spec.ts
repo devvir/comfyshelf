@@ -2487,7 +2487,8 @@ test('a template window: a missing model drops away when another is picked for i
     const res = await r.fetch(), body = await res.json();
     const high = body.settings.find((s: { name: string }) => s.name === 'Wan high-noise model');
     high.options = [high.value, 'Wan/remix_i2v_high.safetensors'];
-    await r.fulfill({ response: res, json: { ...body, missing: [{ name: high.value, url: 'https://example.com/m', where: 'models/diffusion_models', setting: high.name }] } });
+    await r.fulfill({ response: res, json: { ...body, archived: ['wan_vae.safetensors'],
+      missing: [{ name: high.value, url: 'https://example.com/m', where: 'models/diffusion_models', setting: high.name }] } });
   });
   await page.goto('/#tab=gallery');
   await expect(cards(page).first().getByLabel('Video')).toBeVisible();
@@ -2497,6 +2498,7 @@ test('a template window: a missing model drops away when another is picked for i
   const dialog = page.getByRole('dialog', { name: /Extend a video/ });
   await expect(dialog.getByText('Missing files')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Queue', exact: true })).toBeDisabled();
+  await expect(dialog.getByText(/^wan_vae\.safetensors is in the model archive\. This job loads it from there/)).toBeVisible();  // slower, and not missing
   await dialog.getByLabel('Wan high-noise model').click();
   await page.getByRole('option', { name: 'Wan/remix_i2v_high', exact: true }).click();  // shown without its extension
   await expect(dialog.getByText('Missing files')).toHaveCount(0);

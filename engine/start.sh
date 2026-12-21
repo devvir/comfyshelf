@@ -21,6 +21,19 @@ case ${ENGINE_CACHE:-auto} in
      case " $HW_ARGS " in *" --cpu "*) cache=--cache-classic ;; *) cache= ;; esac ;;
 esac
 case " $COMFY_ARGS " in *" --cache-"*|*" --high-ram "*) cache= ;; esac
+# the model archive (ARCHIVE_ID, ./shelf archive): its folders are model folders too, so an archived model is never
+# missing while the archive's drive is mounted. It loads from there, and ComfyShelf restores it meanwhile. ARCHIVE_ROOT:
+# where it is (the native engine names the folder itself); else /archive, where compose mounts its drive
+extra=
+if [ -n "${ARCHIVE_ID:-}" ]; then
+  root=${ARCHIVE_ROOT:-/archive${ARCHIVE_SUB:+/$ARCHIVE_SUB}}
+  extra="$TEMP_DIR/archive_paths.yaml"
+  { echo "comfyshelf_archive:"; echo "  base_path: \"$root\""
+    for k in checkpoints diffusion_models unet loras vae text_encoders clip clip_vision upscale_models controlnet embeddings \
+             hypernetworks style_models gligen photomaker latent_upscale_models audio_encoders model_patches frame_interpolation \
+             sams ultralytics vae_approx; do echo "  $k: $k"; done; } > "$extra"
+  extra="--extra-model-paths-config $extra"
+fi
 exec "$PYTHON" "$COMFY_DIR/main.py" --listen "$HOST" --port "$PORT" --disable-auto-launch \
   --models-directory "$MODELS" --output-directory "$DATA/output/.staging" --input-directory "$DATA/input" \
-  --user-directory "$DATA/user" --temp-directory "$TEMP_DIR" $HW_ARGS $cache $COMFY_ARGS
+  --user-directory "$DATA/user" --temp-directory "$TEMP_DIR" $HW_ARGS $cache $extra $COMFY_ARGS

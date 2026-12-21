@@ -307,7 +307,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     <DialogBody>
       <DialogLayout aside={aside} asideWidth="1fr" mainWidth="1.1fr">
         <FormGrid>
-          <TaskNotices engine={tt.comfy} problem={tt.problem} warning={tt.warning} missing={tt.missing.map(neededModel)} onFilesChanged={() => refresh.workflows()} />
+          <TaskNotices engine={tt.comfy} problem={tt.problem} warning={tt.warning} missing={tt.missing.map(neededModel)} archived={tt.archived} onFilesChanged={() => refresh.workflows()} />
           <CreateRows shown={sourceValues} varies={varies} changed={given} onChange={setGiven} locked={!promptEdited} />
           <FormRow label="Model">
             <ComfySelect value={own ? common?.model ?? '' : tt.model} auto={batch && !tt.workflow.startsWith('template:') ? OWN : undefined}

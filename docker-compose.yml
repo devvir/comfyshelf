@@ -22,8 +22,17 @@ services:
       ENGINE_CACHE: ${ENGINE_CACHE:-auto}
       CPU_PRECISION: ${CPU_PRECISION:-auto}
       SHELF_TOKEN: ${SHELF_TOKEN:?run ./shelf}  # asked of every request (app/shelf_token.py)
+      ARCHIVE_ID: ${ARCHIVE_ID:-}   # the model archive (./shelf archive): its models are read from there too, while its drive is mounted
+      ARCHIVE_SUB: ${ARCHIVE_SUB:-} # ... where its folder is under /archive
     volumes:
       - ./models:/models:ro
+      - type: bind                  # the model archive's drive (read only): its models load from there until restored
+        source: ${ARCHIVE_SOURCE:-./.shelf/no-archive}
+        target: /archive
+        read_only: true
+        bind:
+          propagation: ${ARCHIVE_PROPAGATION:-rprivate}
+          create_host_path: true
       - ${DATA_FOLDER:-.}/output:/comfy/output   # your data: here, or in DATA_FOLDER (./shelf data)
       - ${DATA_FOLDER:-.}/input:/comfy/input
       - ${DATA_FOLDER:-.}/user:/comfy/user

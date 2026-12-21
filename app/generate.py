@@ -23,7 +23,7 @@ from concurrent.futures import Future
 
 from pathlib import Path
 
-from . import canvas, comfy, comfymeta, converting, db, families, jobqueue, jobvalues, media, workflow, users
+from . import archive, canvas, comfy, comfymeta, converting, db, families, jobqueue, jobvalues, media, workflow, users
 from . import graph as graph_mod
 from . import shelf as shelf_mod
 from .anatomy import Anatomy, text_key
@@ -426,6 +426,7 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
         "source_family": s.anatomy.family, "family": ch["family"], "family_label": families.label(ch["family"]),
         "model": ch["model"], "models": groups,
         "workflow": ch["name"], "workflows": ch["workflows"], "missing": ch["missing"], "problem": ch["problem"],
+        "archived": [r.rsplit("/", 1)[-1] for r in archive.from_archive(c, ch["graph"])] if ch.get("graph") else [],
         "warning": ch.get("warning") or families.video_kind_warning(ch["model"], ch["anatomy"].model_file if ch.get("anatomy") else None),
         **f,
         **(_lora_offer(c, client, ch["family"], a) if opts is not None else {"lora_names": [], "lora_suggested": [], "lora_clip": False}),

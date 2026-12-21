@@ -766,6 +766,8 @@ def _hand(c, eng: engines.Engine, all_: engines.Engines, nxt: dict, took, client
             return False
         hand_in(c, nxt, client)
         client.queue_prompt(graph, prompt_id=nxt["id"], extra=_handed(c, nxt))
+        if archive.configured():
+            archive.used(c, graph)  # loaded from the archive: brought back to the models folder meanwhile, as models in use
     except comfy.ComfyError as e:
         if e.starting or "not reachable" in str(e):
             _silent(c, eng)

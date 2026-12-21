@@ -380,7 +380,8 @@ _held: dict[str, list[str]] = {}  # a job's id: the archived models it waits for
 
 
 def needed(c, client, graph: dict) -> list[str]:
-    """The archived models a job's graph names that the engine does not have: what to restore before it runs."""
+    """The archived models a job's graph names that the engine does not have: what to restore before it runs (the
+    engine reads the archive itself while its drive is there: then nothing is held, used() brings them back)."""
     from . import families, shelf
     out = []
     for n in graph.values():
@@ -396,6 +397,31 @@ def needed(c, client, graph: dict) -> list[str]:
             rel = find(c, v)
             if rel and rel not in out:
                 out.append(rel)
+    return out
+
+
+def from_archive(c, graph: dict) -> list[str]:
+    """The models a job (its API form) would load from the archive: archived, and not in the models folder. The
+    engine reads the archive's folders too, so they are not missing while its drive is there; they load more slowly."""
+    from . import shelf
+    if not configured():
+        return []
+    base, out = models_dir(), []
+    for n in graph.values():
+        for key in shelf.FILE_KEYS if isinstance(n, dict) else ():
+            v = n.get("inputs", {}).get(key)
+            rel = find(c, v) if isinstance(v, str) and "{" not in v else None
+            if rel and rel not in out and base is not None and not (base / rel).exists():
+                out.append(rel)
+    return out
+
+
+def used(c, graph: dict) -> list[str]:
+    """The models a job sent to an engine loads from the archive: asked to be restored, as models used now. A put:
+    the job does not wait for it."""
+    out = from_archive(c, graph)
+    if out:
+        ask(c, out, RESTORE, why="used")
     return out
 
 

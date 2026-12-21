@@ -286,3 +286,17 @@ def test_the_size_limit_never_archives_a_model_used_lately_nor_before_every_use_
     monkeypatch.setattr(archive, "_limit_checked", 0.0)
     archive.work()
     assert sorted(archive.archived(c)) == ["checkpoints/SDXL/long_ago.safetensors"]
+
+
+def test_a_model_loaded_from_the_archive_is_restored_after_without_holding_the_job(arch):
+    """The engine reads the archive's folders too: a job naming an archived model is sent at once, and the model is
+    then asked back into the models folder, as a model in use."""
+    c, models, where, told = arch
+    _mount(where)
+    _put(where / REL)
+    archive.work()
+    graph = {"1": {"class_type": "UNETLoader", "inputs": {"unet_name": "Wan/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors"}}}
+    assert archive.used(c, graph) == [REL]
+    assert [(m["rel"], m["action"], m["why"]) for m in archive.state(c)["moves"]] == [(REL, "restore", "used")]
+    archive.work()
+    assert (models / REL).exists() and archive.used(c, graph) == []  # in the models folder now: nothing more to bring

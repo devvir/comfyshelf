@@ -1052,3 +1052,20 @@ def test_the_model_archive_folder_is_made_on_a_drive_of_its_own(project, tmp_pat
     env = dict(line.split("=", 1) for line in (p / ".env").read_text().splitlines() if "=" in line and not line.startswith("#"))
     assert out.returncode == 0 and (arch / ".comfyshelf-archive").exists(), out.stdout + out.stderr
     assert env["ARCHIVE_SOURCE"] == str(drive) and env["ARCHIVE_SUB"] == "ComfyShelf/models"
+
+
+def test_the_engine_reads_the_model_archive_s_folders_too(tmp_path):
+    """With an archive (./shelf archive), its folders are model folders of the engine: an archived model is listed,
+    and loads from there while its drive is mounted. Without one, nothing is added."""
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    (bin_ / "python").write_text('#!/bin/sh\necho "$*"\n')
+    (bin_ / "python").chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}", "DATA": str(tmp_path / "data"), "HOST": "127.0.0.1",
+           "PORT": "1", "MODELS": "/models", "HW_ARGS": "", "TEMP_DIR": str(tmp_path / "tmp")}
+    run_ = lambda e: subprocess.run(["sh", str(ROOT / "engine/start.sh")], env=e, capture_output=True, text=True, timeout=30)  # noqa: E731
+    assert "--extra-model-paths-config" not in run_(env).stdout
+    out = run_({**env, "ARCHIVE_ID": "0123456789abcdef", "ARCHIVE_SUB": "shelf"})
+    args = out.stdout.split()
+    conf = Path(args[args.index("--extra-model-paths-config") + 1]).read_text()
+    assert 'base_path: "/archive/shelf"' in conf and "  loras: loras" in conf and "  diffusion_models: diffusion_models" in conf

@@ -70,6 +70,7 @@ class GenPrompt(Out):
 
 
 class GenTemplate(Out):
+    archived: list[str] = []  # model files it would load from the model archive (slower this time, restored after)
     image_id: int | None
     thumb: str | None
     task_id: str | None

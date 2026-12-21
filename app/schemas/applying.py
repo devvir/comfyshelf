@@ -37,6 +37,7 @@ class ApplySettings(Out):
     settings: list[ApplySetting]
     missing: list[Missing]  # model files the engine lacks, with where to get them
     seed: int | None = None  # the seed of the try made again (Retry): "This same seed"
+    archived: list[str] = []  # model files it would load from the model archive (slower this time, restored after)
 
 
 class Applied(Out):

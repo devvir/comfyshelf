@@ -304,6 +304,14 @@
    "ApplySettings": {
     "additionalProperties": false,
     "properties": {
+     "archived": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Archived",
+      "type": "array"
+     },
      "menu": {
       "title": "Menu",
       "type": "string"
@@ -5524,6 +5532,14 @@
    "GenTemplate": {
     "additionalProperties": false,
     "properties": {
+     "archived": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Archived",
+      "type": "array"
+     },
      "attributes": {
       "additionalProperties": true,
       "default": {},

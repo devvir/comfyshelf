@@ -64,7 +64,7 @@ function Window({ req, close }: { req: ApplyRequest; close: () => void }) {
       <DialogHeader title={data?.title || req.menu} onClose={close} />
       <DialogBody><DialogLayout aside={<Thumb src={req.it.thumb} />}>
         <FormGrid>
-          <TaskNotices error={error} missing={missing} onFilesChanged={() => void queryClient.invalidateQueries({ queryKey: ['apply-settings'] })} />
+          <TaskNotices error={error} missing={missing} archived={data?.archived} onFilesChanged={() => void queryClient.invalidateQueries({ queryKey: ['apply-settings'] })} />
           {data && !data.settings.length && <FormRow full>This template has no settings to change.</FormRow>}
           {fields.map(s => s.points
             ? <FormRow key={s.name} label={s.name}>

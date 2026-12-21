@@ -340,7 +340,13 @@ def settings(iid: int, path: str, artifact: int | None = None, retry: bool = Fal
     out, same = _starting(c, mine, defs, iid, artifact, retry)
     for m in missing:  # a file a setting names: missing only while that setting still names it (the window's choice)
         m["setting"] = next((s["name"] for s in out if s.get("value") == m["name"]), None)
-    return {"title": meta.get("title") or "", "menu": meta.get("menu") or "", "settings": out, "missing": missing, "seed": same}
+    try:  # the models it would load from the archive: slower this time, restored after
+        from .. import archive
+        archived = [r.rsplit("/", 1)[-1] for r in archive.from_archive(c, canvas.to_api(mine, defs))]
+    except canvas.CanvasError:
+        archived = []
+    return {"title": meta.get("title") or "", "menu": meta.get("menu") or "", "settings": out, "missing": missing, "seed": same,
+            "archived": archived}
 
 
 @router.get("/api/apply/{iid}", response_model=S.Json)

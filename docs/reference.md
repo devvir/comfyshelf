@@ -559,9 +559,14 @@ again. If the old folder cannot be reached, its models stay there and the new ar
 **Archive** button on each model's row. Models that only the archive holds are listed under **In the archive**, with
 **Restore**. A model that a queued job needs cannot be archived.
 
-When a workflow needs a model that is in the archive, the missing-file notice offers **Restore** instead of
-**Download**. A queued job that needs an archived model waits while the model is restored. The jobs behind it
-run meanwhile.
+A model in the archive is never missing while the archive's drive is mounted: ComfyUI reads the archive's folders
+too. A job that needs one loads it from there, which takes longer, and the window that queues it says so. Once the
+job is sent, the model is restored to the models folder in the background, so the next job loads it quickly. You can
+also restore a model yourself at any time, before you need it.
+
+When the drive is not mounted, the missing-file notice offers **Restore** instead of **Download**. A queued job that
+needs an archived model then waits until the drive is back and the model is restored. The jobs behind it run
+meanwhile.
 
 **Copy every model to the archive.** With this on, the archive keeps a copy of every model, made in the background.
 Archiving a model then only removes it from the models folder, and restoring it is a copy. The archive also serves as

@@ -3745,6 +3745,11 @@ export interface components {
         };
         /** ApplySettings */
         ApplySettings: {
+            /**
+             * Archived
+             * @default []
+             */
+            archived?: string[];
             /** Menu */
             menu: string;
             /** Missing */
@@ -5429,6 +5434,11 @@ export interface components {
         };
         /** GenTemplate */
         GenTemplate: {
+            /**
+             * Archived
+             * @default []
+             */
+            archived?: string[];
             /**
              * Attributes
              * @default {}
