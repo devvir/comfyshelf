@@ -71,14 +71,24 @@ function Details({ j }: { j: QueueJob }) {
 const Panel = ({ id }: { id: string }) => <IconButton icon="details" label="Side panel" size={26} iconSize={16}
   onClick={e => { e.stopPropagation(); session().set({ detail: { kind: 'task', id } }); }} onDoubleClick={e => e.stopPropagation()} />;
 
+/** The seconds since the list was answered, counted here once a second: a running job's time goes on between two
+ *  answers (and while the server is slow to give the next). */
+function useSince(at: number): number {
+  const [now, setNow] = useState(at);
+  useEffect(() => { setNow(Date.now()); const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [at]);
+  return at ? Math.max(0, (now - at) / 1000) : 0;
+}
+
 function Running({ j, inner }: { j: QueueJob; inner?: boolean /* one of a card's several: a line, no bar */ }) {
-  const p = j.progress, pct = p ? 100 * p.value / p.max : j.estimate && j.elapsed ? Math.min(99, 100 * j.elapsed / j.estimate) : 0;
+  const since = useSince(qState.at);
+  const elapsed = (j.elapsed ?? 0) + since, left = j.left != null ? Math.max(0, j.left - since) : null;
+  const p = j.progress, pct = p ? 100 * p.value / p.max : j.estimate && elapsed ? Math.min(99, 100 * elapsed / j.estimate) : 0;
   return <div className={inner ? s.runInner : s.run} data-run draggable onDragStart={e => { dragToComfy(e, jobWorkflowUrl(j.id, j.prompt_alias)); e.dataTransfer.effectAllowed = 'copy'; dragGhost(e, { label: '1 job' }); }}
     onContextMenu={e => { e.preventDefault(); taskMenu(j.id, e.clientX, e.clientY, false); }}>
     <div className={s.runRow}>
       {!inner && <b className={j.stopping ? 'warn' : 'acc'}>{j.stopping ? 'Stopping' : 'Running'}</b>}{j.side ? <Tag title="Side engine">{j.side}</Tag> : j.card && <span data-card><Tag title="Card">{j.card}</Tag></span>}{j.why && <Tag tone="info" title="Taken ahead of other jobs">{j.why}</Tag>}{j.overdue && <Tag tone="warn" title="The engine or the card may be stuck">Much longer than usual</Tag>}<span className={`${s.ellipsis} ${s.runName}`}>{promptOf(j)}</span>
       <span className={`muted ${s.ellipsis} ${s.runWhat}`}>{[j.model, lorasOf(j), j.size, settingsOf(j), j.seed != null && `seed ${j.seed}`].filter(Boolean).join(' · ')}</span>
-      <span className={`mono ${s.runTime}`}>{j.stage ? `${j.stage} · ` : ''}{p ? `step ${p.value}/${p.max} · ` : ''}{dur(j.elapsed)}{j.left != null ? ` · ~${dur(j.left)} left` : ''}</span>
+      <span className={`mono ${s.runTime}`}>{j.stage ? `${j.stage} · ` : ''}{p ? `step ${p.value}/${p.max} · ` : ''}<span title="Running for">{dur(elapsed)}</span>{left != null ? ` · ~${dur(left)} left` : ''}</span>
       <span className={s.runStop}><Panel id={j.id} /><Button size="compact-sm" tone="danger" disabled={j.stopping} title={j.stopping ? 'Stops after its current step' : undefined} onClick={() => cancel([j.id])}>Cancel</Button></span>
     </div>
     {!inner && <ProgressBar value={pct} mt={8} />}
@@ -121,7 +131,7 @@ function Playback({ d }: { d: QueueData }) {
 const runsQueue = isRoot;
 
 // ---------------------------------------------------------------- state outside React: the menus and keys use it too
-const qState = { data: null as QueueData | null };
+const qState = { data: null as QueueData | null, at: 0 /* when the list was answered (ms) */ };
 interface Sel { sel: Set<string>; anchor: string | null; focus: string | null; open: Set<string> }
 const useSel = create<Sel>(() => ({ sel: new Set(), anchor: null, focus: null, open: new Set() }));
 
@@ -200,7 +210,8 @@ export function QueueView() {
   const [offset, setOffset] = useState(0);
   const [dragging, setDragging] = useState(false);
   const params = useMemo(() => ({ q: u.qq, group: u.qgroup, offset, limit: PAGE, sort: u.qsort, desc: u.qdesc }), [u.qq, u.qgroup, offset, u.qsort, u.qdesc]);
-  const { data: d, error } = useQueue(params, !dragging);
+  const { data: d, error, dataUpdatedAt } = useQueue(params, !dragging);
+  qState.at = dataUpdatedAt;
   const { data: engine } = useStatus();
   // the running jobs are the list's own, as last answered (it is read again when a job starts or ends). They were
   // shown only while the status named the same jobs: two reads, which with jobs of a second each seldom agreed, and
