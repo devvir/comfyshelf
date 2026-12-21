@@ -559,4 +559,14 @@ def test_a_typed_prompt_with_choices_is_resolved_for_each_job_by_its_seed(env):
     print("DBG", {k: (n["class_type"], {i: v for i, v in n["inputs"].items() if isinstance(v, str)}) for k, n in _p["send"][0]["graph"].items()})
     first = texts(_p)
     assert len(first) == 8 and not any("{" in t for t in first) and len(set(first)) > 1, first
-    assert texts(generate.plan(c, row, req, client)) == first  # the same seeds, the same picks
+    assert texts(generate.plan(c, row, req, client)) == first  # the same jobs, the same picks
+    # two pictures, each with its own prompt, the same seeds: each job picks on its own, not every seed 1 alike
+    for name, words in (("choices-a.png", "a {red|blue|green|gold|white|black} cafe"), ("choices-b.png", "a {red|blue|green|gold|white|black} cafe at night")):
+        g = json.loads(json.dumps(plain))
+        g["2"]["inputs"]["text"] = words
+        samples.write_png(root / name, g)
+    scanner.scan([root], [], log=lambda *_: None)
+    rows = [c.execute("SELECT * FROM images WHERE path LIKE ?", (f"%{n}",)).fetchone() for n in ("choices-a.png", "choices-b.png")]
+    colour = lambda t: t.split()[1]  # noqa: E731
+    picks = [[colour(t) for t in texts(generate.plan(c, r, {"seed_mode": "list", "seed_spec": "1-8"}, client))] for r in rows]
+    assert all(len(p) == 8 for p in picks) and picks[0] != picks[1], picks
