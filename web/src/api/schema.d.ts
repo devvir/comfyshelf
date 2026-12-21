@@ -3753,8 +3753,16 @@ export interface components {
         };
         /** ApplySetting */
         ApplySetting: {
+            /** Follows */
+            follows?: {
+                [key: string]: unknown;
+            } | null;
             /** Kind */
             kind: string;
+            /** Labels */
+            labels?: {
+                [key: string]: string;
+            } | null;
             /** Max */
             max?: number | null;
             /** Min */

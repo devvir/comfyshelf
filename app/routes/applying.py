@@ -323,6 +323,34 @@ def _starting(c, wf: dict, defs, iid: int, artifact: int | None, retry: bool) ->
     return out, same
 
 
+def _named(c, settings: list[dict]) -> None:
+    """The names the user gave models and LoRAs (aliases), for the files a setting offers: shown in their place, as
+    everywhere else."""
+    al = db.aliases(c)
+    by = {comfymeta.strip_ext(str(name)).replace("\\", "/").rsplit("/", 1)[-1]: alias for (_kind, name), alias in al.items() if alias}
+    for s in settings:
+        if s["kind"] != "COMBO":
+            continue
+        labels = {str(o): by[k] for o in s.get("options") or [] if (k := comfymeta.strip_ext(str(o)).replace("\\", "/").rsplit("/", 1)[-1]) in by}
+        if labels:
+            s["labels"] = labels
+
+
+def _paired(settings: list[dict]) -> None:
+    """A Wan 2.2 low-noise model's setting follows the high-noise one's (as New task has it): for each high-noise
+    file offered that has its low-noise file, which one. The window then asks for the high-noise model alone, and
+    for both only where the chosen one has no low-noise file of its name."""
+    files = [s for s in settings if s["kind"] == "COMBO" and isinstance(s.get("value"), str)]
+    for low in files:
+        high = next((h for h in files if h is not low and families.low_partner(h["value"], [low["value"]]) == low["value"]), None)
+        if not high:
+            continue
+        have = [str(o) for o in low.get("options") or []]
+        pairs = {str(o): p for o in high.get("options") or [] if (p := families.low_partner(str(o), have))}
+        if pairs:
+            low["follows"] = {"setting": high["name"], "pairs": pairs}
+
+
 @router.get("/api/apply/{iid}/settings", response_model=S.ApplySettings)
 def settings(iid: int, path: str, artifact: int | None = None, retry: bool = False):
     """The settings on the template's box, to change before it is queued for this file. artifact: for one of its
@@ -338,6 +366,8 @@ def settings(iid: int, path: str, artifact: int | None = None, retry: bool = Fal
         mine = _followed(c, copy.deepcopy(wf), iid, artifact, defs)
         missing = _missing(mine, defs)
     out, same = _starting(c, mine, defs, iid, artifact, retry)
+    _named(c, out)
+    _paired(out)
     for m in missing:  # a file a setting names: missing only while that setting still names it (the window's choice)
         m["setting"] = next((s["name"] for s in out if s.get("value") == m["name"]), None)
     try:  # the models it would load from the archive: slower this time, restored after

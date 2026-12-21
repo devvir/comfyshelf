@@ -24,6 +24,8 @@ class ApplySetting(Out):
     max: float | None = None
     step: float | None = None
     random: bool = False             # a seed: chosen as New task's seeds (this same, random, a list), not as a field
+    labels: dict[str, str] | None = None  # a COMBO's choices that have a name of the user's (an alias): shown in their place
+    follows: dict[str, Any] | None = None  # a low-noise model's: {"setting": the high-noise one's, "pairs": {high file: its low file}}
     points: bool = False             # points on the file's first frame (where a person is): JSON [{"x", "y"}] in its pixels
 
 

@@ -57,7 +57,18 @@ function Window({ req, close }: { req: ApplyRequest; close: () => void }) {
     catch (e) { setFailed(errorText(e)); }
     finally { setBusy(false); }
   };
-  const fields = data?.settings.filter(s => !s.random) ?? [];
+  // a low-noise model follows the high-noise one chosen (its file of the same name): asked for only where there is none
+  type Follows = { setting: string; pairs: Record<string, string> };
+  const follows = (s: ApplySetting) => s.follows as Follows | null | undefined;
+  const led = (s: ApplySetting, v: unknown) => Object.fromEntries((data?.settings ?? []).flatMap(f => {
+    const to = follows(f)?.setting === s.name ? follows(f)!.pairs[String(v)] : undefined;
+    return to ? [[f.name, to]] : [];
+  }));
+  const following = (s: ApplySetting) => {
+    const f = follows(s), high = f && data?.settings.find(x => x.name === f.setting);
+    return !!f && !!high && f.pairs[String(valueOf(high))] === valueOf(s);
+  };
+  const fields = data?.settings.filter(s => !s.random && !following(s)) ?? [];
   // changed here and not queued: closing the window asks first
   useDirty(!busy && (seedsSet || keep || Object.entries(edits).some(([k, v]) => v !== undefined && v !== data?.settings.find(s => s.name === k)?.value)));
   const pointsOf = (s: ApplySetting): Point[] => { try { const v = JSON.parse(String(valueOf(s) || '[]')); return Array.isArray(v) ? v : []; } catch { return []; } };
@@ -79,7 +90,7 @@ function Window({ req, close }: { req: ApplyRequest; close: () => void }) {
                     : found.error ?? (found.src ? 'The bright part is who was found.' : `Click the ${s.name.toLowerCase()}`)}
                   onChange={v => setEdits(x => ({ ...x, [s.name]: JSON.stringify(v) }))} /></FormRow>
             : <FormRow key={s.name} label={s.name}>
-                <ValueField s={s} value={valueOf(s)} onChange={v => setEdits(x => ({ ...x, [s.name]: v }))} /></FormRow>)}
+                <ValueField s={s} value={valueOf(s)} onChange={v => setEdits(x => ({ ...x, [s.name]: v, ...led(s, v) }))} /></FormRow>)}
           {seeded && <FormRow full><SeedsPicker value={seeds} onChange={v => { setSeeds(v); setSeedsSet(true); }} each={req.ids.length > 1} note=""
             same={data?.seed != null ? `This same seed (${data.seed})` : ''} /></FormRow>}
           {req.artifact == null && <KeepOriginal value={keep} onChange={setKeep} />}

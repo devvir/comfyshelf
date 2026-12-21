@@ -222,9 +222,35 @@
    "ApplySetting": {
     "additionalProperties": false,
     "properties": {
+     "follows": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Follows"
+     },
      "kind": {
       "title": "Kind",
       "type": "string"
+     },
+     "labels": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "string"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Labels"
      },
      "max": {
       "anyOf": [

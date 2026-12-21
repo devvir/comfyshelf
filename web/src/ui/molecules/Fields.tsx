@@ -24,7 +24,7 @@ export function SettingField({ x, value, batch = false, set = true, all, mixed, 
 }
 
 /** An input as ComfyUI declares it: INT, FLOAT, BOOLEAN, COMBO, or text (multiline: a box). */
-export type Input = { name: string; kind: string; options?: unknown[] | null; multiline?: boolean | null;
+export type Input = { name: string; kind: string; options?: unknown[] | null; multiline?: boolean | null; labels?: Record<string, string> | null;
   min?: number | null; max?: number | null; step?: number | null };
 
 /** An input's field, as its widget in the workflow is. Empty is undefined: the workflow's own value. */
@@ -33,7 +33,7 @@ export function ValueField({ s, value, onChange }: { s: Input; value: unknown; o
     return <NumberField kind={s.kind === 'INT' ? 'int' : 'float'} min={s.min ?? undefined} max={s.max ?? undefined} step={s.step ?? undefined}
       value={value as number ?? ''} onChange={v => onChange(v === '' ? undefined : v)} aria-label={s.name} />;
   if (s.kind === 'BOOLEAN') return <Toggle checked={!!value} label={s.name} onChange={onChange} />;
-  if (s.kind === 'COMBO') return <ComfySelect value={value == null ? null : String(value)} data={(s.options ?? []).map(String)} onChange={onChange} aria-label={s.name} />;
+  if (s.kind === 'COMBO') return <ComfySelect value={value == null ? null : String(value)} data={(s.options ?? []).map(String).map(o => s.labels?.[o] ? { value: o, label: s.labels[o] } : o)} onChange={onChange} aria-label={s.name} />;  // a file with a name of the user's: by that name
   if (s.multiline) return <TextArea value={String(value ?? '')} minRows={3} maxRows={10} onChange={onChange} aria-label={s.name} />;
   return <TextField value={String(value ?? '')} onChange={onChange} aria-label={s.name} />;
 }
