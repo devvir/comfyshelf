@@ -27,6 +27,7 @@ _waiting = 0  # the jobs waiting at the last look
 _read_after: tuple = (None, None)  # (the database, the place in line the background reading has reached)
 _read_upto: tuple = ()  # (the database, the queue's last row) when every job in line had been read: none newer, nothing to read
 DESCRIBE_AT_ONCE = 300
+NEWEST = 2000  # how far back from the last job queued a round looks for unread ones first
 AT_A_LOOK = 40  # jobs read by a request that looks at the queue (a few tens of milliseconds); the rest by background/describe.py
 EVERY_AT_ONCE = 3000  # jobs not read yet that a search, sort or grouping reads itself; the rest are listed unread
 # a job not read yet: listed by its place in line, with nothing to say what it is until the background reads it
@@ -97,6 +98,12 @@ def describe(c, limit: int | None = DESCRIBE_AT_ONCE, ids: list[str] | None = No
         # ones in line from where the last round stopped; nothing there: once from the start (a job moved to the front)
         n = limit or -1
         found = [r[0] for r in c.execute(f"SELECT q.id FROM queue q WHERE q.state = '{JOB.RUNNING}' AND {unread}")]
+        # the jobs just queued first (the last rows): they are what is being looked at, wherever they stand in line
+        found += [r[0] for r in c.execute(f"""SELECT q.id FROM queue q WHERE q.rowid > ? AND q.state = '{JOB.WAITING}' AND {unread}
+                                              ORDER BY q.rowid DESC LIMIT ?""", (last[1] - NEWEST, n if n > 0 else NEWEST))]
+        n = n - len(found) if n > 0 else n
+        if n == 0:
+            n = 1
         after = _read_after[1] if _read_after[0] == db._path else None
         line = f"SELECT q.id, q.position FROM queue q INDEXED BY ix_queue_line WHERE q.state = '{JOB.WAITING}' AND {unread}"
         rows = c.execute(f"{line} AND q.position >= ? ORDER BY q.position LIMIT ?", (after, n)).fetchall() if after is not None else []
@@ -106,7 +113,7 @@ def describe(c, limit: int | None = DESCRIBE_AT_ONCE, ids: list[str] | None = No
             got = {r[0] for r in rows}
             rows += [r for r in c.execute(f"{line} ORDER BY q.position LIMIT ?", (n if n < 0 else n - len(rows) + len(got),)).fetchall() if r[0] not in got]
             rows = rows if n < 0 else rows[:n]
-        found += [r[0] for r in rows]
+        found = list(dict.fromkeys(found + [r[0] for r in rows]))
     rows = []
     for at in range(0, len(found), 500):  # their workflows: these jobs' alone
         part = found[at:at + 500]

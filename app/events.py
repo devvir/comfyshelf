@@ -39,6 +39,7 @@ EVENTS: dict[str, str] = {
     "artifact.kept": "Pictures were kept as artifacts of the images of these jobs (artifacts.py). jobs.",
     "prompt.rewritten": "The prompt helper's language model answered a rewrite, or could not (app/prompting). id.",
     "job.queued": "Jobs were added to the queue. ids.",
+    "jobs.read": "Waiting jobs were read: their cards (the gallery's Queued) and their summaries are there.",
     "image.queued": "Jobs started: the images they are making are in the gallery (placeholders.py). ids; was: [waiting card, new card] for each.",
     "job.started": "The engine started a job. id.",
     "job.progress": "A running job moved on: a node, a step, a preview frame. id, progress (node, node_title, stage, value, max, elapsed, sec_per_step, left, frame). At most a few a second.",

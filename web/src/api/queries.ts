@@ -172,6 +172,22 @@ export const useEnhanceInfo = (kind: string | null, image: number | null) => use
 export const useTask = (id: string | null) => useQuery({
   queryKey: [K.task, id], queryFn: () => ok(client.GET('/api/comfy/task/{prompt_id}', { params: { path: { prompt_id: id! } } })), enabled: !!id });  // read again on its events (detail/listeners.ts)
 
+/** Read again, letting a read under way finish first (it is shown), then reading once more: what changed during it
+ *  is never missed, and a server slower than the changes come is still shown. */
+const waiting = new Set<Key>();
+function unhurried(k: Key): Promise<void> {
+  if (!queryClient.isFetching({ queryKey: [k] })) return queryClient.invalidateQueries({ queryKey: [k] });
+  if (waiting.has(k)) return Promise.resolve();
+  waiting.add(k);
+  return new Promise(done => {
+    const look = () => {
+      if (queryClient.isFetching({ queryKey: [k] })) return void setTimeout(look, 100);
+      waiting.delete(k);
+      void queryClient.invalidateQueries({ queryKey: [k] }).then(done);
+    };
+    setTimeout(look, 100);
+  });
+}
 const inv = (...keys: Key[]) => Promise.all(keys.map(k => queryClient.invalidateQueries({ queryKey: [k] })));
 /** What to read again after a change. */
 export const refresh = {
@@ -180,7 +196,9 @@ export const refresh = {
   /** new or moved images (a scan, a move, a delete) */
   images: () => inv(K.facets, K.facet, K.nav, K.images, K.image, K.prompts, K.labels),
   /** an image arrived: the gallery's pages now (gallery/listeners.ts)... */
-  arrived: () => inv(K.images, K.image),
+  // (unhurried: asked again every few seconds while a queue runs, a page slower to come than that was dropped for
+  // the next each time, and the gallery never showed what had arrived)
+  arrived: () => Promise.all([K.images, K.image].map(unhurried)),
   /** ...and what counts and lists images, a little later */
   counts: () => inv(K.facets, K.facet, K.nav, K.prompts, K.labels),
   /** stars or other attributes changed: the counts and lists, not the gallery's pages (gallery/actions.ts's settle) */
@@ -188,7 +206,7 @@ export const refresh = {
   labels: () => inv(K.facets, K.facet, K.nav, K.prompts, K.labels),
   // (a read under way is left to finish: asked again at every job's start and end, a queue slower to answer than the
   // jobs are short would otherwise never be shown, each read dropped for the next)
-  queue: () => Promise.all([K.queue, K.status].map(k => queryClient.invalidateQueries({ queryKey: [k] }, { cancelRefetch: false }))),
+  queue: () => Promise.all([K.queue, K.status].map(unhurried)),
   prefs: () => inv(K.prefs),
   workflows: () => inv(K.workflows, K.genTemplate),
   models: () => inv(K.models, K.facets, K.images),

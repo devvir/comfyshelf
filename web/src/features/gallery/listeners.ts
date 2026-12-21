@@ -21,4 +21,5 @@ onEvent(['image.arrived', 'image.moved'], e => { if (!e.mine) { page(); around()
 // a job that starts is an image being made (app/placeholders.py): its card, the live preview, then the image
 onEvent(['image.queued', 'job.started', 'job.ended'], () => { page(); around(); });
 // a job that waits is only in the queue. The gallery reads the waiting jobs when "Queued" is on, and only then
-onEvent('job.queued', () => { if (useUi.getState().p.queued === '1') page(); around(); });
+// (a job's card is there once the job has been read, a moment after it is queued: read again then)
+onEvent(['job.queued', 'jobs.read'], () => { if (useUi.getState().p.queued === '1') page(); around(); });
