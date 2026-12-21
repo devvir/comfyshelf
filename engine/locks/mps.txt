@@ -35,7 +35,7 @@ contourpy==1.4.0
 cycler==0.12.1
 dill==0.4.1
 einops==0.8.2
-filelock==4.6.2
+filelock==4.7.0
 fonttools==4.69.1
 frozenlist==1.8.0
 fsspec==2026.9.0
@@ -77,7 +77,7 @@ pyparsing==3.3.4
 python-dateutil==4.0.0
 python-dotenv==1.2.4
 pyyaml==6.0.5
-regex==2026.12.10
+regex==2026.12.19
 requests==2.34.2
 rich==15.0.0
 safetensors==0.8.0
@@ -99,12 +99,12 @@ tqdm==4.70.2
 trampoline==0.1.2
 transformers==5.27.1
 truststore==0.10.5
-typer==0.29.4
+typer==0.29.5
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 tzdata==2026.6
-ultralytics-platform==0.2.11
+ultralytics-platform==0.2.14
 ultralytics-thop==2.2.6
-ultralytics==8.4.245
+ultralytics==8.4.251
 urllib3==2.8.1
 yarl==1.25.1
