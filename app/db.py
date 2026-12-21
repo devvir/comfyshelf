@@ -289,6 +289,8 @@ from . import engine_files as _engine_files  # noqa: E402
 SCHEMA += _engine_files.TABLE  # the engine's files, by the space that put each there
 from .inspection import store as _inspections  # noqa: E402
 SCHEMA += _inspections.TABLE  # what Inspect's checkers found
+from . import archive as _archive  # noqa: E402
+SCHEMA += _archive.TABLES  # the model archive: what it holds, and the moves asked for
 SIGNED_OUT = """CREATE TABLE IF NOT EXISTS signed_out (   -- sessions ended by signing out, until they would have ended anyway (users.py)
   sig   TEXT PRIMARY KEY,
   until INTEGER NOT NULL

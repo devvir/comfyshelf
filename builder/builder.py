@@ -281,6 +281,19 @@ def set_cards(want) -> None:
         state.update(running=False, finished=time.time(), step=None)
 
 
+def set_archive(folder: str) -> None:
+    """The model archive's folder (./shelf archive FOLDER, or off when empty): checked, marked, mounted into the API,
+    which starts again with it."""
+    try:
+        state["step"] = "setting the archive folder"
+        state["ok"] = stream(on_host("archive", folder or "off"))
+    except Exception as e:  # noqa: BLE001
+        log.append(f"builder: {e}")
+        state["ok"] = False
+    finally:
+        state.update(running=False, finished=time.time(), step=None)
+
+
 def hadm_state() -> dict:
     """HADM's container (./shelf hadm): on or off."""
     p = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", "comfyshelf-hadm"], capture_output=True, text=True, env=ENV)
@@ -413,6 +426,15 @@ class Handler(BaseHTTPRequestHandler):
             if not all(0 <= v <= 64 for v in cards.values()):
                 return self._json(400, {"error": "cards: how many side engines each card runs, by card number"})
             return self._start("side", side, cards)
+        if self.path == "/archive":
+            n = int(self.headers.get("content-length") or 0)
+            try:
+                folder = json.loads(self.rfile.read(n) or b"{}").get("folder")
+            except ValueError:
+                folder = None
+            if not isinstance(folder, str) or (folder and not folder.startswith("/")) or "\n" in folder:
+                return self._json(400, {"error": '{folder: "/absolute/path"} or {folder: ""} for none'})
+            return self._start("archive", set_archive, folder)
         if self.path == "/cards":
             n = int(self.headers.get("content-length") or 0)
             try:

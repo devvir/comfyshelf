@@ -26,6 +26,7 @@
 #   ./shelf data [FOLDER]    where your data is (images, uploads, workflows, the database); with FOLDER, your data
 #                           is moved there (another disk, or a folder with its own lock); ./shelf data . brings it back
 #   ./shelf cards [all | N...]    a machine with several GPUs: which cards have an engine (no argument: the list)
+#   ./shelf archive [FOLDER | off]    where unused models are archived (or Settings > ComfyUI > Model archive)
 #   ./shelf scan | move [--dry-run] | undo BATCH | reparse | canvas-check    the command-line tools
 #   ./shelf dev [-d]   for working on ComfyShelf: the code in app/ and web/ runs as it is edited, with hot reload
 #                      (compose.dev.yml); ./shelf puts the built images back
@@ -159,6 +160,33 @@ unset_old() {  # settings older versions had: the folders are fixed now
 }
 
 has_files() { [ -n "$(find "$1" -type f ! -name "$MARK" ! -path '*/.shelf/app/models/*' 2>/dev/null | head -1)" ]; }   # FOLDER: any file of yours in it
+
+archive_cmd() {  # [FOLDER | off]: the folder unused models are archived to (the page's Settings sets it through the
+                 # builder). The folder holds a marker (.comfyshelf-archive) with an id kept in .env: the API archives
+                 # only where it finds it, so a drive that is not mounted is "unreachable", never an empty folder to
+                 # fill. On a drive of its own, the drive's mount point is what the API sees (with propagation on
+                 # Linux): a drive mounted after ComfyShelf started shows there too
+  case ${1:-} in
+    "") a=$(port ARCHIVE_DIR); if [ -n "$a" ]; then say "Unused models are archived to $a."; else say "No archive folder is set."; fi; return ;;
+    off) for k in ARCHIVE_DIR ARCHIVE_SOURCE ARCHIVE_SUB ARCHIVE_ID ARCHIVE_PROPAGATION; do setenv "$k" ""; done
+         up -d; say "Models are no longer archived. The archived models stay in their folder."; return ;;
+  esac
+  dir=$(abspath "$1") || true
+  [ -n "$dir" ] || die "The folder $1 does not exist. If it is on a drive that is not mounted, mount the drive first."
+  [ -w "$dir" ] || die "ComfyShelf cannot write to $dir. Give your user write access to the folder, then try again."
+  mnt=$(df -P "$dir" | awk 'NR == 2 {s = $6; for (i = 7; i <= NF; i++) s = s " " $i; print s}')
+  if [ -n "$mnt" ] && [ "$mnt" != / ]; then src=$mnt; else src=$dir; fi
+  case $dir in "$src") sub= ;; "$src"/*) sub=${dir#"$src"/} ;; *) src=$dir sub= ;; esac
+  id=$(cat "$dir/.comfyshelf-archive" 2>/dev/null || true)
+  if [ -z "$id" ]; then
+    id=$(od -An -tx1 -N8 /dev/urandom | tr -d ' \n')
+    printf '%s\n' "$id" > "$dir/.comfyshelf-archive" || die "ComfyShelf cannot write to $dir. Give your user write access to the folder, then try again."
+  fi
+  setenv ARCHIVE_DIR "$dir"; setenv ARCHIVE_SOURCE "$src"; setenv ARCHIVE_SUB "$sub"; setenv ARCHIVE_ID "$id"
+  if [ "$(uname -s)" = Linux ] && [ "$src" != "$dir" ]; then setenv ARCHIVE_PROPAGATION rslave; else setenv ARCHIVE_PROPAGATION ""; fi
+  up -d
+  say "Unused models are archived to $dir."
+}
 
 data_cmd() {  # [FOLDER]: where your data is; with FOLDER, your data moved there (. or this folder: moved back here)
   [ -f .env ] || setup > /dev/null
@@ -975,6 +1003,7 @@ case "$cmd" in
   logs) if native && [ "${1:-}" = engine ]; then tail -n 200 -f .shelf/native/engine.log; else dc logs -f --tail 200 "$@"; fi ;;
   import) import_any "$@" ;;
   data) data_cmd "$@" ;;
+  archive) setup; archive_cmd "$@" ;;
   hardware) setup; say "GPUs found: $(gpu_names)."; say "The engine uses $(describe "$(port HW_USED)") (HARDWARE=$(port HARDWARE) in .env)."
     if [ "$(cards_found "$(port HW_USED)" | grep -c . || true)" -gt 1 ]; then
       cards_list | while read -r n used card; do say "Card $n ($card): $( [ "$used" = used ] && echo "has an engine" || echo "not used")."; done

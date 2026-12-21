@@ -47,6 +47,9 @@ services:
       ENGINE_CONFIG: /engine
       BUILDER_URL: http://127.0.0.1:${BUILDER_PORT:-8866}
       SIDE_URLS: ${SIDE_URLS:-}             # the side engines' addresses (./shelf writes them; they run when the setting is on)
+      ARCHIVE_DIR: ${ARCHIVE_DIR:-}         # the model archive (./shelf archive): the folder, as the host names it
+      ARCHIVE_SUB: ${ARCHIVE_SUB:-}         # ... where it is under /archive
+      ARCHIVE_ID: ${ARCHIVE_ID:-}           # ... and the id in its marker: found, the archive is reachable
       SHELF_TOKEN: ${SHELF_TOKEN:?run ./shelf}  # sent to the engines, the builder and HADM (app/shelf_token.py)
     volumes:
       - ${DATA_FOLDER:-.}/output:/comfyui/output       # your data: here, or in DATA_FOLDER (./shelf data)
@@ -57,6 +60,12 @@ services:
       - ./models:/comfyui/models                       # the Manager downloads models into it
       - ./.shelf/app/models:/data/models               # the checkers' weights: downloads, kept with the install
       - ./.shelf/engine:/engine              # the engine's packs and release (the Manager)
+      - type: bind                           # the model archive (./shelf archive): the folder's drive, seen when mounted later too
+        source: ${ARCHIVE_SOURCE:-./.shelf/no-archive}
+        target: /archive
+        bind:
+          propagation: ${ARCHIVE_PROPAGATION:-rprivate}
+          create_host_path: true
       - ./custom_nodes:/custom_nodes:ro      # your own packs (built into the engine)
     depends_on: [engine]
     restart: unless-stopped
