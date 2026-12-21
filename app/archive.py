@@ -1,19 +1,13 @@
-"""The model archive: model files moved off the models folder to a folder elsewhere (another drive), and back when
-wanted. Optional: root sets the folder in Settings (./shelf archive, through the builder), and nothing is archived
-without one.
+"""The store: the model folder whose role is archive or backup (app/folders.py), and the moves to and from it.
 
-The archive holds the same tree as the models folder (diffusion_models/Wan/x.safetensors in both). With "Copy every
-model to the archive" (the default), every model gets a copy there in the background: restoring is then a copy, and
-archiving a model the archive has only removes it from the models folder. Without it, space is divided: a model
-restored leaves the archive.
+With a backup, every model of the mains gets a copy there in the background: a model pushed out of a full main is
+then only deleted from it, and bringing one back is a copy. With an archive, space is divided: a model pushed out
+leaves the main, and one brought back leaves the archive.
 
-The folder has a marker (.comfyshelf-archive) whose id ./shelf keeps in .env (ARCHIVE_ID). The archive is reachable
-only where that marker is: a drive that is not mounted leaves an empty folder, which is never filled.
-
-Moves are asked for (Tools > Models, a missing model a job needs, the size limit) and done one at a time by the
-worker (background/archive.py), never inside a request. A move that finds the archive unreachable waits for it;
-root is told once per outage. model_archive lists what the archive holds, so an archived model is known while the
-archive cannot be read."""
+Moves are asked for (Tools > Models, a missing model a job needs, a model a job loaded from the store, a full main)
+and done one at a time by the worker (background/archive.py), never inside a request. A move that finds the store
+unreachable waits for it; root is told once per outage. model_archive lists what the store holds, so a stored model
+is known while its drive cannot be read."""
 from __future__ import annotations
 
 import logging
@@ -24,12 +18,11 @@ import shutil
 import time
 from pathlib import Path
 
-from . import events  # (db reads TABLES from here: it is imported where used)
+from . import events, folders  # (db reads TABLES from here: it is imported where used)
 
 log = logging.getLogger("comfyshelf.archive")
 
-MARKER = ".comfyshelf-archive"
-MOUNT = Path("/archive")  # where the API sees the archive's drive (docker-compose.yml)
+STORE_KEY = "archive.store"  # the store model_archive lists: its folder's id (another store starts its list afresh)
 ARCHIVE, RESTORE, COPY = "archive", "restore", "copy"  # copy: into the archive, kept in the models folder too
 CHECK = "check"  # not a move: an archived file read whole for its hash (shown as the archive's progress)
 CHUNK = 16 << 20
@@ -63,32 +56,29 @@ progress: dict = {}         # the move under way: rel, action, done, total (byte
 
 
 def configured() -> bool:
-    return bool(os.environ.get("ARCHIVE_ID"))
+    return folders.store() is not None
 
 
 def folder() -> str:
-    """The archive's folder as the host names it (shown to the user)."""
-    return os.environ.get("ARCHIVE_DIR", "")
+    """The store's folder as the host names it (shown to the user)."""
+    st = folders.store()
+    return st.host if st else ""
 
 
 def root() -> Path:
-    sub = os.environ.get("ARCHIVE_SUB", "")
-    return MOUNT / sub if sub else MOUNT
+    st = folders.store()
+    return st.path if st else Path("/nonexistent")
 
 
 def reachable() -> bool:
-    """The archive's drive is there: its marker is, with the id ./shelf wrote."""
-    if not configured():
-        return False
-    try:
-        return (root() / MARKER).read_text().strip() == os.environ["ARCHIVE_ID"]
-    except OSError:
-        return False
+    st = folders.store()
+    return bool(st) and st.reachable()
 
 
-def models_dir() -> Path | None:
-    from . import context
-    return context.comfy_client.models_dir if context.comfy_client else None
+def store_name() -> str:
+    """The store, as the user knows it: "the backup folder" or "the archive folder"."""
+    st = folders.store()
+    return f"the {st.role} folder" if st else "the archive folder"
 
 
 def safe(rel: str) -> bool:
@@ -158,16 +148,30 @@ def keep(c, names: list[str], on: bool) -> None:
 KINDS_USED = ("checkpoints", "diffusion_models", "unet", "loras")  # whose use the images tell: the size limit archives only these
 
 
-def on_disk() -> dict[str, dict]:
-    """Every model file in the models folder: {rel: {size, mtime}} (links to files elsewhere left out: not ours to move)."""
+def scan(f: folders.Folder) -> dict[str, dict]:
+    """Every model file in one folder: {rel: {size, mtime}} (links to files elsewhere left out: not ours to move)."""
     from .model_folders import MODEL
-    base, out = models_dir(), {}
-    if base is None or not base.is_dir():
+    out: dict[str, dict] = {}
+    if f.path is None or not f.reachable():
         return out
-    for p in base.rglob("*"):
+    for p in f.path.rglob("*"):
         if p.suffix.lower() in MODEL and p.is_file() and not p.is_symlink() and not p.name.endswith(".part"):
             st = p.stat()
-            out[p.relative_to(base).as_posix()] = {"size": st.st_size, "mtime": st.st_mtime}
+            out[p.relative_to(f.path).as_posix()] = {"size": st.st_size, "mtime": st.st_mtime}
+    return out
+
+
+def total(f: folders.Folder) -> int:
+    return sum(v["size"] for v in scan(f).values())
+
+
+def on_disk() -> dict[str, dict]:
+    """Every model file in the mains: {rel: {size, mtime, folder}}. A file in two mains is the first one's (as
+    ComfyUI loads it)."""
+    out: dict[str, dict] = {}
+    for f in folders.mains():
+        for rel, v in scan(f).items():
+            out.setdefault(rel, v | {"folder": f})
     return out
 
 
@@ -225,7 +229,7 @@ def unused_for() -> float:
     """Seconds a model must have been unused before the size limit archives it."""
     from . import prefs
     try:
-        return float(prefs.now().models.archive.unused_days) * 86400
+        return float(prefs.now().models.archiving.unused_days) * 86400
     except Exception:  # noqa: BLE001
         return 7 * 86400
 
@@ -247,11 +251,9 @@ def last_used(c) -> dict[str, float]:
 
 
 def copy_all() -> bool:
-    from . import prefs
-    try:
-        return bool(prefs.now().models.archive.copy_all)
-    except Exception:  # noqa: BLE001
-        return True
+    """The store is a backup: it keeps a copy of every model."""
+    st = folders.store()
+    return bool(st) and st.role == folders.BACKUP
 
 
 def _copy_round(c) -> None:
@@ -264,74 +266,87 @@ def _copy_round(c) -> None:
         ask(c, missing, COPY, why="copy")
 
 
-def limit_bytes() -> int:
-    from . import prefs
-    try:
-        return int(prefs.now().models.archive.limit_gb) * 1_000_000_000
-    except Exception:  # noqa: BLE001 - no settings (a bare database)
-        return 0
-
-
-def over_limit(c) -> dict:
-    """The models folder against the size limit: total, limit, what the kept models alone take, and whether they
-    alone are over it (the limit then cannot be met: the page warns)."""
-    disk, k = on_disk(), kept(c)
-    total = sum(v["size"] for v in disk.values())
-    keep_size = sum(v["size"] for rel, v in disk.items() if rel.rsplit("/", 1)[-1] in k)
-    lim = limit_bytes()
-    return {"total": total, "limit": lim, "kept": keep_size, "kept_over": bool(lim) and keep_size > lim}
+def space(c) -> list[dict]:
+    """Each folder: its role, whether it can be reached, and how full it is. For a main with a max size, also what
+    the kept models alone take, and whether they alone are over it (the max then cannot be met: the page warns)."""
+    k, out = kept(c), []
+    for f in folders.every():
+        ok = f.reachable()
+        disk = scan(f) if ok else {}
+        lim = f.max_bytes()
+        keep_size = sum(v["size"] for rel, v in disk.items() if rel.rsplit("/", 1)[-1] in k)
+        out.append({"slot": f.slot, "label": f.label, "role": f.role, "folder": f.host, "reachable": ok,
+                    "total": sum(v["size"] for v in disk.values()), "limit": lim, "kept": keep_size,
+                    "kept_over": bool(lim) and keep_size > lim})
+    return out
 
 
 def _limit_round(c) -> None:
-    """Over the size limit: the models unused longest are asked to be archived until the folder is under it.
+    """Each main over its max size: the models unused longest asked to be moved to the store until it is under.
     Only models whose use the images tell; never one kept, one asked for already, one a queued job needs, or one
     used (or arrived) within the days the setting says. A model never used counts from when it arrived, so a fresh
-    download is not archived at once. Called once every image's use has been read (use_read())."""
-    lim = limit_bytes()
-    if not lim:
-        return
-    disk = on_disk()
-    total = sum(v["size"] for v in disk.values())
-    if total <= lim:
-        return
+    download is not pushed out at once. Called once every image's use has been read (use_read())."""
     k, used = kept(c), last_used(c)
     asked = {r[0] for r in c.execute("SELECT rel FROM model_moves")}
-    recent = time.time() - unused_for()  # used or arrived since: never archived by the limit
-    cands = sorted((t, rel, v["size"]) for rel, v in disk.items()
-                   if rel.split("/", 1)[0] in KINDS_USED and rel.rsplit("/", 1)[-1] not in k and rel not in asked
-                   and (t := max(used.get(_stem(rel), 0.0), v["mtime"])) < recent)
-    pick = []
-    for _t, rel, size in cands:
-        if total <= lim:
-            break
-        if _in_queue(c, rel):
+    recent = time.time() - unused_for()  # used or arrived since: never pushed out
+    pick: list[str] = []
+    for f in folders.mains():
+        lim = f.max_bytes()
+        if not lim:
             continue
-        pick.append(rel)
-        total -= size
+        disk = scan(f)
+        size = sum(v["size"] for v in disk.values())
+        if size <= lim:
+            continue
+        cands = sorted((t, rel, v["size"]) for rel, v in disk.items()
+                       if rel.split("/", 1)[0] in KINDS_USED and rel.rsplit("/", 1)[-1] not in k and rel not in asked
+                       and folders.holding(rel) == f and (t := max(used.get(_stem(rel), 0.0), v["mtime"])) < recent)
+        for _t, rel, n in cands:
+            if size <= lim:
+                break
+            if _in_queue(c, rel):
+                continue
+            pick.append(rel)
+            size -= n
     if pick:
-        log.info("over the size limit: archiving %d models", len(pick))
+        log.info("mains over their max size: moving %d models to the store", len(pick))
         ask(c, pick, ARCHIVE, why="limit")
 
 
-# ---------------------------------------------------------------- the archive's folder, as root set it
-_folder_asked: list = [None, 0.0]  # the folder the builder was last asked to set, and when
-_folder_told: str | None = None    # the folder whose failure root was told of
-_folder_failed: dict[str, str] = {}  # the folder last asked for: why it could not be set (shown until it is)
+# ---------------------------------------------------------------- folders 2 and 3, as root set them
+_folder_asked: list = [None, 0.0]  # the (slot, folder, role) the builder was last asked to set, and when
+_folder_told: tuple | None = None   # the one whose failure root was told of
+_folder_failed: dict[tuple, str] = {}  # the one last asked for: why it could not be set (shown until it is)
 RETRY = 60  # seconds between tries of a folder that could not be set (the drive mounted later, the folder made)
+ONE_STORE = "Only one model folder can be an archive or a backup."
 
 
-def wanted() -> str | None:
-    """The folder root set in Settings, when it is not the archive's yet ("" to turn it off); None when it is."""
+def _want(slot: int) -> tuple[str, str]:
     from . import prefs
+    x = getattr(prefs.now().models, f"folder{slot}")
+    return (x.folder or "", x.role if x.folder else "")
+
+
+def _have(slot: int) -> tuple[str, str]:
+    f = folders.extra(slot)
+    return (f.host, f.role) if f else ("", "")
+
+
+def wanted() -> tuple | None:
+    """The first of folders 2 and 3 whose Settings differ from what runs: (slot, folder, role), folder "" to turn it
+    off; None when every folder is as set."""
     try:
-        want = prefs.now().models.archive.folder or ""
-    except Exception:  # noqa: BLE001
+        for slot in folders.SLOTS:
+            want = _want(slot)
+            if want != _have(slot):
+                return (slot, *want)
+    except Exception:  # noqa: BLE001 - no settings (a bare database)
         return None
-    return None if want == folder() else want
+    return None
 
 
 def _apply_folder(c) -> None:
-    """The folder root set in Settings, made the archive's by the builder (./shelf archive), which starts the API
+    """A folder root set in Settings, set up by the builder (./shelf folder), which starts the API and the engines
     again with it. A failure (no such folder, no write access) is told to root once, shown on the page, and tried
     again every minute."""
     global _folder_told
@@ -341,38 +356,46 @@ def _apply_folder(c) -> None:
         _folder_asked[0] = None
         _folder_failed.clear()
         return
+    slot, path, role = want
+    other = _want(5 - slot)  # (2 and 3: each other's)
+    if role in folders.STORES and other[1] in folders.STORES:
+        if _folder_failed.get(want) != ONE_STORE:
+            _folder_failed.clear()
+            _folder_failed[want] = ONE_STORE
+            events.emit("archive.changed", None)
+        return
     if _folder_asked[0] == want:
         try:
             st = manager.build_status()
         except manager.ManagerError:
             return
-        if st.get("task") != "archive" or st.get("running") or st.get("ok") is not False:
+        if st.get("task") != "folder" or st.get("running") or st.get("ok") is not False:
             return  # still running, or done: the API starts again with the folder
-        said = next((x for x in reversed(st.get("log") or []) if x.strip()), "") or f"The archive folder {want or '(none)'} could not be set."
+        said = next((x for x in reversed(st.get("log") or []) if x.strip()), "") or f"Folder {slot} could not be set to {path or '(none)'}."
         if _folder_failed.get(want) != said:
             _folder_failed.clear()
             _folder_failed[want] = said
             events.emit("archive.changed", None)
         if _folder_told != want:
             _folder_told = want
-            _tell(c, "The archive folder could not be set", said)
+            _tell(c, f"Model folder {slot} could not be set", said)
     if time.time() - _folder_asked[1] < RETRY:
         return
     _folder_asked[:] = [want, time.time()]
     try:
-        manager.archive_folder(want)
+        manager.models_folder(slot, path, role or folders.MAIN)
         manager.follow()
     except manager.ManagerError as e:  # the builder is busy with something else: asked again next round
         _folder_asked[:] = [None, 0.0]
-        log.warning("archive folder: %s", e)
+        log.warning("model folder %d: %s", slot, e)
         return
     events.emit("archive.changed", None)
 
 
 def setting() -> dict | None:
-    """The folder being set, and why it could not be yet: what the page says while Settings and the archive differ."""
+    """The folder being set, and why it could not be yet: what the page says while Settings and the folders differ."""
     want = wanted()
-    return None if want is None else {"folder": want, "error": _folder_failed.get(want)}
+    return None if want is None else {"slot": want[0], "folder": want[1], "role": want[2], "error": _folder_failed.get(want)}
 
 
 # ---------------------------------------------------------------- jobs that need an archived model
@@ -401,17 +424,17 @@ def needed(c, client, graph: dict) -> list[str]:
 
 
 def from_archive(c, graph: dict) -> list[str]:
-    """The models a job (its API form) would load from the archive: archived, and not in the models folder. The
-    engine reads the archive's folders too, so they are not missing while its drive is there; they load more slowly."""
+    """The models a job (its API form) would load from the store: stored, and in no main. The engine reads the
+    store too, so they are not missing while its drive is there; they load more slowly."""
     from . import shelf
     if not configured():
         return []
-    base, out = models_dir(), []
+    out: list[str] = []
     for n in graph.values():
         for key in shelf.FILE_KEYS if isinstance(n, dict) else ():
             v = n.get("inputs", {}).get(key)
             rel = find(c, v) if isinstance(v, str) and "{" not in v else None
-            if rel and rel not in out and base is not None and not (base / rel).exists():
+            if rel and rel not in out and folders.holding(rel) is None:
                 out.append(rel)
     return out
 
@@ -459,16 +482,18 @@ def work() -> None:
     global _told_unreachable, _limit_checked
     from . import db
     c = db.connect()
-    _use_round(c)  # Last used, for Tools > Models and the size limit: with or without an archive
+    _use_round(c)  # Last used, for Tools > Models and the max sizes: with or without a store
     _apply_folder(c)
     if not configured():
         return
+    _same_store(c)
     if not reachable():
         waiting = c.execute("SELECT COUNT(*) FROM model_moves WHERE error IS NULL").fetchone()[0]
         if waiting and not _told_unreachable:
             _told_unreachable = True
-            _tell(c, "The model archive cannot be reached",
-                  f"The model archive at {folder()} cannot be reached. {waiting} model{'s' if waiting != 1 else ''} will be moved when it can.")
+            name = store_name()
+            _tell(c, f"{name[0].upper()}{name[1:]} cannot be reached",
+                  f"{name[0].upper()}{name[1:]} at {folder()} cannot be reached. {waiting} model{'s' if waiting != 1 else ''} will be moved when it can be.")
             events.emit("archive.changed", None)
         return
     if _told_unreachable:
@@ -501,6 +526,23 @@ def work() -> None:
 
 
 _reconciled = 0.0
+
+
+def _same_store(c) -> None:
+    """model_archive lists one store's files: another folder made the store (a role changed) starts it afresh."""
+    global _reconciled
+    from . import db
+    st = folders.store()
+    now = st.id if st else ""
+    was = db.get_setting(c, STORE_KEY, None)
+    if was == now:
+        return
+    if was is not None:  # (none yet: an archive from before model folders, the same store)
+        c.execute("DELETE FROM model_archive")
+        c.execute("DELETE FROM model_moves WHERE action = 'copy'")
+        _reconciled = 0.0
+    db.set_setting(c, STORE_KEY, now)
+    c.commit()
 
 
 def _reconcile(c) -> None:
@@ -537,21 +579,37 @@ def _checked(c) -> None:
 HASH_FOR = 60.0  # seconds of hashing in a round, when nothing else waits: a big archive is hashed over many rounds
 
 
+unreadable: dict[str, tuple[int, str]] = {}  # stored files that could not be read: rel: (its size, why). Not tried
+                                             # again until the file changes, so one bad file never stalls the rest
+
+
 def _hash_round(c) -> None:
-    """Archived files without a hash yet hashed, for a minute at most (the next round goes on)."""
+    """Stored files without a hash yet hashed, for a minute at most (the next round goes on). A file that cannot be
+    read is set aside, shown on the page and told to root once."""
     from . import model_check
     until = time.time() + HASH_FOR
     for (rel, size) in c.execute("SELECT rel, size FROM model_archive WHERE sha256 IS NULL ORDER BY rel").fetchall():
+        if unreadable.get(rel, (None,))[0] == size:
+            continue
         if time.time() > until or not reachable():
             return
         p = root() / rel
         progress.update(rel=rel, action=CHECK, done=0, total=size)
+        events.emit("archive.changed", None, progress=dict(progress))
         try:
             sha = model_check.sha256(p, lambda n: _progress(n))
-        except OSError:
+        except OSError as e:
+            why = f"{rel.rsplit('/', 1)[-1]} could not be read: {e.strerror or e}."
+            first = not unreadable
+            unreadable[rel] = (size, why)
+            log.warning("checking %s: %s", rel, e)
+            if first:
+                _tell(c, f"A file in {store_name()} cannot be read", f"{why} The other files are checked meanwhile.")
+            events.emit("archive.changed", None)
             continue
         finally:
             progress.clear()
+        unreadable.pop(rel, None)
         c.execute("UPDATE model_archive SET sha256 = ? WHERE rel = ? AND size = ?", (sha, rel, size))
         c.commit()
         events.emit("archive.changed", None)
@@ -612,21 +670,18 @@ def _copy(src: Path, dst: Path, rel: str, action: str) -> str:
 
 
 def _archive(c, rel: str) -> None:
-    base = models_dir()
-    if base is None:
-        raise MoveError("ComfyShelf cannot reach the models folder.")
-    src, dst = base / rel, root() / rel
-    if not src.is_file():
+    main = folders.holding(rel)
+    dst = root() / rel
+    if main is None:
         if dst.is_file():
             _listed(c, rel, dst)
             return
-        raise MoveError("This file is no longer in the models folder.")
-    if src.is_symlink():
-        raise MoveError("This file is a link to a file elsewhere. ComfyShelf archives only its own files.")
+        raise MoveError("This file is no longer in a main model folder.")
+    src = main.path / rel
     n = _in_queue(c, rel)
     if n:
         raise MoveError(f"{n} queued job{'s' if n != 1 else ''} use{'s' if n == 1 else ''} this model. It will be archived when asked again.")
-    _into_archive(c, rel, src, dst, ARCHIVE)
+    _into_archive(c, rel, src, dst, ARCHIVE, main.path)
     for q in [src, *_companions(src)]:
         q.unlink(missing_ok=True)
     _forget_lists()
@@ -634,25 +689,22 @@ def _archive(c, rel: str) -> None:
 
 
 def _copy_in(c, rel: str) -> None:
-    """A model copied into the archive, kept in the models folder too."""
-    base = models_dir()
-    if base is None:
-        raise MoveError("ComfyShelf cannot reach the models folder.")
-    src, dst = base / rel, root() / rel
-    if not src.is_file() or src.is_symlink():
+    """A model copied into the backup, kept in its main too."""
+    main = folders.holding(rel)
+    if main is None:
         return  # gone, or a link to a file elsewhere: nothing of ours to copy
-    _into_archive(c, rel, src, dst, COPY)
+    _into_archive(c, rel, main.path / rel, root() / rel, COPY, main.path)
 
 
-def _into_archive(c, rel: str, src: Path, dst: Path, action: str) -> None:
-    """The archive made to hold this models-folder file: copied, unless it holds the same content already (by
+def _into_archive(c, rel: str, src: Path, dst: Path, action: str, base: Path) -> None:
+    """The store made to hold this file of a main (base): copied, unless it holds the same content already (by
     hash, not by name and size). A copy there cut short is replaced; a different whole file is left, and said."""
     from . import model_check
     if model_check.complete(src) is False:
-        raise MoveError(f"{rel.rsplit('/', 1)[-1]} in the models folder is incomplete, so it was not archived. Download it again.")
+        raise MoveError(f"{rel.rsplit('/', 1)[-1]} is incomplete, so it was not moved. Download the model again.")
     if dst.is_file() and model_check.complete(dst) is not False:
-        if src.stat().st_size != dst.stat().st_size or _hash_of(c, rel, dst) != _models_hash(src):
-            raise MoveError("The archive has a different file of the same name. Rename one of the two files.")
+        if src.stat().st_size != dst.stat().st_size or _hash_of(c, rel, dst) != _models_hash(src, base):
+            raise MoveError(f"{store_name()[0].upper()}{store_name()[1:]} has a different file of the same name. Rename one of the two files.")
         return
     sha = _copy(src, dst, rel, action)  # not there, or cut short there: copied whole
     _listed(c, rel, dst, sha, model_check.complete(dst))
@@ -669,34 +721,33 @@ def _hash_of(c, rel: str, p: Path) -> str:
     return sha
 
 
-def _models_hash(p: Path) -> str:
-    """A models-folder file's hash: the one Explore keeps for it when the file has not changed since, else read now."""
+def _models_hash(p: Path, base: Path) -> str:
+    """A main's file's hash: the one Explore keeps for it when the file has not changed since, else read now."""
     from . import db, model_check
-    base = models_dir()
     st = p.stat()
     try:
         r = db.connect().execute("SELECT sha256 FROM model_files WHERE path = ? AND size = ? AND mtime = ?",
-                                 (p.relative_to(base).as_posix() if base else "", st.st_size, st.st_mtime)).fetchone()
+                                 (p.relative_to(base).as_posix(), st.st_size, st.st_mtime)).fetchone()
     except Exception:  # noqa: BLE001 - no such table yet: read it
         r = None
     return r["sha256"] if r and r["sha256"] else model_check.sha256(p)
 
 
 def _restore(c, rel: str) -> None:
-    base = models_dir()
-    if base is None:
-        raise MoveError("ComfyShelf cannot reach the models folder.")
-    src, dst = root() / rel, base / rel
-    if dst.is_file():
+    if folders.holding(rel):
         return
+    src = root() / rel
     if not src.is_file():
         c.execute("DELETE FROM model_archive WHERE rel = ?", (rel,))
-        raise MoveError("The archive no longer has this file.")
+        raise MoveError(f"{store_name()[0].upper()}{store_name()[1:]} no longer has this file.")
     from . import model_check
     if model_check.complete(src) is False:
         c.execute("UPDATE model_archive SET complete = 0 WHERE rel = ?", (rel,))
-        raise MoveError("The archived copy is incomplete. Download the model again, or put a whole copy in the archive.")
-    _copy(src, dst, rel, RESTORE)
+        raise MoveError(f"The copy in {store_name()} is incomplete. Download the model again.")
+    main = folders.target(src.stat().st_size)
+    if main is None:
+        raise MoveError("No main model folder can be reached.")
+    _copy(src, main.path / rel, rel, RESTORE)
     if not copy_all():  # space divided: the model leaves the archive
         for q in [src, *_companions(src)]:
             q.unlink(missing_ok=True)
@@ -739,5 +790,7 @@ def _gb(n: int) -> str:
 def state(c) -> dict:
     """What the page shows of the archive."""
     moves = [dict(r) for r in c.execute("SELECT rel, action, why, asked_at, error FROM model_moves ORDER BY asked_at")]
-    return {"configured": configured(), "folder": folder(), "setting": setting(), "reachable": reachable(), "moves": moves,
-            "progress": dict(progress) or None, "space": over_limit(c)}
+    st = folders.store()
+    return {"configured": configured(), "role": st.role if st else None, "folder": folder(), "setting": setting(),
+            "reachable": reachable(), "moves": moves, "progress": dict(progress) or None, "folders": space(c),
+            "unreadable": [{"rel": r, "error": why} for r, (_n, why) in sorted(unreadable.items())]}

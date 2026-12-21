@@ -61,7 +61,7 @@ EVENTS = {
     "job_failed": Event("Job failed", True),
     "download_done": Event("A download finished", True),
     "engine_stopped": Event("The engine stopped", True),
-    "archive_problem": Event("The model archive cannot be reached", True),
+    "archive_problem": Event("A model folder cannot be reached or set", True),
 }
 
 

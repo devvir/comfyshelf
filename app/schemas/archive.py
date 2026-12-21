@@ -19,33 +19,47 @@ class ArchiveProgress(Out):
     total: int
 
 
-class ArchiveSpace(Out):
-    total: int             # bytes of models in the models folder
-    limit: int             # the size limit (0: none)
-    kept: int              # what the models marked Always keep take
-    kept_over: bool        # the kept models alone are over the limit: it cannot be met
+class ModelFolder(Out):
+    slot: int              # 1: the built-in folder; 2 or 3
+    label: str             # Built-in folder, Folder 2, Folder 3
+    role: str              # main | archive | backup
+    folder: str            # as the machine names it
+    reachable: bool
+    total: int             # bytes of models in it
+    limit: int             # its max size (0: none; only mains have one)
+    kept: int              # what the models marked Always keep take in it
+    kept_over: bool        # the kept models alone are over its max size: it cannot be met
 
 
 class ArchivedModel(Out):
     rel: str
     size: int
     archived_at: float
-    on_disk: bool          # in the models folder too (a copy, or restored)
+    on_disk: bool          # in a main too (a copy, or brought back)
     complete: bool | None = None  # False: shorter than its own header says (a copy cut short); None: not told yet
 
 
 class ArchiveSetting(Out):
-    folder: str            # the folder set in Settings, not the archive's yet ("": the archive being turned off)
+    slot: int              # the folder being set: 2 or 3
+    folder: str            # as set in Settings ("": the folder being turned off)
+    role: str              # main | archive | backup ("" when turned off)
     error: str | None      # why it could not be set (tried again every minute)
 
 
+class Unreadable(Out):
+    rel: str
+    error: str             # why it could not be read
+
+
 class ArchiveState(Out):
-    configured: bool       # an archive folder is set
-    folder: str            # as the machine names it
-    setting: ArchiveSetting | None  # the folder set in Settings, while it is being made the archive's
-    reachable: bool
+    configured: bool       # a folder is an archive or a backup: the store
+    role: str | None       # the store's: archive | backup
+    folder: str            # the store's, as the machine names it
+    setting: ArchiveSetting | None  # a folder set in Settings, while it is being set up
+    reachable: bool        # the store's drive is there
     moves: list[ArchiveMove]
     progress: ArchiveProgress | None
-    space: ArchiveSpace
+    folders: list[ModelFolder]  # every folder, mains first
+    unreadable: list[Unreadable]  # stored files that could not be read (not checked until they change)
     archived: list[ArchivedModel]
     kept: list[str]        # file names marked Always keep

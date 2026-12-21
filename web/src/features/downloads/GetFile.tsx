@@ -1,6 +1,6 @@
 // A file the app knows where to get: Download, then its progress while it comes (the top bar's Downloads lists it
 // too). The same control wherever a missing file is named (Workflows, Enhance, New task, the canvas). Someone who
-// may not download sees where the file comes from instead. A file the model archive holds is restored from there
+// may not download sees where the file comes from instead. A file the archive or backup folder holds is restored from there
 // instead: faster, and the same file.
 import { useArchive, useDownloads } from '../../api/queries';
 import { baseName } from '../../lib/format';
@@ -18,7 +18,7 @@ export function GetFile({ url, folder, file }: { url: string | null | undefined;
   const { data: arch } = useArchive();
   const stored = arch?.configured ? arch.archived.find(x => !x.on_disk && baseName(x.rel) === baseName(file)) : undefined;
   if (stored) return root ? <ModelMove rel={stored.rel} file={stored.rel} kept={arch!.kept.includes(baseName(stored.rel))} onDisk={false} />
-    : <Text span size="sm">In the archive</Text>;
+    : <Text span size="sm">{`In the ${arch!.role ?? 'archive'}`}</Text>;
   if (!url) return null;
   if (!root || !folder) return <DownloadLink url={url} folder={folder && `models/${folder}`} file={file} />;
   const d = dl?.find(x => held(x) && x.filename === file && x.folder === folder);

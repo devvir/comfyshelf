@@ -3791,17 +3791,10 @@ export interface components {
             error: string | null;
             /** Folder */
             folder: string;
-        };
-        /** ArchiveSpace */
-        ArchiveSpace: {
-            /** Kept */
-            kept: number;
-            /** Kept Over */
-            kept_over: boolean;
-            /** Limit */
-            limit: number;
-            /** Total */
-            total: number;
+            /** Role */
+            role: string;
+            /** Slot */
+            slot: number;
         };
         /** ArchiveState */
         ArchiveState: {
@@ -3811,6 +3804,8 @@ export interface components {
             configured: boolean;
             /** Folder */
             folder: string;
+            /** Folders */
+            folders: components["schemas"]["ModelFolder"][];
             /** Kept */
             kept: string[];
             /** Moves */
@@ -3818,8 +3813,11 @@ export interface components {
             progress: components["schemas"]["ArchiveProgress"] | null;
             /** Reachable */
             reachable: boolean;
+            /** Role */
+            role: string | null;
             setting: components["schemas"]["ArchiveSetting"] | null;
-            space: components["schemas"]["ArchiveSpace"];
+            /** Unreadable */
+            unreadable: components["schemas"]["Unreadable"][];
         };
         /** ArchivedModel */
         ArchivedModel: {
@@ -6295,6 +6293,8 @@ export interface components {
             family?: string | null;
             /** File */
             file: string;
+            /** Folder */
+            folder?: number | null;
             /** Images */
             images?: number | null;
             /**
@@ -6329,6 +6329,27 @@ export interface components {
             file: string;
             /** Label */
             label: string;
+        };
+        /** ModelFolder */
+        ModelFolder: {
+            /** Folder */
+            folder: string;
+            /** Kept */
+            kept: number;
+            /** Kept Over */
+            kept_over: boolean;
+            /** Label */
+            label: string;
+            /** Limit */
+            limit: number;
+            /** Reachable */
+            reachable: boolean;
+            /** Role */
+            role: string;
+            /** Slot */
+            slot: number;
+            /** Total */
+            total: number;
         };
         /** ModelGroup */
         ModelGroup: {
@@ -7640,6 +7661,13 @@ export interface components {
         TypesIn: {
             /** Types */
             types: string[];
+        };
+        /** Unreadable */
+        Unreadable: {
+            /** Error */
+            error: string;
+            /** Rel */
+            rel: string;
         };
         /** Unused */
         Unused: {

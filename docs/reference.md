@@ -533,58 +533,78 @@ for selected jobs. The result is the same as opening each image alone and making
 
 Images that cannot be generated again are counted, with the reason.
 
-### The model archive
+### Model folders
 
-Models take a lot of space. The model archive keeps the ones you are not using on another drive, and brings them
-back when you need them. It is off until you set an archive folder.
+Models take a lot of space. ComfyShelf can keep them in up to three folders, each with a role. The built-in folder
+(`models/` in the ComfyShelf folder) is always there. Folders 2 and 3 are optional, usually on other drives.
 
-**Setting it up.** In Tools > Models, Archive, set **Archive folder** to a folder on another drive of the
-machine, such as `/mnt/archive/models`. ComfyShelf creates the folder when it is on a drive of its own. A folder on
-the system disk must exist already, because it could be where a drive that is not mounted belongs. Your user must be
-able to write to the folder. Saving the setting restarts
-ComfyShelf, which takes a moment. To turn the archive off, clear the field. The models already archived stay in
-their folder.
-
-Changing the folder moves the archived models into the new one, and the new folder takes over once they are all
-there. Between two drives this takes as long as copying them. A model the new folder already has is not copied
-again. If the old folder cannot be reached, its models stay there and the new archive starts empty.
-
-| Setting (Tools > Models, Archive) | Default |
+| Role | What it does |
 |---|---|
-| Archive folder | empty (off) |
-| Copy every model to the archive | on |
-| Keep models under | 0 GB (no limit) |
+| Main | ComfyUI loads models from it. It can have a max size. |
+| Archive | It takes models out of a full main, those unused for longest first. |
+| Backup | It keeps a copy of every model, and takes models out of a full main like an archive. |
 
-**Archiving and restoring.** Tools > Models shows each model's size and when it last made an image. Root sees an
-**Archive** button on each model's row. Models that only the archive holds are listed under **In the archive**, with
-**Restore**. A model that a queued job needs cannot be archived.
+The built-in folder is always a main. Only one folder can be an archive or a backup.
 
-A model in the archive is never missing while the archive's drive is mounted: ComfyUI reads the archive's folders
-too. A job that needs one loads it from there, which takes longer, and the window that queues it says so. Once the
-job is sent, the model is restored to the models folder in the background, so the next job loads it quickly. You can
-also restore a model yourself at any time, before you need it.
+Some common setups:
 
-When the drive is not mounted, the missing-file notice offers **Restore** instead of **Download**. A queued job that
-needs an archived model then waits until the drive is back and the model is restored. The jobs behind it run
-meanwhile.
+- One fast drive and one large slow drive: the built-in folder as a main, and folder 2 on the slow drive as a backup.
+- Two fast drives: the built-in folder and folder 2, both mains.
+- No room to spare: a main with a max size, and an archive on another drive.
 
-**Copy every model to the archive.** With this on, the archive keeps a copy of every model, made in the background.
-Archiving a model then only removes it from the models folder, and restoring it is a copy. The archive also serves as
-a backup of your models. With it off, the space is divided: a model is either in the models folder or in the archive.
+**Setting up a folder.** In Tools > Models, Folders, set the folder and its role under **Folder 2** or **Folder 3**.
+Use a folder on the machine, such as `/mnt/storage/models`. ComfyShelf creates the folder when it is on a drive of
+its own. A folder on the system disk must exist already, because it could be where a drive that is not mounted
+belongs. Your user must be able to write to the folder. Saving restarts ComfyShelf, which takes a moment.
 
-**Keep models under.** When the models folder grows past this size, the models unused for longest are archived until
-it is under the limit. A model's last use is the last image made with it. A model never used counts from when it was
-downloaded, so a new download is not archived at once. Only checkpoints, diffusion models and LoRAs are archived this
-way. VAEs and text encoders are archived only by hand.
+To stop using a folder, clear the field. Its models stay in the folder. Changing the folder moves its models into
+the new one. Between two drives this takes as long as copying them. A model the new folder already has is not copied
+again.
 
-**Always keep.** The pin in a model's row keeps it out of the size limit. When the models marked Always keep alone
-take more than the limit, Tools > Models shows a warning, because the limit cannot be met.
+| Setting (Tools > Models, Folders) | Default |
+|---|---|
+| Built-in folder: Max size | 0 GB (no limit) |
+| Folder 2, Folder 3: Folder | empty (off) |
+| Folder 2, Folder 3: Role | Main |
+| Folder 2, Folder 3: Max size (mains only) | 0 GB (no limit) |
+| Archive models unused for | 7 days |
 
-**When the drive is not there.** The archive folder holds a marker file named `.comfyshelf-archive`. Do not delete
-it. ComfyShelf moves models only where it finds the marker, so a drive that is not mounted is never mistaken for an
-empty folder. Moves wait until the drive is
-back, and Tools > Models says the archive cannot be reached. Root also gets a notification, once each time the drive
-goes away while moves are waiting. The drive can be mounted after ComfyShelf has started.
+**Where models load from.** ComfyUI lists every folder, mains first. A model in two folders loads from the main. A
+model in the archive or backup is never missing while its drive is mounted. A job that needs one loads it from there,
+which takes longer, and the window that queues it says so. Once the job is sent, the model is copied back to a main
+in the background, so the next job loads it quickly.
+
+**Max size.** When a main grows past its max size, the models unused for longest are moved to the archive or backup
+until the main is under it. A model's last use is the last image made with any file the job loaded. A model never
+used counts from when it was downloaded. Models used within **Archive models unused for** always stay. Only
+checkpoints, diffusion models and LoRAs are moved this way. With no archive or backup folder, Tools > Models only
+warns that the main is full.
+
+**With a backup.** Every model in the mains gets a copy in the backup, made in the background. A model taken out of
+a full main is only deleted from the main, once the backup holds the same file. Bringing it back is a copy.
+
+**With an archive.** The space is divided. A model taken out of a main moves to the archive, and one brought back
+leaves the archive.
+
+**By hand.** Tools > Models shows each model's size, its folder and when it last made an image. Root sees a button
+on each model's row to move it to the archive or backup. Models only there are listed under **In the archive** or
+**In the backup**, with **Restore**. A model that a queued job needs is not moved.
+
+**Always keep.** The pin in a model's row keeps it in its main, whatever the max size. When the models marked Always
+keep alone take more than a main's max size, Tools > Models shows a warning.
+
+**Checking files.** ComfyShelf reads each file in the archive or backup once, in the background, to compute its
+fingerprint. That is how it knows a stored file is the same as the one in a main, and catches a copy cut short. An
+incomplete file is never brought back. A file that cannot be read is shown in Tools > Models with the reason, and
+the other files are checked meanwhile.
+
+**When a drive is not there.** Folders 2 and 3 hold a marker file named `.comfyshelf-folder`. Do not delete it.
+ComfyShelf uses a folder only where it finds the marker, so a drive that is not mounted is never mistaken for an
+empty folder. Moves wait until the drive is back, and Tools > Models says the folder cannot be reached. Root also
+gets a notification, once each time this happens while moves are waiting. The drive can be mounted after ComfyShelf
+has started.
+
+On the command line, `./shelf folder 2 /mnt/storage/models backup` does the same as the setting.
 
 ### Enhance
 

@@ -3201,15 +3201,16 @@ def test_a_finished_download_makes_the_engines_list_their_models_again(monkeypat
 
 def test_the_model_archive_routes(monkeypatch, tmp_path):
     """The archive's state for the page, and the moves root asks for: listed for the worker, never done in the
-    request. With no archive folder, a move is refused and says where to set one."""
+    request. With no archive or backup folder, a move is refused and says where to set one."""
     import app.web as web
-    from app import archive
     with TestClient(web.app) as c:
         r = c.post("/api/archive/move", json={"rels": ["checkpoints/SDXL/x.safetensors"], "action": "archive"})
-        assert r.status_code == 409 and "Tools, Models, Archive" in r.json()["detail"]
-        monkeypatch.setenv("ARCHIVE_ID", "abc")
-        monkeypatch.setenv("ARCHIVE_DIR", "/mnt/archive/models")
-        monkeypatch.setattr(archive, "MOUNT", tmp_path)
+        assert r.status_code == 409 and "Tools > Models > Folders" in r.json()["detail"]
+        from app import folders
+        monkeypatch.setenv("MODELS2_ID", "abc")
+        monkeypatch.setenv("MODELS2_DIR", "/mnt/archive/models")
+        monkeypatch.setenv("MODELS2_ROLE", "archive")
+        monkeypatch.setattr(folders, "MOUNTS", {2: tmp_path, 3: tmp_path / "3"})
         assert c.post("/api/archive/move", json={"rels": ["checkpoints/SDXL/x.safetensors"], "action": "archive"}).json() == {"ok": True}
         assert c.post("/api/archive/keep", json={"names": ["SDXL/y.safetensors"], "on": True}).json() == {"ok": True}
         s = c.get("/api/archive").json()

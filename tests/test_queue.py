@@ -1693,7 +1693,8 @@ def test_a_job_that_needs_an_archived_model_waits_for_it_to_be_restored(env, mon
     it, its line says why); once restored, it runs. A restore that fails lets it go (the engine says what is missing)."""
     from app import archive
     c, fc, client = env
-    monkeypatch.setenv("ARCHIVE_ID", "x")
+    monkeypatch.setenv("MODELS2_ID", "x")
+    monkeypatch.setenv("MODELS2_ROLE", "archive")
     monkeypatch.setattr(archive, "_held", {})
     rel = "diffusion_models/Wan/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors"
     c.execute("INSERT INTO model_archive (rel, size, archived_at) VALUES (?, 1, 0)", (rel,))

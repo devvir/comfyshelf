@@ -22,16 +22,27 @@ services:
       ENGINE_CACHE: ${ENGINE_CACHE:-auto}
       CPU_PRECISION: ${CPU_PRECISION:-auto}
       SHELF_TOKEN: ${SHELF_TOKEN:?run ./shelf}  # asked of every request (app/shelf_token.py)
-      ARCHIVE_ID: ${ARCHIVE_ID:-}   # the model archive (./shelf archive): its models are read from there too, while its drive is mounted
-      ARCHIVE_SUB: ${ARCHIVE_SUB:-} # ... where its folder is under /archive
+      MODELS2_ID: ${MODELS2_ID:-}     # model folders 2 and 3 (./shelf folder): read by the engine too, mains first
+      MODELS2_SUB: ${MODELS2_SUB:-}   # ... where the folder is under /models2
+      MODELS2_ROLE: ${MODELS2_ROLE:-} # ... main, archive or backup
+      MODELS3_ID: ${MODELS3_ID:-}
+      MODELS3_SUB: ${MODELS3_SUB:-}
+      MODELS3_ROLE: ${MODELS3_ROLE:-}
     volumes:
       - ./models:/models:ro
-      - type: bind                  # the model archive's drive (read only): its models load from there until restored
-        source: ${ARCHIVE_SOURCE:-./.shelf/no-archive}
-        target: /archive
+      - type: bind                  # model folder 2's drive (read only): seen when mounted later too
+        source: ${MODELS2_SOURCE:-./.shelf/no-folder-2}
+        target: /models2
         read_only: true
         bind:
-          propagation: ${ARCHIVE_PROPAGATION:-rprivate}
+          propagation: ${MODELS2_PROPAGATION:-rprivate}
+          create_host_path: true
+      - type: bind                  # model folder 3's drive
+        source: ${MODELS3_SOURCE:-./.shelf/no-folder-3}
+        target: /models3
+        read_only: true
+        bind:
+          propagation: ${MODELS3_PROPAGATION:-rprivate}
           create_host_path: true
       - ${DATA_FOLDER:-.}/output:/comfy/output   # your data: here, or in DATA_FOLDER (./shelf data)
       - ${DATA_FOLDER:-.}/input:/comfy/input
@@ -56,9 +67,14 @@ services:
       ENGINE_CONFIG: /engine
       BUILDER_URL: http://127.0.0.1:${BUILDER_PORT:-8866}
       SIDE_URLS: ${SIDE_URLS:-}             # the side engines' addresses (./shelf writes them; they run when the setting is on)
-      ARCHIVE_DIR: ${ARCHIVE_DIR:-}         # the model archive (./shelf archive): the folder, as the host names it
-      ARCHIVE_SUB: ${ARCHIVE_SUB:-}         # ... where it is under /archive
-      ARCHIVE_ID: ${ARCHIVE_ID:-}           # ... and the id in its marker: found, the archive is reachable
+      MODELS2_DIR: ${MODELS2_DIR:-}         # model folder 2 (./shelf folder): the folder, as the host names it
+      MODELS2_SUB: ${MODELS2_SUB:-}         # ... where it is under /models2
+      MODELS2_ID: ${MODELS2_ID:-}           # ... the id in its marker: found, the folder is reachable
+      MODELS2_ROLE: ${MODELS2_ROLE:-}       # ... main, archive or backup
+      MODELS3_DIR: ${MODELS3_DIR:-}         # model folder 3, the same
+      MODELS3_SUB: ${MODELS3_SUB:-}
+      MODELS3_ID: ${MODELS3_ID:-}
+      MODELS3_ROLE: ${MODELS3_ROLE:-}
       SHELF_TOKEN: ${SHELF_TOKEN:?run ./shelf}  # sent to the engines, the builder and HADM (app/shelf_token.py)
     volumes:
       - ${DATA_FOLDER:-.}/output:/comfyui/output       # your data: here, or in DATA_FOLDER (./shelf data)
@@ -69,11 +85,17 @@ services:
       - ./models:/comfyui/models                       # the Manager downloads models into it
       - ./.shelf/app/models:/data/models               # the checkers' weights: downloads, kept with the install
       - ./.shelf/engine:/engine              # the engine's packs and release (the Manager)
-      - type: bind                           # the model archive (./shelf archive): the folder's drive, seen when mounted later too
-        source: ${ARCHIVE_SOURCE:-./.shelf/no-archive}
-        target: /archive
+      - type: bind                           # model folder 2 (./shelf folder): the folder's drive, seen when mounted later too
+        source: ${MODELS2_SOURCE:-./.shelf/no-folder-2}
+        target: /models2
         bind:
-          propagation: ${ARCHIVE_PROPAGATION:-rprivate}
+          propagation: ${MODELS2_PROPAGATION:-rprivate}
+          create_host_path: true
+      - type: bind                           # model folder 3, the same
+        source: ${MODELS3_SOURCE:-./.shelf/no-folder-3}
+        target: /models3
+        bind:
+          propagation: ${MODELS3_PROPAGATION:-rprivate}
           create_host_path: true
       - ./custom_nodes:/custom_nodes:ro      # your own packs (built into the engine)
     depends_on: [engine]

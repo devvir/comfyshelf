@@ -2498,7 +2498,7 @@ test('a template window: a missing model drops away when another is picked for i
   const dialog = page.getByRole('dialog', { name: /Extend a video/ });
   await expect(dialog.getByText('Missing files')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Queue', exact: true })).toBeDisabled();
-  await expect(dialog.getByText(/^wan_vae\.safetensors is in the model archive\. This job loads it from there/)).toBeVisible();  // slower, and not missing
+  await expect(dialog.getByText(/^wan_vae\.safetensors is in the archive folder\. This job loads it from there/)).toBeVisible();  // slower, and not missing
   await dialog.getByLabel('Wan high-noise model').click();
   await page.getByRole('option', { name: 'Wan/remix_i2v_high', exact: true }).click();  // shown without its extension
   await expect(dialog.getByText('Missing files')).toHaveCount(0);
@@ -2762,7 +2762,7 @@ test('the gallery draws only the cards near the view, and keeps every place whil
   await page.keyboard.press('Escape');
 });
 
-test('Tools > Models with a model archive: archive a model, find it under In the archive, restore it; Always keep, and the warnings', async ({ page, request }) => {
+test('Tools > Models with an archive folder: archive a model, find it under In the archive, restore it; Always keep, and the warnings', async ({ page, request }) => {
   await request.post('/api/test/archive?mode=on');
   try {
     await page.goto('/#tab=tools&tool=models');
@@ -2784,32 +2784,33 @@ test('Tools > Models with a model archive: archive a model, find it under In the
     await expect(page.getByRole('button', { name: /SDXL/ }).first()).toHaveAttribute('aria-expanded', 'true');
     const big = page.locator('tr').filter({ hasText: 'sdxl_base' });
     await expect(big.getByText('2.0 GB')).toBeVisible();
-    await request.put('/api/prefs', { data: { key: 'models.archive.limit_gb', value: 1 } });
+    await request.put('/api/prefs', { data: { key: 'models.builtin.max_gb', value: 1 } });
     await big.getByRole('button', { name: 'Always keep' }).click();
     await expect(big.getByRole('button', { name: 'Always kept' })).toBeVisible();
-    await expect(page.getByText('⚠ The size limit cannot be met')).toBeVisible();
-    await expect(page.getByText('The models marked Always keep take 2.0 GB, more than the 1.0 GB limit.')).toBeVisible();
+    await expect(page.getByText('⚠ The built-in folder cannot stay under its max size')).toBeVisible();
+    await expect(page.getByText('The models marked Always keep take 2.0 GB in the built-in folder, more than its 1.0 GB max size.')).toBeVisible();
     await big.getByRole('button', { name: 'Always kept' }).click();
-    await expect(page.getByText('⚠ The size limit cannot be met')).toHaveCount(0);
+    await expect(page.getByText('⚠ The built-in folder cannot stay under its max size')).toHaveCount(0);
     // the archive's drive gone: said at once
     await request.post('/api/test/archive?mode=unreachable');
     await page.reload();
-    await expect(page.getByText('⚠ The model archive cannot be reached')).toBeVisible();
+    await expect(page.getByText('⚠ The archive folder cannot be reached')).toBeVisible();
     // the archive's settings: in its own tab, beside the models
     const tab = (name: string) => page.locator('.mantine-SegmentedControl-label', { hasText: new RegExp(`^${name}$`) }).click();
-    await tab('Archive');
-    await expect(page.getByText('Archive folder', { exact: true })).toBeVisible();
+    await tab('Folders');
+    await expect(page.getByText('Folder 2', { exact: true })).toBeVisible();
+    await expect(page.getByText('Archive models unused for', { exact: true })).toBeVisible();
     await tab('Denoisers');
     // the file names keep a readable width beside the archive's buttons
     expect((await page.locator('tr').filter({ hasText: 'juggernautXL_ragnarok' }).locator('td').first().boundingBox())!.width).toBeGreaterThan(160);
     // a folder set in Settings that is not the archive's yet: said while it is set, and why it could not be
     await request.post('/api/test/archive?mode=on');
     await page.reload();
-    await expect(page.locator('[data-archive-summary]')).toHaveText(/Model archive: \/mnt\/archive\/models · \d+ models?, /);
-    await request.put('/api/prefs', { data: { key: 'models.archive.folder', value: '/mnt/elsewhere' } });
-    await expect(page.getByText(/Setting the archive folder to \/mnt\/elsewhere\.|The archive folder could not be set/)).toBeVisible();
+    await expect(page.locator('[data-archive-summary]')).toHaveText(/Archive: \/mnt\/archive\/models · \d+ models?, /);
+    await request.put('/api/prefs', { data: { key: 'models.folder2.folder', value: '/mnt/elsewhere' } });
+    await expect(page.getByText(/Setting folder 2 to \/mnt\/elsewhere \(Archive\)\.|Folder 2 could not be set/)).toBeVisible();
   } finally {
-    await request.put('/api/prefs', { data: { key: 'models.archive.limit_gb', value: null } });
+    await request.put('/api/prefs', { data: { key: 'models.builtin.max_gb', value: null } });
     await request.post('/api/test/archive?mode=off');
   }
 });

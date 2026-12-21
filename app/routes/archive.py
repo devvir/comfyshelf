@@ -1,4 +1,5 @@
-"""The model archive (app/archive.py): its state, and the moves root asks for. Asking is a put: the worker moves."""
+"""The model folders and the store (app/archive.py): their state, and the moves root asks for. Asking is a put: the
+worker moves."""
 from __future__ import annotations
 
 from fastapi import APIRouter
@@ -31,7 +32,7 @@ def move(body: MoveIn):
     if body.action not in (archive.ARCHIVE, archive.RESTORE):
         raise HTTPException(400, "The action is archive or restore.")
     if not archive.configured():
-        raise HTTPException(409, "No archive folder is set. Set one in Tools, Models, Archive.")
+        raise HTTPException(409, "No model folder is an archive or a backup. Set one in Tools > Models > Folders.")
     archive.ask(db.connect(), body.rels, body.action)
     return {"ok": True}
 

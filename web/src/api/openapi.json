@@ -442,42 +442,23 @@
      "folder": {
       "title": "Folder",
       "type": "string"
+     },
+     "role": {
+      "title": "Role",
+      "type": "string"
+     },
+     "slot": {
+      "title": "Slot",
+      "type": "integer"
      }
     },
     "required": [
+     "slot",
      "folder",
+     "role",
      "error"
     ],
     "title": "ArchiveSetting",
-    "type": "object"
-   },
-   "ArchiveSpace": {
-    "additionalProperties": false,
-    "properties": {
-     "kept": {
-      "title": "Kept",
-      "type": "integer"
-     },
-     "kept_over": {
-      "title": "Kept Over",
-      "type": "boolean"
-     },
-     "limit": {
-      "title": "Limit",
-      "type": "integer"
-     },
-     "total": {
-      "title": "Total",
-      "type": "integer"
-     }
-    },
-    "required": [
-     "total",
-     "limit",
-     "kept",
-     "kept_over"
-    ],
-    "title": "ArchiveSpace",
     "type": "object"
    },
    "ArchiveState": {
@@ -497,6 +478,13 @@
      "folder": {
       "title": "Folder",
       "type": "string"
+     },
+     "folders": {
+      "items": {
+       "$ref": "#/components/schemas/ModelFolder"
+      },
+      "title": "Folders",
+      "type": "array"
      },
      "kept": {
       "items": {
@@ -526,6 +514,17 @@
       "title": "Reachable",
       "type": "boolean"
      },
+     "role": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Role"
+     },
      "setting": {
       "anyOf": [
        {
@@ -536,18 +535,24 @@
        }
       ]
      },
-     "space": {
-      "$ref": "#/components/schemas/ArchiveSpace"
+     "unreadable": {
+      "items": {
+       "$ref": "#/components/schemas/Unreadable"
+      },
+      "title": "Unreadable",
+      "type": "array"
      }
     },
     "required": [
      "configured",
+     "role",
      "folder",
      "setting",
      "reachable",
      "moves",
      "progress",
-     "space",
+     "folders",
+     "unreadable",
      "archived",
      "kept"
     ],
@@ -8459,6 +8464,17 @@
       "title": "File",
       "type": "string"
      },
+     "folder": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Folder"
+     },
      "images": {
       "anyOf": [
        {
@@ -8604,6 +8620,60 @@
      "label"
     ],
     "title": "ModelFileChoice",
+    "type": "object"
+   },
+   "ModelFolder": {
+    "additionalProperties": false,
+    "properties": {
+     "folder": {
+      "title": "Folder",
+      "type": "string"
+     },
+     "kept": {
+      "title": "Kept",
+      "type": "integer"
+     },
+     "kept_over": {
+      "title": "Kept Over",
+      "type": "boolean"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "limit": {
+      "title": "Limit",
+      "type": "integer"
+     },
+     "reachable": {
+      "title": "Reachable",
+      "type": "boolean"
+     },
+     "role": {
+      "title": "Role",
+      "type": "string"
+     },
+     "slot": {
+      "title": "Slot",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "slot",
+     "label",
+     "role",
+     "folder",
+     "reachable",
+     "total",
+     "limit",
+     "kept",
+     "kept_over"
+    ],
+    "title": "ModelFolder",
     "type": "object"
    },
    "ModelGroup": {
@@ -12659,6 +12729,25 @@
      "types"
     ],
     "title": "TypesIn",
+    "type": "object"
+   },
+   "Unreadable": {
+    "additionalProperties": false,
+    "properties": {
+     "error": {
+      "title": "Error",
+      "type": "string"
+     },
+     "rel": {
+      "title": "Rel",
+      "type": "string"
+     }
+    },
+    "required": [
+     "rel",
+     "error"
+    ],
+    "title": "Unreadable",
     "type": "object"
    },
    "Unused": {

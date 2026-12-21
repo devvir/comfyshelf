@@ -26,7 +26,7 @@
 #   ./shelf data [FOLDER]    where your data is (images, uploads, workflows, the database); with FOLDER, your data
 #                           is moved there (another disk, or a folder with its own lock); ./shelf data . brings it back
 #   ./shelf cards [all | N...]    a machine with several GPUs: which cards have an engine (no argument: the list)
-#   ./shelf archive [FOLDER | off]    where unused models are archived (or Settings > ComfyUI > Model archive)
+#   ./shelf folder 2|3 [FOLDER [main|archive|backup] | off]   a model folder besides the built-in one (or Tools > Models > Folders)
 #   ./shelf scan | move [--dry-run] | undo BATCH | reparse | canvas-check    the command-line tools
 #   ./shelf dev [-d]   for working on ComfyShelf: the code in app/ and web/ runs as it is edited, with hot reload
 #                      (compose.dev.yml); ./shelf puts the built images back
@@ -97,6 +97,7 @@ setup() {  # .env the first time (nothing to answer), the folders (an older inst
   [ -n "$(port SHELF_TOKEN)" ] || setenv SHELF_TOKEN "$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
   data_ready
   relayout
+  folders_from_archive
   for f in $FOLDERS; do mkdir -p "$f"; done
   for f in $DATA; do mkdir -p "$(data)/$f"; done
   mkdir -p "$(data)/.shelf/app/models"   # where the install's weights are mounted over it (docker-compose.yml)
@@ -162,19 +163,25 @@ unset_old() {  # settings older versions had: the folders are fixed now
 
 has_files() { [ -n "$(find "$1" -type f ! -name "$MARK" ! -path '*/.shelf/app/models/*' 2>/dev/null | head -1)" ]; }   # FOLDER: any file of yours in it
 
-archive_cmd() {  # [FOLDER | off]: the folder unused models are archived to (the page's Settings sets it through the
-                 # builder). The folder holds a marker (.comfyshelf-archive) with an id kept in .env: the API archives
-                 # only where it finds it, so a drive that is not mounted is "unreachable", never an empty folder to
-                 # fill. On a drive of its own, the drive's mount point is what the API sees (with propagation on
-                 # Linux): a drive mounted after ComfyShelf started shows there too
+folder_cmd() {  # N [FOLDER [ROLE] | off]: model folder N (2 or 3) besides the built-in one, and its role: main (models
+                # load from it), archive (models pushed out of a full main) or backup (a copy of every model). The page's
+                # Tools > Models sets it through the builder. The folder holds a marker (.comfyshelf-folder) with an id
+                # kept in .env: ComfyShelf uses it only where it finds that, so a drive that is not mounted is
+                # "unreachable", never an empty folder to fill. On a drive of its own, the drive's mount point is what
+                # the containers see (with propagation on Linux): a drive mounted after ComfyShelf started shows there too
+  n=${1:-}
+  case $n in 2|3) ;; *) die "Usage: ./shelf folder 2|3 [FOLDER [main|archive|backup] | off]" ;; esac
+  shift
   case ${1:-} in
-    "") a=$(port ARCHIVE_DIR); if [ -n "$a" ]; then say "Unused models are archived to $a."; else say "No archive folder is set."; fi; return ;;
-    off) for k in ARCHIVE_DIR ARCHIVE_SOURCE ARCHIVE_SUB ARCHIVE_ID ARCHIVE_PROPAGATION; do setenv "$k" ""; done
-         up -d; say "Models are no longer archived. The archived models stay in their folder."; return ;;
+    "") a=$(port "MODELS${n}_DIR"); if [ -n "$a" ]; then say "Model folder $n is $a ($(port "MODELS${n}_ROLE"))."; else say "Model folder $n is not set."; fi; return ;;
+    off) for k in DIR SOURCE SUB ID PROPAGATION ROLE; do setenv "MODELS${n}_$k" ""; done
+         up -d; say "Model folder $n is no longer used. Its models stay in the folder."; return ;;
   esac
+  role=${2:-main}
+  case $role in main|archive|backup) ;; *) die "A model folder's role is main, archive or backup." ;; esac
   dir=$(abspath "$1") || true
   if [ -z "$dir" ]; then  # made when its nearest folder is on a drive of its own: on the system disk, it may be where
-    want=$1               # a drive that is not mounted would be, and the archive would fill the system disk
+    want=$1               # a drive that is not mounted would be, and ComfyShelf would fill the system disk
     case $want in "~"|"~/"*) want=$HOME${want#\~} ;; /*) ;; *) want=$(pwd -P)/$want ;; esac
     near=$want; while [ ! -d "$near" ]; do near=$(dirname "$near"); done
     [ "$(mount_of "$near")" != / ] || die "The folder $want does not exist, and $near is on the system disk. If the folder is on a drive that is not mounted, mount the drive first. Otherwise, create the folder, then try again."
@@ -185,33 +192,44 @@ archive_cmd() {  # [FOLDER | off]: the folder unused models are archived to (the
   mnt=$(mount_of "$dir")
   if [ -n "$mnt" ] && [ "$mnt" != / ]; then src=$mnt; else src=$dir; fi
   case $dir in "$src") sub= ;; "$src"/*) sub=${dir#"$src"/} ;; *) src=$dir sub= ;; esac
-  was=$(port ARCHIVE_DIR) wasid=$(port ARCHIVE_ID)
+  was=$(port "MODELS${n}_DIR") wasid=$(port "MODELS${n}_ID")
   if [ -n "$was" ] && [ "$was" != "$dir" ]; then
-    if [ -n "$wasid" ] && [ "$(cat "$was/.comfyshelf-archive" 2>/dev/null)" = "$wasid" ]; then
-      archive_move "$was" "$dir" || die "The archived models could not all be moved to $dir. The ones left are still in $was, and the archive stays there. Try again."
-      printf '%s\n' "$wasid" > "$dir/.comfyshelf-archive" && rm -f "$was/.comfyshelf-archive"  # the same archive, moved
+    if [ -n "$wasid" ] && [ "$(cat "$was/$FOLDER_MARK" 2>/dev/null)" = "$wasid" ]; then
+      folder_move "$was" "$dir" || die "The models could not all be moved to $dir. The ones left are still in $was, and model folder $n stays there. Try again."
+      printf '%s\n' "$wasid" > "$dir/$FOLDER_MARK" && rm -f "$was/$FOLDER_MARK"  # the same folder, moved
     else
-      say "The old archive folder $was cannot be reached, so its models stay there. The new archive starts empty."
+      say "The old folder $was cannot be reached, so its models stay there. Model folder $n starts empty."
     fi
   fi
-  id=$(cat "$dir/.comfyshelf-archive" 2>/dev/null || true)
+  id=$(cat "$dir/$FOLDER_MARK" 2>/dev/null || true)
   if [ -z "$id" ]; then
     id=$(od -An -tx1 -N8 /dev/urandom | tr -d ' \n')
-    printf '%s\n' "$id" > "$dir/.comfyshelf-archive" || die "ComfyShelf cannot write to $dir. Give your user write access to the folder, then try again."
+    printf '%s\n' "$id" > "$dir/$FOLDER_MARK" || die "ComfyShelf cannot write to $dir. Give your user write access to the folder, then try again."
   fi
-  setenv ARCHIVE_DIR "$dir"; setenv ARCHIVE_SOURCE "$src"; setenv ARCHIVE_SUB "$sub"; setenv ARCHIVE_ID "$id"
-  if [ "$(uname -s)" = Linux ] && [ "$src" != "$dir" ]; then setenv ARCHIVE_PROPAGATION rslave; else setenv ARCHIVE_PROPAGATION ""; fi
+  setenv "MODELS${n}_DIR" "$dir"; setenv "MODELS${n}_SOURCE" "$src"; setenv "MODELS${n}_SUB" "$sub"; setenv "MODELS${n}_ID" "$id"
+  setenv "MODELS${n}_ROLE" "$role"
+  if [ "$(uname -s)" = Linux ] && [ "$src" != "$dir" ]; then setenv "MODELS${n}_PROPAGATION" rslave; else setenv "MODELS${n}_PROPAGATION" ""; fi
   up -d
-  say "Unused models are archived to $dir."
+  say "Model folder $n is $dir ($role)."
 }
 
-archive_move() {  # OLD NEW: the archived models moved from OLD into NEW, file by file. Across drives a file is copied
+FOLDER_MARK=.comfyshelf-folder
+
+folders_from_archive() {  # an install with a model archive (before model folders): it becomes model folder 2, a backup
+  [ -n "$(port ARCHIVE_ID)" ] && [ -z "$(port MODELS2_ID)" ] || return 0
+  d=$(port ARCHIVE_DIR)
+  [ -f "$d/.comfyshelf-archive" ] && [ ! -f "$d/$FOLDER_MARK" ] && mv "$d/.comfyshelf-archive" "$d/$FOLDER_MARK" 2>/dev/null
+  for k in DIR SOURCE SUB ID PROPAGATION; do setenv "MODELS2_$k" "$(port "ARCHIVE_$k")"; setenv "ARCHIVE_$k" ""; done
+  setenv MODELS2_ROLE backup
+}
+
+folder_move() {  # OLD NEW: a model folder's files moved from OLD into NEW, file by file. Across drives a file is copied
                   # to a .part first, so one interrupted is never taken for whole; a file NEW already has (the same
                   # size) is only removed from OLD, and one that differs stays there, said. Twice: models archived
                   # meanwhile come too
   m=0 list=$(mktemp)
   for pass in 1 2; do
-    find "$1" -type f ! -name .comfyshelf-archive ! -name '*.part' > "$list" 2>/dev/null || { rm -f "$list"; return 1; }
+    find "$1" -type f ! -name "$FOLDER_MARK" ! -name .comfyshelf-archive ! -name '*.part' > "$list" 2>/dev/null || { rm -f "$list"; return 1; }
     while IFS= read -r f; do
       rel=${f#"$1"/}; to=$2/$rel
       mkdir -p "$(dirname "$to")" || { rm -f "$list"; return 1; }
@@ -219,14 +237,14 @@ archive_move() {  # OLD NEW: the archived models moved from OLD into NEW, file b
         if [ "$(wc -c < "$to")" = "$(wc -c < "$f")" ]; then rm -f "$f"; elif [ $pass = 1 ]; then say "Kept in $1: $rel. A different file with its name is in $2."; fi
         continue
       fi
-      [ $m -gt 0 ] || say "Moving the archived models from $1 to $2."
+      [ $m -gt 0 ] || say "Moving the models from $1 to $2."
       mv "$f" "$to.part" && mv "$to.part" "$to" || { rm -f "$list"; return 1; }
       m=$((m + 1))
     done < "$list"
   done
   rm -f "$list"
   find "$1" -mindepth 1 -depth -type d -empty -delete 2>/dev/null
-  [ $m -eq 0 ] || say "$m archived models moved."
+  [ $m -eq 0 ] || say "$m models moved."
 }
 
 data_cmd() {  # [FOLDER]: where your data is; with FOLDER, your data moved there (. or this folder: moved back here)
@@ -1044,7 +1062,7 @@ case "$cmd" in
   logs) if native && [ "${1:-}" = engine ]; then tail -n 200 -f .shelf/native/engine.log; else dc logs -f --tail 200 "$@"; fi ;;
   import) import_any "$@" ;;
   data) data_cmd "$@" ;;
-  archive) setup; archive_cmd "$@" ;;
+  folder) setup; folder_cmd "$@" ;;
   hardware) setup; say "GPUs found: $(gpu_names)."; say "The engine uses $(describe "$(port HW_USED)") (HARDWARE=$(port HARDWARE) in .env)."
     if [ "$(cards_found "$(port HW_USED)" | grep -c . || true)" -gt 1 ]; then
       cards_list | while read -r n used card; do say "Card $n ($card): $( [ "$used" = used ] && echo "has an engine" || echo "not used")."; done

@@ -89,7 +89,8 @@ start() {
   HOST=127.0.0.1 PORT=$(p=$(port ENGINE_PORT); echo "${p:-8288}") MODELS="$PWD/models" DATA="$(d=$(port DATA_FOLDER); echo "${d:-$PWD}")" COMFY_DIR="$PWD/$N/engine/comfyui" \
     PYTHON="$PWD/$N/engine/venv/bin/python" TEMP_DIR="$PWD/$N/tmp" HW_ARGS="" \
     COMFY_ARGS=$(port COMFY_ARGS) ENGINE_CACHE=$(port ENGINE_CACHE) SHELF_TOKEN=$(port SHELF_TOKEN) \
-    ARCHIVE_ID=$(port ARCHIVE_ID) ARCHIVE_ROOT=$(port ARCHIVE_DIR) \
+    MODELS2_ID=$(port MODELS2_ID) MODELS2_ROLE=$(port MODELS2_ROLE) MODELS2_ROOT=$(port MODELS2_DIR) \
+    MODELS3_ID=$(port MODELS3_ID) MODELS3_ROLE=$(port MODELS3_ROLE) MODELS3_ROOT=$(port MODELS3_DIR) \
     PYTORCH_ENABLE_MPS_FALLBACK=1 nohup sh engine/start.sh >> "$N/engine.log" 2>&1 &
   echo $! > "$N/engine.pid"
 }

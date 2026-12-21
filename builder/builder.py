@@ -281,12 +281,12 @@ def set_cards(want) -> None:
         state.update(running=False, finished=time.time(), step=None)
 
 
-def set_archive(folder: str) -> None:
-    """The model archive's folder (./shelf archive FOLDER, or off when empty): checked, marked, mounted into the API,
-    which starts again with it."""
+def set_folder(slot: int, folder: str, role: str) -> None:
+    """Model folder 2 or 3 (./shelf folder N FOLDER ROLE, or off when empty): checked, marked, mounted into the API
+    and the engines, which start again with it."""
     try:
-        state["step"] = "setting the archive folder"
-        state["ok"] = stream(on_host("archive", folder or "off"))
+        state["step"] = f"setting model folder {slot}"
+        state["ok"] = stream(on_host("folder", str(slot), folder or "off", *([role] if folder else [])))
     except Exception as e:  # noqa: BLE001
         log.append(f"builder: {e}")
         state["ok"] = False
@@ -426,15 +426,17 @@ class Handler(BaseHTTPRequestHandler):
             if not all(0 <= v <= 64 for v in cards.values()):
                 return self._json(400, {"error": "cards: how many side engines each card runs, by card number"})
             return self._start("side", side, cards)
-        if self.path == "/archive":
+        if self.path == "/folder":
             n = int(self.headers.get("content-length") or 0)
             try:
-                folder = json.loads(self.rfile.read(n) or b"{}").get("folder")
+                body = json.loads(self.rfile.read(n) or b"{}")
             except ValueError:
-                folder = None
-            if not isinstance(folder, str) or (folder and not folder.startswith("/")) or "\n" in folder:
-                return self._json(400, {"error": '{folder: "/absolute/path"} or {folder: ""} for none'})
-            return self._start("archive", set_archive, folder)
+                body = {}
+            slot, folder, role = body.get("slot"), body.get("folder"), body.get("role") or "main"
+            if slot not in (2, 3) or role not in ("main", "archive", "backup") or not isinstance(folder, str) \
+                    or (folder and not folder.startswith("/")) or "\n" in folder:
+                return self._json(400, {"error": '{slot: 2 or 3, folder: "/absolute/path" or "" for none, role: main, archive or backup}'})
+            return self._start("folder", set_folder, slot, folder, role)
         if self.path == "/cards":
             n = int(self.headers.get("content-length") or 0)
             try:

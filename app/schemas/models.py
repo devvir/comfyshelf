@@ -19,8 +19,9 @@ class ModelFile(Out):
     rel: str | None = None          # its file under the models folder (checkpoints/SDXL/x.safetensors): what the archive moves
     size: int | None = None         # bytes
     last_used: float | None = None  # when it last made an image (None: never, as far as the images tell)
-    kept: bool = False              # Always keep: never archived by the size limit
-    archived: bool = False          # the model archive has a copy
+    folder: int | None = None       # the main it is in: 1 the built-in folder, 2 or 3 (None: only in the store)
+    kept: bool = False              # Always keep: never pushed out of a full main
+    archived: bool = False          # the store (archive or backup folder) has a copy
     complete: bool | None = None    # False: shorter than its own header says (a download or copy cut short); None: cannot tell
 
 

@@ -426,9 +426,9 @@ def engine(action: str, service: str | None = None) -> None:
         raise ManagerError(body.get("error") or f"The builder answered with error {code}.")
 
 
-def archive_folder(folder: str) -> None:
-    """The model archive's folder set by the builder (./shelf archive): empty for none. The API starts again with it."""
-    code, body = _builder("POST", "/archive", {"folder": folder})
+def models_folder(slot: int, folder: str, role: str) -> None:
+    """Model folder 2 or 3 set by the builder (./shelf folder): empty for none. The API and engines start again with it."""
+    code, body = _builder("POST", "/folder", {"slot": slot, "folder": folder, "role": role})
     if code == 409:
         raise ManagerError("A build is running. Try again when the build has finished.")
     if code >= 300:

@@ -32,7 +32,7 @@ def _bad(msg: str):
 
 def S(default: Any, label: str, kind: str, hint: str = "", options: tuple = (), needs: str = "", ask: str = "", **constraints) -> Any:
     """A setting: its default, its row in the window (label, kind: which field, hint, options) and another
-    setting of its page that must be set for this one to matter (needs, as section.field). ask: what turning it on
+    setting of its page that must be set for this one to matter (needs, as section.field, or .field in the same section). ask: what turning it on
     does that deserves a yes first (a download, say): the page asks with these words."""
     return Field(default, title=label, description=hint,
                  json_schema_extra={"kind": kind, "options": [list(o) if isinstance(o, tuple) else o for o in options], "needs": needs, "ask": ask},
@@ -184,16 +184,29 @@ class Side(Section):  # small engines beside each card's, for quick jobs that mu
     per_job: int = S(1, "Images per Inspect job", "int", "images", ge=1, le=64)
 
 
-class Archive(Section):  # models moved off the models folder to another drive, and back when wanted (app/archive.py)
-    folder: HostFolder = S("", "Archive folder", "text", "empty = off")
-    copy_all: Bool = S(True, "Copy every model to the archive", "bool", "restoring is then a copy", needs="archive.folder")
-    limit_gb: int = S(0, "Keep models under", "int", "GB, 0 = no limit", ge=0, le=1_000_000, needs="archive.folder")
-    unused_days: int = S(7, "Archive models unused for", "int", "days, by the size limit", ge=0, le=3650, needs="archive.folder")
+ROLES = (("main", "Main"), ("archive", "Archive"), ("backup", "Backup"))
+
+
+class BuiltinFolder(Section):  # the models folder in ComfyShelf's own folder: a main one, out of the box (app/folders.py)
+    max_gb: int = S(0, "Max size", "int", "GB, 0 = no limit", ge=0, le=1_000_000)
+
+
+class ExtraFolder(Section):  # model folder 2 or 3: elsewhere (another drive), with a role (app/folders.py)
+    folder: HostFolder = S("", "Folder", "text", "empty = off")
+    role: Literal["main", "archive", "backup"] = S("main", "Role", "choice", options=ROLES, needs=".folder")
+    max_gb: int = S(0, "Max size", "int", "GB, 0 = no limit", ge=0, le=1_000_000, needs=".folder")
+
+
+class Archiving(Section):
+    unused_days: int = S(7, "Archive models unused for", "int", "days", ge=0, le=3650)
 
 
 class Models(Page):  # shown in Tools > Models, beside the models it acts on
     model_config = page("Models", "library", "tools")
-    archive: Archive = section(Archive, "Model archive")
+    builtin: BuiltinFolder = section(BuiltinFolder, "Built-in folder")
+    folder2: ExtraFolder = section(ExtraFolder, "Folder 2")
+    folder3: ExtraFolder = section(ExtraFolder, "Folder 3")
+    archiving: Archiving = section(Archiving, "Archiving")
 
 
 class Comfy(Page):
@@ -712,12 +725,13 @@ def listing() -> list[dict]:
     out = []
     for path, (pcls, sf, _name, f) in FIELDS.items():
         x = f.json_schema_extra
-        pg = path.split(".")[0]
+        pg, sec = path.split(".")[:2]
+        needs = x["needs"] and (f"{pg}.{sec}{x['needs']}" if x["needs"].startswith(".") else f"{pg}.{x['needs']}")
         out.append({
             "key": path, "group": pcls.model_config["title"], "icon": pcls.model_config["json_schema_extra"]["icon"],
             "place": pcls.model_config["json_schema_extra"]["place"],
             "section": sf.title, "label": f.title, "kind": x["kind"], "hint": f.description or "",
-            "default": _dump(default(path)), "options": x["options"], "needs": f"{pg}.{x['needs']}" if x["needs"] else "", "ask": x.get("ask", ""),
+            "default": _dump(default(path)), "options": x["options"], "needs": needs, "ask": x.get("ask", ""),
             "min": next((m.ge for m in f.metadata if isinstance(m, Ge)), None), "max": next((m.le for m in f.metadata if isinstance(m, Le)), None),
             "value": preset_in_use(path) if x["kind"] == "preset" else shown(path, mine(path)),
             "set": bool(get(path)) if x["kind"] == "secret" else None, "own": own(path),

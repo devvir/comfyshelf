@@ -975,51 +975,62 @@ def test_a_move_to_a_disk_without_room_moves_nothing(project, tmp_path):
     assert (p / "output" / "a.png").exists() and not (tmp_path / "small" / "output" / "a.png").exists()
 
 
-def test_the_model_archive_is_a_folder_with_a_marker_and_off_clears_it(project, tmp_path):
-    """./shelf archive FOLDER: the folder gets a marker whose id goes in .env (the API archives only where it finds
-    it); set again, the same id; off clears it; a folder that is not there is refused."""
+def _folder_cmd(p, sys, path, *args, extra_path=""):
+    out = subprocess.run(["sh", "shelf", "folder", *args], cwd=p, env={**os.environ, "PATH": f"{extra_path}{path}", "SYS_ROOT": str(sys)},
+                         capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+    vals = dict(line.split("=", 1) for line in (p / ".env").read_text().splitlines() if "=" in line and not line.startswith("#"))
+    return out.returncode, out.stdout + out.stderr, vals
+
+
+def test_a_model_folder_has_a_marker_and_a_role_and_off_clears_it(project, tmp_path):
+    """./shelf folder 2 FOLDER ROLE: the folder gets a marker whose id goes in .env (ComfyShelf uses the folder only
+    where it finds it); set again, the same id; off clears it; a folder that is not there is refused."""
     p, sys, path = project
     (sys / "class" / "drm").mkdir(parents=True, exist_ok=True)
     arch = tmp_path / "drive" / "models"
     arch.mkdir(parents=True)
-
-    def shelf(*args):
-        out = subprocess.run(["sh", "shelf", "archive", *args], cwd=p, env={**os.environ, "PATH": path, "SYS_ROOT": str(sys)},
-                             capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
-        vals = dict(line.split("=", 1) for line in (p / ".env").read_text().splitlines() if "=" in line and not line.startswith("#"))
-        return out.returncode, out.stdout + out.stderr, vals
-
-    code, said, env = shelf(str(arch))
-    assert code == 0 and f"archived to {arch}" in said, said
-    marker = (arch / ".comfyshelf-archive").read_text().strip()
-    assert env["ARCHIVE_DIR"] == str(arch) and env["ARCHIVE_ID"] == marker and len(marker) == 16
-    src, sub = env["ARCHIVE_SOURCE"], env["ARCHIVE_SUB"]
+    shelf = lambda *a: _folder_cmd(p, sys, path, *a)  # noqa: E731
+    code, said, env = shelf("2", str(arch), "backup")
+    assert code == 0 and f"Model folder 2 is {arch} (backup)." in said, said
+    marker = (arch / ".comfyshelf-folder").read_text().strip()
+    assert env["MODELS2_DIR"] == str(arch) and env["MODELS2_ID"] == marker and len(marker) == 16 and env["MODELS2_ROLE"] == "backup"
+    src, sub = env["MODELS2_SOURCE"], env["MODELS2_SUB"]
     assert str(arch) == (f"{src}/{sub}" if sub else src)  # the folder, or its drive's mount point and the way down from it
-    assert shelf(str(arch))[2]["ARCHIVE_ID"] == marker  # set again: the same archive
-    code, said, env = shelf("off")
-    assert code == 0 and env["ARCHIVE_DIR"] == "" and env["ARCHIVE_ID"] == "" and (arch / ".comfyshelf-archive").exists()
-    code, said, _ = shelf(str(tmp_path / "not-mounted" / "models"))
+    env = shelf("2", str(arch), "main")[2]
+    assert env["MODELS2_ID"] == marker and env["MODELS2_ROLE"] == "main"  # set again: the same folder, another role
+    assert shelf("2", str(arch), "cache")[0] != 0
+    code, said, env = shelf("2", "off")
+    assert code == 0 and env["MODELS2_DIR"] == "" and env["MODELS2_ID"] == "" and (arch / ".comfyshelf-folder").exists()
+    code, said, _ = shelf("3", str(tmp_path / "not-mounted" / "models"))
     assert code != 0 and "does not exist" in said and "on the system disk" in said
     assert not (tmp_path / "not-mounted").exists()  # nothing made where a drive that is not mounted would be
 
 
-def test_a_new_archive_folder_gets_the_archived_models_and_stays_the_same_archive(project, tmp_path):
-    """Set to another folder: the models move there, its marker keeps the archive's id (what the API listed stays
+def test_an_archive_from_before_model_folders_becomes_folder_2_a_backup(project, tmp_path):
+    p, sys, path = project
+    (sys / "class" / "drm").mkdir(parents=True, exist_ok=True)
+    arch = tmp_path / "drive" / "models"
+    arch.mkdir(parents=True)
+    (arch / ".comfyshelf-archive").write_text("0123456789abcdef\n")
+    _folder_cmd(p, sys, path, "2")  # (.env made)
+    with open(p / ".env", "a") as f:
+        f.write(f"ARCHIVE_DIR={arch}\nARCHIVE_SOURCE={arch}\nARCHIVE_SUB=\nARCHIVE_ID=0123456789abcdef\n")
+    code, said, env = _folder_cmd(p, sys, path, "2")
+    assert code == 0 and f"Model folder 2 is {arch} (backup)." in said, said
+    assert env["MODELS2_ID"] == "0123456789abcdef" and env["ARCHIVE_ID"] == "" and (arch / ".comfyshelf-folder").exists()
+
+
+def test_a_folder_moved_elsewhere_takes_its_models_and_stays_the_same_folder(project, tmp_path):
+    """Set to another folder: the models move there, its marker keeps the folder's id (what the API listed stays
     right), a model the new folder has already is not copied twice, and one that differs stays where it was."""
     p, sys, path = project
     (sys / "class" / "drm").mkdir(parents=True, exist_ok=True)
     old, new = tmp_path / "old", tmp_path / "new"
     old.mkdir()
     new.mkdir()
-
-    def shelf(*args):
-        out = subprocess.run(["sh", "shelf", "archive", *args], cwd=p, env={**os.environ, "PATH": path, "SYS_ROOT": str(sys)},
-                             capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
-        vals = dict(line.split("=", 1) for line in (p / ".env").read_text().splitlines() if "=" in line and not line.startswith("#"))
-        return out.returncode, out.stdout + out.stderr, vals
-
-    _, _, env = shelf(str(old))
-    first = env["ARCHIVE_ID"]
+    shelf = lambda *a: _folder_cmd(p, sys, path, *a)  # noqa: E731
+    _, _, env = shelf("2", str(old), "archive")
+    first = env["MODELS2_ID"]
     for rel, data in {"checkpoints/SDXL/a.safetensors": b"a" * 10, "loras/Pony/b.safetensors": b"b" * 5,
                       "loras/Pony/b.preview.png": b"p", "vae/same.safetensors": b"s" * 3, "vae/clash.safetensors": b"x" * 4}.items():
         (old / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -1027,15 +1038,15 @@ def test_a_new_archive_folder_gets_the_archived_models_and_stays_the_same_archiv
     (new / "vae").mkdir()
     (new / "vae" / "same.safetensors").write_bytes(b"s" * 3)
     (new / "vae" / "clash.safetensors").write_bytes(b"y" * 7)
-    code, said, env = shelf(str(new))
-    assert code == 0 and "3 archived models moved." in said and "Kept in" in said, said
-    assert env["ARCHIVE_DIR"] == str(new) and env["ARCHIVE_ID"] == first == (new / ".comfyshelf-archive").read_text().strip()
+    code, said, env = shelf("2", str(new), "archive")
+    assert code == 0 and "3 models moved." in said and "Kept in" in said, said
+    assert env["MODELS2_DIR"] == str(new) and env["MODELS2_ID"] == first == (new / ".comfyshelf-folder").read_text().strip()
     assert (new / "checkpoints/SDXL/a.safetensors").read_bytes() == b"a" * 10 and (new / "loras/Pony/b.preview.png").exists()
     assert sorted(str(f.relative_to(old)) for f in old.rglob("*") if f.is_file()) == ["vae/clash.safetensors"]
     assert not (old / "checkpoints").exists() and not list(new.rglob("*.part"))
 
 
-def test_the_model_archive_folder_is_made_on_a_drive_of_its_own(project, tmp_path):
+def test_a_model_folder_is_made_on_a_drive_of_its_own(project, tmp_path):
     """A folder that is not there yet, on a mounted drive: made, then set like any other."""
     p, sys, path = project
     (sys / "class" / "drm").mkdir(parents=True, exist_ok=True)
@@ -1047,16 +1058,14 @@ def test_the_model_archive_folder_is_made_on_a_drive_of_its_own(project, tmp_pat
                              f'case "$2" in {drive}*) echo "/dev/sdb1 1 1 1 1% {drive}" ;; *) echo "/dev/root 1 1 1 1% /" ;; esac\n')
     (bin_ / "df").chmod(0o755)
     arch = drive / "ComfyShelf" / "models"
-    out = subprocess.run(["sh", "shelf", "archive", str(arch)], cwd=p, env={**os.environ, "PATH": f"{bin_}:{path}", "SYS_ROOT": str(sys)},
-                         capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
-    env = dict(line.split("=", 1) for line in (p / ".env").read_text().splitlines() if "=" in line and not line.startswith("#"))
-    assert out.returncode == 0 and (arch / ".comfyshelf-archive").exists(), out.stdout + out.stderr
-    assert env["ARCHIVE_SOURCE"] == str(drive) and env["ARCHIVE_SUB"] == "ComfyShelf/models"
+    code, said, env = _folder_cmd(p, sys, path, "3", str(arch), "main", extra_path=f"{bin_}:")
+    assert code == 0 and (arch / ".comfyshelf-folder").exists(), said
+    assert env["MODELS3_SOURCE"] == str(drive) and env["MODELS3_SUB"] == "ComfyShelf/models"
 
 
-def test_the_engine_reads_the_model_archive_s_folders_too(tmp_path):
-    """With an archive (./shelf archive), its folders are model folders of the engine: an archived model is listed,
-    and loads from there while its drive is mounted. Without one, nothing is added."""
+def test_the_engine_reads_every_model_folder_mains_first(tmp_path):
+    """Folders 2 and 3 (./shelf folder) are model folders of the engine: mains first, then the archive or backup, so
+    a stored model is listed and loads from there while its drive is mounted. Without them, nothing is added."""
     bin_ = tmp_path / "bin"
     bin_.mkdir()
     (bin_ / "python").write_text('#!/bin/sh\necho "$*"\n')
@@ -1065,7 +1074,9 @@ def test_the_engine_reads_the_model_archive_s_folders_too(tmp_path):
            "PORT": "1", "MODELS": "/models", "HW_ARGS": "", "TEMP_DIR": str(tmp_path / "tmp")}
     run_ = lambda e: subprocess.run(["sh", str(ROOT / "engine/start.sh")], env=e, capture_output=True, text=True, timeout=30)  # noqa: E731
     assert "--extra-model-paths-config" not in run_(env).stdout
-    out = run_({**env, "ARCHIVE_ID": "0123456789abcdef", "ARCHIVE_SUB": "shelf"})
+    out = run_({**env, "MODELS2_ID": "0123456789abcdef", "MODELS2_SUB": "shelf", "MODELS2_ROLE": "backup",
+                "MODELS3_ID": "fedcba9876543210", "MODELS3_ROLE": "main"})
     args = out.stdout.split()
     conf = Path(args[args.index("--extra-model-paths-config") + 1]).read_text()
-    assert 'base_path: "/archive/shelf"' in conf and "  loras: loras" in conf and "  diffusion_models: diffusion_models" in conf
+    assert conf.index('base_path: "/models3"') < conf.index('base_path: "/models2/shelf"')  # the main first
+    assert "  loras: loras" in conf and "  diffusion_models: diffusion_models" in conf

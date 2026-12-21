@@ -514,7 +514,9 @@ def _size(models_dir, name: str) -> int | None:
     if not models_dir:
         return None
     if name not in _sizes:
-        found = next((p for p in (models_dir / f / name for f in MODEL_FOLDERS) if p.is_file()), None)
+        from . import folders
+        bases = [models_dir, *(f.path for f in folders.every() if f.slot != 1 and f.reachable())]  # mains first, as the engine
+        found = next((p for p in (b / f / name for b in bases for f in MODEL_FOLDERS) if p.is_file()), None)
         _sizes[name] = found.stat().st_size if found else None
     return _sizes[name]
 

@@ -335,21 +335,22 @@ def main(port: int) -> None:
     def archive_world(mode: str = "on", big_gb: int = 0):
         import os
         import shutil
-        from app import archive, prefs
+        from app import archive, folders, prefs
         drive, models = TMP / "archive-drive", TMP / "archive-models"
         if mode == "off":
-            for k in ("ARCHIVE_ID", "ARCHIVE_DIR", "ARCHIVE_SUB"):
+            for k in ("MODELS2_ID", "MODELS2_DIR", "MODELS2_SUB", "MODELS2_ROLE"):
                 os.environ.pop(k, None)
-            prefs.put("models.archive.folder", None)
+            prefs.put("models.folder2.folder", None)
+            prefs.put("models.folder2.role", None)
             shutil.rmtree(drive, ignore_errors=True)
             shutil.rmtree(models, ignore_errors=True)
             return {"mode": mode}
-        os.environ.update(ARCHIVE_ID="e2e0e2e0e2e0e2e0", ARCHIVE_DIR="/mnt/archive/models", ARCHIVE_SUB="models")
-        archive.MOUNT = drive
-        archive.models_dir = lambda: models
-        prefs.put("models.archive.folder", "/mnt/archive/models")
-        prefs.put("models.archive.copy_all", False)
-        marker = drive / "models" / archive.MARKER
+        os.environ.update(MODELS2_ID="e2e0e2e0e2e0e2e0", MODELS2_DIR="/mnt/archive/models", MODELS2_SUB="models", MODELS2_ROLE="archive")
+        folders.MOUNTS = {2: drive, 3: TMP / "folder3-drive"}
+        folders.builtin_dir = lambda: models
+        prefs.put("models.folder2.folder", "/mnt/archive/models")
+        prefs.put("models.folder2.role", "archive")
+        marker = drive / "models" / folders.MARKER
         if mode == "unreachable":
             marker.unlink(missing_ok=True)
         else:

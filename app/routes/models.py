@@ -44,15 +44,16 @@ def models():
     over, known, al, notes = shelf.family_overrides(c), shelf.known_families(c), db.aliases(c), db.notes(c)
     from .. import archive, model_check
     disk, held, keep, last = archive.on_disk(), archive.archived(c), archive.kept(c), archive.last_used(c)
-    base = archive.models_dir()
 
     def facts(kind: str, f: str) -> dict:
-        """Its file, size, last use, Always keep, whether the archive has it, and whether it is whole."""
+        """Its file, the main it is in, size, last use, Always keep, whether the store has it, and whether it is whole.
+        A model only in the store: its size there, and no main."""
         rel = next((f"{fo}/{f}" for fo in FOLDERS[kind] if f"{fo}/{f}" in disk), None)
         name = f.replace("\\", "/").rsplit("/", 1)[-1]
-        whole = model_check.complete_now(base / rel, disk[rel]["size"], disk[rel]["mtime"]) if rel and base else None
-        return {"rel": rel, "size": disk[rel]["size"] if rel else None, "last_used": last.get(archive._stem(f)),
-                "kept": name in keep, "archived": bool(rel) and rel in held, "complete": whole}
+        at = disk[rel]["folder"] if rel else None
+        whole = model_check.complete_now(at.path / rel, disk[rel]["size"], disk[rel]["mtime"]) if at else None
+        return {"rel": rel, "folder": at.slot if at else None, "size": disk[rel]["size"] if rel else None,
+                "last_used": last.get(archive._stem(f)), "kept": name in keep, "archived": bool(rel) and rel in held, "complete": whole}
     P = users.profile_id()
     used: dict[str, int] = {}  # how much this space uses each, by name: a file moved into another folder is the same model
     for f, n in c.execute(f"SELECT model_file, COUNT(*) FROM images WHERE missing = {IMG.PRESENT} AND profile=? AND model_file IS NOT NULL GROUP BY model_file", (P,)):
@@ -113,18 +114,19 @@ def _in_queue(c, file: str) -> int:
 def delete_model(body: DeleteIn):
     """A model file deleted from the models folder. Refused while jobs in the queue need it. The images made with
     it stay as they are."""
+    from .. import folders
     client = context.comfy_client
-    base = client.models_dir
     if body.kind not in FOLDERS:
         raise HTTPException(400, f"There is no kind of model called {body.kind!r}.")
-    if not base:
+    mains = [f.path for f in folders.mains() if f.reachable()]
+    if not mains:
         raise HTTPException(400, "ComfyShelf cannot reach the models folder from here.")
     found = None
     if ".." not in Path(body.file).parts and not Path(body.file).is_absolute():
-        found = next((p for p in (base / folder / body.file for folder in FOLDERS[body.kind]) if (p.is_file() or p.is_symlink())
+        found = next((p for base in mains for p in (base / folder / body.file for folder in FOLDERS[body.kind]) if (p.is_file() or p.is_symlink())
                       and p.parent.resolve().is_relative_to(base.resolve())), None)  # not through a linked folder to elsewhere
     if found is None:
-        raise HTTPException(404, "This file is no longer in the models folder.")
+        raise HTTPException(404, "This file is no longer in a main model folder.")
     c = db.connect()
     n = _in_queue(c, body.file)
     if n:

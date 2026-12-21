@@ -1,6 +1,6 @@
 // The Models tab: denoisers and LoRAs by family, VAEs and text encoders; short names (used in folder names),
-// notes, and which family a file is; each file's size and last use, and with a model archive (Settings), its
-// archive controls and the models only the archive holds.
+// notes, and which family a file is; each file's size, folder and last use, and with an archive or backup folder,
+// the moves to and from it and the models only it holds.
 import { Text } from '../../ui';
 import { client, ok } from '../../api/client';
 import { refresh, useArchive, useModels } from '../../api/queries';
@@ -37,21 +37,21 @@ const KIND_FOLDERS: Record<string, RegExp> = { denoisers: /^(checkpoints|diffusi
 /** A model file deleted from the models folder, once confirmed. kind: model, lora, vae or text_encoder. */
 async function remove(kind: string, r: ModelFile) {
   const made = r.images ? ` ${r.images} image${r.images === 1 ? ' was' : 's were'} made with this file. The images stay.` : '';
-  if (!await ask({ title: `Delete ${baseName(r.file)}?`, message: `The file is deleted from the models folder and cannot be restored.${made}`, action: 'Delete', danger: true })) return;
+  if (!await ask({ title: `Delete ${baseName(r.file)}?`, message: `The file is deleted from its model folder and cannot be restored.${made}`, action: 'Delete', danger: true })) return;
   try { await ok(client.POST('/api/models/delete', { body: { kind, file: r.file } })); toast(`${baseName(r.file)} deleted.`); } catch (e) { toastError(e); }
   await refresh.models();  // the button is busy until the list no longer has the file
 }
 
 export function ModelsView() {
   const picked = useUi(u => u.modelsTab), open = useUi(u => u.openGroups), set = useUi(u => u.set), root = isRoot();
-  const sub = picked === 'archive' && !root ? 'denoisers' : picked;  // the archive's settings are root's
+  const sub = (picked as string) === 'archive' || (picked === 'folders' && !root) ? (root ? 'folders' : 'denoisers') : picked;  // the folders' settings are root's
   const { data: m, error } = useModels();
   const { data: arch } = useArchive();
   const archiving = !!arch?.configured;
   const fams = Object.fromEntries(m?.families || []);
   const den = sub === 'denoisers';
   const q = useToolSearch();
-  const settings = sub === 'archive';  // the archive's own settings, beside the models it acts on
+  const settings = sub === 'folders';  // the model folders' settings, beside the models they hold
   const onlyArchived = settings ? [] : (arch?.archived ?? []).filter(x => !x.on_disk && KIND_FOLDERS[sub].test(x.rel) && (!q || matches(q, x.rel)));
   const all = !m || settings ? [] : sub === 'others'
     ? m.others.map(g => ({ key: g.kind, label: g.label, files: g.files, kind: g.kind }))
@@ -61,7 +61,7 @@ export function ModelsView() {
   const head = sub === 'others' ? ['File', 'Used by', 'Size', 'Short name', 'Note']
     : ['File', ...(den ? ['Kind'] : []), 'Family', 'Images', 'Size', 'Last used', ...(den ? [] : ['Trigger words']), 'Short name', 'Note'];
   return <TabView tools={<>
-    <Segmented size="sm" value={sub} onChange={v => set({ modelsTab: v })} data={[['denoisers', 'Denoisers'], ['loras', 'LoRAs'], ['others', 'Others'], ...(root ? [['archive', 'Archive'] as ['archive', string]] : [])]} />
+    <Segmented size="sm" value={sub} onChange={v => set({ modelsTab: v })} data={[['denoisers', 'Denoisers'], ['loras', 'LoRAs'], ['others', 'Others'], ...(root ? [['folders', 'Folders'] as ['folders', string]] : [])]} />
     <Text size="sm">Short name</Text></>}>
     {error && <Notice>{String((error as Error).message)}</Notice>}
     {!!m?.unmoved?.length && <Notice tone="warn">
@@ -77,7 +77,7 @@ export function ModelsView() {
           <Table fixed stacked><colgroup>{[...COLS[sub], ...(root ? [archiving ? END_ARCHIVE : END] : [])].map((w, i) => <col key={i} style={w ? { width: w } : undefined} />)}</colgroup>
             <thead><tr>{head.map(h => <th key={h}>{h}</th>)}{root && <th aria-label="Delete" />}</tr></thead>
             <tbody>{g.files.map(r => <tr key={r.file}>
-              <td className="mono" title={r.file} data-row>{sub === 'others' ? r.file : baseName(r.file)}{sub !== 'others' && r.file !== baseName(r.file) && <div className={tableText.folder}>{r.file.slice(0, -baseName(r.file).length)}</div>}</td>
+              <td className="mono" title={r.file} data-row>{sub === 'others' ? r.file : baseName(r.file)}{sub !== 'others' && r.file !== baseName(r.file) && <div className={tableText.folder}>{r.file.slice(0, -baseName(r.file).length)}</div>}{!!r.folder && r.folder !== 1 && <div className={tableText.folder}>{`Folder ${r.folder}`}</div>}</td>
               {sub === 'others' ? <><td className={tableText.prompt} data-row data-label="Used by">{r.used_by?.join(', ') || <span className="muted">—</span>}</td>
                 <td className="mono" data-label="Size"><Size bytes={r.size} whole={r.complete} /></td></> : <>
                 {den && <td className="mono">{r.kind}</td>}<td data-label="Family"><FamilyPick r={r} fams={fams} /></td><td className="mono" data-label="Images">{r.images}</td>
@@ -91,13 +91,13 @@ export function ModelsView() {
         </Accordion.Panel>
       </Accordion.Item>)}
       {!!onlyArchived.length && <Accordion.Item value="in-the-archive">
-        <Accordion.Control>In the archive <Text span size="sm" c="dimmed">{onlyArchived.length}</Text></Accordion.Control>
+        <Accordion.Control>{`In the ${arch?.role ?? 'archive'}`} <Text span size="sm" c="dimmed">{onlyArchived.length}</Text></Accordion.Control>
         <Accordion.Panel>
           <Table fixed stacked><colgroup>{['', '100px', '140px', ...(root ? [END_ARCHIVE] : [])].map((w, i) => <col key={i} style={w ? { width: w } : undefined} />)}</colgroup>
-            <thead><tr>{['File', 'Size', 'Archived'].map(h => <th key={h}>{h}</th>)}{root && <th aria-label="Restore" />}</tr></thead>
+            <thead><tr>{['File', 'Size', 'Since'].map(h => <th key={h}>{h}</th>)}{root && <th aria-label="Restore" />}</tr></thead>
             <tbody>{onlyArchived.map(x => <tr key={x.rel} data-archived>
               <td className="mono" title={x.rel} data-row>{baseName(x.rel)}<div className={tableText.folder}>{x.rel.slice(0, -baseName(x.rel).length)}</div></td>
-              <td className="mono" data-label="Size"><Size bytes={x.size} whole={x.complete} /></td><td data-label="Archived">{day(x.archived_at)}</td>
+              <td className="mono" data-label="Size"><Size bytes={x.size} whole={x.complete} /></td><td data-label="Since">{day(x.archived_at)}</td>
               {root && <td data-end><ModelMove rel={x.rel} file={x.rel} kept={arch!.kept.includes(baseName(x.rel))} onDisk={false} /></td>}
             </tr>)}</tbody></Table>
         </Accordion.Panel>
