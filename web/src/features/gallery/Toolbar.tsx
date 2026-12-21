@@ -137,7 +137,8 @@ export function Toolbar({ nav, focus, total, size, rows }: { nav: NavPrompt[]; f
   const groupBy = <Dropdown size="xs" w={phone ? 104 : 120} aria-label="Group by" value={group} onChange={v => set({ group: v })}
     data={[{ value: '', label: phone ? 'Group by' : 'none' }, ...fields().map(([value, label]) => ({ value, label }))]} />;
   // the Sort list, as the attributes say: each one's place, and the heading some stand under (a submenu, A-Z)
-  const sortable = (useAttributes() ?? []).filter(a => a.sorts).sort((a, b) => a.show.sort! - b.show.sort! || a.label.localeCompare(b.label));
+  const attrs = useAttributes();  // undefined until read (the server restarting after an update): no order is judged meanwhile
+  const sortable = (attrs ?? []).filter(a => a.sorts).sort((a, b) => a.show.sort! - b.show.sort! || a.label.localeCompare(b.label));
   // "Similar" is open: the order is that view's own (by closeness, the first in the list, or another picked there);
   // the gallery's own order is left as it was
   const like = useSimilar();
@@ -146,8 +147,10 @@ export function Toolbar({ nav, focus, total, size, rows }: { nav: NavPrompt[]; f
   // in rows (Matrix, or grouped): Custom, the order the user drags the rows (and the Matrix's columns) into
   const custom = !like && (mode === 'compare' || !!group) ? [{ value: CUSTOM, label: 'Custom' }] : [];
   const sorts = [...likeness, ...custom, ...sortable.map(a => ({ value: a.key, label: a.label }))];
-  const sortNow = sorts.some(o => o.value === order.sort) ? order.sort : 'made';
-  useEffect(() => { if (sorts.length && sortNow !== order.sort) setSort({ sort: sortNow }); }, [sorts.length, sortNow, order.sort, setSort]);  // a criterion no longer offered: the list is sorted by what the control says
+  const sortNow = !attrs || sorts.some(o => o.value === order.sort) ? order.sort : 'made';
+  // a criterion no longer offered: the list is sorted by what the control says. Only once the attributes are read:
+  // before, every saved order would look gone, and the user's own was lost at each restart
+  useEffect(() => { if (attrs && sortNow !== order.sort) setSort({ sort: sortNow }); }, [attrs, sortNow, order.sort, setSort]);
   const sortMenu = (under: Element) => {
     const pick = (a: typeof sortable[number]) => ({ label: a.label, on: a.key === sortNow, run: () => setSort({ sort: a.key }) });
     const headings = [...new Set(sortable.map(a => a.show.sort_group).filter((g): g is string => !!g))];

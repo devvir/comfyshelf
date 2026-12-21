@@ -2669,3 +2669,17 @@ test('New task with a template the busy engine could not read yet: it says so, t
   await expect(task.getByText(/could not be read\. Trying again/)).toBeVisible();
   await expect(task.getByRole('combobox', { name: 'Image to video (Wan 2.2, 4 steps)' })).toBeVisible({ timeout: 10_000 });  // the template, never the picture's own
 });
+
+test('the gallery keeps its order through a reload while the attributes are still being read (an update restarting the server)', async ({ page }) => {
+  const sortBy = page.getByRole('button', { name: 'Sort by' });
+  await sortBy.click();
+  await menu(page).getByText('Model', { exact: true }).click();
+  await expect(sortBy).toHaveText('Model');
+  await page.route('**/api/attributes', async r => { await new Promise(f => setTimeout(f, 2000)); await r.continue(); });  // slow to come
+  await page.reload();
+  await expect(sortBy).toHaveText('Model', { timeout: 10_000 });
+  await page.waitForTimeout(2500);  // the attributes read: the order is still the one chosen
+  await expect(sortBy).toHaveText('Model');
+  await sortBy.click();
+  await menu(page).getByText('Generated', { exact: true }).click();
+});
