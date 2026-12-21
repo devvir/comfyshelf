@@ -8876,6 +8876,25 @@
     "title": "Near",
     "type": "object"
    },
+   "NearbyShelf": {
+    "additionalProperties": false,
+    "properties": {
+     "address": {
+      "title": "Address",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "address",
+     "name"
+    ],
+    "title": "NearbyShelf",
+    "type": "object"
+   },
    "NewUser": {
     "additionalProperties": false,
     "properties": {
@@ -19329,6 +19348,28 @@
      }
     },
     "summary": "Choose"
+   }
+  },
+  "/api/import/nearby": {
+   "get": {
+    "operationId": "find_api_import_nearby_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/NearbyShelf"
+         },
+         "title": "Response Find Api Import Nearby Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Find"
    }
   },
   "/api/import/start": {

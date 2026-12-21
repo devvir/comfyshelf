@@ -58,6 +58,7 @@ export function ShelfImport() {
   useEvent('import.changed', () => void refetch());
   const [address, setAddress] = useState(''), [password, setPassword] = useState(''), [sending, setSending] = useState('');
   useEffect(() => { if (s?.address && !address) setAddress(s.address); }, [s?.address]);  // eslint-disable-line react-hooks/exhaustive-deps
+  const nearby = useQuery({ queryKey: ['shelf-import-nearby'], queryFn: () => ok(client.GET('/api/import/nearby')), staleTime: Infinity, refetchOnWindowFocus: false });
   const { data: spaces } = useQuery({ queryKey: ['profiles'], queryFn: () => ok(client.GET('/api/profiles')), enabled: s?.stage === 'ready' && !s.choices?.users });
   const stage = s?.stage ?? null, running = RUNNING.includes(stage ?? '');
   const send = async (what: string, call: () => Promise<unknown>) => {
@@ -83,6 +84,15 @@ export function ShelfImport() {
       <TextField type="password" label="Root's password there" value={password} onChange={setPassword} onCommit={() => address.trim() && !running && !sending && check()} w={220} disabled={running} autoComplete="off" />
       <Button loading={stage === 'checking' || sending === 'check'} disabled={!address.trim() || (running && stage !== 'checking')} onClick={check}>Check</Button>
       {stage === 'checking' && <Button loading={sending === 'stop'} onClick={stop}>Stop</Button>}
+    </Group>
+    <Group gap="xs" mt={6} mih={30}>
+      {nearby.data?.length
+        ? <><Hint>On this network</Hint>{nearby.data.map(n => {
+            const where = n.address.replace(/^https?:\/\//, '');
+            return <Button key={n.address} size="xs" disabled={running} onClick={() => setAddress(n.address)}>{n.name ? `${n.name} · ${where}` : where}</Button>;
+          })}</>
+        : <Hint>{nearby.isFetching ? 'Looking on this network' : 'No other ComfyShelf on this network'}</Hint>}
+      <Button size="xs" loading={nearby.isFetching} onClick={() => nearby.refetch()}>Look again</Button>
     </Group>
     {stage === 'failed' && s?.error && <Notice tone="warn">{s.error}</Notice>}
     {s && choosing && Object.keys(kinds).length > 0 && <>

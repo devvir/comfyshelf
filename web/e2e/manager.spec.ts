@@ -120,3 +120,17 @@ test('import: a ComfyUI checked, then brought in', async ({ page }) => {
   await page.getByRole('button', { name: 'Import log' }).click();
   await expect(page.getByRole('dialog').getByText('node packs: 1 added')).toBeVisible();
 });
+
+test('import another ComfyShelf: the ones found on this network fill the address', async ({ page }) => {
+  await page.route('**/api/import/nearby', r => r.fulfill({ json: [{ address: 'http://192.168.0.39:8865', name: 'laptop' }] }));
+  await page.getByRole('navigation', { name: 'Sections' }).getByText('Import').click();
+  const address = page.getByLabel('ComfyShelf address');
+  const row = address.locator('xpath=ancestor::*[contains(@class,"mantine-Group-root")][1]/following-sibling::*[1]');
+  const before = await row.boundingBox();
+  await page.getByRole('button', { name: 'laptop · 192.168.0.39:8865' }).click();
+  await expect(address).toHaveValue('http://192.168.0.39:8865');
+  await page.route('**/api/import/nearby', r => r.fulfill({ json: [] }));
+  await page.getByRole('button', { name: 'Look again' }).click();
+  await expect(page.getByText('No other ComfyShelf on this network')).toBeVisible();
+  expect((await row.boundingBox())?.y).toBe(before?.y);  // what is below does not move
+});
