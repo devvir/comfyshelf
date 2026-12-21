@@ -75,9 +75,10 @@ export function MissingNotice({ items, blocking, action, all, note }: {
   items: Needed[]; blocking: boolean; action?: (n: Needed) => React.ReactNode; all?: React.ReactNode; note?: React.ReactNode }) {
   return <Notice tone={blocking ? 'error' : 'warn'} title={blocking ? 'Missing files' : 'Optional files'}>
     <List size="sm" spacing={6}>{items.map(m => <List.Item key={m.name}>
-      <Group gap={8} wrap="nowrap" justify="space-between">
-        <span><Link href={m.url}>{m.name}</Link> → {m.where}{m.optional ? ` (${m.optional})` : ''}</span>
-        {action && <div style={{ flexShrink: 0 }}>{action(m)}</div>}{/* the name wraps; its button keeps its size */}
+      <Group gap={8} wrap="wrap" justify="space-between">
+        {/* a file name has no spaces: it breaks anywhere rather than push the button out; with no room beside it, the button goes under */}
+        <span style={{ flex: '1 1 14rem', minWidth: 0, overflowWrap: 'anywhere' }}><Link href={m.url}>{m.name}</Link> → {m.where}{m.optional ? ` (${m.optional})` : ''}</span>
+        {action && <div style={{ flexShrink: 0, marginLeft: 'auto' }}>{action(m)}</div>}
       </Group>
     </List.Item>)}</List>
     {all && <Group mt={8}>{all}</Group>}

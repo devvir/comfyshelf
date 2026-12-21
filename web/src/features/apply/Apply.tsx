@@ -29,7 +29,7 @@ function perFile(s: Seeds): number {
 export function Apply() {
   const req = useApply(a => a.req), close = () => useApply.setState({ req: null });
   // a window opened again (req.opened) is a new one: it starts from the template, not from the last window's choices
-  return <Dialog opened={!!req} onClose={close} size={620}>
+  return <Dialog opened={!!req} onClose={close} size={820}>{/* room for a frame to click on and the files a template needs; a smaller screen: as wide as it is */}
     {req && <Window key={`${req.opened}`} req={req} close={close} />}
   </Dialog>;
 }
