@@ -24,8 +24,10 @@ _info: dict[str, dict] = {}  # job id -> its summary: read from its queue row (o
 
 KEPT = 20000  # summaries kept in memory (the rest are read from job_info when asked for)
 _waiting = 0  # the jobs waiting at the last look
+_read_after: tuple = (None, None)  # (the database, the place in line the background reading has reached)
 _read_upto: tuple = ()  # (the database, the queue's last row) when every job in line had been read: none newer, nothing to read
-DESCRIBE_AT_ONCE = 300  # jobs first in line read by a look at the queue itself; the rest by background/describe.py
+DESCRIBE_AT_ONCE = 300
+AT_A_LOOK = 40  # jobs read by a request that looks at the queue (a few tens of milliseconds); the rest by background/describe.py
 EVERY_AT_ONCE = 3000  # jobs not read yet that a search, sort or grouping reads itself; the rest are listed unread
 # a job not read yet: listed by its place in line, with nothing to say what it is until the background reads it
 UNREAD = {"key": {"model": None, "w": None, "h": None, "steps": None}, "sig": None}
@@ -79,16 +81,37 @@ def describe(c, limit: int | None = DESCRIBE_AT_ONCE, ids: list[str] | None = No
     which hold the workflows, are never written again): those not read yet, first in line first (or these ones). A
     job's graph never changes, so each is read once. Kept: its summary for the Queue, what its time depends on, and
     what its image will have (its card in the gallery while it waits: waiting.py). How many were read."""
-    global _read_upto
+    global _read_upto, _read_after
     from . import placeholders
-    last = (db._path, c.execute("SELECT MAX(rowid) FROM queue").fetchone()[0] or 0)
+    # (row numbers are used again once the queue is emptied: when the last job was queued tells those apart)
+    last = (db._path, c.execute("SELECT MAX(rowid) FROM queue").fetchone()[0] or 0,
+            c.execute(f"SELECT MAX(created_at) FROM queue INDEXED BY ix_queue_waiting WHERE state IN {sql_in(ACTIVE)}").fetchone()[0])
     if not ids and last == _read_upto:  # no job came since all were read
         return 0
-    pick = f"AND q.id IN ({','.join('?' * len(ids))})" if ids else ""
-    rows = c.execute(f"""SELECT q.rowid AS card, q.id, q.graph, q.extra, q.created_at, q.profile, q.source, {placeholders.SIG},
-                         {jobqueue.MAKES_CARD} AS makes_card FROM queue q
-                         WHERE q.state IN {sql_in(ACTIVE)} AND NOT EXISTS (SELECT 1 FROM job_info j WHERE j.id = q.id) {pick}
-                         ORDER BY q.state = '{JOB.RUNNING}' DESC, q.position, q.created_at LIMIT ?""", [*(ids or []), limit or -1]).fetchall()
+    unread = "NOT EXISTS (SELECT 1 FROM job_info j WHERE j.id = q.id)"
+    if ids:
+        ids = ids[:EVERY_AT_ONCE]
+        found = [r[0] for r in c.execute(f"SELECT q.id FROM queue q WHERE q.id IN ({','.join('?' * len(ids))}) AND q.state IN {sql_in(ACTIVE)} AND {unread}", ids)]
+    else:
+        # which jobs, from the indexes alone (no workflow is read to choose them): the running ones, then the waiting
+        # ones in line from where the last round stopped; nothing there: once from the start (a job moved to the front)
+        n = limit or -1
+        found = [r[0] for r in c.execute(f"SELECT q.id FROM queue q WHERE q.state = '{JOB.RUNNING}' AND {unread}")]
+        after = _read_after[1] if _read_after[0] == db._path else None
+        line = f"SELECT q.id, q.position FROM queue q INDEXED BY ix_queue_line WHERE q.state = '{JOB.WAITING}' AND {unread}"
+        rows = c.execute(f"{line} AND q.position >= ? ORDER BY q.position LIMIT ?", (after, n)).fetchall() if after is not None else []
+        if rows:
+            _read_after = (db._path, rows[-1][1])
+        if n < 0 or len(rows) < n:  # the end of the line reached: the jobs ahead of there that were not read (moved to the front, queued there)
+            got = {r[0] for r in rows}
+            rows += [r for r in c.execute(f"{line} ORDER BY q.position LIMIT ?", (n if n < 0 else n - len(rows) + len(got),)).fetchall() if r[0] not in got]
+            rows = rows if n < 0 else rows[:n]
+        found += [r[0] for r in rows]
+    rows = []
+    for at in range(0, len(found), 500):  # their workflows: these jobs' alone
+        part = found[at:at + 500]
+        rows += c.execute(f"""SELECT q.rowid AS card, q.id, q.graph, q.extra, q.created_at, q.profile, q.source, {placeholders.SIG},
+                              {jobqueue.MAKES_CARD} AS makes_card FROM queue q WHERE q.id IN ({','.join('?' * len(part))})""", part).fetchall()
     if not rows:
         if not ids:
             _read_upto = last
@@ -277,15 +300,14 @@ def _dups(c, only: int | None, profile: int, ids: bool = False):
                   SELECT id FROM a WHERE state = '{JOB.WAITING}' AND (n > 1 OR {made.format("a.job_sig")})"""
         return [r[0] for r in c.execute(sql)]
     # a job repeats one ahead unless it is the first of its kind: as many repeats as jobs, less one per kind (a kind
-    # with a job running: none less). The first of a kind whose image is made is a duplicate too
-    n = c.execute(f"SELECT COUNT(*) FROM queue q JOIN job_info j INDEXED BY ix_job_info_key ON j.id = q.id WHERE q.state = '{JOB.WAITING}'{mine} AND j.job_sig IS NOT NULL").fetchone()[0]
-    # the kinds of the jobs running (a few), read once: not once per waiting job
+    # with a job running: none less). The first of a kind whose image is made is a duplicate too. One statement: the
+    # queue as it is at one moment (read in steps, a job that started between them counted as its own repeat)
     running = f"SELECT i.job_sig FROM queue r JOIN job_info i ON i.id = r.id WHERE r.state = '{JOB.RUNNING}'{mine.replace('q.', 'r.')} AND i.job_sig IS NOT NULL"
-    first = f"""SELECT s FROM (SELECT DISTINCT j.job_sig AS s FROM queue q JOIN job_info j INDEXED BY ix_job_info_key ON j.id = q.id WHERE q.state = '{JOB.WAITING}'{mine}
-                AND j.job_sig IS NOT NULL) WHERE s NOT IN ({running})"""
-    leads, made_n = c.execute(f"SELECT COUNT(*), TOTAL({made.format('f.s')}) FROM ({first}) f").fetchone()
-    repeats = n - leads
-    return repeats, repeats + int(made_n)
+    r = c.execute(f"""WITH w AS (SELECT j.job_sig AS s, COUNT(*) AS n FROM queue q JOIN job_info j INDEXED BY ix_job_info_key ON j.id = q.id
+                                 WHERE q.state = '{JOB.WAITING}'{mine} AND j.job_sig IS NOT NULL GROUP BY j.job_sig),
+                           k AS (SELECT n, s NOT IN ({running}) AS leads, s FROM w)
+                      SELECT TOTAL(n - leads), TOTAL(n - leads + (leads AND {made.format('k.s')})) FROM k""").fetchone()
+    return max(0, int(r[0])), max(0, int(r[1]))
 
 
 def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, limit: int = 100,
@@ -306,7 +328,7 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
     every = bool(q.strip()) or sort in SORTS or group in GROUPS
     if ids_of is not None and not every:  # the queue's own order: the ids alone, from the index
         return [r[0] for r in c.execute(f"SELECT q.id FROM queue q WHERE {waiting_sql} ORDER BY q.position, q.created_at")]
-    describe(c)  # the jobs first in line, if not read yet (the rest: background/describe.py)
+    describe(c, AT_A_LOOK)  # a short queue is read whole by looking at it; a long one by the background (background/describe.py)
     run_rows = jobqueue.listed(c, (JOB.RUNNING,), only)  # one for each engine at work, in line order (jobqueue.running_jobs)
     est = Estimator(c)
     global _waiting

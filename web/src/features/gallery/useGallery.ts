@@ -98,5 +98,7 @@ export function useGallery() {
     // A refresh of the same list (new images, a change elsewhere) reads quietly: the cards stay usable meanwhile
     // (a page worked out here from the one before is what will be listed: not dimmed while the server confirms it)
     loading: !valid || nav.isPlaceholderData || (images.isPlaceholderData && !(images.data && localPages.has(images.data))) || (images.isPending && images.fetchStatus === 'fetching'),
+    // confirming: the page shown was worked out here (cards taken away at once); the server's answer is on its way
+    confirming: images.isPlaceholderData && !!images.data && localPages.has(images.data),
     error: nav.error || images.error };
 }

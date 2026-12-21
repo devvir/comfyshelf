@@ -302,6 +302,33 @@ def test_the_queue_survives_an_engine_restart(env):
     assert jobqueue.running(c) and jobqueue.running(c)["id"] == a and order(c, client) == [2]  # a again, first; b after it
 
 
+def test_a_job_whose_engine_keeps_restarting_under_it_fails_after_a_few_times(env):
+    """An engine killed for lack of memory restarts, and its job went back first in line: the same job took it down
+    again, for good. After LOST_AT_MOST returns the job has failed, saying why, and the next job runs."""
+    c, fc, client = env
+    fc.run_seconds = 30
+    a, b = jobqueue.add(c, graph(1)), jobqueue.add(c, graph(2))
+    jobqueue.set_paused(c, False)
+    for lost in range(jobqueue.LOST_AT_MOST + 1):
+        tick(c, client)
+        assert jobqueue.running(c)["id"] == a, lost
+        started(fc, a)
+        with fc.lock:
+            fc.interrupted.add(a)
+        t0 = time.time()
+        while fc.running:
+            assert time.time() - t0 < 5; time.sleep(0.02)
+        with fc.lock:
+            fc.history.clear()
+    for e in jobqueue.engines.machine or []:  # (a card that failed jobs is set aside for a while: not what is tested here)
+        e.aside_until = 0
+    tick(c, client)
+    row = c.execute("SELECT state, error FROM queue WHERE id = ?", (a,)).fetchone()
+    assert row["state"] == "failed" and "stopped" in row["error"], dict(row)
+    tick(c, client)
+    assert jobqueue.running(c)["id"] == b
+
+
 def test_a_job_finishing_while_the_queue_looks_is_done_not_sent_again(env):
     """The engine finishes the running job between the queue's two questions (is it in your history? is it still
     queued?): it is done. It was taken for lost and sent again, and ComfyUI made the same image twice."""

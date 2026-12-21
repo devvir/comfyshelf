@@ -140,9 +140,12 @@ async function selectAll(add = false, key = '') {
   catch (e) { toastError(e); }
 }
 // a job that started or ended is no longer waiting: no longer selected
+// (taken out together: thousands of jobs cancelled at once each say so, and the selection is copied once for them all)
+const left: string[] = [];
 onEvent(['job.started', 'job.ended'], e => {
-  const id = e.data.id as string, x = useSel.getState();
-  if (x.sel.has(id)) { const sel = new Set(x.sel); sel.delete(id); useSel.setState({ sel }); }
+  if (!useSel.getState().sel.has(e.data.id as string)) return;
+  if (!left.length) setTimeout(() => { const sel = new Set(useSel.getState().sel); for (const id of left.splice(0)) sel.delete(id); useSel.setState({ sel }); });
+  left.push(e.data.id as string);
 });
 
 // The queue's actions are shown at once and then made (api/hopeful.ts): refused, the list is put back and the
@@ -208,6 +211,9 @@ export function QueueView() {
   const shown = useRef<QueueJob[]>([]);
   const going = !!d && !d.paused && d.total > 0;
   if (now.length || !going) shown.current = now;
+  // nothing shown yet (the tab just opened) and the two reads name different jobs, while the status says jobs run:
+  // the list's own running jobs, rather than "No job is running" until they agree
+  else if (!shown.current.length && runningIds && d.running.length) shown.current = d.running;
   const running = shown.current;
   // one bar per card, in the cards' order: a card keeps its bar while the queue goes on, between two of its jobs too,
   // so bars neither come nor go as the jobs on its side engines start and end

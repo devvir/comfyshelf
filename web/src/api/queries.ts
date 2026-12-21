@@ -7,6 +7,7 @@ import { K, type Key } from './keys';
 export { K };
 import type { paths } from './schema';
 import type { Card, ComfyStatus, ImagesPage } from './types';
+import { isVideo } from '../lib/format';
 import { session } from '../store/session';
 import { live } from '../lib/events';
 
@@ -47,6 +48,9 @@ export const localPages = new WeakSet<object>();
  *  will answer, shown before it does. Anything the page can't tell by itself: the page as it was, until the answer. */
 export function narrowed(prev: ImagesPage | undefined, was: Record<string, unknown> | undefined, now: Record<string, unknown>): ImagesPage | undefined {
   if (!prev || !was) return prev;
+  // a list that is all on this page is known whole; of a longer one, only which of these cards leave (the cards that
+  // come up from its other pages, its order and its count are the server's)
+  const whole = prev.total <= prev.items.length && (prev.pages ?? 1) <= 1;
   const keep: ((c: Card) => boolean)[] = [];
   let order = false;
   for (const k of new Set([...Object.keys(was), ...Object.keys(now)])) {
@@ -57,12 +61,17 @@ export function narrowed(prev: ImagesPage | undefined, was: Record<string, unkno
       if (on(was, k) && !on(now, k)) keep.push(c => !SWITCHED[k](c));
       continue;
     }
+    if (k === 'kind' && a[0] === 'all' && b[0] !== 'all') {  // every type, then one: the other type's files go (a job's card: the server's)
+      const videos = b[0] === 'videos';
+      keep.push(c => !!c.making || isVideo(c.path) === videos);
+      continue;
+    }
     if (k in PICKED && b.length && (!a.length || b.every(v => a.includes(v))) && !b.some(v => RANGE.test(v))) {
       const num = PICKED[k] === 'number', want = new Set<string | number>(num ? b.map(Number) : b);
       keep.push(c => { const v = (c as Record<string, unknown>)[k]; return v != null && want.has(num ? Number(v) : String(v)); });
       continue;
     }
-    if ((k === 'sort' || k === 'desc') && ORDERED.has(String(now.sort)) && !now.rows) { order = true; continue; }
+    if ((k === 'sort' || k === 'desc') && whole && ORDERED.has(String(now.sort)) && !now.rows) { order = true; continue; }
     return prev;  // widened, or a change the cards can't answer
   }
   if (!keep.length && !order) return prev;
@@ -76,7 +85,7 @@ export function narrowed(prev: ImagesPage | undefined, was: Record<string, unkno
       return dir * (typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' }));
     });
   }
-  const page = { ...prev, items, total: Math.max(0, prev.total - (prev.items.length - items.length)) };
+  const page = { ...prev, items, total: whole ? Math.max(0, prev.total - (prev.items.length - items.length)) : prev.total };
   localPages.add(page);
   return page;
 }
@@ -177,7 +186,9 @@ export const refresh = {
   /** stars or other attributes changed: the counts and lists, not the gallery's pages (gallery/actions.ts's settle) */
   stars: () => inv(K.facets),
   labels: () => inv(K.facets, K.facet, K.nav, K.prompts, K.labels),
-  queue: () => inv(K.queue, K.status),
+  // (a read under way is left to finish: asked again at every job's start and end, a queue slower to answer than the
+  // jobs are short would otherwise never be shown, each read dropped for the next)
+  queue: () => Promise.all([K.queue, K.status].map(k => queryClient.invalidateQueries({ queryKey: [k] }, { cancelRefetch: false }))),
   prefs: () => inv(K.prefs),
   workflows: () => inv(K.workflows, K.genTemplate),
   models: () => inv(K.models, K.facets, K.images),

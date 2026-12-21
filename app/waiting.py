@@ -33,7 +33,7 @@ def table(c: sqlite3.Connection) -> str:
         c.execute(f"""CREATE TEMP VIEW waiting AS SELECT {', '.join(vals)} FROM queue q JOIN job_info j ON j.id = q.id
                       WHERE q.state = '{JOB.WAITING}' AND j.as_image IS NOT NULL""")
         _made.conn = c
-    queue.describe(c)  # the first in line, if not read yet
+    queue.describe(c, queue.AT_A_LOOK)  # a short queue is read whole by looking at it; a long one by the background
     return TABLE
 
 

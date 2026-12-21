@@ -97,7 +97,12 @@ def image_of(c, row, graph: dict | None = None) -> int | None:
     if r:
         return r[0]
     if row["state"] == JOB.WAITING:
-        return waiting.card_id(c, row["id"])
+        # its card is read from what was kept of the job (waiting.py): read now if the background has not got to it,
+        # so the card asked for next is there; a job with no card (it makes no image) has none
+        from . import queue
+        queue.describe(c, None, [row["id"]])
+        has = c.execute("SELECT 1 FROM job_info WHERE id = ? AND as_image IS NOT NULL", (row["id"],)).fetchone()
+        return waiting.card_id(c, row["id"]) if has else None
     if row["state"] != JOB.DONE:
         return None
     sig = workflow.signature(graph if graph is not None else json.loads(row["graph"]))
@@ -286,6 +291,10 @@ IDLE = "notify.idle_at"  # when the queue was last empty (settings table): what 
 
 
 done_count = 0  # jobs that ended well since the server started: whoever looks for their images compares it with what it saw last
+
+
+LOST_AT_MOST = 2  # times a job goes back in line after its engine restarted under it; once more, and it has failed
+_lost: dict[str, int] = {}  # job -> how often its engine restarted while running it (since this server started)
 
 
 def _finish(c, pid: str, state: str, error: str | None = None) -> None:
@@ -680,7 +689,14 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             elif not queued:  # the engine forgot it: restarted. Back first in line, for any engine
                 eng.fault("The engine restarted while a job was running.", alone)
                 eng.models = frozenset()  # restarted: it holds nothing
-                c.execute(f"UPDATE queue SET state = '{JOB.WAITING}', position=?, engine=NULL, why=NULL WHERE id=?", (_top(c), run["id"]))
+                _lost[run["id"]] = _lost.get(run["id"], 0) + 1
+                if _lost[run["id"]] > LOST_AT_MOST:
+                    # the same job, its engine gone each time (out of memory, most often): run again it would only
+                    # take the engine down again, every few minutes, for good
+                    _lost.pop(run["id"])
+                    _finish(c, run["id"], JOB.FAILED, f"The engine stopped {LOST_AT_MOST + 1} times while running this job. The machine may be out of memory for it.")
+                else:
+                    c.execute(f"UPDATE queue SET state = '{JOB.WAITING}', position=?, engine=NULL, why=NULL WHERE id=?", (_top(c), run["id"]))
                 c.commit()
             else:
                 return
