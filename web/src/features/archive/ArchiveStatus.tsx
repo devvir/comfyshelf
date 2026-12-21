@@ -1,0 +1,29 @@
+// The model archive's state at the top of Tools > Models: reachable or not, the move under way, moves waiting or
+// failed, and a warning when the models marked Always keep alone are over the size limit.
+import { useArchive } from '../../api/queries';
+import { baseName, bytes, plural } from '../../lib/format';
+import { Button, Group, Notice, ProgressBar, Text } from '../../ui';
+import { dismissMoves } from './actions';
+
+const DOING: Record<string, string> = { archive: 'Archiving', restore: 'Restoring', copy: 'Copying to the archive' };
+
+export function ArchiveStatus() {
+  const { data: a } = useArchive();
+  if (!a?.configured) return null;
+  const failed = a.moves.filter(m => m.error), waiting = a.moves.filter(m => !m.error).length, p = a.progress;
+  return <>
+    {!a.reachable && <Notice tone="warn" title="⚠ The model archive cannot be reached">
+      {`The archive folder ${a.folder} is not available. ${waiting ? `${plural(waiting, 'move')} will be done when it is.` : 'Models are moved when it is.'}`}</Notice>}
+    {a.space.kept_over && <Notice tone="warn" title="⚠ The size limit cannot be met">
+      {`The models marked Always keep take ${bytes(a.space.kept)}, more than the ${bytes(a.space.limit)} limit.`}</Notice>}
+    {p && <div data-archive-progress>
+      <Text size="sm">{`${DOING[p.action] ?? p.action} ${baseName(p.rel)} · ${Math.floor(100 * p.done / Math.max(1, p.total))}%`}</Text>
+      <ProgressBar value={100 * p.done / Math.max(1, p.total)} />
+    </div>}
+    {a.reachable && waiting > (p ? 1 : 0) && <Text size="sm" c="dimmed">{`${plural(waiting - (p ? 1 : 0), 'model')} waiting to be moved.`}</Text>}
+    {failed.map(m => <Group key={m.rel} gap={8} mt={4}>
+      <Text size="sm">⚠ {baseName(m.rel)}: {m.error}</Text>
+      <Button size="xs" tone="ghost" onClick={() => dismissMoves([m.rel])}>Dismiss</Button>
+    </Group>)}
+  </>;
+}

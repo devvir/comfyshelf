@@ -1,6 +1,7 @@
 // The queries more than one part of the page reads or refreshes, each named once: a name typed wrong is a type error,
 // not a list that silently stays stale. A feature's own queries (read and refreshed only inside it) keep their names there.
 export const K = {
+  archive: 'archive',
   autoPreview: 'auto-preview',
   build: 'build',
   canvasNodes: 'canvas-nodes',

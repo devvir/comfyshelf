@@ -329,6 +329,44 @@ def main(port: int) -> None:
         return {"engines": 2}
     web_app.app.add_api_route("/api/test/engines", engines, methods=["POST"])
     web_app.app.router.routes.insert(0, web_app.app.router.routes.pop())
+
+    # for the model archive's tests: an archive folder on a stand-in drive, with a models folder beside it
+    # (POST /api/test/archive?mode=on, unreachable: its drive gone, off: no archive)
+    def archive_world(mode: str = "on", big_gb: int = 0):
+        import os
+        import shutil
+        from app import archive, prefs
+        drive, models = TMP / "archive-drive", TMP / "archive-models"
+        if mode == "off":
+            for k in ("ARCHIVE_ID", "ARCHIVE_DIR", "ARCHIVE_SUB"):
+                os.environ.pop(k, None)
+            prefs.put("comfy.archive.folder", None)
+            shutil.rmtree(drive, ignore_errors=True)
+            shutil.rmtree(models, ignore_errors=True)
+            return {"mode": mode}
+        os.environ.update(ARCHIVE_ID="e2e0e2e0e2e0e2e0", ARCHIVE_DIR="/mnt/archive/models", ARCHIVE_SUB="models")
+        archive.MOUNT = drive
+        archive.models_dir = lambda: models
+        prefs.put("comfy.archive.folder", "/mnt/archive/models")
+        prefs.put("comfy.archive.copy_all", False)
+        marker = drive / "models" / archive.MARKER
+        if mode == "unreachable":
+            marker.unlink(missing_ok=True)
+        else:
+            marker.parent.mkdir(parents=True, exist_ok=True)
+            marker.write_text("e2e0e2e0e2e0e2e0\n")
+            mine = models / "checkpoints" / "juggernautXL_ragnarok.safetensors"
+            mine.parent.mkdir(parents=True, exist_ok=True)
+            if not mine.exists() and not (drive / "models" / "checkpoints" / mine.name).exists():
+                mine.write_bytes(b"m" * 4096)
+            if big_gb:  # a big model (a sparse file): what Always keep and the size limit weigh
+                with open(models / "checkpoints" / "sdxl_base.safetensors", "wb") as f:
+                    f.truncate(big_gb * 1_000_000_000)
+            archive._reconciled = 0.0
+        archive.work()
+        return {"mode": mode}
+    web_app.app.add_api_route("/api/test/archive", archive_world, methods=["POST"])
+    web_app.app.router.routes.insert(0, web_app.app.router.routes.pop())
     from app import jobs, prefs
     from app.context import settings
     for k, v in (("comfy.server.url", f"http://127.0.0.1:{srv.server_address[1]}"), ("library.scan.every_minutes", 0),

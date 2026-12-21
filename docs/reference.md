@@ -533,6 +533,48 @@ for selected jobs. The result is the same as opening each image alone and making
 
 Images that cannot be generated again are counted, with the reason.
 
+### The model archive
+
+Models take a lot of space. The model archive keeps the ones you are not using on another drive, and brings them
+back when you need them. It is off until you set an archive folder.
+
+**Setting it up.** In Settings, ComfyUI, Model archive, set **Archive folder** to a folder on another drive of the
+machine, such as `/mnt/archive/models`. The folder must exist and be writable. Saving the setting restarts
+ComfyShelf, which takes a moment. To turn the archive off, clear the field. The models already archived stay in
+their folder.
+
+| Setting (Settings, ComfyUI, Model archive) | Default |
+|---|---|
+| Archive folder | empty (off) |
+| Copy every model to the archive | on |
+| Keep models under | 0 GB (no limit) |
+
+**Archiving and restoring.** Tools > Models shows each model's size and when it last made an image. Root sees an
+**Archive** button on each model's row. Models that only the archive holds are listed under **In the archive**, with
+**Restore**. A model that a queued job needs cannot be archived.
+
+When a workflow needs a model that is in the archive, the missing-file notice offers **Restore** instead of
+**Download**. A queued job that needs an archived model waits while the model is restored. The jobs behind it
+run meanwhile.
+
+**Copy every model to the archive.** With this on, the archive keeps a copy of every model, made in the background.
+Archiving a model then only removes it from the models folder, and restoring it is a copy. The archive also serves as
+a backup of your models. With it off, the space is divided: a model is either in the models folder or in the archive.
+
+**Keep models under.** When the models folder grows past this size, the models unused for longest are archived until
+it is under the limit. A model's last use is the last image made with it. A model never used counts from when it was
+downloaded, so a new download is not archived at once. Only checkpoints, diffusion models and LoRAs are archived this
+way. VAEs and text encoders are archived only by hand.
+
+**Always keep.** The pin in a model's row keeps it out of the size limit. When the models marked Always keep alone
+take more than the limit, Tools > Models shows a warning, because the limit cannot be met.
+
+**When the drive is not there.** The archive folder holds a marker file named `.comfyshelf-archive`. Do not delete
+it. ComfyShelf moves models only where it finds the marker, so a drive that is not mounted is never mistaken for an
+empty folder. Moves wait until the drive is
+back, and Tools > Models says the archive cannot be reached. Root also gets a notification, once each time the drive
+goes away while moves are waiting. The drive can be mounted after ComfyShelf has started.
+
 ### Enhance
 
 Right-click an image (or the side panel's image) and choose **Enhance**. An enhancement is a light second pass over

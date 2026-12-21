@@ -69,6 +69,8 @@ export const useQueue = (params: QueueQuery, enabled: boolean) => useQuery({
 });
 
 export const useModels = () => useQuery({ queryKey: [K.models], queryFn: () => ok(client.GET('/api/models')) });
+/** The model archive: where it is, whether it is reachable, what it holds, the moves asked for (told by archive.changed). */
+export const useArchive = () => useQuery({ queryKey: [K.archive], queryFn: () => ok(client.GET('/api/archive')), refetchInterval: () => SAFETY(), staleTime: 0 });
 export const useWorkflows = () => useQuery({ queryKey: [K.workflows], queryFn: () => ok(client.GET('/api/workflows')) });
 export const useWorkflowFiles = (enabled: boolean) => useQuery({ queryKey: [K.workflowFiles], queryFn: () => ok(client.GET('/api/workflows/files')), enabled });
 // the canvas: the engine's nodes (with the widgets the page makes for each) and its saved workflows

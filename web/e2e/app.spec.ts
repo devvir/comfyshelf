@@ -2705,3 +2705,42 @@ test('the gallery draws only the cards near the view, and keeps every place whil
   expect(Math.abs(await height() - tall)).toBeLessThan(80);  // the stand-ins were about as tall as the cards
   await page.keyboard.press('Escape');
 });
+
+test('Tools > Models with a model archive: archive a model, find it under In the archive, restore it; Always keep, and the warnings', async ({ page, request }) => {
+  await request.post('/api/test/archive?mode=on');
+  try {
+    await page.goto('/#tab=tools&tool=models');
+    await page.getByRole('button', { name: /SDXL/ }).first().click();
+    const row = page.locator('tr').filter({ hasText: 'juggernautXL_ragnarok' });
+    await expect(row.getByText('4 KB')).toBeVisible();
+    await row.getByRole('button', { name: 'Archive' }).click();
+    // moved by the server's worker: the model is now only in the archive, with a way back
+    await page.getByRole('button', { name: /In the archive/ }).click();
+    const kept = page.locator('tr[data-archived]').filter({ hasText: 'juggernautXL_ragnarok' });
+    await expect(kept).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Archive' })).toHaveCount(0);
+    await kept.getByRole('button', { name: 'Restore' }).click();
+    await expect(row.getByRole('button', { name: 'Archive' })).toBeVisible();
+    await expect(page.locator('tr[data-archived]')).toHaveCount(0);
+    // Always keep, and kept models alone over the size limit: the limit cannot be met, and the page says so
+    await request.post('/api/test/archive?mode=on&big_gb=2');
+    await page.reload();  // (the SDXL group stays open: the page keeps which groups are)
+    await expect(page.getByRole('button', { name: /SDXL/ }).first()).toHaveAttribute('aria-expanded', 'true');
+    const big = page.locator('tr').filter({ hasText: 'sdxl_base' });
+    await expect(big.getByText('2.0 GB')).toBeVisible();
+    await request.put('/api/prefs', { data: { key: 'comfy.archive.limit_gb', value: 1 } });
+    await big.getByRole('button', { name: 'Always keep' }).click();
+    await expect(big.getByRole('button', { name: 'Always kept' })).toBeVisible();
+    await expect(page.getByText('⚠ The size limit cannot be met')).toBeVisible();
+    await expect(page.getByText('The models marked Always keep take 2.0 GB, more than the 1.0 GB limit.')).toBeVisible();
+    await big.getByRole('button', { name: 'Always kept' }).click();
+    await expect(page.getByText('⚠ The size limit cannot be met')).toHaveCount(0);
+    // the archive's drive gone: said at once
+    await request.post('/api/test/archive?mode=unreachable');
+    await page.reload();
+    await expect(page.getByText('⚠ The model archive cannot be reached')).toBeVisible();
+  } finally {
+    await request.put('/api/prefs', { data: { key: 'comfy.archive.limit_gb', value: null } });
+    await request.post('/api/test/archive?mode=off');
+  }
+});

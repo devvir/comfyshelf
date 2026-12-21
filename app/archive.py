@@ -362,9 +362,11 @@ def work() -> None:
     for r in c.execute("SELECT rel, action FROM model_moves WHERE error IS NULL ORDER BY action = 'copy', asked_at").fetchall():
         if not reachable():  # the drive went away during the round: the rest wait
             return
+        moved = None
         try:
             {ARCHIVE: _archive, RESTORE: _restore, COPY: _copy_in}[r["action"]](c, r["rel"])
             c.execute("DELETE FROM model_moves WHERE rel = ?", (r["rel"],))
+            moved = r["rel"]
         except MoveError as e:
             c.execute("UPDATE model_moves SET error = ? WHERE rel = ?", (str(e), r["rel"]))
         except OSError as e:
@@ -372,7 +374,7 @@ def work() -> None:
         finally:
             progress.clear()
             c.commit()
-            events.emit("archive.changed", None)
+            events.emit("archive.changed", None, **({"moved": moved} if moved else {}))
 
 
 _reconciled = 0.0

@@ -21,6 +21,7 @@ export function at(t: number) {
 
 /** Sampler speed: seconds per step, or steps per second when faster. */
 /** A date and time in the browser's language and zone (seconds since 1970). */
+export const day = (t: number) => new Date(t * 1000).toLocaleDateString(undefined, { dateStyle: 'medium' });
 export const dateTime = (t: number) => new Date(t * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 export const speed = (sps?: number) => !sps ? '' : sps >= 1 ? `${sps.toFixed(1)} s/it` : `${(1 / sps).toFixed(1)} it/s`;
 
