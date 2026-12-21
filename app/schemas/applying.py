@@ -27,6 +27,11 @@ class ApplySetting(Out):
     points: bool = False             # points on the file's first frame (where a person is): JSON [{"x", "y"}] in its pixels
 
 
+class Stored(Out):
+    name: str                  # a model file only the archive or backup has
+    setting: str | None = None  # the setting that names it: loaded from there only while that setting still names it
+
+
 class PickPreview(Out):
     prompt_id: str  # the job that shows who the points pick (/api/canvas/run/{prompt_id}: its picture)
 
@@ -37,7 +42,7 @@ class ApplySettings(Out):
     settings: list[ApplySetting]
     missing: list[Missing]  # model files the engine lacks, with where to get them
     seed: int | None = None  # the seed of the try made again (Retry): "This same seed"
-    archived: list[str] = []  # model files it would load from the model archive (slower this time, restored after)
+    archived: list[Stored] = []  # model files it would load from the archive or backup (slower this time, brought back after)
 
 
 class Applied(Out):

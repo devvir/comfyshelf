@@ -426,7 +426,7 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
         "source_family": s.anatomy.family, "family": ch["family"], "family_label": families.label(ch["family"]),
         "model": ch["model"], "models": groups,
         "workflow": ch["name"], "workflows": ch["workflows"], "missing": ch["missing"], "problem": ch["problem"],
-        "archived": [r.rsplit("/", 1)[-1] for r in archive.from_archive(c, ch["graph"])] if ch.get("graph") else [],
+        "archived": [r.rsplit("/", 1)[-1] for r in archive.from_archive(c, _as_chosen(ch))] if ch.get("graph") else [],
         "warning": ch.get("warning") or families.video_kind_warning(ch["model"], ch["anatomy"].model_file if ch.get("anatomy") else None),
         **f,
         **(_lora_offer(c, client, ch["family"], a) if opts is not None else {"lora_names": [], "lora_suggested": [], "lora_clip": False}),
@@ -435,6 +435,17 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
 
 
 # ---------------------------------------------------------------- seeds
+def _as_chosen(ch: dict) -> dict:
+    """The workflow as it would be queued with the model chosen: its loader names that model (its other passes'
+    files follow it already). What the window's notes are about."""
+    g, a = ch["graph"], ch.get("anatomy")
+    if not (a and a.loader and ch.get("model")) or g.get(a.loader.node, {}).get("inputs", {}).get(a.loader.key) == ch["model"]:
+        return g
+    g = json.loads(json.dumps(g))
+    g[a.loader.node]["inputs"][a.loader.key] = ch["model"]
+    return g
+
+
 def parse_seed_spec(spec: str) -> list[int]:
     """'1-100, 250, 300-305' -> seeds, in order, without repeats."""
     out, seen = [], set()

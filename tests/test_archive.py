@@ -554,3 +554,14 @@ def test_always_keep_on_a_model_only_the_store_has_brings_it_back(arch):
     archive.keep(c, [REL.rsplit("/", 1)[-1]], True)
     archive.work()
     assert (models / REL).exists()
+
+
+def test_the_new_task_note_is_about_the_model_chosen_not_the_workflow_s_own():
+    """A workflow that names a model only the backup has, with another model chosen in the window: no note."""
+    from types import SimpleNamespace
+    from app import generate
+    graph = {"1": {"class_type": "UNETLoader", "inputs": {"unet_name": "wan_high.safetensors"}}}
+    a = SimpleNamespace(loader=SimpleNamespace(node="1", key="unet_name"))
+    chosen = generate._as_chosen({"graph": graph, "anatomy": a, "model": "Wan/remix_high.safetensors"})
+    assert chosen["1"]["inputs"]["unet_name"] == "Wan/remix_high.safetensors" and graph["1"]["inputs"]["unet_name"] == "wan_high.safetensors"
+    assert generate._as_chosen({"graph": graph, "anatomy": a, "model": None}) is graph

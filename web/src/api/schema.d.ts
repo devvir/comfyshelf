@@ -3789,7 +3789,7 @@ export interface components {
              * Archived
              * @default []
              */
-            archived?: string[];
+            archived?: components["schemas"]["Stored"][];
             /** Menu */
             menu: string;
             /** Missing */
@@ -7611,6 +7611,13 @@ export interface components {
             requeued: string | null;
             /** Stopped */
             stopped: string | null;
+        };
+        /** Stored */
+        Stored: {
+            /** Name */
+            name: string;
+            /** Setting */
+            setting?: string | null;
         };
         /** Tailscale */
         Tailscale: {

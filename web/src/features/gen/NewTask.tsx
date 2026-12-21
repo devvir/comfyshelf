@@ -10,6 +10,7 @@ import { Group, Stack, Text } from '../../ui';
 import { useQuery } from '@tanstack/react-query';
 import { client, errorText, ok } from '../../api/client';
 import { refresh, useGenTemplate } from '../../api/queries';
+import { useStoredOnly } from '../archive/stored';
 import type { GenTemplate } from '../../api/types';
 import { autoOpenPreview, useSession, type GenSource } from '../../store/session';
 import { known } from '../attributes/api';
@@ -200,6 +201,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   const touch = (k: string) => touched.current.add(k);
   const setF = (f: (x: Form) => Form) => setForm(x => x && f(x));
   const reload = (p: Partial<typeof pick>) => setPick(x => ({ ...x, ...p }));
+  const storedLoras = useStoredOnly(form?.loras.map(l => l.name) ?? []);  // LoRAs picked here that only the archive or backup has
 
   if (!shown || !form) return <>
     <DialogHeader title="New task" onClose={() => set({ gen: null })} />
@@ -208,6 +210,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   </>;
 
   const tt = shown, p = tt.prompt;
+
   const n = batch ? (ids?.length ?? 0) + (scope === 'sel' ? withJobs.length : 0) : 1;
   const sub = jobs ? `${jobs.length} jobs` : tt.task_id ? 'from a ComfyUI job' : blank ? 'a new image' : batch ? `${n} images` : `From image #${tt.image_id}`;
   const setPrompt = (k: 'positive' | 'g' | 'l' | 'negative', v: string, gl = false) => {
@@ -307,7 +310,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     <DialogBody>
       <DialogLayout aside={aside} asideWidth="1fr" mainWidth="1.1fr">
         <FormGrid>
-          <TaskNotices engine={tt.comfy} problem={tt.problem} warning={tt.warning} missing={tt.missing.map(neededModel)} archived={tt.archived} onFilesChanged={() => refresh.workflows()} />
+          <TaskNotices engine={tt.comfy} problem={tt.problem} warning={tt.warning} missing={tt.missing.map(neededModel)} archived={[...new Set([...(tt.archived ?? []), ...storedLoras])]} onFilesChanged={() => refresh.workflows()} />
           <CreateRows shown={sourceValues} varies={varies} changed={given} onChange={setGiven} locked={!promptEdited} />
           <FormRow label="Model">
             <ComfySelect value={own ? common?.model ?? '' : tt.model} auto={batch && !tt.workflow.startsWith('template:') ? OWN : undefined}

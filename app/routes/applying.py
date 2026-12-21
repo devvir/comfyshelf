@@ -342,7 +342,9 @@ def settings(iid: int, path: str, artifact: int | None = None, retry: bool = Fal
         m["setting"] = next((s["name"] for s in out if s.get("value") == m["name"]), None)
     try:  # the models it would load from the archive: slower this time, restored after
         from .. import archive
-        archived = [r.rsplit("/", 1)[-1] for r in archive.from_archive(c, canvas.to_api(mine, defs))]
+        archived = [{"name": r.rsplit("/", 1)[-1], "setting": next((s["name"] for s in out if isinstance(s.get("value"), str)
+                                                                    and s["value"].replace("\\", "/").rsplit("/", 1)[-1] == r.rsplit("/", 1)[-1]), None)}
+                    for r in archive.from_archive(c, canvas.to_api(mine, defs))]
     except canvas.CanvasError:
         archived = []
     return {"title": meta.get("title") or "", "menu": meta.get("menu") or "", "settings": out, "missing": missing, "seed": same,

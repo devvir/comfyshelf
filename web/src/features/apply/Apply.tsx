@@ -8,6 +8,7 @@ import { queryClient } from '../../api/queries';
 import { errorText } from '../../api/client';
 import type { ApplySetting } from '../../api/types';
 import { Dialog, DialogBody, DialogHeader, DialogLayout, FormGrid, FormRow, GhostButton, Group, KeepOriginal, PointPicker, QueueFooter, SeedsPicker, Thumb, type Point, type Seeds, useDirty, ValueField } from '../../ui';
+import { useStoredOnly } from '../archive/stored';
 import { openApplied } from '../canvas/actions';
 import { TaskNotices } from '../task/TaskNotices';
 import { usePicked } from './picked';
@@ -40,6 +41,9 @@ function Window({ req, close }: { req: ApplyRequest; close: () => void }) {
   // a missing file a setting names is needed only while that setting still names it
   const missing = data?.missing.filter(m => !m.setting || (m.setting in edits ? edits[m.setting] : data.settings.find(s => s.name === m.setting)?.value) === m.name);
   const blocked = !!missing?.length;
+  // loaded from the archive or backup: the template's own files while their setting still names them, and any file picked here
+  const picked = useStoredOnly((data?.settings ?? []).map(s => { const v = s.name in edits ? edits[s.name] : s.value; return typeof v === 'string' ? v : null; }));
+  const archived = [...new Set([...(data?.archived ?? []).filter(m => !m.setting || (m.setting in edits ? edits[m.setting] : data!.settings.find(s => s.name === m.setting)?.value) === m.name).map(m => m.name), ...picked])];
   const start = useSeedDefaults(1), [seeds, setSeeds] = useState<Seeds>(start), [seedsSet, setSeedsSet] = useState(false);
   const seeded = !!data?.settings.some(s => s.random);  // a seed on the box: chosen below, as in New task
   const valueOf = (s: ApplySetting) => s.name in edits ? edits[s.name] : s.value;
@@ -64,7 +68,7 @@ function Window({ req, close }: { req: ApplyRequest; close: () => void }) {
       <DialogHeader title={data?.title || req.menu} onClose={close} />
       <DialogBody><DialogLayout aside={<Thumb src={req.it.thumb} />}>
         <FormGrid>
-          <TaskNotices error={error} missing={missing} archived={data?.archived} onFilesChanged={() => void queryClient.invalidateQueries({ queryKey: ['apply-settings'] })} />
+          <TaskNotices error={error} missing={missing} archived={archived} onFilesChanged={() => void queryClient.invalidateQueries({ queryKey: ['apply-settings'] })} />
           {data && !data.settings.length && <FormRow full>This template has no settings to change.</FormRow>}
           {fields.map(s => s.points
             ? <FormRow key={s.name} label={s.name}>

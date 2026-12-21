@@ -307,7 +307,7 @@
      "archived": {
       "default": [],
       "items": {
-       "type": "string"
+       "$ref": "#/components/schemas/Stored"
       },
       "title": "Archived",
       "type": "array"
@@ -12398,6 +12398,31 @@
      "requeued"
     ],
     "title": "Stopped",
+    "type": "object"
+   },
+   "Stored": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "setting": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Setting"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "Stored",
     "type": "object"
    },
    "Tailscale": {
