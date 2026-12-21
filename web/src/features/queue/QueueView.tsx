@@ -202,19 +202,11 @@ export function QueueView() {
   const params = useMemo(() => ({ q: u.qq, group: u.qgroup, offset, limit: PAGE, sort: u.qsort, desc: u.qdesc }), [u.qq, u.qgroup, offset, u.qsort, u.qdesc]);
   const { data: d, error } = useQueue(params, !dragging);
   const { data: engine } = useStatus();
-  // which jobs run is what the status says (what the cards and the live preview go by): the list is read again the
-  // moment that changes, and a running row is shown while the status says that job runs (an engine that does not answer: as listed)
-  const runningIds = (engine?.running_ids ?? (engine?.running_id ? [engine.running_id] : [])).join();
-  const now = (d?.running ?? []).filter(j => engine?.ok === false || runningIds.split(',').includes(j.id));
-  // the list and the status are two reads: with short jobs they can name different ones. While the queue goes on,
-  // the rows last shown stay until the two agree again, rather than "No job is running" between them
-  const shown = useRef<QueueJob[]>([]);
+  // the running jobs are the list's own, as last answered (it is read again when a job starts or ends). They were
+  // shown only while the status named the same jobs: two reads, which with jobs of a second each seldom agreed, and
+  // a card making an image a second showed nothing, or "No job is running"
   const going = !!d && !d.paused && d.total > 0;
-  if (now.length || !going) shown.current = now;
-  // nothing shown yet (the tab just opened) and the two reads name different jobs, while the status says jobs run:
-  // the list's own running jobs, rather than "No job is running" until they agree
-  else if (!shown.current.length && runningIds && d.running.length) shown.current = d.running;
-  const running = shown.current;
+  const running = d?.running ?? [];
   // one bar per card, in the cards' order: a card keeps its bar while the queue goes on, between two of its jobs too,
   // so bars neither come nor go as the jobs on its side engines start and end
   const byCard = useRef(new Map<string, { jobs: QueueJob[]; seen: number }>());
