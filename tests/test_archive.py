@@ -481,3 +481,28 @@ def test_model_files_outside_the_kinds_folders_are_not_counted_and_their_folder_
     archive.work()
     assert list(archive.archived(c)) == ["loras/SDXL/lcm.safetensors"]
     assert [(m["folder"], m["count"]) for m in archive.state(c)["misplaced"]] == [("/mnt/archive/models/models", 2)]
+
+
+def test_a_backup_copy_of_a_file_still_arriving_is_tried_again_once_it_is_whole(arch, monkeypatch):
+    c, models, where, told = arch
+    monkeypatch.setenv("MODELS2_ROLE", "backup")
+    _mount(where)
+    p = models / "checkpoints" / "SDXL" / "arriving.safetensors"
+    whole = _st(b"m" * 4096)
+    p.parent.mkdir(parents=True)
+    p.write_bytes(whole[:-100])  # still being copied in, under its own name
+    archive.work()
+    monkeypatch.setattr(archive, "_limit_checked", 0.0)
+    archive.work()
+    [m] = archive.state(c)["moves"]
+    assert m["error"] == ("arriving.safetensors is shorter than its own header says, so it was not copied to the backup folder. "
+                          "If the file is still being copied, it is tried again once the copy has finished.")
+    p.write_bytes(whole)
+    monkeypatch.setattr(archive, "_limit_checked", 0.0)
+    archive.work()
+    assert archive.state(c)["moves"] == [] and (where / "checkpoints" / "SDXL" / "arriving.safetensors").read_bytes() == whole
+
+
+def test_a_file_that_cannot_be_opened_is_not_called_incomplete(tmp_path):
+    from app import model_check
+    assert model_check.complete(tmp_path / "nowhere.safetensors") is None

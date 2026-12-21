@@ -18,7 +18,8 @@ _MAX_HEADER = 100 << 20  # a header longer than this is not a safetensors header
 
 
 def complete(p: Path) -> bool | None:
-    """True: whole. False: shorter than its own header says (or no header at all). None: a format that cannot tell."""
+    """True: whole. False: shorter than its own header says (or no header at all). None: a format that cannot tell,
+    or a file that cannot be read now (that says nothing of the file itself)."""
     s = p.suffix.lower()
     try:
         if s in (".safetensors", ".sft"):
@@ -26,7 +27,7 @@ def complete(p: Path) -> bool | None:
         if s == ".gguf":
             return _gguf(p)
     except OSError:
-        return False
+        return None
     return None
 
 

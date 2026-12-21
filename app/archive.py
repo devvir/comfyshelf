@@ -263,7 +263,9 @@ def _copy_round(c) -> None:
     """Every model of the models folder the archive lacks, asked to be copied there (after the moves asked for)."""
     if not copy_all():
         return
-    have, asked = archived(c), {r[0] for r in c.execute("SELECT rel FROM model_moves")}
+    # a copy that failed is tried again: the file may have been still arriving (a copy or a download under its own name)
+    asked = {r[0] for r in c.execute("SELECT rel FROM model_moves WHERE NOT (why = 'copy' AND error IS NOT NULL)")}
+    have = archived(c)
     missing = [rel for rel, v in on_disk().items() if rel not in asked and have.get(rel, {}).get("size") != v["size"]]
     if missing:
         ask(c, missing, COPY, why="copy")
@@ -717,7 +719,9 @@ def _into_archive(c, rel: str, src: Path, dst: Path, action: str, base: Path) ->
     hash, not by name and size). A copy there cut short is replaced; a different whole file is left, and said."""
     from . import model_check
     if model_check.complete(src) is False:
-        raise MoveError(f"{rel.rsplit('/', 1)[-1]} is incomplete, so it was not moved. Download the model again.")
+        done = f"copied to {store_name()}" if action == COPY else "moved"
+        raise MoveError(f"{rel.rsplit('/', 1)[-1]} is shorter than its own header says, so it was not {done}. "
+                        "If the file is still being copied, it is tried again once the copy has finished.")
     if dst.is_file() and model_check.complete(dst) is not False:
         if src.stat().st_size != dst.stat().st_size or _hash_of(c, rel, dst) != _models_hash(src, base):
             raise MoveError(f"{store_name()[0].upper()}{store_name()[1:]} has a different file of the same name. Rename one of the two files.")
