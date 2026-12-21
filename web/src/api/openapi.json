@@ -6655,6 +6655,16 @@
      "hardware": {
       "$ref": "#/components/schemas/InspectHardware"
      },
+     "last": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/InspectLast"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "may_download": {
       "title": "May Download",
       "type": "boolean"
@@ -6718,6 +6728,59 @@
      "error"
     ],
     "title": "InspectInstall",
+    "type": "object"
+   },
+   "InspectLast": {
+    "additionalProperties": false,
+    "properties": {
+     "checkers": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/InspectLastChecker"
+      },
+      "title": "Checkers",
+      "type": "object"
+     },
+     "rule": {
+      "enum": [
+       "any",
+       "all"
+      ],
+      "title": "Rule",
+      "type": "string"
+     }
+    },
+    "required": [
+     "rule",
+     "checkers"
+    ],
+    "title": "InspectLast",
+    "type": "object"
+   },
+   "InspectLastChecker": {
+    "additionalProperties": false,
+    "properties": {
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "options": {
+      "additionalProperties": true,
+      "title": "Options",
+      "type": "object"
+     }
+    },
+    "required": [
+     "model",
+     "options"
+    ],
+    "title": "InspectLastChecker",
     "type": "object"
    },
    "InspectModel": {

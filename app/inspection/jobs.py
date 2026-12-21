@@ -25,6 +25,38 @@ def _key() -> str:
     return f"inspect.defaults@{w.user['id'] if w else 0}"
 
 
+def _last_key() -> str:
+    w = users.current()
+    return f"inspect.last@{w.user['id'] if w else 0}"
+
+
+def last_run() -> dict | None:
+    """What the request's user ran last ({rule, checkers: {id: {model, options}}}): the window starts from it. None:
+    no run since their defaults were last saved."""
+    r = db.connect().execute("SELECT value FROM settings WHERE key = ?", (_last_key(),)).fetchone()
+    try:
+        saved = json.loads(r["value"]) if r else None
+    except ValueError:
+        return None
+    if not isinstance(saved, dict) or not isinstance(saved.get("checkers"), dict):
+        return None
+    out = {"rule": saved.get("rule") if saved.get("rule") in RULES else "any", "checkers": {}}
+    for cid, d in saved["checkers"].items():
+        c = BY_ID.get(cid)
+        if c and isinstance(d, dict):
+            model = d.get("model") if d.get("model") in [m.id for m in c.models] else None
+            out["checkers"][cid] = {"model": model, "options": _clean_options(c, d.get("options") or {})}
+    return out
+
+
+def _save_last(plan_: list[dict], rule: str) -> None:
+    c = db.connect()
+    db.set_setting(c, _last_key(), json.dumps({"rule": rule, "checkers": {
+        p["checker"].id: {"model": p["model"].id if p["model"] else None, "options": {k: v for k, v in p["options"].items() if k != "model"}}
+        for p in plan_}}))
+    c.commit()
+
+
 def _clean_options(c: Checker, given: dict) -> dict:
     """A checker's options as given, each checked against what it may be; what is wrong or missing: its default."""
     out = {}
@@ -81,6 +113,7 @@ def save_defaults(given: dict) -> dict:
             d["options"] = _clean_options(c, {**d["options"], **g["options"]})
     c = db.connect()
     db.set_setting(c, _key(), json.dumps(now))
+    c.execute("DELETE FROM settings WHERE key = ?", (_last_key(),))  # new defaults: the window starts from them again
     c.commit()
     return now
 
@@ -184,7 +217,7 @@ def info(client: comfy.Client) -> dict:
                     "install": c.install() if c.install else None})
     w = users.current()
     return {"hardware": hw, "slow": slow, "root": w is None or w.root, "may_download": users.may_download(),
-            "engine": engine, "rule": mine["rule"], "checkers": out}
+            "engine": engine, "rule": mine["rule"], "checkers": out, "last": last_run()}
 
 
 # ---------------------------------------------------------------- the jobs
@@ -257,6 +290,7 @@ def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
     if not ids:
         raise GenError("No images are selected.")
     p, rule = plan(req, client)
+    _save_last(p, rule)  # the window starts from this run next time, whatever happens to its jobs
     out = {"sent": 0, "jobs": 0, "exists": 0, "queued": 0, "checked": 0, "failed": 0, "reasons": [], "error": None, "not_sent": 0, "ask": None}
     reasons: Counter = Counter()
     jobs, seen = [], set()

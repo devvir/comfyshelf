@@ -1,6 +1,7 @@
 // The Inspect window: checkers look for flaws in one image, the selection, or everything shown, as jobs in the queue.
-// It starts with what Tools > Inspect says (Auto: the best checkers for the engine's hardware); everything can be
-// changed here for this run. What was found shows on the images (Checked, Flaws) and in the side panel.
+// It starts as the user's last run left it, else with what Tools > Inspect says (Auto: the best checkers for the
+// engine's hardware); everything can be changed here for this run. What was found shows on the images (Checked,
+// Flaws) and in the side panel.
 import { useState } from 'react';
 import { client, errorText, ok } from '../../api/client';
 import { refresh } from '../../api/queries';
@@ -24,10 +25,13 @@ function Form({ t, it, sel, onClose }: { t: InspectInfo; it: number; sel: number
   const total = useGalleryPage(p => p.total);
   const options = scopes(sel.length, total, ui().tab === 'gallery');
   const [scope, setScope] = useState<Scope>(sel.length ? 'sel' : 'one');
-  const [picked, setPicked] = useState(() => Object.fromEntries(t.checkers.map(c => [c.id, c.picked])));
-  const [models, setModels] = useState(() => Object.fromEntries(t.checkers.map(c => [c.id, c.model])));
-  const [values, setValues] = useState<Record<string, Values>>(() => Object.fromEntries(t.checkers.map(c => [c.id, Object.fromEntries(c.options.map(o => [o.id, o.value]))])));
-  const [rule, setRule] = useState(t.rule);
+  // the last run's choices, else the defaults (Tools > Inspect)
+  const last = t.last, was = (id: string) => last?.checkers[id];
+  const [picked, setPicked] = useState(() => Object.fromEntries(t.checkers.map(c => [c.id, last ? !!was(c.id) : c.picked])));
+  const [models, setModels] = useState(() => Object.fromEntries(t.checkers.map(c => [c.id, was(c.id)?.model ?? c.model])));
+  const [values, setValues] = useState<Record<string, Values>>(() => Object.fromEntries(t.checkers.map(c =>
+    [c.id, { ...Object.fromEntries(c.options.map(o => [o.id, o.value])), ...(was(c.id)?.options ?? {}) }])));
+  const [rule, setRule] = useState(last?.rule ?? t.rule);
   const [sending, setSending] = useState(false), [error, setError] = useState<string | null>(null);
   const n = options.find(o => o[0] === scope)?.[2] ?? 1;
   const chosen = t.checkers.filter(c => picked[c.id] && fitOf(c, models[c.id]).ok);

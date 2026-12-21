@@ -164,6 +164,18 @@ def test_the_window_offers_what_runs_here_and_says_why_the_rest_does_not(app):
         _gpu(fc, [])
 
 
+def test_saving_defaults_makes_the_window_start_from_them_again(app):
+    c, _fc = app
+    from app import db
+    c.put("/api/inspect/defaults", json={"rule": "any"})
+    con = db.connect()
+    mine = con.execute("SELECT key FROM settings WHERE key LIKE 'inspect.defaults@%' ORDER BY rowid DESC").fetchone()[0]
+    con.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", (mine.replace("defaults", "last"), '{"rule": "all", "checkers": {"counts": {}}}'))
+    con.commit()
+    assert c.get("/api/inspect").json()["last"]["rule"] == "all"  # the last run: the window starts from it
+    assert c.put("/api/inspect/defaults", json={"rule": "any"}).json()["last"] is None  # new defaults: from them again
+
+
 def test_each_user_keeps_their_own_defaults(app):
     c, _ = app
     t = c.put("/api/inspect/defaults", json={"rule": "all", "checkers": {"counts": {"use": "off", "options": {"threshold": 5}}, "nope": {"use": "on"}}}).json()
@@ -210,6 +222,9 @@ def test_a_run_sets_checked_flaws_and_what_was_said(app, monkeypatch):
         assert "six fingers" in got["inspections"][1]["said"] and got["inspections"][0]["said"] == "1 person, 2 hands, 1 face."
         assert c.get("/api/images", params={"checked": ["flagged"]}).json()["total"] == 1
         assert c.get("/api/images", params={"flaws": ["hands"]}).json()["total"] == 1
+        # the window starts from this run next time: the checkers ticked, their models and options
+        last = c.get("/api/inspect").json()["last"]
+        assert set(last["checkers"]) == {"counts", "magicassessor"} and last["checkers"]["magicassessor"]["options"]["people_only"] is True
         # the same checkers with the same settings: they looked already, nothing is queued
         same = c.post("/api/inspect", json={**run, "checkers": [{"id": "counts"}, {"id": "magicassessor", "options": {"people_only": True}}]}).json()
         assert (same["sent"], same["checked"], same["ask"]) == (0, 1, None), same

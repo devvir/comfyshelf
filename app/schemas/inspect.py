@@ -80,6 +80,16 @@ class InspectEngine(Out):
     error: str | None
 
 
+class InspectLastChecker(Out):
+    model: str | None
+    options: dict
+
+
+class InspectLast(Out):
+    rule: Literal["any", "all"]
+    checkers: dict[str, InspectLastChecker]  # the checkers ticked in that run
+
+
 class InspectInfo(Out):
     hardware: InspectHardware
     slow: bool
@@ -88,6 +98,7 @@ class InspectInfo(Out):
     engine: InspectEngine
     rule: Literal["any", "all"]
     checkers: list[InspectChecker]
+    last: InspectLast | None = None  # what this user ran last: the window starts from it
 
 
 class InspectAsk(Out):

@@ -5634,6 +5634,7 @@ export interface components {
             checkers: components["schemas"]["InspectChecker"][];
             engine: components["schemas"]["InspectEngine"];
             hardware: components["schemas"]["InspectHardware"];
+            last?: components["schemas"]["InspectLast"] | null;
             /** May Download */
             may_download: boolean;
             /** Root */
@@ -5655,6 +5656,27 @@ export interface components {
              * @enum {string}
              */
             state: "off" | "installing" | "on" | "failed";
+        };
+        /** InspectLast */
+        InspectLast: {
+            /** Checkers */
+            checkers: {
+                [key: string]: components["schemas"]["InspectLastChecker"];
+            };
+            /**
+             * Rule
+             * @enum {string}
+             */
+            rule: "any" | "all";
+        };
+        /** InspectLastChecker */
+        InspectLastChecker: {
+            /** Model */
+            model: string | null;
+            /** Options */
+            options: {
+                [key: string]: unknown;
+            };
         };
         /** InspectModel */
         InspectModel: {

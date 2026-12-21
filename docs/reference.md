@@ -1162,8 +1162,12 @@ them as they are.
 
 ### Defaults
 
-Tools > Inspect sets what the window starts with, for you alone. Each checker is **Auto** (ticked when it is among
-the best here), **Always** or **Never**, with its model and options.
+The Inspect window starts as you left it in your last run: the same checkers ticked, with the same models, options
+and rule. Each user has their own.
+
+Tools > Inspect sets your defaults, for you alone. Each checker is **Auto** (ticked when it is among the best here),
+**Always** or **Never**, with its model and options. The window starts from them before your first run, and again
+after you save them.
 
 ## The Tools tab
 
