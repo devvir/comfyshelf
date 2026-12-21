@@ -568,7 +568,14 @@ def _prepare(c, row, req: dict, client: comfy.Client | None, o: Offer) -> dict:
         built = workflow.build(graph, seed=0 if seedable else None, anatomy=a, **edits)  # every job: this, with its own seed
     except ValueError as e:
         raise GenError(str(e)) from None
-    out = {"built": built, "slot": a.slots.get("seed"), "seedable": seedable, "edits": sorted(edits), "mode": mode, "upload": ch.get("upload"),
+    # a prompt with choices ({red|blue}): each job picks, by its own seed (the same seed, the same pick: done jobs are known)
+    dyn = []
+    if any(isinstance(v, str) and "{" in v and "|" in v for n in built.values() if isinstance(n, dict) for v in (n.get("inputs") or {}).values()):
+        try:
+            dyn = canvas.dynamic_inputs(built, o.defs.get)
+        except comfy.ComfyError:
+            pass  # the engine's node definitions not to be had: the text as written
+    out = {"built": built, "slot": a.slots.get("seed"), "seedable": seedable, "edits": sorted(edits), "mode": mode, "upload": ch.get("upload"), "dyn": dyn,
            "count": max(1, min(int(req.get("count") or 1), MAX_SEEDS)), "next": (s.meta["seed"] or 0) + 1, "tried": 0,
            "send": [], "exist": [], "trashed": [], "queued": []}
     if mode == "same":
@@ -606,7 +613,11 @@ def _sort(c, plans: list[dict], seen: set) -> None:
     while todo:
         jobs = []
         for p, seeds in todo:
-            b, slot = p["built"], p["slot"]  # (building keeps every node where it is: the seed's too)
+            b, slot, dyn = p["built"], p["slot"], p.get("dyn")  # (building keeps every node where it is: the seed's too)
+            if dyn:  # each job its own picks: its own graph, its own signature
+                made = [canvas.dynamic_resolved(g, dyn, random.Random(s)) for s, g in zip(seeds, workflow.reseeded(b, seeds, slot) if p["seedable"] else [b])]
+                jobs.append((p, [(s, g, workflow.signature(g)) for s, g in zip(seeds, made)]))
+                continue
             jobs.append((p, list(zip(seeds, workflow.reseeded(b, seeds, slot), workflow.signatures(b, seeds, slot))) if p["seedable"]
                          else [(seeds[0], b, workflow.signature(b))]))
         where = taken(c, [sig for _, js in jobs for _, _, sig in js])

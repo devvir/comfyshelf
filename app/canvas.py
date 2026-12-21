@@ -164,6 +164,28 @@ def dynamic_prompt(text: str, rng: random.Random = random) -> str:
 
 
 # ---------------------------------------------------------------- the workflow file
+def dynamic_inputs(graph: dict, defs: Defs) -> list[tuple[str, str]]:
+    """The (node, input) of a job (API format) whose text is a dynamic prompt ({a|b}) where the node's input takes one,
+    as ComfyUI's page treats them: what dynamic_resolved picks among for each job."""
+    out = []
+    for nid, n in graph.items():
+        specs = dict(input_specs(defs(n.get("class_type")) or {})) if isinstance(n, dict) else {}
+        for name, v in ((n.get("inputs") or {}).items() if isinstance(n, dict) else ()):
+            if isinstance(v, str) and "{" in v and _spec_options(specs.get(name, [])).get("dynamicPrompts"):
+                out.append((nid, name))
+    return out
+
+
+def dynamic_resolved(graph: dict, places: list[tuple[str, str]], rng: random.Random) -> dict:
+    """The job with each of those texts resolved (a {a|b} choice made); the nodes changed are copies."""
+    if not places:
+        return graph
+    out = dict(graph)
+    for nid, name in places:
+        out[nid] = {**out[nid], "inputs": {**out[nid]["inputs"], name: dynamic_prompt(out[nid]["inputs"][name], rng)}}
+    return out
+
+
 def _links(wf: dict) -> dict[int, dict]:
     """Links by id, from either form ([id, from, slot, to, slot, type], or objects)."""
     out = {}

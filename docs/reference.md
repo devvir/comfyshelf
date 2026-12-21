@@ -454,6 +454,11 @@ image, and every field can be changed:
 | Seeds | The same seed, a number of random seeds, or a range such as `1-100, 250` |
 | Collection, tags, other attributes | The source image's values, unless changed here |
 
+**Choices in a prompt.** Text in braces with options split by `|`, such as `a {red|blue|green} car`, picks one
+option for each job, as ComfyUI's own page does. Each seed makes its own pick, and the same seed always makes the
+same one. Choices can be nested. The picks apply where the workflow types the prompt into a text encoder; the
+finished images keep the prompt as it was picked.
+
 **Workflows with more than one prompt.** Some workflows have a prompt for each pass, for each part of a video, or
 for a face fix. New task shows the main prompt first. The arrows above it go to the others, each named after its
 node. A change to one prompt applies to that prompt only. The side panel shows them the same way.

@@ -530,3 +530,33 @@ def test_a_workflow_with_two_prompts_offers_the_other_one_by_name(env):
     p = generate.plan(db.connect(), row, {"seed_mode": "list", "seed_spec": "5", "settings": {"text:12.text": "a storm"}}, client)
     sent = p["send"][0]["graph"]
     assert (sent["12"]["inputs"]["text"], sent["2"]["inputs"]["text"]) == ("a storm", "waves on a beach")
+
+
+def test_a_typed_prompt_with_choices_is_resolved_for_each_job_by_its_seed(env):
+    """{red|blue} in New task's prompt: each job picks, as ComfyUI's page does; the same seed makes the same pick, so a
+    job made already is still known as made."""
+    _root, _fc, client = env
+    c = db.connect()
+    from tests import samples
+    root, _fc2, _ = env
+    plain = {"1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "juggernautXL_ragnarok.safetensors"}},
+             "2": {"class_type": "CLIPTextEncode", "inputs": {"text": "a quiet cafe", "clip": ["1", 1]}},
+             "3": {"class_type": "CLIPTextEncode", "inputs": {"text": "", "clip": ["1", 1]}},
+             "4": {"class_type": "EmptyLatentImage", "inputs": {"width": 1024, "height": 1024, "batch_size": 1}},
+             "5": {"class_type": "KSampler", "inputs": {"model": ["1", 0], "positive": ["2", 0], "negative": ["3", 0], "latent_image": ["4", 0], "seed": 4242,
+                                                       "steps": 8, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0}},
+             "6": {"class_type": "VAEDecode", "inputs": {"samples": ["5", 0], "vae": ["1", 2]}},
+             "7": {"class_type": "SaveImage", "inputs": {"images": ["6", 0], "filename_prefix": "ComfyUI"}}}
+    samples.write_png(root / "choices.png", plain)
+    scanner.scan([root], [], log=lambda *_: None)
+    row = c.execute("SELECT * FROM images WHERE path LIKE '%choices.png'").fetchone()
+
+    def texts(p):
+        return [next(n["inputs"]["text"] for n in j["graph"].values() if n.get("class_type") == "CLIPTextEncode" and "cafe" in str(n["inputs"].get("text")))
+                for j in p["send"]]
+    req = {"seed_mode": "list", "seed_spec": "1-8", "prompt": {"positive": "a {red|blue|green} cafe", "negative": ""}}
+    _p = generate.plan(c, row, req, client)
+    print("DBG", {k: (n["class_type"], {i: v for i, v in n["inputs"].items() if isinstance(v, str)}) for k, n in _p["send"][0]["graph"].items()})
+    first = texts(_p)
+    assert len(first) == 8 and not any("{" in t for t in first) and len(set(first)) > 1, first
+    assert texts(generate.plan(c, row, req, client)) == first  # the same seeds, the same picks

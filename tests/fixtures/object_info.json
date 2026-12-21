@@ -171,6 +171,7 @@
     "text": [
      "STRING",
      {
+      "dynamicPrompts": true,
       "multiline": true
      }
     ]
