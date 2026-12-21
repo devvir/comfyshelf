@@ -37,7 +37,7 @@ export interface UiState {
   dh: number;  // a phone: the side panel's picture, in % of the screen's height
   openCats: string[]; openGroups: string[]; openPromptGroups: string[];
   shutDetail: string[];                           // side panel groups closed
-  modelsTab: 'denoisers' | 'loras' | 'others';
+  modelsTab: 'denoisers' | 'loras' | 'others' | 'archive';
   tool: string;                                   // the Tools tab's tool
   qq: string; qgroup: string; qsort: string; qdesc: boolean;
   toolq: string;                                  // the Tools tab's search: the open tool's list narrowed to it

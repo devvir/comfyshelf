@@ -233,7 +233,7 @@ def last_used(c) -> dict[str, float]:
 def copy_all() -> bool:
     from . import prefs
     try:
-        return bool(prefs.now().comfy.archive.copy_all)
+        return bool(prefs.now().models.archive.copy_all)
     except Exception:  # noqa: BLE001
         return True
 
@@ -251,7 +251,7 @@ def _copy_round(c) -> None:
 def limit_bytes() -> int:
     from . import prefs
     try:
-        return int(prefs.now().comfy.archive.limit_gb) * 1_000_000_000
+        return int(prefs.now().models.archive.limit_gb) * 1_000_000_000
     except Exception:  # noqa: BLE001 - no settings (a bare database)
         return 0
 
@@ -305,7 +305,7 @@ def wanted() -> str | None:
     """The folder root set in Settings, when it is not the archive's yet ("" to turn it off); None when it is."""
     from . import prefs
     try:
-        want = prefs.now().comfy.archive.folder or ""
+        want = prefs.now().models.archive.folder or ""
     except Exception:  # noqa: BLE001
         return None
     return None if want == folder() else want

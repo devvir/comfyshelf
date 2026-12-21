@@ -12,6 +12,7 @@ import { isRoot } from '../../app/who';
 import { NoteInput } from '../names/NoteInput';
 import { matches, useToolSearch } from '../../app/tools';
 import { ArchiveStatus } from '../archive/ArchiveStatus';
+import { PrefsGroup } from '../settings/Settings';
 import { ModelMove } from '../archive/ModelMove';
 
 function Alias({ kind, r }: { kind: string; r: ModelFile }) {
@@ -27,9 +28,10 @@ function FamilyPick({ r, fams }: { r: ModelFile; fams: Record<string, string> })
     onChange={async v => { try { await ok(client.PUT('/api/models/family', { body: { file: r.file, family: v || null } })); toast('Family set'); refresh.models(); } catch (e) { toastError(e); } }} />;
 }
 
-const COLS: Record<string, string[]> = { denoisers: ['', '140px', '230px', '80px', '80px', '110px', '200px', '20%'], loras: ['', '200px', '70px', '80px', '110px', '18%', '170px', '14%'],
+// the file's column takes what is left: the others are kept narrow enough that it stays readable beside a row's buttons
+const COLS: Record<string, string[]> = { denoisers: ['', '120px', '180px', '64px', '96px', '100px', '140px', '10%'], loras: ['', '180px', '64px', '96px', '100px', '16%', '140px', '10%'],
   others: ['', '25%', '80px', '200px', '25%'] };
-const END = '44px', END_ARCHIVE = '200px';  // the column of a row's own buttons (Delete; with an archive, Always keep and Archive too), for root
+const END = '44px', END_ARCHIVE = '160px';  // the column of a row's own buttons (Delete; with an archive, Always keep and Archive too), for root
 const KIND_FOLDERS: Record<string, RegExp> = { denoisers: /^(checkpoints|diffusion_models|unet)\//, loras: /^loras\//, others: /^(?!checkpoints\/|diffusion_models\/|unet\/|loras\/)/ };
 
 /** A model file deleted from the models folder, once confirmed. kind: model, lora, vae or text_encoder. */
@@ -41,15 +43,17 @@ async function remove(kind: string, r: ModelFile) {
 }
 
 export function ModelsView() {
-  const sub = useUi(u => u.modelsTab), open = useUi(u => u.openGroups), set = useUi(u => u.set);
+  const picked = useUi(u => u.modelsTab), open = useUi(u => u.openGroups), set = useUi(u => u.set), root = isRoot();
+  const sub = picked === 'archive' && !root ? 'denoisers' : picked;  // the archive's settings are root's
   const { data: m, error } = useModels();
   const { data: arch } = useArchive();
   const archiving = !!arch?.configured;
   const fams = Object.fromEntries(m?.families || []);
   const den = sub === 'denoisers';
-  const q = useToolSearch(), root = isRoot();
-  const onlyArchived = (arch?.archived ?? []).filter(x => !x.on_disk && KIND_FOLDERS[sub].test(x.rel) && (!q || matches(q, x.rel)));
-  const all = !m ? [] : sub === 'others'
+  const q = useToolSearch();
+  const settings = sub === 'archive';  // the archive's own settings, beside the models it acts on
+  const onlyArchived = settings ? [] : (arch?.archived ?? []).filter(x => !x.on_disk && KIND_FOLDERS[sub].test(x.rel) && (!q || matches(q, x.rel)));
+  const all = !m || settings ? [] : sub === 'others'
     ? m.others.map(g => ({ key: g.kind, label: g.label, files: g.files, kind: g.kind }))
     : (den ? m.denoisers : m.loras).map(g => ({ key: g.key || '?', label: g.label, files: g.files, kind: den ? 'model' : 'lora' }));
   // searched: the files that match, their groups open
@@ -57,13 +61,14 @@ export function ModelsView() {
   const head = sub === 'others' ? ['File', 'Used by', 'Size', 'Short name', 'Note']
     : ['File', ...(den ? ['Kind'] : []), 'Family', 'Images', 'Size', 'Last used', ...(den ? [] : ['Trigger words']), 'Short name', 'Note'];
   return <TabView tools={<>
-    <Segmented size="sm" value={sub} onChange={v => set({ modelsTab: v })} data={[['denoisers', 'Denoisers'], ['loras', 'LoRAs'], ['others', 'Others']]} />
+    <Segmented size="sm" value={sub} onChange={v => set({ modelsTab: v })} data={[['denoisers', 'Denoisers'], ['loras', 'LoRAs'], ['others', 'Others'], ...(root ? [['archive', 'Archive'] as ['archive', string]] : [])]} />
     <Text size="sm">Short name</Text></>}>
     {error && <Notice>{String((error as Error).message)}</Notice>}
     {!!m?.unmoved?.length && <Notice tone="warn">
       {`These files were not moved into their family's folder, because a different file with the same name is already there: ${m.unmoved!.join(', ')}.`}</Notice>}
     {root && <ArchiveStatus />}
-    {m && !groups.length && !onlyArchived.length && <Text c="dimmed">{q ? 'No model here matches the search.' : 'No models installed.'}</Text>}
+    {settings && <PrefsGroup group="Models" />}
+    {m && !settings && !groups.length && !onlyArchived.length && <Text c="dimmed">{q ? 'No model here matches the search.' : 'No models installed.'}</Text>}
     <Accordion value={q ? groups.map(g => g.key) : open.filter(k => k.startsWith(sub + ':')).map(k => k.slice(sub.length + 1))}
       onChange={v => { if (!q) set({ openGroups: [...open.filter(k => !k.startsWith(sub + ':')), ...v.map(k => sub + ':' + k)] }); }}>
       {groups.map(g => <Accordion.Item key={g.key} value={g.key}>

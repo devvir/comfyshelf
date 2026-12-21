@@ -190,12 +190,16 @@ class Archive(Section):  # models moved off the models folder to another drive, 
     limit_gb: int = S(0, "Keep models under", "int", "GB, 0 = no limit", ge=0, le=1_000_000, needs="archive.folder")
 
 
+class Models(Page):  # shown in Tools > Models, beside the models it acts on
+    model_config = page("Models", "library", "tools")
+    archive: Archive = section(Archive, "Model archive")
+
+
 class Comfy(Page):
     model_config = page("ComfyUI", "comfy")
     server: Server = section(Server, "")
     cards: Cards = section(Cards, "Several cards")
     side: Side = section(Side, "Inspect")
-    archive: Archive = section(Archive, "Model archive")
     tokens: Tokens = section(Tokens, "Downloads")
     explore: Explore = section(Explore, "Explore")
 
@@ -466,6 +470,7 @@ class Prefs(BaseModel):
     access: Access = Field(default_factory=Access)
     notify: Notify = Field(default_factory=Notify)
     comfy: Comfy = Field(default_factory=Comfy)
+    models: Models = Field(default_factory=Models)
     library: Library = Field(default_factory=Library)
     gallery: Gallery = Field(default_factory=Gallery)
     new_task: NewTask = Field(default_factory=NewTask)

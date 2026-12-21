@@ -340,15 +340,15 @@ def main(port: int) -> None:
         if mode == "off":
             for k in ("ARCHIVE_ID", "ARCHIVE_DIR", "ARCHIVE_SUB"):
                 os.environ.pop(k, None)
-            prefs.put("comfy.archive.folder", None)
+            prefs.put("models.archive.folder", None)
             shutil.rmtree(drive, ignore_errors=True)
             shutil.rmtree(models, ignore_errors=True)
             return {"mode": mode}
         os.environ.update(ARCHIVE_ID="e2e0e2e0e2e0e2e0", ARCHIVE_DIR="/mnt/archive/models", ARCHIVE_SUB="models")
         archive.MOUNT = drive
         archive.models_dir = lambda: models
-        prefs.put("comfy.archive.folder", "/mnt/archive/models")
-        prefs.put("comfy.archive.copy_all", False)
+        prefs.put("models.archive.folder", "/mnt/archive/models")
+        prefs.put("models.archive.copy_all", False)
         marker = drive / "models" / archive.MARKER
         if mode == "unreachable":
             marker.unlink(missing_ok=True)

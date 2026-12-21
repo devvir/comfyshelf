@@ -163,7 +163,7 @@ def test_a_folder_that_could_not_be_set_is_shown_said_once_and_tried_again_every
     monkeypatch.setattr(manager, "build_status", lambda: {"task": "archive", "running": False, "ok": False,
                                                           "log": ["The folder /mnt/other does not exist. If it is on a drive that is not mounted, mount the drive first.", ""]})
     monkeypatch.setattr(archive, "_apply_folder", APPLY_FOLDER)
-    prefs.put("comfy.archive.folder", "/mnt/other/")
+    prefs.put("models.archive.folder", "/mnt/other/")
     clock = [1000.0]
     monkeypatch.setattr(archive.time, "time", lambda: clock[0])
     monkeypatch.setattr(archive, "_folder_asked", [None, 0.0])

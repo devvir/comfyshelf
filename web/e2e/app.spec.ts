@@ -2784,7 +2784,7 @@ test('Tools > Models with a model archive: archive a model, find it under In the
     await expect(page.getByRole('button', { name: /SDXL/ }).first()).toHaveAttribute('aria-expanded', 'true');
     const big = page.locator('tr').filter({ hasText: 'sdxl_base' });
     await expect(big.getByText('2.0 GB')).toBeVisible();
-    await request.put('/api/prefs', { data: { key: 'comfy.archive.limit_gb', value: 1 } });
+    await request.put('/api/prefs', { data: { key: 'models.archive.limit_gb', value: 1 } });
     await big.getByRole('button', { name: 'Always keep' }).click();
     await expect(big.getByRole('button', { name: 'Always kept' })).toBeVisible();
     await expect(page.getByText('⚠ The size limit cannot be met')).toBeVisible();
@@ -2795,14 +2795,21 @@ test('Tools > Models with a model archive: archive a model, find it under In the
     await request.post('/api/test/archive?mode=unreachable');
     await page.reload();
     await expect(page.getByText('⚠ The model archive cannot be reached')).toBeVisible();
+    // the archive's settings: in its own tab, beside the models
+    const tab = (name: string) => page.locator('.mantine-SegmentedControl-label', { hasText: new RegExp(`^${name}$`) }).click();
+    await tab('Archive');
+    await expect(page.getByText('Archive folder', { exact: true })).toBeVisible();
+    await tab('Denoisers');
+    // the file names keep a readable width beside the archive's buttons
+    expect((await page.locator('tr').filter({ hasText: 'juggernautXL_ragnarok' }).locator('td').first().boundingBox())!.width).toBeGreaterThan(160);
     // a folder set in Settings that is not the archive's yet: said while it is set, and why it could not be
     await request.post('/api/test/archive?mode=on');
     await page.reload();
     await expect(page.locator('[data-archive-summary]')).toHaveText(/Model archive: \/mnt\/archive\/models · \d+ models?, /);
-    await request.put('/api/prefs', { data: { key: 'comfy.archive.folder', value: '/mnt/elsewhere' } });
+    await request.put('/api/prefs', { data: { key: 'models.archive.folder', value: '/mnt/elsewhere' } });
     await expect(page.getByText(/Setting the archive folder to \/mnt\/elsewhere\.|The archive folder could not be set/)).toBeVisible();
   } finally {
-    await request.put('/api/prefs', { data: { key: 'comfy.archive.limit_gb', value: null } });
+    await request.put('/api/prefs', { data: { key: 'models.archive.limit_gb', value: null } });
     await request.post('/api/test/archive?mode=off');
   }
 });

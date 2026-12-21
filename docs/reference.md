@@ -538,7 +538,7 @@ Images that cannot be generated again are counted, with the reason.
 Models take a lot of space. The model archive keeps the ones you are not using on another drive, and brings them
 back when you need them. It is off until you set an archive folder.
 
-**Setting it up.** In Settings, ComfyUI, Model archive, set **Archive folder** to a folder on another drive of the
+**Setting it up.** In Tools > Models, Archive, set **Archive folder** to a folder on another drive of the
 machine, such as `/mnt/archive/models`. ComfyShelf creates the folder when it is on a drive of its own. A folder on
 the system disk must exist already, because it could be where a drive that is not mounted belongs. Your user must be
 able to write to the folder. Saving the setting restarts
@@ -549,7 +549,7 @@ Changing the folder moves the archived models into the new one, and the new fold
 there. Between two drives this takes as long as copying them. A model the new folder already has is not copied
 again. If the old folder cannot be reached, its models stay there and the new archive starts empty.
 
-| Setting (Settings, ComfyUI, Model archive) | Default |
+| Setting (Tools > Models, Archive) | Default |
 |---|---|
 | Archive folder | empty (off) |
 | Copy every model to the archive | on |

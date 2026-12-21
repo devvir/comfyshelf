@@ -31,7 +31,7 @@ def move(body: MoveIn):
     if body.action not in (archive.ARCHIVE, archive.RESTORE):
         raise HTTPException(400, "The action is archive or restore.")
     if not archive.configured():
-        raise HTTPException(409, "No archive folder is set. Set one in Settings, ComfyUI, Model archive.")
+        raise HTTPException(409, "No archive folder is set. Set one in Tools, Models, Archive.")
     archive.ask(db.connect(), body.rels, body.action)
     return {"ok": True}
 

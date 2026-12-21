@@ -3164,7 +3164,7 @@ def test_the_model_archive_routes(monkeypatch, tmp_path):
     from app import archive
     with TestClient(web.app) as c:
         r = c.post("/api/archive/move", json={"rels": ["checkpoints/SDXL/x.safetensors"], "action": "archive"})
-        assert r.status_code == 409 and "Settings, ComfyUI, Model archive" in r.json()["detail"]
+        assert r.status_code == 409 and "Tools, Models, Archive" in r.json()["detail"]
         monkeypatch.setenv("ARCHIVE_ID", "abc")
         monkeypatch.setenv("ARCHIVE_DIR", "/mnt/archive/models")
         monkeypatch.setattr(archive, "MOUNT", tmp_path)

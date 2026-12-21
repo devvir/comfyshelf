@@ -13,4 +13,4 @@ def _folder_set(_) -> None:
     worker.wake()
 
 
-prefs.on("comfy.archive.folder", _folder_set)
+prefs.on("models.archive.folder", _folder_set)
