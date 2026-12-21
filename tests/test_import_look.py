@@ -202,8 +202,26 @@ def test_what_went_wrong_is_said(stub, path, code, said):
 
 def test_an_address_where_nothing_answers_says_so(monkeypatch):
     monkeypatch.setenv("no_proxy", "*")
-    with pytest.raises(Unreachable, match="did not answer"):
+    with pytest.raises(Unreachable, match="Nothing answers at http://127.0.0.1:9"):
         Remote("127.0.0.1:9").sign_in("pw")
+
+
+def test_an_address_that_never_answers_is_said_after_a_few_seconds_not_a_request_timeout(monkeypatch):
+    """A machine that drops what is sent to it (an old address, now another device's): one brief try, no request."""
+    from app.importing import remote
+    monkeypatch.setenv("no_proxy", "*")
+    tries = []
+
+    def silent(addr, timeout):
+        tries.append((addr, timeout))
+        raise TimeoutError
+
+    monkeypatch.setattr(remote.socket, "create_connection", silent)
+    monkeypatch.setattr(remote.urllib.request, "urlopen", lambda *a, **k: pytest.fail("a request was sent"))
+    r = Remote("192.168.0.108:8865")
+    with pytest.raises(Unreachable, match="Nothing answers at http://192.168.0.108:8865"):
+        r.sign_in("pw")
+    assert tries == [(("192.168.0.108", 8865), remote.CONNECT)] and remote.CONNECT <= 5
 
 
 # ------------------------------------------------------------------ the page's routes
@@ -336,6 +354,35 @@ def test_importing_fetches_then_merges_and_leaves_nothing_behind(other, monkeypa
     assert s["applied"]["images"] == 0  # the same install: every picture is here already
     assert not (importing.staging("images") / ":root:/new.png").exists() and not (importing.folder() / "theirs.sqlite").exists()
     assert client.post("/api/import/start").status_code == 400  # done: a new check comes first
+
+
+def test_stop_ends_a_check_at_once_and_what_the_check_says_later_is_dropped(other, monkeypatch):
+    """A check waiting on a machine that never answers: Stop gives the page back at once, a new check can start, and
+    the first one, answering at last, changes nothing."""
+    import threading
+    from app.importing import remote
+    address, client = other
+    monkeypatch.setattr(_Stub, "do_GET", lambda self: _files_answer(self) if self.path.startswith("/api/export/files") else self._answer())
+    release, real = threading.Event(), remote.Remote.sign_in
+    calls = []
+
+    def waits(self, password):
+        calls.append(password)
+        if len(calls) == 1:
+            release.wait(10)
+            raise Unreachable("The other ComfyShelf did not answer.")
+        return real(self, password)
+
+    monkeypatch.setattr(remote.Remote, "sign_in", waits)
+    assert client.post("/api/import/check", json={"address": address, "password": "pw"}).json()["stage"] == "checking"
+    stopped = client.post("/api/import/stop").json()
+    assert stopped["stage"] == "failed" and stopped["error"] is None
+    client.post("/api/import/check", json={"address": address, "password": "pw2"})
+    assert _settle(client)["stage"] == "ready"
+    release.set()
+    time.sleep(0.3)
+    s = client.get("/api/import").json()
+    assert s["stage"] == "ready" and s["error"] is None  # the first check's "did not answer" came too late
 
 
 def test_nothing_can_be_imported_before_a_check(other):

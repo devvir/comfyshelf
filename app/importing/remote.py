@@ -11,6 +11,7 @@ import urllib.request
 from pathlib import Path
 
 TIMEOUT = 30
+CONNECT = 5  # an address with nothing behind it is said in seconds, not after every request's whole timeout
 CHUNK = 1 << 20
 
 
@@ -55,6 +56,24 @@ class Remote:
             host = urllib.parse.urlsplit("//" + a).hostname or ""
             a = ("http://" if local_name(host) else "https://") + a
         self.address, self.cookie = a, cookie
+        self.reached = False
+
+    def reach(self) -> None:
+        """Something answers at the address: tried once, briefly, before the first request (not through a proxy,
+        which answers for any address)."""
+        if self.reached:
+            return
+        u = urllib.parse.urlsplit(self.address)
+        host = u.hostname or ""
+        if urllib.request.getproxies().get(u.scheme) and not urllib.request.proxy_bypass(host):
+            self.reached = True
+            return
+        try:
+            socket.create_connection((host, u.port or (443 if u.scheme == "https" else 80)), timeout=CONNECT).close()
+        except (OSError, ValueError):
+            raise Unreachable(f"Nothing answers at {self.address}. Check the address, and that the other ComfyShelf "
+                              "is running.") from None
+        self.reached = True
 
     def check_secure(self) -> None:
         """Plain http only inside this network: the password, the session and the database would cross it unread."""
@@ -64,6 +83,7 @@ class Remote:
 
     def _open(self, path: str, data: bytes | None = None, headers: dict | None = None, timeout: float = TIMEOUT,
               unauthorized: str = "The other ComfyShelf asks to sign in again. Check root's password there."):
+        self.reach()
         h = {"Accept": "application/json", **(headers or {})}
         if self.cookie:
             h["Cookie"] = self.cookie

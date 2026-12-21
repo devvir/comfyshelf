@@ -16,6 +16,7 @@ import logging
 import shutil
 import threading
 import time
+import uuid
 from pathlib import Path
 
 from .. import context, db, events, export
@@ -31,6 +32,7 @@ RUNNING = (CHECKING, FETCHING, APPLYING)
 PUBLIC = ("stage", "address", "error", "failed", "started", "kinds", "choices", "questions", "users", "spaces", "progress", "step", "applied", "into", "room")
 _lock = threading.Lock()
 _stop = threading.Event()  # Stop pressed: the running stage ends at its next step
+_local = threading.local()  # a stage's thread: the run it belongs to
 
 
 class Busy(Exception):
@@ -103,8 +105,24 @@ def save(s: dict) -> dict:
 
 
 def update(**changes) -> dict:
+    """The state changed. From a stage that was stopped and left behind (a check still waiting on the other machine),
+    nothing: what it says comes after the page has moved on."""
     with _lock:
-        return save({**(state() or {}), **changes})
+        s = state() or {}
+        if not _current(s):
+            return s
+        return save({**s, **changes})
+
+
+def _current(s: dict | None) -> bool:
+    mine = getattr(_local, "run", None)
+    return mine is None or (s or {}).get("run") == mine
+
+
+def _alive() -> None:
+    """In a stage's work: it was stopped and left behind, so it ends here."""
+    if not _current(state()):
+        raise _fetch.Stopped
 
 
 def _tell() -> None:
@@ -130,9 +148,11 @@ def _run(stage: str, work, back: str = FAILED, **start) -> dict:
         if s and s.get("stage") in RUNNING:
             raise Busy("An import is running. Stop it, or wait for it to end.")
         _stop.clear()
-        s = save({**(s or {}), **start, "stage": stage, "error": None, "started": time.time()})
+        run = uuid.uuid4().hex
+        s = save({**(s or {}), **start, "stage": stage, "error": None, "started": time.time(), "run": run})
 
     def go():
+        _local.run = run
         try:
             work()
         except _fetch.Stopped:
@@ -163,9 +183,11 @@ def check(address: str, password: str) -> dict:
         if password:
             r.sign_in(password)
         summary = r.summary()
+        _alive()
         if summary.get("import_version", summary["version"]) > export.version():  # it changed how imports read it
             raise Unreachable("The other ComfyShelf changed how its library is imported. Update this one first.")
         dbp = r.database(folder() / "theirs.sqlite")
+        _alive()
         # a kind of file the other install does not have yet (it is older) has none to bring
         manifests = {k: r.files(k) if k in summary.get("kinds", {}) else [] for k in FILE_KINDS}
         check_lists(manifests)  # before anything is kept: a path outside its folder refuses the import
@@ -249,9 +271,13 @@ def apply() -> dict:
 
 
 def stop() -> dict | None:
-    """The running stage ends at its next step. A fetch keeps what it staged, for when it is started again."""
+    """The running stage ends at its next step. A fetch keeps what it staged, for when it is started again. A check
+    ends at once: it may be waiting on the other machine, and has nothing to keep."""
     _stop.set()
-    return state()
+    s = state()
+    if s and s.get("stage") == CHECKING:
+        return update(stage=FAILED, failed=CHECKING, error=None, run=None)
+    return s
 
 
 def forget() -> None:
