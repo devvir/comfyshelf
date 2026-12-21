@@ -135,12 +135,17 @@ def kept(c) -> set[str]:
 
 
 def keep(c, names: list[str], on: bool) -> None:
+    """Always keep on or off. On, a model only the store has is brought back to a main at once: kept means kept
+    where it loads fast."""
     names = [n.replace("\\", "/").rsplit("/", 1)[-1] for n in names if n]
     if on:
         c.executemany("INSERT OR IGNORE INTO model_keep (name) VALUES (?)", [(n,) for n in names])
     else:
         c.executemany("DELETE FROM model_keep WHERE name = ?", [(n,) for n in names])
     c.commit()
+    back = [rel for n in names if on and (rel := find(c, n)) and folders.holding(rel) is None] if configured() else []
+    if back:
+        ask(c, back, RESTORE)
     events.emit("archive.changed", None)
 
 
@@ -155,9 +160,10 @@ def scan(f: folders.Folder) -> dict[str, dict]:
     out: dict[str, dict] = {}
     if f.path is None or not f.reachable():
         return out
+    kinds = folders.kinds()
     for p in f.path.rglob("*"):
         if p.suffix.lower() in MODEL and p.is_file() and not p.is_symlink() and not p.name.endswith(".part") \
-                and p.relative_to(f.path).parts[0] in folders.KINDS:
+                and p.relative_to(f.path).parts[0] in kinds:
             st = p.stat()
             if st.st_size:  # an empty file is a note (a model tried and deleted), not a model: never moved or copied
                 out[p.relative_to(f.path).as_posix()] = {"size": st.st_size, "mtime": st.st_mtime}
@@ -504,6 +510,13 @@ def work() -> None:
     if _told_unreachable:
         _told_unreachable = False
         events.emit("archive.changed", None)
+    for name in list(_tidy):
+        try:
+            _into_place(c, name)
+        except OSError as e:
+            _tell(c, f"{name} could not be moved into place", f"The files in {folder()}/{name} could not all be moved: {e.strerror or e}.")
+        _tidy.discard(name)
+        events.emit("archive.changed", None)
     _reconcile(c)
     _checked(c)
     if time.time() - _limit_checked > 600 and use_read(c):  # Last used whole first: else a model used yesterday looks unused
@@ -531,7 +544,9 @@ def work() -> None:
 
 
 _reconciled = 0.0
-misplaced: dict[str, list[int]] = {}  # model files in the store outside the kinds' folders: by top folder, [count, bytes]
+misplaced: dict[str, list[int]] = {}  # model files in the store outside the kinds' folders: by top folder,
+                                     # [count, bytes, nested: a models folder copied whole into it (Move into place)]
+_tidy: set[str] = set()  # such folders root asked to be moved into place: the worker does it
 
 
 def _same_store(c) -> None:
@@ -557,16 +572,17 @@ def _reconcile(c) -> None:
     global _reconciled
     _reconciled = time.time()
     from .model_folders import MODEL
-    base, have, astray = root(), {}, {}
+    base, have, astray, kinds = root(), {}, {}, folders.kinds()
     for p in base.rglob("*"):
         if p.is_file() and p.suffix.lower() in MODEL and not p.name.endswith(".part") and (n := p.stat().st_size):
             rel = p.relative_to(base)
-            if rel.parts[0] in folders.KINDS:
+            if rel.parts[0] in kinds:
                 have[rel.as_posix()] = n
             elif len(rel.parts) > 1:
-                top = astray.setdefault(rel.parts[0], [0, 0])
+                top = astray.setdefault(rel.parts[0], [0, 0, 0])
                 top[0] += 1
                 top[1] += n
+                top[2] |= len(rel.parts) > 2 and rel.parts[1] in kinds  # a models folder copied whole into the store
     misplaced.clear()
     misplaced.update(astray)
     listed = archived(c)
@@ -824,4 +840,62 @@ def state(c) -> dict:
     return {"configured": configured(), "role": st.role if st else None, "folder": folder(), "setting": setting(),
             "reachable": reachable(), "moves": moves, "progress": dict(progress) or None, "folders": space(c),
             "unreadable": [{"rel": r, "error": why} for r, (_n, why) in sorted(unreadable.items())],
-            "misplaced": [{"folder": f"{folder()}/{top}", "count": n, "size": b} for top, (n, b) in sorted(misplaced.items())]}
+            "misplaced": [{"name": top, "folder": f"{folder()}/{top}", "count": n, "size": b, "nested": bool(nested), "moving": top in _tidy}
+                          for top, (n, b, nested) in sorted(misplaced.items())]}
+
+
+# ---------------------------------------------------------------- a models folder copied whole into the store
+def tidy(name: str) -> None:
+    """A put: the folder moved into place by the worker (into_place)."""
+    if name in misplaced and misplaced[name][2]:
+        _tidy.add(name)
+        _wake()
+        events.emit("archive.changed", None)
+
+
+def _into_place(c, name: str) -> None:
+    """store/<name>/loras/x moved to store/loras/x, file by file (the same drive: a rename). A file the store has
+    already with the same size is the same file: the copy in <name> is deleted. One that differs stays, said.
+    Folders left empty go."""
+    global _reconciled
+    top = root() / name
+    kept = []
+    for p in sorted(top.rglob("*")):
+        if not p.is_file() or len(p.relative_to(top).parts) < 2:
+            continue
+        dst = root() / p.relative_to(top)
+        if not dst.exists():
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(p, dst)
+        elif dst.is_file() and dst.stat().st_size == p.stat().st_size:
+            p.unlink()
+        else:
+            kept.append(p.relative_to(top).as_posix())
+    for d in sorted((d for d in top.rglob("*") if d.is_dir()), key=lambda d: len(d.parts), reverse=True):
+        try:
+            d.rmdir()
+        except OSError:
+            pass
+    try:
+        top.rmdir()
+    except OSError:
+        pass
+    if kept:
+        _tell(c, f"Some files in {name} were not moved",
+              f"{len(kept)} file{'s' if len(kept) != 1 else ''} in {folder()}/{name} {'differ' if len(kept) != 1 else 'differs'} from the file of the same name in {folder()}, "
+              f"so {'they were' if len(kept) != 1 else 'it was'} left in {folder()}/{name}. For example: {kept[0]}.")
+    _reconciled = 0.0
+
+
+def delete_stored(c, rels: list[str]) -> None:
+    """Stored files deleted, with what goes with them (previews, info): for a damaged copy. A file a main has stays
+    there."""
+    for rel in rels:
+        if not safe(rel):
+            continue
+        p = root() / rel
+        for q in [p, *_companions(p)] if p.is_file() else []:
+            q.unlink(missing_ok=True)
+        c.execute("DELETE FROM model_archive WHERE rel = ?", (rel,))
+    c.commit()
+    events.emit("archive.changed", None)

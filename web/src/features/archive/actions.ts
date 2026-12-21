@@ -17,6 +17,18 @@ export async function keepModels(names: string[], on: boolean) {
   await Promise.all([again(), queryClient.invalidateQueries({ queryKey: [K.models] })]);
 }
 
+/** A models folder copied whole into the store, moved into place by the server's worker. */
+export async function tidyFolder(name: string) {
+  try { await ok(client.POST('/api/archive/tidy', { body: { name } })); } catch (e) { toastError(e); }
+  await again();
+}
+
+/** Damaged stored files deleted. */
+export async function deleteStored(rels: string[]) {
+  try { await ok(client.POST('/api/archive/delete', { body: { rels } })); } catch (e) { toastError(e); }
+  await again();
+}
+
 export async function dismissMoves(rels: string[]) {
   try { await ok(client.POST('/api/archive/dismiss', { body: { rels } })); } catch (e) { toastError(e); }
   await again();

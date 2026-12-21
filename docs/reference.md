@@ -596,11 +596,17 @@ leaves the archive.
 on each model's row to move it to the archive or backup. Models only there are listed under **In the archive** or
 **In the backup**, with **Restore**. A model that a queued job needs is not moved.
 
-**Always keep.** The pin in a model's row keeps it in its main, whatever the max size. When the models marked Always
+**Always keep.** The pin in a model's row keeps it in its main, whatever the max size. Pinning a model that only the
+archive or backup has copies it back to a main at once. When the models marked Always
 keep alone take more than a main's max size, Tools > Models shows a warning.
 
+**Model folders of node packs.** Every folder in the built-in folder is a model folder, including those node
+packs make (such as `ipadapter`). Folders 2 and 3 use the same names. A models folder copied whole into the archive
+or backup (`backup/models/loras/...`) is shown with **Move into place**.
+
 **Checking files.** ComfyShelf reads the first few kilobytes of each stored file, where the file says how long it
-should be. A file shorter than that was cut short while being copied, and is never brought back. Before deleting a
+should be. A file shorter than that was cut short while being copied, and is never brought back. Tools > Models lists
+it with **Find in Explore** and **Delete**. Before deleting a
 model from a main, ComfyShelf reads both copies whole to make sure they are the same file.
 
 **Verify stored files in the background** reads every stored file whole once, when nothing else is waiting. This

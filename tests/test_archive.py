@@ -480,9 +480,37 @@ def test_model_files_outside_the_kinds_folders_are_not_counted_and_their_folder_
     _put(where / "loras" / "SDXL" / "lcm.safetensors")
     _put(where / "models" / "loras" / "SDXL" / "lcm.safetensors")
     _put(where / "models" / "checkpoints" / "x.safetensors")
+    _put(where / "loras" / "SDXL" / "lcm.preview.png", b"p")
+    _put(where / "models" / "loras" / "SDXL" / "other.safetensors", b"o" * 100)
+    _put(where / "models" / "vae" / "lcm.safetensors", b"different" * 10)
+    _put(where / "vae" / "lcm.safetensors", b"v")
+    _put(where / "ipadapter" / "ip.safetensors")  # a node pack's folder (the built-in folder has it): a model folder
+    (models / "ipadapter").mkdir()
+    _put(where / "notes" / "x.safetensors")  # in no model folder
     archive.work()
-    assert list(archive.archived(c)) == ["loras/SDXL/lcm.safetensors"]
-    assert [(m["folder"], m["count"]) for m in archive.state(c)["misplaced"]] == [("/mnt/archive/models/models", 2)]
+    assert sorted(archive.archived(c)) == ["ipadapter/ip.safetensors", "loras/SDXL/lcm.safetensors", "vae/lcm.safetensors"]
+    assert [(m["name"], m["count"], m["nested"]) for m in archive.state(c)["misplaced"]] == [("models", 4, True), ("notes", 1, False)]
+    archive.tidy("notes")  # (not a models folder copied whole: nothing to move)
+    archive.tidy("models")
+    archive.work()
+    assert (where / "checkpoints" / "x.safetensors").exists() and (where / "loras" / "SDXL" / "other.safetensors").exists()
+    assert not (where / "models" / "loras").exists()  # the same file (same size) was there already: the copy went
+    assert (where / "models" / "vae" / "lcm.safetensors").exists()  # a different file of that name: left, and said
+    assert told == ["1 file in /mnt/archive/models/models differs from the file of the same name in /mnt/archive/models, "
+                    "so it was left in /mnt/archive/models/models. For example: vae/lcm.safetensors."]
+    assert "checkpoints/x.safetensors" in archive.archived(c)
+
+
+def test_a_damaged_stored_file_can_be_deleted(arch):
+    c, models, where, told = arch
+    _mount(where)
+    p = _put(where / "loras" / "cut.safetensors")
+    p.write_bytes(p.read_bytes()[:-10])
+    _put(where / "loras" / "cut.preview.png", b"p")
+    archive.work()
+    assert archive.archived(c)["loras/cut.safetensors"]["complete"] is False
+    archive.delete_stored(c, ["loras/cut.safetensors", "../escape"])
+    assert archive.archived(c) == {} and not list((where / "loras").iterdir())
 
 
 def test_a_backup_copy_of_a_file_still_arriving_is_tried_again_once_it_is_whole(arch, monkeypatch):
@@ -516,3 +544,13 @@ def test_stored_files_are_not_read_whole_in_the_background_unless_asked(arch):
     _put(where / "loras" / "SDXL" / "style.safetensors")
     archive.work()
     assert c.execute("SELECT sha256 FROM model_archive").fetchone()[0] is None
+
+
+def test_always_keep_on_a_model_only_the_store_has_brings_it_back(arch):
+    c, models, where, told = arch
+    _mount(where)
+    _put(where / REL)
+    archive.work()
+    archive.keep(c, [REL.rsplit("/", 1)[-1]], True)
+    archive.work()
+    assert (models / REL).exists()

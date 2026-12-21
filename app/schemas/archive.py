@@ -31,7 +31,7 @@ class ModelFolder(Out):
     kept_over: bool        # the kept models alone are over its max size: it cannot be met
 
 
-class ArchivedModel(Out):
+class ArchivedModel(Out):  # (a stored file)
     rel: str
     size: int
     archived_at: float
@@ -52,7 +52,10 @@ class Unreadable(Out):
 
 
 class Misplaced(Out):
-    folder: str            # a folder in the store that is not a kind's (as the machine names it)
+    name: str              # a folder in the store that is not a kind's
+    folder: str            # ... as the machine names it
+    nested: bool           # a models folder copied whole into the store: it can be moved into place
+    moving: bool           # being moved into place
     count: int             # model files in it
     size: int              # bytes
 

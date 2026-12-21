@@ -24,9 +24,14 @@ case " $COMFY_ARGS " in *" --cache-"*|*" --high-ram "*) cache= ;; esac
 # model folders 2 and 3 (MODELS2_ID, MODELS3_ID: ./shelf folder) are model folders of ComfyUI's too, mains first, so
 # a model in an archive or a backup is never missing while its drive is mounted: it loads from there (more slowly),
 # and ComfyShelf brings it back to a main meanwhile. MODELSn_ROOT: where the folder is (the native engine names it
-# itself); else /modelsN, where compose mounts its drive. The kinds listed are app/folders.py's KINDS
+# itself); else /modelsN, where compose mounts its drive. The kinds listed are app/folders.py's kinds()
 extra=
 paths="$TEMP_DIR/model_folders.yaml"
+# ComfyUI's own kinds of model folder, and every folder the built-in one has (node packs make theirs there)
+kinds=$( { printf '%s\n' checkpoints diffusion_models unet loras vae text_encoders clip clip_vision upscale_models controlnet \
+             embeddings hypernetworks style_models gligen photomaker latent_upscale_models audio_encoders model_patches \
+             frame_interpolation sams ultralytics vae_approx
+           for d in "${MODELS:-/models}"/*/; do [ -d "$d" ] && basename "$d"; done; } | grep -E '^[A-Za-z0-9_.-]+$' | sort -u)
 : > "$paths"
 for role in main archive backup; do
   for n in 2 3; do
@@ -34,9 +39,7 @@ for role in main archive backup; do
     [ -n "$id" ] && [ "$r" = "$role" ] || continue
     root=${root:-/models$n${sub:+/$sub}}
     { echo "comfyshelf_folder_$n:"; echo "  base_path: \"$root\""
-      for k in checkpoints diffusion_models unet loras vae text_encoders clip clip_vision upscale_models controlnet embeddings \
-               hypernetworks style_models gligen photomaker latent_upscale_models audio_encoders model_patches frame_interpolation \
-               sams ultralytics vae_approx; do echo "  $k: $k"; done; } >> "$paths"
+      for k in $kinds; do echo "  $k: $k"; done; } >> "$paths"
   done
 done
 [ -s "$paths" ] && extra="--extra-model-paths-config $paths"

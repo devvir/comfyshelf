@@ -329,6 +329,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/archive/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete
+         * @description Damaged stored files deleted (a few file deletions: done here).
+         */
+        post: operations["delete_api_archive_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/archive/dismiss": {
         parameters: {
             query?: never;
@@ -374,6 +394,26 @@ export interface paths {
         put?: never;
         /** Move */
         post: operations["move_api_archive_move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/archive/tidy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tidy
+         * @description A models folder copied whole into the store, moved into place by the worker (a put).
+         */
+        post: operations["tidy_api_archive_tidy_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6214,6 +6254,12 @@ export interface components {
             count: number;
             /** Folder */
             folder: string;
+            /** Moving */
+            moving: boolean;
+            /** Name */
+            name: string;
+            /** Nested */
+            nested: boolean;
             /** Size */
             size: number;
         };
@@ -8484,6 +8530,39 @@ export interface operations {
             };
         };
     };
+    delete_api_archive_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RelsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     dismiss_api_archive_dismiss_post: {
         parameters: {
             query?: never;
@@ -8560,6 +8639,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["app__routes__archive__MoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tidy_api_archive_tidy_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NameIn"];
             };
         };
         responses: {

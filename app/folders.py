@@ -25,8 +25,8 @@ OLD_MARKER = ".comfyshelf-archive"  # an archive's, before model folders: read a
 MOUNTS = {2: Path("/models2"), 3: Path("/models3")}  # where the API sees folders 2 and 3's drives (docker-compose.yml)
 SLOTS = (2, 3)
 MAIN, ARCHIVE, BACKUP = "main", "archive", "backup"
-# the kinds of model folder ComfyUI looks for directly in each folder (engine/start.sh lists the same): a file
-# anywhere else in a folder is not a model ComfyUI can load
+# the kinds of model folder ComfyUI has out of the box (engine/start.sh lists the same). Node packs add their own
+# (ipadapter, facerestore_models, LLM...): kinds() counts every folder the built-in folder has too
 KINDS = ("checkpoints", "diffusion_models", "unet", "loras", "vae", "text_encoders", "clip", "clip_vision", "upscale_models",
          "controlnet", "embeddings", "hypernetworks", "style_models", "gligen", "photomaker", "latent_upscale_models",
          "audio_encoders", "model_patches", "frame_interpolation", "sams", "ultralytics", "vae_approx")
@@ -68,6 +68,18 @@ class Folder:
         except Exception:  # noqa: BLE001 - no settings (a bare database)
             return 0
         return int(gb) * 1_000_000_000
+
+
+def kinds() -> set[str]:
+    """The folders ComfyUI looks for directly in each model folder: its own, and every folder the built-in one has
+    (node packs make theirs there). A file anywhere else in a folder is not a model ComfyUI can load."""
+    out = set(KINDS)
+    base = builtin_dir()
+    try:
+        out |= {p.name for p in base.iterdir() if p.is_dir() and not p.name.startswith(".")} if base else set()
+    except OSError:
+        pass
+    return out
 
 
 def builtin_dir() -> Path | None:

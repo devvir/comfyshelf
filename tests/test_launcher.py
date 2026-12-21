@@ -1070,8 +1070,9 @@ def test_the_engine_reads_every_model_folder_mains_first(tmp_path):
     bin_.mkdir()
     (bin_ / "python").write_text('#!/bin/sh\necho "$*"\n')
     (bin_ / "python").chmod(0o755)
+    (tmp_path / "models" / "ipadapter").mkdir(parents=True)  # a node pack's folder in the built-in one
     env = {**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}", "DATA": str(tmp_path / "data"), "HOST": "127.0.0.1",
-           "PORT": "1", "MODELS": "/models", "HW_ARGS": "", "TEMP_DIR": str(tmp_path / "tmp")}
+           "PORT": "1", "MODELS": str(tmp_path / "models"), "HW_ARGS": "", "TEMP_DIR": str(tmp_path / "tmp")}
     run_ = lambda e: subprocess.run(["sh", str(ROOT / "engine/start.sh")], env=e, capture_output=True, text=True, timeout=30)  # noqa: E731
     assert "--extra-model-paths-config" not in run_(env).stdout
     out = run_({**env, "MODELS2_ID": "0123456789abcdef", "MODELS2_SUB": "shelf", "MODELS2_ROLE": "backup",
@@ -1079,4 +1080,4 @@ def test_the_engine_reads_every_model_folder_mains_first(tmp_path):
     args = out.stdout.split()
     conf = Path(args[args.index("--extra-model-paths-config") + 1]).read_text()
     assert conf.index('base_path: "/models3"') < conf.index('base_path: "/models2/shelf"')  # the main first
-    assert "  loras: loras" in conf and "  diffusion_models: diffusion_models" in conf
+    assert "  loras: loras" in conf and "  diffusion_models: diffusion_models" in conf and "  ipadapter: ipadapter" in conf

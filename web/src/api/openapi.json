@@ -8205,13 +8205,28 @@
       "title": "Folder",
       "type": "string"
      },
+     "moving": {
+      "title": "Moving",
+      "type": "boolean"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "nested": {
+      "title": "Nested",
+      "type": "boolean"
+     },
      "size": {
       "title": "Size",
       "type": "integer"
      }
     },
     "required": [
+     "name",
      "folder",
+     "nested",
+     "moving",
      "count",
      "size"
     ],
@@ -14215,6 +14230,45 @@
     "summary": "State"
    }
   },
+  "/api/archive/delete": {
+   "post": {
+    "description": "Damaged stored files deleted (a few file deletions: done here).",
+    "operationId": "delete_api_archive_delete_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RelsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete"
+   }
+  },
   "/api/archive/dismiss": {
    "post": {
     "operationId": "dismiss_api_archive_dismiss_post",
@@ -14327,6 +14381,45 @@
      }
     },
     "summary": "Move"
+   }
+  },
+  "/api/archive/tidy": {
+   "post": {
+    "description": "A models folder copied whole into the store, moved into place by the worker (a put).",
+    "operationId": "tidy_api_archive_tidy_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NameIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Tidy"
    }
   },
   "/api/artifacts/{aid}/file": {

@@ -52,6 +52,27 @@ class RelsIn(BaseModel):
     rels: list[str]
 
 
+class NameIn(BaseModel):
+    name: str  # a folder in the store that holds a models folder copied whole
+
+
+@router.post("/api/archive/tidy", response_model=S.Ok, dependencies=[may.root])
+def tidy(body: NameIn):
+    """A models folder copied whole into the store, moved into place by the worker (a put)."""
+    archive.tidy(body.name)
+    return {"ok": True}
+
+
+@router.post("/api/archive/delete", response_model=S.Ok, dependencies=[may.root])
+def delete(body: RelsIn):
+    """Damaged stored files deleted (a few file deletions: done here)."""
+    from fastapi import HTTPException
+    if not archive.reachable():
+        raise HTTPException(409, f"{archive.store_name()[0].upper()}{archive.store_name()[1:]} cannot be reached.")
+    archive.delete_stored(db.connect(), body.rels)
+    return {"ok": True}
+
+
 @router.post("/api/archive/dismiss", response_model=S.Ok, dependencies=[may.root])
 def dismiss(body: RelsIn):
     archive.dismiss(db.connect(), body.rels)
