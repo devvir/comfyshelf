@@ -2002,16 +2002,7 @@
         "links": [
          81,
          87,
-         99,
-         118,
-         140,
-         162,
-         184,
-         206,
-         228,
-         250,
-         272,
-         294
+         99
         ],
         "slot_index": 0
        }
@@ -4344,10 +4335,11 @@
       },
       "widgets_values": [
        "mkl_lab",
-       "per_frame",
+       "target_frame",
+       0,
        1.0
       ],
-      "title": "Part 1: colours of the first picture"
+      "title": "Part 1: colours of its first picture"
      },
      {
       "id": 73,
@@ -4375,7 +4367,8 @@
         "name": "IMAGE",
         "type": "IMAGE",
         "links": [
-         106
+         106,
+         118
         ],
         "slot_index": 0
        }
@@ -4734,10 +4727,11 @@
       },
       "widgets_values": [
        "mkl_lab",
-       "per_frame",
+       "target_frame",
+       0,
        1.0
       ],
-      "title": "Part 2: colours of the first picture"
+      "title": "Part 2: colours of its first picture"
      },
      {
       "id": 79,
@@ -4765,7 +4759,8 @@
         "name": "IMAGE",
         "type": "IMAGE",
         "links": [
-         128
+         128,
+         140
         ],
         "slot_index": 0
        }
@@ -5206,10 +5201,11 @@
       },
       "widgets_values": [
        "mkl_lab",
-       "per_frame",
+       "target_frame",
+       0,
        1.0
       ],
-      "title": "Part 3: colours of the first picture"
+      "title": "Part 3: colours of its first picture"
      },
      {
       "id": 87,
@@ -5237,7 +5233,8 @@
         "name": "IMAGE",
         "type": "IMAGE",
         "links": [
-         150
+         150,
+         162
         ],
         "slot_index": 0
        }
@@ -5678,10 +5675,11 @@
       },
       "widgets_values": [
        "mkl_lab",
-       "per_frame",
+       "target_frame",
+       0,
        1.0
       ],
-      "title": "Part 4: colours of the first picture"
+      "title": "Part 4: colours of its first picture"
      },
      {
       "id": 95,
@@ -5709,7 +5707,8 @@
         "name": "IMAGE",
         "type": "IMAGE",
         "links": [
-         172
+         172,
+         184
         ],
         "slot_index": 0
        }
@@ -6150,10 +6149,11 @@
       },
       "widgets_values": [
        "mkl_lab",
-       "per_frame",
+       "target_frame",
+       0,
        1.0
       ],
-      "title": "Part 5: colours of the first picture"
+      "title": "Part 5: colours of its first picture"
      },
      {
       "id": 103,
@@ -6181,7 +6181,8 @@
         "name": "IMAGE",
         "type": "IMAGE",
         "links": [
-         194
+         194,
+         206
         ],
         "slot_index": 0
        }
@@ -6622,10 +6623,11 @@
       },
       "widgets_values": [
        "mkl_lab",
-       "per_frame",
+       "target_frame",
+       0,
        1.0
       ],
-      "title": "Part 6: colours of the first picture"
+      "title": "Part 6: colours of its first picture"
      },
      {
       "id": 111,
@@ -6653,7 +6655,8 @@
         "name": "IMAGE",
         "type": "IMAGE",
         "links": [
-         216
+         216,
+         228
         ],
         "slot_index": 0
        }
@@ -7094,10 +7097,11 @@
       },
       "widgets_values": [
        "mkl_lab",
-       "per_frame",
+       "target_frame",
+       0,
        1.0
       ],
-      "title": "Part 7: colours of the first picture"
+      "title": "Part 7: colours of its first picture"
      },
      {
       "id": 119,
@@ -7125,7 +7129,8 @@
         "name": "IMAGE",
         "type": "IMAGE",
         "links": [
-         238
+         238,
+         250
         ],
         "slot_index": 0
        }
@@ -7566,10 +7571,11 @@
       },
       "widgets_values": [
        "mkl_lab",
-       "per_frame",
+       "target_frame",
+       0,
        1.0
       ],
-      "title": "Part 8: colours of the first picture"
+      "title": "Part 8: colours of its first picture"
      },
      {
       "id": 127,
@@ -7597,7 +7603,8 @@
         "name": "IMAGE",
         "type": "IMAGE",
         "links": [
-         260
+         260,
+         272
         ],
         "slot_index": 0
        }
@@ -8038,10 +8045,11 @@
       },
       "widgets_values": [
        "mkl_lab",
-       "per_frame",
+       "target_frame",
+       0,
        1.0
       ],
-      "title": "Part 9: colours of the first picture"
+      "title": "Part 9: colours of its first picture"
      },
      {
       "id": 135,
@@ -8069,7 +8077,8 @@
         "name": "IMAGE",
         "type": "IMAGE",
         "links": [
-         282
+         282,
+         294
         ],
         "slot_index": 0
        }
@@ -8510,10 +8519,11 @@
       },
       "widgets_values": [
        "mkl_lab",
-       "per_frame",
+       "target_frame",
+       0,
        1.0
       ],
-      "title": "Part 10: colours of the first picture"
+      "title": "Part 10: colours of its first picture"
      },
      {
       "id": 143,
@@ -9828,7 +9838,7 @@
      },
      {
       "id": 118,
-      "origin_id": 66,
+      "origin_id": 73,
       "origin_slot": 0,
       "target_id": 78,
       "target_slot": 1,
@@ -10004,7 +10014,7 @@
      },
      {
       "id": 140,
-      "origin_id": 66,
+      "origin_id": 79,
       "origin_slot": 0,
       "target_id": 86,
       "target_slot": 1,
@@ -10180,7 +10190,7 @@
      },
      {
       "id": 162,
-      "origin_id": 66,
+      "origin_id": 87,
       "origin_slot": 0,
       "target_id": 94,
       "target_slot": 1,
@@ -10356,7 +10366,7 @@
      },
      {
       "id": 184,
-      "origin_id": 66,
+      "origin_id": 95,
       "origin_slot": 0,
       "target_id": 102,
       "target_slot": 1,
@@ -10532,7 +10542,7 @@
      },
      {
       "id": 206,
-      "origin_id": 66,
+      "origin_id": 103,
       "origin_slot": 0,
       "target_id": 110,
       "target_slot": 1,
@@ -10708,7 +10718,7 @@
      },
      {
       "id": 228,
-      "origin_id": 66,
+      "origin_id": 111,
       "origin_slot": 0,
       "target_id": 118,
       "target_slot": 1,
@@ -10884,7 +10894,7 @@
      },
      {
       "id": 250,
-      "origin_id": 66,
+      "origin_id": 119,
       "origin_slot": 0,
       "target_id": 126,
       "target_slot": 1,
@@ -11060,7 +11070,7 @@
      },
      {
       "id": 272,
-      "origin_id": 66,
+      "origin_id": 127,
       "origin_slot": 0,
       "target_id": 134,
       "target_slot": 1,
@@ -11236,7 +11246,7 @@
      },
      {
       "id": 294,
-      "origin_id": 66,
+      "origin_id": 135,
       "origin_slot": 0,
       "target_id": 142,
       "target_slot": 1,

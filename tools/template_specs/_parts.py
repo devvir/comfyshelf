@@ -145,22 +145,27 @@ def story_parts(b: Builder, llm: Out, words: Out, n: int) -> list[Out]:
                       case_insensitive=True, multiline=True, dotall=False, group_index=1)[0] for k in range(1, n + 1)]
 
 
-def match_colours(b: Builder, frames: Out, reference: Out, title: str) -> Out:
-    """Every frame matched to the colours of a reference picture (ComfyUI's ColorTransfer, mkl_lab). A video made from
-    the last frame of another drifts in colour a little each time (the frame goes through the VAE again, and the
-    4-step LoRA warms and saturates), and the drift adds up from part to part: matched, each part starts clean."""
-    return b.add("ColorTransfer", title=title, image_target=frames, image_ref=reference, method="mkl_lab", source_stats="per_frame", strength=1.0)[0]
+def match_colours(b: Builder, frames: Out, start: Out, title: str) -> Out:
+    """A part's colours brought back to those of the picture it started from (ComfyUI's ColorTransfer, mkl_lab). A
+    video made from a picture comes out of the VAE and the 4-step LoRA a little warmer and more saturated, and from
+    part to part that adds up. The part's first frame is that picture again, so the change that takes the first frame
+    back to the picture is worked out once and applied to every frame alike (target_frame): the drift goes, and what
+    changes within the part (the light, what comes into view) stays. Matched frame by frame to one picture, every
+    frame was forced to that picture's colours, whatever it showed by then."""
+    return b.add("ColorTransfer", title=title, image_target=frames, image_ref=start, method="mkl_lab", source_stats="target_frame",
+                 strength=1.0, **{"source_stats.target_index": 0})[0]
 
 
 def in_parts(b: Builder, w: "Wan", prompts: list[Out], start: Out, width: Out | int, height: Out | int) -> Out:
     """A video made a part at a time (Wan 2.2 image to video, 81 frames each): each part starts from the last frame
-    of the part before, with its own prompt, its colours matched to the first picture's; the parts joined into one video."""
-    video, original = None, start
+    of the part before, with its own prompt, its colours brought back to those of the frame it started from; the parts
+    joined into one video."""
+    video = None
     for i, pos in enumerate(prompts, 1):
         with b.stage(f"Part {i}"):
             v = b.add("WanImageToVideo", title=f"Part {i}: size and length", positive=pos, negative=w.neg, vae=w.vae, start_image=start,
                       width=width, height=height, length=81, batch_size=1)
-            frames = match_colours(b, w.sample(b, v[0], v[1], v[2]), original, f"Part {i}: colours of the first picture")
+            frames = match_colours(b, w.sample(b, v[0], v[1], v[2]), start, f"Part {i}: colours of its first picture")
             start = b.add("ImageFromBatch", title=f"Part {i}: last frame", image=frames, batch_index=-1, length=1)[0]
             if video is None:
                 video = frames

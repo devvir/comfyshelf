@@ -911,9 +911,7 @@
         "links": [
          10,
          16,
-         28,
-         47,
-         69
+         28
         ],
         "slot_index": 0
        }
@@ -1408,10 +1406,11 @@
       },
       "widgets_values": [
        "mkl_lab",
-       "per_frame",
+       "target_frame",
+       0,
        1.0
       ],
-      "title": "Part 1: colours of the first picture"
+      "title": "Part 1: colours of its first picture"
      },
      {
       "id": 21,
@@ -1439,7 +1438,8 @@
         "name": "IMAGE",
         "type": "IMAGE",
         "links": [
-         35
+         35,
+         47
         ],
         "slot_index": 0
        }
@@ -1798,10 +1798,11 @@
       },
       "widgets_values": [
        "mkl_lab",
-       "per_frame",
+       "target_frame",
+       0,
        1.0
       ],
-      "title": "Part 2: colours of the first picture"
+      "title": "Part 2: colours of its first picture"
      },
      {
       "id": 27,
@@ -1829,7 +1830,8 @@
         "name": "IMAGE",
         "type": "IMAGE",
         "links": [
-         57
+         57,
+         69
         ],
         "slot_index": 0
        }
@@ -2270,10 +2272,11 @@
       },
       "widgets_values": [
        "mkl_lab",
-       "per_frame",
+       "target_frame",
+       0,
        1.0
       ],
-      "title": "Part 3: colours of the first picture"
+      "title": "Part 3: colours of its first picture"
      },
      {
       "id": 35,
@@ -2900,7 +2903,7 @@
      },
      {
       "id": 47,
-      "origin_id": 14,
+      "origin_id": 21,
       "origin_slot": 0,
       "target_id": 26,
       "target_slot": 1,
@@ -3076,7 +3079,7 @@
      },
      {
       "id": 69,
-      "origin_id": 14,
+      "origin_id": 27,
       "origin_slot": 0,
       "target_id": 34,
       "target_slot": 1,
