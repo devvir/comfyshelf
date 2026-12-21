@@ -297,6 +297,41 @@ def forget(c: sqlite3.Connection, jobs: list[str]) -> int:
     return n
 
 
+GRACE = 3600  # s: an artifact whose job is neither in line nor in the library is let go after this (its image may still be on its way)
+
+
+def sweep(c: sqlite3.Connection, settings, now: float | None = None) -> int:
+    """Artifacts nothing holds any more, deleted: those of a job with no image in the library (trashed ones count
+    as held) and not in line or running, such as a job that failed or was cancelled, or an image deleted while
+    ComfyShelf was not told. Then files in the artifacts folder no artifact names (and their thumbnails). How many
+    artifacts and files went."""
+    from .states import ACTIVE, sql_in
+    now = time.time() if now is None else now
+    jobs = [r[0] for r in c.execute(
+        f"SELECT DISTINCT a.job FROM artifacts a WHERE COALESCE(a.made_at, 0) < ? "
+        f"AND NOT EXISTS (SELECT 1 FROM images i WHERE i.job = a.job) "
+        f"AND NOT EXISTS (SELECT 1 FROM queue q WHERE q.id = a.job AND q.state IN {sql_in(ACTIVE)})", (now - GRACE,))]
+    n = forget(c, jobs) if jobs else 0
+    root = folder(settings)
+    if not root.is_dir():
+        return n
+    named = {str(Path(r[0]).resolve()) for r in c.execute("SELECT path FROM artifacts")}
+    for p in sorted(root.rglob("*"), key=lambda p: len(p.parts), reverse=True):
+        try:
+            if p.is_dir():
+                p.rmdir()  # a job's folder, once empty
+            elif p.name.endswith(".thumb.webp") and p.name.startswith("."):
+                stem = p.name[1:-len(".thumb.webp")]
+                if not any(q.stem == stem and not q.name.startswith(".") for q in p.parent.iterdir()):
+                    p.unlink()  # a thumbnail whose picture is gone
+            elif str(p.resolve()) not in named and p.stat().st_mtime < now - GRACE:
+                p.unlink()
+                n += 1
+        except OSError:
+            continue
+    return n
+
+
 THUMB = 384  # px, the longer side of an artifact's thumbnail
 
 

@@ -1159,6 +1159,11 @@ picture a video started from stays in the gallery, and so does its artifact copy
 its artifacts, and the picture in the gallery stays. Deleting the picture leaves the video's artifact. The copy takes
 no extra space when the two are on the same drive.
 
+**Nothing is kept for nothing.** An artifact is kept only while its image is in the library or the trash, or its
+job is still waiting or running. The artifacts of a job that failed or was cancelled are deleted once the job has
+ended and they are an hour old. So are those of an image that was deleted without ComfyShelf knowing. Files in the artifacts folder
+that belong to no artifact are deleted too.
+
 **Originals and earlier videos.** An enhanced image takes over the artifacts of its original, so the list runs from the
 first step to the last. An extended video does the same with the video before it, and every earlier version is kept.
 Each original's label says what was done to it next, such as **Before face** or **Before smoother motion**.
