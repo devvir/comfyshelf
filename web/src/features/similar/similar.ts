@@ -14,8 +14,16 @@ export const SORT = 'similar';
 const KEY = ['similar', 'measures'];
 
 /** The measures of likeness, and how much of the library each can compare so far. */
-export const useMeasures = () => useQuery({ queryKey: KEY, queryFn: () => ok(client.GET('/api/similar/measures')), staleTime: 15_000 });
-const measures = () => queryClient.getQueryData<Measure[]>(KEY) ?? [];
+// kept while the page is open (gcTime): the image menu reads them with nothing else watching, and the cache's usual
+// five minutes would drop them, leaving Similar out of the next menu
+const query = { queryKey: KEY, queryFn: () => ok(client.GET('/api/similar/measures')), staleTime: 15_000, gcTime: Infinity };
+export const useMeasures = () => useQuery(query);
+/** As the page has them, for a menu built at once; none yet: asked for now, for the next menu. */
+const measures = () => {
+  const have = queryClient.getQueryData<Measure[]>(KEY);
+  if (!have) void queryClient.prefetchQuery(query);
+  return have ?? [];
+};
 
 /** How many images look like this one, by each measure (the side panel). */
 export const useNear = (id: number) => useQuery({ queryKey: ['similar', 'near', id], queryFn: () => ok(client.GET('/api/similar/{iid}', { params: { path: { iid: id } } })), staleTime: 15_000 });

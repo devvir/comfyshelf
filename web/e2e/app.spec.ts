@@ -2456,6 +2456,27 @@ test("a video's Enhance menu: the templates that work on a video, each with a wi
   await ctx.close();
 });
 
+test("a video's menu has Enhance every time, also after the page has been open a while", async ({ browser }) => {
+  const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  await page.clock.install();
+  await page.route(/\/api\/images\?/, async r => {  // the first card is a video (this library has none)
+    const res = await r.fetch(), body = await res.json();
+    if (body.items?.[0]) body.items[0] = { ...body.items[0], path: 'videos/default/clip.webm', file: '/clip.webm' };
+    await r.fulfill({ response: res, json: body });
+  });
+  await page.goto('/#tab=gallery');
+  await expect(cards(page).first().getByLabel('Video')).toBeVisible();
+  for (const wait of ['00:01', '06:00']) {  // the first menu, then one after the cache's five minutes
+    await page.clock.fastForward(wait);
+    await cards(page).first().click({ button: 'right' });
+    await expect(menu(page).getByText('Enhance', { exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menu(page)).toHaveCount(0);
+  }
+  await ctx.close();
+});
+
 test('a template window: a missing model drops away when another is picked for its setting, and Queue is enabled', async ({ browser }) => {
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();

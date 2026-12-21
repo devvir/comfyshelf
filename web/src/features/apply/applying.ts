@@ -28,7 +28,9 @@ export function applicableNow(): Applicable[] {
 
 export async function applicable(): Promise<Applicable[]> {
   try {
-    return await queryClient.ensureQueryData({ queryKey: KEY, staleTime: 600_000, queryFn: () => ok(client.GET('/api/apply')) });
+    // kept while the page is open (gcTime): a menu reads it with nothing else watching it, so the cache's usual
+    // five minutes would drop it and the next menu would open without Enhance
+    return await queryClient.ensureQueryData({ queryKey: KEY, staleTime: 600_000, gcTime: Infinity, queryFn: () => ok(client.GET('/api/apply')) });
   } catch { return []; }
 }
 
