@@ -1,5 +1,5 @@
 // One image in the gallery: the picture (its own aspect), stars (yours, else predicted, outlined), and its settings.
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Card as CardT } from '../../api/types';
 import { isVideo, num, stars } from '../../lib/format';
 import { onCards, useOnCards } from '../attributes/api';
@@ -25,6 +25,27 @@ function Making({ id }: { id: string }) {
   return <>{frame ? <img src={frame} alt="" draggable={false} data-ok /> : <div className={s.blank} />}<span className={s.making}>In progress</span></>;
 }
 
+const labelOf = (it: CardT) => `Image ${it.prompt_alias || '#' + (it.prompt_hash || '').slice(0, 8)}, ${it.model_alias || it.model || 'no metadata'}, seed ${num(it.seed)}`;
+const ratio = (it: CardT) => it.width && it.height ? { '--ar': `${it.width}/${it.height}` } as React.CSSProperties : undefined;
+
+/** A card far from view (ui/Near): its place and size only, as light as can be. Named and numbered as the card is,
+ * so the arrows, a range picked with Shift and the selection count it where it is. */
+export const CardShell = ({ it, i, picked }: { it: CardT; i: number; picked: boolean }) =>
+  <div className={s.shell} data-i={i} data-picked={picked || undefined} aria-label={labelOf(it)} style={ratio(it)}><div /></div>;
+
+/** The caption's height as drawn (the cards far from view are that much taller than their pictures): read from a card
+ * once, and again when what the captions show changes. */
+let capFor: string | null = null;
+function useCaptionHeight(el: React.RefObject<HTMLDivElement | null>, shown: string) {
+  useLayoutEffect(() => {
+    if (capFor === shown) return;
+    const cap = el.current?.querySelector<HTMLElement>(`.${s.cap}`);
+    if (!cap) return;
+    capFor = shown;
+    document.documentElement.style.setProperty('--cs-cap', `${cap.offsetHeight}px`);
+  }, [el, shown]);
+}
+
 /** tag: what sets this card apart in its stack (its Z value), shown on the picture. */
 export const Card = memo(function Card({ it, i, current, picked, tag }: { it: CardT; i: number; current: boolean; picked: boolean; tag?: string }) {
   const [loaded, setLoaded] = useState(false);
@@ -43,12 +64,13 @@ export const Card = memo(function Card({ it, i, current, picked, tag }: { it: Ca
   const head = on('model') && (it.model_alias || it.model) || '';  // (the LoRAs have a line of their own: beside the model they were cut off)
   const line = [on('steps') && `S=${num(it.steps)}`, on('seed') && `Z=${num(it.seed)}`, on('cfg') && `CFG=${num(it.cfg)}`, on('dims') && sizeMade(it)].filter(Boolean).join(' ');
   const how = [on('sampler') && it.sampler, on('scheduler') && it.scheduler].filter(Boolean).join(' | ');
+  useCaptionHeight(el, shown);
   const extra = onCards().filter(a => it.attrs?.[a.id]).map(a => `${a.label}: ${textOf(a, it.attrs![a.id].value)}`).join(' · ');
   return (
     <div ref={el} className={s.card} role="option" aria-selected={picked} tabIndex={current || first ? 0 : -1}
-      aria-label={`Image ${it.prompt_alias || '#' + (it.prompt_hash || '').slice(0, 8)}, ${it.model_alias || it.model || 'no metadata'}, seed ${num(it.seed)}`}
+      aria-label={labelOf(it)}
       data-i={i} data-making={it.making || undefined} data-queued={waiting || undefined} data-trashed={it.trashed ? true : undefined} data-current={current || undefined} data-picked={picked || undefined} data-gone={gone || undefined} draggable
-      style={it.width && it.height ? { '--ar': `${it.width}/${it.height}` } as React.CSSProperties : undefined}>
+      style={ratio(it)}>
       {it.making ? waiting ? <Queued /> : <Making id={it.making} /> : <img loading="lazy" src={it.thumb} alt="" draggable={false} data-ok={loaded || undefined} onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />}
       {!it.making && isVideo(it.path) && <span className={s.video} aria-label="Video">▶</span>}
       {on('stars') && <span className={s.stars} data-auto={!it.stars || undefined}>{stars(it.stars || it.auto)}</span>}

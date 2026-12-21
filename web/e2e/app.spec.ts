@@ -2688,3 +2688,20 @@ for (const grouped of [false, true]) test(`the gallery keeps its order through a
   await menu(page).getByText('Generated', { exact: true }).click();
   if (grouped) { await page.getByLabel('Group by').first().click(); await page.getByRole('option', { name: 'none', exact: true }).click(); }
 });
+
+test('the gallery draws only the cards near the view, and keeps every place while scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 320 });
+  const all = page.locator('[data-gallery] [data-i]'), drawn = page.locator('[data-gallery] [role=option][data-i]');
+  await expect(all.first()).toBeVisible();
+  const n = await all.count();
+  await expect.poll(() => drawn.count()).toBeLessThan(n);  // the far ones are stand-ins
+  const view = page.locator('[data-scroll]').first(), height = () => view.evaluate(v => v.scrollHeight);
+  const tall = await height();
+  await view.evaluate(v => v.scrollTo({ top: v.scrollHeight }));
+  await expect(all.last()).toHaveAttribute('role', 'option');  // drawn once near
+  await expect(all.first()).not.toHaveAttribute('role', 'option');
+  await view.evaluate(v => v.scrollTo({ top: 0 }));
+  await expect(all.first()).toHaveAttribute('role', 'option');
+  expect(Math.abs(await height() - tall)).toBeLessThan(80);  // the stand-ins were about as tall as the cards
+  await page.keyboard.press('Escape');
+});

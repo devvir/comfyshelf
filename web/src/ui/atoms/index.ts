@@ -12,5 +12,6 @@ export { SectionTitle, Hint, Tag, TextBlock, Code, Link, Clickable } from './Tex
 export { Thumb, Notice, ProgressBar, Tip, ExpandButton, Table, tableText, Accordion, Count } from './Visual';
 export { Resizer, clamp } from './Resizer';
 export { AliasText } from './AliasText';
+export { Near, type NearProps } from './Near';
 export { TagsField } from './TagsField';
 export { Group, Stack, Text, Title, Paper, Loader, useDebouncedCallback, useDebouncedValue } from './Layout';

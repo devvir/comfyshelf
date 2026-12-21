@@ -57,3 +57,10 @@
 @media (hover: none) { .select { display: none; } }
 .video { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
   padding-left: 3px; background: rgba(0, 0, 0, .55); color: #fff; font-size: 16px; pointer-events: none; }  /* a video: its card shows a frame */
+
+/* a card far from view (ui/Near): its picture's shape and a caption's height, no more. Drawn before, it fills the
+   box its card had (data-shaped). */
+.shell { border: 1px solid var(--cs-line); border-radius: 10px; background: var(--cs-panel); padding-bottom: var(--cs-cap, 58px); box-sizing: border-box; }
+.shell > div { aspect-ratio: var(--ar, 3/4); background: #10131a; border-radius: 10px 10px 0 0; }
+[data-shaped] > .shell { position: absolute; inset: 0; padding: 0; }
+[data-shaped] > .shell > div { display: none; }

@@ -7,8 +7,8 @@ import { EXACT_PROMPT, axisLabel, bucket, cellKey, distinct, fieldValue, valueOf
 import { layersOf, stacks } from '../../lib/stack';
 import { useSession } from '../../store/session';
 import { ui, useUi } from '../../store/ui';
-import { SortHandle, Tip, useFlip, usePhone, useSortable } from '../../ui';
-import { Card } from './Card';
+import { Near, SortHandle, Tip, useFlip, usePhone, useSortable } from '../../ui';
+import { Card, CardShell } from './Card';
 import { Stack } from './Stack';
 import { CUSTOM, MAX_PLACED, useGalleryPage } from './useGallery';
 import s from './Body.module.css';
@@ -23,9 +23,14 @@ function Cards({ items, index, except, within }: { items: CardT[]; index: Index;
   return stacked ? <Stacks items={items} index={index} except={except} within={within} /> : <Plain items={items} index={index} />;
 }
 
+/** Each card is drawn only near the screen (ui/Near); the current one always, so the keyboard keeps its place. */
 function Plain({ items, index }: { items: CardT[]; index: Index }) {
   const current = useSession(x => x.current), picked = useSession(x => x.picked);
-  return <>{items.map(it => <Card key={it.id} it={it} i={index.get(it)!} current={it.id === current} picked={picked.has(it.id)} />)}</>;
+  return <>{items.map(it => {
+    const i = index.get(it)!, on = picked.has(it.id), here = it.id === current;
+    return <Near key={it.id} id={`card:${it.id}`} className={s.slot} keep={here} away={<CardShell it={it} i={i} picked={on} />}>
+      {() => <Card it={it} i={i} current={here} picked={on} />}</Near>;
+  })}</>;
 }
 
 const NONE: string[] = [], EMPTY: CardT[] = [];
@@ -35,7 +40,13 @@ function Stacks({ items, index, except = NONE, within = NONE }: { items: CardT[]
   const z = useUi(u => u.z), layer = useUi(u => u.layer), all = useGalleryPage(p => p.items);
   const layers = layersOf(all, z);
   const list = useMemo(() => stacks(items, z, except), [items, z, except]);
-  return <>{list.map(st => <Stack key={st.key} st={st} layers={layers} layer={layer && layers.includes(layer) ? layer : null} index={index} except={except} within={within} />)}</>;
+  const current = useSession(x => x.current), picked = useSession(x => x.picked);
+  return <>{list.map(st => {
+    const top = st.cards[0], here = st.cards.some(c => c.id === current);
+    const away = <div className={s.pile} data-cell={st.cards.map(c => index.get(c)).join()}><CardShell it={top} i={index.get(top)!} picked={picked.has(top.id)} /></div>;
+    return <Near key={st.key} id={`stack:${st.key}`} className={s.slot} keep={here} away={away}>
+      {() => <Stack st={st} layers={layers} layer={layer && layers.includes(layer) ? layer : null} index={index} except={except} within={within} />}</Near>;
+  })}</>;
 }
 
 function Grid({ items, index, within }: { items: CardT[]; index: Index; within?: Within }) {

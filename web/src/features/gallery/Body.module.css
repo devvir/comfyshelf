@@ -44,3 +44,8 @@
 .matrix[data-phone] tbody tr:not(.named) > td { border-top: 0; }
 
 @media (max-width: 48em), (pointer: coarse) and (max-height: 32em) { .grid { grid-template-columns: repeat(var(--across, 2), minmax(0, 1fr)); gap: 8px; } .grid[data-stacks] { gap: 12px; } }  /* a phone: cards across, as its toolbar sets (two unless changed) */
+/* each card's place (ui/Near): the card fills it, as tall as its row */
+.slot { display: grid; min-width: 0; position: relative; }
+.pile { display: grid; }
+[data-shaped] > .pile { position: absolute; inset: 0; }
+[data-shaped] > .pile > * { height: 100%; }
