@@ -101,6 +101,7 @@ class Access(Out):
     profile: ProfileOut | None  # the space they are in
     profiles: list[ProfileOut]  # the spaces they may switch to (one: no switching shown)
     can_add: bool            # may put images in this space (not root in another user's own)
+    install: str             # this install's id: another one finding it on the network knows it is not itself
 
 
 class Reach(Out):

@@ -16,6 +16,10 @@
       "title": "Guest",
       "type": "boolean"
      },
+     "install": {
+      "title": "Install",
+      "type": "string"
+     },
      "level": {
       "title": "Level",
       "type": "string"
@@ -65,7 +69,8 @@
      "user",
      "profile",
      "profiles",
-     "can_add"
+     "can_add",
+     "install"
     ],
     "title": "Access",
     "type": "object"

@@ -6,6 +6,7 @@ import time
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel
 
+from ..importing import nearby
 from .. import access, db, manager, may, prefs, users
 from .. import schemas as S
 
@@ -70,7 +71,8 @@ def state():
     plist = users.profiles_of(c, w.user) if w else []
     return {"protected": access.protected(), "signed_in": w is not None, "asked": access.asked(), "level": access.level(), "guest": users.guest_enabled(),
             "user": _user_out(c, w.user) if w else None, "profile": _profile_out(c, w.profile, w) if w else None,
-            "profiles": [_profile_out(c, p, w) for p in plist], "can_add": bool(w and w.can_add)}
+            "profiles": [_profile_out(c, p, w) for p in plist], "can_add": bool(w and w.can_add),
+            "install": nearby.install_id()}
 
 
 class SignIn(BaseModel):

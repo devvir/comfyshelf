@@ -41,7 +41,8 @@ def test_a_comfyshelf_on_the_network_is_found_and_other_servers_and_this_one_are
     monkeypatch.setenv("WEB_PORT", str(shelf))
     monkeypatch.setattr(nearby, "ports", lambda: [shelf, other])
     assert nearby.find() == [{"address": f"http://127.0.0.1:{shelf}", "name": nearby.find()[0]["name"]}]
-    monkeypatch.setattr(nearby, "own_ip", lambda: "127.0.0.1")  # the one found is this install: left out
+    monkeypatch.setattr(nearby, "install_id", lambda: "me")
+    monkeypatch.setattr(_Shelf, "body", {**_Shelf.body, "install": "me"})  # the one found is this install: left out
     assert nearby.find() == []
 
 

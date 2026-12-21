@@ -3580,6 +3580,8 @@ export interface components {
             can_add: boolean;
             /** Guest */
             guest: boolean;
+            /** Install */
+            install: string;
             /** Level */
             level: string;
             profile: components["schemas"]["ProfileOut"] | null;
