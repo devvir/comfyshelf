@@ -6970,6 +6970,8 @@ export interface components {
         QueueJob: {
             /** Card */
             card?: string | null;
+            /** Card Id */
+            card_id?: string | null;
             /** Cfg */
             cfg?: number | null;
             /** Denoise */

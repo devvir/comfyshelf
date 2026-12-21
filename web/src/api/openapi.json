@@ -10553,6 +10553,17 @@
       ],
       "title": "Card"
      },
+     "card_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Card Id"
+     },
      "cfg": {
       "anyOf": [
        {

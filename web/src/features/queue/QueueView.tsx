@@ -213,7 +213,7 @@ export function QueueView() {
   // so bars neither come nor go as the jobs on its side engines start and end
   const byCard = useRef(new Map<string, { jobs: QueueJob[]; seen: number }>());
   const fresh = new Map<string, QueueJob[]>(), clock = performance.now();  // eslint-disable-line react/purity -- when each card was last seen running: the render's own time
-  for (const j of running) fresh.set(j.card ?? '', [...(fresh.get(j.card ?? '') ?? []), j]);
+  for (const j of running) { const k = j.card_id ?? j.card ?? ''; fresh.set(k, [...(fresh.get(k) ?? []), j]); }  // by the card itself: its name can change (not answering)
   for (const [k, v] of byCard.current) if (!going || (!fresh.has(k) && clock - v.seen > HOLD_BAR_MS)) byCard.current.delete(k);
   for (const [k, jobs] of fresh) byCard.current.set(k, { jobs, seen: clock });
   const bars = [...byCard.current].map(([k, v]) => [k, v.jobs] as const).sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));

@@ -18,6 +18,7 @@ from .states import ACTIVE, ENDED, IMG, JOB, sql_in
 # past it: a stuck engine or card shows itself instead of "~0 s left" for hours
 OVERDUE, OVERDUE_MIN_S = 3.0, 300.0
 
+_labels: dict[str, str] = {}  # engine id -> its card's name as last read (engines.machine)
 _info: dict[str, dict] = {}  # job id -> its summary: read from its queue row (or its graph) once per server run
 
 KEPT = 20000  # summaries kept in memory: more than most queues hold (a longer queue keeps those it was asked for)
@@ -294,13 +295,18 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
     now = time.time()
     from . import engines
     machine = engines.machine.all if engines.machine else []
-    n_engines, cards = max(1, len(machine)), {e.id: e.label or f"Card {i + 1}" for i, e in enumerate(machine)}
+    for e in machine:  # a card's name as last known: one that stops answering keeps it (its jobs are shown under one name)
+        if e.label:
+            _labels[e.id] = e.label
+    n_engines, cards = max(1, len(machine)), {e.id: _labels.get(e.id) or f"Card {i + 1}" for i, e in enumerate(machine)}
+    card_of = {e.id: e.id for e in machine}  # each engine's card, by the card's own engine
     cards[engines.SHARED] = engines.EVERY  # a job given every card (speed.py)
     # a side engine's job (side.py): on its card, by the side engine's own number
     sides = {e.id: e for e in (engines.machine.side if engines.machine else [])}
     for sid in sides:
         k = (engines.side_of(sid) or (0, 0))[0]
         cards[sid] = cards.get(machine[k - 1].id) if 0 < k <= len(machine) else sides[sid].label
+        card_of[sid] = machine[k - 1].id if 0 < k <= len(machine) else sid
     # the space the request is in (users.py): its own jobs in full; another space's job only takes its place in line
     w = users.current()
     P, root = users.profile_id(), (w.root if w else True)
@@ -344,6 +350,7 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
         run["overdue"] = bool(run["estimate"]) and run["elapsed"] > max(OVERDUE * run["estimate"], run["estimate"] + OVERDUE_MIN_S)
         if root and (n_engines > 1 or run_row["engine"] in sides):
             run["card"] = cards.get(run_row["engine"])  # which card runs it: root's to know
+            run["card_id"] = card_of.get(run_row["engine"], run_row["engine"])  # the same card whatever it is called
             if run_row["engine"] in sides:
                 run["side"] = f"Side {engines.side_of(run_row['engine'])[1]}"  # which of the card's side engines
         if mine(run_row):
