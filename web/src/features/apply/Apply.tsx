@@ -7,9 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { queryClient } from '../../api/queries';
 import { errorText } from '../../api/client';
 import type { ApplySetting } from '../../api/types';
-import {
-  Dialog, DialogBody, DialogHeader, DialogLayout, FormGrid, FormRow, GhostButton, Group, PointPicker, QueueFooter, SeedsPicker, Thumb, ValueField, useDirty, type Point, type Seeds,
-} from '../../ui';
+import { Dialog, DialogBody, DialogHeader, DialogLayout, FormGrid, FormRow, GhostButton, Group, KeepOriginal, PointPicker, QueueFooter, SeedsPicker, Thumb, type Point, type Seeds, useDirty, ValueField } from '../../ui';
 import { openApplied } from '../canvas/actions';
 import { TaskNotices } from '../task/TaskNotices';
 import { usePicked } from './picked';
@@ -38,6 +36,7 @@ function Window({ req, close }: { req: ApplyRequest; close: () => void }) {
   const { data, error } = useQuery({ queryKey: ['apply-settings', req.path, req.it.id, req.opened], gcTime: 0, queryFn: () => settingsOf(req) });
   // what was changed here; the rest as the template has it (a refresh, after a download, keeps the changes)
   const [edits, setEdits] = useState<Record<string, unknown>>({}), [busy, setBusy] = useState(false), [failed, setFailed] = useState<string | null>(null);
+  const [keep, setKeep] = useState(false);  // the file it is applied to stays in the gallery too (the result's artifact either way)
   // a missing file a setting names is needed only while that setting still names it
   const missing = data?.missing.filter(m => !m.setting || (m.setting in edits ? edits[m.setting] : data.settings.find(s => s.name === m.setting)?.value) === m.name);
   const blocked = !!missing?.length;
@@ -50,13 +49,13 @@ function Window({ req, close }: { req: ApplyRequest; close: () => void }) {
     setBusy(true); setFailed(null);
     const changed = Object.fromEntries(Object.entries(edits).filter(([, v]) => v !== undefined));
     const chosen = seeds.mode === 'same' ? { ...seeds, mode: 'list' as const, spec: String(data?.seed) } : seeds;  // this same seed: the try's own
-    try { await queue(req, front, changed, chosen); close(); }
+    try { await queue(req, front, changed, chosen, keep); close(); }
     catch (e) { setFailed(errorText(e)); }
     finally { setBusy(false); }
   };
   const fields = data?.settings.filter(s => !s.random) ?? [];
   // changed here and not queued: closing the window asks first
-  useDirty(!busy && (seedsSet || Object.entries(edits).some(([k, v]) => v !== undefined && v !== data?.settings.find(s => s.name === k)?.value)));
+  useDirty(!busy && (seedsSet || keep || Object.entries(edits).some(([k, v]) => v !== undefined && v !== data?.settings.find(s => s.name === k)?.value)));
   const pointsOf = (s: ApplySetting): Point[] => { try { const v = JSON.parse(String(valueOf(s) || '[]')); return Array.isArray(v) ? v : []; } catch { return []; } };
   const unpicked = fields.find(s => s.points && !pointsOf(s).length);  // where a person is, not clicked yet
   const pick = fields.find(s => s.points), clicked = pick && pointsOf(pick).length ? JSON.stringify(pointsOf(pick)) : null;
@@ -79,6 +78,7 @@ function Window({ req, close }: { req: ApplyRequest; close: () => void }) {
                 <ValueField s={s} value={valueOf(s)} onChange={v => setEdits(x => ({ ...x, [s.name]: v }))} /></FormRow>)}
           {seeded && <FormRow full><SeedsPicker value={seeds} onChange={v => { setSeeds(v); setSeedsSet(true); }} each={req.ids.length > 1} note=""
             same={data?.seed != null ? `This same seed (${data.seed})` : ''} /></FormRow>}
+          {req.artifact == null && <KeepOriginal value={keep} onChange={setKeep} />}
         </FormGrid>
       </DialogLayout></DialogBody>
       <QueueFooter label={n > 1 ? `Queue ${n}` : 'Queue'} disabled={!data || blocked || !!unpicked} busy={busy} onQueue={send} onClose={close}

@@ -16,7 +16,7 @@ import { scopeIds, scopes, type Scope } from '../../lib/scope';
 import { autoOpenPreview, useSession, type EnhanceRequest } from '../../store/session';
 import { ui } from '../../store/ui';
 import {
-  ComfySelect, Dialog, DialogBody, DialogLayout, Dropdown, FormGrid, FormRow, Hint, NumberField, QueueFooter, ScopePicker, TextField, Thumb, Toggle, useDirty,
+  ComfySelect, Dialog, DialogBody, DialogLayout, Dropdown, FormGrid, FormRow, Hint, KeepOriginal, NumberField, QueueFooter, ScopePicker, TextField, Thumb, Toggle, useDirty,
   toast, toastError,
 } from '../../ui';
 import { useGalleryPage } from '../gallery/useGallery';
@@ -79,9 +79,10 @@ function Form({ req, t, onClose }: { req: EnhanceRequest; t: EnhanceInfo; onClos
     steps: (t.sampling.steps ?? '') as number | string, cfg: (t.sampling.cfg ?? '') as number | string });
   const [upscale, setUpscale] = useState(false), [up, setUp] = useState<StepOpts | null>(() => t.upscale ? stepOpts(t.upscale) : null);
   const [seed, setSeed] = useState<number | string>(t.seed ?? ''), [sending, setSending] = useState(false), [error, setError] = useState<string | null>(null);
+  const [keep, setKeep] = useState(false);  // the original stays in the gallery too (the result's artifact either way)
   const n = options.find(o => o[0] === scope)?.[2] ?? 1;
   // changed here and not queued: closing the window asks first
-  const now = JSON.stringify([opts, model, sampling, upscale, up, seed]), first = useRef(now);
+  const now = JSON.stringify([opts, model, sampling, upscale, up, seed, keep]), first = useRef(now);
   useDirty(!sending && now !== first.current);
   // left as it is: each image's own, or, for one image, what that image has
   const it = req.it, one = scope === 'one';
@@ -95,7 +96,8 @@ function Form({ req, t, onClose }: { req: EnhanceRequest; t: EnhanceInfo; onClos
       const steps = Object.fromEntries([...Object.entries(opts).map(([k, o]) => [k, sent(o)]), ...(upscale && up ? [['upscale', sent(up)]] : [])]);
       const num = (v: number | string) => v === '' || v == null ? null : Number(v);
       const how = { sampler_name: sampling.sampler_name || null, scheduler: sampling.scheduler || null, steps: num(sampling.steps), cfg: num(sampling.cfg) };
-      if (await submit(t, ids, { steps, model, sampling: how, upscale: upscale && !!up, seed: ids.length === 1 && seed !== '' ? Number(seed) : null }, front)) onClose();
+      if (await submit(t, ids, { steps, model, sampling: how, upscale: upscale && !!up, seed: ids.length === 1 && seed !== '' ? Number(seed) : null,
+        keep_original: keep }, front)) onClose();
     } catch (e) { setError(errorText(e)); }
     finally { setSending(false); }
   };
@@ -120,6 +122,7 @@ function Form({ req, t, onClose }: { req: EnhanceRequest; t: EnhanceInfo; onClos
           {upscale && <Upscaling st={t.upscale} o={up} set={setUp} size={[t.size[0], t.size[1]]} prefix="" />}
         </>}
         <FormRow label="Seed">{scope === 'one' ? <NumberField kind="seed" value={seed} onChange={setSeed} /> : <Text size="sm" c="dimmed">Each image's own</Text>}</FormRow>
+        <KeepOriginal value={keep} onChange={setKeep} />
       </FormGrid>
     </DialogLayout></DialogBody>
     <QueueFooter label={n > 1 ? `Queue ${n}` : 'Queue'} disabled={blocked(t)} busy={sending} onQueue={send} onClose={onClose}

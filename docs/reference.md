@@ -620,7 +620,7 @@ from an enhanced image does not carry the value.
 **An enhanced image is described as its original is.** When the original was generated from a prompt, the enhanced
 image shows the original's prompt, model, LoRAs, seed, steps, CFG, sampler and size. The enhancement's own seed and
 settings do not replace them. So the two images sit in the same row and column of the gallery and the Matrix, and
-differ only in **Enhanced**. When originals stay in the gallery (Original stays in the gallery, below), stack by
+differ only in **Enhanced**. When originals stay in the gallery (**Keep the original**, see [Artifacts](#artifacts)), stack by
 **Enhanced** to fold an original and its enhanced versions into one card.
 
 The file carries the whole workflow: the generation, followed by each enhancement. **Full graph** in the side panel
@@ -639,7 +639,7 @@ with a workflow that loads the image and keeps the image's model, LoRAs, prompt 
 3. Click **Run**. Only the painted part changes. The rest of the image stays exactly as it was.
 
 Once the enhanced image arrives, the original is kept as its artifact (see [Artifacts](#artifacts)). It leaves the
-gallery, unless Tools > Enhance > **Original stays in the gallery** is on.
+gallery, unless **Keep the original** was on in the Enhance window.
 
 ### Converting pictures to video
 
@@ -716,7 +716,7 @@ were matched, use Fix colours first. Extend before smoothing or slowing a video,
 part is made at 16 frames a second.
 
 When the longer video arrives, the video before it becomes its artifact (see [Artifacts](#artifacts)). It leaves
-the gallery, unless Tools > Enhance > **Video before an extension stays in the gallery** is on. A video
+the gallery, unless **Keep the original** was on in the Extend window. A video
 made by extending another has two more entries in its Enhance menu:
 
 | Entry | What it does |
@@ -1121,12 +1121,11 @@ no extra space when the two are on the same drive.
 
 **Originals and earlier videos.** An enhanced image takes over the artifacts of its original, so the list runs from the
 first step to the last. An extended video does the same with the video before it, and every earlier version is kept.
-Whether the original, or the video before an extension, also stays in the gallery is a setting in Tools > Enhance:
+Each original's label says what was done to it next, such as **Before face** or **Before smoother motion**.
 
-| Setting | Default |
-|---|---|
-| Original stays in the gallery | off |
-| Video before an extension stays in the gallery | off |
+Every window that changes a file, such as Enhance, Extend, Smoother motion or Trim, has **Keep the original**. It is
+off by default: the original leaves the gallery and stays as the result's artifact. Turned on, the original stays in
+the gallery too. Auto enhance has the same choice in Tools > Auto enhance, **Keep the originals**.
 
 An original or an earlier video has **Restore** under it, which puts it back in the gallery where it was. A video
 before an extension also has **Extend from here**, which extends that version again with a new prompt.

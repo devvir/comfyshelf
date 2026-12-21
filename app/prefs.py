@@ -323,14 +323,8 @@ class Upscaling(Section):
     scale: UpScale = S(2.0, "Scale", "select", options=UPSCALES)
 
 
-class EnhanceResult(Section):  # the original is an artifact of the result either way (app/artifacts.py): this is whether it also stays
-    original_in_gallery: Bool = S(False, "Original stays in the gallery", "bool", "an artifact either way")
-    extended_in_gallery: Bool = S(False, "Video before an extension stays in the gallery", "bool", "an artifact either way")
-
-
 class Enhance(Page):
     model_config = page("Enhance", "enhance", "tools")
-    result: EnhanceResult = section(EnhanceResult, "Result")
     model: ModelPick = section(ModelPick, "Model")
     sampling: Sampling = section(Sampling, "Sampling")
     face: Face = section(Face, "Face")
@@ -371,6 +365,7 @@ class AutoSteps(Section):
     textures: Bool = S(True, "Textures", "bool")
     upscale: Bool = S(False, "Upscale", "bool")
     front: Bool = S(False, "Queue at the top", "bool")
+    keep_original: Bool = S(False, "Keep the originals", "bool", "in the gallery")
 
 
 class AutoFace(Face):

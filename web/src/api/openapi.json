@@ -183,6 +183,11 @@
       "title": "Image Ids",
       "type": "array"
      },
+     "keep_original": {
+      "default": false,
+      "title": "Keep Original",
+      "type": "boolean"
+     },
      "path": {
       "title": "Path",
       "type": "string"
@@ -2831,6 +2836,11 @@
       },
       "title": "Image Ids",
       "type": "array"
+     },
+     "keep_original": {
+      "default": false,
+      "title": "Keep Original",
+      "type": "boolean"
      },
      "kind": {
       "title": "Kind",
@@ -12602,6 +12612,11 @@
       "title": "End",
       "type": "number"
      },
+     "keep_original": {
+      "default": false,
+      "title": "Keep Original",
+      "type": "boolean"
+     },
      "start": {
       "title": "Start",
       "type": "number"
@@ -19228,7 +19243,7 @@
   },
   "/api/images/{iid}/trim": {
    "post": {
-    "description": "The part of the video from start to end, in its place; the original kept as its artifact.",
+    "description": "The part of the video from start to end; the original kept as its artifact, and in the gallery when asked.",
     "operationId": "trim_api_images__iid__trim_post",
     "parameters": [
      {

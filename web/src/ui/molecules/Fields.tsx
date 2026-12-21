@@ -37,3 +37,8 @@ export function ValueField({ s, value, onChange }: { s: Input; value: unknown; o
   if (s.multiline) return <TextArea value={String(value ?? '')} minRows={3} maxRows={10} onChange={onChange} aria-label={s.name} />;
   return <TextField value={String(value ?? '')} onChange={onChange} aria-label={s.name} />;
 }
+
+/** An enhancement's choice: the file it started from also stays in the gallery (it is the result's artifact either way). */
+export function KeepOriginal({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
+  return <FormRow label="Keep the original"><Toggle checked={value} label="Keep the original" onChange={onChange} /></FormRow>;
+}

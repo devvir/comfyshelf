@@ -153,10 +153,10 @@ def send(c, ids: list[int], client: comfy.Client, by_hand: bool = False) -> dict
     for space, chunk in chunks:
         try:
             if space is None:
-                r = enhance.submit(c, chunk, order, {"front": prefs.now().auto.steps.front}, client, which="auto")
+                r = enhance.submit(c, chunk, order, {"front": prefs.now().auto.steps.front, "keep_original": prefs.now().auto.steps.keep_original}, client, which="auto")
             else:
                 with users.acting(c, space):
-                    r = enhance.submit(c, chunk, order, {"front": prefs.now().auto.steps.front}, client, which="auto")
+                    r = enhance.submit(c, chunk, order, {"front": prefs.now().auto.steps.front, "keep_original": prefs.now().auto.steps.keep_original}, client, which="auto")
         except (GenError, comfy.ComfyError, PermissionError) as e:  # ComfyUI lacks a node or is away, or the space is at its limit: try again later
             for iid in chunk:
                 _set(c, iid, "waiting" if not by_hand else "error", str(e))

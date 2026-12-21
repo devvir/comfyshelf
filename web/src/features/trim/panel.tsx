@@ -8,7 +8,7 @@ import { client, ok } from '../../api/client';
 import { refresh } from '../../api/queries';
 import type { ImageDetail } from '../../api/types';
 import { session } from '../../store/session';
-import { Button, frameAt, GhostButton, Group, IconButton, RangeStrip, toast, toastError, type RangeEnd } from '../../ui';
+import { Button, Check, frameAt, GhostButton, Group, IconButton, RangeStrip, toast, toastError, type RangeEnd } from '../../ui';
 import { detailZoom } from '../detail/zoomRef';
 import s from './Trim.module.css';
 
@@ -38,6 +38,7 @@ function useFrameShown(id: number, fps: number): number | null {
 function Trim({ d }: { d: ImageDetail }) {
   const fps = d.fps!, count = d.frame_count ?? 0, last = Math.max(0, count - 1);
   const [range, setRange] = useState<[number, number]>([0, last]), [active, setActive] = useState<RangeEnd>('end'), [busy, setBusy] = useState(false);
+  const [keep, setKeep] = useState(false);  // the video before stays in the gallery too (the trimmed one's artifact either way)
   useEffect(() => { setRange([0, last]); setActive('end'); }, [d.id, last]);
   const shown = useFrameShown(d.id, fps);
   const go = (f: number) => { const v = detailZoom()?.video(); if (v) { v.pause(); v.currentTime = (f + 0.5) / fps; } };
@@ -50,11 +51,13 @@ function Trim({ d }: { d: ImageDetail }) {
   const save = async () => {
     setBusy(true);
     try {
-      const r = await ok(client.POST('/api/images/{iid}/trim', { params: { path: { iid: d.id } }, body: { start: (start + 0.5) / fps, end: (end + 0.5) / fps } }));
+      const r = await ok(client.POST('/api/images/{iid}/trim', { params: { path: { iid: d.id } }, body: { start: (start + 0.5) / fps, end: (end + 0.5) / fps,
+        keep_original: keep } }));
       refresh.images();
       const ss = session();
       ss.set({ current: r.id, ...(ss.detail?.kind === 'image' && { detail: { kind: 'image', id: r.id } }) });
-      toast('The trimmed video took the original\'s place. The original is kept as its artifact.');
+      toast(keep ? 'The trimmed video is in the gallery beside the original. The original is also kept as its artifact.'
+        : 'The trimmed video took the original\'s place. The original is kept as its artifact.');
     } catch (e) { toastError(e); } finally { setBusy(false); }
   };
   const which = active === 'start' ? 'start' : 'end';
@@ -70,6 +73,7 @@ function Trim({ d }: { d: ImageDetail }) {
       {changed && <GhostButton size="compact-sm" onClick={() => { setRange([0, last]); }}>Reset</GhostButton>}
       <Button size="compact-sm" tone="primary" disabled={!changed || busy} loading={busy} onClick={save}>Trim</Button>
     </Group>
+    <Check size="xs" label="Keep the original" checked={keep} onChange={setKeep} />
   </div>;
 }
 

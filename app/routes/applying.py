@@ -368,6 +368,7 @@ class ApplyIn(BaseModel):
     values: dict[str, Any] = {}  # settings on the box changed, by name (the rest as the window showed them: _starting)
     retry: bool = False  # the image is a try made again from the artifact: the settings start as the try's
     seeds: Seeds = Seeds()  # the seeds each file gets a job for (New task's choice)
+    keep_original: bool = False  # the file it is applied to stays in the gallery too (an artifact of the result either way)
 
 
 def _followed(c, wf: dict, iid: int, artifact: int | None, defs) -> dict:
@@ -440,11 +441,13 @@ def queue(body: ApplyIn):
             problems = graph_mod.check(job, defs.get)
             if problems:
                 raise HTTPException(422, "; ".join(problems[:5]))
-            sub = (workflow.signature(job), None if body.artifact else iid, body.artifact, time.time(), "extend" if keeps else "apply", profile)
+            sub = (workflow.signature(job), None if body.artifact else iid, body.artifact, time.time(), "extend" if keeps else "apply", profile,
+                   int(body.keep_original), (template.get("extra") or {}).get("shelf", {}).get("menu") or None)
             # a template with no prompt of its own (Fix colours, Smoother motion): its result is described as its source
             like = made.like_extra(_source_graph(c, iid)) if not body.artifact and not creation.has_prompt(job) else {}
             after = jobqueue.add(c, job, workflow=wf, extra=like, inputs=[given], front=body.front, after=after if body.front else None, also=lambda pid, sub=sub: c.execute(
-                "INSERT INTO submissions(prompt_id, gen_sig, source_id, source_artifact, created, kind, profile) VALUES (?,?,?,?,?,?,?)", (pid, *sub)))
+                "INSERT INTO submissions(prompt_id, gen_sig, source_id, source_artifact, created, kind, profile, keep_source, what) VALUES (?,?,?,?,?,?,?,?,?)",
+                (pid, *sub)))
             jobvalues.give(c, after, profile, creation.to_prompt(c, job, creation.of_image(c, iid, profile), profile, fill=True),
                            prompt_less=not creation.has_prompt(job))
             sent += 1

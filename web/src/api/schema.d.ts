@@ -1915,7 +1915,7 @@ export interface paths {
         put?: never;
         /**
          * Trim
-         * @description The part of the video from start to end, in its place; the original kept as its artifact.
+         * @description The part of the video from start to end; the original kept as its artifact, and in the gallery when asked.
          */
         post: operations["trim_api_images__iid__trim_post"];
         delete?: never;
@@ -3683,6 +3683,11 @@ export interface components {
             front?: boolean;
             /** Image Ids */
             image_ids: number[];
+            /**
+             * Keep Original
+             * @default false
+             */
+            keep_original?: boolean;
             /** Path */
             path: string;
             /**
@@ -4636,6 +4641,11 @@ export interface components {
             front?: boolean;
             /** Image Ids */
             image_ids: number[];
+            /**
+             * Keep Original
+             * @default false
+             */
+            keep_original?: boolean;
             /** Kind */
             kind: string;
             /** Model */
@@ -7608,6 +7618,11 @@ export interface components {
         TrimIn: {
             /** End */
             end: number;
+            /**
+             * Keep Original
+             * @default false
+             */
+            keep_original?: boolean;
             /** Start */
             start: number;
         };

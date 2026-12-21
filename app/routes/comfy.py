@@ -219,6 +219,7 @@ class EnhanceIn(BaseModel):
     upscale: bool = False       # upscaling on top of the enhancement (steps.upscale: its scale and model)
     sampling: dict[str, Any] | None = None  # sampler_name, scheduler, steps, cfg: each set, or None for each image's own; left out: the settings'
     front: bool = False
+    keep_original: bool = False  # the original stays in the gallery too (an artifact of the result either way)
 
 
 @router.get("/api/enhance/{kind}", response_model=S.EnhanceInfo)

@@ -171,7 +171,9 @@ CREATE TABLE IF NOT EXISTS submissions (   -- jobs sent to ComfyUI
   kind       TEXT,                         -- what sent it: task | enhance | auto | extend | apply
   source_artifact INTEGER,                 -- the artifact it was made from (an extension tried again from the video before)
   batch      TEXT,                         -- the submit it was part of
-  profile    INTEGER NOT NULL DEFAULT 0    -- the space it was sent from: its images are found among that space's only
+  profile    INTEGER NOT NULL DEFAULT 0,   -- the space it was sent from: its images are found among that space's only
+  keep_source INTEGER NOT NULL DEFAULT 0,  -- an enhancement's choice: its original stays in the gallery (an artifact either way)
+  what       TEXT                          -- what was done to its source, said in the source's artifact label (Face, Smoother motion)
 );
 CREATE TABLE IF NOT EXISTS auto (   -- automatic enhancement: what was decided for each new image (see auto.py)
   image_id   INTEGER PRIMARY KEY,

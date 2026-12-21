@@ -9,8 +9,6 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByText('28 images')).toBeVisible();
 });
 
-// Enhance > Original stays in the gallery at its default again after each test, whatever the test set
-test.afterEach(async ({ request }) => { await request.put('/api/prefs', { data: { key: 'enhance.result.original_in_gallery', value: null } }); });
 
 const cards = (page: Page) => page.locator('[data-i]');
 const menu = (page: Page) => page.getByRole('menu');
@@ -1973,10 +1971,9 @@ test('Queue in New task: working looks unlike nothing to do, and once queued it 
 test('an enhanced image is described as its original, and stacks with it by Enhanced', async ({ page, request }) => {
   test.setTimeout(60_000);
   const it = (await (await request.get('/api/images', { params: { limit: 1, meta: 'with' } })).json()).items[0];
-  await request.put('/api/prefs', { data: { key: 'enhance.result.original_in_gallery', value: true } });  // the original stays in the gallery
   await request.put('/api/queue/paused', { data: { paused: false } });
   await request.post('/api/test/engine?paused=false&seconds=0.2');
-  const sent = await (await request.post('/api/enhance', { data: { image_ids: [it.id], kind: 'textures', seed: it.seed + 1 } })).json();  // another seed for the pass
+  const sent = await (await request.post('/api/enhance', { data: { image_ids: [it.id], kind: 'textures', seed: it.seed + 1, keep_original: true } })).json();  // another seed for the pass
   expect(sent.sent).toBe(1);
   const same = async () => ((await (await request.get('/api/images', { params: { limit: 200, meta: 'with', prompt: [it.prompt_hash] } })).json()).items as
     { id: number; seed: number; steps: number; cfg: number; sampler: string; attrs: Record<string, { value: unknown }> }[]).filter(x => x.attrs.enhanced?.value === 'textures');
@@ -2017,7 +2014,7 @@ test("an enhanced image's original leaves the gallery and is its first artifact,
     expect(await total()).toBe(before + 1);  // the enhanced image in its place
     const made = (await (await request.get('/api/images', { params: { limit: 1, meta: 'with' } })).json()).items[0];
     const kept = await (await request.get(`/api/images/${made.id}/artifacts`)).json();
-    expect(kept.map((a: { label: string; kind: string }) => [a.label, a.kind])).toEqual([['Original', 'original']]);
+    expect(kept.map((a: { label: string; kind: string }) => [a.label, a.kind])).toEqual([['Before textures', 'original']]);  // what it was used for
     expect((await request.get(kept[0].file)).ok()).toBe(true);
     await page.goto('/#tab=gallery');
     await details(cards(page).first());
@@ -2406,15 +2403,16 @@ test("a video's Enhance menu: the templates that work on a video, each with a wi
   await dialog.getByRole('button', { name: 'Queue', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   expect(sent).toEqual({ path: 'local:shelf/Video/wan22_extend_video.json', image_ids: [expect.any(Number)], front: false, retry: false,
-    seeds: { mode: 'random', count: 1, spec: '1-100' }, values: { Prompt: 'She waves at the camera.' } });
+    seeds: { mode: 'random', count: 1, spec: '1-100' }, values: { Prompt: 'She waves at the camera.' }, keep_original: false });
   // opened again: the template's settings, not the last window's; a range of seeds goes with the job
   await enhance();
   await menu(page).getByText('Extend...', { exact: true }).click();
   await expect(dialog.getByLabel('Prompt')).not.toHaveValue('She waves at the camera.');
   await dialog.getByLabel('Seeds to use').fill('42-44');
+  await dialog.getByRole('switch', { name: 'Keep the original' }).click();  // the video stays in the gallery too
   await dialog.getByRole('button', { name: 'Queue 3', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  expect(sent).toMatchObject({ seeds: { mode: 'list', spec: '42-44' } });
+  expect(sent).toMatchObject({ seeds: { mode: 'list', spec: '42-44' }, keep_original: true });
   // several takes of the same part at once, each with its own random seed
   await enhance();
   await menu(page).getByText('Extend...', { exact: true }).click();
@@ -2672,7 +2670,7 @@ test('Trim: a video cut to the frames between a start and an end, chosen frame b
   if (process.env.SHOT) await page.screenshot({ path: '/tmp/trim.png' });
   await panel.getByRole('button', { name: 'Trim', exact: true }).click();
   await expect(page.getByText("The trimmed video took the original's place. The original is kept as its artifact.")).toBeVisible();
-  expect(cut).toEqual({ start: 3.5 / 8, end: 6.5 / 8 });  // the middle of the first and the last frame kept
+  expect(cut).toEqual({ start: 3.5 / 8, end: 6.5 / 8, keep_original: false });  // the middle of the first and the last frame kept; the original not kept in the gallery
   await ctx.close();
 });
 

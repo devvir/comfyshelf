@@ -201,7 +201,6 @@ def _fresh_queue():
 
 def test_generate_and_preview_endpoints():
     _fresh_queue()
-    prefs.put("enhance.result.original_in_gallery", True)  # the originals stay: the checks below use them again (artifacts: their own tests)
     import app.web as web
     from app import context
     from app import comfy
@@ -472,29 +471,29 @@ def _enhance(c, fc, it):
         ["ComfyUI Impact Pack", "ComfyUI Impact Subpack", "face_yolov8m.pt"]
     up = c.get("/api/enhance/textures", params={"image": it["id"]}).json()["missing"]
     assert [m["name"] for m in up] == ["4x-UltraSharp"] and up[0]["optional"]  # it works without: a plain resize
-    assert c.post("/api/enhance", json={"image_ids": [it["id"]], "kind": "face"}).status_code == 400
+    assert c.post("/api/enhance", json={"keep_original": True, "image_ids": [it["id"]], "kind": "face"}).status_code == 400
     fc.impact = True
-    r = c.post("/api/enhance", json={"image_ids": [it["id"]], "kind": "face", "steps": {"face": {"add": "detailed eyes"}}}).json()
+    r = c.post("/api/enhance", json={"keep_original": True, "image_ids": [it["id"]], "kind": "face", "steps": {"face": {"add": "detailed eyes"}}}).json()
     assert r["sent"] == 1 and len(_inputs()) == 1 and not fc.uploads, r["items"]  # its picture goes with the job, when it is handed over
-    assert c.post("/api/enhance", json={"image_ids": [it["id"]], "kind": "face", "steps": {"face": {"add": "detailed eyes"}}}).json()["queued"] == 1
+    assert c.post("/api/enhance", json={"keep_original": True, "image_ids": [it["id"]], "kind": "face", "steps": {"face": {"add": "detailed eyes"}}}).json()["queued"] == 1
     shown = {"ids": _files(c)}  # files: an image being generated has none yet
     ids = shown["ids"][:3]
-    r = c.post("/api/enhance", json={"image_ids": ids, "kind": "textures", "seed": 5}).json()
+    r = c.post("/api/enhance", json={"keep_original": True, "image_ids": ids, "kind": "textures", "seed": 5}).json()
     assert r["sent"] == 3 and r["failed"] == 0 and len(_inputs()) == len({it["id"], *ids})  # one picture per image
     seeds = [n["inputs"]["seed"] for g in _queued(3) for n in g.values() if n["class_type"] == "KSampler"]
     assert len(seeds) == 3 and 5 not in seeds  # a batch: each image's own seed
     assert c.put("/api/prefs", json={"key": "enhance.model.model", "value": "sdxl_base.safetensors"}).status_code == 200
     assert c.get("/api/enhance/face", params={"image": it["id"]}).json()["model"] == "sdxl_base.safetensors"
-    assert c.post("/api/enhance", json={"image_ids": [shown["ids"][3]], "kind": "textures"}).json()["sent"] == 1
+    assert c.post("/api/enhance", json={"keep_original": True, "image_ids": [shown["ids"][3]], "kind": "textures"}).json()["sent"] == 1
     loaders = [n["inputs"]["ckpt_name"] for n in _queued(1)[0].values() if n["class_type"] == "CheckpointLoaderSimple"]
     ks = next(n["inputs"] for n in _queued(1)[0].values() if n["class_type"] == "KSampler")
     assert loaders == ["sdxl_base.safetensors"] and (ks["sampler_name"], ks["steps"]) == ("dpmpp_2m", 25)  # the setting's model and sampling
-    assert c.post("/api/enhance", json={"image_ids": [shown["ids"][4]], "kind": "textures", "model": ""}).json()["sent"] == 1
+    assert c.post("/api/enhance", json={"keep_original": True, "image_ids": [shown["ids"][4]], "kind": "textures", "model": ""}).json()["sent"] == 1
     assert "sdxl_base.safetensors" not in str(_queued(1)[0])  # "": the image's own
     c.put("/api/prefs", json={"key": "enhance.model.model", "value": None})
     # people, with upscaling on top and the sampling set in the window (no other model): the detailer takes the steps and
     # CFG given and keeps the image's own sampler; the image is resized after; it will carry what was done to it as a tag
-    r = c.post("/api/enhance", json={"image_ids": [shown["ids"][5]], "kind": "people", "upscale": True, "steps": {"upscale": {"scale": 2}},
+    r = c.post("/api/enhance", json={"keep_original": True, "image_ids": [shown["ids"][5]], "kind": "people", "upscale": True, "steps": {"upscale": {"scale": 2}},
                                      "sampling": {"steps": 6, "cfg": 1, "sampler_name": None, "scheduler": None}}).json()
     assert r["sent"] == 1, r
     g = _queued(1)[0]
@@ -506,11 +505,11 @@ def _enhance(c, fc, it):
     given = jobvalues.of(db.connect(), r["items"][-1]["prompt_id"])
     assert given == {"enhanced": "people-upscaled"}, given  # its own; collection and tags are its prompt's
     # hands: this engine has no detector for them. Asked for alone, that is said; in Everything they are left out
-    assert c.post("/api/enhance", json={"image_ids": [shown["ids"][6]], "kind": "hands"}).status_code == 400
+    assert c.post("/api/enhance", json={"keep_original": True, "image_ids": [shown["ids"][6]], "kind": "hands"}).status_code == 400
     every = c.get("/api/enhance/all", params={"image": it["id"]}).json()
     assert [(m["name"], bool(m.get("optional"))) for m in every["missing"] if "hand" in m["name"]] == [("hand_yolov8s.pt", True)]
     assert every["upscale"]["step"] == "upscale" and every["samplers"] and every["sampling"]["steps"] is None
-    r = c.post("/api/enhance", json={"image_ids": [shown["ids"][6]], "kind": "all"}).json()
+    r = c.post("/api/enhance", json={"keep_original": True, "image_ids": [shown["ids"][6]], "kind": "all"}).json()
     assert r["sent"] == 1 and sum(n["class_type"] == "FaceDetailer" for n in _queued(1)[0].values()) == 2  # face and people
     for _ in range(200):
         if c.get("/api/comfy/status").json()["ours"] == 0:
@@ -3003,7 +3002,6 @@ def test_an_enhanced_image_keeps_its_original_as_an_artifact_and_deleting_it_tak
     enhanced image for good deletes its artifacts, files and all."""
     import app.web as web
     from app import context, events
-    prefs.put("enhance.result.original_in_gallery", False)  # the default (another test may have turned it on)
     with TestClient(web.app) as c:
         con = db.connect()
         first, made = "b1b2c3d4" + "0" * 24, "c1b2c3d4" + "0" * 24
@@ -3037,50 +3035,47 @@ def test_an_enhanced_image_keeps_its_original_as_an_artifact_and_deleting_it_tak
 
 def test_what_a_result_was_made_from_is_its_artifact_and_each_side_keeps_its_own_life():
     """A video made from a picture: the picture the job was given is its first artifact (Started from), forked, and
-    stays in the gallery. An enhancement whose original stays in the gallery (the setting): the original is its
+    stays in the gallery. An enhancement whose original stays in the gallery (its window's choice): the original is its
     artifact too. Deleting the result for good takes its artifacts, never the originals; deleting an original
     leaves the artifact."""
     import app.web as web
     from app import events
-    prefs.put("enhance.result.original_in_gallery", True)
-    try:
-        with TestClient(web.app) as c:
-            con = db.connect()
-            video_job, enh_job = "f71b2c3d" + "0" * 24, "f72b2c3d" + "0" * 24
-            items = c.get("/api/images", params={"limit": 4, "sort": "old"}).json()["items"]
-            picture, video, original, enhanced = (i["id"] for i in items)
-            pic_path = Path(c.get(f"/api/images/{picture}").json()["full_path"])
-            orig_path = Path(c.get(f"/api/images/{original}").json()["full_path"])
-            con.execute("INSERT INTO queue (id, position, state, graph, created_at, profile, inputs) VALUES (?, 0, 'done', '{}', ?, 0, ?)",
-                        (video_job, time.time(), json.dumps([[str(pic_path), "start.png"]])))
-            _artifact_job(con, enh_job, {})
-            con.execute("UPDATE images SET job = ? WHERE id = ?", (video_job, video))
-            con.execute("UPDATE images SET job = ? WHERE id = ?", (enh_job, enhanced))
-            con.execute("INSERT INTO submissions (prompt_id, gen_sig, source_id, created, kind) VALUES (?, 'e', ?, 0, 'enhance')", (enh_job, original))
-            con.commit()
-            events.emit("image.arrived", 0, id=video, sha="x", job=video_job)
-            events.emit("image.arrived", 0, id=video, sha="x", job=video_job)  # a second file of the same job: kept once
-            events.emit("image.arrived", 0, id=enhanced, sha="y", job=enh_job)
-            events.drain()
-            got = c.get(f"/api/images/{video}/artifacts").json()
-            assert [(a["label"], a["kind"]) for a in got] == [("Started from", "input")]
-            assert [(a["label"], a["kind"]) for a in c.get(f"/api/images/{enhanced}/artifacts").json()] == [("Original", "original")]
-            assert c.get(f"/api/images/{picture}").status_code == 200 and c.get(f"/api/images/{original}").status_code == 200  # still in the gallery
-            kept = Path(db.connect().execute("SELECT path FROM artifacts WHERE job = ?", (video_job,)).fetchone()[0])
-            assert kept.read_bytes() == pic_path.read_bytes() and kept != pic_path
-            # the result deleted for good: its artifact goes, the picture stays
-            it = c.get(f"/api/images/{video}").json()
-            c.post("/api/images/delete", json={"items": [{"id": video, "v": it["v"]}], "for_good": True})
-            events.drain()
-            assert not kept.exists() and pic_path.exists()
-            # an original deleted for good: the enhanced image's artifact stays
-            art = Path(db.connect().execute("SELECT path FROM artifacts WHERE job = ?", (enh_job,)).fetchone()[0])
-            it = c.get(f"/api/images/{original}").json()
-            c.post("/api/images/delete", json={"items": [{"id": original, "v": it["v"]}], "for_good": True})
-            events.drain()
-            assert not orig_path.exists() and art.exists() and c.get(f"/api/images/{enhanced}/artifacts").json()
-    finally:
-        prefs.put("enhance.result.original_in_gallery", None)
+    with TestClient(web.app) as c:
+        con = db.connect()
+        video_job, enh_job = "f71b2c3d" + "0" * 24, "f72b2c3d" + "0" * 24
+        items = c.get("/api/images", params={"limit": 4, "sort": "old"}).json()["items"]
+        picture, video, original, enhanced = (i["id"] for i in items)
+        pic_path = Path(c.get(f"/api/images/{picture}").json()["full_path"])
+        orig_path = Path(c.get(f"/api/images/{original}").json()["full_path"])
+        con.execute("INSERT INTO queue (id, position, state, graph, created_at, profile, inputs) VALUES (?, 0, 'done', '{}', ?, 0, ?)",
+                    (video_job, time.time(), json.dumps([[str(pic_path), "start.png"]])))
+        _artifact_job(con, enh_job, {})
+        con.execute("UPDATE images SET job = ? WHERE id = ?", (video_job, video))
+        con.execute("UPDATE images SET job = ? WHERE id = ?", (enh_job, enhanced))
+        con.execute("INSERT INTO submissions (prompt_id, gen_sig, source_id, created, kind, keep_source) VALUES (?, 'e', ?, 0, 'enhance', 1)",
+                    (enh_job, original))  # its window's choice: the original stays in the gallery too
+        con.commit()
+        events.emit("image.arrived", 0, id=video, sha="x", job=video_job)
+        events.emit("image.arrived", 0, id=video, sha="x", job=video_job)  # a second file of the same job: kept once
+        events.emit("image.arrived", 0, id=enhanced, sha="y", job=enh_job)
+        events.drain()
+        got = c.get(f"/api/images/{video}/artifacts").json()
+        assert [(a["label"], a["kind"]) for a in got] == [("Started from", "input")]
+        assert [(a["label"], a["kind"]) for a in c.get(f"/api/images/{enhanced}/artifacts").json()] == [("Original", "original")]
+        assert c.get(f"/api/images/{picture}").status_code == 200 and c.get(f"/api/images/{original}").status_code == 200  # still in the gallery
+        kept = Path(db.connect().execute("SELECT path FROM artifacts WHERE job = ?", (video_job,)).fetchone()[0])
+        assert kept.read_bytes() == pic_path.read_bytes() and kept != pic_path
+        # the result deleted for good: its artifact goes, the picture stays
+        it = c.get(f"/api/images/{video}").json()
+        c.post("/api/images/delete", json={"items": [{"id": video, "v": it["v"]}], "for_good": True})
+        events.drain()
+        assert not kept.exists() and pic_path.exists()
+        # an original deleted for good: the enhanced image's artifact stays
+        art = Path(db.connect().execute("SELECT path FROM artifacts WHERE job = ?", (enh_job,)).fetchone()[0])
+        it = c.get(f"/api/images/{original}").json()
+        c.post("/api/images/delete", json={"items": [{"id": original, "v": it["v"]}], "for_good": True})
+        events.drain()
+        assert not orig_path.exists() and art.exists() and c.get(f"/api/images/{enhanced}/artifacts").json()
 
 
 def test_an_extension_keeps_the_video_before_and_can_be_undone_or_tried_again():
@@ -3091,7 +3086,6 @@ def test_an_extension_keeps_the_video_before_and_can_be_undone_or_tried_again():
     import app.web as web
     from app import artifacts, context, events
     from app.states import IMG
-    prefs.put("enhance.result.extended_in_gallery", False)
     with TestClient(web.app) as c:
         con = db.connect()
         first, e1, e2, e3 = ("a7b2c3d4" + "0" * 24, "a8b2c3d4" + "0" * 24, "a9b2c3d4" + "0" * 24, "aab2c3d4" + "0" * 24)
@@ -3226,3 +3220,23 @@ def test_the_model_archive_routes(monkeypatch, tmp_path):
         c.post("/api/archive/keep", json={"names": ["y.safetensors"], "on": False})
         s = c.get("/api/archive").json()
         assert s["moves"] == [] and s["kept"] == []
+
+
+def test_a_template_applied_to_a_file_keeps_it_as_said_and_names_it_by_what_was_done():
+    """Smoother motion on a video: the video before is the result's artifact, Before smoother motion; it leaves the
+    gallery unless Keep the original was on in the window."""
+    import app.web as web
+    from app import events
+    with TestClient(web.app) as c:
+        con = db.connect()
+        items = c.get("/api/images", params={"limit": 4, "sort": "old"}).json()["items"]
+        for (src, made), keep, job in (((items[0]["id"], items[1]["id"]), 0, "f81b2c3d" + "0" * 24), ((items[2]["id"], items[3]["id"]), 1, "f82b2c3d" + "0" * 24)):
+            _artifact_job(con, job, {})
+            con.execute("UPDATE images SET job = ? WHERE id = ?", (job, made))
+            con.execute("INSERT INTO submissions (prompt_id, gen_sig, source_id, created, kind, keep_source, what) VALUES (?, 's', ?, 0, 'apply', ?, 'Smoother motion')",
+                        (job, src, keep))
+            con.commit()
+            events.emit("image.arrived", 0, id=made, sha="x", job=job)
+            events.drain()
+            assert [(a["label"], a["kind"]) for a in c.get(f"/api/images/{made}/artifacts").json()] == [("Before smoother motion", "original")]
+            assert c.get(f"/api/images/{src}").status_code == (200 if keep else 404)

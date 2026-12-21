@@ -13,8 +13,8 @@ from . import artifacts, events, media
 from .states import IMG
 
 
-def trim(c: sqlite3.Connection, settings, iid: int, start: float, end: float) -> int:
-    """The trimmed video's id."""
+def trim(c: sqlite3.Connection, settings, iid: int, start: float, end: float, keep: bool = False) -> int:
+    """The trimmed video's id. keep: the video before stays in the gallery too (its artifact either way)."""
     from . import arrival
     from .scanner import sha256_file
     r = c.execute(f"SELECT * FROM images WHERE id = ? AND missing = {IMG.PRESENT}", (iid,)).fetchone()
@@ -44,5 +44,5 @@ def trim(c: sqlite3.Connection, settings, iid: int, start: float, end: float) ->
         c.execute("UPDATE images SET job = ? WHERE id = ?", (job, iid))
     c.commit()
     told.flush()
-    artifacts.keep_original(c, settings, iid, job, "original", "Before trimming")  # Restore brings it back
+    artifacts.keep_original(c, settings, iid, job, "original", "Before trimming", stay=keep)  # Restore brings it back
     return new

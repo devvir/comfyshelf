@@ -49,9 +49,11 @@ async function quick(req: ApplyRequest, front: boolean) {
 }
 
 /** seeds: New task's choice; by default one random seed for each file. */
-export async function queue(req: ApplyRequest, front: boolean, values: Record<string, unknown> = {}, seeds: Seeds = { mode: 'random', count: 1, spec: '' }) {
+/** keep: the files it is applied to stay in the gallery too (the result's artifacts either way). */
+export async function queue(req: ApplyRequest, front: boolean, values: Record<string, unknown> = {}, seeds: Seeds = { mode: 'random', count: 1, spec: '' },
+  keep = false) {
   const { path, menu, ids, artifact, retry } = req;
-  const r = await ok(client.POST('/api/apply', { body: { path, image_ids: ids, artifact, retry: !!retry, front, values, seeds } }));
+  const r = await ok(client.POST('/api/apply', { body: { path, image_ids: ids, artifact, retry: !!retry, front, values, seeds, keep_original: keep } }));
   toast(`${r.sent} ${menu} job${r.sent === 1 ? '' : 's'} queued${front ? ' at the top' : ''}.${r.skipped ? ` ${r.skipped} file${r.skipped === 1 ? ' was' : 's were'} skipped.` : ''}`);
   if (r.sent) { autoOpenPreview(); refresh.queue(); }
 }
