@@ -71,7 +71,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
 
   // a template arrived: the first one fills the window; the next ones (another model or workflow) keep what you set
   useEffect(() => {
-    if (!t) return;
+    if (!t || (t.problem && !t.comfy.ok)) return;  // the workflow could not be read yet (the engine busy): the form waits for it
     if (!base.current) {
       const f = formFrom(t, seedDefaults);
       base.current = f; baseT.current = t;
@@ -203,7 +203,8 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
 
   if (!shown || !form) return <>
     <DialogHeader title="New task" onClose={() => set({ gen: null })} />
-    <DialogBody>{tq.error ? <Notice>{errorText(tq.error)}</Notice> : <Text c="dimmed">Loading…</Text>}</DialogBody>
+    <DialogBody>{tq.error ? <Notice>{errorText(tq.error)}</Notice>
+      : shown?.problem && !shown.comfy.ok ? <Notice>{shown.problem} Trying again…</Notice> : <Text c="dimmed">Loading…</Text>}</DialogBody>
   </>;
 
   const tt = shown, p = tt.prompt;

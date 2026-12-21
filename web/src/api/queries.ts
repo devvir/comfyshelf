@@ -95,7 +95,10 @@ export const usePrompts = () => useQuery({ queryKey: [K.prompts], queryFn: () =>
 export const useGenTemplate = (p: TemplateQuery | null) => useQuery({
   queryKey: [K.genTemplate, p], queryFn: () => ok(client.GET('/api/gen/template', { params: { query: p! } })), enabled: !!p, staleTime: 0, gcTime: 0,
   placeholderData: keepPreviousData,
+  // the engine did not answer in time (busy with a long job): asked again, while the window is open, until it does
+  refetchInterval: q => q.state.data && !q.state.data.comfy.ok ? ENGINE_RETRY_MS : false,
 });
+const ENGINE_RETRY_MS = 4000;
 export const useEnhanceInfo = (kind: string | null, image: number | null) => useQuery({
   queryKey: [K.enhance, kind, image], queryFn: () => ok(client.GET('/api/enhance/{kind}', { params: { path: { kind: kind! }, query: { image: image! } } })),
   enabled: !!kind && image != null, staleTime: 0, gcTime: 0,

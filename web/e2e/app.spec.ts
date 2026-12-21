@@ -2650,3 +2650,22 @@ test('a workflow with more than one prompt: one at a time, by name, in the side 
   await expect(win.getByLabel('Second pass: Negative')).toHaveValue('');
   await expect(win.getByText('golden hour, film grain')).toHaveCount(0);  // its words are not listed again among the settings
 });
+
+test('New task with a template the busy engine could not read yet: it says so, tries again, and opens the template', async ({ page }) => {
+  let first = true;
+  await page.route(/\/api\/gen\/template\?/, async r => {
+    if (first) {  // the engine did not answer in time
+      first = false;
+      const res = await r.fetch(), body = await res.json();
+      return r.fulfill({ json: { ...body, problem: 'ComfyUI did not answer in time, so this workflow could not be read.', comfy: { ...body.comfy, ok: false, error: 'ComfyUI is not reachable.' } } });
+    }
+    return r.fallback();
+  });
+  await page.goto('/#tab=gallery');
+  await cards(page).first().click({ button: 'right' });
+  await menu(page).getByText('Convert to video', { exact: true }).hover();
+  await menu(page).getByText('Wan 2.2, 4 steps...', { exact: true }).click();
+  const task = page.getByRole('dialog', { name: 'New task' });
+  await expect(task.getByText(/could not be read\. Trying again/)).toBeVisible();
+  await expect(task.getByRole('combobox', { name: 'Image to video (Wan 2.2, 4 steps)' })).toBeVisible({ timeout: 10_000 });  // the template, never the picture's own
+});

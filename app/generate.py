@@ -406,7 +406,7 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
         asked = workflow if workflow and workflow != OWN else None  # a template or workflow asked for stays asked for: never another in its place
         ch = {"model": model or s.anatomy.model_file, "family": s.anatomy.family, "workflows": [{"name": asked or OWN, "error": None}],
               "name": asked or OWN, "graph": s.graph, "anatomy": s.anatomy, "own": asked is None, "missing": [],
-              "problem": "ComfyUI did not answer in time, so this workflow could not be read. Try again in a moment." if asked else None}
+              "problem": "ComfyUI did not answer in time, so this workflow could not be read." if asked else None}
     f = _fields(s, ch)
     a = f.pop("anatomy")
     choices = {"sampler": (opts or {}).get("samplers", []), "scheduler": (opts or {}).get("schedulers", [])}
