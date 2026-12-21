@@ -412,6 +412,32 @@
     "title": "ArchiveProgress",
     "type": "object"
    },
+   "ArchiveSetting": {
+    "additionalProperties": false,
+    "properties": {
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "folder": {
+      "title": "Folder",
+      "type": "string"
+     }
+    },
+    "required": [
+     "folder",
+     "error"
+    ],
+    "title": "ArchiveSetting",
+    "type": "object"
+   },
    "ArchiveSpace": {
     "additionalProperties": false,
     "properties": {
@@ -487,6 +513,16 @@
       "title": "Reachable",
       "type": "boolean"
      },
+     "setting": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ArchiveSetting"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "space": {
       "$ref": "#/components/schemas/ArchiveSpace"
      }
@@ -494,6 +530,7 @@
     "required": [
      "configured",
      "folder",
+     "setting",
      "reachable",
      "moves",
      "progress",

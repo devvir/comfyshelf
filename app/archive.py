@@ -247,39 +247,63 @@ def _limit_round(c) -> None:
 # ---------------------------------------------------------------- the archive's folder, as root set it
 _folder_asked: list = [None, 0.0]  # the folder the builder was last asked to set, and when
 _folder_told: str | None = None    # the folder whose failure root was told of
+_folder_failed: dict[str, str] = {}  # the folder last asked for: why it could not be set (shown until it is)
+RETRY = 60  # seconds between tries of a folder that could not be set (the drive mounted later, the folder made)
+
+
+def wanted() -> str | None:
+    """The folder root set in Settings, when it is not the archive's yet ("" to turn it off); None when it is."""
+    from . import prefs
+    try:
+        want = prefs.now().comfy.archive.folder or ""
+    except Exception:  # noqa: BLE001
+        return None
+    return None if want == folder() else want
 
 
 def _apply_folder(c) -> None:
     """The folder root set in Settings, made the archive's by the builder (./shelf archive), which starts the API
-    again with it. Asked once per folder; a failure (no such folder, a drive not mounted) is told to root once."""
+    again with it. A failure (no such folder, no write access) is told to root once, shown on the page, and tried
+    again every minute."""
     global _folder_told
-    from . import manager, prefs
-    try:
-        want = prefs.now().comfy.archive.folder
-    except Exception:  # noqa: BLE001
-        return
-    if want == folder():
+    from . import manager
+    want = wanted()
+    if want is None:
         _folder_asked[0] = None
+        _folder_failed.clear()
         return
     if _folder_asked[0] == want:
         try:
             st = manager.build_status()
         except manager.ManagerError:
             return
-        if st.get("task") == "archive" and not st.get("running") and st.get("ok") is False and _folder_told != want:
+        if st.get("task") != "archive" or st.get("running") or st.get("ok") is not False:
+            return  # still running, or done: the API starts again with the folder
+        said = next((x for x in reversed(st.get("log") or []) if x.strip()), "") or f"The archive folder {want or '(none)'} could not be set."
+        if _folder_failed.get(want) != said:
+            _folder_failed.clear()
+            _folder_failed[want] = said
+            events.emit("archive.changed", None)
+        if _folder_told != want:
             _folder_told = want
-            said = next((x for x in reversed(st.get("log") or []) if x.strip()), "")
-            _tell(c, "The archive folder could not be set", said or f"The archive folder {want or '(none)'} could not be set.")
-        return
-    if time.time() - _folder_asked[1] < 60:
+            _tell(c, "The archive folder could not be set", said)
+    if time.time() - _folder_asked[1] < RETRY:
         return
     _folder_asked[:] = [want, time.time()]
     try:
         manager.archive_folder(want)
         manager.follow()
-    except manager.ManagerError as e:
-        _folder_asked[0] = None
+    except manager.ManagerError as e:  # the builder is busy with something else: asked again next round
+        _folder_asked[:] = [None, 0.0]
         log.warning("archive folder: %s", e)
+        return
+    events.emit("archive.changed", None)
+
+
+def setting() -> dict | None:
+    """The folder being set, and why it could not be yet: what the page says while Settings and the archive differ."""
+    want = wanted()
+    return None if want is None else {"folder": want, "error": _folder_failed.get(want)}
 
 
 # ---------------------------------------------------------------- jobs that need an archived model
@@ -537,5 +561,5 @@ def _gb(n: int) -> str:
 def state(c) -> dict:
     """What the page shows of the archive."""
     moves = [dict(r) for r in c.execute("SELECT rel, action, why, asked_at, error FROM model_moves ORDER BY asked_at")]
-    return {"configured": configured(), "folder": folder(), "reachable": reachable(), "moves": moves,
+    return {"configured": configured(), "folder": folder(), "setting": setting(), "reachable": reachable(), "moves": moves,
             "progress": dict(progress) or None, "space": over_limit(c)}

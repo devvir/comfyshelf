@@ -144,7 +144,7 @@ def test_over_the_limit_the_models_unused_longest_are_archived_but_never_kept_on
     assert archive.state(c)["space"]["kept_over"] is True  # the kept models alone take more than the limit: the page warns
 
 
-def test_the_folder_set_in_settings_is_given_to_the_builder_once_and_a_failure_is_told_once(arch, monkeypatch):
+def test_a_folder_that_could_not_be_set_is_shown_said_once_and_tried_again_every_minute(arch, monkeypatch):
     c, models, where, told = arch
     from app import manager, prefs
     asked: list = []
@@ -154,11 +154,22 @@ def test_the_folder_set_in_settings_is_given_to_the_builder_once_and_a_failure_i
                                                           "log": ["The folder /mnt/other does not exist. If it is on a drive that is not mounted, mount the drive first.", ""]})
     monkeypatch.setattr(archive, "_apply_folder", APPLY_FOLDER)
     prefs.put("comfy.archive.folder", "/mnt/other/")
+    clock = [1000.0]
+    monkeypatch.setattr(archive.time, "time", lambda: clock[0])
+    monkeypatch.setattr(archive, "_folder_asked", [None, 0.0])
+    monkeypatch.setattr(archive, "_folder_failed", {})
+    monkeypatch.setattr(archive, "_folder_told", None)
+    said = "The folder /mnt/other does not exist. If it is on a drive that is not mounted, mount the drive first."
+    assert archive.state(c)["setting"] == {"folder": "/mnt/other", "error": None}  # shown before it is even asked
     archive.work()
     archive.work()
     archive.work()
-    assert asked == ["/mnt/other"]
-    assert told == ["The folder /mnt/other does not exist. If it is on a drive that is not mounted, mount the drive first."]
+    assert asked == ["/mnt/other"] and told == [said]
+    assert archive.state(c)["setting"] == {"folder": "/mnt/other", "error": said}
+    clock[0] += archive.RETRY + 1  # a minute on: the drive may be mounted, the folder made
+    archive.work()
+    archive.work()
+    assert asked == ["/mnt/other", "/mnt/other"] and told == [said]  # tried again, told once
 
 
 def test_every_model_is_copied_to_the_archive_or_space_is_divided(arch, monkeypatch):

@@ -3775,6 +3775,13 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** ArchiveSetting */
+        ArchiveSetting: {
+            /** Error */
+            error: string | null;
+            /** Folder */
+            folder: string;
+        };
         /** ArchiveSpace */
         ArchiveSpace: {
             /** Kept */
@@ -3801,6 +3808,7 @@ export interface components {
             progress: components["schemas"]["ArchiveProgress"] | null;
             /** Reachable */
             reachable: boolean;
+            setting: components["schemas"]["ArchiveSetting"] | null;
             space: components["schemas"]["ArchiveSpace"];
         };
         /** ArchivedModel */

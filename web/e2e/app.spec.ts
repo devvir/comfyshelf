@@ -2739,10 +2739,17 @@ test('Tools > Models with a model archive: archive a model, find it under In the
     await request.post('/api/test/archive?mode=unreachable');
     await page.reload();
     await expect(page.getByText('⚠ The model archive cannot be reached')).toBeVisible();
+    // a folder set in Settings that is not the archive's yet: said while it is set, and why it could not be
+    await request.post('/api/test/archive?mode=on');
+    await page.reload();
+    await expect(page.locator('[data-archive-summary]')).toHaveText(/Model archive: \/mnt\/archive\/models · \d+ models?, /);
+    await request.put('/api/prefs', { data: { key: 'comfy.archive.folder', value: '/mnt/elsewhere' } });
+    await expect(page.getByText(/Setting the archive folder to \/mnt\/elsewhere\.|The archive folder could not be set/)).toBeVisible();
   } finally {
     await request.put('/api/prefs', { data: { key: 'comfy.archive.limit_gb', value: null } });
     await request.post('/api/test/archive?mode=off');
   }
+});
 
 test('the Queue sends one page; Select all, Ctrl+A and a group header ask for every job they take', async ({ page, request }) => {
   await request.put('/api/queue/paused', { data: { paused: true } });  // all ten wait

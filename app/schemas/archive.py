@@ -33,9 +33,15 @@ class ArchivedModel(Out):
     on_disk: bool          # in the models folder too (a copy, or restored)
 
 
+class ArchiveSetting(Out):
+    folder: str            # the folder set in Settings, not the archive's yet ("": the archive being turned off)
+    error: str | None      # why it could not be set (tried again every minute)
+
+
 class ArchiveState(Out):
     configured: bool       # an archive folder is set
     folder: str            # as the machine names it
+    setting: ArchiveSetting | None  # the folder set in Settings, while it is being made the archive's
     reachable: bool
     moves: list[ArchiveMove]
     progress: ArchiveProgress | None
