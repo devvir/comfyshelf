@@ -6,7 +6,7 @@ import { K, type Key } from './keys';
 
 export { K };
 import type { paths } from './schema';
-import type { ComfyStatus } from './types';
+import type { Card, ComfyStatus, ImagesPage } from './types';
 import { session } from '../store/session';
 import { live } from '../lib/events';
 
@@ -26,8 +26,24 @@ export const usePromptNav = (filters: ImageQuery, axis: string) =>
   useQuery({ queryKey: [K.nav, filters, axis], queryFn: () => ok(client.GET('/api/prompt-nav', { params: { query: { ...filters, axis } } })),
     placeholderData: keepPreviousData });
 
+/** Which cards a switch of the gallery's (Kept, Queued, Trashed) shows: turned off, they go from the page at once. */
+const SWITCHED: Record<string, (c: Card) => boolean> = {
+  kept: c => !c.trashed && !c.making, queued: c => !!c.making && c.id < 0, trashed: c => !!c.trashed,
+};
+const on = (q: Record<string, unknown>, k: string) => k === 'kept' ? q[k] !== '0' : q[k] === '1';
+/** The page as it was, less what a switch just turned off takes away (nothing else changed): what the server will
+ *  answer, shown before it does. Anything else: the page as it was, until the answer. */
+function narrowed(prev: ImagesPage | undefined, was: Record<string, unknown> | undefined, now: Record<string, unknown>): ImagesPage | undefined {
+  if (!prev || !was) return prev;
+  const off = Object.keys(SWITCHED).filter(k => on(was, k) && !on(now, k));
+  const same = Object.keys({ ...was, ...now }).every(k => k in SWITCHED || String(was[k] ?? '') === String(now[k] ?? ''));
+  if (!off.length || !same || Object.keys(SWITCHED).some(k => !on(was, k) && on(now, k))) return prev;
+  const items = prev.items.filter(c => !off.some(k => SWITCHED[k](c)));
+  return { ...prev, items, total: Math.max(0, prev.total - items.length + prev.items.length) };
+}
 export const useImages = (params: ImageQuery, enabled: boolean) =>
-  useQuery({ queryKey: [K.images, params], queryFn: () => ok(client.GET('/api/images', { params: { query: params } })), placeholderData: keepPreviousData, enabled });
+  useQuery({ queryKey: [K.images, params], queryFn: () => ok(client.GET('/api/images', { params: { query: params } })), enabled,
+    placeholderData: (prev, q) => narrowed(prev, q?.queryKey[1] as Record<string, unknown> | undefined, params as Record<string, unknown>) });
 
 export const useImage = (id: number | null) =>
   useQuery({ queryKey: [K.image, id], queryFn: () => ok(client.GET('/api/images/{iid}', { params: { path: { iid: id! } } })), enabled: id != null,
