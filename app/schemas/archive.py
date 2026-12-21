@@ -51,6 +51,12 @@ class Unreadable(Out):
     error: str             # why it could not be read
 
 
+class Misplaced(Out):
+    folder: str            # a folder in the store that is not a kind's (as the machine names it)
+    count: int             # model files in it
+    size: int              # bytes
+
+
 class ArchiveState(Out):
     configured: bool       # a folder is an archive or a backup: the store
     role: str | None       # the store's: archive | backup
@@ -60,6 +66,7 @@ class ArchiveState(Out):
     moves: list[ArchiveMove]
     progress: ArchiveProgress | None
     folders: list[ModelFolder]  # every folder, mains first
+    misplaced: list[Misplaced]  # model files in the store where ComfyUI does not look: never listed as stored
     unreadable: list[Unreadable]  # stored files that could not be read (not checked until they change)
     archived: list[ArchivedModel]
     kept: list[str]        # file names marked Always keep

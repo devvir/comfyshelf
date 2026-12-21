@@ -43,6 +43,8 @@ export function ArchiveStatus() {
       {`The models marked Always keep take ${bytes(f.kept)} in ${named(f.slot)}, more than its ${bytes(f.limit)} max size.`}</Notice>)}
     {!!broken.length && <Notice tone="warn" title={`⚠ ${plural(broken.length, 'model')} in the ${store} incomplete`}>
       {`${few(broken.map(m => baseName(m.rel)))}. ${broken.length === 1 ? 'This file is' : 'These files are'} shorter than ${broken.length === 1 ? 'its' : 'their'} own header says, so a copy was cut short. An incomplete file is never brought back.`}</Notice>}
+    {a.misplaced.map(m => <Notice key={m.folder} tone="warn" title={`⚠ ${plural(m.count, 'model file')} in ${m.folder} not used`}>
+      {`ComfyUI does not look in ${m.folder}. Move the files up into ${a.folder}, beside loras and checkpoints. The ${store} does not count them until then.`}</Notice>)}
     {!!a.unreadable.length && <Notice tone="warn" title={`⚠ ${plural(a.unreadable.length, 'file')} in the ${store} cannot be read`}>
       {a.unreadable.slice(0, SHOWN).map(u => <div key={u.rel}>{u.error}</div>)}
       {a.unreadable.length > SHOWN && <div>{`And ${a.unreadable.length - SHOWN} more.`}</div>}</Notice>}

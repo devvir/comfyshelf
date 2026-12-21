@@ -3808,6 +3808,8 @@ export interface components {
             folders: components["schemas"]["ModelFolder"][];
             /** Kept */
             kept: string[];
+            /** Misplaced */
+            misplaced: components["schemas"]["Misplaced"][];
             /** Moves */
             moves: components["schemas"]["ArchiveMove"][];
             progress: components["schemas"]["ArchiveProgress"] | null;
@@ -6205,6 +6207,15 @@ export interface components {
             of: number;
             /** Ready */
             ready: number;
+        };
+        /** Misplaced */
+        Misplaced: {
+            /** Count */
+            count: number;
+            /** Folder */
+            folder: string;
+            /** Size */
+            size: number;
         };
         /** Missing */
         Missing: {

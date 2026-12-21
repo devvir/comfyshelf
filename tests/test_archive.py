@@ -468,3 +468,16 @@ def test_an_empty_file_in_any_folder_is_left_out_of_the_engine_s_lists(tmp_path,
     monkeypatch.setattr(folders, "builtin_dir", lambda: models)
     client = comfy.Client("http://127.0.0.1:1", models_dir=models)
     assert client._real("ckpt_name", ["real.safetensors", "tried/note.safetensors"]) == ["real.safetensors"]
+
+
+def test_model_files_outside_the_kinds_folders_are_not_counted_and_their_folder_is_named(arch):
+    """A models folder copied whole into the store (store/models/loras/...) is where ComfyUI does not look: its files
+    are never listed as stored, and the page names the folder."""
+    c, models, where, told = arch
+    _mount(where)
+    _put(where / "loras" / "SDXL" / "lcm.safetensors")
+    _put(where / "models" / "loras" / "SDXL" / "lcm.safetensors")
+    _put(where / "models" / "checkpoints" / "x.safetensors")
+    archive.work()
+    assert list(archive.archived(c)) == ["loras/SDXL/lcm.safetensors"]
+    assert [(m["folder"], m["count"]) for m in archive.state(c)["misplaced"]] == [("/mnt/archive/models/models", 2)]

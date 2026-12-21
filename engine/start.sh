@@ -24,7 +24,7 @@ case " $COMFY_ARGS " in *" --cache-"*|*" --high-ram "*) cache= ;; esac
 # model folders 2 and 3 (MODELS2_ID, MODELS3_ID: ./shelf folder) are model folders of ComfyUI's too, mains first, so
 # a model in an archive or a backup is never missing while its drive is mounted: it loads from there (more slowly),
 # and ComfyShelf brings it back to a main meanwhile. MODELSn_ROOT: where the folder is (the native engine names it
-# itself); else /modelsN, where compose mounts its drive
+# itself); else /modelsN, where compose mounts its drive. The kinds listed are app/folders.py's KINDS
 extra=
 paths="$TEMP_DIR/model_folders.yaml"
 : > "$paths"

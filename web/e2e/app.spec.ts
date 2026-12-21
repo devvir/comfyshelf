@@ -2798,7 +2798,7 @@ test('Tools > Models with an archive folder: archive a model, find it under In t
     // the archive's settings: in its own tab, beside the models
     const tab = (name: string) => page.locator('.mantine-SegmentedControl-label', { hasText: new RegExp(`^${name}$`) }).click();
     await tab('Folders');
-    await expect(page.getByText('Folder 2', { exact: true })).toBeVisible();
+    await expect(page.getByText('Folder 2', { exact: true }).first()).toBeVisible();  // (its section, and a choice of Downloads go to)
     await expect(page.getByText('Archive models unused for', { exact: true })).toBeVisible();
     await tab('Denoisers');
     // the file names keep a readable width beside the archive's buttons

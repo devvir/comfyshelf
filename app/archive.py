@@ -150,13 +150,14 @@ KINDS_USED = ("checkpoints", "diffusion_models", "unet", "loras")  # whose use t
 
 def scan(f: folders.Folder) -> dict[str, dict]:
     """Every model file in one folder: {rel: {size, mtime}}. Links to files elsewhere are left out (not ours to move),
-    and so are empty files."""
+    and so are empty files and files outside the kinds' folders (ComfyUI cannot load them)."""
     from .model_folders import MODEL
     out: dict[str, dict] = {}
     if f.path is None or not f.reachable():
         return out
     for p in f.path.rglob("*"):
-        if p.suffix.lower() in MODEL and p.is_file() and not p.is_symlink() and not p.name.endswith(".part"):
+        if p.suffix.lower() in MODEL and p.is_file() and not p.is_symlink() and not p.name.endswith(".part") \
+                and p.relative_to(f.path).parts[0] in folders.KINDS:
             st = p.stat()
             if st.st_size:  # an empty file is a note (a model tried and deleted), not a model: never moved or copied
                 out[p.relative_to(f.path).as_posix()] = {"size": st.st_size, "mtime": st.st_mtime}
@@ -528,6 +529,7 @@ def work() -> None:
 
 
 _reconciled = 0.0
+misplaced: dict[str, list[int]] = {}  # model files in the store outside the kinds' folders: by top folder, [count, bytes]
 
 
 def _same_store(c) -> None:
@@ -553,10 +555,18 @@ def _reconcile(c) -> None:
     global _reconciled
     _reconciled = time.time()
     from .model_folders import MODEL
-    base, have = root(), {}
+    base, have, astray = root(), {}, {}
     for p in base.rglob("*"):
         if p.is_file() and p.suffix.lower() in MODEL and not p.name.endswith(".part") and (n := p.stat().st_size):
-            have[p.relative_to(base).as_posix()] = n
+            rel = p.relative_to(base)
+            if rel.parts[0] in folders.KINDS:
+                have[rel.as_posix()] = n
+            elif len(rel.parts) > 1:
+                top = astray.setdefault(rel.parts[0], [0, 0])
+                top[0] += 1
+                top[1] += n
+    misplaced.clear()
+    misplaced.update(astray)
     listed = archived(c)
     now = time.time()
     # a file of another size than listed (replaced by hand) is checked and hashed again
@@ -799,4 +809,5 @@ def state(c) -> dict:
     st = folders.store()
     return {"configured": configured(), "role": st.role if st else None, "folder": folder(), "setting": setting(),
             "reachable": reachable(), "moves": moves, "progress": dict(progress) or None, "folders": space(c),
-            "unreadable": [{"rel": r, "error": why} for r, (_n, why) in sorted(unreadable.items())]}
+            "unreadable": [{"rel": r, "error": why} for r, (_n, why) in sorted(unreadable.items())],
+            "misplaced": [{"folder": f"{folder()}/{top}", "count": n, "size": b} for top, (n, b) in sorted(misplaced.items())]}

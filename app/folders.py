@@ -25,6 +25,11 @@ OLD_MARKER = ".comfyshelf-archive"  # an archive's, before model folders: read a
 MOUNTS = {2: Path("/models2"), 3: Path("/models3")}  # where the API sees folders 2 and 3's drives (docker-compose.yml)
 SLOTS = (2, 3)
 MAIN, ARCHIVE, BACKUP = "main", "archive", "backup"
+# the kinds of model folder ComfyUI looks for directly in each folder (engine/start.sh lists the same): a file
+# anywhere else in a folder is not a model ComfyUI can load
+KINDS = ("checkpoints", "diffusion_models", "unet", "loras", "vae", "text_encoders", "clip", "clip_vision", "upscale_models",
+         "controlnet", "embeddings", "hypernetworks", "style_models", "gligen", "photomaker", "latent_upscale_models",
+         "audio_encoders", "model_patches", "frame_interpolation", "sams", "ultralytics", "vae_approx")
 STORES = (ARCHIVE, BACKUP)
 
 

@@ -493,6 +493,13 @@
       "title": "Kept",
       "type": "array"
      },
+     "misplaced": {
+      "items": {
+       "$ref": "#/components/schemas/Misplaced"
+      },
+      "title": "Misplaced",
+      "type": "array"
+     },
      "moves": {
       "items": {
        "$ref": "#/components/schemas/ArchiveMove"
@@ -552,6 +559,7 @@
      "moves",
      "progress",
      "folders",
+     "misplaced",
      "unreadable",
      "archived",
      "kept"
@@ -8184,6 +8192,30 @@
      "of"
     ],
     "title": "Measure",
+    "type": "object"
+   },
+   "Misplaced": {
+    "additionalProperties": false,
+    "properties": {
+     "count": {
+      "title": "Count",
+      "type": "integer"
+     },
+     "folder": {
+      "title": "Folder",
+      "type": "string"
+     },
+     "size": {
+      "title": "Size",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "folder",
+     "count",
+     "size"
+    ],
+    "title": "Misplaced",
     "type": "object"
    },
    "Missing": {
