@@ -107,6 +107,7 @@ function JobState({ job }: { job: string }) {
  *  Once its image is here, the panel shows that image. */
 function TaskMeta({ id, onClose }: { id: string; onClose?: () => void }) {
   const { data: t, error } = useTask(id);
+  const shown = useRef<{ id: string; node: React.ReactNode } | null>(null);  // this job's details as last shown
   const set = useSession(x => x.set);
   useEffect(() => {  // a job that has an image (from the moment it is queued, in its own space): the panel shows that image
     const d = session().detail;
@@ -115,8 +116,9 @@ function TaskMeta({ id, onClose }: { id: string; onClose?: () => void }) {
     set(card ? { current: t.image_id, detail: { kind: 'current' } } : { detail: { kind: 'image', id: t.image_id } });
   }, [t?.image_id, id, set]);
   if (error) return <Waiting onClose={onClose} error>{String((error as Error).message)}</Waiting>;
-  if (!t || t.image_id != null) return <Waiting onClose={onClose} />;
-  return <>
+  // its image's details on their way (the panel moves to the image): this job's, as last shown, stay meanwhile
+  if (!t || t.image_id != null) return (shown.current?.id === id ? shown.current.node : null) ?? <Waiting onClose={onClose} />;
+  const node = <>
     <Head onNew={() => set({ gen: { task: id } })} onClose={onClose}>
       <Text size="sm">{TASK_STATE[t.state ?? ''] ?? 'In ComfyUI'} <Text span size="xs" c="dimmed">· job {id.slice(0, 8)}</Text></Text>
     </Head>
@@ -129,6 +131,8 @@ function TaskMeta({ id, onClose }: { id: string; onClose?: () => void }) {
     </Part>
     <FullGraph job={id} />
   </>;
+  shown.current = { id, node };
+  return node;
 }
 
 /** The images on either side of this one, fetched ahead, so a swipe to them has no wait. */
@@ -182,7 +186,8 @@ export function DetailPanel() {
     return () => { ro.disconnect(); document.documentElement.style.setProperty('--dright', '0px'); };
   }, [target]);
   useNeighboursLoaded(phone ? imageId : null);
-  if (!target) return null;
+  const lastMeta = useRef<{ id: number | null; node: React.ReactNode } | null>(null);
+  if (!target) { lastMeta.current = null; return null; }
   const card = d && (items.find(x => x.id === d.id) || d);
   const width = Math.min(dw, innerWidth), metaW = clamp(mw, 240, width - 240);
   // the picture is the card's, at once (its details may still be on their way); its neighbours, for a swipe (a phone)
@@ -202,7 +207,11 @@ export function DetailPanel() {
   const beside = phone && here ? { left: side('left'), right: side('right') } : undefined;
   const plain = !!job && !src;  // no picture yet: no picture bar either, so Close is in the details' top row
   const close = plain ? closeDetail : undefined;
-  const meta = target.kind === 'task' ? <TaskMeta id={target.id} onClose={close} /> : d && card ? <ImageMeta d={d} card={card} onClose={close} /> : <Waiting onClose={close} />;
+  // the details as last shown stay while the next ones are read (a job that starts and gets its card, its image arriving,
+  // the next image): the text never goes blank and back
+  const kept = lastMeta.current?.id === imageId ? lastMeta.current.node : null;  // this image's, as last shown
+  const meta = target.kind === 'task' ? <TaskMeta id={target.id} onClose={close} /> : d && card ? <ImageMeta d={d} card={card} onClose={close} /> : kept ?? <Waiting onClose={close} />;
+  if (target.kind !== 'task' && d && card && d.id === imageId) lastMeta.current = { id: imageId, node: meta };
   if (plain) return (  // no picture yet: what is known of it, and no empty box beside it
     <aside ref={panel} className={s.panel} aria-label="Image details" data-plain
       style={phone ? { gridTemplateRows: 'minmax(0, 1fr)' } : { width: metaW, gridTemplateColumns: 'minmax(0, 1fr)' }}
