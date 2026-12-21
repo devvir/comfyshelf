@@ -2670,8 +2670,12 @@ test('New task with a template the busy engine could not read yet: it says so, t
   await expect(task.getByRole('combobox', { name: 'Image to video (Wan 2.2, 4 steps)' })).toBeVisible({ timeout: 10_000 });  // the template, never the picture's own
 });
 
-test('the gallery keeps its order through a reload while the attributes are still being read (an update restarting the server)', async ({ page }) => {
+for (const grouped of [false, true]) test(`the gallery keeps its order through a reload while the attributes are still being read (an update restarting the server)${grouped ? ', grouped' : ''}`, async ({ page }) => {
   const sortBy = page.getByRole('button', { name: 'Sort by' });
+  if (grouped) {  // grouped, Custom is offered before the attributes are read: the saved order looked gone at once
+    await page.getByLabel('Group by').first().click();
+    await page.getByRole('option', { name: 'prompt', exact: true }).click();
+  }
   await sortBy.click();
   await menu(page).getByText('Model', { exact: true }).click();
   await expect(sortBy).toHaveText('Model');
@@ -2682,4 +2686,5 @@ test('the gallery keeps its order through a reload while the attributes are stil
   await expect(sortBy).toHaveText('Model');
   await sortBy.click();
   await menu(page).getByText('Generated', { exact: true }).click();
+  if (grouped) { await page.getByLabel('Group by').first().click(); await page.getByRole('option', { name: 'none', exact: true }).click(); }
 });
