@@ -775,6 +775,8 @@ def _hand(c, eng: engines.Engine, all_: engines.Engines, nxt: dict, took, client
         graph = json.loads(nxt["graph"])
         from . import shelf
         shelf.resolve(client, graph)  # a file moved since the job was queued (into its family's folder): found under its name
+        from . import fp8
+        fp8.keep(graph, client.models_dir)  # a plain 8-bit model is held at 8 bits, not at the 16 some cards take it to
         from . import archive
         need = archive.needed(c, client, graph) if archive.configured() else []
         if need:  # in the model archive: brought back first, the job held meanwhile (no engine takes it)
