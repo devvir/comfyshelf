@@ -237,6 +237,39 @@ def test_a_download_stopped_half_way_goes_on_from_what_it_had(cfg, tmp_path):
         srv.shutdown()
 
 
+def test_a_download_goes_to_the_main_chosen_and_one_in_any_main_is_not_downloaded_again(cfg, tmp_path, monkeypatch):
+    """Downloads go to the main Settings choose (folder 3 here, a second SSD), are taken up there after a restart,
+    and a file any main has already is not downloaded again."""
+    from app import folders
+    data, seen = b"z" * 200_000, []
+    ssd = tmp_path / "ssd"
+    (ssd / folders.MARKER).parent.mkdir(parents=True)
+    (ssd / folders.MARKER).write_text("fedcba9876543210\n")
+    for k, v in (("MODELS3_ID", "fedcba9876543210"), ("MODELS3_ROLE", "main"), ("MODELS3_SUB", ""), ("MODELS3_DIR", "/mnt/ssd")):
+        monkeypatch.setenv(k, v)
+    monkeypatch.delenv("MODELS2_ID", raising=False)
+    monkeypatch.setattr(folders, "MOUNTS", {2: tmp_path / "none", 3: ssd})
+    monkeypatch.setattr(folders, "builtin_dir", lambda: tmp_path / "models")
+    monkeypatch.setattr(folders, "downloads", lambda: folders.extra(3))
+    srv = _ranged_server(data, seen)
+    try:
+        url = f"http://127.0.0.1:{srv.server_address[1]}/two.safetensors"
+        d = _ended(manager.start_download(url, "vae"))
+        assert d.state == "done" and d.slot == 3 and (ssd / "vae" / "two.safetensors").read_bytes() == data
+        assert not (tmp_path / "models" / "vae" / "two.safetensors").exists()
+        monkeypatch.setattr(folders, "downloads", lambda: None)  # (the built-in folder: it has no such file)
+        with pytest.raises(manager.ManagerError, match="already exists"):
+            manager.start_download(url, "vae")
+        (ssd / "vae" / "again.safetensors.part").write_bytes(data[:1000])  # one on its way there when ComfyShelf stopped
+        manager._kept_at().write_text(json.dumps([{"url": url.replace("two", "again"), "folder": "vae", "filename": "again.safetensors", "slot": 3}]))
+        manager.downloads.clear()
+        assert manager.resume_downloads() == 1
+        again = _ended(next(iter(manager.downloads.values())))
+        assert again.state == "done" and seen[-1] == "bytes=1000-" and (ssd / "vae" / "again.safetensors").exists()
+    finally:
+        srv.shutdown()
+
+
 def test_downloads_on_their_way_are_taken_up_when_comfyshelf_starts_again(cfg, tmp_path):
     data, seen = b"y" * 500_000, []
     srv = _ranged_server(data, seen)

@@ -8395,6 +8395,11 @@
       ],
       "title": "Site"
      },
+     "slot": {
+      "default": 1,
+      "title": "Slot",
+      "type": "integer"
+     },
      "started": {
       "title": "Started",
       "type": "number"

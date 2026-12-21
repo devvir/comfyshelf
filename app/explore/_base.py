@@ -30,13 +30,13 @@ _have: tuple[float, dict[str, str]] = (0.0, {})
 
 
 def installed() -> dict[str, str]:
-    """File name (lower case) -> its folder in the models folder, looked up at most every 20 seconds."""
+    """File name (lower case) -> its folder in a main model folder, looked up at most every 20 seconds."""
     global _have
     from .. import manager
     if time.time() - _have[0] > 20:
-        root, found = manager._models_root(), {}
-        if root.is_dir():
-            for p in root.rglob("*"):
+        found: dict[str, str] = {}
+        for root in reversed(manager._roots()):  # a file in two mains: the first one's folder
+            for p in root.rglob("*") if root.is_dir() else []:
                 if p.is_file() and p.suffix.lower() in (".safetensors", ".sft", ".ckpt", ".pt", ".pth", ".gguf", ".onnx", ".bin"):
                     found[p.name.lower()] = str(p.parent.relative_to(root))
         _have = (time.time(), found)

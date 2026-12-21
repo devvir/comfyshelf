@@ -6269,6 +6269,11 @@ export interface components {
             key_page?: string | null;
             /** Site */
             site?: string | null;
+            /**
+             * Slot
+             * @default 1
+             */
+            slot?: number;
             /** Started */
             started: number;
             /** State */

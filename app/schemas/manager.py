@@ -196,6 +196,7 @@ class ModelDownload(Out):
     key: str | None = None    # refused for want of an account key: its setting (comfy.tokens.<key>)
     site: str | None = None   # the site that asked for it
     key_page: str | None = None  # where an account on that site makes its key
+    slot: int = 1             # the main model folder it goes to: 1 the built-in folder, 2 or 3
 
 
 class EngineLog(Out):

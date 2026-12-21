@@ -107,6 +107,23 @@ def holding(rel: str) -> Folder | None:
     return None
 
 
+def downloads() -> Folder | None:
+    """The main new downloads go to: the one chosen in Settings when it is a main and reachable, else the first
+    reachable main with room."""
+    from . import prefs
+    try:
+        want = prefs.now().models.archiving.downloads_to
+    except Exception:  # noqa: BLE001
+        want = "auto"
+    chosen = next((f for f in mains() if str(f.slot) == want and f.reachable()), None)
+    return chosen or target(0)
+
+
+def at(slot: int) -> Folder | None:
+    """The main in this slot, if it is one."""
+    return next((f for f in mains() if f.slot == slot), None)
+
+
 def target(size: int) -> Folder | None:
     """The main a model of this size goes to: the first reachable one with room, else the first reachable one (its
     max size then pushes out other models)."""

@@ -568,11 +568,16 @@ again.
 | Folder 2, Folder 3: Role | Main |
 | Folder 2, Folder 3: Max size (mains only) | 0 GB (no limit) |
 | Archive models unused for | 7 days |
+| Downloads go to | First main with room |
 
 **Where models load from.** ComfyUI lists every folder, mains first. A model in two folders loads from the main. A
 model in the archive or backup is never missing while its drive is mounted. A job that needs one loads it from there,
 which takes longer, and the window that queues it says so. Once the job is sent, the model is copied back to a main
 in the background, so the next job loads it quickly.
+
+**Downloads.** New downloads go to the first main that is under its max size, or to the main chosen in **Downloads
+go to**. When the chosen folder cannot be reached, they go to the first main with room. A model that any main already
+has is not downloaded again.
 
 **Max size.** When a main grows past its max size, the models unused for longest are moved to the archive or backup
 until the main is under it. A model's last use is the last image made with any file the job loaded. A model never

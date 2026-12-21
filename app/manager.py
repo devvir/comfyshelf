@@ -516,6 +516,7 @@ class Download:
     key: str | None = None   # refused for want of an account key: the setting it goes in (comfy.tokens.<name>)
     site: str | None = None  # ...the site's name
     key_page: str | None = None  # ...and where an account makes its key
+    slot: int = 1            # the main model folder it goes to (app/folders.py): 1 the built-in folder, 2 or 3
 
 
 downloads: dict[str, Download] = {}
@@ -533,7 +534,8 @@ HELD = (*GOING, "paused")  # a file one of these is writing to: not downloaded t
 def _keep() -> None:
     """The downloads on their way or paused, written down: ComfyShelf started again (an update, a restart) takes
     them up, a paused one still paused."""
-    going = [{"url": d.url, "folder": d.folder, "filename": d.filename, "user": d.user, "started": d.started, "paused": d.state == "paused"}
+    going = [{"url": d.url, "folder": d.folder, "filename": d.filename, "user": d.user, "started": d.started, "paused": d.state == "paused",
+              "slot": d.slot}
              for d in list(downloads.values()) if d.state in HELD]
     try:
         p = _kept_at()
@@ -557,7 +559,7 @@ def resume_downloads() -> int:
     for k in kept:
         try:
             d = start_download(k["url"], k["folder"], k["filename"], sources.token_for(k["url"]) or None, user=k.get("user"),
-                               paused=bool(k.get("paused")))
+                               paused=bool(k.get("paused")), slot=int(k.get("slot") or 1))
         except (ManagerError, KeyError):
             continue
         d.started = k.get("started") or d.started
@@ -573,26 +575,45 @@ _SAFE = re.compile(r"^[\w .()+,@=-]+$")
 
 
 def _models_root() -> Path:
+    """The built-in model folder."""
     from . import context
     root = (context.settings.comfy_dir / "models") if context.settings.comfy_dir else context.settings.data_dir / "models-downloads"
     return root
 
 
+def _root(slot: int) -> Path:
+    """A main model folder by its slot (app/folders.py): the built-in one for 1, or for a slot that is not a main."""
+    from . import folders
+    f = folders.at(slot) if slot != 1 else None
+    return f.path if f else _models_root()
+
+
+def _roots() -> list[Path]:
+    """Every main model folder that can be reached, the built-in one first."""
+    from . import folders
+    return [_models_root(), *(f.path for f in folders.mains() if f.slot != 1 and f.reachable())]
+
+
 def start_download(url: str, folder: str, filename: str | None = None, token: str | None = None, user: int | None = None,
-                   paused: bool = False) -> Download:
-    """paused: listed, not started (one that was paused when ComfyShelf stopped): what its .part holds is counted."""
+                   paused: bool = False, slot: int | None = None) -> Download:
+    """paused: listed, not started (one that was paused when ComfyShelf stopped): what its .part holds is counted.
+    slot: the main it goes to (one taken up again: where its .part is); else the one Settings choose."""
     if not _web(url):
         raise ManagerError("The address must start with https://.")
     name = filename or urllib.parse.unquote(urllib.parse.urlparse(url).path.rsplit("/", 1)[-1])
     parts = [p for p in folder.strip("/").split("/") if p]
     if not name or not _SAFE.match(name) or not parts or any(p in ("..", ".") or not _SAFE.match(p) for p in parts):
         raise ManagerError("Enter a file name and a folder of the models folder, such as loras or checkpoints/sdxl.")
-    dest = _models_root().joinpath(*parts, name)
-    if dest.exists():
+    if slot is None:
+        from . import folders
+        f = folders.downloads()
+        slot = f.slot if f else 1
+    dest = _root(slot).joinpath(*parts, name)
+    if any(r.joinpath(*parts, name).exists() for r in _roots()):
         raise ManagerError(f"{'/'.join(parts)}/{name} already exists.")
     from . import users
     w = users.current()
-    d = Download(uuid.uuid4().hex[:12], url, "/".join(parts), name, user=w.user["id"] if w else user)
+    d = Download(uuid.uuid4().hex[:12], url, "/".join(parts), name, user=w.user["id"] if w else user, slot=slot)
     with _dl_lock:
         if any(x.state in HELD and x.folder == d.folder and x.filename == name for x in downloads.values()):
             raise ManagerError("This file is already being downloaded. A paused download is resumed in Downloads.")
@@ -683,7 +704,7 @@ def _placed(d: Download, part: Path, dest: Path) -> Path:
     parts = d.folder.split("/")
     if parts[0] != "checkpoints" or not diffusion_only(part, dest.name):
         return dest
-    moved = _models_root().joinpath("diffusion_models", *parts[1:], dest.name)
+    moved = _root(d.slot).joinpath("diffusion_models", *parts[1:], dest.name)
     if moved.exists():
         return dest
     moved.parent.mkdir(parents=True, exist_ok=True)
@@ -699,7 +720,7 @@ def _into_family(d: Download, at: Path) -> None:
     if len(kind) != 1 or kind[0] not in model_folders.KINDS:
         return
     try:
-        rel = model_folders.place(db.connect(), _models_root(), kind[0], at.name)
+        rel = model_folders.place(db.connect(), _root(d.slot), kind[0], at.name)
     except Exception:  # noqa: BLE001 - a folder it can't write, the library busy: it stays where it arrived, the download is done
         log.exception("putting %s into its family's folder", at.name)
         return
@@ -865,33 +886,37 @@ def cancel_download(did: str) -> None:
     elif d.state == "paused":  # nothing is writing to it: given up at once, with what it had fetched
         with _dl_lock:
             downloads.pop(did, None)
-        _drop_part(_models_root().joinpath(*d.folder.split("/"), d.filename + ".part"))
+        _drop_part(_root(d.slot).joinpath(*d.folder.split("/"), d.filename + ".part"))
         _keep()
     else:
         with _dl_lock:
             downloads.pop(did, None)
         if d.state == "failed":
-            _drop_part(_models_root().joinpath(*d.folder.split("/"), d.filename + ".part"))
+            _drop_part(_root(d.slot).joinpath(*d.folder.split("/"), d.filename + ".part"))
+
+
+def _partials() -> list[tuple[Path, dict]]:
+    busy = {(x.folder, x.filename) for x in list(downloads.values()) if x.state in HELD}
+    out = []
+    for root in _roots():
+        for p in sorted(root.rglob("*.part")) if root.is_dir() else []:
+            folder, name = p.parent.relative_to(root).as_posix(), p.name[:-len(".part")]
+            if p.is_file() and (folder, name) not in busy:
+                out.append((root, {"folder": folder, "name": name, "size": p.stat().st_size}))
+    return out
 
 
 def partials() -> list[dict]:
-    """Downloads that stopped and were never finished: the .part files in the models folder that no download on its
-    way is writing. Each by its folder, name and size."""
-    root = _models_root()
-    busy = {(x.folder, x.filename) for x in list(downloads.values()) if x.state in HELD}
-    out = []
-    for p in sorted(root.rglob("*.part")) if root.is_dir() else []:
-        folder, name = p.parent.relative_to(root).as_posix(), p.name[:-len(".part")]
-        if p.is_file() and (folder, name) not in busy:
-            out.append({"folder": folder, "name": name, "size": p.stat().st_size})
-    return out
+    """Downloads that stopped and were never finished: the .part files in the main model folders that no download
+    on its way is writing. Each by its folder, name and size."""
+    return [f for _root_, f in _partials()]
 
 
 def delete_partials() -> int:
     """Every unfinished download's file deleted (not one on its way): how many."""
-    gone = partials()
-    for f in gone:
-        _drop_part(_models_root().joinpath(*f["folder"].split("/"), f["name"] + ".part"))
+    gone = _partials()
+    for root, f in gone:
+        _drop_part(root.joinpath(*f["folder"].split("/"), f["name"] + ".part"))
     return len(gone)
 
 
@@ -917,7 +942,7 @@ def resume_download(did: str, token: str | None) -> Download:
     with _dl_lock:
         downloads.pop(did, None)
     try:
-        new = start_download(d.url, d.folder, d.filename, token, user=d.user)
+        new = start_download(d.url, d.folder, d.filename, token, user=d.user, slot=d.slot)
     except ManagerError:
         with _dl_lock:
             downloads[did] = d  # not started: it stays paused
@@ -936,7 +961,7 @@ def retry_download(did: str, token: str | None) -> Download:
     with _dl_lock:
         downloads.pop(did, None)
     try:
-        return start_download(d.url, d.folder, d.filename, token)
+        return start_download(d.url, d.folder, d.filename, token, slot=d.slot)
     except ManagerError:
         with _dl_lock:
             downloads[did] = d  # not started: it stays as it was

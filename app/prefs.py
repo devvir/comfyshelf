@@ -199,6 +199,8 @@ class ExtraFolder(Section):  # model folder 2 or 3: elsewhere (another drive), w
 
 class Archiving(Section):
     unused_days: int = S(7, "Archive models unused for", "int", "days", ge=0, le=3650)
+    downloads_to: Literal["auto", "1", "2", "3"] = S("auto", "Downloads go to", "choice", options=(
+        ("auto", "First main with room"), ("1", "Built-in folder"), ("2", "Folder 2"), ("3", "Folder 3")))
 
 
 class Models(Page):  # shown in Tools > Models, beside the models it acts on
