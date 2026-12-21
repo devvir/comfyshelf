@@ -1,0 +1,91 @@
+"""The models a template is applied with, chosen for the file it is applied to (app/routes/applying.py): a template
+names the models it was made with, but a video made with a finetune of the same family (a Wan 2.2 remix) is
+extended with that finetune, and a file the engine does not have gives way to one it has.
+
+In order, for each model a template's loader names:
+1. the source's own model of the same family and kind, when its workflow says it and the engine has it (a Wan 2.2
+   pair: its high-noise file for the template's high-noise loader, its low-noise file for the low-noise one);
+2. the template's own file, when the engine has it;
+3. one the engine has named alike (another precision or version of the same file);
+4. for a Wan 2.2 pair, another pair of the same family and kind the engine has.
+What is left is missing, and the window offers it for download."""
+from __future__ import annotations
+
+from . import canvas, families
+
+UNET = ("UNETLoader", "UnetLoaderGGUF")
+MODEL_FILE = (".safetensors", ".gguf", ".ckpt", ".pt", ".pth", ".bin", ".sft")
+
+
+def _nodes(wf: dict) -> list[dict]:
+    return [*(wf.get("nodes") or []), *(n for s in (wf.get("definitions") or {}).get("subgraphs") or [] for n in s.get("nodes") or [])]
+
+
+def _source_unets(graph: dict | None) -> list[str]:
+    """The diffusion model files a generation's workflow (its API form) loaded."""
+    return [n["inputs"]["unet_name"] for n in (graph or {}).values()
+            if isinstance(n, dict) and n.get("class_type") in UNET and isinstance((n.get("inputs") or {}).get("unet_name"), str)]
+
+
+def _pair(files: list[str]) -> tuple[str, str] | None:
+    """A Wan 2.2 high-noise file and its low-noise file among these."""
+    for f in files:
+        low = families.low_partner(f, files)
+        if low:
+            return f, low
+    return None
+
+
+def _family(f: str) -> str | None:
+    return families.of_file(f) or families.other_match(f)
+
+
+def _same_kind(a: str, b: str) -> bool:
+    """Both of one family, neither made for what the other is not (a text-to-video model for a picture's template)."""
+    return _family(a) is not None and _family(a) == _family(b) and not families.video_kind_warning(a, b)
+
+
+def choose(wf: dict, defs, source: dict | None) -> dict[str, str]:
+    """{template's file: the file to use instead}, for the template's model loaders (see the module's order)."""
+    slots = []  # (file, the engine's files for that input)
+    for n in _nodes(wf):
+        d = defs(n.get("type")) or {}
+        for w, v in zip(canvas.widgets(d, n.get("widgets_values")), n.get("widgets_values") or []):
+            spec = w.get("spec")
+            if isinstance(v, str) and v.lower().endswith(MODEL_FILE) and w.get("input") and spec and canvas._spec_type(spec) == "COMBO":
+                have = spec[0] if isinstance(spec[0], list) else canvas._spec_options(spec).get("options") or []
+                slots.append((v, [str(x) for x in have], n.get("type")))
+    out: dict[str, str] = {}
+    unets = [(f, have) for f, have, t in slots if t in UNET]
+    mine = _pair([f for f, _ in unets])
+    theirs = _pair(_source_unets(source))
+    have_unets = sorted({h for _, hv in unets for h in hv})
+    if mine and theirs and _same_kind(theirs[0], mine[0]) and all(families.present(f, have_unets) for f in theirs):
+        out = {mine[0]: theirs[0], mine[1]: theirs[1]}
+    elif mine and not all(families.present(f, have_unets) for f in mine):
+        other = next((p for p in (_pair_of(f, have_unets) for f in have_unets) if p and _same_kind(p[0], mine[0])), None)
+        if other:
+            out = {mine[0]: other[0], mine[1]: other[1]}
+    for f, have, _t in slots:
+        if f in out or families.present(f, have):
+            continue
+        alt = families.find(f, have)
+        if alt:
+            out[f] = alt
+    return out
+
+
+def _pair_of(high: str, have: list[str]) -> tuple[str, str] | None:
+    low = families.low_partner(high, have)
+    return (high, low) if low else None
+
+
+def apply(wf: dict, use: dict[str, str]) -> dict:
+    """The template with its model files replaced (in place, and returned)."""
+    if not use:
+        return wf
+    for n in _nodes(wf):
+        vals = n.get("widgets_values")
+        if isinstance(vals, list):
+            n["widgets_values"] = [use.get(v, v) if isinstance(v, str) else v for v in vals]
+    return wf

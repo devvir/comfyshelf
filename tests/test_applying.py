@@ -50,6 +50,7 @@ def test_a_seed_in_the_window_is_random_for_each_job_unless_one_is_typed(monkeyp
     monkeypatch.setattr(applying, "_defs", lambda fresh=False: SimpleNamespace(get=DEFS))
     monkeypatch.setattr(applying, "_latest_prompt", lambda c, iid, artifact=None: None)
     monkeypatch.setattr(applying.db, "connect", lambda: None)
+    monkeypatch.setattr(applying, "_source_of", lambda c, iid, artifact=None: None)
     got = {s["name"]: s for s in applying.settings(1, "local:shelf/Video/wan22_extend_video.json")["settings"]}
     assert got["seed"]["random"] and got["seed"]["value"] is None and not got["length"].get("random")
 
@@ -61,6 +62,7 @@ def test_fix_identity_picks_the_person_on_the_first_frame_and_makes_any_length_i
     monkeypatch.setattr(applying, "_defs", lambda fresh=False: SimpleNamespace(get=DEFS))
     monkeypatch.setattr(applying, "_latest_prompt", lambda c, iid, artifact=None: "She walks along the beach.")
     monkeypatch.setattr(applying.db, "connect", lambda: None)
+    monkeypatch.setattr(applying, "_source_of", lambda c, iid, artifact=None: None)
     path = "local:shelf/Video/wan22_fix_identity.json"
     got = {s["name"]: s for s in applying.settings(1, path)["settings"]}
     assert got["Person"]["points"] and got["Person"]["value"] == "" and got["Prompt"]["value"] == "She walks along the beach."
@@ -92,6 +94,7 @@ def test_fix_face_draws_only_the_face_and_keeps_every_other_pixel(monkeypatch):
     monkeypatch.setattr(applying, "_defs", lambda fresh=False: SimpleNamespace(get=DEFS))
     monkeypatch.setattr(applying, "_latest_prompt", lambda c, iid, artifact=None: "She walks along the beach.")
     monkeypatch.setattr(applying.db, "connect", lambda: None)
+    monkeypatch.setattr(applying, "_source_of", lambda c, iid, artifact=None: None)
     path = "local:shelf/Video/wan21_fix_face.json"
     got = {s["name"]: s for s in applying.settings(1, path)["settings"]}
     assert got["Face"]["points"] and got["Face"]["value"] == ""
@@ -112,3 +115,33 @@ def test_fix_face_draws_only_the_face_and_keeps_every_other_pixel(monkeypatch):
         last = next(n for n in job.values() if n["class_type"] == "CreateVideo")
         pasted = job[last["inputs"]["images"][0]]
         assert pasted["class_type"] == "ImageCompositeMasked" and job[pasted["inputs"]["destination"][0]]["class_type"] == "GetVideoComponents"
+
+
+def test_extend_starts_on_the_finetune_the_video_was_made_with_and_needs_no_base_model(monkeypatch):
+    """A video made with a Wan 2.2 remix: the window starts on that remix's pair, and the base files are not missing.
+    A missing file a setting names counts only while that setting names it (the page drops it on another choice)."""
+    import copy
+    from types import SimpleNamespace
+    high, low = "Wan/Wan2.2_Remix_NSFW_i2v_14b_high_lighting_v2.0.safetensors", "Wan/Wan2.2_Remix_NSFW_i2v_14b_low_lighting_v2.0.safetensors"
+
+    def defs(t):
+        d = DEFS(t)
+        if t == "UNETLoader" and d:
+            d = copy.deepcopy(d)
+            d["input"]["required"]["unet_name"] = [[high, low]]
+        return d
+    monkeypatch.setattr(applying, "_defs", lambda fresh=False: SimpleNamespace(get=defs))
+    monkeypatch.setattr(applying, "_latest_prompt", lambda c, iid, artifact=None: None)
+    monkeypatch.setattr(applying.db, "connect", lambda: None)
+    source = {"1": {"class_type": "UNETLoader", "inputs": {"unet_name": high, "weight_dtype": "default"}},
+              "2": {"class_type": "UNETLoader", "inputs": {"unet_name": low, "weight_dtype": "default"}}}
+    monkeypatch.setattr(applying, "_source_of", lambda c, iid, artifact=None: source)
+    got = applying.settings(1, "local:shelf/Video/wan22_extend_video.json")
+    shown = {s["name"]: s["value"] for s in got["settings"]}
+    assert shown["Wan high-noise model"] == high and shown["Wan low-noise model"] == low
+    assert not any(m["name"].startswith("wan2.2_i2v_") and "noise_14B" in m["name"] for m in got["missing"]), got["missing"]
+    monkeypatch.setattr(applying, "_source_of", lambda c, iid, artifact=None: None)  # nothing to follow, nothing alike: missing, by its setting
+    monkeypatch.setattr(applying, "_defs", lambda fresh=False: SimpleNamespace(get=lambda t: {**DEFS(t), "input": {"required": {
+        **DEFS(t)["input"]["required"], "unet_name": [["other.safetensors"]]}}} if t == "UNETLoader" else DEFS(t)))
+    gone = {m["name"]: m["setting"] for m in applying.settings(1, "local:shelf/Video/wan22_extend_video.json")["missing"]}
+    assert gone["wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors"] == "Wan high-noise model"

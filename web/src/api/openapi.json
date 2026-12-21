@@ -8162,6 +8162,17 @@
       ],
       "title": "Optional"
      },
+     "setting": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Setting"
+     },
      "url": {
       "title": "Url",
       "type": "string"

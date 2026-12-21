@@ -12,6 +12,7 @@ class Missing(Out):
     url: str
     where: str
     optional: str | None = None
+    setting: str | None = None  # the template's setting that names it: another choice there needs it no more
 
 
 class EnhanceStep(Out):

@@ -36,9 +36,11 @@ export function Apply() {
 
 function Window({ req, close }: { req: ApplyRequest; close: () => void }) {
   const { data, error } = useQuery({ queryKey: ['apply-settings', req.path, req.it.id, req.opened], gcTime: 0, queryFn: () => settingsOf(req) });
-  const blocked = !!data?.missing.length;
   // what was changed here; the rest as the template has it (a refresh, after a download, keeps the changes)
   const [edits, setEdits] = useState<Record<string, unknown>>({}), [busy, setBusy] = useState(false), [failed, setFailed] = useState<string | null>(null);
+  // a missing file a setting names is needed only while that setting still names it
+  const missing = data?.missing.filter(m => !m.setting || (m.setting in edits ? edits[m.setting] : data.settings.find(s => s.name === m.setting)?.value) === m.name);
+  const blocked = !!missing?.length;
   const start = useSeedDefaults(1), [seeds, setSeeds] = useState<Seeds>(start), [seedsSet, setSeedsSet] = useState(false);
   const seeded = !!data?.settings.some(s => s.random);  // a seed on the box: chosen below, as in New task
   const valueOf = (s: ApplySetting) => s.name in edits ? edits[s.name] : s.value;
@@ -63,7 +65,7 @@ function Window({ req, close }: { req: ApplyRequest; close: () => void }) {
       <DialogHeader title={data?.title || req.menu} onClose={close} />
       <DialogBody><DialogLayout aside={<Thumb src={req.it.thumb} />}>
         <FormGrid>
-          <TaskNotices error={error} missing={data?.missing} onFilesChanged={() => void queryClient.invalidateQueries({ queryKey: ['apply-settings'] })} />
+          <TaskNotices error={error} missing={missing} onFilesChanged={() => void queryClient.invalidateQueries({ queryKey: ['apply-settings'] })} />
           {data && !data.settings.length && <FormRow full>This template has no settings to change.</FormRow>}
           {fields.map(s => s.points
             ? <FormRow key={s.name} label={s.name}>

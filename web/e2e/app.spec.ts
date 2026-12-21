@@ -2456,6 +2456,35 @@ test("a video's Enhance menu: the templates that work on a video, each with a wi
   await ctx.close();
 });
 
+test('a template window: a missing model drops away when another is picked for its setting, and Queue is enabled', async ({ browser }) => {
+  const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  await page.route(/\/api\/images\?/, async r => {  // the first card is a video (this library has none)
+    const res = await r.fetch(), body = await res.json();
+    if (body.items?.[0]) body.items[0] = { ...body.items[0], path: 'videos/default/clip.webm', file: '/clip.webm' };
+    await r.fulfill({ response: res, json: body });
+  });
+  await page.route(/\/api\/apply\/\d+\/settings\?.*extend/, async r => {  // the base model missing, a remix offered in its setting
+    const res = await r.fetch(), body = await res.json();
+    const high = body.settings.find((s: { name: string }) => s.name === 'Wan high-noise model');
+    high.options = [high.value, 'Wan/remix_i2v_high.safetensors'];
+    await r.fulfill({ response: res, json: { ...body, missing: [{ name: high.value, url: 'https://example.com/m', where: 'models/diffusion_models', setting: high.name }] } });
+  });
+  await page.goto('/#tab=gallery');
+  await expect(cards(page).first().getByLabel('Video')).toBeVisible();
+  await cards(page).first().click({ button: 'right' });
+  await menu(page).getByText('Enhance', { exact: true }).hover();
+  await menu(page).getByText('Extend...', { exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: /Extend a video/ });
+  await expect(dialog.getByText('Missing files')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Queue', exact: true })).toBeDisabled();
+  await dialog.getByLabel('Wan high-noise model').click();
+  await page.getByRole('option', { name: 'Wan/remix_i2v_high', exact: true }).click();  // shown without its extension
+  await expect(dialog.getByText('Missing files')).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Queue', exact: true })).toBeEnabled();
+  await ctx.close();
+});
+
 test('a video plays in the side panel, fits it, and zooms as a picture does', async ({ browser }) => {
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 },  // the page's requests, seen by the test (not by the app's worker)
     storageState: { cookies: [], origins: [{ origin: new URL(test.info().project.use.baseURL!).origin, localStorage: [{ name: 'comfyshelf', value: '{"state":{"tab":"gallery"},"version":0}' }] }] } });

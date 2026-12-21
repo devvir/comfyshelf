@@ -331,10 +331,15 @@ def settings(iid: int, path: str, artifact: int | None = None, retry: bool = Fal
     wf, _kind = _template(path)
     meta = (wf.get("extra") or {}).get("shelf") or {}
     defs, c = _defs().get, db.connect()
-    out, same = _starting(c, wf, defs, iid, artifact, retry)
-    missing = _missing(wf, defs)
+    mine = _followed(c, copy.deepcopy(wf), iid, artifact, defs)  # the models this file calls for
+    missing = _missing(mine, defs)
     if missing:  # the engine's lists may be older than a file moved or downloaded since: asked again before saying so
-        missing = _missing(wf, _defs(fresh=True).get)
+        defs = _defs(fresh=True).get
+        mine = _followed(c, copy.deepcopy(wf), iid, artifact, defs)
+        missing = _missing(mine, defs)
+    out, same = _starting(c, mine, defs, iid, artifact, retry)
+    for m in missing:  # a file a setting names: missing only while that setting still names it (the window's choice)
+        m["setting"] = next((s["name"] for s in out if s.get("value") == m["name"]), None)
     return {"title": meta.get("title") or "", "menu": meta.get("menu") or "", "settings": out, "missing": missing, "seed": same}
 
 
@@ -363,6 +368,27 @@ class ApplyIn(BaseModel):
     values: dict[str, Any] = {}  # settings on the box changed, by name (the rest as the window showed them: _starting)
     retry: bool = False  # the image is a try made again from the artifact: the settings start as the try's
     seeds: Seeds = Seeds()  # the seeds each file gets a job for (New task's choice)
+
+
+def _followed(c, wf: dict, iid: int, artifact: int | None, defs) -> dict:
+    """The template with the models this file calls for (app/follow.py): the source's own finetune, else ones the
+    engine has."""
+    from .. import follow
+    return follow.apply(wf, follow.choose(wf, defs, _source_of(c, iid, artifact)))
+
+
+def _source_of(c, iid: int, artifact: int | None) -> dict | None:
+    """The workflow the file (or the artifact) was made with, when it has one."""
+    try:
+        r = _artifact(c, iid, artifact) if artifact is not None else None
+    except HTTPException:  # gone: queueing says so; the window starts from the file's own workflow
+        r = None
+    if r is None or not r["graph_json"]:
+        return _source_graph(c, iid)
+    try:
+        return json.loads(r["graph_json"])
+    except ValueError:
+        return None
 
 
 def _source_graph(c, iid: int) -> dict | None:
@@ -394,11 +420,12 @@ def queue(body: ApplyIn):
     for iid in body.image_ids:
         try:
             # the file goes to the engine with each job (jobqueue.hand_in): queueing asks the engine nothing
-            base, given = _with_file(c, copy.deepcopy(_for_file(c, template, iid, body.artifact)), kind, iid, body.artifact, upload=False)
+            base, given = _with_file(c, _followed(c, copy.deepcopy(_for_file(c, template, iid, body.artifact)), iid, body.artifact, defs.get),
+                                     kind, iid, body.artifact, upload=False)
         except HTTPException:
             skipped += 1
             continue
-        starting = _starting(c, template, defs.get, iid, body.artifact, body.retry)[0]
+        starting = _starting(c, base, defs.get, iid, body.artifact, body.retry)[0]  # with the models this file calls for
         start = {s["name"]: s["value"] for s in starting if not s.get("random")}
         unpicked = [s["name"] for s in starting if s.get("points") and not _points({**start, **body.values}.get(s["name"]))]
         if unpicked:

@@ -6192,6 +6192,8 @@ export interface components {
             name: string;
             /** Optional */
             optional?: string | null;
+            /** Setting */
+            setting?: string | null;
             /** Url */
             url: string;
             /** Where */
