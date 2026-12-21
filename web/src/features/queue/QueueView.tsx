@@ -22,6 +22,7 @@ import { hopeful, type Layer } from '../../api/hopeful';
 import { jobsGone, jobsMoved, queuePaused } from './hopeful';
 import { CardStrip, runOnEntries, useCards, useCardsComing } from './Cards';
 import { isRoot } from '../../app/who';
+import { onEvent } from '../../lib/events';
 import s from './QueueView.module.css';
 
 const PAGE = 100;
@@ -124,8 +125,25 @@ const qState = { data: null as QueueData | null };
 interface Sel { sel: Set<string>; anchor: string | null; focus: string | null; open: Set<string> }
 const useSel = create<Sel>(() => ({ sel: new Set(), anchor: null, focus: null, open: new Set() }));
 
-const order = () => qState.data?.ids || [];  // every job shown (all pages), in the order listed
-const selected = () => order().filter(i => useSel.getState().sel.has(i));  // as listed: moved as one block in this order
+/** The page's jobs, in the order listed. The list sends one page; the ids of every page are asked for when needed
+ *  (listed: Select all, a group, a Shift range reaching another page). */
+const order = () => (qState.data?.pending ?? []).map(j => j.id);
+/** The selection, as listed when the page holds it all; else in the order it was picked (a range or Select all: as listed). */
+const selected = () => { const sel = useSel.getState().sel, page = order(); return [...sel].every(i => page.includes(i)) ? page.filter(i => sel.has(i)) : [...sel]; };
+/** The ids of every job listed (every page), in the order listed; key: one group's. */
+async function listed(key = ''): Promise<string[]> {
+  const u = useUi.getState();
+  return (await ok(client.GET('/api/queue/ids', { params: { query: { q: u.qq, group: u.qgroup, sort: u.qsort, desc: u.qdesc, key } } }))).ids;
+}
+async function selectAll(add = false, key = '') {
+  try { const ids = await listed(key); const sel = add ? new Set(useSel.getState().sel) : new Set<string>(); ids.forEach(i => sel.add(i)); useSel.setState({ sel }); }
+  catch (e) { toastError(e); }
+}
+// a job that started or ended is no longer waiting: no longer selected
+onEvent(['job.started', 'job.ended'], e => {
+  const id = e.data.id as string, x = useSel.getState();
+  if (x.sel.has(id)) { const sel = new Set(x.sel); sel.delete(id); useSel.setState({ sel }); }
+});
 
 // The queue's actions are shown at once and then made (api/hopeful.ts): refused, the list is put back and the
 // reason is said. The list is read again afterwards either way.
@@ -149,11 +167,11 @@ async function cancel(ids: string[]) {
   return act(jobsGone(ids), () => ok(client.POST('/api/queue/cancel', { body: { ids } })), r => `${r.cancelled} job${r.cancelled === 1 ? '' : 's'} cancelled.`);
 }
 async function removeDups(d: QueueData) {
-  const made = d.dups.length - d.repeats;
+  const made = d.dups - d.repeats;
   const why = [d.repeats && `${d.repeats} job${d.repeats === 1 ? ' repeats' : 's repeat'} a job ahead in the queue`, made && `the image${made === 1 ? '' : 's'} of ${made} job${made === 1 ? ' is' : 's are'} already in the gallery`].filter(Boolean).join('. ');
-  const n = `${d.dups.length} duplicate job${d.dups.length > 1 ? 's' : ''}`;
+  const n = `${d.dups} duplicate job${d.dups > 1 ? 's' : ''}`;
   if (!await ask({ title: `Remove ${n}?`, message: why.charAt(0).toUpperCase() + why.slice(1) + '.', action: 'Remove', danger: true })) return;
-  act(jobsGone(d.dups), () => ok(client.POST('/api/queue/cancel', { body: { ids: d.dups } })), r => `${r.cancelled} duplicate job${r.cancelled === 1 ? '' : 's'} removed.`);
+  act([], () => ok(client.POST('/api/queue/cancel_duplicates')), r => `${r.cancelled} duplicate job${r.cancelled === 1 ? '' : 's'} removed.`);
 }
 let clicks: [string | null, string | null] = [null, null];  // the rows of the last two clicks: a double click is two on one row
 /** A double click on a job, not two quick clicks (or taps) on neighbours, nor two taps that pick in Select mode. */
@@ -162,11 +180,15 @@ function pick(id: string, e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boo
   clicks = [clicks[1], id];
   if (session().selecting) e = { ctrlKey: true, shiftKey: false, metaKey: false };  // Select mode (a phone): a tap picks, like Ctrl+click
   const all = order(), st = useSel.getState();
-  if (e.shiftKey && st.anchor && all.includes(st.anchor)) {
-    const a = all.indexOf(st.anchor), b = all.indexOf(id), sel = e.ctrlKey || e.metaKey ? new Set(st.sel) : new Set<string>();
+  const range = (all: string[]) => {  // from the anchor to this job, as listed
+    const a = all.indexOf(st.anchor!), b = all.indexOf(id), sel = e.ctrlKey || e.metaKey ? new Set(st.sel) : new Set<string>();
+    if (a < 0 || b < 0) return;
     all.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(i => sel.add(i));
     useSel.setState({ sel, focus: id });
-  } else if (e.ctrlKey || e.metaKey) { const sel = new Set(st.sel); if (sel.has(id)) sel.delete(id); else sel.add(id); useSel.setState({ sel, anchor: id, focus: id }); }
+  };
+  if (e.shiftKey && st.anchor && all.includes(st.anchor)) range(all);
+  else if (e.shiftKey && st.anchor) { useSel.setState({ focus: id }); listed().then(range, toastError); }  // the anchor is on another page
+  else if (e.ctrlKey || e.metaKey) { const sel = new Set(st.sel); if (sel.has(id)) sel.delete(id); else sel.add(id); useSel.setState({ sel, anchor: id, focus: id }); }
   else useSel.setState({ sel: new Set([id]), anchor: id, focus: id });
 }
 
@@ -217,21 +239,38 @@ export function QueueView() {
     return () => { window.removeEventListener('dragend', over); window.removeEventListener('drop', over); window.removeEventListener('mousemove', moved); };
   }, [dragging]);
   const table = useRef<HTMLDivElement>(null);
+  const want = useRef<{ offset: number; last: boolean; extend: boolean } | null>(null);  // a job reached with the arrows on another page
 
-  // gone (ran, cancelled) or filtered out: no longer selected
-  useEffect(() => { if (!d) return; const ids = new Set(d.ids); const sel = [...st.sel].filter(i => ids.has(i)); if (sel.length < st.sel.size) useSel.setState({ sel: new Set(sel) }); if (d.offset !== offset) setOffset(d.offset); }, [d]);  // eslint-disable-line react-hooks/exhaustive-deps
+  // the page the server answered with (the list got shorter); a job reached with the arrows on the next page: selected
+  useEffect(() => {
+    if (!d) return;
+    if (d.offset !== offset) setOffset(d.offset);
+    const w = want.current, ids = d.pending.map(j => j.id);
+    if (w && d.offset === w.offset && ids.length) {
+      want.current = null;
+      const id = w.last ? ids[ids.length - 1] : ids[0], x = useSel.getState();
+      useSel.setState(w.extend ? { focus: id, sel: new Set([...x.sel, id]) } : { focus: id, sel: new Set([id]), anchor: id });
+      requestAnimationFrame(() => table.current?.querySelector(`[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' }));
+    }
+  }, [d]);  // eslint-disable-line react-hooks/exhaustive-deps
+  // searched or grouped otherwise: what was selected may not be listed
+  useEffect(() => { useSel.setState({ sel: new Set() }); }, [u.qq, u.qgroup]);
 
   // keys: Space a new task (as in the gallery), Delete cancels, Esc clears, Ctrl+A every page, arrows move the selection (Shift: grow it), Alt+arrows move the jobs
   useEffect(() => {
     const walk = (by: number, extend: boolean) => {
       const all = order(), x = useSel.getState(), sel = selected();
       const from = all.indexOf(x.focus!) < 0 ? all.indexOf(sel[by < 0 ? 0 : sel.length - 1]) : all.indexOf(x.focus!);
+      const total = qState.data?.shown ?? 0;
+      if (from >= 0 && (from + by < 0 || from + by >= all.length) && offset + from + by >= 0 && offset + from + by < total) {
+        want.current = { offset: offset + (by < 0 ? -PAGE : PAGE), last: by < 0, extend };  // the next page's first job (or the previous page's last)
+        setOffset(want.current.offset);
+        return;
+      }
       const i = Math.min(all.length - 1, Math.max(0, from + by)), id = all[i];
       if (id === undefined || (i === from && x.sel.size === 1)) return;
       if (extend && x.anchor && all.includes(x.anchor)) { const a = all.indexOf(x.anchor); useSel.setState({ focus: id, sel: new Set(all.slice(Math.min(a, i), Math.max(a, i) + 1)) }); }
       else useSel.setState({ focus: id, sel: new Set([id]), anchor: id });
-      const page = Math.floor(i / PAGE) * PAGE;  // the job is on another page: go there
-      if (page !== offset) setOffset(page);
       requestAnimationFrame(() => table.current?.querySelector(`[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' }));
     };
     const onKey = (e: KeyboardEvent) => {
@@ -243,7 +282,7 @@ export function QueueView() {
         session().set({ gen: sel.length > 1 ? { task, tasks: sel } : { task } });
       } else if (e.key === 'Delete' && x.sel.size) { e.preventDefault(); cancel(selected()); }
       else if (e.key === 'Escape' && x.sel.size) useSel.setState({ sel: new Set() });
-      else if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'a') { e.preventDefault(); useSel.setState({ sel: new Set(qState.data.ids) }); }
+      else if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'a') { e.preventDefault(); void selectAll(); }
       else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && x.sel.size) { e.preventDefault(); move(selected(), e.key === 'ArrowUp' ? 'up' : 'down'); }
       else if (!e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && x.sel.size) { e.preventDefault(); walk(e.key === 'ArrowUp' ? -1 : 1, e.shiftKey); }
     };
@@ -287,8 +326,8 @@ export function QueueView() {
           : d.done_at ? <> · done ~{at(d.done_at)} <span className="muted">({dur(d.done_at - d.now)})</span></> : ''}
           {d.unknown > 0 && <Tip label="No timing data yet"><span> · {d.unknown} not estimated</span></Tip>}
 </Text>
-        {d.dups.length > 0 && <Button size="compact-sm" tone="danger" title="Remove duplicate jobs"
-          onClick={() => removeDups(d)}>Remove {d.dups.length} duplicate{d.dups.length > 1 ? 's' : ''}</Button>}
+        {d.dups > 0 && <Button size="compact-sm" tone="danger" title="Remove duplicate jobs"
+          onClick={() => removeDups(d)}>Remove {d.dups} duplicate{d.dups > 1 ? 's' : ''}</Button>}
         {phone && <SelectMode hint="A tap picks a job" onLeave={() => useSel.setState({ sel: new Set() })} />}
         <span style={{ flex: 1 }} />
         {pages > 1 && <Pager size={28} label={<>{d.offset + 1}–{Math.min(d.shown, d.offset + d.limit)} of {d.shown}</>} canPrev={!!page} canNext={page < pages - 1}
@@ -318,7 +357,7 @@ export function QueueView() {
             const open = st.open.has(j.id);
             return <Fragment key={j.id}>
               {head && <tr className={s.group} onClick={e => {  // a group header selects its jobs, on every page (Ctrl: adds them)
-                const sel = e.ctrlKey || e.metaKey ? new Set(st.sel) : new Set<string>(); head.ids.forEach(i => sel.add(i)); useSel.setState({ sel });
+                void selectAll(e.ctrlKey || e.metaKey, head.key);
               }}><td colSpan={phone ? 4 : 14}><b>{head.key}</b> <small className="muted">{head.count} job{head.count > 1 ? 's' : ''}{head.seconds != null ? ` · ${dur(head.seconds)}` : ''}</small></td></tr>}
               <tr data-job data-id={j.id} className={s.job} aria-selected={st.sel.has(j.id)} data-sel={st.sel.has(j.id) || undefined} data-moving={(dragging && st.sel.has(j.id)) || undefined}
                 data-drop={drop?.id === j.id ? drop.to : undefined} draggable={!phone}
@@ -368,7 +407,7 @@ export function QueueView() {
           { label: 'Down', run: () => move(selected(), 'down') }, { label: 'Bottom', title: 'Run last', run: () => move(selected(), 'bottom') }] : []),
         { label: 'New task...', run: () => session().set({ gen: st.sel.size > 1 ? { task: selected()[0], tasks: selected() } : { task: selected()[0] } }) },
         ...jobEntries(selected()), { label: 'Cancel', danger: true, run: () => cancel(selected()) },
-        ...(st.sel.size < d.ids.length ? [{ label: 'Select all', run: () => useSel.setState({ sel: new Set(d.ids) }) }] : []),
+        ...(st.sel.size < d.shown ? [{ label: 'Select all', run: () => void selectAll() }] : []),
         { label: 'Clear selection', run: () => useSel.setState({ sel: new Set() }) }]} />}
     </TabView>
   );

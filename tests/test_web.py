@@ -355,7 +355,9 @@ def _twice(c, fc, iid):
             return [renum[v[0]], v[1]] if isinstance(v, list) and len(v) == 2 and v[0] in renum else (float(v) if type(v) is int else v)
         twin = jobqueue.add(db.connect(), {renum[k]: {**n, "inputs": {i: moved(v) for i, v in n["inputs"].items()}} for k, n in g.items()})
         snap = c.get("/api/queue").json()
-        assert twin in snap["dups"] and next(j for j in snap["pending"] if j["id"] == twin)["dup_of"] == first["prompt_ids"][-1]
+        assert snap["repeats"] >= 1 and next(j for j in snap["pending"] if j["id"] == twin)["dup_of"] == first["prompt_ids"][-1]
+        assert c.post("/api/queue/cancel_duplicates").json()["cancelled"] >= 1  # Remove duplicates: the server finds them
+        assert twin not in c.get("/api/queue/ids").json()["ids"] and first["prompt_ids"][-1] in c.get("/api/queue/ids").json()["ids"]
     finally:
         fc.paused = False
 

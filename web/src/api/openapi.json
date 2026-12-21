@@ -10250,11 +10250,8 @@
       "title": "Done At"
      },
      "dups": {
-      "items": {
-       "type": "string"
-      },
       "title": "Dups",
-      "type": "array"
+      "type": "integer"
      },
      "finished": {
       "items": {
@@ -10268,13 +10265,6 @@
        "$ref": "#/components/schemas/QueueGroup"
       },
       "title": "Groups",
-      "type": "array"
-     },
-     "ids": {
-      "items": {
-       "type": "string"
-      },
-      "title": "Ids",
       "type": "array"
      },
      "limit": {
@@ -10327,7 +10317,6 @@
     "required": [
      "running",
      "pending",
-     "ids",
      "total",
      "shown",
      "offset",
@@ -10351,13 +10340,6 @@
       "title": "Count",
       "type": "integer"
      },
-     "ids": {
-      "items": {
-       "type": "string"
-      },
-      "title": "Ids",
-      "type": "array"
-     },
      "key": {
       "title": "Key",
       "type": "string"
@@ -10377,10 +10359,26 @@
     "required": [
      "key",
      "count",
-     "ids",
      "seconds"
     ],
     "title": "QueueGroup",
+    "type": "object"
+   },
+   "QueueIds": {
+    "additionalProperties": false,
+    "properties": {
+     "ids": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Ids",
+      "type": "array"
+     }
+    },
+    "required": [
+     "ids"
+    ],
+    "title": "QueueIds",
     "type": "object"
    },
    "QueueImport": {
@@ -22125,6 +22123,25 @@
     "summary": "Cancel"
    }
   },
+  "/api/queue/cancel_duplicates": {
+   "post": {
+    "description": "Every waiting job that makes an image again (the same as a job ahead, or one already in the gallery): cancelled.",
+    "operationId": "cancel_duplicates_api_queue_cancel_duplicates_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Cancelled"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Cancel Duplicates"
+   }
+  },
   "/api/queue/clear": {
    "post": {
     "description": "Every waiting job cancelled (the running one goes on). root: the whole queue. A user: their space's jobs.",
@@ -22161,6 +22178,87 @@
      }
     },
     "summary": "Clear Finished"
+   }
+  },
+  "/api/queue/ids": {
+   "get": {
+    "description": "The ids of every job listed (every page), in the order listed; key: one group's. For selecting them all: the\nlist itself sends one page.",
+    "operationId": "queue_ids_api_queue_ids_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "group",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Group",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "sort",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Sort",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "desc",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Desc",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "key",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Key",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QueueIds"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Queue Ids"
    }
   },
   "/api/queue/images": {

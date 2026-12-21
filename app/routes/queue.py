@@ -43,6 +43,22 @@ def get_queue(q: str = "", group: str = "", offset: int = 0, limit: int = 100, s
                                        limit=min(max(limit, 1), 500), sort=sort, desc=desc))
 
 
+@router.get("/api/queue/ids", response_model=S.QueueIds)
+def queue_ids(q: str = "", group: str = "", sort: str = "", desc: bool = False, key: str = ""):
+    """The ids of every job listed (every page), in the order listed; key: one group's. For selecting them all: the
+    list itself sends one page."""
+    return {"ids": _run(lambda: queue.snapshot(db.connect(), q=q, group=group, sort=sort, desc=desc, ids_of=key))}
+
+
+@router.post("/api/queue/cancel_duplicates", response_model=S.Cancelled)
+def cancel_duplicates():
+    """Every waiting job that makes an image again (the same as a job ahead, or one already in the gallery): cancelled."""
+    c, w = db.connect(), users.current()
+    only = None if w is None or w.root else users.profile_id()
+    ids = queue._dups(c, only, users.profile_id(), ids=True)
+    return _run(lambda: jobqueue.cancel(c, context.comfy_client, _own(ids), wait=False))
+
+
 @router.post("/api/queue/move", response_model=S.Moved, dependencies=[may.root])
 def move(body: MoveIn):
     return _run(lambda: jobqueue.move(db.connect(), _own(body.ids), body.to, body.ref))

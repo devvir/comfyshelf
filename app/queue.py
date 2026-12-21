@@ -6,31 +6,30 @@ model's time per megapixel-step, else everyone's.
 """
 from __future__ import annotations
 
+import json
 import statistics
 import time
 
 from . import db, families, jobqueue, live, matching, workflow, users
 from .anatomy import Anatomy
-from .states import ENDED, IMG, JOB
+from .states import ACTIVE, ENDED, IMG, JOB, sql_in
 
 # a running job is overdue (the Queue says so) once it has run this many times its estimate, and at least this long
 # past it: a stuck engine or card shows itself instead of "~0 s left" for hours
 OVERDUE, OVERDUE_MIN_S = 3.0, 300.0
 
-_info: dict[str, dict] = {}  # prompt_id -> what a job is (parsing graphs on every poll is wasteful)
+_info: dict[str, dict] = {}  # job id -> its summary: read from its queue row (or its graph) once per server run
 
-
-KEPT = 20000  # jobs whose summary is kept: more than most queues hold (fewer, and a long queue was parsed again on every poll)
+KEPT = 20000  # summaries kept in memory: more than most queues hold (a longer queue keeps those it was asked for)
 _waiting = 0  # the jobs waiting at the last look: a queue longer than KEPT keeps all of its own
+DESCRIBE_AT_ONCE = 300  # jobs first in line read by a look at the queue itself; the rest by background/describe.py
+EVERY_AT_ONCE = 3000  # jobs not read yet that a search, sort or grouping reads itself; the rest are listed unread
+# a job not read yet: listed by its place in line, with nothing to say what it is until the background reads it
+UNREAD = {"key": {"model": None, "w": None, "h": None, "steps": None}, "sig": None}
 
 
-def _what(c, pid: str, graph: dict | None = None) -> dict:
-    """A job's summary (model, prompt, settings...) and what its duration depends on. Its graph is read (from the
-    queue, when not given) and parsed the first time only."""
-    if pid in _info:
-        return _info[pid]
-    if graph is None:
-        graph = jobqueue.graph_of(c, pid) or {}
+def _parse(graph: dict) -> dict:
+    """A job's summary (model, prompt, settings...) and what its duration depends on, from its graph."""
     s = live.parse(graph)  # file names: aliases go on when shown (_public), so renaming shows at once
     model = w = h = steps = None
     try:
@@ -50,11 +49,52 @@ def _what(c, pid: str, graph: dict | None = None) -> dict:
             s["positive"] = next((n["_meta"]["in"] for n in graph.values() if isinstance(n, dict)
                                   and isinstance(n.get("_meta"), dict) and isinstance(n["_meta"].get("in"), str)), None)
     s["sig"] = workflow.signature(graph)  # the same job: same output
+    return s
+
+
+def _keep(pid: str, s: dict) -> dict:
     _info[pid] = s
-    if len(_info) > max(KEPT, 2 * _waiting):  # the oldest half goes; never a job still in the queue's list
+    if len(_info) > max(KEPT, 2 * _waiting):  # the oldest half goes
         for k in list(_info)[:len(_info) // 2]:
             _info.pop(k)
     return s
+
+
+def _what(c, pid: str, graph: dict | None = None) -> dict:
+    """A job's summary: kept in memory, else read from its queue row, else from its graph (from the queue, when not
+    given)."""
+    if pid in _info:
+        return _info[pid]
+    r = c.execute("SELECT summary FROM queue WHERE id = ?", (pid,)).fetchone()
+    if r and r[0]:
+        return _keep(pid, json.loads(r[0]))
+    return _keep(pid, _parse(graph if graph is not None else jobqueue.graph_of(c, pid) or {}))
+
+
+def describe(c, limit: int | None = DESCRIBE_AT_ONCE, ids: list[str] | None = None) -> int:
+    """What the jobs in line are, read from their graphs and kept with them: those not read yet, first in line first
+    (or these ones). A job's graph never changes, so each is read once. Kept: its summary for the Queue, what its time
+    depends on, and what its image will have (its card in the gallery while it waits: waiting.py). How many were read."""
+    from . import placeholders
+    pick = f"AND q.id IN ({','.join('?' * len(ids))})" if ids else ""
+    rows = c.execute(f"""SELECT q.rowid AS card, q.*, {placeholders.SIG}, {jobqueue.MAKES_CARD} AS makes_card FROM queue q
+                         WHERE q.state IN {sql_in(ACTIVE)} AND q.summary IS NULL {pick}
+                         ORDER BY q.state = '{JOB.RUNNING}' DESC, q.position, q.created_at LIMIT ?""", [*(ids or []), limit or -1]).fetchall()
+    if not rows:
+        return 0
+    out = []
+    for r in rows:
+        pid = r["id"]
+        info = _info.get(pid) or _keep(pid, _parse(json.loads(r["graph"])))
+        k = info["key"]
+        try:
+            image = {x: v for x, v in placeholders.values(r)[0].items() if x != "graph_json"} if r["makes_card"] else None
+        except Exception:  # noqa: BLE001 - a workflow we don't understand: its card shows without its settings
+            image = None
+        out.append((json.dumps(info), info["sig"], k["model"], k["w"], k["h"], k["steps"], json.dumps(image) if image else None, pid))
+    c.executemany("UPDATE queue SET summary = ?, job_sig = ?, k_model = ?, k_w = ?, k_h = ?, k_steps = ?, as_image = ? WHERE id = ?", out)
+    c.commit()
+    return len(rows)
 
 
 # ---------------------------------------------------------------- durations and estimates
@@ -196,21 +236,60 @@ def _made(c, sigs: list[str]) -> dict[str, int]:
     return out
 
 
+def _fill(free: list[float], work: float) -> list[float]:
+    """When each engine is free once this much work (seconds) is shared among them, each taking the next job as it is
+    free: the engines free first take jobs until all are busy to the same time (one engine: its time plus the work)."""
+    f = sorted(free)
+    for k in range(len(f), 0, -1):  # the k engines free first share the work, up to a level none of them is past
+        level = (sum(f[:k]) + work) / k
+        if level >= f[k - 1]:
+            return [level] * k + f[k:]
+    return f
+
+
+def _dups(c, only: int | None, profile: int, ids: bool = False):
+    """The waiting jobs that make an image again: the same as a job ahead in line (or running), or one whose image is
+    already in the space's gallery: (repeats, all of them), or their ids. Of the jobs read so far (describe)."""
+    mine = "" if only is None else f" AND q.profile = {int(only)}"
+    made = f"EXISTS (SELECT 1 FROM images i WHERE i.gen_sig = {{}} AND i.missing = {IMG.PRESENT} AND i.profile = {int(profile)})"
+    if ids:
+        sql = f"""WITH a AS (SELECT q.id, q.state, q.job_sig, ROW_NUMBER() OVER (PARTITION BY q.job_sig ORDER BY q.state = '{JOB.RUNNING}' DESC, q.position, q.created_at) AS n
+                             FROM queue q WHERE q.state IN {sql_in(ACTIVE)}{mine} AND q.job_sig IS NOT NULL)
+                  SELECT id FROM a WHERE state = '{JOB.WAITING}' AND (n > 1 OR {made.format("a.job_sig")})"""
+        return [r[0] for r in c.execute(sql)]
+    # a job repeats one ahead unless it is the first of its kind: as many repeats as jobs, less one per kind (a kind
+    # with a job running: none less). The first of a kind whose image is made is a duplicate too
+    n, kinds = c.execute(f"SELECT COUNT(*), COUNT(DISTINCT q.job_sig) FROM queue q WHERE q.state = '{JOB.WAITING}'{mine} AND q.job_sig IS NOT NULL").fetchone()
+    first = f"""SELECT DISTINCT q.job_sig AS s FROM queue q WHERE q.state = '{JOB.WAITING}'{mine} AND q.job_sig IS NOT NULL
+                AND NOT EXISTS (SELECT 1 FROM queue r WHERE r.job_sig = q.job_sig AND r.state = '{JOB.RUNNING}'{mine.replace("q.", "r.")})"""
+    leads, made_n = c.execute(f"SELECT COUNT(*), TOTAL({made.format('f.s')}) FROM ({first}) f").fetchone()
+    repeats = n - leads
+    return repeats, repeats + int(made_n)
+
+
 def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, limit: int = 100,
-             sort: str = "", desc: bool = False) -> dict:
+             sort: str = "", desc: bool = False, ids_of: str | None = None):
     """The running job (with its progress), a page of the waiting ones (in queue order, or by group: groups in the
     order their first job runs), the finished ones, and when each should start. Filtering, grouping and paging
     cover the whole queue. Read from the database as it is: the queue is moved along by its worker
-    (background/queue.py) and by what changes it, never by being looked at."""
+    (background/queue.py) and by what changes it, never by being looked at.
+    In queue order, the page's jobs alone are read; the counts and times are the database's sums over every job's
+    summary (describe). A search, a sort or a grouping reads every job's summary.
+    ids_of: the ids of the jobs listed (every page), instead: "" all of them, else one group's."""
     from . import users
     # a user sees their own space's jobs and nothing else: not that others wait or run, nor where theirs stand among them
     w0 = users.current()
     only = None if (w0 is None or w0.root) else users.profile_id()
+    mine_sql = "" if only is None else f" AND q.profile = {int(only)}"
+    waiting_sql = f"q.state = '{JOB.WAITING}'{mine_sql}"
+    every = bool(q.strip()) or sort in SORTS or group in GROUPS
+    if ids_of is not None and not every:  # the queue's own order: the ids alone, from the index
+        return [r[0] for r in c.execute(f"SELECT q.id FROM queue q WHERE {waiting_sql} ORDER BY q.position, q.created_at")]
+    describe(c)  # the jobs first in line, if not read yet (the rest: background/describe.py)
     run_rows = jobqueue.listed(c, (JOB.RUNNING,), only)  # one for each engine at work, in line order (jobqueue.running_jobs)
-    pending = jobqueue.listed(c, (JOB.WAITING,), only)
     est = Estimator(c)
     global _waiting
-    _waiting = len(pending)
+    _waiting = c.execute(f"SELECT COUNT(*) FROM queue q WHERE {waiting_sql}").fetchone()[0]
     nm = live.names(c)  # read once per refresh, so a new name shows at once
     now = time.time()
     from . import engines
@@ -238,12 +317,8 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
             by_kind[k] = Estimator(c, card=k)
         return by_kind[k] if k else est
 
-    # what a waiting job says (its prompt, model, settings) is written out for the page shown only, unless the search,
-    # the sort or the grouping reads it of every job: at 5,000 jobs that is most of a refresh's work
-    every = bool(q.strip()) or (sort in SORTS and sort != "takes") or group in GROUPS
-
-    def job(r, state, described=True):
-        s = _what(c, r["id"])
+    def job(r, state, s=None, described=True):
+        s = s or _what(c, r["id"])
         base = {"id": r["id"], "number": r["position"], "state": state, "ours": True, "source": r["source"] or "ComfyShelf",
                 "estimate": est_of(r, state).seconds(s["key"]), "space": spaces.get(r["profile"])}
         if not mine(r):  # another space's job: its place in line, and nothing that names it
@@ -251,7 +326,7 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
         return base | _public(s, nm) if described else base
 
     runs, free_at = [], []  # free_at: when each engine at work is free again (None: not known)
-    for run_row in run_rows:
+    for run_row in ([] if ids_of is not None else run_rows):
         run = job(run_row, "running")
         t = (monitor.snapshot(run_row["id"]) if monitor else {}).get("task")  # its engine's
         progress = t if t and t.get("prompt_id") == run_row["id"] and mine(run_row) else None  # step progress from the websocket
@@ -277,24 +352,88 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
         runs.append(run)
     # when each waiting job starts: the engines take them in turn, each as it is free (one engine: one after the other)
     free: list[float | None] = (free_at + [now] * n_engines)[:max(n_engines, len(free_at))]
-    # duplicates: a job the same as one ahead of it (it would make the same image again), or one whose image is
-    # already in the gallery
-    sigs = {r["id"]: _what(c, r["id"])["sig"] for r in run_rows + pending}
+    base = {"running": runs, "finished": [_public(f, nm) for f in finished(c, mine=None if root else P)], "now": now,
+            "paused": jobqueue.paused(c) if only is None else False}  # pausing is root's, and root's to know
+
+    def work(ahead: int | None = None) -> tuple[float, int]:
+        """The seconds the waiting jobs take (the first `ahead` of them only), and how many of them can't be told."""
+        secs, unknown = 0.0, 0
+        src = f"(SELECT q.k_model, q.k_w, q.k_h, q.k_steps FROM queue q WHERE {waiting_sql} ORDER BY q.position, q.created_at LIMIT {int(ahead)})" \
+            if ahead is not None else f"(SELECT q.k_model, q.k_w, q.k_h, q.k_steps FROM queue q WHERE {waiting_sql})"
+        for m, wd, ht, st, n in c.execute(f"SELECT k_model, k_w, k_h, k_steps, COUNT(*) FROM {src} GROUP BY 1, 2, 3, 4"):
+            e = est.seconds({"model": m, "w": wd, "h": ht, "steps": st}) if m else None
+            if e is None:
+                unknown += n
+            else:
+                secs += e * n
+        return secs, unknown
+
+    if not every:  # the queue's own order: one page, read alone
+        total = _waiting
+        offset = max(0, min(offset, max(0, total - 1)))
+        page = [dict(r) for r in c.execute(f"""SELECT {', '.join('q.' + x.strip() for x in jobqueue.LIGHT.split(','))} FROM queue q
+                                                WHERE {waiting_sql} ORDER BY q.position, q.created_at LIMIT ? OFFSET ?""", (limit, offset))]
+        describe(c, None, [r["id"] for r in page])  # a page far down the line, read before the background got there
+        all_secs, all_unknown = work()
+        ahead_secs, ahead_unknown = work(offset) if offset else (0.0, 0)
+        known = None not in free
+        clock = _fill(free, ahead_secs) if known and not ahead_unknown else [None] * len(free)  # type: ignore[arg-type]
+        sigs = {r["id"]: _what(c, r["id"])["sig"] for r in page}
+        made = _made(c, list(set(sigs.values())))
+        first: dict[str, str] = {}
+        for sig in set(sigs.values()):
+            f = c.execute(f"""SELECT q.id FROM queue q WHERE q.job_sig = ? AND q.state IN {sql_in(ACTIVE)}{mine_sql}
+                              ORDER BY q.state = '{JOB.RUNNING}' DESC, q.position, q.created_at LIMIT 1""", (sig,)).fetchone()
+            if f:
+                first[sig] = f[0]
+        jobs = []
+        for pos, r in enumerate(page, offset + 1):
+            j = job(r, "pending")
+            j["pos"] = pos
+            if root and n_engines > 1 and r["pin"]:
+                j["pin"], j["card"] = r["pin"], cards.get(r["pin"])
+            if only is not None:
+                j["number"] = pos
+            sig = sigs[r["id"]]
+            j["dup_of"] = first.get(sig) if first.get(sig) != r["id"] else None
+            j["made"] = made.get(sig)
+            k = clock.index(None) if None in clock else min(range(len(clock)), key=lambda i: clock[i])
+            j["starts"] = clock[k] if only is None else None
+            clock[k] = clock[k] + j["estimate"] if clock[k] is not None and j["estimate"] is not None else None
+            jobs.append(j)
+        repeats, dups = _dups(c, only, P)
+        done = _fill(free, all_secs) if known and not all_unknown else None  # type: ignore[arg-type]
+        return base | {"pending": jobs, "total": total, "shown": total, "offset": offset, "limit": limit, "groups": [],
+                       "dups": dups, "repeats": repeats, "done_at": max(done) if done and (runs or total) and only is None else None,
+                       "unknown": all_unknown + sum(r["left"] is None for r in runs)}
+
+    # a search, a sort or a grouping: every job's summary, read from the queue at once (those not read yet: by their
+    # graphs, as the background would)
+    pending = jobqueue.listed(c, (JOB.WAITING,), only)
+    unread = [r["id"] for r in pending if r["id"] not in _info]
+    for i in range(0, len(unread), 500):
+        part = unread[i:i + 500]
+        for pid, info in c.execute(f"SELECT id, summary FROM queue WHERE summary IS NOT NULL AND id IN ({','.join('?' * len(part))})", part):
+            _keep(pid, json.loads(info))
+    describe(c, EVERY_AT_ONCE, [x for x in unread if x not in _info])
+    infos = {r["id"]: _info.get(r["id"]) or (_what(c, r["id"]) if r in run_rows else UNREAD) for r in run_rows + pending}
+    sigs = {k: v["sig"] for k, v in infos.items()}
     made = _made(c, list(set(sigs.values())))
     first: dict[str, str] = {}
     for run_row, run in zip(run_rows, runs):
         first.setdefault(sigs[run_row["id"]], run["id"])
     jobs, unknown = [], 0
     for pos, r in enumerate(pending, 1):
-        j = job(r, "pending", every)
+        j = job(r, "pending", infos[r["id"]])
         j["pos"] = pos  # its place in the queue, whatever the list's sort or filter
         if root and n_engines > 1 and r["pin"]:
             j["pin"], j["card"] = r["pin"], cards.get(r["pin"])  # root said which card runs it
         if only is not None:
             j["number"] = pos  # a user's place among their own jobs: never where they stand among everyone's
         sig = sigs[r["id"]]
-        j["dup_of"] = first.get(sig)
-        first.setdefault(sig, r["id"])
+        j["dup_of"] = first.get(sig) if sig else None
+        if sig:
+            first.setdefault(sig, r["id"])
         j["made"] = made.get(sig)
         # the engine free first takes it; with an engine whose job can't be estimated, which one that is isn't known
         k = free.index(None) if None in free else min(range(len(free)), key=lambda i: free[i])
@@ -310,26 +449,23 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
         shown = sorted(shown, key=SORTS[sort], reverse=desc)
     groups = []
     if group in GROUPS:
-        first: dict[str, int] = {}
+        first_at: dict[str, int] = {}
         for i, j in enumerate(shown):
             j["group"] = GROUPS[group](j)
-            first.setdefault(j["group"], i)
-        shown = sorted(shown, key=lambda j: first[j["group"]])  # stable: the list's order within a group
+            first_at.setdefault(j["group"], i)
+        shown = sorted(shown, key=lambda j: first_at[j["group"]])  # stable: the list's order within a group
         by: dict[str, list] = {}
         for j in shown:
             by.setdefault(j["group"], []).append(j)
-        groups = [{"key": k, "count": len(js), "ids": [j["id"] for j in js],
-                   "seconds": sum(j["estimate"] for j in js) if all(j["estimate"] is not None for j in js) else None} for k, js in by.items()]
+        groups = [{"key": k, "count": len(js), "seconds": sum(j["estimate"] for j in js) if all(j["estimate"] is not None for j in js) else None}
+                  for k, js in by.items()]
+    if ids_of is not None:
+        return [j["id"] for j in shown if not ids_of or j.get("group") == ids_of]
     offset = max(0, min(offset, max(0, len(shown) - 1)))
-    if not every:
-        for j in shown[offset:offset + limit]:
-            j |= _public(_what(c, j["id"]), nm)
     clock = max(free) if all(f is not None for f in free) else None  # when the last engine is done
-    return {"running": runs, "pending": shown[offset:offset + limit], "ids": [j["id"] for j in shown],
-            "total": len(jobs), "shown": len(shown), "offset": offset, "limit": limit,
-            "groups": groups, "dups": [j["id"] for j in jobs if j["dup_of"] or j["made"]], "repeats": sum(bool(j["dup_of"]) for j in jobs),
-            "finished": [_public(f, nm) for f in finished(c, mine=None if root else P)], "done_at": clock if (runs or jobs) and only is None else None,
-            "unknown": unknown + sum(r["left"] is None for r in runs), "now": now, "paused": jobqueue.paused(c) if only is None else False}  # pausing is root's, and root's to know
+    return base | {"pending": shown[offset:offset + limit], "total": len(jobs), "shown": len(shown), "offset": offset, "limit": limit,
+                   "groups": groups, "dups": sum(bool(j["dup_of"] or j["made"]) for j in jobs), "repeats": sum(bool(j["dup_of"]) for j in jobs),
+                   "done_at": clock if (runs or jobs) and only is None else None, "unknown": unknown + sum(r["left"] is None for r in runs)}
 
 
 # ---------------------------------------------------------------- moving, pausing, cancelling (jobqueue does it)

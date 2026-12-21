@@ -3083,6 +3083,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/queue/cancel_duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Duplicates
+         * @description Every waiting job that makes an image again (the same as a job ahead, or one already in the gallery): cancelled.
+         */
+        post: operations["cancel_duplicates_api_queue_cancel_duplicates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/queue/clear": {
         parameters: {
             query?: never;
@@ -3117,6 +3137,27 @@ export interface paths {
          * @description The Finished list emptied: root's, for every space; a user's, for their space. The jobs themselves stay.
          */
         post: operations["clear_finished_api_queue_finished_clear_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue/ids": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Queue Ids
+         * @description The ids of every job listed (every page), in the order listed; key: one group's. For selecting them all: the
+         *     list itself sends one page.
+         */
+        get: operations["queue_ids_api_queue_ids_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6831,13 +6872,11 @@ export interface components {
             /** Done At */
             done_at: number | null;
             /** Dups */
-            dups: string[];
+            dups: number;
             /** Finished */
             finished: components["schemas"]["QueueJob"][];
             /** Groups */
             groups: components["schemas"]["QueueGroup"][];
-            /** Ids */
-            ids: string[];
             /** Limit */
             limit: number;
             /** Now */
@@ -6863,12 +6902,15 @@ export interface components {
         QueueGroup: {
             /** Count */
             count: number;
-            /** Ids */
-            ids: string[];
             /** Key */
             key: string;
             /** Seconds */
             seconds: number | null;
+        };
+        /** QueueIds */
+        QueueIds: {
+            /** Ids */
+            ids: string[];
         };
         /** QueueImport */
         QueueImport: {
@@ -13350,6 +13392,26 @@ export interface operations {
             };
         };
     };
+    cancel_duplicates_api_queue_cancel_duplicates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cancelled"];
+                };
+            };
+        };
+    };
     clear_api_queue_clear_post: {
         parameters: {
             query?: never;
@@ -13386,6 +13448,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ok"];
+                };
+            };
+        };
+    };
+    queue_ids_api_queue_ids_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                group?: string;
+                sort?: string;
+                desc?: boolean;
+                key?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueIds"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

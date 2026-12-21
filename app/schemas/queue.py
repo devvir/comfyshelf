@@ -37,26 +37,28 @@ class QueueJob(Task):
 class QueueGroup(Out):
     key: str
     count: int
-    ids: list[str]
     seconds: float | None
 
 
 class QueueData(Out):
     running: list[QueueJob]  # one for each engine at work, the one started first first
     pending: list[QueueJob]
-    ids: list[str]
     total: int
     shown: int
     offset: int
     limit: int
     groups: list[QueueGroup]
-    dups: list[str]
+    dups: int  # the waiting jobs that make an image again: the same as one ahead (repeats), or one already in the gallery
     repeats: int
     finished: list[QueueJob]
     done_at: float | None
     unknown: int
     now: float
     paused: bool
+
+
+class QueueIds(Out):
+    ids: list[str]  # in the order listed
 
 
 class Moved(Out):

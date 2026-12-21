@@ -43,15 +43,15 @@ describe('hopeful', () => {
 
 describe('the queue, shown at once', () => {
   const job = (id: string, pos: number) => ({ id, pos });
-  const q = (ids: string[], more: object = {}) => ({ running: [], pending: ids.map((id, i) => job(id, i + 1)), ids, total: ids.length, shown: ids.length,
-    offset: 0, limit: 50, dups: [], paused: false, ...more }) as unknown as QueueData;
+  const q = (ids: string[], more: object = {}) => ({ running: [], pending: ids.map((id, i) => job(id, i + 1)), total: ids.length, shown: ids.length,
+    offset: 0, limit: 50, dups: 0, paused: false, ...more }) as unknown as QueueData;
   const apply = (layers: ReturnType<typeof jobsGone>, d: QueueData) => layers.reduce((x, l) => l.change(x, ['queue']) as QueueData, d);
   const order = (d: QueueData) => d.pending.map(j => j.id).join('');
 
-  it('cancelled jobs leave the list, the duplicates and the count; the running one stops being shown', () => {
-    const d = apply(jobsGone(['b', 'r']), q(['a', 'b', 'c'], { dups: ['b', 'c'], running: [{ id: 'r' }, { id: 's' }] }));
+  it('cancelled jobs leave the page and the count; the running one stops being shown', () => {
+    const d = apply(jobsGone(['b', 'r']), q(['a', 'b', 'c'], { running: [{ id: 'r' }, { id: 's' }] }));
     expect(order(d)).toBe('ac');
-    expect([d.ids, d.dups, d.total, d.shown, d.running]).toEqual([['a', 'c'], ['c'], 2, 2, [{ id: 's' }]]);  // the other engine's job stays
+    expect([d.total, d.shown, d.running]).toEqual([2, 2, [{ id: 's' }]]);  // the other engine's job stays
     expect(apply(jobsGone(['b']), d)).toBe(d);  // applied again: the same
   });
 
@@ -68,6 +68,16 @@ describe('the queue, shown at once', () => {
     expect(order(apply(l, once))).toBe('dabc');  // applied again: the same
     expect(once.pending.map(j => j.pos)).toEqual([1, 2, 3, 4]);
     expect(jobsMoved(['d'], 'top', undefined, false)).toEqual([]);  // sorted or searched: the list does not show the queue's order
+  });
+
+  it('a page among others: jobs sent to another page leave it; what the page cannot tell waits for the server', () => {
+    const page2 = (ids: string[]) => q(ids, { offset: 50, shown: 150 });
+    const move = (ids: string[], to: string, ref?: string) => order(apply(jobsMoved(ids, to, ref, true), page2(['a', 'b', 'c'])));
+    expect(move(['b'], 'top')).toBe('ac');  // to the first page
+    expect(move(['b'], 'bottom')).toBe('ac');  // to the last
+    expect(move(['a'], 'up')).toBe('abc');  // its neighbour is on the page before: as the server says
+    expect(move(['b'], 'down')).toBe('acb');
+    expect(move(['b', 'x'], 'down')).toBe('abc');  // a job from another page joins the block
   });
 
   it('pause shows paused', () => {

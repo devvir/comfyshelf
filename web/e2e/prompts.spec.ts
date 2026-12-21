@@ -27,7 +27,7 @@ test('prompts are picked as in any list: Shift+click a range, Select all, and na
 });
 
 test('the selected prompts rewritten together, read, corrected and kept for the prompt helper to learn from', async ({ page, request }) => {
-  const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...q.running.map((j: { id: string }) => j.id), ...q.ids]; };
+  const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...q.running.map((j: { id: string }) => j.id), ...(await (await request.get('/api/queue/ids')).json()).ids]; };
   await request.post('/api/queue/cancel', { data: { ids: await all() } });
   await request.put('/api/queue/paused', { data: { paused: false } });
   await request.post('/api/test/engine?paused=false&seconds=0.2');

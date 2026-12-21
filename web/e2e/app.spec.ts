@@ -421,7 +421,7 @@ test("new task: the collection and tags are the prompt's, locked until the promp
 
 test('a waiting job\'s side panel follows it when it starts: it stays open, on the image being made', async ({ page, request }) => {
   test.setTimeout(60_000);
-  const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...q.running.map((j: { id: string }) => j.id), ...q.ids]; };
+  const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...q.running.map((j: { id: string }) => j.id), ...(await (await request.get('/api/queue/ids')).json()).ids]; };
   await request.post('/api/queue/cancel', { data: { ids: await all() } });
   await request.put('/api/queue/paused', { data: { paused: true } });
   await request.post('/api/test/engine?paused=false&seconds=20');
@@ -486,7 +486,7 @@ test('a new task queues its jobs, cancelling one asks first', async ({ page, req
   await expect(page.getByRole('dialog').getByText(/Cancel 1 job\?/)).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel 1 job' }).click();
   await expect(rows).toHaveCount(n - 1);
-  const q = await (await request.get('/api/queue')).json();
+  const q = await (await request.get('/api/queue/ids')).json();
   await request.post('/api/queue/cancel', { data: { ids: q.ids } });  // empty again
 });
 
@@ -508,7 +508,7 @@ test('a new task: LoRAs added and removed freely, each with a strength for the m
   await expect(page.getByText('1 job queued')).toBeVisible();
   const q = await (await request.get('/api/queue')).json();
   expect(JSON.stringify(q)).toMatch(/dmd2.*detail_tweaker/);  // both, in the list's order
-  await request.post('/api/queue/cancel', { data: { ids: q.ids } });
+  await request.post('/api/queue/cancel', { data: { ids: (await (await request.get('/api/queue/ids')).json()).ids } });
 });
 
 test('a new task for many images: what they share or Varies; a change goes to all, as if each were opened alone', async ({ page, request }) => {
@@ -672,7 +672,7 @@ test('an override: only from an image, marked as one, and removed with "Use the 
 
 test('an image being made: in the gallery, marked; stars given in the side panel, which then shows the image itself with them', async ({ page, request }) => {
   test.setTimeout(75_000);  // the job takes 20 seconds: long enough to act on it while it runs
-  const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...q.running.map((j: { id: string }) => j.id), ...q.ids]; };
+  const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...q.running.map((j: { id: string }) => j.id), ...(await (await request.get('/api/queue/ids')).json()).ids]; };
   // only this test's job runs: what earlier tests left is cancelled, and the engine let go until it has ended
   await request.post('/api/queue/cancel', { data: { ids: await all() } });
   await request.put('/api/queue/paused', { data: { paused: false } });
@@ -828,7 +828,7 @@ test('variations stack into one card: stacked by CFG, a preview on a hold, pinne
 
 test('a pinned stack takes in its images generated since, and the one being made', async ({ page, request }) => {
   test.setTimeout(60_000);
-  const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...q.running.map((j: { id: string }) => j.id), ...q.ids]; };
+  const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...q.running.map((j: { id: string }) => j.id), ...(await (await request.get('/api/queue/ids')).json()).ids]; };
   await request.post('/api/queue/cancel', { data: { ids: await all() } });
   await request.put('/api/queue/paused', { data: { paused: false } });
   await request.post('/api/test/engine?paused=false&seconds=0.2');
@@ -1689,7 +1689,7 @@ test('doing things at once: a cancelled job and a deleted image are gone before 
   fail = false; slow = 3000;
   // the queue as the next test expects it: running, with nothing waiting
   await page.unroute('**/api/queue/cancel'); await page.unroute('**/api/queue/paused');
-  const left = await (await request.get('/api/queue')).json();
+  const left = await (await request.get('/api/queue/ids')).json();
   await request.post('/api/queue/cancel', { data: { ids: left.ids } });
   await request.put('/api/queue/paused', { data: { paused: false } });
   // the gallery: stars show at once; a deleted image is gone at once
@@ -1859,7 +1859,7 @@ test('a machine with two cards: two jobs run at once, each shown with its card; 
     await expect(strip.getByRole('listitem')).toHaveText([/Card A\s*Idle/, /Card B\s*Idle/]);
     expect((await strip.boundingBox())!.height).toBe(tall);  // between jobs: the same
     await expect(page.locator('tr[data-job]')).toHaveCount(3);
-    const q = await (await request.get('/api/queue')).json();
+    const q = await (await request.get('/api/queue/ids')).json();
     expect(q.ids).toEqual(sent.prompt_ids);  // the two that ran are first again, as they were
     await request.post('/api/queue/cancel', { data: { ids: q.ids } });
     // one card stopped: the queue gives it nothing, and the other card takes the jobs; started, it is idle again
@@ -1966,7 +1966,7 @@ test('Queue in New task: working looks unlike nothing to do, and once queued it 
   await win.getByRole('textbox', { name: 'CFG' }).fill('3.4');  // the form changed: something to queue again
   await expect(main).toBeEnabled({ timeout: 6000 });
   await expect(main).toHaveText(/Queue 1 job/);
-  const q = await (await request.get('/api/queue')).json();
+  const q = await (await request.get('/api/queue/ids')).json();
   await request.post('/api/queue/cancel', { data: { ids: q.ids } });
 });
 
@@ -1999,7 +1999,7 @@ test('an enhanced image is described as its original, and stacks with it by Enha
 
 test("an enhanced image's original leaves the gallery and is its first artifact, and Restore puts it back", async ({ page, request }) => {
   test.setTimeout(60_000);
-  const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...q.running.map((j: { id: string }) => j.id), ...q.ids]; };
+  const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...q.running.map((j: { id: string }) => j.id), ...(await (await request.get('/api/queue/ids')).json()).ids]; };
   await request.post('/api/queue/cancel', { data: { ids: await all() } });
   await request.put('/api/queue/paused', { data: { paused: false } });
   await request.post('/api/test/engine?paused=false&seconds=0.2');
@@ -2171,7 +2171,7 @@ test('the Matrix scrolled sideways: row names stay in view, then fold to a strip
 });
 
 test("an image's artifacts: what its job kept on the way, in the side panel, each compared with the image", async ({ page, request }) => {
-  const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...q.running.map((j: { id: string }) => j.id), ...q.ids]; };
+  const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...q.running.map((j: { id: string }) => j.id), ...(await (await request.get('/api/queue/ids')).json()).ids]; };
   await request.post('/api/queue/cancel', { data: { ids: await all() } });
   await request.put('/api/queue/paused', { data: { paused: false } });
   await request.post('/api/test/engine?paused=false&seconds=0.2');
@@ -2204,7 +2204,7 @@ test("an image's artifacts: what its job kept on the way, in the side panel, eac
 });
 
 test('the prompt helper: your words rewritten for the model family, your correction used and kept for the next rewrites', async ({ page, request }) => {
-  const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...q.running.map((j: { id: string }) => j.id), ...q.ids]; };
+  const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...q.running.map((j: { id: string }) => j.id), ...(await (await request.get('/api/queue/ids')).json()).ids]; };
   await request.post('/api/queue/cancel', { data: { ids: await all() } });
   await request.put('/api/queue/paused', { data: { paused: false } });
   await request.post('/api/test/engine?paused=false&seconds=0.2');
@@ -2743,4 +2743,40 @@ test('Tools > Models with a model archive: archive a model, find it under In the
     await request.put('/api/prefs', { data: { key: 'comfy.archive.limit_gb', value: null } });
     await request.post('/api/test/archive?mode=off');
   }
+
+test('the Queue sends one page; Select all, Ctrl+A and a group header ask for every job they take', async ({ page, request }) => {
+  await request.put('/api/queue/paused', { data: { paused: true } });  // all ten wait
+  await cards(page).first().click({ button: 'right' });
+  await menu(page).getByText('New task...').click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Queue 10 jobs' }).click();
+  await expect(page.getByText('10 jobs queued')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('tab', { name: /Queue/ }).click();
+  const rows = page.locator('[data-job]'), picked = (n: number) => expect(page.getByText(`${n} selected`)).toBeVisible();
+  await expect(rows).toHaveCount(10);
+  const q = await (await request.get('/api/queue')).json();
+  expect(q.ids).toBeUndefined();  // the list itself: one page
+  await rows.first().click();
+  await picked(1);
+  await page.keyboard.press('Control+a');
+  await picked(10);
+  await page.keyboard.press('Escape');
+  await rows.nth(2).click();
+  await rows.nth(6).click({ modifiers: ['Shift'] });
+  await picked(5);
+  await page.getByRole('button', { name: 'Select all' }).click();
+  await picked(10);
+  await page.keyboard.press('Escape');
+  await page.getByLabel('Group by').click();
+  await page.getByRole('option', { name: 'model', exact: true }).click();
+  const head = page.locator('tr').filter({ hasText: /\d+ jobs?/ }).first();
+  const n = Number((await head.textContent())!.match(/(\d+) jobs?/)![1]);
+  await head.click();
+  await picked(n);
+  await page.getByLabel('Group by').click();
+  await page.getByRole('option', { name: 'none', exact: true }).click();
+  const ids = (await (await request.get('/api/queue/ids')).json()).ids;
+  await request.post('/api/queue/cancel', { data: { ids } });
+  await request.put('/api/queue/paused', { data: { paused: false } });
 });

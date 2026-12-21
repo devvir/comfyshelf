@@ -38,7 +38,8 @@ export function Pager({ label, onPrev, onNext, canPrev, canNext, what = 'page', 
 
 /** "Sort [newest]": a toolbar's label and its control. */
 export function ToolbarField({ label, title, children }: { label: string; title?: string; children: React.ReactNode }) {
-  return <Group gap={6} wrap="nowrap" title={title}><Text size="sm" c="dimmed">{label}</Text>{children}</Group>;
+  // a label: the field is named by it (screen readers, and tests that find it by its name)
+  return <Group component="label" gap={6} wrap="nowrap" title={title}><Text size="sm" c="dimmed">{label}</Text>{children}</Group>;
 }
 
 /** Text saved when you leave the field or press Enter, if it changed; outlined once saved. suggestions:

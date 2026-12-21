@@ -6,28 +6,33 @@ import type { QueueData } from '../../api/types';
 
 type Data = QueueData | undefined;
 
-/** These jobs, gone from the queue. */
+/** These jobs, gone from the queue: off the page, and out of the counts (the next answer brings the rows below up). */
 export function jobsGone(ids: string[]): Layer[] {
   const these = new Set(ids);
   return [over<Data>(K.queue, d => {
-    if (!d || !(d.ids.some(i => these.has(i)) || d.running.some(j => these.has(j.id)))) return d;
-    const pending = d.pending.filter(j => !these.has(j.id)), left = d.ids.filter(i => !these.has(i));
-    return { ...d, pending, ids: left, dups: d.dups.filter(i => !these.has(i)), running: d.running.filter(j => !these.has(j.id)),
-      total: Math.max(0, d.total - (d.ids.length - left.length)), shown: Math.max(0, d.shown - (d.ids.length - left.length)) };
+    if (!d || !(d.pending.some(j => these.has(j.id)) || d.running.some(j => these.has(j.id)))) return d;
+    const pending = d.pending.filter(j => !these.has(j.id)), running = d.running.filter(j => !these.has(j.id));
+    const gone = Math.max(0, these.size - (d.running.length - running.length));  // waiting ones: every id not running
+    return { ...d, pending, running, total: Math.max(0, d.total - gone), shown: Math.max(0, d.shown - gone) };
   })];
 }
 
-/** Where the server puts a block of jobs (jobqueue.move): the same steps, on the list as it is shown. */
-function moved(all: string[], ids: string[], to: string, ref?: string): string[] {
-  const wanted = new Set(ids), moving = ids.filter(i => all.includes(i)), rest = all.filter(i => !wanted.has(i));
-  if (!moving.length) return all;
+/** Where the server puts a block of jobs (jobqueue.move): the same steps, on the page shown. null: the page alone
+ *  can't tell (a neighbour, or the place, is on another page). */
+function moved(page: string[], ids: string[], to: string, ref: string | undefined, first: boolean, last: boolean): string[] | null {
+  const wanted = new Set(ids), moving = ids.filter(i => page.includes(i)), rest = page.filter(i => !wanted.has(i));
+  if (!moving.length) return page;
+  if (moving.length < ids.length) return null;  // jobs from other pages join the block
   if (to === 'up' || to === 'down') {
-    const at = all.flatMap((i, k) => wanted.has(i) ? [k] : []);
-    const near = to === 'up' ? all.slice(0, at[0]).filter(i => !wanted.has(i)).pop() : all.slice(at[at.length - 1] + 1).find(i => !wanted.has(i));
+    const at = page.flatMap((i, k) => wanted.has(i) ? [k] : []);
+    const near = to === 'up' ? page.slice(0, at[0]).filter(i => !wanted.has(i)).pop() : page.slice(at[at.length - 1] + 1).find(i => !wanted.has(i));
+    if (!near && !(to === 'up' ? first : last)) return null;  // the neighbour is on the next page
     [to, ref] = near ? [to === 'up' ? 'before' : 'after', near] : [to === 'up' ? 'top' : 'bottom', undefined];
   }
+  if (to === 'top' && !first) return rest;  // off to the first page
+  if (to === 'bottom' && !last) return rest;  // off to the last page
   const k = to === 'top' ? 0 : to === 'bottom' ? rest.length : rest.indexOf(ref ?? '');
-  if (k < 0) return all;
+  if (k < 0) return null;
   const at = k + (to === 'after' ? 1 : 0);
   return [...rest.slice(0, at), ...moving, ...rest.slice(at)];
 }
@@ -36,16 +41,19 @@ function moved(all: string[], ids: string[], to: string, ref?: string): string[]
  *  Sorted or searched, the list does not show the queue's order, and nothing changes in it. */
 export function jobsMoved(ids: string[], to: string, ref: string | undefined, inQueueOrder: boolean): Layer[] {
   if (!inQueueOrder) return [];
-  const plans = new Map<string, { from: string; order: string[] }>();  // per list, worked out once from the list as it was: applied again, the same
+  const plans = new Map<string, { from: string; order: string[] }>();  // per list, worked out once from the page as it was: applied again, the same
   return [over<Data>(K.queue, (d, key) => {
     if (!d) return d;
-    const k = JSON.stringify(key), was = d.ids.join();
-    if (!plans.has(k)) plans.set(k, { from: was, order: moved(d.ids, ids, to, ref) });
+    const k = JSON.stringify(key), page = d.pending.map(j => j.id), was = page.join();
+    if (!plans.has(k)) {
+      const order = moved(page, ids, to, ref, d.offset === 0, d.offset + d.limit >= d.shown);
+      if (!order) return d;
+      plans.set(k, { from: was, order });
+    }
     const { from, order } = plans.get(k)!;
     if (was !== from && was !== order.join()) return d;  // the list changed otherwise meanwhile: as the server says
-    const by = new Map(d.pending.map(j => [j.id, j])), place = new Map(order.map((id, i) => [id, i]));
-    const page = order.slice(d.offset, d.offset + d.limit).flatMap(id => by.get(id) ?? []);  // (a row from another page arrives with the next answer)
-    return { ...d, ids: order, pending: page.map(j => ({ ...j, pos: (place.get(j.id) ?? 0) + 1 })) };
+    const by = new Map(d.pending.map(j => [j.id, j]));
+    return { ...d, pending: order.flatMap(id => by.get(id) ?? []).map((j, i) => ({ ...j, pos: d.offset + i + 1 })) };
   })];
 }
 
