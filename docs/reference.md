@@ -569,6 +569,7 @@ again.
 | Folder 2, Folder 3: Max size (mains only) | 0 GB (no limit) |
 | Archive models unused for | 7 days |
 | Downloads go to | First main with room |
+| Verify stored files in the background | off |
 
 **Where models load from.** ComfyUI lists every folder, mains first. A model in two folders loads from the main. A
 model in the archive or backup is never missing while its drive is mounted. A job that needs one loads it from there,
@@ -598,10 +599,13 @@ on each model's row to move it to the archive or backup. Models only there are l
 **Always keep.** The pin in a model's row keeps it in its main, whatever the max size. When the models marked Always
 keep alone take more than a main's max size, Tools > Models shows a warning.
 
-**Checking files.** ComfyShelf reads each file in the archive or backup once, in the background, to compute its
-fingerprint. That is how it knows a stored file is the same as the one in a main, and catches a copy cut short. An
-incomplete file is never brought back. A file that cannot be read is shown in Tools > Models with the reason, and
-the other files are checked meanwhile.
+**Checking files.** ComfyShelf reads the first few kilobytes of each stored file, where the file says how long it
+should be. A file shorter than that was cut short while being copied, and is never brought back. Before deleting a
+model from a main, ComfyShelf reads both copies whole to make sure they are the same file.
+
+**Verify stored files in the background** reads every stored file whole once, when nothing else is waiting. This
+takes hours for a large backup, so it is off by default. A file that cannot be read is shown in Tools > Models with
+the reason.
 
 **When a drive is not there.** Folders 2 and 3 hold a marker file named `.comfyshelf-folder`. Do not delete it.
 ComfyShelf uses a folder only where it finds the marker, so a drive that is not mounted is never mistaken for an

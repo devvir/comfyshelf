@@ -18,8 +18,8 @@ _MAX_HEADER = 100 << 20  # a header longer than this is not a safetensors header
 
 
 def complete(p: Path) -> bool | None:
-    """True: whole. False: shorter than its own header says (or no header at all). None: a format that cannot tell,
-    or a file that cannot be read now (that says nothing of the file itself)."""
+    """True: whole. False: provably shorter than its own header says. None: cannot tell (another format, a header
+    this cannot read, or a file that cannot be opened now): never taken for a damaged file."""
     s = p.suffix.lower()
     try:
         if s in (".safetensors", ".sft"):
@@ -31,21 +31,27 @@ def complete(p: Path) -> bool | None:
     return None
 
 
-def _safetensors(p: Path) -> bool:
+def _safetensors(p: Path) -> bool | None:
     size = p.stat().st_size
     with p.open("rb") as f:
         head = f.read(8)
         if len(head) < 8:
-            return False
+            return False  # not even the header's size: cut short
         n = struct.unpack("<Q", head)[0]
-        if n > _MAX_HEADER or 8 + n > size:
+        if n == 0:
+            return False  # zeros where the header goes: space set aside for a copy that never came
+        if n > _MAX_HEADER:
+            return None  # not a header this knows
+        if 8 + n > size:
             return False
-        try:
-            header = json.loads(f.read(n))
-        except ValueError:
-            return False
-    ends = [t["data_offsets"][1] for k, t in header.items() if k != "__metadata__" and isinstance(t, dict) and "data_offsets" in t]
-    return size >= 8 + n + max(ends, default=0)
+        try:  # padded by some tools (spaces, NUL bytes); metadata in odd encodings is not what is checked
+            header = json.loads(f.read(n).rstrip(b" \x00").decode("utf-8", "replace"))
+            ends = [int(t["data_offsets"][1]) for k, t in header.items() if k != "__metadata__" and isinstance(t, dict) and "data_offsets" in t]
+        except (ValueError, TypeError, KeyError, IndexError, AttributeError):
+            return None
+    if not ends:
+        return None
+    return size >= 8 + n + max(ends)
 
 
 # GGUF (llama.cpp's format, v2/v3): a header, key-value pairs, then a table of tensors with their offsets in the data

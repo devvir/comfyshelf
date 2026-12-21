@@ -244,6 +244,7 @@ def test_two_files_of_the_same_name_and_size_are_told_apart_by_their_content(arc
 def test_archived_files_are_hashed_in_the_background_and_a_copy_keeps_the_hash_it_made(arch, monkeypatch):
     import hashlib
     c, models, where, told = arch
+    monkeypatch.setattr(archive, "verify", lambda: True)  # Verify stored files in the background: on
     _mount(where)
     _put(where / "loras" / "Wan" / "by_hand.safetensors")  # put there by hand: hashed when nothing else waits
     _put(models / REL)
@@ -370,6 +371,7 @@ def test_with_a_backup_a_model_pushed_out_is_only_deleted_from_its_main(arch, mo
 
 def test_a_stored_file_that_cannot_be_read_is_set_aside_and_said_once(arch, monkeypatch):
     c, models, where, told = arch
+    monkeypatch.setattr(archive, "verify", lambda: True)  # Verify stored files in the background: on
     _mount(where)
     _put(where / "loras" / "SDXL" / "locked.safetensors")
     _put(where / "loras" / "SDXL" / "fine.safetensors")
@@ -506,3 +508,11 @@ def test_a_backup_copy_of_a_file_still_arriving_is_tried_again_once_it_is_whole(
 def test_a_file_that_cannot_be_opened_is_not_called_incomplete(tmp_path):
     from app import model_check
     assert model_check.complete(tmp_path / "nowhere.safetensors") is None
+
+
+def test_stored_files_are_not_read_whole_in_the_background_unless_asked(arch):
+    c, models, where, told = arch
+    _mount(where)
+    _put(where / "loras" / "SDXL" / "style.safetensors")
+    archive.work()
+    assert c.execute("SELECT sha256 FROM model_archive").fetchone()[0] is None

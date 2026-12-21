@@ -526,8 +526,8 @@ def work() -> None:
             progress.clear()
             c.commit()
             events.emit("archive.changed", None, **({"moved": moved} if moved else {}))
-    if reachable() and not c.execute("SELECT 1 FROM model_moves WHERE error IS NULL LIMIT 1").fetchone():
-        _hash_round(c)  # nothing waits: archived files hashed, a minute a round
+    if verify() and reachable() and not c.execute("SELECT 1 FROM model_moves WHERE error IS NULL LIMIT 1").fetchone():
+        _hash_round(c)  # nothing waits: stored files hashed, a minute a round (else only when a move needs a hash)
 
 
 _reconciled = 0.0
@@ -595,6 +595,16 @@ def _checked(c) -> None:
 
 
 HASH_FOR = 60.0  # seconds of hashing in a round, when nothing else waits: a big archive is hashed over many rounds
+
+
+def verify() -> bool:
+    """Every stored file read whole once, in the background (Settings): off, a file is hashed only when a move needs
+    to know it is the same as a main's (before deleting the main's copy)."""
+    from . import prefs
+    try:
+        return bool(prefs.now().models.archiving.verify)
+    except Exception:  # noqa: BLE001
+        return False
 
 
 unreadable: dict[str, tuple[int, str]] = {}  # stored files that could not be read: rel: (its size, why). Not tried

@@ -30,6 +30,20 @@ def test_a_whole_safetensors_file_is_whole_and_one_cut_short_is_not(tmp_path):
     assert model_check.complete(p) is False
 
 
+def test_a_header_this_cannot_read_is_never_called_incomplete(tmp_path):
+    """Headers padded with NUL bytes, or metadata in another encoding: whole when the file is long enough, and
+    "cannot tell" (never incomplete) when the header cannot be read at all."""
+    import json
+    import struct
+    p = tmp_path / "m.safetensors"
+    head = json.dumps({"__metadata__": {"name": "caf\u00e9"}, "w": {"dtype": "U8", "shape": [10], "data_offsets": [0, 10]}}).encode()
+    head = head.replace("caf\\u00e9".encode(), b"caf\xe9") + b"\0" * 7  # Latin-1 in the metadata, NUL padding
+    p.write_bytes(struct.pack("<Q", len(head)) + head + b"x" * 10)
+    assert model_check.complete(p) is True
+    p.write_bytes(struct.pack("<Q", 12) + b"not json at!" + b"x" * 10)
+    assert model_check.complete(p) is None
+
+
 def test_a_gguf_file_is_checked_by_its_tensors_table(tmp_path):
     p = tmp_path / "m.gguf"
     whole = _gguf(1000)
