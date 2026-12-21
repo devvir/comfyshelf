@@ -9,8 +9,8 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByText('28 images')).toBeVisible();
 });
 
-// Enhance > Original as artifact at its default again after each test, whatever the test set
-test.afterEach(async ({ request }) => { await request.put('/api/prefs', { data: { key: 'enhance.result.original_artifact', value: null } }); });
+// Enhance > Original stays in the gallery at its default again after each test, whatever the test set
+test.afterEach(async ({ request }) => { await request.put('/api/prefs', { data: { key: 'enhance.result.original_in_gallery', value: null } }); });
 
 const cards = (page: Page) => page.locator('[data-i]');
 const menu = (page: Page) => page.getByRole('menu');
@@ -1973,7 +1973,7 @@ test('Queue in New task: working looks unlike nothing to do, and once queued it 
 test('an enhanced image is described as its original, and stacks with it by Enhanced', async ({ page, request }) => {
   test.setTimeout(60_000);
   const it = (await (await request.get('/api/images', { params: { limit: 1, meta: 'with' } })).json()).items[0];
-  await request.put('/api/prefs', { data: { key: 'enhance.result.original_artifact', value: false } });  // the original stays in the gallery
+  await request.put('/api/prefs', { data: { key: 'enhance.result.original_in_gallery', value: true } });  // the original stays in the gallery
   await request.put('/api/queue/paused', { data: { paused: false } });
   await request.post('/api/test/engine?paused=false&seconds=0.2');
   const sent = await (await request.post('/api/enhance', { data: { image_ids: [it.id], kind: 'textures', seed: it.seed + 1 } })).json();  // another seed for the pass

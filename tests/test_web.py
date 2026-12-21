@@ -201,7 +201,7 @@ def _fresh_queue():
 
 def test_generate_and_preview_endpoints():
     _fresh_queue()
-    prefs.put("enhance.result.original_artifact", False)  # the originals stay: the checks below use them again (artifacts: their own tests)
+    prefs.put("enhance.result.original_in_gallery", True)  # the originals stay: the checks below use them again (artifacts: their own tests)
     import app.web as web
     from app import context
     from app import comfy
@@ -3003,7 +3003,7 @@ def test_an_enhanced_image_keeps_its_original_as_an_artifact_and_deleting_it_tak
     enhanced image for good deletes its artifacts, files and all."""
     import app.web as web
     from app import context, events
-    prefs.put("enhance.result.original_artifact", True)  # the default (another test may have turned it off)
+    prefs.put("enhance.result.original_in_gallery", False)  # the default (another test may have turned it on)
     with TestClient(web.app) as c:
         con = db.connect()
         first, made = "b1b2c3d4" + "0" * 24, "c1b2c3d4" + "0" * 24
@@ -3035,6 +3035,54 @@ def test_an_enhanced_image_keeps_its_original_as_an_artifact_and_deleting_it_tak
         assert files and not any(f.exists() for f in files)
 
 
+def test_what_a_result_was_made_from_is_its_artifact_and_each_side_keeps_its_own_life():
+    """A video made from a picture: the picture the job was given is its first artifact (Started from), forked, and
+    stays in the gallery. An enhancement whose original stays in the gallery (the setting): the original is its
+    artifact too. Deleting the result for good takes its artifacts, never the originals; deleting an original
+    leaves the artifact."""
+    import app.web as web
+    from app import events
+    prefs.put("enhance.result.original_in_gallery", True)
+    try:
+        with TestClient(web.app) as c:
+            con = db.connect()
+            video_job, enh_job = "f71b2c3d" + "0" * 24, "f72b2c3d" + "0" * 24
+            items = c.get("/api/images", params={"limit": 4, "sort": "old"}).json()["items"]
+            picture, video, original, enhanced = (i["id"] for i in items)
+            pic_path = Path(c.get(f"/api/images/{picture}").json()["full_path"])
+            orig_path = Path(c.get(f"/api/images/{original}").json()["full_path"])
+            con.execute("INSERT INTO queue (id, position, state, graph, created_at, profile, inputs) VALUES (?, 0, 'done', '{}', ?, 0, ?)",
+                        (video_job, time.time(), json.dumps([[str(pic_path), "start.png"]])))
+            _artifact_job(con, enh_job, {})
+            con.execute("UPDATE images SET job = ? WHERE id = ?", (video_job, video))
+            con.execute("UPDATE images SET job = ? WHERE id = ?", (enh_job, enhanced))
+            con.execute("INSERT INTO submissions (prompt_id, gen_sig, source_id, created, kind) VALUES (?, 'e', ?, 0, 'enhance')", (enh_job, original))
+            con.commit()
+            events.emit("image.arrived", 0, id=video, sha="x", job=video_job)
+            events.emit("image.arrived", 0, id=video, sha="x", job=video_job)  # a second file of the same job: kept once
+            events.emit("image.arrived", 0, id=enhanced, sha="y", job=enh_job)
+            events.drain()
+            got = c.get(f"/api/images/{video}/artifacts").json()
+            assert [(a["label"], a["kind"]) for a in got] == [("Started from", "input")]
+            assert [(a["label"], a["kind"]) for a in c.get(f"/api/images/{enhanced}/artifacts").json()] == [("Original", "original")]
+            assert c.get(f"/api/images/{picture}").status_code == 200 and c.get(f"/api/images/{original}").status_code == 200  # still in the gallery
+            kept = Path(db.connect().execute("SELECT path FROM artifacts WHERE job = ?", (video_job,)).fetchone()[0])
+            assert kept.read_bytes() == pic_path.read_bytes() and kept != pic_path
+            # the result deleted for good: its artifact goes, the picture stays
+            it = c.get(f"/api/images/{video}").json()
+            c.post("/api/images/delete", json={"items": [{"id": video, "v": it["v"]}], "for_good": True})
+            events.drain()
+            assert not kept.exists() and pic_path.exists()
+            # an original deleted for good: the enhanced image's artifact stays
+            art = Path(db.connect().execute("SELECT path FROM artifacts WHERE job = ?", (enh_job,)).fetchone()[0])
+            it = c.get(f"/api/images/{original}").json()
+            c.post("/api/images/delete", json={"items": [{"id": original, "v": it["v"]}], "for_good": True})
+            events.drain()
+            assert not orig_path.exists() and art.exists() and c.get(f"/api/images/{enhanced}/artifacts").json()
+    finally:
+        prefs.put("enhance.result.original_in_gallery", None)
+
+
 def test_an_extension_keeps_the_video_before_and_can_be_undone_or_tried_again():
     """Extend: the video before leaves the gallery as an artifact of the longer one, after its own artifacts; a second
     try of the same video gets them too. Undo extension puts the video before back where it was, with its own
@@ -3043,7 +3091,7 @@ def test_an_extension_keeps_the_video_before_and_can_be_undone_or_tried_again():
     import app.web as web
     from app import artifacts, context, events
     from app.states import IMG
-    prefs.put("enhance.result.extended_artifact", True)
+    prefs.put("enhance.result.extended_in_gallery", False)
     with TestClient(web.app) as c:
         con = db.connect()
         first, e1, e2, e3 = ("a7b2c3d4" + "0" * 24, "a8b2c3d4" + "0" * 24, "a9b2c3d4" + "0" * 24, "aab2c3d4" + "0" * 24)

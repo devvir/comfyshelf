@@ -2,12 +2,20 @@
 picture before a hires pass, before the faces were redrawn, or the original an enhancement started from. They are
 kept so the image can be looked at beside them and compared, and they never fill the gallery.
 
-Two kinds:
+A result's artifacts are what it was made from and on the way: the files its job was given (the picture a video
+starts from), the original an enhancement started from, the video an extension continued, and the pictures saved on
+the way. Being an artifact does not take a file out of the gallery: an artifact is a fork (fork(): a hard link, or a
+copy where one cannot be made), each with a life of its own. Deleting the result deletes its artifacts, never the
+file they were forked from; deleting that file leaves the artifacts.
+
+The kinds:
   step      a picture a "Keep as artifact" node saved (engine/comfyshelf_artifacts). The job names its files so they
             wait in the staging folder's .artifacts/ (prefix()), where the watcher never files images; file_staged()
             moves them to the output folder's .artifacts/<job>/ and records them.
-  original  the image an enhancement started from, once the enhanced image arrives (keep_original(), when the
-            Enhance setting says so): its file moves beside the steps and its image leaves the gallery.
+  input     a file the job was given (keep_input()): the picture an image-to-video or image-to-image job started
+            from. It stays in the gallery.
+  original  the image an enhancement started from, once the enhanced image arrives (keep_original()); it also
+            stays in the gallery, or leaves it, as the Enhance setting says.
   extended  the same for the video an extension started from (Extend a video): every version before is kept, so
             an extension can be undone (undo_extension(): the video before goes back, the extension to the trash)
             and tried again from any of them (copy_chain()).
@@ -60,6 +68,47 @@ def _size(path: Path) -> tuple[int | None, int | None]:
             return im.size
     except OSError:
         return None, None
+
+
+def fork(src: Path, dest: Path) -> None:
+    """dest made the same file as src, with a life of its own: a hard link (no space taken), else a copy (another
+    drive, or a file system without links)."""
+    import os
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.link(src, dest)
+    except OSError:
+        shutil.copy2(src, dest)
+
+
+def _first(c: sqlite3.Connection, job: str, aid: int) -> None:
+    """This artifact first in its job's list (what the job started from comes before what it made on the way)."""
+    rest = [x for (x,) in c.execute("SELECT id FROM artifacts WHERE job = ? AND id != ? ORDER BY ord, id", (job, aid))]
+    for i, x in enumerate([aid, *rest], 1):
+        c.execute("UPDATE artifacts SET ord = ? WHERE id = ?", (i, x))
+
+
+def keep_input(c: sqlite3.Connection, settings, job: str, path: str, profile: int) -> bool:
+    """A file the job was given, forked into its artifacts as what it started from (once per job and file). False:
+    kept already, gone, or itself an artifact (an extension tried again from a video before: copy_chain() has it)."""
+    src = Path(path)
+    if not src.is_file() or FOLDER in src.parts:
+        return False
+    if c.execute("SELECT 1 FROM artifacts WHERE job = ? AND source_path = ? LIMIT 1", (job, path)).fetchone():
+        return False
+    r = c.execute("SELECT sha256, width, height, made_at, graph_json, job FROM images WHERE path = ?", (path,)).fetchone()
+    sha = r["sha256"] if r else _sha(src)
+    dest = folder(settings) / job / f"input-{sha[:16]}{src.suffix.lower()}"
+    if not dest.exists():
+        fork(src, dest)
+    w, h = (r["width"], r["height"]) if r and r["width"] else _size(dest)
+    aid = c.execute("INSERT INTO artifacts(job, kind, label, ord, path, sha256, width, height, made_at, profile, graph_json, source_path, source_job) "
+                    "VALUES (?, 'input', 'Started from', 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (job, str(dest), sha, w, h, r["made_at"] if r else src.stat().st_mtime, profile,
+                     r["graph_json"] if r else None, path, r["job"] if r else None)).lastrowid
+    _first(c, job, aid)
+    c.commit()
+    return True
 
 
 def _next_ord(c: sqlite3.Connection, job: str) -> int:
@@ -117,23 +166,31 @@ def file_staged(c: sqlite3.Connection, settings) -> list[str]:
 
 
 def keep_original(c: sqlite3.Connection, settings, source_id: int, job: str, kind: str = "original", label: str = "Original",
-                  siblings: str = ENHANCING) -> bool:
-    """The image an enhancement started from, made an artifact of the job that enhanced it: its file moves beside
-    the job's artifacts, its own artifacts become the job's (they come first), and it leaves the gallery. Other
-    enhancements of it still under way (siblings: their kinds of submission) get it too, with its artifacts. Where
-    its file was and its job are kept, so it can go back (restore()). False: it is not in the gallery (gone, or kept
-    already)."""
+                  siblings: str = ENHANCING, stay: bool = False) -> bool:
+    """The image an enhancement started from, made an artifact of the job that enhanced it, with its own artifacts
+    first. stay: it also stays in the gallery (its file forked, its artifacts shared); else its file moves beside
+    the job's artifacts, its artifacts become the job's, and it leaves the gallery. Other enhancements of it still
+    under way (siblings: their kinds of submission) get it too, with its artifacts. Where its file was and its job
+    are kept, so it can go back (restore()). False: it is not in the gallery (gone, or kept already)."""
     r = c.execute(f"SELECT * FROM images WHERE id = ? AND missing = {IMG.PRESENT}", (source_id,)).fetchone()
     if r is None or not Path(r["path"]).is_file():
         return False
     src = Path(r["path"])
+    if c.execute("SELECT 1 FROM artifacts WHERE job = ? AND source_path = ? LIMIT 1", (job, str(src))).fetchone():
+        return False
     dest = folder(settings) / job / f"original-{r['sha256'][:16]}{src.suffix.lower()}"
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.move(str(src), dest)
+    if stay:
+        fork(src, dest)
+    else:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(src), dest)
     others = [p for (p,) in c.execute(f"SELECT prompt_id FROM submissions WHERE source_id = ? AND prompt_id IS NOT NULL AND prompt_id != ? AND kind IN {siblings}",
                                        (source_id, job))]
     ids = lambda j: [i for (i,) in c.execute("SELECT id FROM artifacts WHERE job = ? ORDER BY ord, id", (j,))]  # noqa: E731
     before = ids(r["job"]) if r["job"] and r["job"] != job else []  # what was kept on the way to the original
+    if stay:  # the original keeps its own: this job gets them too (the same files)
+        before = [c.execute(f"INSERT INTO artifacts(job, ord, {_COLS}) SELECT ?, 0, {_COLS} FROM artifacts WHERE id = ?", (job, x)).lastrowid
+                  for x in before]
     after = ids(job)                                                   # what this enhancement kept so far
     add = ("INSERT INTO artifacts(job, kind, label, ord, path, sha256, width, height, made_at, profile, graph_json, source_path, source_job) "
            "VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
@@ -144,6 +201,9 @@ def keep_original(c: sqlite3.Connection, settings, source_id: int, job: str, kin
         c.execute("UPDATE artifacts SET job = ?, ord = ? WHERE id = ?", (job, i, aid))
     for j in others:  # other enhancements of it still under way: it and what came before it come first in theirs
         copy_chain(c, original, j)
+    if stay:
+        c.commit()
+        return True
     c.execute("DELETE FROM images WHERE id = ?", (source_id,))
     c.commit()
     from . import events

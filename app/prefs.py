@@ -188,6 +188,7 @@ class Archive(Section):  # models moved off the models folder to another drive, 
     folder: HostFolder = S("", "Archive folder", "text", "empty = off")
     copy_all: Bool = S(True, "Copy every model to the archive", "bool", "restoring is then a copy", needs="archive.folder")
     limit_gb: int = S(0, "Keep models under", "int", "GB, 0 = no limit", ge=0, le=1_000_000, needs="archive.folder")
+    unused_days: int = S(7, "Archive models unused for", "int", "days, by the size limit", ge=0, le=3650, needs="archive.folder")
 
 
 class Models(Page):  # shown in Tools > Models, beside the models it acts on
@@ -322,9 +323,9 @@ class Upscaling(Section):
     scale: UpScale = S(2.0, "Scale", "select", options=UPSCALES)
 
 
-class EnhanceResult(Section):
-    original_artifact: Bool = S(True, "Original as artifact", "bool", "kept with the result, out of the gallery")
-    extended_artifact: Bool = S(True, "Video before an extension as artifact", "bool", "kept with the longer video, out of the gallery")
+class EnhanceResult(Section):  # the original is an artifact of the result either way (app/artifacts.py): this is whether it also stays
+    original_in_gallery: Bool = S(False, "Original stays in the gallery", "bool", "an artifact either way")
+    extended_in_gallery: Bool = S(False, "Video before an extension stays in the gallery", "bool", "an artifact either way")
 
 
 class Enhance(Page):

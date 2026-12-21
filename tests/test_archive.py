@@ -138,9 +138,10 @@ def test_over_the_limit_the_models_unused_longest_are_archived_but_never_kept_on
     for i, name in enumerate(["old", "kept", "used", "fresh"]):
         p = _put(models / "checkpoints" / "SDXL" / f"{name}.safetensors", b"m" * 1000)
         os.utime(p, (1000 + i, 1000 + i))  # when each arrived
-    os.utime(models / "checkpoints" / "SDXL" / "fresh.safetensors", (9e9, 9e9))  # downloaded just now, never used yet
+    import time
+    os.utime(models / "checkpoints" / "SDXL" / "fresh.safetensors", (time.time(), time.time()))  # downloaded just now, never used yet
     _put(models / "vae" / "big.safetensors", b"v" * 1000)  # use not told by the images: never archived by the limit
-    monkeypatch.setattr(archive, "last_used", lambda c: {"used": 5e9})
+    monkeypatch.setattr(archive, "last_used", lambda c: {"used": 2000})
     one = len(_st(b"m" * 1000))  # each file's size, header included
     monkeypatch.setattr(archive, "limit_bytes", lambda: 3 * one)
     archive.keep(c, ["SDXL/kept.safetensors"], True)
@@ -264,3 +265,24 @@ def test_every_model_a_job_loaded_counts_as_used_the_second_model_and_loras_too(
     used = archive.last_used(c)
     assert {k: used.get(k) for k in ("remix_high_v3", "remix_low_v3", "lightx2v_low")} == {"remix_high_v3": 5000, "remix_low_v3": 5000, "lightx2v_low": 5000}
     assert "euler" not in used
+
+
+def test_the_size_limit_never_archives_a_model_used_lately_nor_before_every_use_is_read(arch, monkeypatch):
+    """A model used yesterday stays, however far over the limit; and the limit waits until every image's use has
+    been read (else a model used yesterday by a job not read yet looks unused)."""
+    import os
+    import time
+    c, models, where, told = arch
+    _mount(where)
+    for name in ("yesterday", "long_ago"):
+        p = _put(models / "checkpoints" / "SDXL" / f"{name}.safetensors", b"m" * 1000)
+        os.utime(p, (1000, 1000))
+    monkeypatch.setattr(archive, "limit_bytes", lambda: 1)
+    monkeypatch.setattr(archive, "last_used", lambda c: {"yesterday": time.time() - 86400, "long_ago": 2000})
+    monkeypatch.setattr(archive, "use_read", lambda c: False)
+    archive.work()
+    assert archive.state(c)["moves"] == []  # not yet: the use of every image is not read
+    monkeypatch.setattr(archive, "use_read", lambda c: True)
+    monkeypatch.setattr(archive, "_limit_checked", 0.0)
+    archive.work()
+    assert sorted(archive.archived(c)) == ["checkpoints/SDXL/long_ago.safetensors"]

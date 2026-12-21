@@ -208,7 +208,7 @@ groups, each of which you can fold:
 | Model | Family, model and LoRAs |
 | Sampling | Seed, steps, CFG, sampler. For a workflow with two passes, each pass's steps, sampler, CFG and model |
 | Prompt | Hash, positive and negative text, filters by this prompt |
-| Artifacts | The pictures kept on the way to the image (see [Artifacts](#artifacts)) |
+| Artifacts | What the image was made from, and the pictures kept on the way (see [Artifacts](#artifacts)) |
 | Similar | How many images look like this one |
 | File | Size, path and checksum |
 | Full graph | The whole workflow |
@@ -620,7 +620,7 @@ from an enhanced image does not carry the value.
 **An enhanced image is described as its original is.** When the original was generated from a prompt, the enhanced
 image shows the original's prompt, model, LoRAs, seed, steps, CFG, sampler and size. The enhancement's own seed and
 settings do not replace them. So the two images sit in the same row and column of the gallery and the Matrix, and
-differ only in **Enhanced**. When originals stay in the gallery (Original as artifact off, below), stack by
+differ only in **Enhanced**. When originals stay in the gallery (Original stays in the gallery, below), stack by
 **Enhanced** to fold an original and its enhanced versions into one card.
 
 The file carries the whole workflow: the generation, followed by each enhancement. **Full graph** in the side panel
@@ -638,8 +638,8 @@ with a workflow that loads the image and keeps the image's model, LoRAs, prompt 
    there.
 3. Click **Run**. Only the painted part changes. The rest of the image stays exactly as it was.
 
-With Tools > Enhance > **Original as artifact** on (the default), the original leaves the gallery once the enhanced
-image arrives. It is kept as an artifact of the enhanced image: see [Artifacts](#artifacts).
+Once the enhanced image arrives, the original is kept as its artifact (see [Artifacts](#artifacts)). It leaves the
+gallery, unless Tools > Enhance > **Original stays in the gallery** is on.
 
 ### Converting pictures to video
 
@@ -715,8 +715,8 @@ extended many times keeps their quality. **Colour strength** sets how far, and 0
 were matched, use Fix colours first. Extend before smoothing or slowing a video, because the new
 part is made at 16 frames a second.
 
-When the longer video arrives, the video before it leaves the gallery and becomes its artifact (see
-[Artifacts](#artifacts)). Settings > Enhance > **Video before an extension as artifact** turns this off. A video
+When the longer video arrives, the video before it becomes its artifact (see [Artifacts](#artifacts)). It leaves
+the gallery, unless Tools > Enhance > **Video before an extension stays in the gallery** is on. A video
 made by extending another has two more entries in its Enhance menu:
 
 | Entry | What it does |
@@ -1101,23 +1101,37 @@ To add a style of your own, put a file in the data folder's `prompt_styles/`, wr
 
 ## Artifacts
 
-An artifact is a picture kept on the way to an image: the picture before a hires pass, before the faces were
-redrawn, or the original an enhancement started from. Artifacts are not in the gallery. They belong to their image
-and are there to look at and compare.
+An image's artifacts are what it was made from, and the pictures kept on the way to it. They are listed in its side
+panel, under **Artifacts**, and a click on one compares it with the image.
 
-A workflow keeps a picture with a **Keep as artifact** node: wire an image into it and give it a label, such as
-"Before hires pass". The image the same job saves lists the picture in its side panel, under **Artifacts**, in the
-order the job made them. A click on one compares it with the image.
+| Artifact | Label |
+|---|---|
+| The picture a job was given, such as the first frame of a video made from a picture | Started from |
+| A picture a workflow kept on the way, such as the one before a hires pass | The node's label |
+| The original an enhancement started from | Original |
+| The video an extension continued | Before extending |
 
-An enhanced image takes over the artifacts of its original, so the list runs from the first step to the last.
-An extended video does the same with the video before it, labelled **Before extending**. Every earlier version is
-kept.
+A workflow keeps a picture on the way with a **Keep as artifact** node: wire an image into it and give it a label,
+such as "Before hires pass". The pictures are listed in the order the job made them.
 
-An earlier version has **Restore** under it, which puts it back in the gallery where it was. A video before an
-extension also has **Extend from here**, which extends that version again with a new prompt.
+**An artifact is a copy with a life of its own.** Being an artifact does not take a picture out of the gallery. A
+picture a video started from stays in the gallery, and so does its artifact copy. Deleting the video for good deletes
+its artifacts, and the picture in the gallery stays. Deleting the picture leaves the video's artifact. The copy takes
+no extra space when the two are on the same drive.
 
-Deleting an image for good deletes its artifacts. A file that another image's artifacts still use is kept. A picture kept outside ComfyShelf, on ComfyUI's own page, is
-saved like any image.
+**Originals and earlier videos.** An enhanced image takes over the artifacts of its original, so the list runs from the
+first step to the last. An extended video does the same with the video before it, and every earlier version is kept.
+Whether the original, or the video before an extension, also stays in the gallery is a setting in Tools > Enhance:
+
+| Setting | Default |
+|---|---|
+| Original stays in the gallery | off |
+| Video before an extension stays in the gallery | off |
+
+An original or an earlier video has **Restore** under it, which puts it back in the gallery where it was. A video
+before an extension also has **Extend from here**, which extends that version again with a new prompt.
+
+A picture kept outside ComfyShelf, on ComfyUI's own page, is saved like any image.
 
 ## Comparing two images
 

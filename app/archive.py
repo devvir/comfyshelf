@@ -214,6 +214,22 @@ def _files_in(graph_json: str) -> set[str]:
     return out
 
 
+def use_read(c) -> bool:
+    """Every image's workflow read into model_use: until then Last used is not whole, and the size limit waits."""
+    from . import db
+    newest = c.execute("SELECT MAX(id) FROM images WHERE graph_json IS NOT NULL").fetchone()[0] or 0
+    return int(db.get_setting(c, USE_KEY, "0") or 0) >= newest
+
+
+def unused_for() -> float:
+    """Seconds a model must have been unused before the size limit archives it."""
+    from . import prefs
+    try:
+        return float(prefs.now().models.archive.unused_days) * 86400
+    except Exception:  # noqa: BLE001
+        return 7 * 86400
+
+
 def last_used(c) -> dict[str, float]:
     """When each model last made an image, by its file name without folders or extension (a file moved into
     another folder is the same model): every file the images' workflows loaded (model_use, read in the background),
@@ -268,8 +284,9 @@ def over_limit(c) -> dict:
 
 def _limit_round(c) -> None:
     """Over the size limit: the models unused longest are asked to be archived until the folder is under it.
-    Only models whose use the images tell; never one kept, one asked for already, or one a queued job needs. A
-    model never used counts from when it arrived, so a fresh download is not archived at once."""
+    Only models whose use the images tell; never one kept, one asked for already, one a queued job needs, or one
+    used (or arrived) within the days the setting says. A model never used counts from when it arrived, so a fresh
+    download is not archived at once. Called once every image's use has been read (use_read())."""
     lim = limit_bytes()
     if not lim:
         return
@@ -279,8 +296,10 @@ def _limit_round(c) -> None:
         return
     k, used = kept(c), last_used(c)
     asked = {r[0] for r in c.execute("SELECT rel FROM model_moves")}
-    cands = sorted((max(used.get(_stem(rel), 0.0), v["mtime"]), rel, v["size"]) for rel, v in disk.items()
-                   if rel.split("/", 1)[0] in KINDS_USED and rel.rsplit("/", 1)[-1] not in k and rel not in asked)
+    recent = time.time() - unused_for()  # used or arrived since: never archived by the limit
+    cands = sorted((t, rel, v["size"]) for rel, v in disk.items()
+                   if rel.split("/", 1)[0] in KINDS_USED and rel.rsplit("/", 1)[-1] not in k and rel not in asked
+                   and (t := max(used.get(_stem(rel), 0.0), v["mtime"])) < recent)
     pick = []
     for _t, rel, size in cands:
         if total <= lim:
@@ -431,7 +450,7 @@ def work() -> None:
         events.emit("archive.changed", None)
     _reconcile(c)
     _checked(c)
-    if time.time() - _limit_checked > 600:
+    if time.time() - _limit_checked > 600 and use_read(c):  # Last used whole first: else a model used yesterday looks unused
         _limit_checked = time.time()
         _limit_round(c)
         _copy_round(c)
