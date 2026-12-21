@@ -999,4 +999,24 @@ def test_the_model_archive_is_a_folder_with_a_marker_and_off_clears_it(project, 
     code, said, env = shelf("off")
     assert code == 0 and env["ARCHIVE_DIR"] == "" and env["ARCHIVE_ID"] == "" and (arch / ".comfyshelf-archive").exists()
     code, said, _ = shelf(str(tmp_path / "not-mounted" / "models"))
-    assert code != 0 and "does not exist" in said
+    assert code != 0 and "does not exist" in said and "on the system disk" in said
+    assert not (tmp_path / "not-mounted").exists()  # nothing made where a drive that is not mounted would be
+
+
+def test_the_model_archive_folder_is_made_on_a_drive_of_its_own(project, tmp_path):
+    """A folder that is not there yet, on a mounted drive: made, then set like any other."""
+    p, sys, path = project
+    (sys / "class" / "drm").mkdir(parents=True, exist_ok=True)
+    drive = tmp_path / "drive"
+    drive.mkdir()
+    bin_ = tmp_path / "df-bin"
+    bin_.mkdir()
+    (bin_ / "df").write_text(f'#!/bin/sh\necho "Filesystem 1024-blocks Used Available Capacity Mounted on"\n'
+                             f'case "$2" in {drive}*) echo "/dev/sdb1 1 1 1 1% {drive}" ;; *) echo "/dev/root 1 1 1 1% /" ;; esac\n')
+    (bin_ / "df").chmod(0o755)
+    arch = drive / "ComfyShelf" / "models"
+    out = subprocess.run(["sh", "shelf", "archive", str(arch)], cwd=p, env={**os.environ, "PATH": f"{bin_}:{path}", "SYS_ROOT": str(sys)},
+                         capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+    env = dict(line.split("=", 1) for line in (p / ".env").read_text().splitlines() if "=" in line and not line.startswith("#"))
+    assert out.returncode == 0 and (arch / ".comfyshelf-archive").exists(), out.stdout + out.stderr
+    assert env["ARCHIVE_SOURCE"] == str(drive) and env["ARCHIVE_SUB"] == "ComfyShelf/models"

@@ -50,6 +50,7 @@ gid() { stat -c %g "$1" 2>/dev/null || stat -f %g "$1" 2>/dev/null; }   # a file
 free_k() { df -Pk "$1" 2>/dev/null | awk 'NR == 2 {print $4}'; }       # KB free on the disk of a folder
 free_h() { df -Ph "$1" 2>/dev/null | awk 'NR == 2 {print $4}'; }       # the same, for people
 abspath() { (cd "$1" 2>/dev/null && pwd -P); }                         # a folder's real path
+mount_of() { df -P "$1" | awk 'NR == 2 {s = $6; for (i = 7; i <= NF; i++) s = s " " $i; print s}'; }  # the mount a path is on
 
 case $HOST_OS in
   macos) get_docker="Docker Desktop for Mac (https://docs.docker.com/desktop/setup/install/mac-install/)" ;;
@@ -172,9 +173,16 @@ archive_cmd() {  # [FOLDER | off]: the folder unused models are archived to (the
          up -d; say "Models are no longer archived. The archived models stay in their folder."; return ;;
   esac
   dir=$(abspath "$1") || true
-  [ -n "$dir" ] || die "The folder $1 does not exist. If it is on a drive that is not mounted, mount the drive first."
+  if [ -z "$dir" ]; then  # made when its nearest folder is on a drive of its own: on the system disk, it may be where
+    want=$1               # a drive that is not mounted would be, and the archive would fill the system disk
+    case $want in "~"|"~/"*) want=$HOME${want#\~} ;; /*) ;; *) want=$(pwd -P)/$want ;; esac
+    near=$want; while [ ! -d "$near" ]; do near=$(dirname "$near"); done
+    [ "$(mount_of "$near")" != / ] || die "The folder $want does not exist, and $near is on the system disk. If the folder is on a drive that is not mounted, mount the drive first. Otherwise, create the folder, then try again."
+    mkdir -p "$want" 2>/dev/null || die "ComfyShelf cannot create $want. Give your user write access to $near, then try again."
+    dir=$(abspath "$want")
+  fi
   [ -w "$dir" ] || die "ComfyShelf cannot write to $dir. Give your user write access to the folder, then try again."
-  mnt=$(df -P "$dir" | awk 'NR == 2 {s = $6; for (i = 7; i <= NF; i++) s = s " " $i; print s}')
+  mnt=$(mount_of "$dir")
   if [ -n "$mnt" ] && [ "$mnt" != / ]; then src=$mnt; else src=$dir; fi
   case $dir in "$src") sub= ;; "$src"/*) sub=${dir#"$src"/} ;; *) src=$dir sub= ;; esac
   id=$(cat "$dir/.comfyshelf-archive" 2>/dev/null || true)

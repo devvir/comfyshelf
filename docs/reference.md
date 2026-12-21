@@ -539,7 +539,9 @@ Models take a lot of space. The model archive keeps the ones you are not using o
 back when you need them. It is off until you set an archive folder.
 
 **Setting it up.** In Settings, ComfyUI, Model archive, set **Archive folder** to a folder on another drive of the
-machine, such as `/mnt/archive/models`. The folder must exist and be writable. Saving the setting restarts
+machine, such as `/mnt/archive/models`. ComfyShelf creates the folder when it is on a drive of its own. A folder on
+the system disk must exist already, because it could be where a drive that is not mounted belongs. Your user must be
+able to write to the folder. Saving the setting restarts
 ComfyShelf, which takes a moment. To turn the archive off, clear the field. The models already archived stay in
 their folder.
 
