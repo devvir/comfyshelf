@@ -134,3 +134,19 @@ def test_a_wan_high_noise_model_brings_its_own_low_noise_file(env, monkeypatch):
     assert not info["warning"] and not info["problem"]
     assert loaders("smoothMixWan2214B_i2vV20High.safetensors") == [("UNETLoader", "smoothMixWan2214B_i2vV20High.safetensors"), ("UNETLoader", "smoothMixWan2214B_i2vV20Low.safetensors")]
     assert loaders("wan22Enhanced_nsfwFASTMOVEV2Q8H.gguf") == [("UnetLoaderGGUF", "wan22Enhanced_nsfwFASTMOVEV2Q8H.gguf"), ("UnetLoaderGGUF", "wan22Enhanced_nsfwFASTMOVEV2Q8L.gguf")]
+
+
+def test_an_engine_that_does_not_answer_leaves_the_template_asked_for_and_says_so(env, monkeypatch):  # noqa: F811
+    """No other workflow in the template's place: the window keeps the template, says it could not be read, and
+    cannot queue (the picture's own workflow came instead, as if asked for)."""
+    root, fc, client = env
+    name = converting.TEMPLATE + "local:shelf/Video/wan22_image_to_video.json"
+
+    def busy(*a, **k):
+        raise generate.comfy.ComfyError("ComfyUI is not reachable at http://127.0.0.1:8288.")
+    monkeypatch.setattr(type(client), "options", busy)
+    info = generate.template_info(db.connect(), _template(), client, workflow=name)
+    assert info["workflow"] == name and [w["name"] for w in info["workflows"]] == [name]
+    assert info["problem"] and "could not be read" in info["problem"] and not info["comfy"]["ok"]
+    own = generate.template_info(db.connect(), _template(), client)  # nothing asked for: the picture's own, as ever
+    assert own["workflow"] == generate.OWN and not own["problem"]
