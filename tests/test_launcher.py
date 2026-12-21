@@ -1003,6 +1003,38 @@ def test_the_model_archive_is_a_folder_with_a_marker_and_off_clears_it(project, 
     assert not (tmp_path / "not-mounted").exists()  # nothing made where a drive that is not mounted would be
 
 
+def test_a_new_archive_folder_gets_the_archived_models_and_stays_the_same_archive(project, tmp_path):
+    """Set to another folder: the models move there, its marker keeps the archive's id (what the API listed stays
+    right), a model the new folder has already is not copied twice, and one that differs stays where it was."""
+    p, sys, path = project
+    (sys / "class" / "drm").mkdir(parents=True, exist_ok=True)
+    old, new = tmp_path / "old", tmp_path / "new"
+    old.mkdir()
+    new.mkdir()
+
+    def shelf(*args):
+        out = subprocess.run(["sh", "shelf", "archive", *args], cwd=p, env={**os.environ, "PATH": path, "SYS_ROOT": str(sys)},
+                             capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+        vals = dict(line.split("=", 1) for line in (p / ".env").read_text().splitlines() if "=" in line and not line.startswith("#"))
+        return out.returncode, out.stdout + out.stderr, vals
+
+    _, _, env = shelf(str(old))
+    first = env["ARCHIVE_ID"]
+    for rel, data in {"checkpoints/SDXL/a.safetensors": b"a" * 10, "loras/Pony/b.safetensors": b"b" * 5,
+                      "loras/Pony/b.preview.png": b"p", "vae/same.safetensors": b"s" * 3, "vae/clash.safetensors": b"x" * 4}.items():
+        (old / rel).parent.mkdir(parents=True, exist_ok=True)
+        (old / rel).write_bytes(data)
+    (new / "vae").mkdir()
+    (new / "vae" / "same.safetensors").write_bytes(b"s" * 3)
+    (new / "vae" / "clash.safetensors").write_bytes(b"y" * 7)
+    code, said, env = shelf(str(new))
+    assert code == 0 and "3 archived models moved." in said and "Kept in" in said, said
+    assert env["ARCHIVE_DIR"] == str(new) and env["ARCHIVE_ID"] == first == (new / ".comfyshelf-archive").read_text().strip()
+    assert (new / "checkpoints/SDXL/a.safetensors").read_bytes() == b"a" * 10 and (new / "loras/Pony/b.preview.png").exists()
+    assert sorted(str(f.relative_to(old)) for f in old.rglob("*") if f.is_file()) == ["vae/clash.safetensors"]
+    assert not (old / "checkpoints").exists() and not list(new.rglob("*.part"))
+
+
 def test_the_model_archive_folder_is_made_on_a_drive_of_its_own(project, tmp_path):
     """A folder that is not there yet, on a mounted drive: made, then set like any other."""
     p, sys, path = project

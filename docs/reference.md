@@ -545,6 +545,10 @@ able to write to the folder. Saving the setting restarts
 ComfyShelf, which takes a moment. To turn the archive off, clear the field. The models already archived stay in
 their folder.
 
+Changing the folder moves the archived models into the new one, and the new folder takes over once they are all
+there. Between two drives this takes as long as copying them. A model the new folder already has is not copied
+again. If the old folder cannot be reached, its models stay there and the new archive starts empty.
+
 | Setting (Settings, ComfyUI, Model archive) | Default |
 |---|---|
 | Archive folder | empty (off) |

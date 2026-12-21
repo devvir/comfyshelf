@@ -185,6 +185,15 @@ archive_cmd() {  # [FOLDER | off]: the folder unused models are archived to (the
   mnt=$(mount_of "$dir")
   if [ -n "$mnt" ] && [ "$mnt" != / ]; then src=$mnt; else src=$dir; fi
   case $dir in "$src") sub= ;; "$src"/*) sub=${dir#"$src"/} ;; *) src=$dir sub= ;; esac
+  was=$(port ARCHIVE_DIR) wasid=$(port ARCHIVE_ID)
+  if [ -n "$was" ] && [ "$was" != "$dir" ]; then
+    if [ -n "$wasid" ] && [ "$(cat "$was/.comfyshelf-archive" 2>/dev/null)" = "$wasid" ]; then
+      archive_move "$was" "$dir" || die "The archived models could not all be moved to $dir. The ones left are still in $was, and the archive stays there. Try again."
+      printf '%s\n' "$wasid" > "$dir/.comfyshelf-archive" && rm -f "$was/.comfyshelf-archive"  # the same archive, moved
+    else
+      say "The old archive folder $was cannot be reached, so its models stay there. The new archive starts empty."
+    fi
+  fi
   id=$(cat "$dir/.comfyshelf-archive" 2>/dev/null || true)
   if [ -z "$id" ]; then
     id=$(od -An -tx1 -N8 /dev/urandom | tr -d ' \n')
@@ -194,6 +203,30 @@ archive_cmd() {  # [FOLDER | off]: the folder unused models are archived to (the
   if [ "$(uname -s)" = Linux ] && [ "$src" != "$dir" ]; then setenv ARCHIVE_PROPAGATION rslave; else setenv ARCHIVE_PROPAGATION ""; fi
   up -d
   say "Unused models are archived to $dir."
+}
+
+archive_move() {  # OLD NEW: the archived models moved from OLD into NEW, file by file. Across drives a file is copied
+                  # to a .part first, so one interrupted is never taken for whole; a file NEW already has (the same
+                  # size) is only removed from OLD, and one that differs stays there, said. Twice: models archived
+                  # meanwhile come too
+  m=0 list=$(mktemp)
+  for pass in 1 2; do
+    find "$1" -type f ! -name .comfyshelf-archive ! -name '*.part' > "$list" 2>/dev/null || { rm -f "$list"; return 1; }
+    while IFS= read -r f; do
+      rel=${f#"$1"/}; to=$2/$rel
+      mkdir -p "$(dirname "$to")" || { rm -f "$list"; return 1; }
+      if [ -e "$to" ]; then
+        if [ "$(wc -c < "$to")" = "$(wc -c < "$f")" ]; then rm -f "$f"; elif [ $pass = 1 ]; then say "Kept in $1: $rel. A different file with its name is in $2."; fi
+        continue
+      fi
+      [ $m -gt 0 ] || say "Moving the archived models from $1 to $2."
+      mv "$f" "$to.part" && mv "$to.part" "$to" || { rm -f "$list"; return 1; }
+      m=$((m + 1))
+    done < "$list"
+  done
+  rm -f "$list"
+  find "$1" -mindepth 1 -depth -type d -empty -delete 2>/dev/null
+  [ $m -eq 0 ] || say "$m archived models moved."
 }
 
 data_cmd() {  # [FOLDER]: where your data is; with FOLDER, your data moved there (. or this folder: moved back here)
