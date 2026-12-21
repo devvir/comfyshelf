@@ -28,8 +28,11 @@ const indexOf = (id: number | null) => galleryItems().findIndex(x => x.id === id
 
 /** What the keys act on: the selection, or else the current card. */
 export function targets(): Card[] {
-  const { picked, current } = session();
-  return galleryItems().filter(x => picked.size ? picked.has(x.id) : x.id === current);
+  const { picked, current, detail } = session();
+  // the side panel open on a card that is not in the selection: what is looked at is what is acted on, never the
+  // selection behind it (Delete took the selected image while a video was shown)
+  const shown = detail?.kind === 'current' && current != null && !picked.has(current);
+  return galleryItems().filter(x => picked.size && !shown ? picked.has(x.id) : x.id === current);
 }
 
 /** Every card shown (this page). */

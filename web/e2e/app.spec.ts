@@ -2865,3 +2865,17 @@ test('a filter narrowed or a switch turned off shows at once, before the server 
   await side.getByRole('button', { name: /Remove cyberrealisticXL_v60/ }).click();
   await expect(shown).toHaveCount(28);
 });
+
+test('Delete acts on the card shown in the side panel, not on a selection made before', async ({ page, request }) => {
+  const shown = (await (await request.get('/api/images', { params: { limit: 2 } })).json()).items.map((x: { id: number }) => x.id);
+  await pick(cards(page).nth(0));  // selected
+  await expect(page.getByText('1 selected')).toBeVisible();
+  await details(cards(page).nth(1));  // another card opened: looked at
+  await expect(page.getByRole('complementary', { name: 'Image details' })).toBeVisible();
+  await page.keyboard.press('Delete');
+  await page.getByRole('dialog').getByRole('button', { name: 'Move to trash' }).click();
+  await expect(page.getByText('27 images')).toBeVisible();
+  const trashed = (await (await request.get('/api/images', { params: { meta: 'trash' } })).json()).items.map((x: { id: number }) => x.id);
+  await request.post('/api/images/restore', { data: { ids: trashed } });  // as it was
+  expect(trashed).toEqual([shown[1]]);  // the one looked at; the selected one is still here
+});
