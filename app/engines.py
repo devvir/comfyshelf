@@ -53,6 +53,7 @@ class Engine:
     peak: int | None = None       # the most the job it last ran took
     ram: int | None = None        # bytes of the machine's memory its process holds; None: the engine does not say
     waits: bool = False           # idle with jobs it may take, none of which the machine's memory has room for now
+    job_ram: int = 0              # the most of the machine's memory its process was seen to hold while running its job (jobqueue learns it)
     short: str | None = None      # the models of the last job that ran out of memory on it (no card had more room)
     probe_at: float = 0.0         # while not answering: when it is asked again, beside the queue (probe)
     probing: bool = False

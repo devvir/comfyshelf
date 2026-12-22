@@ -1803,3 +1803,31 @@ def test_the_whole_queue_s_sums_are_the_same_read_from_what_was_kept_of_each_job
     same()
     s = queue.snapshot(c)
     assert (s["repeats"], s["dups"]) == queue._dups(c, None, 0) and s["total"] == c.execute("SELECT COUNT(*) FROM queue WHERE state = 'waiting'").fetchone()[0]
+
+
+def test_the_memory_an_engine_held_before_it_was_stopped_under_a_job_is_learned(env):
+    """An engine killed for memory never says what its job took: what its process held while running, as last seen,
+    is kept for the job's models, so the job is not run beside another again without room for it."""
+    c, fc, client = env
+    fc.run_seconds = 30
+    fc.state = {"card": {"free": 20 * 2**30, "total": 32 * 2**30, "peak": 0}, "loaded": [], "ram": 9 * 2**30}
+    a = jobqueue.add(c, graph(1))
+    jobqueue.set_paused(c, False)
+    tick(c, client)
+    started(fc, a)
+    for held in (30, 44, 41):  # as it grows, looked at while the job runs (asked at most once a second: fresh each time here)
+        fc.state = {**fc.state, "ram": held * 2**30}
+        client._state = None
+        tick(c, client)
+    with fc.lock:  # killed: the engine restarts and knows nothing of the job
+        fc.interrupted.add(a)
+    t0 = time.time()
+    while fc.running:
+        assert time.time() - t0 < 5; time.sleep(0.02)
+    with fc.lock:
+        fc.history.clear()
+    fc.state = {**fc.state, "ram": 2 * 2**30}
+    client._state = None
+    tick(c, client)
+    assert jobqueue._ram(c, a) == 44 * 2**30  # the most seen
+    assert jobqueue._need(c, a, None) is None or jobqueue._need(c, a, None) > 0  # and the card's memory is not taken for known (nothing was seen of it)

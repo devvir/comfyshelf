@@ -553,22 +553,31 @@ def _need(c, pid: str, models_dir) -> int | None:
     if not models:
         return None
     r = c.execute("SELECT peak FROM needs WHERE models = ?", (_key(models),)).fetchone()
-    if r:
+    if r and r["peak"]:  # 0: only the machine's memory was seen (_seen)
         return r["peak"]
     sizes = [_size(models_dir, m) for m in models]
     return sum(sizes) if all(s is not None for s in sizes) else None
 
 
-def _learn(c, s: dict | None, pid: str) -> None:
+def _seen(c, pid: str, ram: int) -> None:
+    """The machine's memory an engine's process held while running this job (the most seen), kept for the job's
+    models. Also for a job whose engine was stopped under it: killed for memory, what it held just before is the
+    least such a job takes, and the only time it is ever seen."""
+    models = _models(c, pid)
+    if models and ram > 0:
+        c.execute("INSERT INTO needs (models, peak, at, ram) VALUES (?, 0, ?, ?) ON CONFLICT(models) DO UPDATE SET ram = MAX(coalesce(ram, 0), excluded.ram)",
+                  (_key(models), time.time(), int(ram)))
+
+
+def _learn(c, s: dict | None, pid: str, ram_seen: int = 0) -> None:
     """A job ended well: the most memory it took on the card (s: what the engine said after it, asked before the
-    queue's lock is taken), kept for its models."""
+    queue's lock is taken), kept for its models. ram_seen: the most of the machine's memory seen held meanwhile."""
     peak, models = ((s or {}).get("card") or {}).get("peak"), _models(c, pid)
     if peak and models:
         c.execute("INSERT INTO needs (models, peak, at) VALUES (?,?,?) ON CONFLICT(models) DO UPDATE SET peak = MAX(peak, excluded.peak), at = excluded.at",
                   (_key(models), int(peak), time.time()))
-        ram = (s or {}).get("ram")  # and of the machine's memory: what the engine's process holds with them loaded
-        if isinstance(ram, int) and ram > 0:
-            c.execute("UPDATE needs SET ram = MAX(coalesce(ram, 0), ?) WHERE models = ?", (ram, _key(models)))
+    ram = (s or {}).get("ram")  # and of the machine's memory: what the engine's process holds with them loaded, or held at most meanwhile
+    _seen(c, pid, max(ram if isinstance(ram, int) else 0, ram_seen))
 
 
 def _ram(c, pid: str) -> int | None:
@@ -671,6 +680,9 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             eng.silent()
             return  # the engine isn't answering: nothing to settle, nothing to hand it
         eng.answered()
+        if queued and not ended:  # at work: how much of the machine's memory its process holds, the most seen kept (_learn, _seen)
+            engines.look(eng)
+            eng.job_ram = max(eng.job_ram, eng.ram or 0)
         # what the ending needs from the engines is asked now, before the queue's lock: never while holding it
         said = None
         if ended and ended[0] == JOB.DONE and eng.room is not None:  # only an engine that says what it holds is asked
@@ -685,7 +697,7 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             if ended:
                 if ended[0] == JOB.DONE:
                     eng.fine()
-                    _learn(c, said, run["id"])
+                    _learn(c, said, run["id"], eng.job_ram)
                 elif ended[0] == JOB.FAILED and engines.its_own(ended[1]):
                     eng.models = frozenset()  # what it held is gone with the failure, or in doubt
                     if settle_only:  # on every card: tried once on one card instead (speed.py)
@@ -711,6 +723,7 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             elif not queued:  # the engine forgot it: restarted. Back first in line, for any engine
                 eng.fault("The engine restarted while a job was running.", alone)
                 eng.models = frozenset()  # restarted: it holds nothing
+                _seen(c, run["id"], eng.job_ram)  # what it held when last seen: the job is not run beside another again without room for that
                 _lost[run["id"]] = _lost.get(run["id"], 0) + 1
                 if _lost[run["id"]] > LOST_AT_MOST:
                     # the same job, its engine gone each time (out of memory, most often): run again it would only
@@ -758,6 +771,7 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
         if nxt:
             _taking[nxt["id"]] = eng.id  # being handed to this engine: the others, handed out at the same time, pick past it
             held, eng.models = eng.models, _models(c, nxt["id"])  # and know what it will hold
+            eng.job_ram = 0
     if not nxt:
         return None
 
