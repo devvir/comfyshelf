@@ -287,9 +287,11 @@ class Wan:
 
 
 def decode_video(b: Builder, latent: Out, vae: Out) -> Out:
-    """The frames, decoded a part at a time (tiles of the picture, 64 frames at once): the last step of a video
-    needs far less memory this way, and a long or large video does not run out of it."""
-    return b.add("VAEDecodeTiled", samples=latent, vae=vae, tile_size=512, overlap=64, temporal_size=64, temporal_overlap=8)[0]
+    """The frames, decoded in tiles of the picture: the last step of a video needs far less memory this way. Never
+    in pieces of time (temporal_size: more frames than a clip has): the VAE makes each frame from those before it,
+    so a second piece starts cold, and its first frames differ in contrast and sharpness: a flash near the fourth
+    second of every 5 s clip, when it was 64 frames at once."""
+    return b.add("VAEDecodeTiled", samples=latent, vae=vae, tile_size=512, overlap=64, temporal_size=4096, temporal_overlap=8)[0]
 
 
 def smoother(b: Builder, frames: Out, times: int = 2) -> Out:
