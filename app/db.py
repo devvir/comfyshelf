@@ -228,6 +228,7 @@ CREATE TABLE IF NOT EXISTS job_info (   -- what a job in line is, read from its 
 );
 CREATE INDEX IF NOT EXISTS ix_job_info_key ON job_info(id, k_model, k_w, k_h, k_steps, job_sig);  -- the time the queue takes, summed (queue.snapshot)
 CREATE INDEX IF NOT EXISTS ix_job_info_sig ON job_info(job_sig, id);  -- jobs that make the same image
+CREATE INDEX IF NOT EXISTS ix_job_info_k ON job_info(k_model, k_w, k_h, k_steps);  -- the time every job takes, summed without the queue (queue._whole)
 CREATE TABLE IF NOT EXISTS needs (       -- the most memory a set of models took on a card (dispatch.py): learned from jobs that ran
   models TEXT PRIMARY KEY,               -- the model files, sorted, one per line
   peak   INTEGER NOT NULL,               -- bytes

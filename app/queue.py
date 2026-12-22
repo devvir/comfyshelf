@@ -143,9 +143,9 @@ def describe(c, limit: int | None = DESCRIBE_AT_ONCE, ids: list[str] | None = No
 
 
 def forget(c) -> int:
-    """What was kept of jobs no longer in line (job_info): a job that ended is read again from its graph when the
-    Finished list shows it."""
-    n = c.execute(f"""DELETE FROM job_info WHERE NOT EXISTS (SELECT 1 FROM queue q WHERE q.id = job_info.id AND q.state IN {sql_in(ACTIVE)})""").rowcount
+    """What was kept of jobs the queue no longer holds (job_info). They go with their jobs (jobqueue._trim): this is for
+    one read while its job was being trimmed. The last ended jobs keep theirs, for the Finished list."""
+    n = c.execute("DELETE FROM job_info WHERE id NOT IN (SELECT id FROM queue)").rowcount
     c.commit()
     return n
 
@@ -337,6 +337,42 @@ def _dups(c, only: int | None, profile: int, ids: bool = False):
     return max(0, int(r[0])), max(0, int(r[1]))
 
 
+def _whole(c, profile: int) -> tuple[list[tuple], tuple[int, int]]:
+    """Every space's waiting jobs summed (root's view): how many there are of each model, size and steps (counts), and
+    the duplicates (_dups). The same numbers as those two, from job_info alone: joined to the queue, each sum walked
+    every waiting job's row (half a second for a hundred thousand, at every job that started or ended). job_info
+    holds the jobs in line and the last ended ones (jobqueue._trim), so the few that do not wait are taken off."""
+    waiting = c.execute(f"SELECT COUNT(*) FROM queue WHERE state = '{JOB.WAITING}'").fetchone()[0]
+    by = {tuple(r)[:4]: r[4] for r in c.execute("SELECT k_model, k_w, k_h, k_steps, COUNT(*) FROM job_info INDEXED BY ix_job_info_k GROUP BY 1, 2, 3, 4")}
+    others = c.execute(f"""SELECT q.state, j.k_model, j.k_w, j.k_h, j.k_steps, j.job_sig FROM queue q JOIN job_info j ON j.id = q.id
+                           WHERE q.state <> '{JOB.WAITING}'""").fetchall()
+    for r in others:
+        by[tuple(r)[1:5]] -= 1
+    groups = [(*k, n) for k, n in by.items() if n > 0]
+    groups.append((None, None, None, None, max(0, waiting - sum(g[4] for g in groups))))  # not read yet
+    # duplicates: of each kind, the waiting jobs less the one that leads (none leads while one of the kind runs)
+    less: dict[str, int] = {}
+    running = set()
+    for r in others:
+        if r["job_sig"]:
+            less[r["job_sig"]] = less.get(r["job_sig"], 0) + 1
+            if r["state"] == JOB.RUNNING:
+                running.add(r["job_sig"])
+    kinds = dict(c.execute("SELECT job_sig, COUNT(*) FROM job_info INDEXED BY ix_job_info_sig WHERE job_sig IS NOT NULL GROUP BY job_sig HAVING COUNT(*) > 1").fetchall())
+    for sig in less:
+        kinds.setdefault(sig, 1)
+    repeats = 0
+    for sig, n in kinds.items():
+        n -= less.get(sig, 0)
+        if n > 0:
+            repeats += n - (0 if sig in running else 1)
+    # the first of a kind whose image is made: a kind with a job waiting, none running, and its image in the gallery
+    made = [r[0] for r in c.execute(f"""SELECT DISTINCT j.job_sig FROM job_info j INDEXED BY ix_job_info_sig WHERE j.job_sig IS NOT NULL
+                                        AND EXISTS (SELECT 1 FROM images i WHERE i.gen_sig = j.job_sig AND i.missing = {IMG.PRESENT} AND i.profile = {int(profile)})""")]
+    lead_made = sum(1 for x in made if x not in running and kinds.get(x, 1) - less.get(x, 0) > 0)
+    return groups, (max(0, repeats), max(0, repeats + lead_made))
+
+
 def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, limit: int = 100,
              sort: str = "", desc: bool = False, ids_of: str | None = None, light: bool = False):
     """The running job (with its progress), a page of the waiting ones (in queue order, or by group: groups in the
@@ -439,10 +475,18 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
                                            INDEXED BY ix_queue_waiting WHERE state IN {sql_in(ACTIVE)}""").fetchone(),
             c.execute("SELECT MAX(rowid) FROM job_info").fetchone()[0], c.execute("SELECT MAX(id) FROM images").fetchone()[0])
 
+    def whole() -> None:
+        """Root's sums over the whole queue, both read at once (_whole)."""
+        if len(_sums) > 16:
+            _sums.clear()
+        _sums[(mark, None)], _sums[(mark, "dups", P)] = _whole(c, P)
+
     def counts(ahead: int | None) -> list[tuple]:
         """How many waiting jobs there are of each model, size and steps (the first `ahead` only): the database's
         sums, kept until the queue changes (a refresh between two changes reads nothing)."""
         k = (mark, ahead)
+        if k not in _sums and ahead is None and only is None:
+            whole()
         if k not in _sums:
             line = f"SELECT q.id FROM queue q WHERE {waiting_sql}" + (f" ORDER BY q.position, q.created_at LIMIT {int(ahead)}" if ahead is not None else "")
             if len(_sums) > 16:
@@ -498,6 +542,8 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
         if light:
             repeats, dups = 0, 0
         else:
+            if (mark, "dups", P) not in _sums and only is None:
+                whole()
             if (mark, "dups", P) not in _sums:
                 _sums[(mark, "dups", P)] = _dups(c, only, P)
             repeats, dups = _sums[(mark, "dups", P)]

@@ -329,9 +329,12 @@ def _record(c, ids: list[str], state: str, error: str | None = None) -> None:
 
 def _trim(c) -> None:
     """Only the last finished jobs are kept, and those of the run still going (counted when the queue runs empty)."""
-    c.execute(f"DELETE FROM queue WHERE state IN {sql_in(ENDED)} AND finished_at <= ? AND id NOT IN "
-              f"(SELECT id FROM queue WHERE state IN {sql_in(ENDED)} ORDER BY finished_at DESC LIMIT ?)",
-              (float(db.get_setting(c, IDLE) or 0), KEEP_FINISHED))
+    old = (f"state IN {sql_in(ENDED)} AND finished_at <= ? AND id NOT IN "
+           f"(SELECT id FROM queue WHERE state IN {sql_in(ENDED)} ORDER BY finished_at DESC LIMIT ?)")
+    args = (float(db.get_setting(c, IDLE) or 0), KEEP_FINISHED)
+    # what was read of them goes with them: job_info holds jobs the queue holds (queue._whole sums it on its own)
+    c.execute(f"DELETE FROM job_info WHERE id IN (SELECT id FROM queue WHERE {old})", args)
+    c.execute(f"DELETE FROM queue WHERE {old}", args)
     # how long jobs took: the estimates read the newest 2000 (queue.Estimator), so older ones only take room
     c.execute("DELETE FROM durations WHERE finished < (SELECT finished FROM durations ORDER BY finished DESC LIMIT 1 OFFSET 5000)")
 

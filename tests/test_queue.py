@@ -1762,3 +1762,44 @@ def test_a_job_that_needs_an_archived_model_waits_for_it_to_be_restored(env, mon
     c.execute("UPDATE model_moves SET error = 'The archive no longer has this file.'")  # the restore failed
     c.commit()
     assert archive.holding(c) == set()
+
+
+def test_the_whole_queue_s_sums_are_the_same_read_from_what_was_kept_of_each_job(env):
+    """Root's time left and duplicates are summed over job_info alone (queue._whole): the same numbers as summed over
+    the queue's own rows, with jobs waiting, running, ended, trimmed away, not read yet, and images already made."""
+    import random
+    from collections import Counter
+    c, fc, client = env
+    rnd = random.Random(7)
+    kinds = [graph(s, steps=st, size=sz) for s in range(12) for st in (20, 30) for sz in (512, 1024)][:30]
+    ids = [jobqueue.add(c, rnd.choice(kinds)) for _ in range(160)]
+    for g in rnd.sample(kinds, 8):
+        c.execute("INSERT INTO images (path, sha256, size, mtime_ns, gen_sig) VALUES (?, ?, 1, 1, ?)", (f"{id(g)}.png", str(id(g)), queue.workflow.signature(g)))
+    c.commit()
+
+    def same():
+        groups, dups = queue._whole(c, 0)
+        slow = c.execute("""SELECT j.k_model, j.k_w, j.k_h, j.k_steps, COUNT(*) FROM queue q LEFT JOIN job_info j ON j.id = q.id
+                            WHERE q.state = 'waiting' GROUP BY 1, 2, 3, 4""").fetchall()
+        assert Counter({tuple(r)[:4]: r[4] for r in slow}) == Counter({g[:4]: g[4] for g in groups if g[4]})
+        assert dups == queue._dups(c, None, 0) and dups[1] > dups[0] > 0  # repeats, and first ones whose image is made
+
+    queue.describe(c, None, ids[:100])  # the last 60 are not read yet
+    same()
+    queue.describe(c, None, ids)
+    same()
+    for i, pid in enumerate(rnd.sample(ids, 40)):  # some run, some ended
+        c.execute("UPDATE queue SET state = ?, finished_at = ? WHERE id = ?", (("running", "done", "cancelled", "failed")[i % 4], time.time() + i, pid))
+    c.commit()
+    same()
+    c.execute("UPDATE queue SET state = 'cancelled', finished_at = 1 WHERE id IN (SELECT id FROM queue WHERE state = 'waiting' LIMIT 20)")
+    jobqueue.KEEP_FINISHED, kept = 5, jobqueue.KEEP_FINISHED
+    try:
+        jobqueue._trim(c)  # the oldest ended jobs leave the queue: what was kept of them leaves with them
+        c.commit()
+    finally:
+        jobqueue.KEEP_FINISHED = kept
+    assert not c.execute("SELECT COUNT(*) FROM job_info WHERE id NOT IN (SELECT id FROM queue)").fetchone()[0]
+    same()
+    s = queue.snapshot(c)
+    assert (s["repeats"], s["dups"]) == queue._dups(c, None, 0) and s["total"] == c.execute("SELECT COUNT(*) FROM queue WHERE state = 'waiting'").fetchone()[0]
