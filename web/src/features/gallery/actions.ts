@@ -260,8 +260,10 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number, more =
   const look = lookOnly();  // root in another user's own space: nothing here that changes it, except deleting
   const video = isVideo(it.path);
   const before = video && !it.making && !look ? it.extended_from ?? undefined : undefined;  // Retry and Undo extension
-  const applied = it.making || look ? [] : applyEntries(applicableNow(), it, sel, before);  // templates that work on it
-  if (video && applied.length) E.push({ label: many ? `Enhance ${n} videos` : 'Enhance', sub: applied }, '-');  // a picture's steps don't apply
+  const applied = it.making || look ? { extend: [], enhance: [] } : applyEntries(applicableNow(), it, sel, before);  // templates that work on it
+  if (video && applied.extend.length) E.push({ label: many ? `Extend ${n} videos` : 'Extend', sub: applied.extend });
+  if (video && applied.enhance.length) E.push({ label: many ? `Enhance ${n} videos` : 'Enhance', sub: applied.enhance });  // a picture's steps don't apply
+  if (video && (applied.extend.length || applied.enhance.length)) E.push('-');
   const toVideo = look ? null : convertMenu(it, all);  // any picture, made here or not
   if (toVideo && !(it.has_meta && it.prompt_hash)) E.push(toVideo, '-');
   if (it.has_meta && it.prompt_hash) {
@@ -276,7 +278,7 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number, more =
         enhance('face', 'Face...'), enhance('hands', 'Hands...'), enhance('people', 'People...'), enhance('textures', 'Textures...'), enhance('upscale', 'Upscale...'), '-',
         enhance('all', 'Everything...'),
         ...(many ? [] : ['-' as const, { label: 'Inpaint...', title: 'Opens in the canvas', run: () => openInpaint(it.id) }]),
-        ...(applied.length ? ['-' as const, ...applied] : [])] } as MenuEntry]),
+        ...(applied.enhance.length ? ['-' as const, ...applied.enhance] : [])] } as MenuEntry]),
       ...(toVideo ? [toVideo] : []),
       '-');
     E.push(

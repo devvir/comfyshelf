@@ -64,20 +64,21 @@ const go = (req: ApplyRequest) => (ev: MenuEvent) => {
 };
 const QUICK = 'Ctrl+click: queue now · Shift+click: at the top';
 
-/** The menu's entries for this card (and the others chosen with it, of the same kind). before: the card's version
- * before its last extension, when it has one: Retry extension and Undo extension go with Extend. */
-export function applyEntries(list: Applicable[], it: Card, sel: Card[], before?: number): MenuEntry[] {
+/** The menu's entries for this card (and the others chosen with it, of the same kind), in two groups: extend, the
+ * templates that make a video longer (with Retry extension and Undo extension after them, when the card has a version
+ * before its last extension: before), and enhance, the rest. */
+export function applyEntries(list: Applicable[], it: Card, sel: Card[], before?: number): { extend: MenuEntry[]; enhance: MenuEntry[] } {
   const kind = isVideo(it.path) ? 'videos' : 'images';
   const same = sel.filter(c => isVideo(c.path) === (kind === 'videos')).map(c => c.id), many = same.length > 1 && same.includes(it.id);
   const ids = many ? [it.id, ...same.filter(x => x !== it.id)] : [it.id];
   const mine = list.filter(t => t.applies_to === kind);
   // the templates that extend a video: each can retry the extension, named when there are several; Undo is said once
   const extend = before != null && !many ? mine.filter(t => t.keeps_source) : [];
-  const last = extend[extend.length - 1];
-  return mine.flatMap((t): MenuEntry[] => [
-    { label: `${t.menu}...`, title: QUICK, run: go({ path: t.path, menu: t.menu, it, ids }) },
-    ...(extend.includes(t) ? [{ label: extend.length > 1 ? `Retry extension: ${t.menu}...` : 'Retry extension...', title: QUICK,
-      run: go({ path: t.path, menu: t.menu, it, ids: [it.id], artifact: before, retry: true }) }] : []),
-    ...(t === last ? [{ label: 'Undo extension', title: 'To the trash', run: () => void undoExtension(it.id).catch(toastError) }] : []),
-  ]);
+  const entry = (t: Applicable): MenuEntry => ({ label: `${t.menu}...`, title: QUICK, run: go({ path: t.path, menu: t.menu, it, ids }) });
+  const longer = mine.filter(t => t.keeps_source);
+  const again: MenuEntry[] = extend.length ? ['-',
+    ...extend.map((t): MenuEntry => ({ label: extend.length > 1 ? `Retry extension: ${t.menu}...` : 'Retry extension...', title: QUICK,
+      run: go({ path: t.path, menu: t.menu, it, ids: [it.id], artifact: before, retry: true }) })),
+    { label: 'Undo extension', title: 'To the trash', run: () => void undoExtension(it.id).catch(toastError) }] : [];
+  return { extend: longer.length ? [...longer.map(entry), ...again] : [], enhance: mine.filter(t => !t.keeps_source).map(entry) };
 }

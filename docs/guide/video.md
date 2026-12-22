@@ -54,7 +54,7 @@ Eight parts make about 30 seconds, and seventeen about a minute.
 The templates that make a few seconds with sound, **LTX-2.5, with sound** and **MiniMax H3, with sound**, show
 **Seconds** in New task.
 
-To make an existing video longer while keeping who it shows, use **Extend, same person** in the video's Enhance menu.
+To make an existing video longer while keeping who it shows, use **Extend, same person** in the video's Extend menu.
 The new part keeps to the video's first frame, so start the video on a frame that shows the person well.
 
 The entries are yours to change in Tools > **Convert to video**:
@@ -82,12 +82,18 @@ as its artifact, **Before trimming**, so **Restore** brings it back.
 
 ## Enhancing a video
 
-A video's **Enhance** menu lists the templates that work on a video. The picture enhancements above are not there,
-since they do not work on a video.
+A video's menu has two groups of templates that work on a video. **Extend** makes it longer, and **Enhance** changes
+how it looks. The picture enhancements are not there, since they do not work on a video.
 
-| Entry | What it does |
+| Extend | What it does |
 |---|---|
 | Extend | Five more seconds after the end of the video, from a prompt |
+| Extend, same person | Five more seconds that keep to the video's first frame, so the people in it stay the same |
+| Retry extension | The last extension made again, from the video before it |
+| Undo extension | The last extension removed, and the video before it back in the gallery |
+
+| Enhance | What it does |
+|---|---|
 | Fix colours | Colours that faded or drifted brought back to those of the first frame |
 | Fix face | One face drawn again in every frame as it looks in the first frame; nothing else changes |
 | Replace person | One person drawn again in every frame as they look in the first frame |
@@ -122,7 +128,7 @@ and extend the result again. A long shot grows part by part this way.
 
 When the longer video arrives, the video before it becomes its artifact (see [Artifacts](gallery.md#artifacts)). It leaves
 the gallery, unless **Keep the original** was on in the Extend window. A video
-made by extending another has two more entries in its Enhance menu:
+made by extending another has two more entries in its Extend menu:
 
 | Entry | What it does |
 |---|---|

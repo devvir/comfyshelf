@@ -6,7 +6,8 @@ import types
 from pathlib import Path
 
 import pytest
-import torch
+
+torch = pytest.importorskip("torch")  # the nodes' tensor work: run where PyTorch is installed (not CI's server job)
 
 
 @pytest.fixture

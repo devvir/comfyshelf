@@ -12,7 +12,7 @@ SPEC = {
                    "the video's last frame, so it goes on as the video ended. For a video whose colours already drifted, use Fix colours on it first. The "
                    "video's sound is kept; the new part is silent.",
     "tags": ["Video", "Image to Video", "Wan 2.2"],
-    "applies_to": "videos", "menu": "Extend",  # the Enhance menu of a video
+    "applies_to": "videos", "menu": "Extend",  # the Extend menu of a video
     "keeps_source": True,  # the video before becomes an artifact of the longer one (Undo extension puts it back)
     "vram": 24,
     "tips": {  # what each setting of the window does, shown on its name

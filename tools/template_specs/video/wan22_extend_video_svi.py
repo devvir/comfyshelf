@@ -10,7 +10,7 @@ SPEC = {
                    "saved as a new video. The video's own frames are copied as they are, never encoded again, so a video "
                    "extended many times keeps its quality. The video's sound is kept; the new part is silent.",
     "tags": ["Video", "Image to Video", "Long video", "Wan 2.2"],
-    "applies_to": "videos", "menu": "Extend, same person",  # the Enhance menu of a video
+    "applies_to": "videos", "menu": "Extend, same person",  # the Extend menu of a video
     "keeps_source": True,  # the video before becomes an artifact of the longer one (Undo extension puts it back)
     "vram": 24,
     "tips": {  # what each setting of the window does, shown on its name
