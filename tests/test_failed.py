@@ -128,3 +128,22 @@ def test_signatures_are_worked_out_again_a_part_at_a_time(env, monkeypatch):  # 
     c.execute("INSERT INTO images (path, sha256, size, mtime_ns) VALUES ('none.png', 'n', 1, 1)")
     reindex.resign(c)
     assert [r[0] for r in c.execute("SELECT gen_sig FROM images WHERE graph_json IS NOT NULL ORDER BY id")] == [workflow.signature(graph(s)) for s in range(5)]
+
+
+def test_a_failed_job_keeps_the_node_and_the_traceback_under_its_message(env):  # noqa: F811
+    """The message alone ("Invalid argument") does not say which node failed: what the engine says beside it is kept
+    with the job. Its first line stays the message: what lists, groups and notices show."""
+    from .test_queue import tick, wait_done
+    c, fc, client = env
+    fc.run_seconds = 0.05
+    fc.fails = "Invalid argument: '<none>' returned 22"
+    fc.fails_with = {"node_id": "7:4", "node_type": "SaveVideo", "exception_type": "av.error.ArgumentError",
+                     "traceback": ['  File "nodes_video.py", line 120, in execute\n', '    video.save_to(path)\n']}
+    a = jobqueue.add(c, graph(1))
+    jobqueue.set_paused(c, False)
+    tick(c, client)
+    wait_done(c, client, 1)
+    error = c.execute("SELECT error FROM queue WHERE id = ?", (a,)).fetchone()[0]
+    assert error.splitlines()[0] == fc.fails and "Node: SaveVideo (node 7:4)" in error and "av.error.ArgumentError" in error and "video.save_to(path)" in error
+    assert [(g["error"], g["n"]) for g in failed.groups(c, None)] == [(fc.fails, 1)]
+    assert c.execute("SELECT error FROM submissions WHERE prompt_id = ?", (a,)).fetchone() is None  # (no submission here)

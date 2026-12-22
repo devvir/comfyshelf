@@ -140,7 +140,7 @@ class FakeComfy:
                     self.history[pid] = {"prompt": [0, pid, graph, self.extra_of.get(pid, {}), []], "outputs": {},
                                          "status": {"status_str": "error", "completed": False, "messages": [
                                              ["execution_start", {"prompt_id": pid, "timestamp": t_start}],
-                                             ["execution_error", {"prompt_id": pid, "exception_message": self.fails}]]}}
+                                             ["execution_error", {"prompt_id": pid, "exception_message": self.fails, **getattr(self, "fails_with", {})}]]}}
                     self.running = None
                 continue
             writes = {k: n for k, n in graph.items() if n.get("class_type") in ("TextGenerate", "TextGenerateV2")}

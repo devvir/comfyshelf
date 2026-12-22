@@ -431,7 +431,7 @@ export function QueueView() {
                 <Cells j={j} /><td className="mono">{dur(j.seconds)}</td><td className="mono">{j.finished ? at(j.finished) : ''}</td>
                 <td className={s.side}><Panel id={j.id} /></td>
               </tr>
-              {j.error && j.error !== 'cancelled' && <tr className={s.det}><td /><td colSpan={phone ? 3 : 13} className="warn">{j.error}</td></tr>}
+              {j.error && j.error !== 'cancelled' && <tr className={s.det}><td /><td colSpan={phone ? 3 : 13} className="warn">{j.error.split('\n')[0]}</td></tr>}
             </Fragment>)}</tbody>
           </Table>
         </>}

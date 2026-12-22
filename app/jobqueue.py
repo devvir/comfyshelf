@@ -299,11 +299,13 @@ LOST_AT_MOST = 2  # times a job goes back in line after its engine restarted und
 _lost: dict[str, int] = {}  # job -> how often its engine restarted while running it (since this server started)
 
 
-def _finish(c, pid: str, state: str, error: str | None = None) -> None:
-    """A job ended: saved (committed), then said (job.ended; queue.empty, per space, when nothing is left)."""
+def _finish(c, pid: str, state: str, error: str | None = None, where: str | None = None) -> None:
+    """A job ended: saved (committed), then said (job.ended; queue.empty, per space, when nothing is left). where:
+    what the engine said beside a failure's message (_where_it_failed): kept with the job under its message, whose
+    first line is what lists and notices show."""
     now = time.time()
     r = c.execute("SELECT profile FROM queue WHERE id=?", (pid,)).fetchone()
-    c.execute("UPDATE queue SET state=?, error=?, finished_at=? WHERE id=?", (state, error, now, pid))
+    c.execute("UPDATE queue SET state=?, error=?, finished_at=? WHERE id=?", (state, f"{error}\n{where}" if error and where else error, now, pid))
     if state in (JOB.DONE, JOB.FAILED) and r:  # what the run made, for when the queue runs empty (_emptied)
         c.execute("""INSERT INTO run_counts (profile, done, failed) VALUES (?, ?, ?) ON CONFLICT(profile) DO UPDATE SET
                       done = done + excluded.done, failed = failed + excluded.failed""", (r["profile"], int(state == JOB.DONE), int(state == JOB.FAILED)))
@@ -382,8 +384,18 @@ def _emptied(c) -> None:
         events.emit("queue.empty", profile, **n)
 
 
-def _ended(client: comfy.Client, pid: str) -> tuple[str, str | None] | None:
-    """(state, error) once the engine's history has the job; None while it hasn't."""
+def _where_it_failed(m: dict) -> str:
+    """What the engine says beside an error's message: the node that raised it, the kind of error, and where in
+    the code (the traceback). What tells one cause from another when the message alone says "Invalid argument"."""
+    node = " ".join(str(x) for x in (m.get("node_type"), f"(node {m['node_id']})" if m.get("node_id") is not None else None) if x)
+    trace = m.get("traceback")
+    trace = "".join(trace) if isinstance(trace, list) else trace if isinstance(trace, str) else ""
+    return "\n".join(x for x in (f"Node: {node}" if node else "", str(m.get("exception_type") or ""), trace.strip()) if x)
+
+
+def _ended(client: comfy.Client, pid: str) -> tuple[str, str | None, str | None] | tuple[str, str | None] | None:
+    """(state, error, where it failed) once the engine's history has the job; None while it hasn't. The error is the
+    engine's message, which everything that reads it goes by; where it failed is kept with the job beside it."""
     h = client.history(pid)
     if h is None:
         return None
@@ -391,7 +403,11 @@ def _ended(client: comfy.Client, pid: str) -> tuple[str, str | None] | None:
     if st.get("status_str") == "error":
         msgs = [m[1].get("exception_message") for m in st.get("messages", []) if isinstance(m, list) and len(m) > 1 and isinstance(m[1], dict)]
         interrupted = any(isinstance(m, list) and m and m[0] == "execution_interrupted" for m in st.get("messages", []))
-        return (JOB.CANCELLED, "cancelled") if interrupted else (JOB.FAILED, "; ".join(x for x in msgs if x) or "failed")
+        if interrupted:
+            return JOB.CANCELLED, "cancelled"
+        where = "\n\n".join(w for m in st.get("messages", []) if isinstance(m, list) and len(m) > 1 and isinstance(m[1], dict) and m[1].get("exception_message")
+                            for w in [_where_it_failed(m[1])] if w)
+        return JOB.FAILED, "; ".join(x.strip() for x in msgs if x) or "failed", where or None
     return JOB.DONE, None
 
 
