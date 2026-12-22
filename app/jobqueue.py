@@ -743,10 +743,10 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
                 engines.look(e)
                 engines.name(e, i)
     with _lock:
-        if paused(c):
-            return
         policy = _policy()
         lanes = _lanes(lane, all_, eng, c)
+        if paused(c):  # nothing is handed over but what someone waits for at a window (a prompt rewritten, a preview): seconds of work, and held back it would keep its window waiting for as long as the queue is paused
+            lanes += f" AND NOT ({MAKES_CARD})"
         from . import archive
         held = archive.holding(c)  # waiting for a model to come back from the archive
         rows = [r for r in c.execute(f"SELECT id, engine, pin, skips FROM queue WHERE state = '{JOB.WAITING}'{lanes} ORDER BY position, created_at LIMIT ?",

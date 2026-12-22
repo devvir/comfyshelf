@@ -1831,3 +1831,19 @@ def test_the_memory_an_engine_held_before_it_was_stopped_under_a_job_is_learned(
     tick(c, client)
     assert jobqueue._ram(c, a) == 44 * 2**30  # the most seen
     assert jobqueue._need(c, a, None) is None or jobqueue._need(c, a, None) > 0  # and the card's memory is not taken for known (nothing was seen of it)
+
+
+def test_a_paused_queue_still_runs_what_someone_waits_for_at_a_window(env):
+    """A prompt rewritten in New task is a few seconds of work its window waits for: held back by the pause, the window
+    waited for as long as the queue was paused. The jobs that make images stay in line."""
+    c, fc, client = env
+    fc.run_seconds = 0.05
+    a = jobqueue.add(c, graph(1))
+    text = jobqueue.add(c, graph(2), front=True, source=jobqueue.TEXT_ONLY)
+    assert jobqueue.paused(c)
+    tick(c, client)
+    started(fc, text)
+    wait_done(c, client, 1)
+    assert c.execute("SELECT state FROM queue WHERE id = ?", (text,)).fetchone()[0] == "done"
+    tick(c, client)
+    assert c.execute("SELECT state FROM queue WHERE id = ?", (a,)).fetchone()[0] == "waiting" and not fc.running  # the image's job: not while paused

@@ -219,3 +219,29 @@ def test_a_menu_a_user_changed_gets_the_new_entries():
     got = json.loads(c.execute("SELECT value FROM settings").fetchone()[0])
     assert [e["name"] for e in got] == ["Quick", "Long video, a prompt per part", "Long story from your words", "LTX-2.5, with sound",
                                         "Long video with sound (LTX-2.5)", "MiniMax H3, with sound", "Long video with sound (MiniMax H3)"]
+
+
+def test_a_video_made_from_a_picture_takes_the_pictures_collection_and_tags(env, monkeypatch):  # noqa: F811
+    """Convert to video, with any template (Wan, each LTX): the job has its picture's collection and tags, with the
+    picture's prompt kept and with new words."""
+    from app import users
+    from app.attributes import creation, storage
+    root, fc, client = env
+    monkeypatch.setattr(generate.shelf_mod, "missing", lambda client, graph: [])
+    monkeypatch.setattr(generate.graph_mod, "check", lambda graph, node: [])
+
+    class Has(dict):  # an engine that has every model file
+        def __contains__(self, k): return True
+        def __getitem__(self, k): return ("UNETLoader", "unet_name", "diffusion")
+        def get(self, k, d=None): return ("UNETLoader", "unet_name", "diffusion")
+    monkeypatch.setattr(generate.shelf_mod, "model_files", lambda client: Has())
+    c, row = db.connect(), _template()
+    P = users.profile_id()
+    storage.put(c, "collection", P, "prompt", [row["prompt_hash"]], ["char/blonde"])
+    storage.put(c, "tags", P, "prompt", [row["prompt_hash"]], ["a", "b"])
+    c.commit()
+    for f in ("wan22_image_to_video", "ltx2_image_to_video", "ltx23_image_to_video", "ltx25_image_to_video"):
+        for words in (None, f"new words for {f}"):
+            req = {"workflow": converting.TEMPLATE + f"local:shelf/Video/{f}.json", "seed_mode": "list", "seed_spec": "1", **({"prompt": {"positive": words}} if words else {})}
+            pid = generate.submit(c, row, req, client)["prompt_ids"][0]
+            assert creation.of_job(c, pid, P) == {"collection": "char/blonde", "tags": ["a", "b"]}, (f, words)

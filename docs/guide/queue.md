@@ -68,6 +68,7 @@ Settings, ComfyUI. Each user sees the failed jobs of their own space, and root s
 **Root also runs the queue.** These controls are root's alone:
 
 - ▶/⏸ pauses after the running job is done. ■ stops now, and the running job goes back to the top.
+  A paused queue still runs the quick jobs a window is waiting for, such as a prompt rewritten in New task.
 - Top, Up, Down, Bottom, a drag or Alt+↑/↓ move the selected jobs. The selection moves as one block.
 - Each job shows how long it should take and when it should start. The estimates come from how long earlier jobs
   with the same model, size and steps took. A job with nothing to go by shows `?`.
