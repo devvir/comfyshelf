@@ -112,3 +112,20 @@ def test_a_card_is_not_left_idle_for_memory_its_own_engine_would_let_go():
     pinned = [Job("a", models=A, pin="gpu1")]
     assert pick(pinned, "gpu1", others=busy, ram_free=10 * GB, sizes=sizes).job.id == "a"
     assert not short_of_memory(pinned[0], "gpu1", frozenset(), 0, sizes, None)
+
+
+def test_a_job_held_back_for_memory_is_not_passed_over_for_ever():
+    """Videos first in line, thousands of images behind, both cards on images: each card found the other at work and
+    the memory short for a video, and took an image instead, for as long as there were images."""
+    from app.dispatch import MEMORY, Policy
+    sizes = {"a.safetensors": 30 * GB, "b.safetensors": 6 * GB}
+    images = {"gpu0": Card(holds=B, busy=True)}
+    video = lambda skips: [Job("v", models=A, skips=skips), Job("i", models=B)]  # noqa: E731
+    took = pick(video(0), "gpu1", holds=B, others=images, ram_free=10 * GB, sizes=sizes, policy=Policy(affinity=False))
+    assert took.job.id == "i" and took.passed == ("v",) and took.why == MEMORY  # an image meanwhile, and the video is passed over once more
+    assert pick(video(10), "gpu1", holds=B, others=images, ram_free=10 * GB, sizes=sizes, policy=Policy(affinity=False)) is None  # often enough: waited for
+    assert pick(video(10), "gpu1", holds=B, others=images, ram_free=10 * GB, sizes=sizes) is None  # also with Prefer the loaded model on
+    # no card at work any more: the video is taken
+    assert pick(video(10), "gpu1", holds=B, others={"gpu0": Card(holds=B)}, ram_free=10 * GB, sizes=sizes, policy=Policy(affinity=False)).job.id == "v"
+    # the other card runs a video itself: waiting would take long and the memory is truly taken, so images go on here
+    assert pick(video(10), "gpu1", holds=B, others={"gpu0": Card(holds=A, busy=True)}, ram_free=10 * GB, sizes=sizes, policy=Policy(affinity=False)).job.id == "i"
