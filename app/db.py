@@ -232,7 +232,8 @@ CREATE INDEX IF NOT EXISTS ix_job_info_k ON job_info(k_model, k_w, k_h, k_steps)
 CREATE TABLE IF NOT EXISTS needs (       -- the most memory a set of models took on a card (dispatch.py): learned from jobs that ran
   models TEXT PRIMARY KEY,               -- the model files, sorted, one per line
   peak   INTEGER NOT NULL,               -- bytes
-  at     REAL
+  at     REAL,
+  ram         INTEGER                   -- the machine's memory its engine's process held after it, in bytes (NULL: not seen yet)
 );
 CREATE INDEX IF NOT EXISTS ix_queue_state ON queue(state, position);
 CREATE INDEX IF NOT EXISTS ix_queue_line ON queue(state, position, id);  -- the jobs in line, their ids from the index alone (the rows hold workflows; these columns come before them, so building it reads no workflow)

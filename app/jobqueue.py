@@ -559,6 +559,16 @@ def _learn(c, s: dict | None, pid: str) -> None:
     if peak and models:
         c.execute("INSERT INTO needs (models, peak, at) VALUES (?,?,?) ON CONFLICT(models) DO UPDATE SET peak = MAX(peak, excluded.peak), at = excluded.at",
                   (_key(models), int(peak), time.time()))
+        ram = (s or {}).get("ram")  # and of the machine's memory: what the engine's process holds with them loaded
+        if isinstance(ram, int) and ram > 0:
+            c.execute("UPDATE needs SET ram = MAX(coalesce(ram, 0), ?) WHERE models = ?", (ram, _key(models)))
+
+
+def _ram(c, pid: str) -> int | None:
+    """The machine's memory a job's engine was seen to hold with its models loaded; None: never seen (not guessed)."""
+    models = _models(c, pid)
+    r = c.execute("SELECT ram FROM needs WHERE models = ?", (_key(models),)).fetchone() if models else None
+    return r["ram"] if r else None
 
 
 def _again(c, run: dict, eng: engines.Engine, all_: engines.Engines) -> bool:
@@ -729,7 +739,7 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             took = dispatch.pick(line, eng.id, policy=policy)
         else:
             where = eng.client.models_dir
-            line = [dispatch.Job(r["id"], ok(r["engine"]), _models(c, r["id"]), ok(r["pin"]), r["skips"], _need(c, r["id"], where)) for r in rows]
+            line = [dispatch.Job(r["id"], ok(r["engine"]), _models(c, r["id"]), ok(r["pin"]), r["skips"], _need(c, r["id"], where), _ram(c, r["id"])) for r in rows]
             at_work = {all_.of(r).id for r in running_jobs(c)} | set(_taking.values())
             others = {e.id: dispatch.Card(_holds(c, e), e.room, e.id in at_work) for e in all_ if e is not eng}
             sizes = {m: _size(where, m) or 0 for ms in [*(j.models for j in line), *(o.holds for o in others.values())] for m in ms}

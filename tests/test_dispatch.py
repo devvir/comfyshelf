@@ -87,33 +87,18 @@ def test_a_job_too_big_for_this_card_is_left_for_a_card_it_fits():
     assert pick([pinned], "gpu0", room=12 * GB, others={"gpu1": Card(room=30 * GB)}).why == PINNED  # root said this card: root knows better
 
 
-def test_a_second_engine_does_not_load_a_model_the_machines_memory_has_no_room_for():
-    sizes = {"a.safetensors": 24 * GB, "b.safetensors": 6 * GB}
-    line_ = [Job("a", models=A), Job("b", models=B)]
-    busy, idle = {"gpu0": Card(holds=A, busy=True)}, {"gpu0": Card(holds=A)}
-    assert pick(line_, "gpu1", others=busy, ram_free=10 * GB, sizes=sizes).job.id == "b"  # the other copy of a would not fit beside the first
-    assert pick(line_[:1], "gpu1", others=busy, ram_free=10 * GB, sizes=sizes) is None  # it waits for the other engine
-    assert pick(line_, "gpu1", others=idle, ram_free=10 * GB, sizes=sizes).job.id == "b"  # (the other holds a: left to it, as ever)
-    assert pick(line_[:1], "gpu1", others=idle, ram_free=10 * GB, sizes=sizes).job.id == "a"  # nothing else runs: it is not kept waiting for ever
-    assert pick(line_, "gpu1", holds=A, others=busy, ram_free=1 * GB, sizes=sizes).job.id == "a"  # what it holds already costs nothing more
-    assert pick(line_, "gpu1", others=busy, ram_free=None, sizes=sizes).job.id == "b"  # memory not known: the other rules alone
-
-
-def test_a_card_is_not_left_idle_for_memory_its_own_engine_would_let_go():
-    """The machine's free memory does not count what this engine's own process holds, which a job's models replace:
-    counted against what is free alone, a video waited for as long as the other card had work (20 minutes, with
-    thousands of images pinned to that card)."""
-    from app.dispatch import short_of_memory
-    sizes = {"a.safetensors": 24 * GB, "b.safetensors": 6 * GB}
-    video, busy = [Job("a", models=A)], {"gpu0": Card(holds=B, busy=True)}
-    # the engine holds 30 GB (other models, or the same ones, not known here after a restart): the job's take their place
-    assert pick(video, "gpu1", others=busy, ram_free=10 * GB, sizes=sizes, ram_held=30 * GB).job.id == "a"
-    assert pick(video, "gpu1", others=busy, ram_free=10 * GB, sizes=sizes, ram_held=6 * GB) is None  # a fresh engine: no room yet
-    assert pick(video, "gpu1", others=busy, ram_free=10 * GB, sizes=sizes) is None  # an engine that does not say: as before
-    # root pinned it to this card: it runs there, whatever memory is counted
-    pinned = [Job("a", models=A, pin="gpu1")]
-    assert pick(pinned, "gpu1", others=busy, ram_free=10 * GB, sizes=sizes).job.id == "a"
-    assert not short_of_memory(pinned[0], "gpu1", frozenset(), 0, sizes, None)
+def test_a_second_engine_does_not_load_a_model_the_machines_memory_was_seen_to_have_no_room_for():
+    """Only by what was seen: the memory an engine held after a job with these models. Never by the files' sizes."""
+    seen, never = Job("a", models=A, ram=30 * GB), Job("a", models=A)
+    small = Job("b", models=B, ram=8 * GB)
+    busy, idle = {"gpu0": Card(holds=B, busy=True)}, {"gpu0": Card(holds=B)}
+    assert pick([seen, small], "gpu1", others=busy, ram_free=10 * GB, ram_held=5 * GB).job.id == "b"  # 30 GB into 15: the next job
+    assert pick([seen], "gpu1", others=busy, ram_free=10 * GB, ram_held=5 * GB) is None
+    assert pick([seen], "gpu1", others=busy, ram_free=10 * GB, ram_held=25 * GB).job.id == "a"  # what this engine holds is replaced: room
+    assert pick([seen], "gpu1", others=idle, ram_free=10 * GB, ram_held=5 * GB).job.id == "a"  # nothing else runs: never kept waiting for ever
+    assert pick([never], "gpu1", others=busy, ram_free=1 * GB, ram_held=1 * GB).job.id == "a"  # never run: not guessed from its files, however large
+    assert pick([seen], "gpu1", others=busy, ram_free=1 * GB).job.id == "a"  # an engine that does not say what it holds: not guessed either
+    assert pick([Job("a", models=A, ram=30 * GB, pin="gpu1")], "gpu1", others=busy, ram_free=1 * GB, ram_held=1 * GB).job.id == "a"  # root said this card
 
 
 def test_a_job_held_back_for_memory_is_not_passed_over_for_ever():
@@ -121,13 +106,13 @@ def test_a_job_held_back_for_memory_is_not_passed_over_for_ever():
     the memory short for a video, and took an image instead, for as long as there were images."""
     from app.dispatch import MEMORY, Policy
     sizes = {"a.safetensors": 30 * GB, "b.safetensors": 6 * GB}
-    images = {"gpu0": Card(holds=B, busy=True)}
-    video = lambda skips: [Job("v", models=A, skips=skips), Job("i", models=B)]  # noqa: E731
-    took = pick(video(0), "gpu1", holds=B, others=images, ram_free=10 * GB, sizes=sizes, policy=Policy(affinity=False))
+    images, off = {"gpu0": Card(holds=B, busy=True)}, Policy(affinity=False)
+    video = lambda skips: [Job("v", models=A, skips=skips, ram=30 * GB), Job("i", models=B, ram=8 * GB)]  # noqa: E731
+    took = pick(video(0), "gpu1", holds=B, others=images, ram_free=10 * GB, ram_held=8 * GB, sizes=sizes, policy=off)
     assert took.job.id == "i" and took.passed == ("v",) and took.why == MEMORY  # an image meanwhile, and the video is passed over once more
-    assert pick(video(10), "gpu1", holds=B, others=images, ram_free=10 * GB, sizes=sizes, policy=Policy(affinity=False)) is None  # often enough: waited for
-    assert pick(video(10), "gpu1", holds=B, others=images, ram_free=10 * GB, sizes=sizes) is None  # also with Prefer the loaded model on
+    assert pick(video(10), "gpu1", holds=B, others=images, ram_free=10 * GB, ram_held=8 * GB, sizes=sizes, policy=off) is None  # often enough: waited for
+    assert pick(video(10), "gpu1", holds=B, others=images, ram_free=10 * GB, ram_held=8 * GB, sizes=sizes) is None  # also with Prefer the loaded model on
     # no card at work any more: the video is taken
-    assert pick(video(10), "gpu1", holds=B, others={"gpu0": Card(holds=B)}, ram_free=10 * GB, sizes=sizes, policy=Policy(affinity=False)).job.id == "v"
+    assert pick(video(10), "gpu1", holds=B, others={"gpu0": Card(holds=B)}, ram_free=10 * GB, ram_held=8 * GB, sizes=sizes, policy=off).job.id == "v"
     # the other card runs a video itself: waiting would take long and the memory is truly taken, so images go on here
-    assert pick(video(10), "gpu1", holds=B, others={"gpu0": Card(holds=A, busy=True)}, ram_free=10 * GB, sizes=sizes, policy=Policy(affinity=False)).job.id == "i"
+    assert pick(video(10), "gpu1", holds=B, others={"gpu0": Card(holds=A, busy=True)}, ram_free=10 * GB, ram_held=8 * GB, sizes=sizes, policy=off).job.id == "i"

@@ -39,6 +39,7 @@ class Job:
     pin: str | None = None             # the engine root said it runs on ("Run on"): no other takes it
     skips: int = 0                     # how often a job behind it was taken first
     need: int | None = None            # bytes of a card's memory it takes (learned, else its files' sizes); None: not known
+    ram: int | None = None             # bytes of the machine's memory an engine was seen to hold with its models loaded; None: never seen
 
 
 @dataclass(frozen=True)
@@ -69,19 +70,16 @@ def _fits(j: Job, card: Card) -> bool:
     return j.need is None or card.room is None or j.need <= card.room
 
 
-RAM_OWN = 4 * 2 ** 30  # of the memory an engine's process holds, what is its own and stays whatever it loads
-
-
-def short_of_memory(j: Job, engine: str, holds: frozenset[str], ram_free: int, sizes: dict[str, int], ram_held: int | None) -> bool:
-    """Rule 3: has the machine's memory no room for this job's models on this engine, while another engine works?
-    ram_held known: the engine's process lets go of the models it holds for the job's, so the job's models (all of
-    them) have what is free and what the process holds. Not known: only the models it does not hold are counted,
-    against what is free. A job root pinned to this engine is never held back: root said where it runs."""
-    if j.pin == engine:
+def short_of_memory(j: Job, engine: str, ram_free: int, ram_held: int | None) -> bool:
+    """Rule 3: has the machine's memory no room for this job on this engine, while another engine works? Only by
+    what was seen: the memory an engine's process held after a job with these models (j.ram), against what is free
+    and what this engine's process holds now (ram_held), which the job's models replace. Never by the files' sizes:
+    a model moved to the card is no longer in the machine's memory, and a guess kept jobs waiting that run fine.
+    Not known (a set of models never run, an engine that does not say): not held back. Nor is a job root pinned to
+    this engine: root said where it runs."""
+    if j.pin == engine or j.ram is None or ram_held is None:
         return False
-    if ram_held is not None:
-        return sum(sizes.get(m, 0) for m in j.models) > ram_free + max(0, ram_held - RAM_OWN)
-    return sum(sizes.get(m, 0) for m in j.models - holds) > ram_free
+    return j.ram > ram_free + ram_held
 
 
 def pick(waiting: list[Job], engine: str, holds: frozenset[str] = frozenset(), others: dict[str, frozenset[str] | Card] | None = None,
@@ -93,9 +91,8 @@ def pick(waiting: list[Job], engine: str, holds: frozenset[str] = frozenset(), o
     1. Only jobs this engine may take: not held for another engine, not pinned to another.
     2. Not a job too big for this card that fits another engine's card (policy.fit; off: in order). A job that fits no card runs on whichever
        card is free (ComfyUI makes do with the machine's memory: slower, but it runs).
-    3. While another engine is at work: not a job whose models the machine's memory has no room for
-       (short_of_memory; ram_held: the memory this engine's own process holds). Each engine keeps its own copy of a
-       model in the machine's memory. Never a job pinned to this engine.
+    3. While another engine is at work: not a job the machine's memory was seen to have no room for
+       (short_of_memory; ram_held: the memory this engine's own process holds). Never a job pinned to this engine.
     4. A job passed over max_skips times is taken, the first such.
     5. With models loaded: the first job that loads only what it holds.
     6. With nothing loaded: the first job whose models no other engine holds (that engine will want it).
@@ -108,7 +105,7 @@ def pick(waiting: list[Job], engine: str, holds: frozenset[str] = frozenset(), o
     mine = [j for j in may if not policy.fit or _fits(j, here) or j.pin == engine or not any(_fits(j, c) for c in cards.values())]
     short: list[Job] = []  # held back by rule 3
     if ram_free is not None and any(c.busy for c in cards.values()):
-        short = [j for j in mine if short_of_memory(j, engine, holds, ram_free, sizes or {}, ram_held)]
+        short = [j for j in mine if short_of_memory(j, engine, ram_free, ram_held)]
         mine = [j for j in mine if j not in short]
         # Smaller jobs behind are taken meanwhile, but not for ever: each time, the job held back is passed over
         # once more. Passed over max_skips times, it is waited for: this engine takes nothing, so do the others, and
