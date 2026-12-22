@@ -316,6 +316,11 @@
       ],
       "title": "Step"
      },
+     "tip": {
+      "default": "",
+      "title": "Tip",
+      "type": "string"
+     },
      "value": {
       "title": "Value"
      }

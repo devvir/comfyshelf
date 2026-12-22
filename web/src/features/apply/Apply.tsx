@@ -7,9 +7,10 @@ import { useQuery } from '@tanstack/react-query';
 import { queryClient } from '../../api/queries';
 import { errorText } from '../../api/client';
 import type { ApplySetting } from '../../api/types';
-import { Dialog, DialogBody, DialogHeader, DialogLayout, FormGrid, FormRow, GhostButton, Group, KeepOriginal, PointPicker, QueueFooter, SeedsPicker, Thumb, type Point, type Seeds, useDirty, ValueField } from '../../ui';
+import { Dialog, DialogBody, DialogHeader, DialogLayout, FormGrid, FormRow, GhostButton, KeepOriginal, PointPicker, QueueFooter, SeedsPicker, Thumb, type Point, type Seeds, useDirty, ValueField } from '../../ui';
 import { useStoredOnly } from '../archive/stored';
 import { openApplied } from '../canvas/actions';
+import { whyBlocked } from '../task/blocked';
 import { TaskNotices } from '../task/TaskNotices';
 import { usePicked } from './picked';
 import { useSeedDefaults } from '../task/seeds';
@@ -82,27 +83,25 @@ function Window({ req, close }: { req: ApplyRequest; close: () => void }) {
           <TaskNotices error={error} missing={missing} archived={archived} onFilesChanged={() => void queryClient.invalidateQueries({ queryKey: ['apply-settings'] })} />
           {data && !data.settings.length && <FormRow full>This template has no settings to change.</FormRow>}
           {fields.map(s => s.points
-            ? <FormRow key={s.name} label={s.name}>
+            ? <FormRow key={s.name} label={s.name} tip={s.tip}>
                 <PointPicker label={`First frame: click the ${s.name.toLowerCase()}`} value={pointsOf(s)} max={1}
                   src={`/api/apply/${req.it.id}/first-frame${req.artifact != null ? `?artifact=${req.artifact}` : ''}`}
                   shown={s === pick ? found.src : null} busy={s === pick && found.busy}
                   hint={s !== pick || !pointsOf(s).length ? `Click the ${s.name.toLowerCase()}` : found.busy ? `Finding the ${s.name.toLowerCase()}...`
                     : found.error ?? (found.src ? 'The bright part is who was found.' : `Click the ${s.name.toLowerCase()}`)}
                   onChange={v => setEdits(x => ({ ...x, [s.name]: JSON.stringify(v) }))} /></FormRow>
-            : <FormRow key={s.name} label={s.name}>
+            : <FormRow key={s.name} label={s.name} tip={s.tip}>
                 <ValueField s={s} value={valueOf(s)} onChange={v => setEdits(x => ({ ...x, [s.name]: v, ...led(s, v) }))} /></FormRow>)}
           {seeded && <FormRow full><SeedsPicker value={seeds} onChange={v => { setSeeds(v); setSeedsSet(true); }} each={req.ids.length > 1} note=""
             same={data?.seed != null ? `This same seed (${data.seed})` : ''} /></FormRow>}
           {req.artifact == null && <KeepOriginal value={keep} onChange={setKeep} />}
         </FormGrid>
       </DialogLayout></DialogBody>
-      <QueueFooter label={n > 1 ? `Queue ${n}` : 'Queue'} disabled={!data || blocked || !!unpicked} busy={busy} onQueue={send} onClose={close}
+      <QueueFooter label={n > 1 ? `Queue ${n}` : 'Queue'} disabled={!data} why={whyBlocked({ missing: missing?.length, unpicked: unpicked?.name })}
+        busy={busy} onQueue={send} onClose={close}
+        action={req.ids.length === 1 && <GhostButton size="compact-sm" onClick={() => { close(); void openApplied(req.it.id, req.path, req.artifact); }}>Open in canvas</GhostButton>}
         status={failed ? <span className="bad">{failed}</span>
-          : unpicked ? <small>Click the {unpicked.name.toLowerCase()} on the first frame.</small>
           : req.ids.length > 1 ? <small>The same settings for each video</small>
-          : <Group gap={8}>
-            <GhostButton size="compact-sm" onClick={() => { close(); void openApplied(req.it.id, req.path, req.artifact); }}>Open in canvas</GhostButton>
-            {req.artifact != null && <small>{req.retry ? 'From the video before this extension' : 'From this earlier version'}</small>}
-          </Group>} />
+          : req.artifact != null ? <small>{req.retry ? 'From the video before this extension' : 'From this earlier version'}</small> : null} />
   </>;
 }

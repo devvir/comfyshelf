@@ -83,7 +83,10 @@ the motion, but not what happens to clothes: a jacket taken off is not kept. Use
    click, and a second click moves it. ComfyShelf then shows who was found: the person stays bright and the rest
    of the frame dims. If the wrong person is bright, click again somewhere else on them.
 2. Check the prompt. It starts as the video's latest prompt.
-3. Click **Queue**.
+3. Click **Queue**. Until the face is clicked, Queue is disabled and says so.
+
+With Fix face, **Part to redraw** says what is drawn again, in a few words. It is `face` at first. Write
+`face and hair`, or `head`, to redraw more. SAM3 finds that part on the person you clicked.
 
 The result is a new video at the same size, frame rate and sound. A video of any length is done in one job, in parts
 of 81 frames, each part continuing the one before. **Longest side** sets the size the face or person is drawn at;

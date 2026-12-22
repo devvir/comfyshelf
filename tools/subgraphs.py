@@ -149,7 +149,8 @@ def pack(wf: dict, defs, name: str, title: str, stage_of: dict[str, str]) -> dic
             inst_out[k]["links"].append(top)
             nodes[t]["inputs"][ts]["link"] = top
 
-    # the settings shown on the box
+    # the settings shown on the box, but those the template fixes (a spec's "fixed": a length its parts are built for)
+    fixed = set(((wf.get("extra") or {}).get("shelf") or {}).get("fixed") or ())
     found: list[tuple[int, bool, int, str, str, object, str, int]] = []  # (rank, negative, rule, name, widget, value, type, node)
     for nid in sorted(inside, key=lambda i: (nodes[i]["order"], i)):
         n = nodes[nid]
@@ -163,6 +164,8 @@ def pack(wf: dict, defs, name: str, title: str, stage_of: dict[str, str]) -> dic
             if n["type"] not in s.types or s.widget not in values or s.widget in linked or s.widget not in specs or not s.when(n, values):
                 continue
             nm = s.name(n) if callable(s.name) else s.name
+            if nm in fixed:
+                continue
             found.append((s.rank, "negative" in nm.lower(), r, nm, s.widget, values[s.widget], _type(specs[s.widget]), nid))
     groups: list[dict] = []
     for _, _, r, nm, widget, value, ty, nid in sorted(found, key=lambda f: f[:3]):

@@ -101,6 +101,8 @@ def test_fix_face_draws_only_the_face_and_keeps_every_other_pixel(monkeypatch):
     path = "local:shelf/Video/wan21_fix_face.json"
     got = {s["name"]: s for s in applying.settings(1, path)["settings"]}
     assert got["Face"]["points"] and got["Face"]["value"] == ""
+    assert "SAM3 finds" in got["Part to redraw"]["tip"] and got["Face"]["tip"]  # each setting says what it does
+    assert "length" not in got  # each part's frames are what the parts are built for: not a setting
     wf, _ = applying._template(path)
     for frames, parts in ((49, 1), (161, 3)):
         monkeypatch.setattr(applying, "_path_of", lambda c, iid, artifact=None: ROOT / "Video" / "wan21_fix_face.json")

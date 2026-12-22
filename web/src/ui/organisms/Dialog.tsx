@@ -110,9 +110,10 @@ export function DialogBody({ children }: { children: React.ReactNode }) {
 }
 
 /** The bottom line of a queueing window. status: what Queue would do (or why it can't). */
-/** why: what stops the queueing now (the button is disabled), said in red where the status goes. */
-export function QueueFooter({ status, why, onClose, label, disabled, busy, onQueue, onEscape, minWidth }: {
-  status: React.ReactNode; why?: string | null; onClose: () => void; label: string; disabled?: boolean; busy?: boolean /* queueing now */; onQueue: (front: boolean) => void;
+/** why: what stops the queueing now (the button is disabled), said in red where the status goes. action: a button of
+ * the window's own beside Close (Open in canvas), there whatever the status says. */
+export function QueueFooter({ status, why, action, onClose, label, disabled, busy, onQueue, onEscape, minWidth }: {
+  status: React.ReactNode; why?: string | null; action?: React.ReactNode; onClose: () => void; label: string; disabled?: boolean; busy?: boolean /* queueing now */; onQueue: (front: boolean) => void;
   onEscape?: () => void; minWidth?: number }) {
   const keys = useRef<(e: KeyboardEvent) => void>(() => {}), mine = useRef(0), close = guarded(useContext(GuardOf), onClose);
   keys.current = e => {
@@ -127,6 +128,7 @@ export function QueueFooter({ status, why, onClose, label, disabled, busy, onQue
   }, []);
   return <footer className={s.foot}>
     <div className={s.status} role={why ? 'alert' : undefined}>{why ? <span className="bad">{why}</span> : status}</div>
+    {action}
     <Button onClick={close}>Close</Button>
     <QueueButton label={label} disabled={disabled || !!why} busy={busy} onQueue={onQueue} minWidth={minWidth} />
   </footer>;

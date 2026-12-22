@@ -9,6 +9,7 @@ import { Text } from '../../ui';
 import { client, errorText, ok } from '../../api/client';
 import { K } from '../../api/keys';
 import { queryClient, refresh, useEnhanceInfo } from '../../api/queries';
+import { whyBlocked } from '../task/blocked';
 import { TaskNotices } from '../task/TaskNotices';
 import type { EnhanceInfo, EnhanceStep } from '../../api/types';
 import { shortName } from '../../lib/format';
@@ -125,8 +126,9 @@ function Form({ req, t, onClose }: { req: EnhanceRequest; t: EnhanceInfo; onClos
         <KeepOriginal value={keep} onChange={setKeep} />
       </FormGrid>
     </DialogLayout></DialogBody>
-    <QueueFooter label={n > 1 ? `Queue ${n}` : 'Queue'} disabled={blocked(t)} busy={sending} onQueue={send} onClose={onClose}
-      status={blocked(t) ? 'ComfyUI is missing files this job needs.' : error ? <span className="bad">{error}</span> : n > 1 ? <small>Finished images are skipped</small> : ''} />
+    <QueueFooter label={n > 1 ? `Queue ${n}` : 'Queue'} busy={sending} onQueue={send} onClose={onClose}
+      why={whyBlocked({ engine: t.comfy.ok, problem: t.problem, missing: t.missing.filter(m => !m.optional).length })}
+      status={error ? <span className="bad">{error}</span> : n > 1 ? <small>Finished images are skipped</small> : ''} />
   </>;
 }
 

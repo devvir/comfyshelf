@@ -3870,6 +3870,11 @@ export interface components {
             random?: boolean;
             /** Step */
             step?: number | null;
+            /**
+             * Tip
+             * @default
+             */
+            tip?: string;
             /** Value */
             value?: unknown;
         };

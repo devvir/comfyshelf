@@ -16,6 +16,7 @@ import { autoOpenPreview, useSession, type GenSource } from '../../store/session
 import { known } from '../attributes/api';
 import { CreateRows, fromFilters, VARIES, VARIES_TIP, type Values } from '../attributes/Create';
 import { ui } from '../../store/ui';
+import { whyBlocked } from '../task/blocked';
 import { neededModel, TaskNotices } from '../task/TaskNotices';
 import { useSeedDefaults } from '../task/seeds';
 import { scopeIds, scopes, type Scope } from '../../lib/scope';
@@ -374,7 +375,8 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
       </DialogLayout>
     </DialogBody>
     <QueueFooter onClose={close} onQueue={f => { if (!done) void send(f); }} onEscape={() => { if (!useSession.getState().alias) close(); }} minWidth={150}
-      status={blocked && t ? <div>ComfyUI is missing files this job needs.</div> : <PlanLine plan={plan} error={planError} checking={checking} />}
+      status={<PlanLine plan={plan} error={planError} checking={checking} />}
+      why={t ? whyBlocked({ engine: t.comfy.ok, problem: t.problem, missing: t.missing.length }) : null}
       busy={sending} disabled={blocked || done || (!!plan && !plan.send) || (!plan && !checking)}
       label={done ? 'Nothing new' : plan && !checking ? plan.send ? `Queue ${plan.send} job${plan.send === 1 ? '' : 's'}` : 'Nothing new' : 'Queue'} />
     {rewrite && <RewriteWindow opened text={form.prompt[rewrite]} family={tt.family} onUse={v => setPrompt(rewrite, v, rewrite === 'g')} onClose={() => setRewrite(null)} />}

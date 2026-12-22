@@ -307,7 +307,9 @@ def _starting(c, wf: dict, defs, iid: int, artifact: int | None, retry: bool) ->
     found = _box(wf)
     was = _box_values(c, iid, found[0]["type"]) if retry and found else {}
     picked = ((wf.get("extra") or {}).get("shelf") or {}).get("points") or []
+    tips = ((wf.get("extra") or {}).get("shelf") or {}).get("tips") or {}
     for s in out:
+        s["tip"] = tips.get(s["name"], "")
         if s["name"] in picked:  # picked on this file's own first frame: none yet (the template's are its sample's)
             s["points"], s["value"] = True, was.get(s["name"], "")
     same = None

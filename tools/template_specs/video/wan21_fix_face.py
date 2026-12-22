@@ -21,6 +21,14 @@ SPEC = {
     "points": ["Face"],  # a setting picked as points on the video's first frame (the window shows the frame)
     "parts": {"frames": FRAMES, "step": STEP},  # built for each video with as many parts as it needs (app/routes/applying.py)
     "vram": 24,
+    "fixed": ["length"],  # each part's frames: what the parts are built for, not a setting
+    "tips": {  # what each setting of the window does, shown on its name
+        "Part to redraw": "What to draw again in every frame, in a few words, such as face, or face and hair. SAM3 finds "
+                          "that part on the person you click. Everything else in the video stays as it is.",
+        "Face": "Click the person's face on the first frame. Only that person is redrawn, even when others are in the video.",
+        "Prompt": "How the redrawn part should look. The first frame decides the face, so this rarely needs changing.",
+        "Longest side": "The size the part is drawn at, in pixels. Larger is sharper but slower, and needs more memory.",
+    },
 }
 
 
@@ -55,7 +63,7 @@ def build(b, parts: int = 2):
         video = working(frames, "Video")
         followed = b.add("SAM3_VideoTrack", title="The person, followed through the video", images=video, model=sam[0],
                          initial_mask=working(person, "The person"), detection_threshold=0.5, max_objects=1, detect_interval=1)[0]
-        what = b.add("CLIPTextEncode", title="What is drawn again", clip=sam[1], text="face")[0]
+        what = b.add("CLIPTextEncode", title="Part to redraw", clip=sam[1], text="face")[0]
         faces = b.add("SAM3_VideoTrack", title="Every face, followed through the video", images=video, model=sam[0], conditioning=what,
                       detection_threshold=0.5, max_objects=8, detect_interval=1)[0]
         theirs = b.add("MaskComposite", title="The person's face", operation="and", x=0, y=0,

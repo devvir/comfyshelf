@@ -1,6 +1,6 @@
 {
  "last_node_id": 74,
- "last_link_id": 140,
+ "last_link_id": 138,
  "config": {},
  "extra": {
   "ds": {
@@ -31,6 +31,15 @@
     "step": 76
    },
    "vram": 24,
+   "fixed": [
+    "length"
+   ],
+   "tips": {
+    "Part to redraw": "What to draw again in every frame, in a few words, such as face, or face and hair. SAM3 finds that part on the person you click. Everything else in the video stays as it is.",
+    "Face": "Click the person's face on the first frame. Only that person is redrawn, even when others are in the video.",
+    "Prompt": "How the redrawn part should look. The first frame decides the face, so this rarely needs changing.",
+    "Longest side": "The size the part is drawn at, in pixels. Larger is sharper but slower, and needs more memory."
+   },
    "stages": [
     "Video",
     "Models",
@@ -88,7 +97,7 @@
    ],
    "size": [
     440,
-    662
+    630
    ],
    "flags": {},
    "order": 1,
@@ -101,10 +110,10 @@
      "link": 128
     },
     {
-     "name": "What is drawn again",
+     "name": "Part to redraw",
      "type": "STRING",
      "widget": {
-      "name": "What is drawn again"
+      "name": "Part to redraw"
      },
      "link": null
     },
@@ -141,14 +150,6 @@
      "link": null
     },
     {
-     "name": "length",
-     "type": "INT",
-     "widget": {
-      "name": "length"
-     },
-     "link": null
-    },
-    {
      "name": "Longest side",
      "type": "INT",
      "widget": {
@@ -181,7 +182,6 @@
     "[{\"x\": 416, \"y\": 240}]",
     "sam3.1_multiplex_fp16.safetensors",
     "wan2.1_vace_14B_fp16.safetensors",
-    81,
     832,
     0
    ]
@@ -256,7 +256,7 @@
     "state": {
      "lastGroupId": 7,
      "lastNodeId": 72,
-     "lastLinkId": 140,
+     "lastLinkId": 138,
      "lastRerouteId": 0
     },
     "inputNode": {
@@ -265,7 +265,7 @@
       -260,
       0,
       120,
-      220
+      200
      ]
     },
     "outputNode": {
@@ -288,13 +288,13 @@
       "id": "fc28fca3-0ab0-5b77-99cb-2b97de7e6d37"
      },
      {
-      "name": "What is drawn again",
+      "name": "Part to redraw",
       "type": "STRING",
       "linkIds": [
        131
       ],
-      "label": "What is drawn again",
-      "id": "cb205778-8283-5e2e-8c30-154e7eef777c"
+      "label": "Part to redraw",
+      "id": "2ec497dc-bb37-5c0c-bfe8-d446f82c7db4"
      },
      {
       "name": "Prompt",
@@ -333,20 +333,10 @@
       "id": "242baace-cdfa-5b6a-990f-5ed213a293fe"
      },
      {
-      "name": "length",
-      "type": "INT",
-      "linkIds": [
-       136,
-       137
-      ],
-      "label": "length",
-      "id": "03a19e5f-cc60-55f4-b26f-b9121f911b10"
-     },
-     {
       "name": "Longest side",
       "type": "INT",
       "linkIds": [
-       138
+       136
       ],
       "label": "Longest side",
       "id": "b7e6e611-7a59-5b54-9ce6-70e6e425996e"
@@ -355,8 +345,8 @@
       "name": "seed",
       "type": "INT",
       "linkIds": [
-       139,
-       140
+       137,
+       138
       ],
       "label": "seed",
       "id": "799d95c9-df00-548c-96bb-02e2a90ff28d"
@@ -396,7 +386,7 @@
         "widget": {
          "name": "value"
         },
-        "link": 138
+        "link": 136
        }
       ],
       "outputs": [
@@ -820,7 +810,7 @@
       "widgets_values": [
        "face"
       ],
-      "title": "What is drawn again"
+      "title": "Part to redraw"
      },
      {
       "id": 34,
@@ -2947,14 +2937,6 @@
         "name": "reference_image",
         "type": "IMAGE",
         "link": 57
-       },
-       {
-        "name": "length",
-        "type": "INT",
-        "widget": {
-         "name": "length"
-        },
-        "link": 136
        }
       ],
       "outputs": [
@@ -3086,7 +3068,7 @@
         "widget": {
          "name": "seed"
         },
-        "link": 139
+        "link": 137
        }
       ],
       "outputs": [
@@ -3399,14 +3381,6 @@
         "name": "reference_image",
         "type": "IMAGE",
         "link": 96
-       },
-       {
-        "name": "length",
-        "type": "INT",
-        "widget": {
-         "name": "length"
-        },
-        "link": 137
        }
       ],
       "outputs": [
@@ -3496,7 +3470,7 @@
         "widget": {
          "name": "seed"
         },
-        "link": 140
+        "link": 138
        }
       ],
       "outputs": [
@@ -5053,38 +5027,22 @@
       "id": 136,
       "origin_id": -10,
       "origin_slot": 6,
-      "target_id": 40,
-      "target_slot": 8,
+      "target_id": 4,
+      "target_slot": 0,
       "type": "INT"
      },
      {
       "id": 137,
       "origin_id": -10,
-      "origin_slot": 6,
-      "target_id": 58,
-      "target_slot": 8,
+      "origin_slot": 7,
+      "target_id": 41,
+      "target_slot": 4,
       "type": "INT"
      },
      {
       "id": 138,
       "origin_id": -10,
       "origin_slot": 7,
-      "target_id": 4,
-      "target_slot": 0,
-      "type": "INT"
-     },
-     {
-      "id": 139,
-      "origin_id": -10,
-      "origin_slot": 8,
-      "target_id": 41,
-      "target_slot": 4,
-      "type": "INT"
-     },
-     {
-      "id": 140,
-      "origin_id": -10,
-      "origin_slot": 8,
       "target_id": 59,
       "target_slot": 4,
       "type": "INT"
