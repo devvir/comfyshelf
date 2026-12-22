@@ -2914,3 +2914,19 @@ test('a click under the last row of the gallery closes the side panel', async ({
   await page.mouse.click(view.x + 60, last.y + last.height + 150);  // far under the last row
   await expect(panel).toHaveCount(0);
 });
+
+test('the gallery opens on the page as last shown while a slow server reads it again; the images are not asked for after the prompts', async ({ page }) => {
+  await expect(cards(page)).toHaveCount(28);
+  // a server just restarted: slow to list the images, slower still to list the prompts
+  await page.route(/\/api\/images\?/, async r => { await new Promise(f => setTimeout(f, 4000)); await r.fallback(); });
+  await page.route(/\/api\/prompt-nav/, async r => { await new Promise(f => setTimeout(f, 9000)); await r.fallback(); });
+  const asked = page.waitForRequest(/\/api\/images\?/, { timeout: 3000 });  // beside the prompts, not once they are listed
+  await page.reload();
+  await expect(cards(page)).toHaveCount(28, { timeout: 3000 });  // at once: as last shown
+  await expect(page.locator('[data-confirming]')).toBeVisible();  // and said to be read again
+  await asked;
+  await cards(page).first().click({ position: { x: 24, y: 24 } });  // usable meanwhile
+  await expect(page.getByRole('complementary', { name: 'Image details' })).toBeVisible();
+  await expect(page.locator('[data-confirming]')).toHaveCount(0, { timeout: 8000 });  // read: as it is now
+  await expect(cards(page)).toHaveCount(28);
+});

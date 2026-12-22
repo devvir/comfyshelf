@@ -2,7 +2,8 @@
 // when it's no longer there), and the page of images.
 import { useEffect, useMemo, useRef } from 'react';
 import { create } from 'zustand';
-import { localPages, useImages, usePref, usePromptNav } from '../../api/queries';
+import { localPages, queryClient, useImages, usePref, usePromptNav } from '../../api/queries';
+import { lastGallery, listKey, useLastGallery } from './last';
 import type { Card, NavPrompt } from '../../api/types';
 import { filterQuery, listQuery, focusOn, useUi } from '../../store/ui';
 import { session, useSession } from '../../store/session';
@@ -33,7 +34,8 @@ export function useGallery() {
   const nav = usePromptNav(filters, cmp ? u.x.join(',') : '');
   const navList = useMemo(() => (nav.data || []).filter(p => !cmp || p.span >= 2), [nav.data, cmp]);
   const focus = like ? '' : u.focus[u.mode];
-  const valid = like || (!!nav.data && !nav.isPlaceholderData && (focus === '' ? true : focus !== null && navList.some(p => p.hash === focus)));
+  // every prompt's images (no prompt focused) do not depend on which prompts there are: asked for at once, beside them
+  const valid = like || focus === '' || (!!nav.data && !nav.isPlaceholderData && focus !== null && navList.some(p => p.hash === focus));
 
   // a prompt no longer listed falls back: gallery to All, compare to its first prompt (also the first time).
   // Compare takes that prompt's own axes once; if those leave it out too, the next one is taken as it is.
@@ -56,7 +58,10 @@ export function useGallery() {
     ? { ...list, rows, page, min_rows: minRows, min_images: minImages, ...(custom ? { custom } : {}) }
     : { ...list, limit: size, offset: page * size },
   [list, size, page, rows, minRows, minImages, custom]);
-  const images = useImages(params, valid);
+  const space = (queryClient.getQueryData(['access']) as { profile?: { id?: number } } | undefined)?.profile?.id ?? null;
+  const kept = listKey(space, params);
+  const images = useImages(params, valid, () => lastGallery(kept));
+  useEffect(() => { if (images.data && !images.isPlaceholderData) useLastGallery.getState().keep(kept, images.data); }, [images.data, images.isPlaceholderData, kept]);
 
   // something else listed (filters, focus, order): the first page, nothing selected. Similar opened over the gallery
   // remembers the page it was opened from, and closing it returns there
