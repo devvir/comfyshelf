@@ -175,10 +175,10 @@
      "link": null
     },
     {
-     "name": "Seconds",
+     "name": "Seconds of each part",
      "type": "INT",
      "widget": {
-      "name": "Seconds"
+      "name": "Seconds of each part"
      },
      "link": null
     },
@@ -387,13 +387,13 @@
       "id": "92c5de59-19bf-5bce-a1be-1454ba40182d"
      },
      {
-      "name": "Seconds",
+      "name": "Seconds of each part",
       "type": "INT",
       "linkIds": [
        252
       ],
-      "label": "Seconds",
-      "id": "391a458c-1a04-5a51-88cc-d78ef70092d1"
+      "label": "Seconds of each part",
+      "id": "1e14f280-0157-521f-9f02-24723ee72227"
      },
      {
       "name": "Frames per second",
@@ -680,7 +680,7 @@
        8,
        "randomize"
       ],
-      "title": "Seconds"
+      "title": "Seconds of each part"
      },
      {
       "id": 14,

@@ -105,6 +105,26 @@ def test_a_long_ltx_video_is_made_in_the_parts_chosen_with_its_sound_joined(env,
     assert info["parts"]["value"] == 3 and len(info["prompt_names"]) == 3, info["prompt_names"]
     g = generate.plan(c, row, {"workflow": f"{base}?parts=3", "seed_mode": "list", "seed_spec": "1", "prompt": {"positive": "She waves."}}, client)["send"][0]["graph"]
     assert sum(n["class_type"] == "ShelfJoinVideo" for n in g.values()) == 2 and sum(n["class_type"] == "AudioConcat" for n in g.values()) == 2
+    assert not any(x["key"] == "seconds" for x in info["settings"])  # each part's length is fixed: Parts makes the length
+    one = converting.TEMPLATE + "local:shelf/Video/ltx25_image_to_video.json"
+    assert {"key": "seconds", "label": "Seconds", "type": "int", "value": 5} in generate.template_info(c, row, client, workflow=one)["settings"]
+    g = generate.plan(c, row, {"workflow": one, "seed_mode": "list", "seed_spec": "1", "settings": {"seconds": 12}}, client)["send"][0]["graph"]
+    assert [n["inputs"]["value"] for n in g.values() if n.get("_meta", {}).get("title") == "Seconds"] == [12]
+
+
+def test_a_long_h3_video_is_one_video_made_a_window_at_a_time(env, monkeypatch):  # noqa: F811
+    root, fc, client = env
+    monkeypatch.setattr(generate.shelf_mod, "missing", lambda client, graph: [])
+    monkeypatch.setattr(generate.graph_mod, "check", lambda graph, node: [])
+    have = generate.shelf_mod.model_files
+    monkeypatch.setattr(generate.shelf_mod, "model_files", lambda client: {**have(client), "minimax_h3_fl2va_pruned_int8_convrot.safetensors":
+                                                                          ("UNETLoader", "unet_name", "diffusion")})
+    c, row = db.connect(), _template()
+    base = converting.TEMPLATE + "local:shelf/Video/h3_long_video.json"
+    info = generate.template_info(c, row, client, workflow=f"{base}?parts=17")
+    assert info["parts"]["value"] == 17 and info["model"] == "minimax_h3_fl2va_pruned_int8_convrot.safetensors" and not info["problem"]
+    g = generate.plan(c, row, {"workflow": f"{base}?parts=17", "seed_mode": "list", "seed_spec": "1", "prompt": {"positive": "She waves."}}, client)["send"][0]["graph"]
+    assert [n["inputs"]["value"] for n in g.values() if n.get("_meta", {}).get("title") == "Frames"] == [124 + 16 * 85]  # about a minute
 
 
 def test_the_shipped_entries_name_templates_that_exist():
@@ -195,6 +215,7 @@ def test_a_menu_a_user_changed_gets_the_new_entries():
     m.up(c)
     m.up(c)  # (once only)
     importlib.import_module("app.migrations.0065_ltx_video_entries").up(c)
+    importlib.import_module("app.migrations.0066_h3_video_entries").up(c)
     got = json.loads(c.execute("SELECT value FROM settings").fetchone()[0])
     assert [e["name"] for e in got] == ["Quick", "Long video, a prompt per part", "Long story from your words", "LTX-2.5, with sound",
-                                        "Long video with sound (LTX-2.5)"]
+                                        "Long video with sound (LTX-2.5)", "MiniMax H3, with sound", "Long video with sound (MiniMax H3)"]

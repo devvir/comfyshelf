@@ -89,6 +89,11 @@ class Anatomy:
             self.free = ({"seed"} & set(self.slots)) | set(self.groups) | {k for k in self.slots if "@" in k}
         else:
             self.free = {"seed"} & set(self.slots) if self._split() else set(self.slots)
+        seconds = next((k for k, n in self.nodes.items() if n["class_type"] in ("PrimitiveInt", "PrimitiveFloat")
+                        and (n.get("_meta") or {}).get("title") == "Seconds"), None)
+        if seconds:  # a video's length, where a template sets it once (LTX, MiniMax H3): a setting of its own
+            self.slots["seconds"] = Slot(seconds, "value")
+            self.free.add("seconds")
         self.size = self._size()
         self.family = self._family()
         self.text = {"positive": self._text(self.positive_link, "positive"), "negative": self._text(self.negative_link, "negative")}

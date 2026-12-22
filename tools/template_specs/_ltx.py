@@ -110,9 +110,10 @@ class LTX:
             self.neg = b.text(clip, negative, "Negative prompt")
 
     # ------------------------------------------------------------ the pieces
-    def length(self, b: Builder, seconds: int = 5) -> tuple[Out, Out, Out]:
-        """The video's length from its seconds: (frames, frames per second as a float, and as a whole number)."""
-        s = b.add("PrimitiveInt", title="Seconds", value=seconds)[0]
+    def length(self, b: Builder, seconds: int = 5, title: str = "Seconds") -> tuple[Out, Out, Out]:
+        """The video's length from its seconds: (frames, frames per second as a float, and as a whole number).
+        title: "Seconds" is the length New task offers; a part's own length is named otherwise (fixed)."""
+        s = b.add("PrimitiveInt", title=title, value=seconds)[0]
         fps = b.add("PrimitiveInt", title="Frames per second", value=FPS)[0]
         frames = b.add("ComfyMathExpression", title="Frames", expression="a * b + 1", **{"values.a": s, "values.b": fps})[1]
         rate = b.add("ComfyMathExpression", title="Frame rate", expression="a", **{"values.a": fps})
@@ -227,7 +228,7 @@ def long_video(b: Builder, prompts: list[str]) -> None:
         img, _ = load_image(b, "First frame")
         img, width, height = picture_size(b, img)
     with b.stage("Size and length"):
-        timing = m.length(b, PART_SECONDS)
+        timing = m.length(b, PART_SECONDS, "Seconds of each part")
     video = sound = None
     start = img
     for i, pos in enumerate(encoded, 1):

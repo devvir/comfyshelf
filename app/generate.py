@@ -110,6 +110,10 @@ def _settings(a: Anatomy) -> list[dict]:
         for i in range(1, len(a.passes) + 1):
             out += [{"key": f"{k}@{i}", "label": lbl, "type": t, "value": a.value(f"{k}@{i}"), "of_pass": i}
                     for k, lbl, t in SETTINGS if f"{k}@{i}" in a.free]
+    if "seconds" in a.free:  # a video's length: whole seconds where the template counts them so
+        s = a.slots["seconds"]
+        out.append({"key": "seconds", "label": "Seconds", "type": "int" if a.nodes[s.node]["class_type"] == "PrimitiveInt" else "float",
+                    "value": a.value("seconds")})
     for ps in a.prompts[1:]:
         for role, name in (("positive", "Prompt"), ("negative", "Negative")):
             for part, sl in (ps[role] or {}).items():

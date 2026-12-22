@@ -451,6 +451,12 @@ VIDEO_TEMPLATES = [
         {"path": _VIDEO + "ltx25_long_video.json", "name": "Long video with sound (LTX-2.5)",
          "description": "Any length with its sound, in parts of 8 seconds, each with its own prompt. The motion goes on from part to part."},
     ]),
+    *(H3_VIDEOS := [
+        {"path": _VIDEO + "h3_image_to_video.json", "name": "MiniMax H3, with sound",
+         "description": "About 5 seconds with stereo sound. Describe what happens in order, the camera and the audio."},
+        {"path": _VIDEO + "h3_long_video.json", "name": "Long video with sound (MiniMax H3)",
+         "description": "Up to about a minute with stereo sound, made as one video with no seams. Describe the whole video in order in one prompt."},
+    ]),
 ]
 
 

@@ -712,6 +712,13 @@ long, and each starts from the last frames of the part before, so the motion goe
 own prompt. A face that leaves the frame for long may come back a little different, so for the same person
 throughout, use the Wan 2.2 long video.
 
+**Long video with sound (MiniMax H3)** makes the whole video and its stereo sound as one, about five seconds at a
+time, each stretch blended into the next, so there are no seams. Describe the whole video in order in one prompt.
+Eight parts make about 30 seconds, and seventeen about a minute.
+
+The templates that make a few seconds with sound, **LTX-2.5, with sound** and **MiniMax H3, with sound**, show
+**Seconds** in New task.
+
 To make an existing video longer while keeping who it shows, use **Extend, same person** in the video's Enhance menu.
 The new part keeps to the video's first frame, so start the video on a frame that shows the person well.
 
@@ -722,7 +729,7 @@ The entries are yours to change in Tools > **Convert to video**:
 - An entry removed leaves the menu. With no entries, the menu has no Convert to video.
 
 Each user has their own list. It starts with Wan 2.2 entries (4 steps, more variety, a story in 3 parts, and the two
-long videos) and two LTX-2.5 entries with sound.
+long videos), and two entries each for LTX-2.5 and MiniMax H3, with sound.
 
 ### Trimming a video
 
