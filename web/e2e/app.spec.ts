@@ -2902,3 +2902,15 @@ test('the Queue opens on the list as last shown while a slow server reads it aga
   await request.post('/api/queue/cancel', { data: { ids } });
   await request.put('/api/queue/paused', { data: { paused: false } });
 });
+
+test('a click under the last row of the gallery closes the side panel', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 2600 });  // tall: the rows end well before the bottom
+  await details(cards(page).first());
+  const panel = page.getByRole('complementary', { name: 'Image details' });
+  await expect(panel).toBeVisible();
+  const view = (await page.locator('[data-gallery]').first().locator('xpath=..').boundingBox())!;
+  const last = (await cards(page).last().boundingBox())!;
+  expect(view.y + view.height - (last.y + last.height)).toBeGreaterThan(160);
+  await page.mouse.click(view.x + 60, last.y + last.height + 150);  // far under the last row
+  await expect(panel).toHaveCount(0);
+});
