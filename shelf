@@ -51,6 +51,8 @@ free_k() { df -Pk "$1" 2>/dev/null | awk 'NR == 2 {print $4}'; }       # KB free
 free_h() { df -Ph "$1" 2>/dev/null | awk 'NR == 2 {print $4}'; }       # the same, for people
 abspath() { (cd "$1" 2>/dev/null && pwd -P); }                         # a folder's real path
 mount_of() { df -P "$1" | awk 'NR == 2 {s = $6; for (i = 7; i <= NF; i++) s = s " " $i; print s}'; }  # the mount a path is on
+# whether a path is on the system disk: / itself, or on a Mac its data volume (where /Users, /private and the rest are)
+on_system_disk() { case $(mount_of "$1") in /|/System/Volumes/Data) return 0 ;; esac; return 1; }
 
 case $HOST_OS in
   macos) get_docker="Docker Desktop for Mac (https://docs.docker.com/desktop/setup/install/mac-install/)" ;;
@@ -184,7 +186,7 @@ folder_cmd() {  # N [FOLDER [ROLE] | off]: model folder N (2 or 3) besides the b
     want=$1               # a drive that is not mounted would be, and ComfyShelf would fill the system disk
     case $want in "~"|"~/"*) want=$HOME${want#\~} ;; /*) ;; *) want=$(pwd -P)/$want ;; esac
     near=$want; while [ ! -d "$near" ]; do near=$(dirname "$near"); done
-    [ "$(mount_of "$near")" != / ] || die "The folder $want does not exist, and $near is on the system disk. If the folder is on a drive that is not mounted, mount the drive first. Otherwise, create the folder, then try again."
+    ! on_system_disk "$near" || die "The folder $want does not exist, and $near is on the system disk. If the folder is on a drive that is not mounted, mount the drive first. Otherwise, create the folder, then try again."
     mkdir -p "$want" 2>/dev/null || die "ComfyShelf cannot create $want. Give your user write access to $near, then try again."
     dir=$(abspath "$want")
   fi

@@ -522,3 +522,21 @@ def test_a_hugging_face_model_whose_license_must_be_accepted_says_so_and_where()
     assert said.startswith("This model asks you to accept its license first.") and d.key_page == "https://huggingface.co/Lightricks/LTX-2.5"
     other = manager.Download("y", "https://huggingface.co/a/b/resolve/main/c.safetensors", "vae", "c.safetensors")
     assert "license" not in manager._refused(other, 404, "Not Found", True, "")
+
+
+def test_a_finished_build_makes_the_engine_say_its_nodes_again(monkeypatch):
+    """After a build the engine may have other packs: what it said of its nodes before (kept to answer at once while
+    it restarts) is dropped, so the Manager says which packs are loaded as they are now."""
+    import threading
+    import time
+
+    from app import manager
+    states = iter([{"running": True}, {"running": True}, {"running": False, "ok": True}])
+    dropped = threading.Event()
+    monkeypatch.setattr(manager, "build_status", lambda: next(states, {"running": False, "ok": True}))
+    monkeypatch.setattr(manager, "tailscale", lambda: {})
+    monkeypatch.setattr(manager, "_engines_look_again", dropped.set)
+    monkeypatch.setattr(manager.time, "sleep", lambda s: None)
+    monkeypatch.setattr(manager, "_follow_until", [time.monotonic()])
+    manager.follow()
+    assert dropped.wait(5)

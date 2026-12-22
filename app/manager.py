@@ -324,13 +324,16 @@ def follow() -> None:
 
     def go():
         from . import events
-        seen = None
+        seen, building = None, False
         try:
             for _ in range(4 * 3600):  # a task takes minutes, a sign-in a while; never forever
                 try:
                     now = build_status()
                 except ManagerError:
                     now = None
+                if building and now is not None and not now.get("running"):  # a build ended: the engine may have
+                    _engines_look_again()  # other packs now, so what it said of its nodes before is not given again
+                building = bool(now and now.get("running"))
                 try:
                     ts = tailscale().get("state")
                 except Exception:  # noqa: BLE001 - no Tailscale here
