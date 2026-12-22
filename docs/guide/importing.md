@@ -6,10 +6,13 @@ order: 3
 
 # Bringing in what you have
 
+ComfyShelf can take in what you already have: a ComfyUI install, or another ComfyShelf. Nothing is taken without
+your OK, and the source is never changed.
+
 ## Importing a ComfyUI install
 
-The first visit offers to import an install that ComfyShelf finds. Later, use Tools > Import with the install's
-folder, or `./shelf import [FOLDER]`.
+When ComfyShelf finds a ComfyUI install on this computer, the first visit offers to import it. To import one later,
+open Tools > Import and choose the install's folder. From a terminal, run `./shelf import FOLDER`.
 
 - Models and images on the same disk are hard-linked. They use no extra space, and deleting the ComfyUI folder
   later removes nothing from ComfyShelf.
@@ -61,7 +64,7 @@ Where both installs have something different under the same name, a question is 
 - A node pack at another version: keep this install's, or take the other's.
 
 Import downloads what this install lacks, then adds everything ticked. ComfyShelf keeps working meanwhile. A
-stopped import goes on from where it stopped: the files fetched so far are kept.
+stopped import goes on from where it stopped, and the files fetched so far are kept.
 
 When ComfyShelf restarts during an import, such as after an update, the import goes on by itself once ComfyShelf is
 back. Nothing is added twice. A restart while the other ComfyShelf is still being checked is the exception: check it
@@ -78,9 +81,9 @@ From the terminal, the same import is:
 It asks for root's password there and asks each question, with the suggested answer as the default. The kinds are
 images, details, inspections, users, models, workflows, uploads, packs, times, queue and trash.
 
-Settings, sessions and notification devices are not imported: they belong to each machine.
+Settings, sign-ins and notification devices are not imported, because they belong to each machine.
 
-## New images
+## Files added by hand
 
-A new image shows in the gallery about a second after the engine saves it. The whole library is also rescanned
-every 10 minutes, for files changed outside the app. The rescan button at the top right does that at once.
+A new image shows in the gallery about a second after the engine saves it. Files you copy into `output/` yourself
+are found by a rescan of the library, every 10 minutes. **Rescan the library**, at the top right, does it at once.

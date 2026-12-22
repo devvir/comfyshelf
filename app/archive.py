@@ -442,7 +442,7 @@ def needed(c, client, graph: dict) -> list[str]:
             continue
         for key in shelf.FILE_KEYS:
             v = n.get("inputs", {}).get(key)
-            if not isinstance(v, str) or "{" in v:
+            if not shelf.names_file(key, v) or "{" in v:
                 continue
             have = client.combo(n["class_type"], key)
             if not have or v in have or families.find(v, have, pattern=""):
@@ -463,7 +463,7 @@ def from_archive(c, graph: dict) -> list[str]:
     for n in graph.values():
         for key in shelf.FILE_KEYS if isinstance(n, dict) else ():
             v = n.get("inputs", {}).get(key)
-            rel = find(c, v) if isinstance(v, str) and "{" not in v else None
+            rel = find(c, v) if shelf.names_file(key, v) and "{" not in v else None
             if rel and rel not in out and folders.holding(rel) is None:
                 out.append(rel)
     return out

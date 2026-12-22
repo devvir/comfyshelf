@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from pathlib import Path
 
@@ -19,7 +20,15 @@ from .families import FAMILIES
 from .graph import Graph
 from .workflow import add_lora
 
-FILE_KEYS = ("ckpt_name", "unet_name", "clip_name", "clip_name1", "clip_name2", "clip_name3", "clip_name4", "vae_name", "lora_name")
+# the inputs that name a model file. model_name is the upscalers' (UpscaleModelLoader, LatentUpscaleModelLoader); other
+# nodes use it for a name that is not a file (an online model), so it counts only when it has a model file's ending
+FILE_KEYS = ("ckpt_name", "unet_name", "clip_name", "clip_name1", "clip_name2", "clip_name3", "clip_name4", "vae_name", "lora_name", "model_name")
+MODEL_FILE = re.compile(r"\.(safetensors|sft|ckpt|pt|pth|bin|gguf|onnx)$", re.I)
+
+
+def names_file(key: str, v: object) -> bool:
+    """Whether this input's value names a model file."""
+    return isinstance(v, str) and (key != "model_name" or bool(MODEL_FILE.search(v)))
 LORA_LIST = ("LoraLoaderModelOnly", "lora_name")
 MAP = "file_map:"  # settings key prefix: a LoRA's wanted file -> the user's file to use instead
 
@@ -236,6 +245,8 @@ def create(c, client: comfy.Client, shelf: Shelf, family: str, name: str) -> Pat
     for n in g.values():
         for key in FILE_KEYS:
             wanted = n["inputs"].get(key)
+            if not names_file(key, wanted):
+                continue
             if key in ("ckpt_name", "unet_name") and not (isinstance(wanted, str) and families.COMPANION.search(wanted)):
                 continue
             if not isinstance(wanted, str):
@@ -278,7 +289,7 @@ def resolve(client: comfy.Client, graph: dict) -> bool:
             continue
         for key in FILE_KEYS:
             v = n.get("inputs", {}).get(key)
-            if not isinstance(v, str) or "{" in v:
+            if not names_file(key, v) or "{" in v:
                 continue
             have = client.combo(n["class_type"], key)
             if not have or v in have:
@@ -314,7 +325,7 @@ def missing(client: comfy.Client, graph: dict) -> list[dict]:
             continue
         for key in FILE_KEYS:
             v = n.get("inputs", {}).get(key)
-            if not isinstance(v, str) or (loader and (nid, key) == (loader.node, loader.key)):
+            if not names_file(key, v) or (loader and (nid, key) == (loader.node, loader.key)):
                 continue
             have = client.combo(n["class_type"], key)
             if have and not families.present(v, have):  # the list may be older than a file moved or downloaded since
@@ -336,7 +347,7 @@ def fix_file(shelf: Shelf, family: str, name: str, node: str, key: str, use: str
     shelf.write(family, name, w["graph"])
 
 
-FILE_KIND = {"vae_name": "VAE", "lora_name": "LoRA", "unet_name": "diffusion model", "ckpt_name": "checkpoint"}
+FILE_KIND = {"vae_name": "VAE", "lora_name": "LoRA", "unet_name": "diffusion model", "ckpt_name": "checkpoint", "model_name": "upscale model"}
 
 
 # ---------------------------------------------------------------- the Workflows tab

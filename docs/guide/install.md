@@ -6,15 +6,48 @@ order: 2
 
 # Installing and running
 
-You need Docker: Docker Engine with its compose plugin on Linux, Docker Desktop on macOS and Windows. Then:
+## What you need
+
+- Docker. On Linux, Docker Engine with its Compose plugin. On macOS and Windows, Docker Desktop.
+- Git, to fetch ComfyShelf and its updates.
+- Room for models. One image model takes 2 to 25 GB, and a video model 15 to 40 GB.
+
+A graphics card is not required, but without one an image takes minutes instead of seconds. See [The GPU](#the-gpu)
+for the cards ComfyShelf uses.
+
+## Install
 
 ```bash
-./shelf            # builds and starts everything, then shows what it does; Ctrl+C stops it
-./shelf -d         # the same, left running in the background (./shelf stop stops it)
+git clone https://github.com/devvir/comfyshelf && cd comfyshelf
+./shelf
 ```
 
-Open http://localhost:8865. Everything lives in this folder, laid out as in ComfyUI. There is nothing to
-configure and nothing is written outside the folder.
+The first start builds ComfyUI for your graphics card, which takes a few minutes. It then asks three questions.
+Press Enter to keep the default for each one:
+
+1. **Where to keep your data**: your images, uploads, workflows and ComfyShelf's database. By default, the
+   ComfyShelf folder. See [Your data in another folder](#your-data-in-another-folder).
+2. **Whether other devices may open the page**. By default, only this computer. See
+   [Access and users](access.md).
+3. **A password for root**, the owner account. Other devices can sign in only once root has a password.
+
+Then open http://localhost:8865.
+
+## Starting and stopping
+
+| Command | What it does |
+|---|---|
+| `./shelf` | Starts ComfyShelf and shows what it is doing. Ctrl+C stops it. |
+| `./shelf -d` | Starts ComfyShelf in the background. |
+| `./shelf stop` | Stops ComfyShelf. |
+| `./shelf update` | Fetches the latest version and starts it. |
+
+`./shelf help` lists every command, and [Command line](command-line.md) explains them.
+
+## The ComfyShelf folder
+
+Everything lives in the ComfyShelf folder, laid out as in ComfyUI. Nothing is written outside it, unless you choose
+a data folder elsewhere.
 
 | Folder | Holds |
 |---|---|
@@ -35,9 +68,14 @@ ComfyShelf works the same on every system. A few things differ because of what D
 | The engine runs | In Docker | As a program on the Mac | In Docker |
 
 **macOS.** Docker on a Mac cannot reach the GPU, so the engine runs as a program on the Mac itself, on Apple's GPU.
-`./shelf` installs it in `.shelf/native`, with every package at a fixed version, and starts and stops it with the
-rest. Building it the first time takes a while. Macs with an Intel processor run the engine in Docker, on the CPU.
-The Mac needs its developer tools once: `xcode-select --install`.
+`./shelf` installs it inside the ComfyShelf folder and starts and stops it with the rest. Building it the first time
+takes a while. Macs with an Intel processor run the engine in Docker, on the CPU.
+
+Before the first start, install the Mac's developer tools once:
+
+```bash
+xcode-select --install
+```
 
 **Windows.** Install Docker Desktop and turn on its WSL integration for your Linux, or install Docker Engine inside
 WSL. Keep the ComfyShelf folder in WSL's own files, not on `C:`, so Docker reads them quickly. `shelf.cmd` runs
@@ -99,9 +137,11 @@ so and starts nothing, so no image is ever saved outside it.
 
 Lock the folder only while ComfyShelf is stopped (`./shelf stop`).
 
-## Upgrades
+## Updates
 
-A new version changes the database by itself when it starts. Before it does, it keeps a copy of the database beside
-it, named `comfyshelf.sqlite.before-<version>-<date>` (the last three are kept). An upgrade that fails changes
-nothing. To go back to an older version, put the copy back first: an older ComfyShelf refuses a database that a
-newer one has changed.
+`./shelf update` fetches the latest version and starts it. A new version may change the database when it starts.
+Before it does, it saves a copy of the database beside it, named `comfyshelf.sqlite.before-<version>-<date>`. The
+last three copies are kept.
+
+An update that fails leaves the database as it was. To go back to an older version, put the copy back first. An
+older ComfyShelf refuses a database that a newer one has changed.

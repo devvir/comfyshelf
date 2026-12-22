@@ -99,3 +99,21 @@ def test_a_file_moved_a_moment_ago_into_a_folder_of_your_own_is_not_missing():
     graph = {"1": {"class_type": "UNETLoader", "inputs": {"unet_name": "Wan/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors"}}}
     cl.lists[60] = ["other.safetensors"]  # the kept list, from before the move
     assert shelf_mod.resolve(cl, graph) and graph["1"]["inputs"]["unet_name"] == "my own/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors"
+
+
+def test_a_missing_upscale_model_is_offered_like_any_other_file():
+    """An upscaler's file (model_name) is one of a workflow's files: missing, it is listed with where to get it, and
+    a model_name that is not a file (an online model's name) is left alone."""
+    class Engine:
+        def combo(self, node, key):
+            return ["ltx-2.3-spatial-upscaler-x2-1.1.safetensors"] if key == "model_name" else []
+
+        def fresh_combo(self, node, key):
+            return self.combo(node, key)
+    graph = {"1": {"class_type": "LatentUpscaleModelLoader", "inputs": {"model_name": "ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors"}},
+             "2": {"class_type": "SomeOnlineNode", "inputs": {"model_name": "gpt-image-1"}},
+             "3": {"class_type": "KSampler", "inputs": {"model": ["9", 0], "seed": 1, "steps": 4, "cfg": 1.0, "sampler_name": "euler",
+                                                        "scheduler": "simple", "denoise": 1.0, "positive": ["9", 0], "negative": ["9", 0], "latent_image": ["9", 0]}},
+             "9": {"class_type": "EmptyLatentImage", "inputs": {"width": 832, "height": 480, "batch_size": 1}}}
+    got = shelf.missing(Engine(), graph)
+    assert [(m["node"], m["file"], m["kind"]) for m in got] == [("1", "ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors", "upscale model")]
