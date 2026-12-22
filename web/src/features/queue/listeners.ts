@@ -1,12 +1,13 @@
 // The queue and the engine's status read again when jobs are added, start, end or are moved, in this page or
 // anywhere else; a running job's progress (job.progress) goes into the status as it is said, without reading it.
 import { K } from '../../api/keys';
-import { queryClient, refresh } from '../../api/queries';
+import { queryClient, refresh, refreshQueueSums } from '../../api/queries';
 import type { ComfyStatus } from '../../api/types';
 import { gathered, onEvent } from '../../lib/events';
 
 const again = gathered(() => void refresh.queue(), 150);
-onEvent(['job.queued', 'job.started', 'job.ended', 'queue.empty', 'queue.changed', 'image.queued', 'stream.back'], again);
+const sums = gathered(refreshQueueSums, 400, 5000);  // the whole queue's sums: seconds of work for a long one, and nothing waits on them
+onEvent(['job.queued', 'job.started', 'job.ended', 'queue.empty', 'queue.changed', 'image.queued', 'stream.back'], () => { again(); sums(); });
 
 // which jobs run, kept true between reads: a job that starts or ends is in the status at once (the read that follows
 // only confirms it). Short jobs (an Inspect run: one a second per card) would otherwise be seen between two of them

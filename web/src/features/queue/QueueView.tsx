@@ -5,7 +5,7 @@ import { Group, Text } from '../../ui';
 import { useDebouncedCallback } from '../../ui';
 import { create } from 'zustand';
 import { client, ok } from '../../api/client';
-import { queryClient, refresh, useQueue, useStatus } from '../../api/queries';
+import { queryClient, refresh, refreshQueueSums, useQueue, useQueueFinished, useQueueTotals, useStatus } from '../../api/queries';
 import { lastQueue, useLastQueue } from './last';
 import type { QueueData, QueueJob } from '../../api/types';
 import { at, dur } from '../../lib/format';
@@ -38,7 +38,7 @@ function ClearFinished() {
   const [busy, setBusy] = useState(false);
   const clear = async () => {
     setBusy(true);
-    try { await ok(client.POST('/api/queue/finished/clear')); await refresh.queue(); } catch (e) { toastError(e); }
+    try { await ok(client.POST('/api/queue/finished/clear')); await refresh.queue(); refreshQueueSums(); } catch (e) { toastError(e); }
     setBusy(false);
   };
   return <Button size="compact-xs" loading={busy} onClick={clear}>Clear</Button>;
@@ -163,7 +163,7 @@ onEvent(['job.started', 'job.ended'], e => {
 // reason is said. The list is read again afterwards either way.
 async function act<T>(layers: Layer[], fn: () => Promise<T>, done?: (r: T) => string | null) {
   try { const r = await hopeful(layers, fn); const said = done?.(r); if (said) toast(said); } catch (e) { toastError(e); }
-  finally { refresh.queue(); }
+  finally { refresh.queue(); refreshQueueSums(); }
 }
 /** The list is in the queue's own order (not sorted, searched or grouped): a move shows where the job goes. */
 const inQueueOrder = () => { const u = useUi.getState(); return !u.qsort && !u.qq && !u.qgroup; };
@@ -218,7 +218,11 @@ export function QueueView() {
   const kept = useMemo(() => (!read && first ? lastQueue(space) : null), [read, first, space]);
   const old = !read && !!kept;
   // (its running jobs only while they can still be the ones running)
-  const d = read ?? (kept ? { ...kept.data, running: Date.now() - kept.at < 60_000 ? kept.data.running : [] } : undefined);  // eslint-disable-line react/purity -- how old what was kept is
+  const sums = useQueueTotals().data, done = useQueueFinished().data;
+  const shownPage = useMemo(() => read ?? (kept ? { ...kept.data, running: Date.now() - kept.at < 60_000 ? kept.data.running : [] } : undefined), [read, kept]);  // eslint-disable-line react/purity -- how old what was kept is
+  // the page, with the whole queue's sums and the finished jobs once they are read (until then: none said)
+  const d = useMemo(() => shownPage && { ...shownPage, ...(sums ? { dups: sums.dups, repeats: sums.repeats, done_at: sums.done_at, unknown: sums.unknown, now: sums.now } : {}),
+    finished: done?.finished ?? shownPage.finished }, [shownPage, sums, done]);
   qState.at = read ? dataUpdatedAt : kept?.at ?? 0;
   const keptAt = useRef(0);
   useEffect(() => {  // kept for the next opening: now and then, not at every answer

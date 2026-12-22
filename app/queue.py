@@ -334,14 +334,16 @@ def _dups(c, only: int | None, profile: int, ids: bool = False):
 
 
 def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, limit: int = 100,
-             sort: str = "", desc: bool = False, ids_of: str | None = None):
+             sort: str = "", desc: bool = False, ids_of: str | None = None, light: bool = False):
     """The running job (with its progress), a page of the waiting ones (in queue order, or by group: groups in the
     order their first job runs), the finished ones, and when each should start. Filtering, grouping and paging
     cover the whole queue. Read from the database as it is: the queue is moved along by its worker
     (background/queue.py) and by what changes it, never by being looked at.
     In queue order, the page's jobs alone are read; the counts and times are the database's sums over every job's
     summary (describe). A search, a sort or a grouping reads every job's summary.
-    ids_of: the ids of the jobs listed (every page), instead: "" all of them, else one group's."""
+    ids_of: the ids of the jobs listed (every page), instead: "" all of them, else one group's.
+    light: what the tab shows first, alone: the running jobs and the page. The sums over the whole queue (time left,
+    duplicates) and the finished jobs are left out (0, None, []): asked for beside it (totals, finished_jobs)."""
     from . import users
     # a user sees their own space's jobs and nothing else: not that others wait or run, nor where theirs stand among them
     w0 = users.current()
@@ -424,7 +426,7 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
         runs.append(run)
     # when each waiting job starts: the engines take them in turn, each as it is free (one engine: one after the other)
     free: list[float | None] = (free_at + [now] * n_engines)[:max(n_engines, len(free_at))]
-    base = {"running": runs, "finished": [_public(f, nm) for f in finished(c, mine=None if root else P)], "now": now,
+    base = {"running": runs, "finished": [] if light else [_public(f, nm) for f in finished(c, mine=None if root else P)], "now": now,
             "paused": jobqueue.paused(c) if only is None else False}  # pausing is root's, and root's to know
 
     mark = (db._path, only, *c.execute(f"""SELECT COUNT(*), TOTAL(rowid), TOTAL(CASE WHEN state = '{JOB.RUNNING}' THEN rowid END), TOTAL(position), MAX(created_at) FROM queue
@@ -460,7 +462,7 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
         page = [dict(r) for r in c.execute(f"""SELECT {', '.join('q.' + x.strip() for x in jobqueue.LIGHT.split(','))} FROM queue q
                                                 WHERE {waiting_sql} ORDER BY q.position, q.created_at LIMIT ? OFFSET ?""", (limit, offset))]
         describe(c, None, [r["id"] for r in page])  # a page far down the line, read before the background got there
-        all_secs, all_unknown = work()
+        all_secs, all_unknown = (0.0, 0) if light else work()
         ahead_secs, ahead_unknown = work(offset) if offset else (0.0, 0)
         known = None not in free
         clock = _fill(free, ahead_secs) if known and not ahead_unknown else [None] * len(free)  # type: ignore[arg-type]
@@ -487,10 +489,13 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
             j["starts"] = clock[k] if only is None else None
             clock[k] = clock[k] + j["estimate"] if clock[k] is not None and j["estimate"] is not None else None
             jobs.append(j)
-        if (mark, "dups", P) not in _sums:
-            _sums[(mark, "dups", P)] = _dups(c, only, P)
-        repeats, dups = _sums[(mark, "dups", P)]
-        done = _fill(free, all_secs) if known and not all_unknown else None  # type: ignore[arg-type]
+        if light:
+            repeats, dups = 0, 0
+        else:
+            if (mark, "dups", P) not in _sums:
+                _sums[(mark, "dups", P)] = _dups(c, only, P)
+            repeats, dups = _sums[(mark, "dups", P)]
+        done = _fill(free, all_secs) if known and not all_unknown and not light else None  # type: ignore[arg-type]
         return base | {"pending": jobs, "total": total, "shown": total, "offset": offset, "limit": limit, "groups": [],
                        "dups": dups, "repeats": repeats, "done_at": max(done) if done and (runs or total) and only is None else None,
                        "unknown": all_unknown + sum(r["left"] is None for r in runs)}
@@ -556,6 +561,19 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
     return base | {"pending": shown[offset:offset + limit], "total": len(jobs), "shown": len(shown), "offset": offset, "limit": limit,
                    "groups": groups, "dups": sum(bool(j["dup_of"] or j["made"]) for j in jobs), "repeats": sum(bool(j["dup_of"]) for j in jobs),
                    "done_at": clock if (runs or jobs) and only is None else None, "unknown": unknown + sum(r["left"] is None for r in runs)}
+
+
+def totals(c, monitor=None) -> dict:
+    """The sums over the whole queue: when it will be done, how many jobs can't be estimated, the duplicates."""
+    s = snapshot(c, monitor, limit=1)
+    return {k: s[k] for k in ("total", "dups", "repeats", "done_at", "unknown", "now")}
+
+
+def finished_jobs(c) -> list[dict]:
+    """The latest finished jobs of the request's space (root: everyone's), as the Queue lists them."""
+    from . import users
+    w = users.current()
+    return [_public(f, live.names(c)) for f in finished(c, mine=None if (w is None or w.root) else users.profile_id())]
 
 
 # ---------------------------------------------------------------- moving, pausing, cancelling (jobqueue does it)

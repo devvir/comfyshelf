@@ -127,10 +127,17 @@ export const useJobs = () => useQuery({
   queryKey: [K.jobs], queryFn: () => ok(client.GET('/api/jobs')), refetchInterval: SAFETY, staleTime: 0,  // scan.changed says when to read it
 });
 
+// the running jobs and the page of the list first, alone (light); the queue's sums (time left, duplicates) and the
+// finished jobs beside them, each when it comes and read again less often: the tab shows without waiting for them
 export const useQueue = (params: QueueQuery, enabled: boolean) => useQuery({
-  queryKey: [K.queue, params], queryFn: () => ok(client.GET('/api/queue', { params: { query: params } })), enabled, placeholderData: keepPreviousData,
+  queryKey: [K.queue, params], queryFn: () => ok(client.GET('/api/queue', { params: { query: { ...params, light: true } } })), enabled, placeholderData: keepPreviousData,
   refetchInterval: SAFETY, staleTime: 0,  // read again when jobs are queued, start, end or are moved (queue/listeners.ts)
 });
+export const QUEUE_TOTALS = 'queue-totals', QUEUE_FINISHED = 'queue-finished';
+export const useQueueTotals = () => useQuery({ queryKey: [QUEUE_TOTALS], queryFn: () => ok(client.GET('/api/queue/totals')), refetchInterval: SAFETY, staleTime: 0 });
+export const useQueueFinished = () => useQuery({ queryKey: [QUEUE_FINISHED], queryFn: () => ok(client.GET('/api/queue/finished')), refetchInterval: SAFETY, staleTime: 0 });
+/** The queue's sums and finished jobs read again (told by the queue's events, at most every few seconds). */
+export const refreshQueueSums = () => { void unhurried(QUEUE_TOTALS as Key); void unhurried(QUEUE_FINISHED as Key); };
 
 export const useModels = () => useQuery({ queryKey: [K.models], queryFn: () => ok(client.GET('/api/models')) });
 /** The model folders and the store (the archive or backup folder): reachable, how full, what the store holds, the moves asked for (told by archive.changed). */

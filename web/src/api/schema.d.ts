@@ -3096,7 +3096,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Queue */
+        /**
+         * Get Queue
+         * @description light: the running jobs and the page alone (what the tab shows first); the queue's sums and the finished jobs
+         *     are asked for beside it (/api/queue/totals, /api/queue/finished).
+         */
         get: operations["get_queue_api_queue_get"];
         put?: never;
         post?: never;
@@ -3157,6 +3161,23 @@ export interface paths {
          * @description Every waiting job cancelled (the running one goes on). root: the whole queue. A user: their space's jobs.
          */
         post: operations["clear_api_queue_clear_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue/finished": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Queue Finished */
+        get: operations["queue_finished_api_queue_finished_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3298,6 +3319,26 @@ export interface paths {
          *     the engines are told beside it, and the jobs are back in line once they have let go.
          */
         post: operations["stop_api_queue_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue/totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Queue Totals
+         * @description When the queue will be done, how many jobs can't be estimated, and the duplicates.
+         */
+        get: operations["queue_totals_api_queue_totals_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7023,6 +7064,11 @@ export interface components {
             /** Unknown */
             unknown: number;
         };
+        /** QueueFinished */
+        QueueFinished: {
+            /** Finished */
+            finished: components["schemas"]["QueueJob"][];
+        };
         /** QueueGroup */
         QueueGroup: {
             /** Count */
@@ -7180,6 +7226,21 @@ export interface components {
             stopping?: boolean;
             /** Why */
             why?: string | null;
+        };
+        /** QueueTotals */
+        QueueTotals: {
+            /** Done At */
+            done_at: number | null;
+            /** Dups */
+            dups: number;
+            /** Now */
+            now: number;
+            /** Repeats */
+            repeats: number;
+            /** Total */
+            total: number;
+            /** Unknown */
+            unknown: number;
         };
         /** RateIn */
         RateIn: {
@@ -13549,6 +13610,7 @@ export interface operations {
                 limit?: number;
                 sort?: string;
                 desc?: boolean;
+                light?: boolean;
             };
             header?: never;
             path?: never;
@@ -13645,6 +13707,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Cleared"];
+                };
+            };
+        };
+    };
+    queue_finished_api_queue_finished_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueFinished"];
                 };
             };
         };
@@ -13852,6 +13934,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Stopped"];
+                };
+            };
+        };
+    };
+    queue_totals_api_queue_totals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueTotals"];
                 };
             };
         };

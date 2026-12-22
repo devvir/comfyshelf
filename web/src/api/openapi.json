@@ -10577,6 +10577,23 @@
     "title": "QueueData",
     "type": "object"
    },
+   "QueueFinished": {
+    "additionalProperties": false,
+    "properties": {
+     "finished": {
+      "items": {
+       "$ref": "#/components/schemas/QueueJob"
+      },
+      "title": "Finished",
+      "type": "array"
+     }
+    },
+    "required": [
+     "finished"
+    ],
+    "title": "QueueFinished",
+    "type": "object"
+   },
    "QueueGroup": {
     "additionalProperties": false,
     "properties": {
@@ -11232,6 +11249,52 @@
      "id"
     ],
     "title": "QueueJob",
+    "type": "object"
+   },
+   "QueueTotals": {
+    "additionalProperties": false,
+    "properties": {
+     "done_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Done At"
+     },
+     "dups": {
+      "title": "Dups",
+      "type": "integer"
+     },
+     "now": {
+      "title": "Now",
+      "type": "number"
+     },
+     "repeats": {
+      "title": "Repeats",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     },
+     "unknown": {
+      "title": "Unknown",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "dups",
+     "repeats",
+     "done_at",
+     "unknown",
+     "now"
+    ],
+    "title": "QueueTotals",
     "type": "object"
    },
    "RateIn": {
@@ -22384,6 +22447,7 @@
   },
   "/api/queue": {
    "get": {
+    "description": "light: the running jobs and the page alone (what the tab shows first); the queue's sums and the finished jobs\nare asked for beside it (/api/queue/totals, /api/queue/finished).",
     "operationId": "get_queue_api_queue_get",
     "parameters": [
      {
@@ -22443,6 +22507,16 @@
       "schema": {
        "default": false,
        "title": "Desc",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "light",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Light",
        "type": "boolean"
       }
      }
@@ -22546,6 +22620,24 @@
      }
     },
     "summary": "Clear"
+   }
+  },
+  "/api/queue/finished": {
+   "get": {
+    "operationId": "queue_finished_api_queue_finished_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QueueFinished"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Queue Finished"
    }
   },
   "/api/queue/finished/clear": {
@@ -22820,6 +22912,25 @@
      }
     },
     "summary": "Stop"
+   }
+  },
+  "/api/queue/totals": {
+   "get": {
+    "description": "When the queue will be done, how many jobs can't be estimated, and the duplicates.",
+    "operationId": "queue_totals_api_queue_totals_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QueueTotals"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Queue Totals"
    }
   },
   "/api/queue/{pid}/graph": {

@@ -59,6 +59,19 @@ class QueueData(Out):
     paused: bool
 
 
+class QueueTotals(Out):
+    total: int
+    dups: int
+    repeats: int
+    done_at: float | None
+    unknown: int
+    now: float
+
+
+class QueueFinished(Out):
+    finished: list[QueueJob]
+
+
 class QueueIds(Out):
     ids: list[str]  # in the order listed
 

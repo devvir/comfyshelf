@@ -38,9 +38,22 @@ def _own(ids: list[str], change: bool = False) -> list[str]:
 
 
 @router.get("/api/queue", response_model=S.QueueData)
-def get_queue(q: str = "", group: str = "", offset: int = 0, limit: int = 100, sort: str = "", desc: bool = False):
+def get_queue(q: str = "", group: str = "", offset: int = 0, limit: int = 100, sort: str = "", desc: bool = False, light: bool = False):
+    """light: the running jobs and the page alone (what the tab shows first); the queue's sums and the finished jobs
+    are asked for beside it (/api/queue/totals, /api/queue/finished)."""
     return _run(lambda: queue.snapshot(db.connect(), context.monitor, q=q, group=group, offset=offset,
-                                       limit=min(max(limit, 1), 500), sort=sort, desc=desc))
+                                       limit=min(max(limit, 1), 500), sort=sort, desc=desc, light=light))
+
+
+@router.get("/api/queue/totals", response_model=S.QueueTotals)
+def queue_totals():
+    """When the queue will be done, how many jobs can't be estimated, and the duplicates."""
+    return _run(lambda: queue.totals(db.connect(), context.monitor))
+
+
+@router.get("/api/queue/finished", response_model=S.QueueFinished)
+def queue_finished():
+    return {"finished": _run(lambda: queue.finished_jobs(db.connect()))}
 
 
 @router.get("/api/queue/ids", response_model=S.QueueIds)
