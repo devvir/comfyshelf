@@ -2287,6 +2287,10 @@ test('Convert to video: a picture\'s menu offers your templates; New task opens 
   await parts.fill('12');
   await expect(task.getByText('57 s', { exact: true })).toBeVisible();  // 81 frames, then 76 more for each part, at 16 a second
   await expect(task.getByRole('combobox', { name: /Long video, a prompt per part/ })).toBeVisible();
+  await expect(task.getByLabel('Negative', { exact: true })).toBeVisible();
+  await task.getByRole('button', { name: 'Next prompt' }).click();
+  await expect(task.getByText('2 of 12')).toBeVisible();
+  await expect(task.getByLabel('Negative', { exact: true })).toBeVisible();  // every part's: the one negative they share
   await page.goto('/#tab=tools&tool=convert');
   await page.reload();  // New task closed
   // Tools: the entries, in order; a template that fits added, named and described; one removed

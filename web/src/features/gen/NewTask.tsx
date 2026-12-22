@@ -281,7 +281,12 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
       </Stack>
     </Group>
     {names.length > 1 && <PromptPager at={promptAt} names={names} onChange={setPromptAt} />}
-    {promptAt > 0 ? otherPrompt(names[promptAt]) : batch ? (p.editable ? <>
+    {promptAt > 0 ? <>
+      {otherPrompt(names[promptAt])}
+      {/* a part with no negative of its own uses the main one: shown here too, the same field */}
+      {!tt.settings.some(x => x.type === 'text' && x.prompt === names[promptAt] && x.role === 'negative') && p.editable && p.negative_used
+        && (batch ? batchPrompt('negative', 'Negative', [2, 6]) : prompt('negative', 'Negative', [2, 6]))}
+    </> : batch ? (p.editable ? <>
         {p.kind === 'gl' ? <>{batchPrompt('g', 'Prompt G', [3, 8])}{batchPrompt('l', 'Prompt L', [2, 6])}</> : batchPrompt('positive', tt.prompt_label ?? 'Prompt', [4, 10])}
         {p.negative_used ? batchPrompt('negative', 'Negative', [2, 6]) : <SectionTitle as="h4" aside={`Not used by ${tt.family_label}`}>Negative</SectionTitle>}
       </> : <Text size="sm" c="dimmed" mt="sm">Each {jobs ? 'job' : 'image'} keeps its own prompt. The prompt of this workflow cannot be changed.</Text>) : !p.editable
