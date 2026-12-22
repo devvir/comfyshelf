@@ -599,3 +599,23 @@ def test_a_model_copied_in_with_an_old_date_counts_as_new_from_when_it_was_first
     archive.work()
     archive.work()
     assert list(archive.archived(c)) == ["checkpoints/SDXL/old.safetensors"]
+
+
+def test_always_keep_takes_back_a_move_out_asked_for_the_model(arch):
+    c, models, where, told = arch
+    _put(models / REL)
+    archive.ask(c, [REL], archive.ARCHIVE)
+    c.execute("UPDATE model_moves SET error = 'x is incomplete, so it was not archived. Download it again.'")
+    archive.keep(c, [REL.rsplit("/", 1)[-1]], True)
+    assert archive.state(c)["moves"] == []
+
+
+def test_moves_failed_by_the_old_check_are_forgotten():
+    import importlib
+    import sqlite3
+    c = sqlite3.connect(":memory:")
+    c.execute("CREATE TABLE model_moves (rel TEXT, error TEXT)")
+    c.executemany("INSERT INTO model_moves VALUES (?, ?)", [("a", "a.safetensors in the models folder is incomplete, so it was not archived. Download it again."),
+                                                           ("b", "There is not enough space."), ("c", None)])
+    importlib.import_module("app.migrations.0068_stale_incomplete_moves").up(c)
+    assert [r[0] for r in c.execute("SELECT rel FROM model_moves ORDER BY rel")] == ["b", "c"]

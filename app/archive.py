@@ -139,11 +139,13 @@ def kept(c) -> set[str]:
 
 
 def keep(c, names: list[str], on: bool) -> None:
-    """Always keep on or off. On, a model only the store has is brought back to a main at once: kept means kept
-    where it loads fast."""
+    """Always keep on or off. On, a model only the store has is brought back to a main at once, and one asked to be
+    moved out stays: kept means kept where it loads fast."""
     names = [n.replace("\\", "/").rsplit("/", 1)[-1] for n in names if n]
     if on:
         c.executemany("INSERT OR IGNORE INTO model_keep (name) VALUES (?)", [(n,) for n in names])
+        moving = [r[0] for r in c.execute(f"SELECT rel FROM model_moves WHERE action = '{ARCHIVE}'") if r[0].rsplit("/", 1)[-1] in names]
+        c.executemany("DELETE FROM model_moves WHERE rel = ?", [(r,) for r in moving])  # kept: not moved out after all
     else:
         c.executemany("DELETE FROM model_keep WHERE name = ?", [(n,) for n in names])
     c.commit()
