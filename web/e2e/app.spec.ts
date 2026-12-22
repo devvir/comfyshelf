@@ -744,7 +744,7 @@ test('an image being made: in the gallery, marked; stars given in the side panel
 test('a stack: every image seen, those with the same values side by side, and reached with the arrows', async ({ page }) => {
   test.setTimeout(75_000);  // many steps, some of them waits of two seconds: 25 seconds on a quiet machine
   await page.addLocatorHandler(page.getByLabel('Live preview'), () => page.getByRole('button', { name: 'Minimise preview' }).click());  // a job left running
-  await page.getByRole('button', { name: 'none ▾' }).click();  // Stack by CFG
+  await page.getByRole('button', { name: 'Stack by' }).click();  // Stack by CFG
   await page.getByRole('menuitemcheckbox', { name: 'CFG' }).click();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menuitemcheckbox', { name: 'CFG' })).toBeHidden();
@@ -783,7 +783,7 @@ test('a stack: every image seen, those with the same values side by side, and re
 });
 
 test('variations stack into one card: stacked by CFG, a preview on a hold, pinned by a click (the gallery for a while), one layer at a time', async ({ page }) => {
-  await page.getByRole('button', { name: 'none ▾' }).click();  // Stack by
+  await page.getByRole('button', { name: 'Stack by' }).click();  // Stack by
   await page.getByRole('menuitemcheckbox', { name: 'CFG' }).click();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menuitemcheckbox', { name: 'CFG' })).toBeHidden();  // the picker closed (clicking on while it fades reopens it)
@@ -833,7 +833,7 @@ test('a pinned stack takes in its images generated since, and the one being made
   await expect.poll(async () => (await all()).length, { timeout: 20_000 }).toBe(0);
   await request.post('/api/test/unmake');
   const total = async () => (await (await request.get('/api/images?limit=1')).json()).total as number, before = await total();
-  await page.getByRole('button', { name: 'none ▾' }).click();  // Stack by
+  await page.getByRole('button', { name: 'Stack by' }).click();  // Stack by
   await page.getByRole('menuitemcheckbox', { name: 'CFG' }).click();
   await page.getByRole('menuitemcheckbox', { name: /^dim/i }).click();  // the stand-in engine's images are smaller than the latent
   await page.keyboard.press('Escape');
@@ -867,17 +867,16 @@ test('a pinned stack takes in its images generated since, and the one being made
 
 test('in the Matrix, a field put on the grid (X or Y) leaves Stack by', async ({ page }) => {
   await page.locator('label', { hasText: /^Matrix$/ }).click();
-  await page.getByRole('button', { name: 'none ▾' }).last().click();  // Stack by
+  await page.getByRole('button', { name: 'Stack by' }).click();
   await page.getByRole('menuitemcheckbox', { name: 'CFG' }).click();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menuitemcheckbox', { name: 'CFG' })).toBeHidden();
-  await expect(page.getByRole('button', { name: 'CFG ▾' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Stack by' })).toContainText('CFG');
   await page.getByRole('button', { name: 'seed ▾' }).click();  // across (Y)
   await page.getByRole('menuitemcheckbox', { name: 'CFG' }).click();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'seed + CFG ▾' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'CFG ▾', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'none ▾' })).toHaveCount(1);  // Stack by, empty again
+  await expect(page.getByRole('button', { name: 'Stack by' })).toContainText('none');  // Stack by, empty again
 });
 
 test('the gallery sorts by any attribute that sorts, either way, with the direction its own button', async ({ page, request }) => {
@@ -1386,7 +1385,7 @@ test('a server that is restarting: the page says it is trying again, and comes u
 });
 
 test('a stack: a click opens it, Select or Ctrl+click picks it whole; the arrows open it, walk through it and close it behind them', async ({ page }) => {
-  await page.getByRole('button', { name: 'none ▾' }).click();  // Stack by
+  await page.getByRole('button', { name: 'Stack by' }).click();  // Stack by
   await page.getByRole('menuitemcheckbox', { name: 'CFG' }).click();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menuitemcheckbox', { name: 'CFG' })).toBeHidden();
@@ -1492,24 +1491,24 @@ test('tags: Enter or Tab makes the typed word a tag and keeps the field; with no
 });
 
 test('what the Grid stacks by is the Grid\'s, what the Matrix stacks by is the Matrix\'s', async ({ page }) => {
-  await page.getByRole('button', { name: 'none ▾' }).click();  // Stack by, in the Grid
+  await page.getByRole('button', { name: 'Stack by' }).click();  // in the Grid
   await page.getByRole('menuitemcheckbox', { name: 'CFG' }).click();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'CFG ▾' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Stack by' })).toContainText('CFG');
   await page.getByText('Matrix', { exact: true }).click();
-  await expect(page.getByRole('button', { name: 'none ▾' })).toBeVisible();  // the Matrix has its own: none yet
-  await page.getByRole('button', { name: 'none ▾' }).click();
+  await expect(page.getByRole('button', { name: 'Stack by' })).toContainText('none');  // the Matrix has its own: none yet
+  await page.getByRole('button', { name: 'Stack by' }).click();
   await page.getByRole('menuitemcheckbox', { name: 'Steps' }).click();
   await page.keyboard.press('Escape');
   await page.getByText('Grid', { exact: true }).click();
-  await expect(page.getByRole('button', { name: 'CFG ▾' })).toBeVisible();  // as the Grid was left
+  await expect(page.getByRole('button', { name: 'Stack by' })).toContainText('CFG');  // as the Grid was left
   await page.getByText('Matrix', { exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Steps ▾' })).toBeVisible();
-  await page.getByRole('button', { name: 'Steps ▾' }).click();  // back to none in both, for the tests after this one
+  await expect(page.getByRole('button', { name: 'Stack by' })).toContainText('steps');
+  await page.getByRole('button', { name: 'Stack by' }).click();  // back to none in both, for the tests after this one
   await page.getByRole('menuitemcheckbox', { name: 'Steps' }).click();
   await page.keyboard.press('Escape');
   await page.getByText('Grid', { exact: true }).click();
-  await page.getByRole('button', { name: 'CFG ▾' }).click();
+  await page.getByRole('button', { name: 'Stack by' }).click();
   await page.getByRole('menuitemcheckbox', { name: 'CFG' }).click();
   await page.keyboard.press('Escape');
 });
@@ -1893,7 +1892,7 @@ test('a machine with two cards: two jobs run at once, each shown with its card; 
 test('a pinned stack closes when one image of it is left; an image sent to the trash while trashed images are listed still counts', async ({ page, request }) => {
   test.setTimeout(60_000);
   const side = page.getByRole('complementary').first();
-  await page.getByRole('button', { name: 'none ▾' }).click();  // Stack by
+  await page.getByRole('button', { name: 'Stack by' }).click();  // Stack by
   await page.getByRole('menuitemcheckbox', { name: 'CFG' }).click();
   await page.keyboard.press('Escape');
   await page.mouse.move(2, 2);
@@ -1982,7 +1981,7 @@ test('an enhanced image is described as its original, and stacks with it by Enha
   expect([made.seed, made.steps, made.cfg, made.sampler]).toEqual([it.seed, it.steps, it.cfg, it.sampler]);  // the original's, not the pass's
   // Stack by Enhanced: the original and its enhanced version fold into one card
   await page.goto('/#tab=gallery');
-  await page.getByRole('button', { name: 'none ▾' }).click();
+  await page.getByRole('button', { name: 'Stack by' }).click();
   await page.getByRole('menuitemcheckbox', { name: 'Enhanced' }).click();
   await page.keyboard.press('Escape');
   await page.mouse.move(2, 2);
@@ -2045,7 +2044,7 @@ test('Tools > Models: root can delete a model file, after being told what goes',
   await expect(del).toBeVisible();
   await del.click();
   const ask = page.getByRole('dialog');
-  await expect(ask.getByText(/^The file is deleted from the models folder and cannot be restored\./)).toBeVisible();
+  await expect(ask.getByText(/^The file is deleted from its model folder and cannot be restored\./)).toBeVisible();
   await ask.getByRole('button', { name: 'Cancel' }).click();
   await expect(ask).toHaveCount(0);
   // confirmed: the button is busy while the file is deleted (the answer held back here; no file is deleted)
@@ -2133,7 +2132,7 @@ test('a row dragged past the bottom of the gallery scrolls it, and goes in a row
 
 test('the Matrix scrolled sideways: row names stay in view, then fold to a strip with each field, whole on hover', async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 700 });
-  await page.evaluate(() => { const k = Object.keys(localStorage).find(k => k.startsWith('comfyshelf'))!; const s = JSON.parse(localStorage[k]); Object.assign(s.state, { x: ['prompt', 'model'], y: ['steps'], axes: {}, mode: 'compare', thumb: 300, focus: { gallery: '', compare: '' } }); localStorage[k] = JSON.stringify(s); });
+  await page.evaluate(() => { const k = Object.keys(localStorage).find(k => /^comfyshelf(:|$)/.test(k))!; const s = JSON.parse(localStorage[k]); Object.assign(s.state, { x: ['prompt', 'model'], y: ['steps'], axes: {}, mode: 'compare', thumb: 300, focus: { gallery: '', compare: '' } }); localStorage[k] = JSON.stringify(s); });
   await page.reload();
   const table = page.locator('[data-gallery] table'), view = page.locator('[data-scroll]').first(), name = table.locator('tbody th').first();
   await expect(table.locator('[data-i]').first()).toBeVisible();
@@ -2164,7 +2163,7 @@ test('the Matrix scrolled sideways: row names stay in view, then fold to a strip
   await sortBy.click(); await menu(page).getByRole('menuitem', { name: 'Generated', exact: true }).first().click();
   await view.evaluate(el => { el.scrollLeft = 0; });
   await expect(table).not.toHaveAttribute('data-folded', /./);  // back: the names again
-  await page.evaluate(() => { const k = Object.keys(localStorage).find(k => k.startsWith('comfyshelf'))!; const s = JSON.parse(localStorage[k]); Object.assign(s.state, { x: ['model'], y: ['seed'], mode: 'gallery', thumb: 200 }); localStorage[k] = JSON.stringify(s); });
+  await page.evaluate(() => { const k = Object.keys(localStorage).find(k => /^comfyshelf(:|$)/.test(k))!; const s = JSON.parse(localStorage[k]); Object.assign(s.state, { x: ['model'], y: ['seed'], mode: 'gallery', thumb: 200 }); localStorage[k] = JSON.stringify(s); });
 });
 
 test("an image's artifacts: what its job kept on the way, in the side panel, each compared with the image", async ({ page, request }) => {
