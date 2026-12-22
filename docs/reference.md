@@ -582,7 +582,8 @@ has is not downloaded again.
 
 **Max size.** When a main grows past its max size, the models unused for longest are moved to the archive or backup
 until the main is under it. A model's last use is the last image made with any file the job loaded. A model never
-used counts from when it was downloaded. Models used within **Archive models unused for** always stay. Only
+used counts from when ComfyShelf first found it, so a model downloaded or copied in is never pushed out before it
+had the chance to be used, whatever the date on its file. Models used within **Archive models unused for** always stay. Only
 checkpoints, diffusion models and LoRAs are moved this way. With no archive or backup folder, Tools > Models only
 warns that the main is full.
 

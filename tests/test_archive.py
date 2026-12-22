@@ -138,6 +138,7 @@ def test_files_put_in_the_archive_by_hand_are_listed(arch):
 
 def test_over_the_limit_the_models_unused_longest_are_archived_but_never_kept_ones(arch, monkeypatch):
     c, models, where, told = arch
+    _arrived_long_ago(monkeypatch)
     _mount(where)
     import os
     for i, name in enumerate(["old", "kept", "used", "fresh"]):
@@ -279,6 +280,7 @@ def test_the_size_limit_never_archives_a_model_used_lately_nor_before_every_use_
     import os
     import time
     c, models, where, told = arch
+    _arrived_long_ago(monkeypatch)
     _mount(where)
     for name in ("yesterday", "long_ago"):
         p = _put(models / "checkpoints" / "SDXL" / f"{name}.safetensors", b"m" * 1000)
@@ -306,6 +308,12 @@ def test_a_model_loaded_from_the_archive_is_restored_after_without_holding_the_j
     assert [(m["rel"], m["action"], m["why"]) for m in archive.state(c)["moves"]] == [(REL, "restore", "used")]
     archive.work()
     assert (models / REL).exists() and archive.used(c, graph) == []  # in the models folder now: nothing more to bring
+
+
+def _arrived_long_ago(monkeypatch):
+    """Every model in the mains first seen long ago (as on an install that has run for a while)."""
+    real = archive._seen
+    monkeypatch.setattr(archive, "_seen", lambda c: {k: 1000.0 for k in real(c)})
 
 
 def _second_main(tmp: Path, monkeypatch) -> Path:
@@ -337,6 +345,7 @@ def test_a_full_main_pushes_out_to_the_store_and_a_model_used_comes_back_to_a_ma
     """Each main has its own max size. A model brought back goes to the first main with room for it."""
     import os
     c, models, where, told = arch
+    _arrived_long_ago(monkeypatch)
     _mount(where)
     ssd = _second_main(where.parent.parent, monkeypatch)
     for name in ("a", "b"):
@@ -572,3 +581,21 @@ def test_the_new_task_note_is_about_the_model_chosen_not_the_workflow_s_own():
     chosen = generate._as_chosen({"graph": graph, "anatomy": a, "model": "Wan/remix_high.safetensors"})
     assert chosen["1"]["inputs"]["unet_name"] == "Wan/remix_high.safetensors" and graph["1"]["inputs"]["unet_name"] == "wan_high.safetensors"
     assert generate._as_chosen({"graph": graph, "anatomy": a, "model": None}) is graph
+
+
+def test_a_model_copied_in_with_an_old_date_counts_as_new_from_when_it_was_first_seen(arch, monkeypatch):
+    """A model copied in keeping its file's date (rsync -a, cp -p) is not pushed out before it can be used: it counts
+    from when ComfyShelf first found it, for the days the setting says. Once those days are over, it can go."""
+    import os
+    c, models, where, told = arch
+    _mount(where)
+    os.utime(_put(models / "checkpoints" / "SDXL" / "old.safetensors", b"m" * 1000), (1000, 1000))
+    monkeypatch.setattr(folders.Folder, "max_bytes", lambda f: 10 if f.slot == 1 else 0)
+    monkeypatch.setattr(archive, "use_read", lambda c: True)
+    archive.work()
+    assert archive.archived(c) == {} and (models / "checkpoints" / "SDXL" / "old.safetensors").exists()
+    c.execute("UPDATE model_seen SET first = 1000")  # those days over
+    monkeypatch.setattr(archive, "_limit_checked", 0.0)
+    archive.work()
+    archive.work()
+    assert list(archive.archived(c)) == ["checkpoints/SDXL/old.safetensors"]

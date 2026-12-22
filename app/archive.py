@@ -46,6 +46,10 @@ CREATE TABLE IF NOT EXISTS model_use (
   name TEXT PRIMARY KEY,                 -- a model file's name, without folders or extension: every file a job loaded
   last REAL NOT NULL                     -- when it last made an image
 );
+CREATE TABLE IF NOT EXISTS model_seen (
+  name  TEXT PRIMARY KEY,                -- a model file's name, without folders or extension
+  first REAL NOT NULL                    -- when ComfyShelf first found it in a main: its arrival, whatever its file's date
+);
 CREATE TABLE IF NOT EXISTS model_keep (
   name TEXT PRIMARY KEY                  -- a model file's name, without folders: never archived by the size limit
 );
@@ -184,6 +188,18 @@ def on_disk() -> dict[str, dict]:
     return out
 
 
+def _seen(c) -> dict[str, float]:
+    """When each model in the mains arrived: when ComfyShelf first found it there. A file's date can be far older
+    than its arrival (copied keeping its date, moved from another folder), so a model counts as new from when it was
+    first seen, and is not pushed out before it had its chance to be used. Every model found for the first time is
+    noted now (on an install that had none noted yet, all of them: nothing is pushed out for that many days)."""
+    now = time.time()
+    names = {_stem(rel) for rel in on_disk()}
+    c.executemany("INSERT OR IGNORE INTO model_seen (name, first) VALUES (?, ?)", [(n, now) for n in names])
+    c.commit()
+    return {r[0]: r[1] for r in c.execute("SELECT name, first FROM model_seen")}
+
+
 def _stem(name: str) -> str:
     return name.replace("\\", "/").rsplit("/", 1)[-1].rsplit(".", 1)[0]
 
@@ -298,6 +314,7 @@ def _limit_round(c) -> None:
     used (or arrived) within the days the setting says. A model never used counts from when it arrived, so a fresh
     download is not pushed out at once. Called once every image's use has been read (use_read())."""
     k, used = kept(c), last_used(c)
+    arrived = _seen(c)
     asked = {r[0] for r in c.execute("SELECT rel FROM model_moves")}
     recent = time.time() - unused_for()  # used or arrived since: never pushed out
     pick: list[str] = []
@@ -311,7 +328,7 @@ def _limit_round(c) -> None:
             continue
         cands = sorted((t, rel, v["size"]) for rel, v in disk.items()
                        if rel.split("/", 1)[0] in KINDS_USED and rel.rsplit("/", 1)[-1] not in k and rel not in asked
-                       and folders.holding(rel) == f and (t := max(used.get(_stem(rel), 0.0), v["mtime"])) < recent)
+                       and folders.holding(rel) == f and (t := max(used.get(_stem(rel), 0.0), arrived.get(_stem(rel), 0.0), v["mtime"])) < recent)
         for _t, rel, n in cands:
             if size <= lim:
                 break
