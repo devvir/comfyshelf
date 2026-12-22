@@ -45,6 +45,8 @@ else goes in docs/.
 - Each page starts with front matter: `title`, `group` (its place in the menu) and `order`. A new page is a new file,
   and is listed in `docs/README.md`.
 - A feature that changes what a user sees or does updates its page in the same commit.
+- The settings tables in `docs/guide/settings.md` are written from `app/prefs.py`: after changing a setting, run
+  `python -m tools.docs_settings` (a test fails until you do).
 - Design plans, reviews and notes between agents go in `notes/`, never in docs/.
 
 - Plain sentences and short paragraphs. One topic per paragraph, with a heading.
