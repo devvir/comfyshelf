@@ -2879,3 +2879,26 @@ test('Delete acts on the card shown in the side panel, not on a selection made b
   await request.post('/api/images/restore', { data: { ids: trashed } });  // as it was
   expect(trashed).toEqual([shown[1]]);  // the one looked at; the selected one is still here
 });
+
+test('the Queue opens on the list as last shown while a slow server reads it again', async ({ page, request }) => {
+  await request.put('/api/queue/paused', { data: { paused: true } });
+  await cards(page).first().click({ button: 'right' });
+  await menu(page).getByText('New task...').click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Queue 10 jobs' }).click();
+  await expect(page.getByText('10 jobs queued')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('tab', { name: /Queue/ }).click();
+  const rows = page.locator('[data-job]');
+  await expect(rows).toHaveCount(10);
+  await page.route(/\/api\/queue\?/, async r => { await new Promise(f => setTimeout(f, 5000)); await r.fallback(); });  // a server just restarted
+  await page.reload();
+  await expect(rows).toHaveCount(10, { timeout: 3000 });  // at once: as last shown
+  await expect(page.locator('[data-old]')).toBeVisible();  // and said to be so
+  await expect(page.locator('[data-old]')).toHaveCount(0, { timeout: 10_000 });  // read: as it is now
+  await expect(rows).toHaveCount(10);
+  await page.unroute(/\/api\/queue\?/);
+  const ids = (await (await request.get('/api/queue/ids')).json()).ids;
+  await request.post('/api/queue/cancel', { data: { ids } });
+  await request.put('/api/queue/paused', { data: { paused: false } });
+});

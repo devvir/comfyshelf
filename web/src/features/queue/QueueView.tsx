@@ -5,7 +5,8 @@ import { Group, Text } from '../../ui';
 import { useDebouncedCallback } from '../../ui';
 import { create } from 'zustand';
 import { client, ok } from '../../api/client';
-import { refresh, useQueue, useStatus } from '../../api/queries';
+import { queryClient, refresh, useQueue, useStatus } from '../../api/queries';
+import { lastQueue, useLastQueue } from './last';
 import type { QueueData, QueueJob } from '../../api/types';
 import { at, dur } from '../../lib/format';
 import { dragToComfy, jobWorkflowUrl } from '../../lib/comfy';
@@ -210,8 +211,21 @@ export function QueueView() {
   const [offset, setOffset] = useState(0);
   const [dragging, setDragging] = useState(false);
   const params = useMemo(() => ({ q: u.qq, group: u.qgroup, offset, limit: PAGE, sort: u.qsort, desc: u.qdesc }), [u.qq, u.qgroup, offset, u.qsort, u.qdesc]);
-  const { data: d, error, dataUpdatedAt } = useQueue(params, !dragging);
-  qState.at = dataUpdatedAt;
+  const { data: read, error, dataUpdatedAt } = useQueue(params, !dragging);
+  // until the list is read (the tab just opened, the server just restarted): the list as last shown, at once
+  const space = (queryClient.getQueryData(['access']) as { profile?: { id?: number } } | undefined)?.profile?.id ?? null;
+  const first = offset === 0 && !u.qq && !u.qgroup && !u.qsort;
+  const kept = useMemo(() => (!read && first ? lastQueue(space) : null), [read, first, space]);
+  const old = !read && !!kept;
+  // (its running jobs only while they can still be the ones running)
+  const d = read ?? (kept ? { ...kept.data, running: Date.now() - kept.at < 60_000 ? kept.data.running : [] } : undefined);  // eslint-disable-line react/purity -- how old what was kept is
+  qState.at = read ? dataUpdatedAt : kept?.at ?? 0;
+  const keptAt = useRef(0);
+  useEffect(() => {  // kept for the next opening: now and then, not at every answer
+    if (!read || !first || read.offset !== 0 || Date.now() - keptAt.current < 10_000) return;
+    keptAt.current = Date.now();
+    useLastQueue.getState().keep(read, space);
+  }, [read, first, space]);
   const { data: engine } = useStatus();
   // the running jobs are the list's own, as last answered (it is read again when a job starts or ends). They were
   // shown only while the status named the same jobs: two reads, which with jobs of a second each seldom agreed, and
@@ -299,7 +313,9 @@ export function QueueView() {
     return () => window.removeEventListener('keydown', onKey);
   }, [offset]);
 
-  if (!d) return <TabView tools={error ? <EngineNotice conn={{ ok: false, error: String((error as Error).message), starting: !!engine?.starting }} /> : <Text c="dimmed">Loading…</Text>}>{null}</TabView>;
+  // nothing to show yet (the first time here): the tab as it will be, the cards as they are, and a line that says it is being read
+  if (!d) return <TabView tools={error ? <EngineNotice conn={{ ok: false, error: String((error as Error).message), starting: !!engine?.starting }} /> : <Text size="sm" c="dimmed">Reading the queue…</Text>}>
+    <CardStrip cards={cards} coming={cardsComing} />{!error && <ProgressBar value={100} animated aria-label="Reading the queue" mt={8} />}</TabView>;
 
   const pages = Math.ceil(d.shown / d.limit), page = Math.floor(d.offset / d.limit);
   const sortBy = (k: string) => {  // asc, desc, back to the queue's order
@@ -331,6 +347,7 @@ export function QueueView() {
   return (
     <TabView tools={<>
         {runsQueue() && <Playback d={d} />}
+        {old && <Tip label="As last shown. Reading it again"><span className="muted" data-old>Updating…</span></Tip>}
         <Text size="sm" c="dimmed"><b className={s.ink}>{d.total}</b> waiting{d.paused ? <> · <span className="warn">paused</span></>
           : d.done_at ? <> · done ~{at(d.done_at)} <span className="muted">({dur(d.done_at - d.now)})</span></> : ''}
           {d.unknown > 0 && <Tip label="No timing data yet"><span> · {d.unknown} not estimated</span></Tip>}
