@@ -3170,6 +3170,42 @@ def test_a_trimmed_video_takes_the_originals_place_and_keeps_it_as_an_artifact()
             jobs_mod.run_now("scan", context.settings)
 
 
+def test_videos_merged_are_one_new_video_beside_them():
+    """Merge: the videos one after another, each whole or a part of it, as a new video that is the first one's in what
+    it carries. A video of another size takes the first one's. The videos merged stay."""
+    import av
+
+    import app.web as web
+    from app import context
+    from app import jobs as jobs_mod
+    from tests.samples import write_mp4
+    with TestClient(web.app) as c:
+        g = {"1": {"class_type": "X", "inputs": {}}}
+        write_mp4(TMP / "images" / "merge-test a.mp4", g, frames=16)
+        write_mp4(TMP / "images" / "merge-test b.mp4", g, frames=8, size=(48, 64))
+        jobs_mod.run_now("scan", context.settings)
+        try:
+            vids = {i["path"].rsplit(" ", 1)[1][0]: i for i in c.get("/api/images", params={"limit": 500, "kind": "videos"}).json()["items"] if "merge-test" in i["path"]}
+            a, b = vids["a"]["id"], vids["b"]["id"]
+            c.post("/api/images/rate", json={"ids": [a], "stars": 3})
+            assert c.post("/api/images/merge", json={"parts": [{"id": a}]}).status_code == 422  # one video is not a merge
+            assert c.post("/api/images/merge", json={"parts": [{"id": a, "start": 1.0, "end": 0.5}, {"id": b}]}).status_code == 422
+            assert c.post("/api/images/merge", json={"parts": [{"id": a}, {"id": 987654321}]}).status_code == 422
+            r = c.post("/api/images/merge", json={"parts": [{"id": b, "start": 0.5}, {"id": a, "start": 0.5, "end": 1.25}, {"id": b}], "fit": "bars"})
+            assert r.status_code == 200, r.text
+            new = c.get(f"/api/images/{r.json()['id']}").json()
+            with av.open(new["full_path"]) as f:
+                v = f.streams.video[0]
+                assert (v.codec_context.width, v.codec_context.height) == (48, 64) and "prompt" in f.metadata  # the first one's size and metadata
+                assert len(list(f.decode(video=0))) == 4 + 7 + 8
+            assert new["full_path"].endswith("merge-test b merged.mp4") and new["id"] not in (a, b)
+            assert c.get(f"/api/images/{a}").status_code == 200 and c.get(f"/api/images/{b}").status_code == 200  # the videos merged stay
+        finally:
+            for f in (TMP / "images").glob("merge-test*"):
+                f.unlink()
+            jobs_mod.run_now("scan", context.settings)
+
+
 def test_a_new_task_from_an_image_leaves_it_in_the_gallery():
     """Only an enhancement takes its source as its original: a New task started from an image only starts from it."""
     import app.web as web

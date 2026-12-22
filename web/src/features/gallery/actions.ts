@@ -11,6 +11,7 @@ import type { Card } from '../../api/types';
 import { ask, copy, type MenuEntry, type MenuEvent, showMenu, toast, toastError } from '../../ui';
 import { isVideo, num, shortHash, stars } from '../../lib/format';
 import { convertMenu } from '../convert/menu';
+import { mergeEntry } from '../merge/menu';
 import { applicableNow, applyEntries } from '../apply/applying';
 import { known } from '../attributes/api';
 import { imageEntries, jobEntries } from '../attributes/Edit';
@@ -300,8 +301,12 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number, more =
   }
   const other = n === 2 && ids.includes(it.id) ? sel.find(x => x.id !== it.id)! : null;
   if (!look) E.push({ label: many ? `Inspect ${n} images...` : 'Inspect...', title: 'Look for flaws', run: () => session().set({ inspect: { it, sel } }) });
-  E.push(other ? { label: 'Compare these 2', run: () => compareWith(it, other) }
-    : { label: 'Compare with...', title: 'Choose the second image', run: () => compareWith(it) },
+  const merging = mergeEntry(it, sel);
+  if (merging) E.push(merging);
+  // comparing is of pictures (a slider between two, their differences): a video has no one picture to lay over another
+  if (!isVideo(it.path) && !(other && isVideo(other.path))) E.push(other ? { label: 'Compare these 2', run: () => compareWith(it, other) }
+    : { label: 'Compare with...', title: 'Choose the second image', run: () => compareWith(it) });
+  E.push(
     ...(it.making ? [] : similarEntries(it.id)),  // by how it looks: any image that has a picture, whatever is known of how it was made
     '-');
   if (!look) E.push(...imageEntries(many ? sel : [it]), '-');

@@ -329,7 +329,7 @@ Changing a collection moves its images at once. A second copy of a file goes to 
 ## Comparing two images
 
 Select two images and press Compare in the selection bar or the image menu. Or choose **Compare with...** on one
-image and pick the other.
+image and pick the other. Comparing is for pictures. Videos are merged instead: see [Merging videos](video.md#merging-videos).
 
 | View | Shows |
 |---|---|

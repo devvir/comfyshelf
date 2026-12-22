@@ -181,3 +181,119 @@ def trim(src: str | Path, dest: str | Path, start: float, end: float) -> int:
         Path(dest).unlink(missing_ok=True)
         raise ValueError("No frame falls between the start and the end.")
     return n
+
+
+def merge(parts: list[tuple[str | Path, float | None, float | None]], dest: str | Path, fit: str = "crop") -> int:
+    """Videos one after another as one video, written to dest. parts: each video with the part of it to use (start,
+    end in seconds, both frames kept; None: from its start, to its end). The first video says what the result is:
+    its size, its frame rate, how its colours are read, and its metadata (the prompt and workflow it was made with).
+    A video of another size is scaled to that size: fit "crop" fills it and cuts what sticks out, "bars" shows it whole
+    with black bars. A video of another frame rate keeps its speed (frames repeated or left out). The sound follows,
+    with silence for a video that has none, when any of them has sound. How many frames."""
+    import av
+    from fractions import Fraction
+    if len(parts) < 2:
+        raise ValueError("Merging takes at least two videos.")
+    with av.open(str(parts[0][0])) as first:
+        v0 = first.streams.video[0]
+        rate = v0.average_rate or v0.guessed_rate or Fraction(16)
+        W, H = v0.codec_context.width, v0.codec_context.height
+        tags, metadata = _colour_tags(v0.codec_context), dict(first.metadata)
+    sound = []
+    for path, _, _ in parts:
+        with av.open(str(path)) as i:
+            sound.append(bool(i.streams.audio))
+    out = av.open(str(dest), mode="w", options={"movflags": "use_metadata_tags"})
+    n = 0
+    try:
+        for k, v in metadata.items():
+            out.metadata[k] = v
+        vout = out.add_stream("libx264", rate=rate)
+        vout.codec_context.width, vout.codec_context.height, vout.codec_context.pix_fmt = W, H, "yuv420p"
+        vout.codec_context.options = {"crf": str(TRIM_CRF)}
+        for k, v in tags.items():
+            setattr(vout.codec_context, k, v)
+        tb = 1 / Fraction(rate)
+        vout.codec_context.time_base = tb
+        aout = out.add_stream("aac", rate=MERGE_RATE, layout="stereo") if any(sound) else None
+        resample = av.AudioResampler(format="fltp", layout="stereo", rate=MERGE_RATE) if aout else None
+
+        def write(frame) -> None:
+            nonlocal n
+            for k, v in tags.items():
+                setattr(frame, k, v)
+            frame.pts, frame.time_base = n, tb
+            for p in vout.encode(frame):
+                out.mux(p)
+            n += 1
+
+        def hear(frames) -> None:
+            for f in frames:
+                f.pts = None
+                for p in aout.encode(f):
+                    out.mux(p)
+
+        for (path, start, end), has_sound in zip(parts, sound):
+            base, shown, heard = n, None, 0.0  # where this part starts in the result; its last frame written; seconds of its sound written
+            with av.open(str(path)) as i:
+                vin = i.streams.video[0]
+                r = float(vin.average_rate or vin.guessed_rate or rate)
+                a, b = int((start or 0) * r), (int(end * r) if end is not None else None)  # the frames kept, by number
+                ain = i.streams.audio[0] if has_sound and aout else None
+                for f in i.decode(*(s for s in (vin, ain) if s)):
+                    if f.time is None:
+                        continue
+                    t = float(f.time)
+                    if isinstance(f, av.VideoFrame):
+                        k = round(t * r)
+                        if k < a or (b is not None and k > b):
+                            continue
+                        shown = _fitted(f, W, H, fit)
+                        at = base + round((k - a) / r * float(rate))  # its place in the result, at the result's rate
+                        while n <= at:  # (a slower video: its frame again until the next one's time; a faster one: some are passed)
+                            write(shown.reformat(format="yuv420p") if n < at else shown)
+                    elif t >= a / r and (b is None or t < (b + 1) / r):
+                        for g in resample.resample(f):
+                            heard += g.samples / MERGE_RATE
+                            hear([g])
+            if shown is None:
+                raise ValueError(f"No frame of {Path(path).name} falls between its start and its end.")
+            if aout:  # this part's sound as long as its picture: silence for what is missing (a video without sound: all of it)
+                missing = round(((n - base) / float(rate) - heard) * MERGE_RATE)
+                while missing > 0:
+                    quiet = av.AudioFrame(format="fltp", layout="stereo", samples=min(missing, 1024))
+                    for plane in quiet.planes:
+                        plane.update(bytes(plane.buffer_size))
+                    quiet.sample_rate = MERGE_RATE
+                    hear([quiet])
+                    missing -= quiet.samples
+        if aout:
+            hear(resample.resample(None))
+        for st in (vout, aout):
+            if st is not None:
+                for p in st.encode():
+                    out.mux(p)
+    except BaseException:
+        out.close()
+        Path(dest).unlink(missing_ok=True)
+        raise
+    out.close()
+    return n
+
+
+MERGE_RATE = 48000  # the merged video's sound: each video's, brought to this rate in stereo
+
+
+def _fitted(frame, w: int, h: int, fit: str):
+    """A video frame at another size (yuv420p): unchanged when it has that size; else scaled to fill it with what
+    sticks out cut away (crop), or shown whole with black bars (bars)."""
+    if (frame.width, frame.height) == (w, h):
+        return frame.reformat(format="yuv420p")
+    im = frame.to_image()
+    scale = (max if fit == "crop" else min)(w / im.width, h / im.height)
+    size = (max(2, round(im.width * scale)), max(2, round(im.height * scale)))
+    im = im.resize(size, Image.LANCZOS)
+    canvas = Image.new("RGB", (w, h))
+    canvas.paste(im, ((w - size[0]) // 2, (h - size[1]) // 2))
+    import av
+    return av.VideoFrame.from_image(canvas).reformat(format="yuv420p")

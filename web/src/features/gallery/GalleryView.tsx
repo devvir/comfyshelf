@@ -1,4 +1,6 @@
 // The gallery: toolbar, images (clicks, menus and drags handled once for every card), pages, selection bar.
+import { isVideo } from '../../lib/format';
+import { openMerge } from '../merge/store';
 import { JOB_DRAG } from '../canvas/actions';
 import { useFind } from '../../app/find';
 import { compareWith } from '../../store/session';
@@ -132,6 +134,7 @@ export function GalleryView() {
   }, []);
   const sel = g.items.filter(x => picked.has(x.id));
   const made = sel.filter(x => !x.making);  // an image being made has no file yet: what acts on files leaves it out
+  const videos = made.filter(x => isVideo(x.path));
   return (
     <section ref={view} className={s.view} data-scroll data-loading={g.loading || undefined} data-confirming={g.confirming || undefined} style={{ '--thumb': thumb + 'px', '--across': across } as React.CSSProperties}>
       <div className={s.bar} />
@@ -146,7 +149,8 @@ export function GalleryView() {
       {g.pages > 1 && <div className={s.pager}><Pager size={g.size} rows={g.rows} /></div>}
       {sel.length > 0 && <SelectionBar count={sel.length} actions={[
         ...(sel.some(x => x.has_meta || x.making) ? [{ label: 'New task...', run: () => newTask(sel[0], sel) }] : []),
-        ...(made.length === 2 ? [{ label: 'Compare', run: () => compareWith(made[0], made[1]) }] : []),
+        ...(made.length === 2 && !made.some(x => isVideo(x.path)) ? [{ label: 'Compare', run: () => compareWith(made[0], made[1]) }] : []),
+        ...(videos.length > 1 ? [{ label: `Merge ${videos.length} videos...`, run: () => openMerge(videos) }] : []),
         // a phone has no right click: what the image menu holds is here too
         ...(phone ? [...imageEntries(made), ...(inTrash(sel) ? [{ label: 'Restore', run: () => restoreImages(sel) }, { label: 'Delete...', danger: true, run: () => deleteImages(sel, true) }]
           : [{ label: 'Move to trash...', danger: true, run: () => deleteImages(sel) }])] : []),

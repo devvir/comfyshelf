@@ -1850,6 +1850,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/images/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge
+         * @description These videos one after another as a new video in the gallery. The videos merged stay as they are.
+         */
+        post: operations["merge_api_images_merge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/images/rate": {
         parameters: {
             query?: never;
@@ -6493,6 +6513,16 @@ export interface components {
             /** Ready */
             ready: number;
         };
+        /** MergeIn */
+        MergeIn: {
+            /**
+             * Fit
+             * @default crop
+             */
+            fit?: string;
+            /** Parts */
+            parts: components["schemas"]["Part"][];
+        };
         /** Misplaced */
         Misplaced: {
             /** Count */
@@ -6904,6 +6934,15 @@ export interface components {
             title: string;
             /** Url */
             url: string;
+        };
+        /** Part */
+        Part: {
+            /** End */
+            end?: number | null;
+            /** Id */
+            id: number;
+            /** Start */
+            start?: number | null;
         };
         /**
          * PartialDownload
@@ -11555,6 +11594,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImageIds"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    merge_api_images_merge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackInGallery"];
                 };
             };
             /** @description Validation Error */

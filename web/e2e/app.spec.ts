@@ -3070,3 +3070,47 @@ test('failed jobs are kept and listed by how they failed: queued again, opened a
   await expect(win).toHaveCount(0);
   await expect(page.getByRole('button', { name: '2 failed' })).toBeVisible();
 });
+
+test('videos selected are merged from a window: their order by drag or arrows, each shown and trimmed, then one request', async ({ page }) => {
+  let ids: number[] = [];
+  await page.route(/\/api\/images\?/, async r => {  // the first three cards are videos (this library has none)
+    const res = await r.fetch(), body = await res.json();
+    for (const i of [0, 1, 2]) if (body.items?.[i]) body.items[i] = { ...body.items[i], path: `videos/clip ${i}.webm`, file: `/clip${i}.webm`, duration: 2, prompt_alias: null };
+    if (body.items?.length >= 3) ids = body.items.slice(0, 3).map((x: { id: number }) => x.id);
+    await r.fulfill({ response: res, json: body });
+  });
+  await page.route(/\/api\/images\/\d+$/, async r => {  // a video's frames, as the server says them
+    const res = await r.fetch(), d = await res.json();
+    await r.fulfill({ response: res, json: { ...d, fps: 8, frame_count: 16, frames: [] } });
+  });
+  let sent: { parts: { id: number; start?: number; end?: number }[]; fit: string } | null = null;
+  await page.route(/\/api\/images\/merge$/, r => { sent = r.request().postDataJSON(); return r.fulfill({ json: { id: 1 } }); });
+  await page.reload();
+  await expect(cards(page).first().getByLabel('Video')).toBeVisible();
+  for (const i of [0, 1, 2]) await cards(page).nth(i).click({ modifiers: ['Control'] });
+  await cards(page).nth(1).click({ button: 'right' });
+  await expect(menu(page).getByText(/^Compare/)).toHaveCount(0);  // comparing is of pictures
+  await menu(page).getByText('Merge these 3...', { exact: true }).click();
+  const win = page.getByRole('dialog', { name: 'Merge videos' });
+  const rows = win.getByRole('listitem');
+  await expect(rows).toHaveCount(3);
+  const names = async () => (await rows.allTextContents()).map(t => /clip (\d)/.exec(t)![1]).join('');
+  expect(await names()).toBe('012');
+  await rows.nth(2).getByRole('button', { name: 'Move earlier' }).click();  // by its arrows
+  expect(await names()).toBe('021');
+  await rows.nth(0).dragTo(rows.nth(2), { targetPosition: { x: 40, y: 50 } });  // dragged under the last one
+  expect(await names()).toBe('210');
+  // the second row shown, and its end moved two frames back on its strip
+  await rows.nth(1).getByRole('button', { name: 'Show and trim' }).click();
+  await expect(win.getByText('2.00 s', { exact: false }).last()).toBeVisible();
+  await win.getByRole('button', { name: 'Move the end back one frame' }).click();
+  await win.getByRole('button', { name: 'Move the end back one frame' }).click();
+  await expect(rows.nth(1)).toContainText('1.75 s · trimmed');
+  await rows.nth(2).getByRole('button', { name: 'Leave out' }).click();
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0).getByRole('button', { name: 'Leave out' })).toBeDisabled();  // a merge is of two at least
+  await win.getByRole('button', { name: 'Merge 2 videos' }).click();
+  await expect(win).toHaveCount(0);
+  expect(sent).toEqual({ parts: [{ id: ids[2] }, { id: ids[1], start: 0.5 / 8, end: 13.5 / 8 }], fit: 'crop' });
+  await expect(page.getByText('2 videos were merged into a new video.', { exact: false })).toBeVisible();
+});

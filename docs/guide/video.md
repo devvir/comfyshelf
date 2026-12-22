@@ -80,6 +80,25 @@ The line beside the buttons says how long the kept part is.
 The trimmed video takes the original's place in the gallery, with its stars, tags and prompt. The original is kept
 as its artifact, **Before trimming**, so **Restore** brings it back.
 
+## Merging videos
+
+Select two or more videos in the gallery and choose **Merge these N...** in a video's menu, or **Merge N videos...** in the selection bar. The Merge window lists the
+videos in the order they will play.
+
+| To | Use |
+|---|---|
+| Change the order | Drag a row, or use its ▲ and ▼ buttons |
+| Look at a video | Click its thumbnail or its panel button. The video plays beside the list |
+| Use only a part of a video | Show the video, then drag the ends of its strip of frames. The two arrow buttons move the end you last touched by one frame |
+| Leave a video out | × on its row |
+
+**Merge** writes one new video beside the first one. The videos you merged stay in the gallery.
+
+The new video takes the first video's size and frame rate. It also takes the first video's prompt, workflow, collection
+and tags. A video of another size is scaled to the first one's size. **Other sizes** chooses how: **Crop** fills the
+frame and cuts what sticks out, and **Bars** shows the whole picture with black bars. A video with another frame rate
+keeps its speed. Sound is kept, with silence for a video that has none.
+
 ## Enhancing a video
 
 A video's menu has two groups of templates that work on a video. **Extend** makes it longer, and **Enhance** changes

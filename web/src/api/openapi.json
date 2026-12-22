@@ -8411,6 +8411,27 @@
     "title": "Measure",
     "type": "object"
    },
+   "MergeIn": {
+    "properties": {
+     "fit": {
+      "default": "crop",
+      "title": "Fit",
+      "type": "string"
+     },
+     "parts": {
+      "items": {
+       "$ref": "#/components/schemas/Part"
+      },
+      "title": "Parts",
+      "type": "array"
+     }
+    },
+    "required": [
+     "parts"
+    ],
+    "title": "MergeIn",
+    "type": "object"
+   },
    "Misplaced": {
     "additionalProperties": false,
     "properties": {
@@ -9642,6 +9663,41 @@
      "title"
     ],
     "title": "PackRef",
+    "type": "object"
+   },
+   "Part": {
+    "properties": {
+     "end": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "End"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "start": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Start"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "title": "Part",
     "type": "object"
    },
    "PartialDownload": {
@@ -19310,6 +19366,45 @@
      }
     },
     "summary": "Image Ids"
+   }
+  },
+  "/api/images/merge": {
+   "post": {
+    "description": "These videos one after another as a new video in the gallery. The videos merged stay as they are.",
+    "operationId": "merge_api_images_merge_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MergeIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BackInGallery"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Merge"
    }
   },
   "/api/images/rate": {
