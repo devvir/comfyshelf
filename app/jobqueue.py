@@ -884,7 +884,11 @@ def move(c, ids: list[str], to: str, ref: str | None = None) -> dict:
     bottom, one place up or down, or before/after another job. Up and down go by the selected job furthest that
     way: the block lands just past the nearest job that isn't moving."""
     with _lock:
-        pending = waiting(c)
+        # each job's id and place alone, as one value from the index (ix_queue_waiting holds no id; ix_queue_line does):
+        # read whole, every waiting job's workflow came with it (1.5 s and 1.7 GB for a hundred thousand jobs)
+        line = c.execute(f"""SELECT json_group_array(json_array(id, position)) FROM (SELECT id, position FROM queue INDEXED BY ix_queue_line
+                             WHERE state = '{JOB.WAITING}' ORDER BY position, id)""").fetchone()[0]
+        pending = [{"id": i, "position": p} for i, p in json.loads(line)]
         by_id, wanted = {it["id"]: it for it in pending}, set(ids)
         moving = [by_id[i] for i in dict.fromkeys(ids) if i in by_id]
         rest = [it for it in pending if it["id"] not in wanted]
