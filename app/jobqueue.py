@@ -733,7 +733,9 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             at_work = {all_.of(r).id for r in running_jobs(c)} | set(_taking.values())
             others = {e.id: dispatch.Card(_holds(c, e), e.room, e.id in at_work) for e in all_ if e is not eng}
             sizes = {m: _size(where, m) or 0 for j in line for m in j.models}
-            took = dispatch.pick(line, eng.id, _holds(c, eng), others, policy, eng.room, _ram_free(), sizes)
+            took = dispatch.pick(line, eng.id, _holds(c, eng), others, policy, eng.room, _ram_free(), sizes, eng.ram)
+            # nothing taken that would be, were memory not counted: the card says so (it looks idle with jobs waiting)
+            eng.waits = not took and bool(line) and dispatch.pick(line, eng.id, _holds(c, eng), others, policy, eng.room, None, sizes) is not None
         nxt = took and c.execute(f"SELECT * FROM queue WHERE id = ? AND state = '{JOB.WAITING}'", (took.job.id,)).fetchone()
         nxt = dict(nxt) if nxt else None
         if nxt:

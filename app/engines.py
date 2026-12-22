@@ -51,6 +51,8 @@ class Engine:
     free: int | None = None       # bytes free on its card now
     total: int | None = None      # the card's memory
     peak: int | None = None       # the most the job it last ran took
+    ram: int | None = None        # bytes of the machine's memory its process holds; None: the engine does not say
+    waits: bool = False           # idle with jobs it may take, none of which the machine's memory has room for now
     short: str | None = None      # the models of the last job that ran out of memory on it (no card had more room)
     probe_at: float = 0.0         # while not answering: when it is asked again, beside the queue (probe)
     probing: bool = False
@@ -202,12 +204,13 @@ def look(eng: Engine, fresh: bool = False) -> None:
     that it holds nothing when it has let its models go (root freed its memory, another program needed the card)."""
     s = eng.client.state(fresh)
     if not s:
-        eng.room = eng.free = eng.peak = eng.total = None
+        eng.room = eng.free = eng.peak = eng.total = eng.ram = None
         return
     card, loaded = s.get("card") or {}, s.get("loaded") or []
     held = sum(m.get("on_card") or 0 for m in loaded)
     eng.free, eng.peak, eng.total = card.get("free"), card.get("peak"), card.get("total")
     eng.room = eng.free + held if eng.free is not None else None
+    eng.ram = s.get("ram") if isinstance(s.get("ram"), int) else None
     if not loaded:
         eng.models = frozenset()
 

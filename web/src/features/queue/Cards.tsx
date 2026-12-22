@@ -26,7 +26,7 @@ const again = gathered(() => void queryClient.invalidateQueries({ queryKey: KEY 
 onEvent(['job.started', 'job.ended', 'job.queued', 'queue.changed', 'queue.empty', 'engine.back', 'engine.stopped', 'build.changed', 'stream.back'], again);
 const cardsNow = () => { const all = queryClient.getQueryData<Card[]>(KEY) ?? []; return all.length > 1 ? all : []; };
 
-const STATE: Record<string, string> = { running: 'Running', idle: 'Idle', aside: 'Set aside', silent: 'Not answering', stopped: 'Stopped' };
+const STATE: Record<string, string> = { running: 'Running', idle: 'Idle', waiting: 'Waiting for memory', aside: 'Set aside', silent: 'Not answering', stopped: 'Stopped' };
 const gb = (bytes: number) => (bytes / 2 ** 30).toFixed(bytes < 10 * 2 ** 30 ? 1 : 0);
 const short = (file: string) => file.split('/').pop()!.replace(/\.(safetensors|ckpt|gguf|pt)$/, '');
 
@@ -51,7 +51,7 @@ export function CardStrip({ cards, coming = false }: { cards: Card[]; coming?: b
     {cards.map(c => {
       const says = `${STATE[c.state] ?? c.state}${c.state === 'aside' && c.again != null ? ` for ${Math.max(1, Math.round(c.again - now))} s` : ''}${c.state !== 'stopped' && c.free != null && c.total ? ` · ${gb(c.free)} of ${gb(c.total)} GB free` : ''}`;
       return <span key={c.id} role="listitem" data-card-state={c.state} className={s.card}
-        title={[says, c.state === 'aside' ? c.why : c.models?.length ? `Loaded: ${c.models.map(short).join(', ')}` : null].filter(Boolean).join('\n')}>
+        title={[says, c.state === 'waiting' ? 'The jobs waiting need more of the machine\'s memory than is free while another card works.' : c.state === 'aside' ? c.why : c.models?.length ? `Loaded: ${c.models.map(short).join(', ')}` : null].filter(Boolean).join('\n')}>
       <Tag>{c.label}</Tag> <Text span size="sm" className={s.says} c={c.state === 'aside' || c.state === 'silent' ? 'red' : 'dimmed'}>{says}</Text>
       {c.state === 'stopped' ? <IconButton icon="play" iconSize={14} size={22} label={`Start ${c.label}`} onClick={() => cardDo('start', c)} />
         : <IconButton icon="stop" iconSize={14} size={22} label={`Stop ${c.label}`} onClick={() => cardDo('stop', c, c.state === 'running')} />}

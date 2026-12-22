@@ -67,16 +67,33 @@ def _fits(j: Job, card: Card) -> bool:
     return j.need is None or card.room is None or j.need <= card.room
 
 
+RAM_OWN = 4 * 2 ** 30  # of the memory an engine's process holds, what is its own and stays whatever it loads
+
+
+def short_of_memory(j: Job, engine: str, holds: frozenset[str], ram_free: int, sizes: dict[str, int], ram_held: int | None) -> bool:
+    """Rule 3: has the machine's memory no room for this job's models on this engine, while another engine works?
+    ram_held known: the engine's process lets go of the models it holds for the job's, so the job's models (all of
+    them) have what is free and what the process holds. Not known: only the models it does not hold are counted,
+    against what is free. A job root pinned to this engine is never held back: root said where it runs."""
+    if j.pin == engine:
+        return False
+    if ram_held is not None:
+        return sum(sizes.get(m, 0) for m in j.models) > ram_free + max(0, ram_held - RAM_OWN)
+    return sum(sizes.get(m, 0) for m in j.models - holds) > ram_free
+
+
 def pick(waiting: list[Job], engine: str, holds: frozenset[str] = frozenset(), others: dict[str, frozenset[str] | Card] | None = None,
-         policy: Policy = Policy(), room: int | None = None, ram_free: int | None = None, sizes: dict[str, int] | None = None) -> Picked | None:
+         policy: Policy = Policy(), room: int | None = None, ram_free: int | None = None, sizes: dict[str, int] | None = None,
+         ram_held: int | None = None) -> Picked | None:
     """The job this engine takes, from the line's first `window` jobs. holds: the models it has loaded; room: the
     bytes a job can have on its card; others: each other engine's card (or just what it has loaded). In order:
 
     1. Only jobs this engine may take: not held for another engine, not pinned to another.
     2. Not a job too big for this card that fits another engine's card. A job that fits no card runs on whichever
        card is free (ComfyUI makes do with the machine's memory: slower, but it runs).
-    3. While another engine is at work: not a job whose models, as far as this engine must load them, the machine's
-       free memory (ram_free) has no room for. Each engine keeps its own copy of a model in the machine's memory.
+    3. While another engine is at work: not a job whose models the machine's memory has no room for
+       (short_of_memory; ram_held: the memory this engine's own process holds). Each engine keeps its own copy of a
+       model in the machine's memory. Never a job pinned to this engine.
     4. A job passed over max_skips times is taken, the first such.
     5. With models loaded: the first job that loads only what it holds.
     6. With nothing loaded: the first job whose models no other engine holds (that engine will want it).
@@ -87,8 +104,7 @@ def pick(waiting: list[Job], engine: str, holds: frozenset[str] = frozenset(), o
     may = [j for j in waiting[:policy.window] if j.engine in (None, engine) and j.pin in (None, engine)]
     mine = [j for j in may if _fits(j, here) or j.pin == engine or not any(_fits(j, c) for c in cards.values())]
     if ram_free is not None and any(c.busy for c in cards.values()):
-        load = lambda j: sum((sizes or {}).get(m, 0) for m in j.models - holds)  # noqa: E731
-        mine = [j for j in mine if load(j) <= ram_free]
+        mine = [j for j in mine if not short_of_memory(j, engine, holds, ram_free, sizes or {}, ram_held)]
     if not mine:
         return None
     first = mine[0]

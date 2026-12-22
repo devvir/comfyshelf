@@ -95,3 +95,20 @@ def test_a_second_engine_does_not_load_a_model_the_machines_memory_has_no_room_f
     assert pick(line_[:1], "gpu1", others=idle, ram_free=10 * GB, sizes=sizes).job.id == "a"  # nothing else runs: it is not kept waiting for ever
     assert pick(line_, "gpu1", holds=A, others=busy, ram_free=1 * GB, sizes=sizes).job.id == "a"  # what it holds already costs nothing more
     assert pick(line_, "gpu1", others=busy, ram_free=None, sizes=sizes).job.id == "b"  # memory not known: the other rules alone
+
+
+def test_a_card_is_not_left_idle_for_memory_its_own_engine_would_let_go():
+    """The machine's free memory does not count what this engine's own process holds, which a job's models replace:
+    counted against what is free alone, a video waited for as long as the other card had work (20 minutes, with
+    thousands of images pinned to that card)."""
+    from app.dispatch import short_of_memory
+    sizes = {"a.safetensors": 24 * GB, "b.safetensors": 6 * GB}
+    video, busy = [Job("a", models=A)], {"gpu0": Card(holds=B, busy=True)}
+    # the engine holds 30 GB (other models, or the same ones, not known here after a restart): the job's take their place
+    assert pick(video, "gpu1", others=busy, ram_free=10 * GB, sizes=sizes, ram_held=30 * GB).job.id == "a"
+    assert pick(video, "gpu1", others=busy, ram_free=10 * GB, sizes=sizes, ram_held=6 * GB) is None  # a fresh engine: no room yet
+    assert pick(video, "gpu1", others=busy, ram_free=10 * GB, sizes=sizes) is None  # an engine that does not say: as before
+    # root pinned it to this card: it runs there, whatever memory is counted
+    pinned = [Job("a", models=A, pin="gpu1")]
+    assert pick(pinned, "gpu1", others=busy, ram_free=10 * GB, sizes=sizes).job.id == "a"
+    assert not short_of_memory(pinned[0], "gpu1", frozenset(), 0, sizes, None)

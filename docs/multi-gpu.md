@@ -35,7 +35,7 @@ the design, the review and its reply hold. Phase 1 is built except for its last 
 | Settings: prefer the loaded model, look ahead, passed over at most, set aside after, try again after | Built (Settings, ComfyUI, Several cards) |
 | What an engine holds | The models of the last job it took, and nothing once the engine says it holds none. `GET /comfyshelf/state` inside the engine reports the models loaded, the card's memory and a job's peak (`engine/comfyshelf_live/state.py`). Tested against stand-ins for ComfyUI and PyTorch; not run inside a real engine |
 | Fit by the room a card has now (free, plus what its engine holds) | Built, tested. A job's need is the peak its models were seen to take, else their files' sizes |
-| The machine's memory: a second engine does not load a model there is no room for | Built, tested |
+| The machine's memory: a second engine does not load a model there is no room for. The memory its own engine holds counts as room, a job pinned to a card always runs there, and a card that waits for memory says so | Built, tested |
 | A job out of memory on one card is given once to a card with more room | Built, tested |
 | The cards strip shows each card's free memory | Built |
 | Estimates of duration per kind of card | Built, tested: a running job on a machine with different cards is estimated from its own kind |

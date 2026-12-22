@@ -50,12 +50,22 @@ def _loaded(mm) -> list[dict]:
     return out
 
 
+def _ram() -> int | None:
+    """The machine's memory this process holds, in bytes (the models it keeps there are most of it)."""
+    try:
+        import os
+        with open("/proc/self/statm") as f:
+            return int(f.read().split()[1]) * os.sysconf("SC_PAGE_SIZE")
+    except Exception:  # noqa: BLE001 - not Linux
+        return None
+
+
 def read() -> dict:
     import torch
 
     import comfy.model_management as mm
     device = mm.get_torch_device()
-    return {"card": _card(torch, device), "loaded": _loaded(mm)}
+    return {"card": _card(torch, device), "loaded": _loaded(mm), "ram": _ram()}
 
 
 def new_job() -> None:
