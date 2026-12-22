@@ -681,8 +681,8 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             return  # the engine isn't answering: nothing to settle, nothing to hand it
         eng.answered()
         if queued and not ended:  # at work: how much of the machine's memory its process holds, the most seen kept (_learn, _seen)
-            engines.look(eng)
-            eng.job_ram = max(eng.job_ram, eng.ram or 0)
+            ram = (client.state() or {}).get("ram")  # (not engines.look: an engine still loading holds nothing yet, which look takes for models let go)
+            eng.job_ram = max(eng.job_ram, ram if isinstance(ram, int) else 0)
         # what the ending needs from the engines is asked now, before the queue's lock: never while holding it
         said = None
         if ended and ended[0] == JOB.DONE and eng.room is not None:  # only an engine that says what it holds is asked
