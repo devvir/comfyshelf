@@ -2,7 +2,7 @@
 
 Design notes for sharing one ComfyShelf with other people. This is a working document: what exists, what is
 missing, and what has to be decided before the app is opened to anyone else. The user-facing description is in
-[reference.md](reference.md), under "Users and spaces".
+[the guide](../docs/guide/access.md#users-and-spaces), under "Users and spaces".
 
 ## The idea
 

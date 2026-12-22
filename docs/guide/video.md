@@ -1,0 +1,120 @@
+---
+title: Video
+group: Making
+order: 12
+---
+
+# Video
+
+## Converting pictures to video
+
+A picture's menu has **Convert to video**, with a few ways to turn it into a video. Hover an entry to read what it
+does. Picking one opens New task with that template, for the picture or for every picture selected. Each picture
+becomes the first frame of its own video.
+
+The window works as New task always does. The prompt starts as the picture's own: say what moves and how the camera
+moves. In a batch, a prompt typed once goes to every picture. Seeds, collection and tags are set as for any task, and
+files the template needs are offered for download. A hundred pictures of one collection are a hundred videos from
+one prompt, queued at once. The template decides the model: every picture uses the template's, whatever model made
+the picture.
+
+Some templates write their prompts for you. A story in 3 parts has one box, **Your words**: write the whole story
+there, in any language. The prompt helper splits it into parts and writes a prompt for each part.
+
+### Long videos
+
+**Long video, a prompt per part** and **Long story from your words** make a video of any length from a picture. The
+video is made in parts of about five seconds. Each part continues the motion of the part before and keeps to the
+picture, so faces and clothes stay the same even when they are out of view between parts. These templates use Wan 2.2
+with the Stable Video Infinity 2.0 Pro LoRAs, which are offered for download like any missing file.
+
+New task shows **Parts** for these templates, with the length of the video beside it. Four parts make 19 seconds, and
+twelve make about a minute. The first template has a prompt for each part: describe what happens in that part. The
+second splits your story into as many parts as chosen. Each part takes about as long as one Wan 2.2 video.
+
+**Long video with sound (LTX-2.5)** makes the sound with the video: voices, the place, music. Its parts are 8 seconds
+long, and each starts from the last frames of the part before, so the motion goes on without a cut. Each part has its
+own prompt. A face that leaves the frame for long may come back a little different, so for the same person
+throughout, use the Wan 2.2 long video.
+
+**Long video with sound (MiniMax H3)** makes the whole video and its stereo sound as one, about five seconds at a
+time, each stretch blended into the next, so there are no seams. Describe the whole video in order in one prompt.
+Eight parts make about 30 seconds, and seventeen about a minute.
+
+The templates that make a few seconds with sound, **LTX-2.5, with sound** and **MiniMax H3, with sound**, show
+**Seconds** in New task.
+
+To make an existing video longer while keeping who it shows, use **Extend, same person** in the video's Enhance menu.
+The new part keeps to the video's first frame, so start the video on a frame that shows the person well.
+
+The entries are yours to change in Tools > **Convert to video**:
+
+- Drag an entry to move it in the menu, and edit its name and the description shown on hover.
+- **Add a template** lists every template that takes one picture and makes a video, ours and yours.
+- An entry removed leaves the menu. With no entries, the menu has no Convert to video.
+
+Each user has their own list. It starts with Wan 2.2 entries (4 steps, more variety, a story in 3 parts, and the two
+long videos), and two entries each for LTX-2.5 and MiniMax H3, with sound.
+
+## Trimming a video
+
+The Frames strip has a handle at each end, as a phone's video editor has. Use it to cut a video to the part you
+want. It is the way to make a video end on its best frame before extending it.
+
+1. Drag the handles. The player shows the frame each handle is on, and the part outside is dimmed.
+2. For the exact frame, **‹** and **›** move the last handle you touched by one frame.
+3. Click **Trim**. **Reset** puts the handles back at the ends.
+
+The line beside the buttons says how long the kept part is.
+
+The trimmed video takes the original's place in the gallery, with its stars, tags and prompt. The original is kept
+as its artifact, **Before trimming**, so **Restore** brings it back.
+
+## Enhancing a video
+
+A video's **Enhance** menu lists the templates that work on a video. The picture enhancements above are not there,
+since they do not work on a video.
+
+| Entry | What it does |
+|---|---|
+| Extend | Five more seconds after the end of the video, from a prompt |
+| Fix colours | Colours that faded or drifted brought back to those of the first frame |
+| Fix face | One face drawn again in every frame as it looks in the first frame; nothing else changes |
+| Replace person | One person drawn again in every frame as they look in the first frame |
+| Redraw | Sharper detail: the video redrawn at a low denoise, at up to 720p, like a hires pass for a picture |
+| Smoother motion | Twice the frames, at twice the frame rate |
+| Slower | Slow motion without stutter, up to four times slower |
+| Upscale 2× | The video twice as large, nothing drawn again |
+
+Upscale 2× makes the video larger but adds no detail. Redraw adds detail, and can make the video larger at the same
+time. For a video whose colours faded, use Fix colours before Redraw.
+
+Each entry opens a window with the settings on the template's box. Change any of them, then **Queue**. The result is
+a new video, and the video it came from stays as it is. A result of an entry with no prompt of its own, such as Fix
+colours or Upscale 2×, shows the original's prompt, model and settings. **Open in canvas** shows the whole template with the video
+in it. Ctrl+click in the menu queues at once with the template's settings; Shift+click queues at the top. With
+several videos selected, the same settings go to each one.
+
+Seeds work as in New task. **Random seeds** queues that many jobs, each with a new seed, to pick the best take. A
+list such as `42` or `40-45` queues one job for each seed, to make a part again exactly. **Retry extension** also
+offers the seed the extension was made with.
+
+**Extend** starts its prompt from the latest prompt the video was made with. Extend a video, look at the new part,
+and extend the result again: a long shot grows part by part. Each part starts from the last frame of the part
+before, so faces can drift over many parts. Colours do not: each new part is matched to the colours of the video's
+first frame. The parts already made are copied into the longer video as they are, never encoded again, so a video
+extended many times keeps their quality. **Colour strength** sets how far, and 0 turns the matching off. For a video made before its colours
+were matched, use Fix colours first. Extend before smoothing or slowing a video, because the new
+part is made at 16 frames a second.
+
+When the longer video arrives, the video before it becomes its artifact (see [Artifacts](gallery.md#artifacts)). It leaves
+the gallery, unless **Keep the original** was on in the Extend window. A video
+made by extending another has two more entries in its Enhance menu:
+
+| Entry | What it does |
+|---|---|
+| Retry extension | Opens Extend for the video before, with this extension's prompt and settings and a new seed. This extension stays |
+| Undo extension | Puts the video before back in the gallery and moves this extension to the trash |
+
+Takes of the same video sit side by side in the gallery, each with the earlier versions as its artifacts. Keep the
+one that works and delete the others. Extending from the canvas does not keep the video before.

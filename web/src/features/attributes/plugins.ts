@@ -1,6 +1,6 @@
 // Installed modules' page code (app/attributes/installed.py): ES modules the page imports from the server, each
 // exporting `ui` (a TypeUI or a ModuleUI) or `uis` (several). They build on what window.ComfyShelf gives them, the
-// same React and the app's components, so they look and behave like the rest (docs/modules.md).
+// same React and the app's components, so they look and behave like the rest (docs/dev/modules.md).
 import * as React from 'react';
 import * as jsx from 'react/jsx-runtime';
 import * as ui from '../../ui';

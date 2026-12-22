@@ -1,4 +1,4 @@
-"""The import's first stage (docs/design/import.md): the other install's database and file lists come over, and what
+"""The import's first stage (notes/design/import.md): the other install's database and file lists come over, and what
 an import would bring is counted against this install, with the questions that apply. Nothing here changes."""
 from __future__ import annotations
 
@@ -79,7 +79,7 @@ def plan(summary: dict, src: sqlite3.Connection, manifests: dict[str, list[dict]
 
 
 def questions(src, summary, files, their_users, mapped) -> list[dict]:
-    """The questions that apply (docs/design/import.md, section 4), each with its suggested answer chosen."""
+    """The questions that apply (notes/design/import.md, section 4), each with its suggested answer chosen."""
     out = []
     both = [u["name"] for u in their_users if mapped.get(u["id"]) is not None]
     if both:

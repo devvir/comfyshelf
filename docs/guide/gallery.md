@@ -1,0 +1,370 @@
+---
+title: The gallery
+group: Library
+order: 20
+---
+
+# The gallery
+
+ComfyUI writes the settings of every image into the image's file. ComfyShelf reads them when it scans the output
+folder, so each image can be found by its model, LoRAs, seed, steps, CFG, sampler, scheduler and prompt.
+
+## Grid and Matrix
+
+- **Grid** shows every image the filters pick, or the images of one prompt. The images can be grouped by
+  prompt, model, LoRA, CFG, steps, seed, sampler or scheduler.
+- **Matrix** lays the images out in rows and columns, such as models down and seeds across. Rows and columns each
+  take up to three fields. With two fields, every combination of their values is one row or column.
+
+The navigator in the toolbar steps through the prompts. In the Matrix it lists only the prompts that have more than
+one value to set side by side. Beside it are buttons to go back to all images, to copy the prompt's hash and to filter by the prompt.
+Each view remembers its own prompt, and the Matrix remembers the rows and columns chosen for each prompt.
+
+## Sorting
+
+**Sort** picks the attribute the images are sorted by, and the arrow button beside it the direction. The solid arrow
+is the direction in use. **Generated**, descending, shows the newest first. The list offers Generated, Dimensions,
+Collection, Prompt, Model and LoRA, the sampling settings under **Sampling**, and your own attributes under
+**Attributes**. Prompt sorts by the prompt's text, and Collection by its name. Numbers sort
+by value. Text sorts in natural order, so `img2` comes before `img10` and `1.1` before `2`. Images without a value
+come last either way, and images with the same value show the newest first. An attribute with several values per
+image, such as LoRAs, sorts by its lowest value when ascending and its highest when descending.
+
+**Rows.** A grouped Grid and the Matrix sort their rows too. Each row takes its place from one of its images: the
+one at the edge the order starts from. With Generated descending, the row with the newest image comes first. With
+Generated ascending, the row with the oldest image comes first. Inside a row, the images follow the same order.
+When the sort is one of the row's own fields, such as Prompt for rows by prompt and steps, the rows with the same
+value stay together. Among them, the other fields go in their own order, for example 8 steps before 10.
+Columns keep the order of their values. An image still being generated counts as the newest, so its row moves to
+the top as soon as the job starts. Rows that change places slide to their new place, and the one that rose glows
+briefly.
+
+**Custom.** A grouped Grid and the Matrix also offer **Custom** in the Sort list, to put rows in any order, for
+example to see two rows next to each other. Each row's name then has a grip: drag it up or down, or focus it and
+use the arrow keys. In the Matrix the columns have grips too, dragged left or right.
+Hold a row near the top or bottom of the gallery, or past it, and the gallery scrolls to reach rows out of view.
+The further past the edge, the faster it scrolls.
+
+- The rows you have placed come first, in your order. Rows you have not placed follow, the newest first. New rows
+  therefore appear after the ones you arranged.
+- Inside a row, the images show the newest first.
+- The order is kept on this device, separately for each choice of row fields and column fields. Picking another
+  sort and then Custom again brings it back.
+- Custom keeps up to 1,200 rows in order.
+
+**Row names.** Each part of a row's name is on a line of its own: the prompt's hash, its name, the model, and each
+LoRA. In the Matrix the names stay at the left edge while the table scrolls sideways, and the images pass under
+them. Once the first column of images reaches the left edge, the names fold to a narrow strip: one line per row field,
+written upwards. Point at the strip to see the whole name. Scrolling back unfolds them.
+
+A page holds whole rows, never part of one. Rows are added until the page has at least 10 rows and at least 200
+images. Both numbers are your own settings, under Settings > Gallery > Pages.
+
+**Similar images.** Right-click an image and choose **Similar** to see the images that look like it, the closest
+first. There are three ways to compare:
+
+| Measure | Finds |
+|---|---|
+| Content | The same subject, style and mood, whatever the pose or framing |
+| Composition | The same layout, pose and colours, such as one seed with other settings |
+| Same picture | Re-runs, enhanced versions and copies of one image |
+
+Similar is a view of its own over the gallery. It compares the image with every image of your space, whatever the
+sidebar's filters say, and the filters wait as they were. The toolbar shows the image being compared, the measure,
+and a slider for how close an image must be to stay in view: 100 is identical, 0 lets everything through. The ×
+beside the slider, or the browser's Back, returns to the gallery as it was, on the page it was on.
+
+The side panel has a **Similar** group for the image shown: how many images are close to it by each measure. Click
+a number to open them.
+
+The slider starts at your own setting for each measure, under Settings > Gallery > Similar images. ComfyShelf
+prepares each image for comparing in the background, as it arrives. A percentage beside the slider means the library
+is still being worked through. Content compares what automatic scores keep of each image, so it is offered only
+once images have been scored.
+
+**Similar prompts.** A prompt changed by a dot or a word is a different prompt, so it gets a row of its own. To keep
+such variations together, set Settings > Gallery > Prompts > Similar prompts to the number of characters two prompts
+may differ by. Prompts that close then share one row wherever the gallery arranges images by prompt: Group by prompt,
+and the Matrix's rows and columns. The row carries the name of its oldest prompt, followed by how many similar
+prompts it holds.
+
+The setting is your own and starts at 0, which keeps every prompt apart. Filters, the prompt navigator and stacks
+always work with exact prompts. With Stack by set to prompt, the variations of one image inside a row fold into one
+card.
+
+## Filters
+
+The gallery filters, beside the images, filter by any attribute. Filters select like a file manager:
+
+| Action | Result |
+|---|---|
+| Click | Picks that value alone |
+| Ctrl+click | Adds or removes a value |
+| Shift+click | Picks a range, in filters shown as a list. In a search's list, adds the value and keeps the list open to pick more |
+| Enter | Picks the first match: the value typed, when it is in the list |
+
+Long lists show the values used most recently. Type in a filter's search field to find any other value.
+
+**Numbers and ranges.** Seed, Steps and CFG also take what you type, whether or not any image has it. Type a value,
+a range such as `2-8`, or several separated by commas, such as `2-8,100,2300-2400`, then press Enter. Each becomes
+a pill. A value or range no image has gives an empty gallery.
+
+**Any or all.** An image can have several tags, several LoRAs, or several values of an attribute of your own that
+takes several. Those filters have a switch at the right of their title: **||** shows images with any of the picked
+values (the default), **&** images with all of them. A filter of something an image has one of, such as Steps,
+always shows images with any of the picked values: no image has two.
+
+**Generated** filters by day: today, the last 7 or 30 days, or between two days. The filters' column can be
+resized.
+
+## Typing to find
+
+Every search box and filter list matches what you type the same way. Every word typed must appear, in any order
+and any case. A word with a slash matches the parts of a name or folder in order, and each part can be the start or
+any piece of its part. `out/dre` finds `outdoors/dresses`, and also `outdoors/summer/dresses`.
+
+The filter lists also match letters typed in order, such as `odrs` for `outdoors`, after every closer match. The
+closest match is listed first, and Enter takes it.
+
+## Prompts
+
+Every prompt has a short hash. The side panel shows the hash of the image's prompt. Click the hash to see that
+prompt's images, or type a hash in the search box.
+
+A prompt can be given a name. Double-click the prompt in the Prompt filter, or press F2 on it. Prompts without a name
+are marked "unnamed" and counted at the top of the Prompt filter. In the Queue tab, a waiting job's prompt can be
+named before its images exist.
+
+## Collections and tags
+
+A prompt has a collection and tags, and every image of the prompt has them too. The collection is `default` unless
+another is given. A slash makes a folder, as in `outdoors/park`. An image can have values of its own, see
+[Attributes](attributes.md#attributes).
+
+Set them in the side panel, or with **Attributes...** in the image menu or the selection bar. The gallery filters list the
+collections and the most recent tags. Picking a collection shows it and everything under it. With two or more tags
+picked, the gallery shows images with any of them; the switch in the filter's title (and the top bar) offers all of them instead. New task starts with the collection and tags that are picked.
+
+## Selecting and the image menu
+
+A click on an image opens its side panel. To select an image, move the pointer over it and click **Select**, which
+appears in its bottom right corner. Click it again to take the image out of the selection.
+
+Ctrl+click also adds or removes an image. While Ctrl or Shift is held, **Select** stays hidden and a click anywhere on the image selects. Shift+click selects the rectangle of the grid between the first image and
+the one clicked: its rows and its columns, not everything in between.
+
+A click on a stack opens it, to select among its images. **Select**, Ctrl+click or Shift+click on a stack selects
+the stack whole. A click between the images, or Esc, clears the selection.
+
+The bar that appears with a selection has
+**Multi-select: Block or Rows**. Rows makes Shift+click select everything from the first image to the one clicked, in
+reading order. Attributes, Collection and Delete are on the right click. A right click opens the image menu:
+
+| Entry | What it does |
+|---|---|
+| New task | Generates new images from the selected ones |
+| Enhance | Face, Hands, People, Textures, Upscale or Everything |
+| Show only | Filters by this image's prompt, model, LoRA, seed and so on |
+| Prompt | Copies the prompt, its hash or the seed |
+| Open, Copy path, Delete | Act on the file |
+
+## Stacks
+
+**Stack by** puts the variations of one picture on one card. Pick up to two fields, such as CFG and seed. Images
+that differ only in those fields become one stack, with the first image on top.
+
+- Hold the pointer on a stack for two seconds, or long-press it, to preview its images on a grid.
+- Click the stack to pin the grid open. The grid then works like the gallery, limited to the stack's images. It has
+  its own zoom. The pin in its header, Esc or a click outside closes it. New images of the stack appear in the open grid as
+  they are generated, including the image in progress.
+- The arrow keys walk through a stack on their way. Reaching a stack opens its grid, each press moves to the next
+  image, and moving past the last image closes the grid and goes on to the next card. A grid you pinned yourself
+  keeps the arrows inside until you close it. The pin in the header pins a grid that the arrows opened.
+- **Layer** shows one value at a time in every stack, such as each CFG in turn.
+
+## The side panel
+
+A click on an image, or Enter, opens the side panel, over the right side of the page. It shows the image and what is known about it.
+
+The image zooms with the wheel or a pinch and pans with a drag. Its top right corner has the −, + and Reset
+buttons, **Full screen** and **Open in a new tab** (the image file itself).
+
+**Full screen** shows the image or video over the whole screen. Previous, Next and the other buttons stay, and so
+do the keys, so you can go through many images or videos without leaving it. Esc or **Exit full screen** returns to
+the panel. Full screen fills the monitor. To fill only the browser window, turn off **Full screen fills the
+monitor** in Settings › Gallery › Viewer.
+
+A video's card shows a frame from a third of the way in, so a video made from a picture shows its motion, not the
+picture it started from. Its side panel has a **Frames** strip right under the player: frames spread evenly through the
+video. A press on the strip takes the video there, paused.
+
+A video plays at once, loops, and starts muted. Once you turn the sound on, the next video plays with sound too.
+Settings › Gallery › Viewer can turn off playing at once and looping.
+
+The details start with the stars and the **+** button, which opens New task for this image. Below them are these
+groups, each of which you can fold:
+
+| Group | What it shows |
+| --- | --- |
+| Attributes | The prompt's attributes, then the image's own |
+| Model | Family, model and LoRAs |
+| Sampling | Seed, steps, CFG, sampler. For a workflow with two passes, each pass's steps, sampler, CFG and model |
+| Prompt | Hash, positive and negative text, filters by this prompt |
+| Artifacts | What the image was made from, and the pictures kept on the way (see [Artifacts](#artifacts)) |
+| Similar | How many images look like this one |
+| File | Size, path and checksum |
+| Full graph | The whole workflow |
+
+Each tab has its own side panel. The Queue's opens from the button at the end of a job's row, and a job with no
+picture yet shows only its details. Changing tabs puts the panel aside; it is there again when you come back.
+
+## Stars
+
+Give an image one to five stars in the side panel or with the keys 1 to 5. The same number again removes them.
+Stars stay with the image when its file is moved or scanned again. Each space has its own stars. Filter by
+them in the sidebar.
+
+**Automatic scores** are off until switched on in Settings > Gallery. The first time downloads a model of about
+1 GB from Hugging Face. Every image then gets predicted stars, drawn outlined until you give your own. Giving the
+same number confirms them. The Stars filter can count all stars, only yours or only the predicted ones. The side
+panel shows the score and how well the image matches its prompt.
+
+## Deleting and the trash
+
+**Move to trash** (or the Delete key) moves the files to the trash. Each image keeps its stars, tags and settings
+there. To see the trash, turn on **Trashed** and turn off **Kept** in the Images filter. A right click on an image
+there offers **Restore** and **Delete**. **Empty trash** deletes everything in the trash.
+
+**Delete** removes the files for good, and it cannot be undone. To delete an image without sending it to the trash
+first, hold a key while you right click, and **Delete** appears under **Move to trash**. Holding Shift while you
+choose **Move to trash** deletes too, and so does Shift+Delete on the keyboard.
+
+| | Key to hold with the right click |
+|---|---|
+| Windows, Linux | Shift, Ctrl or Alt |
+| Mac | Shift or Option |
+
+Firefox shows its own menu on Shift + right click. Use Ctrl or Alt there.
+
+When the last image of a prompt is deleted and no job is queued with it, the prompt's collection, tags and other
+values are deleted with it. When no image or queued job is left in a collection, ComfyShelf offers to delete the
+collection.
+
+The Images filter has three switches, and any of them can be on:
+
+| Switch | Shows |
+|---|---|
+| Kept | The images in the library, and the image being generated. On by default. |
+| Queued | The jobs waiting in the queue, as the images they will generate. |
+| Trashed | The images in the trash, greyed out. |
+
+With **Kept** and **Trashed** both on, the trash shows among the other images. Restore and Delete
+work on them there too. An image in the trash is greyed in the side panel as well. Hover over it to see it in
+colour.
+
+## Queued jobs in the gallery
+
+The image being generated is in the gallery while **Kept** is on, with its live preview. When it arrives, the image
+takes the card's place. **Open in canvas** on its card opens its workflow and follows the job as it runs: the node
+at work is outlined, the sampler shows its preview, and each output node shows what it made.
+
+**Queued** in the Images filter also shows the jobs waiting in the queue, as the images they will generate. It is
+off by default. These cards have their settings and their prompt's collection and tags, so the filters apply to
+them, and each card sits where its image will: in its row and column, and in its place in the order. A right click
+on one opens its job's menu, or the menu for every selected job when several queued cards are selected. Stars
+given to a queued job go to its image. Delete on queued cards cancels their jobs, after asking.
+
+Queued cards are added to the page you are looking at. They do not count as images, so the number of images and
+the number of pages stay the same with **Queued** on or off.
+
+The collections and tags lists include values that so far only queued jobs have. You can filter by a new
+collection right after queueing jobs for it.
+
+## Opening an image in ComfyUI
+
+Drag an image, a queue row or the live preview onto the canvas. The workflow opens in a new tab named after it.
+Hold Alt while dropping an image to get a Load Image node instead.
+
+## Keys
+
+Every key has a control on screen as well.
+
+| Key | Action |
+|---|---|
+| Arrows | Move the current card |
+| Shift+arrows | Select |
+| Enter | Open the side panel |
+| F | Full screen, or back to the panel |
+| Space | Open New task. With a video in the side panel: play or pause |
+| K | Play or pause a video |
+| M | Turn a video's sound on or off |
+| Shift+← and Shift+→ | With a video in the side panel: a second back or forward |
+| Home | Back to the start of a video |
+| Delete | Delete |
+| 1 to 5 | Give stars |
+| PageUp, PageDown | Next or previous layer of the stacks |
+| Ctrl+Enter, Shift+Enter in New task | Queue at the end, or at the top |
+
+## Where the files go
+
+New images are moved into their space's folder (see [Users and spaces](access.md#users-and-spaces)), then into a folder
+named after their collection:
+
+```
+output/:root:/images/<collection>/<hash>.png
+```
+
+Videos and 3D files go to `videos/` and `3d/` the same way, and a shared space uses `output/<space>/`. The file
+name comes from the file's content. The model and settings are not in the path, because the filters find them.
+Changing a collection moves its images at once. A second copy of a file goes to `output/.trash/duplicates/`.
+
+## Comparing two images
+
+Select two images and press Compare in the selection bar or the image menu. Or choose **Compare with...** on one
+image and pick the other.
+
+| View | Shows |
+|---|---|
+| Side by side | Both images. Zooming or panning one moves the other too |
+| Slider | One image over the other, with a divider to drag |
+| Difference | Black where the images are the same |
+
+The settings that differ, such as the seed, steps or model, are listed. The bar has Swap, Another B, zoom and Fit.
+
+## Artifacts
+
+An image's artifacts are what it was made from, and the pictures kept on the way to it. They are listed in its side
+panel, under **Artifacts**, and a click on one compares it with the image.
+
+| Artifact | Label |
+|---|---|
+| The picture a job was given, such as the first frame of a video made from a picture | Started from |
+| A picture a workflow kept on the way, such as the one before a hires pass | The node's label |
+| The original an enhancement started from | Original |
+| The video an extension continued | Before extending |
+
+A workflow keeps a picture on the way with a **Keep as artifact** node: wire an image into it and give it a label,
+such as "Before hires pass". The pictures are listed in the order the job made them.
+
+**An artifact is a copy with a life of its own.** Being an artifact does not take a picture out of the gallery. A
+picture a video started from stays in the gallery, and so does its artifact copy. Deleting the video for good deletes
+its artifacts, and the picture in the gallery stays. Deleting the picture leaves the video's artifact. The copy takes
+no extra space when the two are on the same drive.
+
+**Nothing is kept for nothing.** An artifact is kept only while its image is in the library or the trash, or its
+job is still waiting or running. The artifacts of a job that failed or was cancelled are deleted once the job has
+ended and they are an hour old. So are those of an image that was deleted without ComfyShelf knowing. Files in the artifacts folder
+that belong to no artifact are deleted too.
+
+**Originals and earlier videos.** An enhanced image takes over the artifacts of its original, so the list runs from the
+first step to the last. An extended video does the same with the video before it, and every earlier version is kept.
+Each original's label says what was done to it next, such as **Before face** or **Before smoother motion**.
+
+Every window that changes a file, such as Enhance, Extend, Smoother motion or Trim, has **Keep the original**. It is
+off by default: the original leaves the gallery and stays as the result's artifact. Turned on, the original stays in
+the gallery too. Auto enhance has the same choice in Tools > Auto enhance, **Keep the originals**.
+
+An original or an earlier video has **Restore** under it, which puts it back in the gallery where it was. A video
+before an extension also has **Extend from here**, which extends that version again with a new prompt.
+
+A picture kept outside ComfyShelf, on ComfyUI's own page, is saved like any image.

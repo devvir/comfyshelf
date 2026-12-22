@@ -1,0 +1,132 @@
+---
+title: New task
+group: Making
+order: 10
+---
+
+# New task
+
+**New task** queues new images. Open it from an image (right click, Space on the selected image, or the side panel), from a
+prompt in the filters, or from the live preview of the running job. The window starts with the settings of that
+image, and every field can be changed:
+
+| Field | What it offers |
+|---|---|
+| Model | Every checkpoint and diffusion model the engine has, GGUF files too, grouped by family |
+| Workflow | The workflows that fit the model. "This image's" reuses the image's whole workflow |
+| Prompt | The image's prompt. A negative prompt shows only where the workflow uses one |
+| Size | The image's size. For a model of another family, the same shape at that family's usual size |
+| Settings | Only the ones the workflow has: sampler, scheduler, CFG, guidance, steps, shift |
+| LoRAs | The image's LoRAs. Add any LoRA the engine has, remove one, or change a strength |
+| Seeds | The same seed, a number of random seeds, or a range such as `1-100, 250` |
+| Collection, tags, other attributes | The source image's values, unless changed here |
+
+**Choices in a prompt.** Text in braces with options split by `|`, such as `a {red|blue|green} car`, picks one
+option for each job, as ComfyUI's own page does. Each job makes its own picks, and the same job always makes the
+same ones. Choices can be nested. The picks apply where the workflow types the prompt into a text encoder; the
+finished images keep the prompt as it was picked.
+
+**Workflows with more than one prompt.** Some workflows have a prompt for each pass, for each part of a video, or
+for a face fix. New task shows the main prompt first. The arrows above it go to the others, each named after its
+node. A change to one prompt applies to that prompt only. The side panel shows them the same way.
+
+**Workflows with two passes.** Some workflows sample in two passes, each with its own model, such as Wan 2.2's high
+noise and low noise models. For these, Settings shows the total steps and the step where the second pass starts.
+Below them, **Passes** shows the settings of both passes together, or of one pass alone. With **Both**, a field shows
+the value the passes share, or Varies, and a change applies to both passes. The seed applies to the first pass. A
+second pass that adds no new noise does not use a seed.
+
+**Wan 2.2 models in pairs.** A Wan 2.2 model comes as two files, one for high noise and one for low noise. Pick the
+high noise file as the model, and the second pass uses its low noise file. The two files must have the same name
+except for the word that tells them apart, such as `High` and `Low`, `H` and `L`, or `high_noise` and `low_noise`.
+Without a low noise file of that name, the second pass keeps the workflow's own. Some finetunes have the 4-step
+speed LoRA merged in. With those, remove the workflow's lightx2v LoRAs in New task.
+
+A Wan model starts either from text (T2V in its name) or from a picture (I2V). New task warns when the model and the
+workflow start from different things.
+
+**Families.** A model's family comes from its folder, such as `SDXL/`, `Pony/` or `Flux.2/`, then from its file
+name. Set it by hand in Tools > Models when ComfyShelf guesses wrong.
+
+**Family folders.** Models are kept in a folder per family, such as `checkpoints/SDXL/` or `loras/Pony/`. When
+ComfyShelf starts, a model sitting directly in `checkpoints/`, `diffusion_models/` or `loras/` moves into its
+family's folder, if its family is known. Files you keep in folders of your own are left where they are.
+
+- A file whose family is unknown stays where it is. Set its family in Tools > Models and it moves at the next start.
+- When the family's folder already holds the same file, the extra copy is removed.
+- When it holds a different file with the same name, neither moves. Tools > Models lists these files.
+- A file in `checkpoints/` that holds only a diffusion model, with no VAE and no text encoder, goes to
+  `diffusion_models/` instead. Sites often label these files as checkpoints.
+
+Workflows and images made before a move keep working. ComfyShelf finds the file under the same name in its new folder.
+
+**Deleting a model.** Root can delete a model file in Tools > Models with the bin at the end of its row. The file is
+removed from the models folder for good. Images made with it stay in the gallery. A model that queued jobs still
+need cannot be deleted until those jobs are cancelled or done.
+
+**Workflows.** The 📂 button opens any API-format workflow from ComfyUI's `user/default/workflows/` folder. A
+workflow made for another family than the model's is refused. **Save to … workflows** keeps the workflow as one of the
+family's own.
+
+**LoRAs.** Each LoRA has a strength for the model. In a workflow that loads a checkpoint, a LoRA also has a
+strength for the text encoder, shown as CLIP. A family's own speed and quality LoRAs, such as DMD2 for SDXL, are
+offered as buttons beside **Add LoRA**.
+
+**Nothing is generated twice.** A job that would generate an image that already exists is skipped, whether the
+image is in the library or in the trash. So is a job that is already queued. The line beside **Queue** counts each
+of these. Random seeds keep going until the asked number of new seeds is found.
+
+New task opened without an image starts with the collection and tags picked in the gallery filters.
+
+**Several images at once.** Select images, then choose New task from the right-click menu, the selection bar, or
+the Space key. You can also pick Images: Selected or All shown inside the window. In the Queue tab, the same works
+for selected jobs. The result is the same as opening each image alone and making the same changes.
+
+- A field shows the value all the images share. Where they differ, it shows Varies.
+- Only the fields you change apply to every image. Everything else stays as each image has it: its prompt, size,
+  model, settings and LoRAs.
+- LoRAs offer three choices: each image's own, the listed LoRAs added to each image's own, or the same list for
+  all. With a template for all of them, such as Convert to video, the images' own LoRAs do not apply: the task uses
+  only the LoRAs listed.
+- Collection, tags and other attributes are locked until a prompt field is changed. Then a value given here goes
+  to every new prompt. Emptying a field that shows Varies goes back to each source's own.
+- A prompt field that varies has Prepend and Append. The text goes before or after each image's own prompt.
+  Typing in the field instead gives every image that prompt in place of its own. Emptying it goes back to each
+  image's own.
+- The seed options work per image. This same seed keeps each image's own seed. A range like 1-10 gives every image
+  those seeds. Seeds already generated or queued are skipped, as for one image.
+- A job that several images would queue is counted once.
+- With another model for all, a different family's images get that family's native size.
+
+Images that cannot be generated again are counted, with the reason.
+
+## The prompt helper
+
+The prompt helper writes prompts for you. Describe what you want in any language, as plainly as you like. A small
+language model in the engine writes the English prompt the model family reads best.
+
+| Style | For | How it writes |
+|---|---|---|
+| Sentences | Z-Image, Flux, Qwen-Image, Chroma and others with a language model as text encoder | Detailed plain sentences: subject, setting, light, kind of picture |
+| Tags | SDXL and SD 1.5 | Short comma-separated phrases, the most important first |
+| Video | Wan 2.2 | The scene, then the motion in order, then the camera |
+
+The language model is Qwen3-4B, from the file `qwen_3_4b.safetensors` in `text_encoders`. Z-Image uses the same
+file. When it is missing, the prompt helper offers to download it.
+
+**In New task**, click **Rewrite...** beside the prompt. Type your words, check the style, and click **Rewrite**.
+Edit the result if you like, then click **Use** to put it in the prompt.
+
+**For many prompts**, select them in Tools > Prompts and click **Rewrite...**. Each result can be corrected. **Keep
+all** keeps them, and **Copy all** copies them, one per line.
+
+**It learns from you.** Every prompt you use or keep is remembered with what you asked for. The next rewrites in
+the same style are shown your closest past corrections as examples. A correction you make once is followed from then
+on.
+
+**In workflows**, ComfyShelf's templates "from your words" write each model's prompt with the prompt helper. The
+written prompts show on the canvas. A style node there may contain `{learned:tags}` (or another style's name): when
+the job is queued, ComfyShelf puts your past corrections there.
+
+To add a style of your own, put a file in the data folder's `prompt_styles/`, written like the files in
+`app/prompting/styles/`. A file with the same name as one of ComfyShelf's replaces it.

@@ -40,6 +40,13 @@ Written for a stranger who has never used ComfyShelf and may not use ComfyUI. Th
 install guide, nothing more: what it is, why it is better, a screenshot, the install command, and links. Everything
 else goes in docs/.
 
+- `docs/guide/` is the user guide, one page per topic. `docs/dev/` is for developers. The app shows both under Help,
+  and the website will too, so write them as pages of a site, not as notes.
+- Each page starts with front matter: `title`, `group` (its place in the menu) and `order`. A new page is a new file,
+  and is listed in `docs/README.md`.
+- A feature that changes what a user sees or does updates its page in the same commit.
+- Design plans, reviews and notes between agents go in `notes/`, never in docs/.
+
 - Plain sentences and short paragraphs. One topic per paragraph, with a heading.
 - Relevance first. A reader wants to know what they can do, not how it is implemented. Hash lengths, SQL, how a
   job is re-queued to reorder it, and which library renders the page do not belong in user docs.
@@ -54,7 +61,7 @@ feature being built, rewrite it.
 ## Code: the rules
 
 - Open-closed. Adding a tab, tool, settings page, compare mode, API route, model source or template is one new
-  file; nothing existing changes. The registries are found by file name (see docs/development.md, "Adding things").
+  file; nothing existing changes. The registries are found by file name (see docs/dev/development.md, "Adding things").
 - Atomic design in `web/src/ui/`: atoms, molecules, organisms, templates. Features build pages from those and never
   use Mantine directly (lint enforces it). Behaviour is fixed once in the shared component, not per instance.
 - Nothing shifts under the cursor. A bar or panel that appears must not push content.

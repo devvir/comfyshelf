@@ -1,4 +1,4 @@
-"""What this engine holds, for ComfyShelf's queue to choose by (docs/multi-gpu.md): GET /comfyshelf/state says which
+"""What this engine holds, for ComfyShelf's queue to choose by (notes/multi-gpu.md): GET /comfyshelf/state says which
 models are loaded and how much of the card's memory they take, how much of the card is free (whoever uses the rest),
 and the most memory the last job took. ComfyUI's own /system_stats does not say what is loaded, and on some cards
 counts only its own use.

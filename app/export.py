@@ -1,4 +1,4 @@
-"""What another ComfyShelf reads of this one when it imports it (docs/design/import.md): a summary, a consistent copy
+"""What another ComfyShelf reads of this one when it imports it (notes/design/import.md): a summary, a consistent copy
 of the database, the files of each kind, and one file at a time. Root's alone (routes/export.py): root sees every
 space. Nothing here changes anything."""
 from __future__ import annotations

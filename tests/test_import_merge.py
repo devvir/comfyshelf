@@ -1,4 +1,4 @@
-"""Importing another ComfyShelf, the merge (docs/design/import.md, section 3): what was fetched moves into place and
+"""Importing another ComfyShelf, the merge (notes/design/import.md, section 3): what was fetched moves into place and
 the other database is merged into this one. It only adds, follows the answers to the questions, and run again adds
 nothing twice."""
 import json

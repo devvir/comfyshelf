@@ -1,4 +1,4 @@
-"""Importing another ComfyShelf, the fetch stage (docs/design/import.md): the files this install lacks come over into
+"""Importing another ComfyShelf, the fetch stage (notes/design/import.md): the files this install lacks come over into
 staging folders, checked, and an interrupted fetch goes on where it stopped. Nothing of this install changes."""
 import hashlib
 import threading

@@ -1,4 +1,4 @@
-"""The import's last stage (docs/design/import.md, section 3): the staged files move into place and the other
+"""The import's last stage (notes/design/import.md, section 3): the staged files move into place and the other
 install's database is merged into this one, kind by kind. It only adds: nothing of this install is replaced, except
 where a question was answered "theirs".
 

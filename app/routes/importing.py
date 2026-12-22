@@ -1,4 +1,4 @@
-"""Importing another ComfyShelf into this one (docs/design/import.md, app/importing). Root's alone. Each stage runs on
+"""Importing another ComfyShelf into this one (notes/design/import.md, app/importing). Root's alone. Each stage runs on
 its own thread: a request starts it and answers at once; the page follows it through the "import.changed" event."""
 from __future__ import annotations
 

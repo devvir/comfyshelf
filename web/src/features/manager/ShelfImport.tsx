@@ -1,4 +1,4 @@
-// Importing another ComfyShelf (Tools > Import, docs/design/import.md): its address and root's password, a check that
+// Importing another ComfyShelf (Tools > Import, notes/design/import.md): its address and root's password, a check that
 // counts what each kind would bring, a box per kind, the questions that apply, then one Import that fetches and
 // merges. It only adds to this install. The server does the work; this page follows it ("import.changed").
 import { useEffect, useState } from 'react';

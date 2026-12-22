@@ -1,3 +1,9 @@
+---
+title: Writing a module of image attributes
+group: Developers
+order: 92
+---
+
 # Writing a module of image attributes
 
 A module adds attributes that images can have, and can add new types of attribute with their own look. ComfyShelf's

@@ -2,7 +2,7 @@
 with a manifest.json ({"id", "label", "version"}), and code the app runs, like a ComfyUI custom node pack:
 
 - server.py  defines MODULE (a Module of attributes, with their hooks) and may define TYPES (new types)
-- page.js    an ES module whose `ui` is a TypeUI or a ModuleUI, or `uis` a list of them (docs/modules.md)
+- page.js    an ES module whose `ui` is a TypeUI or a ModuleUI, or `uis` a list of them (docs/dev/modules.md)
 
 A module is installed from a .zip (uploaded, or fetched from a link root gives); it replaces one with its id."""
 from __future__ import annotations

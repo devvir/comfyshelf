@@ -1,0 +1,41 @@
+# ComfyShelf documentation
+
+The same pages are in the app, under Help.
+
+## Start
+
+- [Getting started](guide/getting-started.md)
+- [Installing and running](guide/install.md)
+- [Bringing in what you have](guide/importing.md)
+
+## Making
+
+- [New task](guide/new-task.md)
+- [Enhancing images](guide/enhance.md)
+- [Video](guide/video.md)
+
+## Library
+
+- [The gallery](guide/gallery.md)
+- [Attributes](guide/attributes.md)
+- [Inspect](guide/inspect.md)
+
+## Engine
+
+- [Models](guide/models.md)
+- [The queue and the GPUs](guide/queue.md)
+- [The canvas](guide/canvas.md)
+- [The Tools tab](guide/tools.md)
+
+## Setup
+
+- [Phone and desktop app](guide/phone.md)
+- [Access and users](guide/access.md)
+- [Settings](guide/settings.md)
+- [Command line](guide/command-line.md)
+- [Limits](guide/limits.md)
+
+## Developers
+
+- [Developing ComfyShelf](dev/development.md)
+- [Writing a module of image attributes](dev/modules.md)

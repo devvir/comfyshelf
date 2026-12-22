@@ -1,4 +1,4 @@
-"""What in the other install's database is the same as something here (docs/design/import.md, section 3). The look
+"""What in the other install's database is the same as something here (notes/design/import.md, section 3). The look
 stage counts with it, and the merge uses the same answers, so the two never disagree."""
 from __future__ import annotations
 

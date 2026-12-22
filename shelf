@@ -569,7 +569,7 @@ hardware() {  # the engine's build and devices for this machine's GPU: .env and 
       side_engines "$hw" "$(port ENGINES)" ""
     elif [ "$found" -le 1 ] || [ "$n" -lt 1 ]; then card_devices "$hw" all   # one card (or none told apart): the engine sees what there is, as ever
       side_engines "$hw" 1 ""
-    else   # several cards: an engine for each one used, which sees its own card and no other (docs/multi-gpu.md)
+    else   # several cards: an engine for each one used, which sees its own card and no other (notes/multi-gpu.md)
       ports=$(engine_ports "$n") urls= i=1
       printf '%s\n' "$cards" | while read -r card render idx; do
         p=$(echo "$ports" | cut -d, -f"$i")
@@ -586,7 +586,7 @@ hardware() {  # the engine's build and devices for this machine's GPU: .env and 
       done
       if [ "$n" -gt 1 ]; then
         for p in $(echo "$ports" | tr , ' '); do urls="${urls:+$urls,}http://127.0.0.1:$p"; done
-        # one more engine, which sees every card: for a job that is given all of them (Speed, docs/multi-gpu.md). It
+        # one more engine, which sees every card: for a job that is given all of them (Speed, notes/multi-gpu.md). It
         # is not started with the rest (its profile): the app has the builder start it when Speed is turned on
         all_port=$(engine_ports "$((n + 1))" | cut -d, -f"$((n + 1))")
         echo "  engine-all:"
@@ -738,7 +738,7 @@ side_engines() {  # HW N CARDS: small engines beside each card's, for quick jobs
 }
 
 more_engines() {  # N: the services of the engines after the first (engine-2, engine-3...), and their addresses for the API.
-                  # Each is the engine again, in its own container, on its own port (docs/multi-gpu.md)
+                  # Each is the engine again, in its own container, on its own port (notes/multi-gpu.md)
   n=${1:-1}
   case $n in ''|*[!0-9]*) n=1 ;; esac
   [ "$n" -gt 1 ] || return 0

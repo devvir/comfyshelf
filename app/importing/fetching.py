@@ -1,4 +1,4 @@
-"""The import's second stage (docs/design/import.md): the files this install lacks are downloaded into staging
+"""The import's second stage (notes/design/import.md): the files this install lacks are downloaded into staging
 folders. Nothing of this install changes: an import stopped here leaves it as it was.
 
 Each file goes to <staging>/<its path>.part first and takes its name once whole and checked against its sha256. A

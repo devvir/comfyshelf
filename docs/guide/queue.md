@@ -1,0 +1,157 @@
+---
+title: The queue and the GPUs
+group: Engine
+order: 31
+---
+
+# The queue and the GPUs
+
+## The machine's load
+
+The top bar shows how busy the machine is: the share of its processors in use, the memory in use, and the swap in
+use when the machine has swap. A figure turns red when it is high. The figures update by themselves every two seconds.
+
+To hide them, turn off **Show CPU and memory** in Settings, ComfyUI, Machine. They are also hidden in a narrow window.
+Each card's own memory is shown in the Queue tab.
+
+## The Queue tab
+
+ComfyShelf keeps the queue itself and hands the engine one job at a time (one for each card, on a machine with several GPUs). The queue survives a restart of the
+engine or of ComfyShelf.
+
+The tab shows the running job with its progress, then the waiting jobs, then the finished ones. A failed job shows
+its error. Each row has the prompt, model, LoRAs, size, settings and seed. ▸ opens a job's details, and a double
+click opens New task from the job.
+
+| To | Use |
+|---|---|
+| Select jobs | Click, Ctrl+click, Shift+click, Ctrl+A, or a group's header |
+| New task from jobs | Space, a double click, or **New task...** in the selection bar |
+| Cancel jobs | Delete, or Cancel in the selection bar |
+| Sort the list | Order, or a column header. Sorting changes the list, not the queue |
+| Filter and group | By prompt, model, LoRA, family or seed |
+| Remove duplicates | **Remove N duplicates**. A job that repeats a job ahead of it is marked *repeat* |
+| Give a collection and tags | **Attributes...** |
+
+The list shows 100 jobs per page. Selecting, filtering and grouping cover the whole queue.
+
+The Prompt column shows a prompt's collection, or its text when it has none. Sorting by Prompt follows what the
+column shows, then the prompt itself, as the gallery sorts prompts. The jobs of one prompt stay together.
+
+**Root also runs the queue.** These controls are root's alone:
+
+- ▶/⏸ pauses after the running job is done. ■ stops now, and the running job goes back to the top.
+- Top, Up, Down, Bottom, a drag or Alt+↑/↓ move the selected jobs. The selection moves as one block.
+- Each job shows how long it should take and when it should start. The estimates come from how long earlier jobs
+  with the same model, size and steps took. A job with nothing to go by shows `?`.
+
+**Other users** see only their own jobs, as waiting or running. They can add jobs and cancel their own.
+
+**ComfyUI's own page** is on the engine's port, on this machine only. Run `./shelf comfyui` to get its link. The
+link holds the engine's key, so do not share it. The browser keeps the key after the first visit.
+
+**Jobs queued in ComfyUI's own page** show their settings and the time they have run. ComfyUI sends progress and
+previews only to the page that queued a job. A preview for those jobs needs
+[ComfyUI-bleh](https://github.com/blepping/ComfyUI-bleh), with `publish_last_preview: true` in its
+`blehconfig.yaml`.
+
+### A machine with several GPUs
+
+On a machine with two or more graphics cards of the same maker, `./shelf` sets up one engine for each card. As many
+jobs run at once as there are cards. Nothing has to be set, and workflows stay as they are.
+
+ComfyShelf chooses which waiting job each free card takes. It aims to finish the queue sooner, so jobs do not always
+run in the order shown:
+
+- A card takes a job it already has the model for, so models are loaded less often.
+- A job that needs more memory than a card has free goes to a card with room.
+- A job that runs out of memory on one card is tried once on a card with more room.
+- A job passed over many times is taken next.
+
+A job taken ahead of others says why in the Queue, for example *Same model*.
+
+Root sees each card above the queue, with what it is doing and how much of its memory is free. Root can also keep
+waiting jobs for one card: right click the jobs, then **Run on**. **Any card** frees them again.
+
+**Stopping one card.** The button beside a card above the queue stops that card's engine, for example to use the
+card for something else for a while. The job running on the card goes back to the front of the queue, and the other
+cards carry on. The same button starts the card again.
+
+**Choosing the cards.** Tools > ComfyUI lists every card of the machine. Untick a card and press **Use these
+cards** to run ComfyShelf without it. ComfyShelf restarts, and running jobs go back to the queue. The same list has
+each card's engine log. From a terminal, `./shelf cards` lists the cards, `./shelf cards 1` uses only the first,
+and `./shelf cards all` uses every card.
+
+**Every card on one job (experimental).** Turn on **Every card on one job** in Settings, ComfyUI, Several cards. A
+job that is alone in the queue, with nothing running, then uses every card at once, which can make it up to twice
+as fast. The Queue shows **Every card** on such a job, with the reason *Alone in the queue*.
+
+- It only helps a job with CFG above 1. A job with CFG 1 runs on one card as before.
+- With two or more jobs waiting, each card takes its own job, which finishes the queue sooner.
+- The cards must be of one kind.
+- Short jobs stay on one card: see **Only for jobs longer than**.
+- ComfyUI documents this for matching NVIDIA cards. On other cards it may not work. A job that fails this way runs
+  again on one card, and ComfyShelf waits five minutes before it tries every card again.
+
+While the setting is on, root sees **Every card** beside the cards above the queue: *Ready*, or *Not available*
+with the reason when the pointer is on it.
+
+| Setting (Settings, ComfyUI, Several cards) | Default |
+|---|---|
+| Prefer the loaded model | On |
+| Look ahead | 20 jobs |
+| Passed over at most | 10 times |
+| Set a card aside after | 3 failures in a row |
+| Try the card again after | 60 seconds |
+| Every card on one job | Off |
+| Only for jobs longer than | 20 seconds |
+
+A card whose engine keeps failing is set aside and tried again later. Its jobs go to the other cards meanwhile.
+
+To keep a card for other programs, write the numbers of the cards to use in `.shelf/engine/cards` (for example
+`1`), then run `./shelf` again.
+
+### Side engines
+
+A side engine is a small second engine on a card, beside the card's main one. Side engines run Inspect jobs that use
+Counts alone. Those jobs then never wait behind a long job, and a long job never waits behind them.
+
+**Side engines per card** in Settings, ComfyUI, Inspect is **Auto** at first. Auto starts side engines when Counts
+jobs are queued, and stops them five minutes after the last one. It adds them a few at a time, as long as the card
+has memory to spare and the machine has RAM to spare. It measures what each one really takes from how the free
+memory fell when it added the last ones, once each of them has finished a job, so another program using the card
+is taken into account. A side engine holds about 2 to 3 GB of the machine's memory while it works. When the
+machine or the card runs short of memory, Auto stops some at once. On a card that
+also makes images, it keeps free what that card's last job needed.
+
+Counts runs its detectors on the engine's card, and on the processor only where the card cannot run them. Reading
+each picture and preparing it for the detectors still takes the processor, so each side engine uses one processor
+thread, and Auto runs at most as many side engines as the machine has threads, less two for everything else.
+
+With a card for Inspect (below), Auto runs side engines on that card only. Without one, it runs them on every card.
+**Off** runs none, and a number runs that many on every card, whether jobs are queued or not.
+
+While at least one side engine runs, the cards' main engines leave Counts jobs to the side engines. When none runs,
+the main engines take those jobs as usual.
+
+Inspect runs with Counts and another checker stay on the main engines. There, Counts decides which images the other
+checker looks at.
+
+**A card for Inspect.** On a machine with several cards, set **Card for Inspect** to a card's number. While Inspect
+jobs wait, that card runs only Inspect jobs, and the other cards run everything else. When no Inspect job waits, the
+card runs any job again. A job the card is running when Inspect jobs arrive finishes first.
+
+With Auto, Counts then runs on as many side engines as that card has room for, and the other checkers on its main
+engine at the same time.
+
+| Setting (Settings, ComfyUI, Inspect) | Default |
+|---|---|
+| Side engines per card | Auto; or Off, or 1 to 16 on every card |
+| Card for Inspect | 0 (none) |
+| Images per Inspect job | 1, up to 64 |
+
+**Images per Inspect job.** Each job has a fixed cost: handing it and its images to the engine, and reading the
+results back. For a quick checker like Counts that cost can be most of the time. Checking several images per job
+pays it once for all of them. If one image of a job fails, the whole job fails, and its images can be checked again.
+
+`./shelf` sets up 16 side engines per card. To set up more, write `SIDE_MAX=24` in `.env`, then run `./shelf` again.

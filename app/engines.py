@@ -1,4 +1,4 @@
-"""The engines: one ComfyUI for each card, each running one job at a time (docs/multi-gpu.md). The queue hands every
+"""The engines: one ComfyUI for each card, each running one job at a time (notes/multi-gpu.md). The queue hands every
 free engine its next job (jobqueue.tick, dispatch.pick). A machine with one card has one engine, and nothing here
 changes how it behaves.
 

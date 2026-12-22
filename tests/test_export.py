@@ -1,4 +1,4 @@
-"""Another ComfyShelf reads this one through /api/export (docs/design/import.md): a summary, the files of each kind,
+"""Another ComfyShelf reads this one through /api/export (notes/design/import.md): a summary, the files of each kind,
 one file at a time, and a copy of the database. Nothing outside a kind's folder can be read."""
 import shutil
 import sqlite3

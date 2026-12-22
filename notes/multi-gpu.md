@@ -1,7 +1,7 @@
 # Multi-GPU: one engine per card
 
 Design plan for using every GPU in the machine. Written for the agents that review and build it, not for users.
-Keep this document in step with what is built. The user-facing description goes in [reference.md](reference.md) once
+Keep this document in step with what is built. The user-facing description goes in [the guide](../docs/guide/) once
 the feature runs on real cards.
 
 **Status (13 December 2026).** The plan was reviewed and the review answered (both below); where they differ from

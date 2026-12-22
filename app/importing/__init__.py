@@ -1,4 +1,4 @@
-"""Importing another ComfyShelf (docs/design/import.md): it adds to this one and never replaces anything here.
+"""Importing another ComfyShelf (notes/design/import.md): it adds to this one and never replaces anything here.
 
 Three stages, one import at a time:
   check  the other install's database and file lists come over (look.py): what would come, and the questions

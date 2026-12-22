@@ -1,4 +1,4 @@
-"""./shelf import ADDRESS: the import of another ComfyShelf from the terminal (docs/design/import.md, section 7). It asks
+"""./shelf import ADDRESS: the import of another ComfyShelf from the terminal (notes/design/import.md, section 7). It asks
 this install's own page to do it, as Tools > Import does, signed in as root (whoever runs it here runs ComfyShelf).
 The questions are asked here, each with its suggested answer as the default; without a terminal, those answers are
 taken."""

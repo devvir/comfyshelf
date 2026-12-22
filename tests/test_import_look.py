@@ -1,4 +1,4 @@
-"""Importing another ComfyShelf, the look stage (docs/design/import.md): what an import would bring is counted against
+"""Importing another ComfyShelf, the look stage (notes/design/import.md): what an import would bring is counted against
 this install, with the questions that apply. Nothing here changes."""
 import json
 import sqlite3

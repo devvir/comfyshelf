@@ -1,4 +1,4 @@
-"""Which waiting job a free engine takes next (docs/multi-gpu.md, section 3 and its review). One function without
+"""Which waiting job a free engine takes next (notes/multi-gpu.md, section 3 and its review). One function without
 side effects, so every rule can be tested without an engine.
 
 The aim is the most work done, not the line's order kept: a job further down is taken ahead of others when that saves

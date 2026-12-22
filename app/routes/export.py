@@ -1,4 +1,4 @@
-"""Another ComfyShelf importing this one reads it here (docs/design/import.md, app/export.py). Root's alone: root
+"""Another ComfyShelf importing this one reads it here (notes/design/import.md, app/export.py). Root's alone: root
 sees every space. Nothing here changes anything."""
 from __future__ import annotations
 

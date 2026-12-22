@@ -6,7 +6,7 @@ ComfyUI is the most capable tool for generating images with open models, and the
 wraps it in a web app that handles the setup, generates images from a simple form, and keeps your library organized.
 The ComfyUI canvas stays one click away for when you want it.
 
-![The gallery, with one image's settings open](docs/gallery.png)
+![The gallery, with one image's settings open](docs/images/gallery.png)
 
 ## What you get
 
@@ -51,10 +51,12 @@ The first start asks three questions, each with a default you keep by pressing E
 
 ## Learn more
 
-- [Reference](docs/reference.md): every feature and setting, and the command line.
-- [Developing ComfyShelf](docs/development.md): how the code is laid out, and the tests.
-- [Using ComfyShelf from your phone](docs/reference.md#install-and-notifications)
-- [Users and spaces](docs/spaces.md)
+The [documentation](docs/README.md) covers every feature and setting. The same pages are in the app, under Help.
+
+- [Getting started](docs/guide/getting-started.md)
+- [Installing and running](docs/guide/install.md), on Linux, macOS and Windows
+- [Using ComfyShelf from your phone](docs/guide/phone.md)
+- [Developing ComfyShelf](docs/dev/development.md)
 
 ## License
 

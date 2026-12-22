@@ -691,7 +691,7 @@ def test_the_queue_search_finds_words_in_any_case_and_any_order_in_all_a_job_say
         assert not queue.found(q, j), q
 
 
-# ---------------------------------------------------------------- several engines (docs/multi-gpu.md)
+# ---------------------------------------------------------------- several engines (notes/multi-gpu.md)
 @pytest.fixture
 def two(tmp_path):
     """Two engines, as a machine with two cards has."""

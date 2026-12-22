@@ -1,6 +1,12 @@
+---
+title: Developing ComfyShelf
+group: Developers
+order: 91
+---
+
 # Developing ComfyShelf
 
-For people who change the code. What the app does for its users is in the [reference](reference.md).
+For people who change the code. What the app does for its users is in the [guide](../guide/).
 
 ## Working on ComfyShelf
 
