@@ -26,6 +26,13 @@ there, in any language. The prompt helper splits it into parts and writes a prom
 
 ### Long videos
 
+| Template | Sound | Keeps the same person | Prompts | Each part |
+|---|---|---|---|---|
+| Long video, a prompt per part (Wan 2.2) | No | Best | One per part | About 5 seconds |
+| Long story from your words (Wan 2.2) | No | Best | Your story, split for you | About 5 seconds |
+| Long video with sound (LTX-2.5) | Yes | Less well over many parts | One per part | 8 seconds |
+| Long video with sound (MiniMax H3) | Yes, stereo | Well | One for the whole video | Blended, no seams |
+
 **Long video, a prompt per part** and **Long story from your words** make a video of any length from a picture. The
 video is made in parts of about five seconds. Each part continues the motion of the part before and keeps to the
 picture, so faces and clothes stay the same even when they are out of view between parts. These templates use Wan 2.2
