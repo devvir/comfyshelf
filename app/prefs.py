@@ -212,9 +212,14 @@ class Models(Page):  # shown in Tools > Models, beside the models it acts on
     archiving: Archiving = section(Archiving, "Archiving")
 
 
+class Machine(Section):  # the machine's processors and memory in the top bar (app/machine.py)
+    load: Bool = S(True, "Show CPU and memory", "bool", "in the top bar")
+
+
 class Comfy(Page):
     model_config = page("ComfyUI", "comfy")
     server: Server = section(Server, "")
+    machine: Machine = section(Machine, "Machine")
     cards: Cards = section(Cards, "Several cards")
     side: Side = section(Side, "Inspect")
     tokens: Tokens = section(Tokens, "Downloads")

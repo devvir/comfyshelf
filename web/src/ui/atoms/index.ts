@@ -13,5 +13,6 @@ export { Thumb, Notice, ProgressBar, Tip, ExpandButton, Table, tableText, Accord
 export { Resizer, clamp } from './Resizer';
 export { AliasText } from './AliasText';
 export { Near, type NearProps } from './Near';
+export { Meter, type MeterProps } from './Meter';
 export { TagsField } from './TagsField';
 export { Group, Stack, Text, Title, Paper, Loader, useDebouncedCallback, useDebouncedValue } from './Layout';

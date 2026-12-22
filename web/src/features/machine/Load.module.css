@@ -1,0 +1,2 @@
+.load { display: inline-flex; align-items: center; gap: 14px; }
+@media (max-width: 1250px) { .load { display: none; } }  /* a narrow window: the tabs and the tools come first */

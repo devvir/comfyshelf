@@ -2254,6 +2254,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/machine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Load
+         * @description As last read (the events say each new read). on: the setting; off, nothing is read.
+         */
+        get: operations["load_api_machine_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/manager/apply": {
         parameters: {
             query?: never;
@@ -6303,6 +6323,21 @@ export interface components {
             n: number;
             /** Used */
             used: boolean;
+        };
+        /** MachineLoad */
+        MachineLoad: {
+            /** Cpu */
+            cpu?: number | null;
+            /** On */
+            on: boolean;
+            /** Ram Total */
+            ram_total?: number | null;
+            /** Ram Used */
+            ram_used?: number | null;
+            /** Swap Total */
+            swap_total?: number | null;
+            /** Swap Used */
+            swap_used?: number | null;
         };
         /** Measure */
         Measure: {
@@ -12088,6 +12123,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    load_api_machine_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineLoad"];
                 };
             };
         };

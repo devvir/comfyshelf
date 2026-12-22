@@ -8191,6 +8191,75 @@
     "title": "MachineCard",
     "type": "object"
    },
+   "MachineLoad": {
+    "additionalProperties": false,
+    "properties": {
+     "cpu": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cpu"
+     },
+     "on": {
+      "title": "On",
+      "type": "boolean"
+     },
+     "ram_total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ram Total"
+     },
+     "ram_used": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ram Used"
+     },
+     "swap_total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Swap Total"
+     },
+     "swap_used": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Swap Used"
+     }
+    },
+    "required": [
+     "on"
+    ],
+    "title": "MachineLoad",
+    "type": "object"
+   },
    "Measure": {
     "additionalProperties": false,
     "properties": {
@@ -20285,6 +20354,25 @@
      }
     },
     "summary": "Forget Collections"
+   }
+  },
+  "/api/machine": {
+   "get": {
+    "description": "As last read (the events say each new read). on: the setting; off, nothing is read.",
+    "operationId": "load_api_machine_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MachineLoad"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Load"
    }
   },
   "/api/manager/apply": {

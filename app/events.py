@@ -38,6 +38,7 @@ EVENTS: dict[str, str] = {
     "image.restored": "Images came back from the trash. ids.",
     "artifact.kept": "Pictures were kept as artifacts of the images of these jobs (artifacts.py). jobs.",
     "prompt.rewritten": "The prompt helper's language model answered a rewrite, or could not (app/prompting). id.",
+    "machine.load": "The machine's load was read (machine.py). cpu (0-100), ram_used, ram_total, swap_used, swap_total (bytes).",
     "job.queued": "Jobs were added to the queue. ids.",
     "jobs.read": "Waiting jobs were read: their cards (the gallery's Queued) and their summaries are there.",
     "image.queued": "Jobs started: the images they are making are in the gallery (placeholders.py). ids; was: [waiting card, new card] for each.",

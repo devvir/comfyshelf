@@ -12,6 +12,7 @@ import { queryClient } from '../../api/queries';
 import { useJobToasts, LABEL } from './jobs';
 import { switchProfile, useAccess } from '../access/AccessGate';
 import { DownloadsButton } from '../downloads/DownloadsButton';
+import { MachineLoad } from '../machine/Load';
 import { showMenuAt, type MenuEntry } from '../../ui';
 import s from './Header.module.css';
 
@@ -62,6 +63,7 @@ export function Header() {
       <span className={s.spacer} />
       {shown && <span className={s.job}>{LABEL[job!.name!] || job!.name} {job!.done}/{job!.total || '…'}
         <ProgressBar w={120} value={job!.running ? (job!.total ? 100 * job!.done / job!.total : 0) : 100} /></span>}
+      <MachineLoad />
       <DownloadsButton />
       <Space />
       <span className={s.tools}>

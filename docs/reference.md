@@ -886,6 +886,14 @@ Right after you open the preview, or click it, the preview has the keyboard, and
 minimises it, Enter opens the running job in the side panel, and Space starts a new task from it. A click or a key
 anywhere else gives the keyboard back to the page.
 
+## The machine's load
+
+The top bar shows how busy the machine is: the share of its processors in use, the memory in use, and the swap in
+use when the machine has swap. A figure turns red when it is high. The figures update by themselves every two seconds.
+
+To hide them, turn off **Show CPU and memory** in Settings, ComfyUI, Machine. They are also hidden in a narrow window.
+Each card's own memory is shown in the Queue tab.
+
 ## The Queue tab
 
 ComfyShelf keeps the queue itself and hands the engine one job at a time (one for each card, on a machine with several GPUs). The queue survives a restart of the

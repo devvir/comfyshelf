@@ -2956,3 +2956,21 @@ test('the gallery opens on the page as last shown while a slow server reads it a
   await expect(page.locator('[data-confirming]')).toHaveCount(0, { timeout: 8000 });  // read: as it is now
   await expect(cards(page)).toHaveCount(28);
 });
+
+test('the top bar shows the machine\'s CPU and memory, kept by what the server says; a setting hides them', async ({ page }) => {
+  const cpu = page.getByRole('meter', { name: 'CPU' }), ram = page.getByRole('meter', { name: 'RAM' });
+  await expect(cpu).toBeVisible();
+  await expect(ram).toHaveAttribute('aria-valuetext', /^\d+(\.\d)?\/\d+(\.\d)? GB$/);
+  const said: string[] = [];
+  page.on('request', r => { if (r.url().includes('/api/machine')) said.push(r.url()); });
+  await expect(cpu).toHaveAttribute('aria-valuetext', /^\d+%$/, { timeout: 8000 });  // the first read has no figure yet: the next comes by itself
+  expect(said).toEqual([]);  // said by the server, not asked for again
+  try {
+    await page.request.put('/api/prefs', { data: { key: 'comfy.machine.load', value: false } });
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Settings' })).toBeVisible();
+    await expect(cpu).toHaveCount(0);
+  } finally {
+    await page.request.put('/api/prefs', { data: { key: 'comfy.machine.load', value: true } });
+  }
+});
