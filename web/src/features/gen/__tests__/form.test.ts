@@ -42,6 +42,17 @@ describe('the New task form', () => {
     expect(carry(next, was, 'sdxl', true, new Set()).settings).toEqual({ steps: 12, sampler: 'euler' });
   });
 
+  it('keeps each part\'s prompt when the workflow is built again with more parts (its prompts under new keys)', () => {
+    const part = (k: number, node: number) => ({ key: `text:${node}:text`, label: 'Prompt', type: 'text', value: `part ${k}`, prompt: `Part ${k} prompt`, role: 'positive' });
+    const four = template({ settings: [part(2, 10), part(3, 11), part(4, 12)] } as Partial<GenTemplate>);
+    const six = template({ settings: [part(2, 20), part(3, 21), part(4, 22), part(5, 23), part(6, 24)] } as Partial<GenTemplate>);
+    const touched = new Set(['set:text:10:text', 'set:text:12:text']);
+    const was: Form = { ...formFrom(four, seeds), settings: { 'text:10:text': 'she waves', 'text:11:text': 'part 3', 'text:12:text': 'she runs' } };
+    const f = carry(six, was, 'sdxl', false, touched, four);
+    expect(f.settings).toEqual({ 'text:20:text': 'she waves', 'text:21:text': 'part 3', 'text:22:text': 'she runs', 'text:23:text': 'part 5', 'text:24:text': 'part 6' });
+    expect(touched.has('set:text:20:text') && touched.has('set:text:22:text') && !touched.has('set:text:21:text')).toBe(true);  // still yours: sent
+  });
+
   it('takes what came along only where the workflow has a place for it', () => {
     const t = template({ resizable: false } as Partial<GenTemplate>), touched = new Set<string>();
     const f = filled(t, formFrom(t, seeds), { positive: 'a park', settings: { steps: 25, sampler: 'unknown', cfg: 7 }, size: [640, 640], seed: 42 }, touched);

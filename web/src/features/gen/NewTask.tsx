@@ -83,7 +83,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
       if (here && here.file !== t.model) setPick(p => ({ ...p, model: here.file, by: 'model' }));
     } else {
       const was = family.current;  // read now: by the time the form is worked out, it already names the new family
-      setForm(f => f && carry(t, f, was, pick.by === 'model', touched.current));
+      setForm(f => f && carry(t, f, was, pick.by === 'model', touched.current, formOf));
     }
     family.current = t.family;
     setFormOf(t);

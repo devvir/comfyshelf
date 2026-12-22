@@ -24,13 +24,21 @@ export function formFrom(t: GenTemplate, seeds: Seeds): Form {
 
 /** What you changed by hand stays, whatever the model or workflow (the LoRAs too); within a family, another model
  * also keeps the settings as they are. The rest comes from the new model and workflow (their own size, steps...). */
-export function carry(t: GenTemplate, was: Form, wasFamily: string, byModel: boolean, touched: Set<string>): Form {
+/** What a setting is, the same in another workflow: a prompt's words by the prompt's name ("Part 2 prompt") and
+ * role, since their keys name nodes, which differ when a workflow is built again (more parts); else its key. */
+const sameAs = (x: GenTemplate['settings'][number]) => x.prompt ? `prompt:${x.prompt}:${x.role}:${x.label}` : x.key;
+
+export function carry(t: GenTemplate, was: Form, wasFamily: string, byModel: boolean, touched: Set<string>, before?: GenTemplate | null): Form {
   const kin = wasFamily === t.family, mine = (k: string) => touched.has(k), f = formFrom(t, was.seeds);
   if (mine('loras')) { f.loras = was.loras; f.lorasMode = was.lorasMode; }
+  const keyWas = new Map((before?.settings ?? []).map(x => [sameAs(x), x.key]));  // a setting here: its key in the workflow before
   for (const x of t.settings) {
-    const v = was.settings[x.key];
-    if (!((kin && byModel) || mine('set:' + x.key)) || v === undefined || Number.isNaN(v)) continue;
-    if (x.type !== 'select' || (x.options || []).includes(v)) f.settings[x.key] = v;
+    const old = keyWas.get(sameAs(x)) ?? x.key, v = was.settings[old];
+    if (!((kin && byModel) || mine('set:' + old)) || v === undefined || Number.isNaN(v)) continue;
+    if (x.type !== 'select' || (x.options || []).includes(v)) {
+      f.settings[x.key] = v;
+      if (mine('set:' + old)) touched.add('set:' + x.key);  // still yours, under its new key
+    }
   }
   if (mine('size') && t.resizable && was.size.every(n => n > 0)) f.size = was.size;
   if (t.prompt.editable) {  // the typed prompt, into the new workflow's shape (one text, or G and L)
