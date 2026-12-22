@@ -5,6 +5,8 @@ const amber: MantineColorsTuple = ['#fff8e1', '#ffefc0', '#ffe194', '#ffd166', '
 const sky: MantineColorsTuple = ['#e5f7ff', '#c2ecff', '#97dfff', '#6cd2ff', '#5ccbff', '#38b8f2', '#1d9bd6', '#147cb0', '#0e5f88', '#094463'];
 const dark: MantineColorsTuple = ['#e8ebf1', '#c3c8d2', '#9aa2b1', '#7d8698', '#4a5261', '#2c323c', '#1e232c', '#161a21', '#0f1216', '#0a0c0f'];
 
+const FLOATING_Z = 1000;  // above any window (a window opened over another rises by one each)
+
 export const theme = createTheme({
   primaryColor: 'amber',
   primaryShade: { light: 6, dark: 5 },
@@ -16,10 +18,12 @@ export const theme = createTheme({
   focusRing: 'auto',
   components: {
     Button: { defaultProps: { variant: 'default' } },
-    Tooltip: { defaultProps: { openDelay: 400, withArrow: true } },
+    // lists, menus and tips open over every window, also one opened over another (ui/organisms/Dialog: 200, 400 and up)
+    Tooltip: { defaultProps: { openDelay: 400, withArrow: true, zIndex: FLOATING_Z } },
     Modal: { defaultProps: { centered: true, overlayProps: { backgroundOpacity: 0.55, blur: 6 }, radius: 'lg' } },
-    Menu: { defaultProps: { radius: 'md', shadow: 'xl' } },
-    Popover: { defaultProps: { radius: 'md', shadow: 'xl' } },
+    Menu: { defaultProps: { radius: 'md', shadow: 'xl', zIndex: FLOATING_Z } },
+    Popover: { defaultProps: { radius: 'md', shadow: 'xl', zIndex: FLOATING_Z } },
+    Combobox: { defaultProps: { zIndex: FLOATING_Z } },
   },
 });
 

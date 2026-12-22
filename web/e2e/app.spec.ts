@@ -2212,6 +2212,17 @@ test('the prompt helper: your words rewritten for the model family, your correct
     await task.getByRole('button', { name: 'Rewrite...' }).click();
     const helper = page.getByRole('dialog', { name: 'Rewrite the prompt' });
     await expect(helper.getByLabel('Your words')).not.toHaveValue('');  // the prompt as it is, to start from
+    const style = helper.getByRole('combobox', { name: 'Style' });
+    const was = await style.inputValue();
+    await style.click();  // its list opens over the window (a window opened over another), and a style can be picked
+    const list = page.getByRole('listbox', { name: 'Style' });
+    const other = list.getByRole('option').filter({ hasNotText: was }).first();
+    const picked = (await other.textContent())?.trim() ?? '';
+    await other.click();
+    await expect(style).toHaveValue(picked);
+    await style.click();
+    await list.getByRole('option', { name: was, exact: true }).click();
+    await expect(style).toHaveValue(was);
     await helper.getByLabel('Your words').fill('un zorro rojo en la nieve');
     await helper.getByRole('button', { name: 'Rewrite', exact: true }).click();
     const result = helper.getByLabel('Rewritten prompt');
