@@ -63,8 +63,9 @@ jobs run at once as there are cards. Nothing has to be set, and workflows stay a
 ComfyShelf chooses which waiting job each free card takes. It aims to finish the queue sooner, so jobs do not always
 run in the order shown:
 
-- A card takes a job it already has the model for, so models are loaded less often.
-- A job that needs more memory than a card has free goes to a card with room.
+- A card takes a job it already has the model for, so models are loaded less often (**Prefer the loaded model**).
+- A job that needs more memory than a card has free waits for a card with room, and the free card takes a smaller
+  job behind it (**Wait for a card with room**). The Queue marks such a job *Fits this card*.
 - A job that runs out of memory on one card is tried once on a card with more room.
 - A job passed over many times is taken next.
 
@@ -99,6 +100,7 @@ with the reason when the pointer is on it.
 | Setting (Settings, ComfyUI, Several cards) | Default |
 |---|---|
 | Prefer the loaded model | On |
+| Wait for a card with room | On |
 | Look ahead | 20 jobs |
 | Passed over at most | 10 times |
 | Set a card aside after | 3 failures in a row |

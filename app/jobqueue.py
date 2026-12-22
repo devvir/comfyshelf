@@ -493,7 +493,7 @@ def _policy() -> dispatch.Policy:
     try:
         from . import prefs
         p = prefs.now().comfy.cards
-        return dispatch.Policy(window=p.window, affinity=p.affinity, max_skips=p.max_skips)
+        return dispatch.Policy(window=p.window, affinity=p.affinity, max_skips=p.max_skips, fit=p.fit)
     except Exception:  # noqa: BLE001 - no settings (a test's bare database)
         return dispatch.Policy()
 

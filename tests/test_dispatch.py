@@ -76,6 +76,8 @@ def test_a_job_too_big_for_this_card_is_left_for_a_card_it_fits():
     big, small = Job("big", models=A, need=20 * GB), Job("small", models=B, need=6 * GB)
     p = pick([big, small], "gpu0", room=12 * GB, others={"gpu1": Card(room=30 * GB)})
     assert p.job.id == "small" and p.why == FITS and p.passed == ()  # not passed over by choice: it could not take it
+    p = pick([big, small], "gpu0", room=12 * GB, others={"gpu1": Card(room=30 * GB)}, policy=Policy(fit=False))
+    assert p.job.id == "big" and p.why == ""  # Wait for a card with room off: in order
     assert pick([big, small], "gpu1", room=30 * GB, others={"gpu0": Card(room=12 * GB)}).job.id == "big"
     assert pick([big], "gpu0", room=12 * GB, others={"gpu1": Card(room=30 * GB)}) is None  # it waits rather than choke on it
     assert pick([big, small], "gpu0", room=12 * GB, others={"gpu1": Card(room=16 * GB)}).job.id == "big"  # fits no card: it runs where a card is free

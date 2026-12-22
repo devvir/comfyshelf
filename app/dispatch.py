@@ -46,6 +46,7 @@ class Policy:
     window: int = 20      # how far down the line a job may be taken from
     affinity: bool = True  # prefer a job whose models the engine holds
     max_skips: int = 10   # passed over this often, a job is taken next whatever it loads
+    fit: bool = True       # a job too big for this card's free memory waits for a card it fits (rule 2)
 
 
 @dataclass(frozen=True)
@@ -90,7 +91,7 @@ def pick(waiting: list[Job], engine: str, holds: frozenset[str] = frozenset(), o
     bytes a job can have on its card; others: each other engine's card (or just what it has loaded). In order:
 
     1. Only jobs this engine may take: not held for another engine, not pinned to another.
-    2. Not a job too big for this card that fits another engine's card. A job that fits no card runs on whichever
+    2. Not a job too big for this card that fits another engine's card (policy.fit; off: in order). A job that fits no card runs on whichever
        card is free (ComfyUI makes do with the machine's memory: slower, but it runs).
     3. While another engine is at work: not a job whose models the machine's memory has no room for
        (short_of_memory; ram_held: the memory this engine's own process holds). Each engine keeps its own copy of a
@@ -104,7 +105,7 @@ def pick(waiting: list[Job], engine: str, holds: frozenset[str] = frozenset(), o
     cards = {k: v if isinstance(v, Card) else Card(holds=v) for k, v in (others or {}).items()}
     here = Card(holds=holds, room=room)
     may = [j for j in waiting[:policy.window] if j.engine in (None, engine) and j.pin in (None, engine)]
-    mine = [j for j in may if _fits(j, here) or j.pin == engine or not any(_fits(j, c) for c in cards.values())]
+    mine = [j for j in may if not policy.fit or _fits(j, here) or j.pin == engine or not any(_fits(j, c) for c in cards.values())]
     short: list[Job] = []  # held back by rule 3
     if ram_free is not None and any(c.busy for c in cards.values()):
         short = [j for j in mine if short_of_memory(j, engine, holds, ram_free, sizes or {}, ram_held)]
@@ -120,7 +121,7 @@ def pick(waiting: list[Job], engine: str, holds: frozenset[str] = frozenset(), o
     if not mine:
         return None
     first = mine[0]
-    left = first is not may[0] and not _fits(may[0], here)  # the line's first was left for a card it fits
+    left = policy.fit and first is not may[0] and not _fits(may[0], here)  # the line's first was left for a card it fits
 
     def took(j: Job, why: str) -> Picked:
         at = may.index(j)
