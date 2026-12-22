@@ -1,7 +1,7 @@
 """The Queue tab: ComfyShelf's queue (jobqueue.py): moving, pausing, stopping and cancelling jobs, the finished ones."""
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel
 
 from .. import comfy, context, db, events, jobqueue, may, queue, users
@@ -60,7 +60,10 @@ def queue_finished():
 def queue_ids(q: str = "", group: str = "", sort: str = "", desc: bool = False, key: str = ""):
     """The ids of every job listed (every page), in the order listed; key: one group's. For selecting them all: the
     list itself sends one page."""
-    return {"ids": _run(lambda: queue.snapshot(db.connect(), q=q, group=group, sort=sort, desc=desc, ids_of=key))}
+    ids = _run(lambda: queue.snapshot(db.connect(), q=q, group=group, sort=sort, desc=desc, ids_of=key))
+    if isinstance(ids, queue.RawIds):  # the whole queue's: the database's own JSON, not checked id by id on the way out
+        return Response(content='{"ids":' + ids + "}", media_type="application/json")
+    return {"ids": ids}
 
 
 @router.post("/api/queue/cancel_duplicates", response_model=S.Cancelled)

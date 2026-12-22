@@ -147,6 +147,8 @@ async function listed(key = ''): Promise<string[]> {
   return (await ok(client.GET('/api/queue/ids', { params: { query: { q: u.qq, group: u.qgroup, sort: u.qsort, desc: u.qdesc, key } } }))).ids;
 }
 async function selectAll(add = false, key = '') {
+  // the page's own rows at once; the other pages' when the server has listed them
+  if (!key) { const sel = add ? new Set(useSel.getState().sel) : new Set<string>(); order().forEach(i => sel.add(i)); useSel.setState({ sel }); }
   try { const ids = await listed(key); const sel = add ? new Set(useSel.getState().sel) : new Set<string>(); ids.forEach(i => sel.add(i)); useSel.setState({ sel }); }
   catch (e) { toastError(e); }
 }

@@ -301,6 +301,10 @@ def _estimator(c) -> "Estimator":
     return _est[2]
 
 
+class RawIds(str):
+    """Job ids as the JSON list the database made of them: sent as it is."""
+
+
 def _fill(free: list[float], work: float) -> list[float]:
     """When each engine is free once this much work (seconds) is shared among them, each taking the next job as it is
     free: the engines free first take jobs until all are busy to the same time (one engine: its time plus the work)."""
@@ -352,7 +356,9 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
     waiting_sql = f"q.state = '{JOB.WAITING}'{mine_sql}"
     every = bool(q.strip()) or sort in SORTS or group in GROUPS
     if ids_of is not None and not every:  # the queue's own order: the ids alone, from the index
-        return [r[0] for r in c.execute(f"SELECT q.id FROM queue q WHERE {waiting_sql} ORDER BY q.position, q.created_at")]
+        # as one value (a JSON list made by the database): fetched a row at a time, a hundred thousand ids took a minute
+        # whenever another thread was busy (each row gives the turn away)
+        return RawIds(c.execute(f"SELECT json_group_array(id) FROM (SELECT q.id FROM queue q WHERE {waiting_sql} ORDER BY q.position, q.created_at)").fetchone()[0])
     run_rows = jobqueue.listed(c, (JOB.RUNNING,), only)  # one for each engine at work, in line order (jobqueue.running_jobs)
     est = _estimator(c)
     global _waiting

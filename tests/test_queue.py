@@ -177,7 +177,7 @@ def test_pages_filter_groups_and_steps(env):
     ids = [jobqueue.add(c, graph(s, model=f"SDXL/{'alpha' if s % 2 else 'bravo'}.safetensors")) for s in range(1, 8)]
     snap = queue.snapshot(c, limit=3)
     assert ([j["seed"] for j in snap["pending"]], snap["total"], snap["shown"]) == ([1, 2, 3], 7, 7)
-    assert queue.snapshot(c, ids_of="") == ids  # every page's ids, for selecting them all
+    assert json.loads(queue.snapshot(c, ids_of="")) == ids  # every page's ids, for selecting them all (as the database's JSON)
     assert [j["seed"] for j in queue.snapshot(c, offset=6, limit=3)["pending"]] == [7]
     f = queue.snapshot(c, q="ALPHA")
     assert [j["seed"] for j in f["pending"]] == [1, 3, 5, 7] and f["shown"] == 4 and f["total"] == 7
