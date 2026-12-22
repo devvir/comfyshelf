@@ -9505,6 +9505,10 @@
    "PartsChoice": {
     "additionalProperties": false,
     "properties": {
+     "default": {
+      "title": "Default",
+      "type": "integer"
+     },
      "first": {
       "title": "First",
       "type": "integer"
@@ -9532,6 +9536,7 @@
     },
     "required": [
      "value",
+     "default",
      "min",
      "max",
      "first",

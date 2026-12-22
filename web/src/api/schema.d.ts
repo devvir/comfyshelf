@@ -6750,6 +6750,8 @@ export interface components {
         };
         /** PartsChoice */
         PartsChoice: {
+            /** Default */
+            default: number;
             /** First */
             first: number;
             /** Fps */

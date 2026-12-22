@@ -71,6 +71,7 @@ class GenPrompt(Out):
 
 class PartsChoice(Out):  # a template made in as many parts as chosen (a long video): its workflow name says how many
     value: int
+    default: int  # the template's own
     min: int
     max: int
     first: int   # frames of the first part
