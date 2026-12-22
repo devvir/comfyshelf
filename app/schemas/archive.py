@@ -56,6 +56,7 @@ class Misplaced(Out):
     folder: str            # ... as the machine names it
     nested: bool           # a models folder copied whole into the store: it can be moved into place
     moving: bool           # being moved into place
+    differ: list[str]      # its files that differ from the store's file of the same name (paths under both)
     count: int             # model files in it
     size: int              # bytes
 

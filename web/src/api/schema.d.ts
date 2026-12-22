@@ -400,6 +400,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/archive/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle
+         * @description One file in a models folder copied into the store, settled: the store's copy kept, or this one put in its
+         *     place (a rename on the same drive: done here).
+         */
+        post: operations["settle_api_archive_settle_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/archive/tidy": {
         parameters: {
             query?: never;
@@ -6301,6 +6322,8 @@ export interface components {
         Misplaced: {
             /** Count */
             count: number;
+            /** Differ */
+            differ: string[];
             /** Folder */
             folder: string;
             /** Moving */
@@ -7445,6 +7468,15 @@ export interface components {
              * @default
              */
             spec?: string;
+        };
+        /** SettleIn */
+        SettleIn: {
+            /** Keep */
+            keep: string;
+            /** Name */
+            name: string;
+            /** Rel */
+            rel: string;
         };
         /** SharedAttrs */
         SharedAttrs: {
@@ -8720,6 +8752,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["app__routes__archive__MoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    settle_api_archive_settle_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettleIn"];
             };
         };
         responses: {

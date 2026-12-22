@@ -6,7 +6,7 @@ import { baseName, bytes, plural } from '../../lib/format';
 import { useUi } from '../../store/ui';
 import { ask, Button, Group, Notice, ProgressBar, Text } from '../../ui';
 import { useExploreState } from '../explore/api';
-import { deleteStored, dismissMoves, tidyFolder } from './actions';
+import { deleteStored, dismissMoves, settleFile, tidyFolder } from './actions';
 
 const ROLE: Record<string, string> = { main: 'Main', archive: 'Archive', backup: 'Backup' };
 
@@ -26,7 +26,7 @@ async function removeBroken(rel: string, store: string) {
 }
 
 async function moveIntoPlace(name: string, from: string, to: string) {
-  if (!await ask({ title: `Move ${name} into place?`, message: `The files in ${from} are moved into ${to}. A file that ${to} already has with the same size is deleted from ${from}. A file that differs stays in ${from}.`, action: 'Move' })) return;
+  if (!await ask({ title: `Move ${name} into place?`, message: `The files in ${from} are moved into ${to}. A file that ${to} already has with the same size is deleted from ${from}. A file that differs stays in ${from}, listed here with a choice.`, action: 'Move' })) return;
   await tidyFolder(name);
 }
 
@@ -63,12 +63,17 @@ export function ArchiveStatus() {
       <Button size="xs" tone="ghost" onClick={() => findOnline(m.rel)}>Find in Explore</Button>
       <Button size="xs" tone="ghost" onClick={() => removeBroken(m.rel, store)}>Delete</Button>
     </Group>)}
-    {a.misplaced.map(m => <Group key={m.name} gap={8} mt={4} wrap="nowrap" data-misplaced>
+    {a.misplaced.map(m => m.count > m.differ.length && <Group key={m.name} gap={8} mt={4} wrap="nowrap" data-misplaced>
       <Text size="sm">{m.nested
-        ? `⚠ ${m.folder} holds ${plural(m.count, 'model file')} in a models folder copied into the ${store}. ComfyUI does not look there.`
+        ? `⚠ ${m.folder} holds ${plural(m.count - m.differ.length, 'model file')} in a models folder copied into the ${store}. ComfyUI does not look there.`
         : `⚠ ${m.folder} holds ${plural(m.count, 'model file')} outside any model folder. ComfyUI does not look there.`}</Text>
       {m.nested && <Button size="xs" tone="ghost" loading={m.moving} onClick={() => moveIntoPlace(m.name, m.folder, a.folder)}>Move into place</Button>}
     </Group>)}
+    {a.misplaced.flatMap(m => m.differ.map(rel => <Group key={`${m.name}/${rel}`} gap={8} mt={4} wrap="nowrap" data-differ>
+      <Text size="sm">{`⚠ ${m.folder}/${rel} differs from ${a.folder}/${rel}.`}</Text>
+      <Button size="xs" tone="ghost" onClick={() => settleFile(m.name, rel, 'store')}>{`Keep the ${store}'s`}</Button>
+      <Button size="xs" tone="ghost" onClick={() => settleFile(m.name, rel, 'this')}>Use this copy</Button>
+    </Group>))}
     {!!a.unreadable.length && <Notice tone="warn" title={`⚠ ${plural(a.unreadable.length, 'file')} in the ${store} cannot be read`}>
       {a.unreadable.slice(0, SHOWN).map(u => <div key={u.rel}>{u.error}</div>)}
       {a.unreadable.length > SHOWN && <div>{`And ${a.unreadable.length - SHOWN} more.`}</div>}</Notice>}

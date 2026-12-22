@@ -495,10 +495,17 @@ def test_model_files_outside_the_kinds_folders_are_not_counted_and_their_folder_
     archive.work()
     assert (where / "checkpoints" / "x.safetensors").exists() and (where / "loras" / "SDXL" / "other.safetensors").exists()
     assert not (where / "models" / "loras").exists()  # the same file (same size) was there already: the copy went
-    assert (where / "models" / "vae" / "lcm.safetensors").exists()  # a different file of that name: left, and said
-    assert told == ["1 file in /mnt/archive/models/models differs from the file of the same name in /mnt/archive/models, "
-                    "so it was left in /mnt/archive/models/models. For example: vae/lcm.safetensors."]
+    assert (where / "models" / "vae" / "lcm.safetensors").exists()  # a different file of that name: left, with a choice
+    [m] = [m for m in archive.state(c)["misplaced"] if m["name"] == "models"]
+    assert (m["count"], m["differ"]) == (1, ["vae/lcm.safetensors"])
+    archive.tidy("models")  # (only a file that differs is left: nothing to move)
+    assert archive._tidy == set()
     assert "checkpoints/x.safetensors" in archive.archived(c)
+    mine = (where / "models" / "vae" / "lcm.safetensors").read_bytes()
+    archive.settle(c, "models", "vae/lcm.safetensors", "this")  # this copy replaces the store's
+    archive.work()
+    assert (where / "vae" / "lcm.safetensors").read_bytes() == mine and not (where / "models").exists()
+    assert archive.state(c)["misplaced"] == [m for m in archive.state(c)["misplaced"] if m["name"] == "notes"]
 
 
 def test_a_damaged_stored_file_can_be_deleted(arch):

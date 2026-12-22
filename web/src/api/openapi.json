@@ -8227,6 +8227,13 @@
       "title": "Count",
       "type": "integer"
      },
+     "differ": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Differ",
+      "type": "array"
+     },
      "folder": {
       "title": "Folder",
       "type": "string"
@@ -8253,6 +8260,7 @@
      "folder",
      "nested",
      "moving",
+     "differ",
      "count",
      "size"
     ],
@@ -11865,6 +11873,29 @@
     "title": "Seeds",
     "type": "object"
    },
+   "SettleIn": {
+    "properties": {
+     "keep": {
+      "title": "Keep",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "rel": {
+      "title": "Rel",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "rel",
+     "keep"
+    ],
+    "title": "SettleIn",
+    "type": "object"
+   },
    "SharedAttrs": {
     "additionalProperties": false,
     "properties": {
@@ -14500,6 +14531,45 @@
      }
     },
     "summary": "Move"
+   }
+  },
+  "/api/archive/settle": {
+   "post": {
+    "description": "One file in a models folder copied into the store, settled: the store's copy kept, or this one put in its\nplace (a rename on the same drive: done here).",
+    "operationId": "settle_api_archive_settle_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SettleIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Settle"
    }
   },
   "/api/archive/tidy": {
