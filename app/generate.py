@@ -295,14 +295,14 @@ def _from_template(c, row, client: comfy.Client, name: str, model: str | None, o
     template's model (or the one picked, of its family), workflow and settings; the picture's prompt to start from.
     upload: the picture, put into the engine's input folder when its jobs are queued (_hand_in)."""
     out = {"model": model, "loader": None, "family": None, "workflows": [{"name": name, "error": None, "label": None}], "name": name, "graph": None,
-           "anatomy": None, "own": False, "missing": [], "problem": None, "warning": None, "upload": None}
+           "anatomy": None, "own": False, "missing": [], "problem": None, "warning": None, "upload": None, "parts": None}
     keys = row.keys() if hasattr(row, "keys") else ()
     path = Path(row["path"]) if "path" in keys and row["path"] else None  # a task (a job, no file yet) has none
     if not row["id"] or path is None or media.is_video(path):
         out["problem"] = "Convert to video works on pictures."
         return out
     try:
-        wf = converting.read(name[len(converting.TEMPLATE):])
+        wf, out["parts"] = converting.workflow(name[len(converting.TEMPLATE):], o.defs.get)
         graph = canvas.to_api(wf, o.defs.get, random.Random(0))
     except (ValueError, canvas.CanvasError) as e:
         out["problem"] = str(e)
@@ -425,7 +425,7 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
         "attributes": creation.inherited(c, row, users.profile_id()),  # what its new images take from it
         "source_family": s.anatomy.family, "family": ch["family"], "family_label": families.label(ch["family"]),
         "model": ch["model"], "models": groups,
-        "workflow": ch["name"], "workflows": ch["workflows"], "missing": ch["missing"], "problem": ch["problem"],
+        "workflow": ch["name"], "workflows": ch["workflows"], "missing": ch["missing"], "problem": ch["problem"], "parts": ch.get("parts"),
         "archived": [r.rsplit("/", 1)[-1] for r in archive.from_archive(c, _as_chosen(ch))] if ch.get("graph") else [],
         "warning": ch.get("warning") or families.video_kind_warning(ch["model"], ch["anatomy"].model_file if ch.get("anatomy") else None),
         **f,

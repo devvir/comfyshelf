@@ -68,7 +68,7 @@ build() {
       say "NOT INSTALLED: custom_nodes/$n. Its requirements do not fit the versions this engine is built with."
       printf '%s\t\n' "custom_nodes/$n" >> "$b/comfyui/packs_failed.txt"; rm -rf "$t"; fi
   done
-  cp -R engine/comfyshelf_live engine/comfyshelf_inspect engine/comfyshelf_artifacts "$b/comfyui/custom_nodes/"
+  cp -R engine/comfyshelf_live engine/comfyshelf_inspect engine/comfyshelf_artifacts engine/comfyshelf_repair engine/comfyshelf_video "$b/comfyui/custom_nodes/"
   was=$(running && echo yes || true)
   stop_it
   rm -f "$N/engine" && ln -s "engine-$slot" "$N/engine"

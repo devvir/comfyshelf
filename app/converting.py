@@ -8,7 +8,8 @@ import json
 
 from . import templates
 
-TEMPLATE = "template:"  # New task's workflow name for a template: "template:<path>" (templates.file)
+TEMPLATE = "template:"  # New task's workflow name for a template: "template:<path>" (templates.file), or
+PARTS = "?parts="       # "template:<path>?parts=N" for one made in as many parts as chosen (its shelf's choose_parts)
 IMAGE_IN = {"LoadImage"}
 VIDEO_OUT = {"SaveVideo", "SaveWEBM", "SaveAnimatedWEBP", "SaveAnimatedPNG", "VHS_VideoCombine"}
 VIDEO_IN = {"LoadVideo", "VHS_LoadVideo", "VHS_LoadVideoPath"}
@@ -43,6 +44,35 @@ def candidates() -> list[dict]:
                 about = " ".join(x for x in (t.get("purpose"), t.get("description")) if x)
                 out.append({"path": t["path"], "title": t["title"], "description": about, "group": g["title"]})
     return out
+
+
+def split(rest: str) -> tuple[str, int | None]:
+    """A template's name after "template:": (its path, the parts chosen or None)."""
+    path, _, n = rest.partition(PARTS)
+    return path, int(n) if n.isdigit() else None
+
+
+def parts_of(wf: dict, chosen: int | None) -> dict | None:
+    """A template made in parts the user chooses (its shelf's choose_parts): {value, min, max, first, step, fps},
+    the value the chosen one kept within its limits, else the template's own. None: not one."""
+    meta = (wf.get("extra") or {}).get("shelf") or {}
+    ch = meta.get("choose_parts")
+    if not isinstance(ch, dict) or not meta.get("spec"):
+        return None
+    value = max(ch["min"], min(ch["max"], chosen or ch["default"]))
+    return {**ch, "value": value}
+
+
+def workflow(rest: str, defs) -> tuple[dict, dict | None]:
+    """A template's workflow as New task uses it: built again in the parts chosen, when it is one made in parts the
+    user chooses (its own spec, a few milliseconds). (workflow, parts as parts_of says)."""
+    path, chosen = split(rest)
+    wf = read(path)
+    parts = parts_of(wf, chosen)
+    if parts and parts["value"] != parts["default"]:
+        from tools import templates as builder  # the shipped template's own spec (its shelf names it)
+        wf = builder.build(wf["extra"]["shelf"]["spec"], defs, parts=parts["value"])[1]
+    return wf, parts
 
 
 def read(path: str) -> dict:

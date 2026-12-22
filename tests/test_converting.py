@@ -75,6 +75,23 @@ def test_new_task_with_a_template_puts_each_picture_in_its_picture_input(env, mo
         assert generate.template_info(c, video, client, workflow=name)["problem"] == "Convert to video works on pictures."
 
 
+def test_a_long_video_is_made_in_the_parts_chosen_each_with_its_own_prompt(env, monkeypatch):  # noqa: F811
+    """A template made in parts the user chooses (Wan + SVI): New task offers the number, and the workflow is built
+    again with that many parts, each with its prompt in the window and each continuing the one before."""
+    root, fc, client = env
+    _has_wan(monkeypatch)
+    c, row = db.connect(), _template()
+    base = converting.TEMPLATE + "local:shelf/Video/wan22_long_video_svi.json"
+    four = generate.template_info(c, row, client, workflow=base)
+    assert (four["parts"]["value"], four["parts"]["min"], four["parts"]["max"]) == (4, 1, 24) and len(four["prompt_names"]) == 4
+    seven = generate.template_info(c, row, client, workflow=f"{base}?parts=7")
+    assert seven["parts"]["value"] == 7 and len(seven["prompt_names"]) == 7 and seven["workflow"] == f"{base}?parts=7"
+    assert generate.template_info(c, row, client, workflow=f"{base}?parts=99")["parts"]["value"] == 24  # kept within its limits
+    g = generate.plan(c, row, {"workflow": f"{base}?parts=7", "seed_mode": "list", "seed_spec": "1", "prompt": {"positive": "She waves."}}, client)["send"][0]["graph"]
+    assert sum(n["class_type"] == "ShelfWanContinue" for n in g.values()) == 7 and sum(n["class_type"] == "ShelfJoinVideo" for n in g.values()) == 6
+    assert sum(n["class_type"] == "LoraLoaderModelOnly" and n["inputs"]["lora_name"].startswith("SVI_v2_PRO") for n in g.values()) == 2
+
+
 def test_the_shipped_entries_name_templates_that_exist():
     for e in prefs.default("convert.menu.entries"):
         rid, _, rel = e["path"].removeprefix("local:").partition("/")
@@ -150,3 +167,17 @@ def test_an_engine_that_does_not_answer_leaves_the_template_asked_for_and_says_s
     assert info["problem"] and "could not be read" in info["problem"] and not info["comfy"]["ok"]
     own = generate.template_info(db.connect(), _template(), client)  # nothing asked for: the picture's own, as ever
     assert own["workflow"] == generate.OWN and not own["problem"]
+
+
+def test_a_menu_a_user_changed_gets_the_long_video_entries():
+    import importlib
+    import sqlite3
+    m = importlib.import_module("app.migrations.0064_long_video_entries")
+    c = sqlite3.connect(":memory:")
+    c.execute("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)")
+    mine = [{"path": "local:shelf/Video/wan22_image_to_video.json", "name": "Quick", "description": ""}]
+    c.execute("INSERT INTO settings VALUES ('pref@2:convert.menu.entries', ?)", (json.dumps(mine),))
+    m.up(c)
+    m.up(c)  # (once only)
+    got = json.loads(c.execute("SELECT value FROM settings").fetchone()[0])
+    assert [e["name"] for e in got] == ["Quick", "Long video, a prompt per part", "Long story from your words"]

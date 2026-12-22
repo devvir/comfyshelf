@@ -5650,6 +5650,16 @@
       "title": "Models",
       "type": "array"
      },
+     "parts": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PartsChoice"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "passes": {
       "default": 1,
       "title": "Passes",
@@ -9490,6 +9500,45 @@
      "n"
     ],
     "title": "PartialsGone",
+    "type": "object"
+   },
+   "PartsChoice": {
+    "additionalProperties": false,
+    "properties": {
+     "first": {
+      "title": "First",
+      "type": "integer"
+     },
+     "fps": {
+      "title": "Fps",
+      "type": "integer"
+     },
+     "max": {
+      "title": "Max",
+      "type": "integer"
+     },
+     "min": {
+      "title": "Min",
+      "type": "integer"
+     },
+     "step": {
+      "title": "Step",
+      "type": "integer"
+     },
+     "value": {
+      "title": "Value",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "value",
+     "min",
+     "max",
+     "first",
+     "step",
+     "fps"
+    ],
+    "title": "PartsChoice",
     "type": "object"
    },
    "PasswordIn": {

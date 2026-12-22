@@ -334,6 +334,16 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
                 Save to {tt.family_label} workflows</GhostButton>}
             </Group>
           </FormRow>
+          {tt.parts && (() => {
+            // a long video made in parts: their number makes its length (the template is built again with them)
+            const ps = tt.parts, base = tt.workflow.split('?parts=')[0];
+            const seconds = Math.round((ps.first + (ps.value - 1) * ps.step) / ps.fps);
+            return <FormRow label="Parts"><Group gap={8} wrap="nowrap">
+              <NumberField kind="int" w={90} min={ps.min} max={ps.max} value={ps.value} aria-label="Parts"
+                onChange={v => { const n = Math.round(Number(v)); if (n >= ps.min && n <= ps.max && n !== ps.value) reload({ model: pick.model || tt.model, workflow: `${base}?parts=${n}`, by: 'workflow' }); }} />
+              <Text size="sm" c="dimmed">{seconds >= 60 ? `${Math.floor(seconds / 60)} min ${seconds % 60} s` : `${seconds} s`}</Text>
+            </Group></FormRow>;
+          })()}
           {tt.resizable && (() => {
             // a batch: what all have, or Varies; a change sets it for all (its other side from what all have, if they do)
             const mine = !batch || touched.current.has('size'), shownSize = mine ? form.size : common?.size ?? null;

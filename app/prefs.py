@@ -439,6 +439,12 @@ VIDEO_TEMPLATES = [
      "description": "About 5 seconds that differ more from seed to seed and follow the prompt closer. Slower than 4 steps."},
     {"path": _VIDEO + "wan22_story_3_parts.json", "name": "Wan 2.2, a story in 3 parts",
      "description": "About 15 seconds told in your own words, in any language. The story is split into 3 parts of about 5 seconds each."},
+    *(LONG_VIDEOS := [
+        {"path": _VIDEO + "wan22_long_video_svi.json", "name": "Long video, a prompt per part",
+         "description": "Any length, in parts of about 5 seconds, each with its own prompt. The same person and clothes from start to end. Wan 2.2 with SVI."},
+        {"path": _VIDEO + "wan22_long_story_svi.json", "name": "Long story from your words",
+         "description": "Any length, told once in your own words. The story is split into parts of about 5 seconds. The same person and clothes from start to end. Wan 2.2 with SVI."},
+    ]),
 ]
 
 

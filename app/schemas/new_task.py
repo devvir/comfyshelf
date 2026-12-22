@@ -69,6 +69,15 @@ class GenPrompt(Out):
     hash: str
 
 
+class PartsChoice(Out):  # a template made in as many parts as chosen (a long video): its workflow name says how many
+    value: int
+    min: int
+    max: int
+    first: int   # frames of the first part
+    step: int    # frames each further part adds
+    fps: int
+
+
 class GenTemplate(Out):
     archived: list[str] = []  # model files it would load from the model archive (slower this time, restored after)
     image_id: int | None
@@ -84,6 +93,7 @@ class GenTemplate(Out):
     missing: list[MissingFile]
     problem: str | None
     warning: str | None
+    parts: PartsChoice | None = None
     prompt: GenPrompt
     size: list[int]  # width, height
     resizable: bool

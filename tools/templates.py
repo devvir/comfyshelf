@@ -164,7 +164,7 @@ def build(name: str, defs, **options) -> tuple[Path, dict]:
     spec = dict(mod.SPEC)
     kept = [n["inputs"]["label"] for n in b.g.nodes.values() if n["class_type"] == "ShelfArtifact"]
     wf["extra"] = {"ds": {"scale": 0.6, "offset": [60, 120]}, "shelf": {**spec, "stages": b.stages, **({"artifacts": kept} if kept else {}),
-                                                                   **({"spec": name} if spec.get("parts") else {})}}  # built again for each file
+                                                                   **({"spec": name} if spec.get("parts") or spec.get("choose_parts") else {})}}  # built again for each file, or for the parts chosen
     group = name.split("/")[0].capitalize()  # the folder; the Templates window shows "_" as a space
     if group not in PLAIN:
         wf = subgraphs.pack(wf, defs, name, spec["title"], b.stage_of)

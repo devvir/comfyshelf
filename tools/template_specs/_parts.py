@@ -242,8 +242,11 @@ class Wan:
     """Wan 2.2 14B: two experts, one for the first (high-noise) steps and one for the rest (low-noise), each with
     its lightx2v LoRA so the whole video takes 4 steps at CFG 1 instead of 20 at CFG 3.5."""
 
-    def __init__(self, b: Builder, kind: str, prompt: str | Out, shift: float = 5, full_high: bool = False):
-        """full_high: the high-noise model is also kept without its LoRA (self.full_high), for sample_varied."""
+    def __init__(self, b: Builder, kind: str, prompt: str | Out, shift: float = 5, full_high: bool = False,
+                 more: list[tuple[str, str, float]] = ()):
+        """full_high: the high-noise model is also kept without its LoRA (self.full_high), for sample_varied.
+        more: LoRAs on both experts after the 4-step one: (title, file with {noise} for high or low, or {NOISE} for
+        HIGH or LOW, strength)."""
         lora = "v1.1" if kind == "t2v" else "v1"
         clip = b.add("CLIPLoader", clip_name="umt5_xxl_fp8_e4m3fn_scaled.safetensors", type="wan", device="default")
         self.vae = b.add("VAELoader", vae_name="wan_2.1_vae.safetensors")[0]
@@ -254,7 +257,11 @@ class Wan:
                 self.full_high = b.add("ModelSamplingSD3", title="Wan high-noise model, full steps", model=unet[0], shift=shift)[0]
             fast = b.add("LoraLoaderModelOnly", title=f"4-step LoRA ({noise} noise)", model=unet[0],
                          lora_name=f"wan2.2_{kind}_lightx2v_4steps_lora_{lora}_{noise}_noise.safetensors", strength_model=1.0)
-            self.experts.append(b.add("ModelSamplingSD3", model=fast[0], shift=shift)[0])
+            model = fast[0]
+            for title, file, strength in more:
+                model = b.add("LoraLoaderModelOnly", title=f"{title} ({noise} noise)", model=model,
+                              lora_name=file.format(noise=noise, NOISE=noise.upper()), strength_model=strength)[0]
+            self.experts.append(b.add("ModelSamplingSD3", model=model, shift=shift)[0])
         self.clip = clip[0]
         with b.stage("Prompt"):
             self.pos = b.text(clip[0], prompt, "Prompt")
@@ -262,13 +269,16 @@ class Wan:
 
     def sample(self, b: Builder, pos: Out, neg: Out, latent: Out, fps: int = 16) -> Out:
         """The 4 steps: 2 by the high-noise expert, 2 by the low-noise one; then the frames as a video."""
+        return decode_video(b, self.denoise(b, pos, neg, latent), self.vae)
+
+    def denoise(self, b: Builder, pos: Out, neg: Out, latent: Out) -> Out:
+        """The 4 steps, as latent frames (a part that the next part continues from)."""
         high, low = self.experts
         a = b.add("KSamplerAdvanced", model=high, positive=pos, negative=neg, latent_image=latent, add_noise="enable", noise_seed=0,
                   steps=4, cfg=1.0, sampler_name="euler", scheduler="simple", start_at_step=0, end_at_step=2, return_with_leftover_noise="enable")
         z = b.add("KSamplerAdvanced", model=low, positive=pos, negative=neg, latent_image=a[0], add_noise="disable", noise_seed=0,
                   steps=4, cfg=1.0, sampler_name="euler", scheduler="simple", start_at_step=2, end_at_step=10000, return_with_leftover_noise="disable")
-        return decode_video(b, z[0], self.vae)
-
+        return z[0]
 
     def sample_varied(self, b: Builder, pos: Out, neg: Out, latent: Out, steps: int = 8, full: int = 2, fast_high: int = 2, cfg: float = 3.5) -> Out:
         """More variety and closer to the prompt, at about twice the time of sample(): the motion is decided in the

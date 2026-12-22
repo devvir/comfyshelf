@@ -5577,6 +5577,7 @@ export interface components {
             model: string;
             /** Models */
             models: components["schemas"]["ModelGroup"][];
+            parts?: components["schemas"]["PartsChoice"] | null;
             /**
              * Passes
              * @default 1
@@ -6746,6 +6747,21 @@ export interface components {
         PartialsGone: {
             /** N */
             n: number;
+        };
+        /** PartsChoice */
+        PartsChoice: {
+            /** First */
+            first: number;
+            /** Fps */
+            fps: number;
+            /** Max */
+            max: number;
+            /** Min */
+            min: number;
+            /** Step */
+            step: number;
+            /** Value */
+            value: number;
         };
         /** PasswordIn */
         PasswordIn: {

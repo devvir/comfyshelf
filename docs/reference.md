@@ -696,13 +696,28 @@ the picture.
 Some templates write their prompts for you. A story in 3 parts has one box, **Your words**: write the whole story
 there, in any language. The prompt helper splits it into parts and writes a prompt for each part.
 
+#### Long videos
+
+**Long video, a prompt per part** and **Long story from your words** make a video of any length from a picture. The
+video is made in parts of about five seconds. Each part continues the motion of the part before and keeps to the
+picture, so faces and clothes stay the same even when they are out of view between parts. These templates use Wan 2.2
+with the Stable Video Infinity 2.0 Pro LoRAs, which are offered for download like any missing file.
+
+New task shows **Parts** for these templates, with the length of the video beside it. Four parts make 19 seconds, and
+twelve make about a minute. The first template has a prompt for each part: describe what happens in that part. The
+second splits your story into as many parts as chosen. Each part takes about as long as one Wan 2.2 video.
+
+To make an existing video longer while keeping who it shows, use **Extend, same person** in the video's Enhance menu.
+The new part keeps to the video's first frame, so start the video on a frame that shows the person well.
+
 The entries are yours to change in Tools > **Convert to video**:
 
 - Drag an entry to move it in the menu, and edit its name and the description shown on hover.
 - **Add a template** lists every template that takes one picture and makes a video, ours and yours.
 - An entry removed leaves the menu. With no entries, the menu has no Convert to video.
 
-Each user has their own list. It starts with three Wan 2.2 entries: 4 steps, more variety, and a story in 3 parts.
+Each user has their own list. It starts with Wan 2.2 entries: 4 steps, more variety, a story in 3 parts, and the two
+long videos.
 
 ### Trimming a video
 
