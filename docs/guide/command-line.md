@@ -6,6 +6,9 @@ order: 43
 
 # Command line
 
+`./shelf`, in the ComfyShelf folder, starts ComfyShelf and does everything that has to happen outside the app.
+Most of it can also be done in the app.
+
 ## Commands
 
 `./shelf help` lists every command:

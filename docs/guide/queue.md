@@ -6,6 +6,9 @@ order: 31
 
 # The queue and the GPUs
 
+Every job waits in ComfyShelf's queue until the engine is free. The Queue tab shows what is running and what is
+waiting, and lets you reorder, pause and cancel jobs.
+
 ## The machine's load
 
 The top bar shows how busy the machine is: the share of its processors in use, the memory in use, and the swap in
@@ -119,12 +122,13 @@ A side engine is a small second engine on a card, beside the card's main one. Si
 Counts alone. Those jobs then never wait behind a long job, and a long job never waits behind them.
 
 **Side engines per card** in Settings, ComfyUI, Inspect is **Auto** at first. Auto starts side engines when Counts
-jobs are queued, and stops them five minutes after the last one. It adds them a few at a time, as long as the card
-has memory to spare and the machine has RAM to spare. It measures what each one really takes from how the free
-memory fell when it added the last ones, once each of them has finished a job, so another program using the card
-is taken into account. A side engine holds about 2 to 3 GB of the machine's memory while it works. When the
-machine or the card runs short of memory, Auto stops some at once. On a card that
-also makes images, it keeps free what that card's last job needed.
+jobs are queued, and stops them five minutes after the last one.
+
+- Auto adds side engines a few at a time, while the card and the machine have memory to spare. It measures what
+  each one really takes, so other programs using the card are taken into account.
+- A side engine holds about 2 to 3 GB of the machine's memory while it works.
+- When the machine or the card runs short of memory, Auto stops some side engines at once.
+- On a card that also makes images, Auto keeps free the memory that card's last job needed.
 
 Counts runs its detectors on the engine's card, and on the processor only where the card cannot run them. Reading
 each picture and preparing it for the detectors still takes the processor, so each side engine uses one processor

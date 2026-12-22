@@ -6,6 +6,9 @@ order: 40
 
 # Phone and desktop app
 
+ComfyShelf works on a phone as well as on a computer. You can install it as an app, and it can notify you when the
+queue is done, a job fails or a download finishes.
+
 ## On a phone
 
 The page lays itself out for a narrow screen, and the tabs sit along the bottom.
@@ -20,12 +23,15 @@ The page lays itself out for a narrow screen, and the tabs sit along the bottom.
 | Grid or Matrix, Group by, Stack by | **Arrange** shows them. The button counts the ones set |
 | The card size slider | **−** and **+** set how many images go across |
 
-Images show two across unless changed. The side panel and every window fill the screen. In the side panel, swipe left or right
-across the picture for the next or previous image. Swipe up or down for the image below or above, as the arrow
-keys do. In the Matrix that is the next row of the same column. Drag the bar under the picture to give the picture or its
-details more room. A double tap on the picture, or a pinch in at its natural size, shows the picture alone on the
-whole screen, without buttons or details. Swiping still moves between images. Another double tap brings the buttons
-and details back.
+Images show two across unless changed. The side panel and every window fill the screen.
+
+In the side panel:
+
+- Swipe left or right across the picture for the next or previous image.
+- Swipe up or down for the image below or above. In the Matrix, that is the next row of the same column.
+- Drag the bar under the picture to give the picture or its details more room.
+- Double tap the picture to show it alone on the whole screen, without buttons or details. Pinching in at its
+  natural size does the same. Swiping still moves between images, and another double tap brings the details back.
 
 Zoomed in, a finger moves the picture. Keep going past its edge and the next image comes in, at its whole size. The
 **More actions** button beside Close holds everything a right click on the picture offers.

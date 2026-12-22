@@ -6,6 +6,9 @@ order: 2
 
 # Installing and running
 
+ComfyShelf runs on Linux, macOS and Windows. One command builds and starts everything, including ComfyUI for your
+graphics card.
+
 ## What you need
 
 - Docker. On Linux, Docker Engine with its Compose plugin. On macOS and Windows, Docker Desktop.

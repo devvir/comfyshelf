@@ -6,6 +6,9 @@ order: 41
 
 # Access and users
 
+Who can open ComfyShelf, from where, and with which account. By default only this computer can open the page,
+and you are root, the owner.
+
 ## Signing in
 
 You are root, the owner. On the first visit the page asks for a password. A password is optional while only this

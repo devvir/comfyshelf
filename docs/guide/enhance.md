@@ -6,6 +6,9 @@ order: 11
 
 # Enhancing images
 
+Enhancing makes a good image better without changing what it shows: sharper faces and hands, finer textures, a
+larger size. You can enhance one image, a selection, or every new image as it arrives.
+
 ## Enhance
 
 Right-click an image (or the side panel's image) and choose **Enhance**. An enhancement is a light second pass over

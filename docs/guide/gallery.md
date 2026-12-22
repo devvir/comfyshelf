@@ -22,22 +22,28 @@ Each view remembers its own prompt, and the Matrix remembers the rows and column
 
 ## Sorting
 
-**Sort** picks the attribute the images are sorted by, and the arrow button beside it the direction. The solid arrow
-is the direction in use. **Generated**, descending, shows the newest first. The list offers Generated, Dimensions,
-Collection, Prompt, Model and LoRA, the sampling settings under **Sampling**, and your own attributes under
-**Attributes**. Prompt sorts by the prompt's text, and Collection by its name. Numbers sort
-by value. Text sorts in natural order, so `img2` comes before `img10` and `1.1` before `2`. Images without a value
-come last either way, and images with the same value show the newest first. An attribute with several values per
-image, such as LoRAs, sorts by its lowest value when ascending and its highest when descending.
+**Sort** picks what the images are sorted by, and the arrow button beside it picks the direction. The solid arrow
+is the direction in use. **Generated**, descending, shows the newest first.
 
-**Rows.** A grouped Grid and the Matrix sort their rows too. Each row takes its place from one of its images: the
-one at the edge the order starts from. With Generated descending, the row with the newest image comes first. With
-Generated ascending, the row with the oldest image comes first. Inside a row, the images follow the same order.
+The list offers Generated, Dimensions, Collection, Prompt, Model and LoRA, the sampling settings under **Sampling**,
+and your own attributes under **Attributes**.
+
+- Prompt sorts by the prompt's text, and Collection by the collection's name.
+- Numbers sort by value. Text sorts in natural order, so `img2` comes before `img10` and `1.1` before `2`.
+- Images without a value come last in either direction. Images with the same value show the newest first.
+- An attribute with several values per image, such as LoRAs, sorts by its lowest value when ascending and its
+  highest when descending.
+
+**Rows.** A grouped Grid and the Matrix sort their rows too. A row's place comes from its first image in the
+chosen order. With Generated descending, the row with the newest image comes first. With Generated ascending, the
+row with the oldest image comes first. Inside a row, the images follow the same order.
+
 When the sort is one of the row's own fields, such as Prompt for rows by prompt and steps, the rows with the same
-value stay together. Among them, the other fields go in their own order, for example 8 steps before 10.
-Columns keep the order of their values. An image still being generated counts as the newest, so its row moves to
-the top as soon as the job starts. Rows that change places slide to their new place, and the one that rose glows
-briefly.
+prompt stay together. Among them, the other fields go in their own order, for example 8 steps before 10. Columns
+keep the order of their values.
+
+An image still being generated counts as the newest, so its row moves to the top as soon as the job starts. Rows that
+change places slide to their new place, and the row that rose glows briefly.
 
 **Custom.** A grouped Grid and the Matrix also offer **Custom** in the Sort list, to put rows in any order, for
 example to see two rows next to each other. Each row's name then has a grip: drag it up or down, or focus it and

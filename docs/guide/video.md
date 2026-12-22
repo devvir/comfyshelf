@@ -6,6 +6,9 @@ order: 12
 
 # Video
 
+ComfyShelf turns pictures into videos, makes long videos in parts, and trims, extends and enhances the videos you
+have.
+
 ## Converting pictures to video
 
 A picture's menu has **Convert to video**, with a few ways to turn it into a video. Hover an entry to read what it
@@ -100,12 +103,15 @@ list such as `42` or `40-45` queues one job for each seed, to make a part again 
 offers the seed the extension was made with.
 
 **Extend** starts its prompt from the latest prompt the video was made with. Extend a video, look at the new part,
-and extend the result again: a long shot grows part by part. Each part starts from the last frame of the part
-before, so faces can drift over many parts. Colours do not: each new part is matched to the colours of the video's
-first frame. The parts already made are copied into the longer video as they are, never encoded again, so a video
-extended many times keeps their quality. **Colour strength** sets how far, and 0 turns the matching off. For a video made before its colours
-were matched, use Fix colours first. Extend before smoothing or slowing a video, because the new
-part is made at 16 frames a second.
+and extend the result again. A long shot grows part by part this way.
+
+- Each part starts from the last frame of the part before, so faces can drift over many parts.
+- Colours do not drift. Each new part is matched to the colours of the video's first frame. **Colour strength**
+  sets how closely, and 0 turns the matching off. For a video made before this matching existed, use Fix colours
+  first.
+- The parts already made are copied into the longer video as they are, so a video extended many times keeps its
+  quality.
+- Extend before smoothing or slowing a video, because the new part is made at 16 frames a second.
 
 When the longer video arrives, the video before it becomes its artifact (see [Artifacts](gallery.md#artifacts)). It leaves
 the gallery, unless **Keep the original** was on in the Extend window. A video

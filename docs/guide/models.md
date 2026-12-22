@@ -6,6 +6,9 @@ order: 30
 
 # Models
 
+Models are the large files that generate images and videos. This page covers where ComfyShelf keeps them, how it
+sorts them into families, and how to find and download new ones.
+
 ## Model folders
 
 Models take a lot of space. ComfyShelf can keep them in up to three folders, each with a role. The built-in folder
@@ -53,12 +56,14 @@ in the background, so the next job loads it quickly.
 go to**. When the chosen folder cannot be reached, they go to the first main with room. A model that any main already
 has is not downloaded again.
 
-**Max size.** When a main grows past its max size, the models unused for longest are moved to the archive or backup
-until the main is under it. A model's last use is the last image made with any file the job loaded. A model never
-used counts from when ComfyShelf first found it, so a model downloaded or copied in is never pushed out before it
-had the chance to be used, whatever the date on its file. Models used within **Archive models unused for** always stay. Only
-checkpoints, diffusion models and LoRAs are moved this way. With no archive or backup folder, Tools > Models only
-warns that the main is full.
+**Max size.** When a main grows past its max size, the models unused for longest move to the archive or backup
+until the main is under it again. Only checkpoints, diffusion models and LoRAs are moved this way.
+
+- A model's last use is the last image made with it.
+- A model never used counts from when ComfyShelf first found it. A model you just downloaded is never moved out
+  before you had the chance to use it, whatever the date on its file.
+- Models used within **Archive models unused for** always stay.
+- With no archive or backup folder, Tools > Models only warns that the main is full.
 
 **With a backup.** Every model in the mains gets a copy in the backup, made in the background. A model taken out of
 a full main is only deleted from the main, once the backup holds the same file. Bringing it back is a copy.
@@ -120,12 +125,12 @@ family.
 models and LoRAs by family, then the VAEs and text encoders. A model's family and short name are set there. Both
 tabs take a short note for each prompt or file.
 
-**The live preview** opens at the bottom right the first time your jobs run. Minimised, it stays minimised until
-you open it again, also after a reload. Minimised, it still says what the engine is doing: Loading model, Encoding
-prompt, Sampling with its step (such as 4/20), VAE decode, Saving, or the name of any other node that is running.
-Hold the pointer on the preview to see the
-running job's settings. Click the preview to open the image in the side panel. Stars and attributes given there
-are applied when the image arrives.
+**The live preview** opens at the bottom right the first time your jobs run. Once minimised, it stays minimised
+until you open it again, also after a reload. Minimised, it still says what the engine is doing, such as Loading
+model, Sampling 4/20, or Saving.
+
+Hold the pointer on the preview to see the running job's settings. Click the preview to open the image in the side
+panel. Stars and attributes you give it there are applied when the image arrives.
 
 Right after you open the preview, or click it, the preview has the keyboard, and an outline shows it. Esc
 minimises it, Enter opens the running job in the side panel, and Space starts a new task from it. A click or a key
