@@ -1390,6 +1390,26 @@ def test_waiting_jobs_queued_after_the_queue_was_emptied_are_not_taken_for_the_o
     assert {r["seed"] for r in c.execute(f"SELECT seed FROM {waiting.table(c)}")} == {21, 22}
 
 
+def test_reading_a_few_jobs_reads_a_few_also_with_a_running_job_unread(env):
+    """describe(c, n) reads about n jobs. With a running job not read yet its limit went below zero, which to SQLite
+    is no limit: a request that looked at the queue read every job in line (a minute and more at 120,000 jobs)."""
+    c, fc, client = env
+    fc.run_seconds = 30
+    for s in range(1, 201):
+        jobqueue.add(c, graph(s))
+    c.execute("DELETE FROM job_info")
+    c.commit()
+    queue._read_upto, queue._read_after = (), (None, None)
+    jobqueue.set_paused(c, False)
+    tick(c, client)  # one runs, unread
+    c.execute("DELETE FROM job_info")
+    c.commit()
+    queue._read_upto = ()
+    assert queue.describe(c, 10) <= 12
+    assert c.execute("SELECT COUNT(*) FROM job_info").fetchone()[0] <= 12
+    jobqueue.cancel(c, client, [r["id"] for r in jobqueue.running_jobs(c)])
+
+
 def test_a_search_takes_the_parts_of_a_name():
     """"out/dre" finds "outdoors/dresses": each part anywhere in its part of the name, in order (matching.py)."""
     from app import matching

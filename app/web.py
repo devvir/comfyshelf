@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import inspect
+import sys
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -11,6 +12,10 @@ from . import background, db, events, routes, workers
 
 @asynccontextmanager
 async def lifespan(_app):
+    # threads take turns ten times as often as Python's default (5 ms): a request reading rows from the database
+    # gives its turn away at every row, and behind one busy background thread waited 5 ms for each (a list of 2,000
+    # rows: ten seconds). Measured: a queue page behind a busy thread, 3.6 s at the default, 0.5 s at this
+    sys.setswitchinterval(0.0005)
     workers.start_all()
     yield
     workers.stop_all()

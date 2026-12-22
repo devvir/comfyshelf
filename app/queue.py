@@ -92,7 +92,13 @@ def describe(c, limit: int | None = DESCRIBE_AT_ONCE, ids: list[str] | None = No
     unread = "NOT EXISTS (SELECT 1 FROM job_info j WHERE j.id = q.id)"
     if ids:
         ids = ids[:EVERY_AT_ONCE]
-        found = [r[0] for r in c.execute(f"SELECT q.id FROM queue q WHERE q.id IN ({','.join('?' * len(ids))}) AND q.state IN {sql_in(ACTIVE)} AND {unread}", ids)]
+        read = set()
+        for at in range(0, len(ids), 500):  # which of them are read, by their ids alone (not by walking the line)
+            part = ids[at:at + 500]
+            read |= {r[0] for r in c.execute(f"SELECT id FROM job_info WHERE id IN ({','.join('?' * len(part))})", part)}
+        found = [i for i in ids if i not in read]
+        if not found:
+            return 0
     else:
         # which jobs, from the indexes alone (no workflow is read to choose them): the running ones, then the waiting
         # ones in line from where the last round stopped; nothing there: once from the start (a job moved to the front)
@@ -101,9 +107,7 @@ def describe(c, limit: int | None = DESCRIBE_AT_ONCE, ids: list[str] | None = No
         # the jobs just queued first (the last rows): they are what is being looked at, wherever they stand in line
         found += [r[0] for r in c.execute(f"""SELECT q.id FROM queue q WHERE q.rowid > ? AND q.state = '{JOB.WAITING}' AND {unread}
                                               ORDER BY q.rowid DESC LIMIT ?""", (last[1] - NEWEST, n if n > 0 else NEWEST))]
-        n = n - len(found) if n > 0 else n
-        if n == 0:
-            n = 1
+        n = max(1, n - len(found)) if n > 0 else n  # (never 0 or less: to SQLite a negative LIMIT is no limit, the whole line)
         after = _read_after[1] if _read_after[0] == db._path else None
         line = f"SELECT q.id, q.position FROM queue q INDEXED BY ix_queue_line WHERE q.state = '{JOB.WAITING}' AND {unread}"
         rows = c.execute(f"{line} AND q.position >= ? ORDER BY q.position LIMIT ?", (after, n)).fetchall() if after is not None else []
@@ -285,6 +289,18 @@ def _made(c, sigs: list[str]) -> dict[str, int]:
     return out
 
 
+_est: tuple = ()  # (the database, the durations' last row, the Estimator made of them): made again when a job's time is learned
+
+
+def _estimator(c) -> "Estimator":
+    """Everyone's Estimator, kept between requests: the same until another job's duration is written."""
+    global _est
+    key = (db._path, c.execute("SELECT MAX(rowid) FROM durations").fetchone()[0])
+    if _est[:2] != key:
+        _est = (*key, Estimator(c))
+    return _est[2]
+
+
 def _fill(free: list[float], work: float) -> list[float]:
     """When each engine is free once this much work (seconds) is shared among them, each taking the next job as it is
     free: the engines free first take jobs until all are busy to the same time (one engine: its time plus the work)."""
@@ -335,9 +351,8 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
     every = bool(q.strip()) or sort in SORTS or group in GROUPS
     if ids_of is not None and not every:  # the queue's own order: the ids alone, from the index
         return [r[0] for r in c.execute(f"SELECT q.id FROM queue q WHERE {waiting_sql} ORDER BY q.position, q.created_at")]
-    describe(c, AT_A_LOOK)  # a short queue is read whole by looking at it; a long one by the background (background/describe.py)
     run_rows = jobqueue.listed(c, (JOB.RUNNING,), only)  # one for each engine at work, in line order (jobqueue.running_jobs)
-    est = Estimator(c)
+    est = _estimator(c)
     global _waiting
     _waiting = c.execute(f"SELECT COUNT(*) FROM queue q WHERE {waiting_sql}").fetchone()[0]
     nm = live.names(c)  # read once per refresh, so a new name shows at once
