@@ -307,6 +307,8 @@ def _finish(c, pid: str, state: str, error: str | None = None) -> None:
     _record(c, [pid], state, error)
     if state != JOB.DONE:  # no image will come: what the job was given goes (one refused before it ran has no row to take it)
         from . import jobvalues
+        if state == JOB.FAILED:  # kept beside the failed job, not among the gallery's values: queued again, it is the job it was (failed.py)
+            c.execute("UPDATE queue SET given = ? WHERE id = ?", (jobvalues.taken(c, pid), pid))
         jobvalues.forget(c, [pid])
     _trim(c)
     c.commit()
@@ -329,12 +331,15 @@ def _record(c, ids: list[str], state: str, error: str | None = None) -> None:
 
 def _trim(c) -> None:
     """Only the last finished jobs are kept, and those of the run still going (counted when the queue runs empty)."""
-    old = (f"state IN {sql_in(ENDED)} AND finished_at <= ? AND id NOT IN "
-           f"(SELECT id FROM queue WHERE state IN {sql_in(ENDED)} ORDER BY finished_at DESC LIMIT ?)")
+    # failed jobs are not among them: kept until seen to (failed.py), as many as its setting says
+    from . import failed
+    passing = f"state IN {sql_in(ENDED)} AND NOT ({failed.KEPT})"
+    old = f"{passing} AND finished_at <= ? AND id NOT IN (SELECT id FROM queue WHERE {passing} ORDER BY finished_at DESC LIMIT ?)"
     args = (float(db.get_setting(c, IDLE) or 0), KEEP_FINISHED)
     # what was read of them goes with them: job_info holds jobs the queue holds (queue._whole sums it on its own)
     c.execute(f"DELETE FROM job_info WHERE id IN (SELECT id FROM queue WHERE {old})", args)
     c.execute(f"DELETE FROM queue WHERE {old}", args)
+    failed.trim(c)
     # how long jobs took: the estimates read the newest 2000 (queue.Estimator), so older ones only take room
     c.execute("DELETE FROM durations WHERE finished < (SELECT finished FROM durations ORDER BY finished DESC LIMIT 1 OFFSET 5000)")
 

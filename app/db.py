@@ -215,6 +215,7 @@ CREATE TABLE IF NOT EXISTS queue (   -- ComfyShelf's own queue (jobqueue.py): th
   retried     INTEGER NOT NULL DEFAULT 0,  -- it ran out of memory on one card and was given to another (once)
   inputs      TEXT,                     -- the pictures it needs: handed to the engine with it (JSON pairs of path and name)
   lane        TEXT,                     -- side: a quick job for the side engines (side.py); NULL: the cards'
+  given       TEXT,                     -- a failed job: the values it was given (jobvalues.taken), its own again when it is queued again (failed.py)
   -- no longer used (0054: kept in job_info, whose rows are small). Left in place: dropping them rewrites every row
   summary     TEXT,
   job_sig     TEXT,

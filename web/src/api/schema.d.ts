@@ -3208,6 +3208,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/queue/failed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listing
+         * @description The ways jobs failed (groups), and a page of the jobs of one of them (error: its key) or of all.
+         */
+        get: operations["listing_api_queue_failed_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue/failed/again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Again
+         * @description These failed jobs wait again, as they were.
+         */
+        post: operations["again_api_queue_failed_again_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue/failed/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count
+         * @description How many failed jobs are kept: what the Queue's button says.
+         */
+        get: operations["count_api_queue_failed_count_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue/failed/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss
+         * @description These failed jobs are no longer kept.
+         */
+        post: operations["dismiss_api_queue_failed_dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue/failed/ids": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ids
+         * @description The ids of a group's jobs (or of all): what New task opens for several.
+         */
+        post: operations["ids_api_queue_failed_ids_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/queue/finished": {
         parameters: {
             query?: never;
@@ -5245,6 +5345,31 @@ export interface components {
             values: {
                 [key: string]: components["schemas"]["SearchFacet"];
             };
+        };
+        /** FailedDone */
+        FailedDone: {
+            /** N */
+            n: number;
+        };
+        /** FailedGroup */
+        FailedGroup: {
+            /** Error */
+            error: string;
+            /** Key */
+            key: string;
+            /** Last */
+            last: number | null;
+            /** N */
+            n: number;
+        };
+        /** FailedJobs */
+        FailedJobs: {
+            /** Groups */
+            groups: components["schemas"]["FailedGroup"][];
+            /** Jobs */
+            jobs: components["schemas"]["QueueJob"][];
+            /** Total */
+            total: number;
         };
         /** FamilyFiles */
         FamilyFiles: {
@@ -8004,6 +8129,23 @@ export interface components {
             path: string;
             /** Title */
             title: string;
+        };
+        /** Which */
+        Which: {
+            /**
+             * All
+             * @default false
+             */
+            all?: boolean;
+            /** Error */
+            error?: string | null;
+            /**
+             * Front
+             * @default false
+             */
+            front?: boolean;
+            /** Ids */
+            ids?: string[] | null;
         };
         /** WorkerState */
         WorkerState: {
@@ -13864,6 +14006,158 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Cleared"];
+                };
+            };
+        };
+    };
+    listing_api_queue_failed_get: {
+        parameters: {
+            query?: {
+                error?: string | null;
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FailedJobs"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    again_api_queue_failed_again_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Which"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FailedDone"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    count_api_queue_failed_count_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FailedDone"];
+                };
+            };
+        };
+    };
+    dismiss_api_queue_failed_dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Which"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FailedDone"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ids_api_queue_failed_ids_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Which"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueIds"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

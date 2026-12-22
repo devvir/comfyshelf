@@ -4490,6 +4490,86 @@
     "title": "Facets",
     "type": "object"
    },
+   "FailedDone": {
+    "additionalProperties": false,
+    "properties": {
+     "n": {
+      "title": "N",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "n"
+    ],
+    "title": "FailedDone",
+    "type": "object"
+   },
+   "FailedGroup": {
+    "additionalProperties": false,
+    "properties": {
+     "error": {
+      "title": "Error",
+      "type": "string"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "last": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last"
+     },
+     "n": {
+      "title": "N",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "error",
+     "key",
+     "n",
+     "last"
+    ],
+    "title": "FailedGroup",
+    "type": "object"
+   },
+   "FailedJobs": {
+    "additionalProperties": false,
+    "properties": {
+     "groups": {
+      "items": {
+       "$ref": "#/components/schemas/FailedGroup"
+      },
+      "title": "Groups",
+      "type": "array"
+     },
+     "jobs": {
+      "items": {
+       "$ref": "#/components/schemas/QueueJob"
+      },
+      "title": "Jobs",
+      "type": "array"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "groups",
+     "jobs"
+    ],
+    "title": "FailedJobs",
+    "type": "object"
+   },
    "FamilyFiles": {
     "additionalProperties": false,
     "properties": {
@@ -13334,6 +13414,47 @@
      "group"
     ],
     "title": "VideoCandidate",
+    "type": "object"
+   },
+   "Which": {
+    "properties": {
+     "all": {
+      "default": false,
+      "title": "All",
+      "type": "boolean"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "front": {
+      "default": false,
+      "title": "Front",
+      "type": "boolean"
+     },
+     "ids": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ids"
+     }
+    },
+    "title": "Which",
     "type": "object"
    },
    "WorkerState": {
@@ -22869,6 +22990,209 @@
      }
     },
     "summary": "Clear"
+   }
+  },
+  "/api/queue/failed": {
+   "get": {
+    "description": "The ways jobs failed (groups), and a page of the jobs of one of them (error: its key) or of all.",
+    "operationId": "listing_api_queue_failed_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "error",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Error"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FailedJobs"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Listing"
+   }
+  },
+  "/api/queue/failed/again": {
+   "post": {
+    "description": "These failed jobs wait again, as they were.",
+    "operationId": "again_api_queue_failed_again_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Which"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FailedDone"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Again"
+   }
+  },
+  "/api/queue/failed/count": {
+   "get": {
+    "description": "How many failed jobs are kept: what the Queue's button says.",
+    "operationId": "count_api_queue_failed_count_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FailedDone"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Count"
+   }
+  },
+  "/api/queue/failed/dismiss": {
+   "post": {
+    "description": "These failed jobs are no longer kept.",
+    "operationId": "dismiss_api_queue_failed_dismiss_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Which"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FailedDone"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Dismiss"
+   }
+  },
+  "/api/queue/failed/ids": {
+   "post": {
+    "description": "The ids of a group's jobs (or of all): what New task opens for several.",
+    "operationId": "ids_api_queue_failed_ids_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Which"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QueueIds"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Ids"
    }
   },
   "/api/queue/finished": {

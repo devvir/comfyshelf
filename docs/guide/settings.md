@@ -69,6 +69,12 @@ In Settings, ComfyUI.
 |---|---|---|
 | Show CPU and memory | On | Shows how busy the processor and memory are, in the top bar. |
 
+**Failed jobs**
+
+| Setting | Default | What it does |
+|---|---|---|
+| Failed jobs kept | 5000 jobs | A job that fails is kept with its workflow and its error, so it can be queued again or opened as a new task. When more than this many are kept, the oldest are removed. |
+
 **Several cards**
 
 | Setting | Default | What it does |

@@ -40,6 +40,21 @@ def forget(c: sqlite3.Connection, pids: list[str]) -> None:
     c.executemany("DELETE FROM attribute_values WHERE kind = 'image' AND target = ?", [(placeholders.sha_of(p),) for p in pids])
 
 
+def taken(c: sqlite3.Connection, pid: str) -> str | None:
+    """What a job was given, as text to keep beside it (a failed job's: failed.py). None: nothing."""
+    import json
+    rows = [list(r) for r in c.execute("SELECT profile, attr, value, at FROM attribute_values WHERE kind = 'image' AND target = ? ORDER BY rowid", (placeholders.sha_of(pid),))]
+    return json.dumps(rows) if rows else None
+
+
+def given_back(c: sqlite3.Connection, pid: str, kept: str | None) -> None:
+    """A job waits again: what it was given when it failed (taken) is its own again."""
+    import json
+    if kept:
+        c.executemany("INSERT INTO attribute_values (profile, attr, kind, target, value, at) VALUES (?, ?, 'image', ?, ?, ?)",
+                      [(p, a, placeholders.sha_of(pid), v, at) for p, a, v, at in json.loads(kept)])
+
+
 def give(c: sqlite3.Connection, pid: str, profile: int, values: dict, prompt_less: bool = False) -> bool:
     """A job's own values, each in place of what it had of that attribute (None, "" or []: none of its own). Values
     that are a prompt's are left out: they are not a job's to keep, unless its workflow has no prompt (prompt_less).

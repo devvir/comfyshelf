@@ -3027,3 +3027,46 @@ test("a video's card shows its length at the top left, above its stars", async (
   expect(box!.x - card!.x).toBeLessThan(12);
   expect(box!.y - card!.y).toBeLessThan(12);
 });
+
+test('failed jobs are kept and listed by how they failed: queued again, opened as a new task, dismissed', async ({ page }) => {
+  const job = (id: string, seed: number) => ({ id, state: 'failed', status: 'error', seed, model: 'juggernautXL', size: '1024×1024', positive: 'a cat', finished: 1766400000,
+    error: "[Errno 22] Invalid argument: '<none>'\nTraceback (most recent call last):\n  File \"video_types.py\", line 966, in save_to" });
+  const groups = [{ error: "[Errno 22] Invalid argument: '<none>'", key: "[Errno 22] Invalid argument: '<none>'", n: 2, last: 1766400000 },
+    { error: 'Allocation on device', key: 'Allocation on device', n: 1, last: 1766300000 }];
+  let state = { total: 3, groups };
+  const posts: { url: string; body: Record<string, unknown> }[] = [];
+  await page.route(/\/api\/queue\/failed/, r => {
+    const u = new URL(r.request().url());
+    if (r.request().method() === 'POST') {
+      posts.push({ url: u.pathname, body: r.request().postDataJSON() });
+      if (u.pathname.endsWith('/ids')) return r.fulfill({ json: { ids: ['f1', 'f2'] } });
+      state = { total: 2, groups: groups.slice(0, 1) };
+      return r.fulfill({ json: { n: 1 } });
+    }
+    if (u.pathname.endsWith('/count')) return r.fulfill({ json: { n: state.total } });
+    return r.fulfill({ json: { ...state, jobs: u.searchParams.get('error') === groups[0].key ? [job('f1', 7), job('f2', 8)] : [] } });
+  });
+  await page.reload();
+  await page.getByRole('tab', { name: 'Queue' }).click();
+  await page.getByRole('button', { name: '3 failed' }).click();
+  const win = page.getByRole('dialog', { name: /Failed jobs/ });
+  await expect(win.getByText('3 jobs', { exact: true })).toBeVisible();
+  await expect(win.getByText("[Errno 22] Invalid argument: '<none>'")).toBeVisible();
+  await expect(win.getByText('2 jobs · last at', { exact: false })).toBeVisible();
+  // a group's jobs, and a job's error whole
+  await win.getByRole('button', { name: 'Jobs' }).first().click();
+  await expect(win.getByRole('row', { name: /a cat.*juggernautXL.*7/ })).toBeVisible();
+  await win.getByRole('button', { name: 'Error' }).first().click();
+  await expect(win.getByText('in save_to', { exact: false })).toBeVisible();
+  // the group queued again: gone from the list at once, and the button counts what is left
+  await win.locator('div', { hasText: /^Allocation on device/ }).last().locator('xpath=../..').getByRole('button', { name: 'Queue again' }).click();
+  await expect(win.getByText('Allocation on device')).toHaveCount(0);
+  expect(posts.find(p => p.url.endsWith('/again'))?.body).toMatchObject({ error: groups[1].key, front: false });
+  await expect(page.getByText('1 job queued again.')).toBeVisible();
+  // a job as a new task: the window opens for that job
+  const asked = page.waitForRequest(q => /task=f1|prompt_id=f1|f1/.test(q.url()) && q.url().includes('/api/gen'));
+  await win.getByRole('row', { name: /a cat.*7/ }).getByRole('button', { name: 'New task...' }).click();
+  await asked;
+  await expect(win).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '2 failed' })).toBeVisible();
+});

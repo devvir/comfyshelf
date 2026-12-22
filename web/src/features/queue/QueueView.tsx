@@ -11,6 +11,7 @@ import type { QueueData, QueueJob } from '../../api/types';
 import { at, dur } from '../../lib/format';
 import { dragToComfy, jobWorkflowUrl } from '../../lib/comfy';
 import { openJob } from '../canvas/actions';
+import { FailedButton } from '../failed/FailedButton';
 import { JobButtons, jobEntries } from '../attributes/Edit';
 import { taskMenu } from '../preview/comfy';
 import { FullGraph } from '../detail/FullGraph';
@@ -360,6 +361,7 @@ export function QueueView() {
 </Text>
         {d.dups > 0 && <Button size="compact-sm" tone="danger" title="Remove duplicate jobs"
           onClick={() => removeDups(d)}>Remove {d.dups} duplicate{d.dups > 1 ? 's' : ''}</Button>}
+        <FailedButton />
         {phone && <SelectMode hint="A tap picks a job" onLeave={() => useSel.setState({ sel: new Set() })} />}
         <span style={{ flex: 1 }} />
         {pages > 1 && <Pager size={28} label={<>{d.offset + 1}–{Math.min(d.shown, d.offset + d.limit)} of {d.shown}</>} canPrev={!!page} canNext={page < pages - 1}

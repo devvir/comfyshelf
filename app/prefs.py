@@ -216,6 +216,10 @@ class Models(Page):  # shown in Tools > Models, beside the models it acts on
     archiving: Archiving = section(Archiving, "Archiving")
 
 
+class Failed(Section):  # failed jobs, kept until seen to (app/failed.py)
+    kept: int = S(5000, "Failed jobs kept", "int", "jobs", ge=0, le=1000000, tip='A job that fails is kept with its workflow and its error, so it can be queued again or opened as a new task. When more than this many are kept, the oldest are removed.')
+
+
 class Machine(Section):  # the machine's processors and memory in the top bar (app/machine.py)
     load: Bool = S(True, "Show CPU and memory", "bool", "in the top bar", tip='Shows how busy the processor and memory are, in the top bar.')
 
@@ -224,6 +228,7 @@ class Comfy(Page):
     model_config = page("ComfyUI", "comfy")
     server: Server = section(Server, "")
     machine: Machine = section(Machine, "Machine")
+    failed: Failed = section(Failed, "Failed jobs")
     cards: Cards = section(Cards, "Several cards")
     side: Side = section(Side, "Inspect")
     tokens: Tokens = section(Tokens, "Downloads")

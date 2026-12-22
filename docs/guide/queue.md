@@ -41,6 +41,30 @@ The list shows 100 jobs per page. Selecting, filtering and grouping cover the wh
 The Prompt column shows a prompt's collection, or its text when it has none. Sorting by Prompt follows what the
 column shows, then the prompt itself, as the gallery sorts prompts. The jobs of one prompt stay together.
 
+## Failed jobs
+
+A job that fails is kept, with its workflow and its full error, until you have seen to it. A queue left running
+overnight loses nothing.
+
+When jobs have failed, the Queue tab shows a red **N failed** button. It opens the list of failed jobs. Jobs that
+failed with the same error are listed together, with how many there are and when the last one failed. ▸ on a group
+shows its jobs, and ▸ on a job shows its whole error.
+
+| To | Use |
+|---|---|
+| Run the jobs again as they were | **Queue again** puts them at the end of the queue. **Queue first** puts them at the top |
+| Change a job before running it | **New task...** opens the New task window from the job. For a group, the window opens for all its jobs |
+| See the whole workflow | **Open in canvas** |
+| Remove jobs from the list | **Dismiss** |
+
+Each button works on one job, on a group, or on every failed job.
+
+A job queued again is the same job. When the job was made from an image, such as an enhancement, its result still
+goes to that image.
+
+ComfyShelf keeps 5,000 failed jobs and removes the oldest beyond that. Change the number with **Failed jobs kept** in
+Settings, ComfyUI. Each user sees the failed jobs of their own space, and root sees every space's.
+
 **Root also runs the queue.** These controls are root's alone:
 
 - ▶/⏸ pauses after the running job is done. ■ stops now, and the running job goes back to the top.
