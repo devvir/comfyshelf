@@ -773,7 +773,7 @@ def _download(d: Download, dest: Path, token: str | None) -> None:
         d.state, d.error = "failed", "The download stopped before the file was complete. Retry goes on from where it stopped."
     except urllib.error.HTTPError as e:
         _drop_part(part)
-        d.state, d.error = "failed", _refused(d, e.code, e.reason, bool(token))
+        d.state, d.error = "failed", _refused(d, e.code, e.reason, bool(token), e.headers.get("X-Error-Code", "") if e.headers else "")
     except (urllib.error.URLError, TimeoutError, OSError) as e:  # the site out of reach: what came is kept, Retry goes on
         d.state, d.error = "failed", str(getattr(e, "reason", e))
     _keep()
@@ -852,9 +852,22 @@ def _engines_look_again() -> None:
     context.comfy_client.drop()
 
 
-def _refused(d: Download, code: int, reason: str, had_key: bool) -> str:
-    """Why a site refused a download, in a sentence; a refusal for want of a key also names the setting it goes in."""
+def _gated_page(url: str) -> str | None:
+    """A Hugging Face file's model page (where its license is accepted): https://huggingface.co/<owner>/<repo>."""
+    m = re.match(r"https://huggingface\.co/(?!datasets/|spaces/)([^/]+/[^/]+)/resolve/", url)
+    return f"https://huggingface.co/{m.group(1)}" if m else None
+
+
+def _refused(d: Download, code: int, reason: str, had_key: bool, error_code: str = "") -> str:
+    """Why a site refused a download, in a sentence; a refusal for want of a key also names the setting it goes in.
+    error_code: what the site said of it (Hugging Face's X-Error-Code: GatedRepo, a model whose license must be
+    accepted first)."""
     from . import sources
+    page = _gated_page(d.url)
+    if code in (401, 403) and page and error_code == "GatedRepo":
+        d.key_page = page
+        return ("This model asks you to accept its license first. Accept it on the model's page with the Hugging Face account "
+                "of your API key, then press Retry once access is granted.")
     s = sources.keyed(d.url)
     if code in (401, 403) and s:
         d.key, d.site = s.token, s.label.split(" (")[0]

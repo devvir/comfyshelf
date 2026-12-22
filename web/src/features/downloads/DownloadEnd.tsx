@@ -30,6 +30,7 @@ export async function removeDownload(d: Download) {
 /** A failed or cancelled download: why, and what can be done. compact: one line (a small list). */
 export function DownloadEnd({ d, compact }: { d: Download; compact?: boolean }) {
   const actions = <Group gap={6} wrap="nowrap">
+    {d.key_page && !d.key && <Link href={d.key_page} size="xs">Accept the license</Link>}
     <Button size="compact-xs" onClick={() => retryDownload(d)}>Retry</Button>
     <Button size="compact-xs" onClick={() => removeDownload(d)}>Remove</Button>
   </Group>;

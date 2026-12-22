@@ -514,3 +514,11 @@ def test_a_diffusion_model_meant_for_checkpoints_goes_to_diffusion_models(cfg, t
         assert manager.diffusion_only(Path("x.gguf"))
     finally:
         srv.shutdown()
+
+
+def test_a_hugging_face_model_whose_license_must_be_accepted_says_so_and_where():
+    d = manager.Download("x", "https://huggingface.co/Lightricks/LTX-2.5/resolve/main/vae/ltx-2.5-video-vae-bf16.safetensors", "vae", "v.safetensors")
+    said = manager._refused(d, 403, "Forbidden", True, "GatedRepo")
+    assert said.startswith("This model asks you to accept its license first.") and d.key_page == "https://huggingface.co/Lightricks/LTX-2.5"
+    other = manager.Download("y", "https://huggingface.co/a/b/resolve/main/c.safetensors", "vae", "c.safetensors")
+    assert "license" not in manager._refused(other, 404, "Not Found", True, "")
