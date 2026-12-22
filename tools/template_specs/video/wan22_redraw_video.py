@@ -11,6 +11,12 @@ SPEC = {
     "tags": ["Video", "Upscale", "Wan 2.2"],
     "applies_to": "videos", "menu": "Redraw",  # the Enhance menu of a video
     "vram": 24,
+    "tips": {  # what each setting of the window does, shown on its name
+        "Prompt": "What the video shows. It starts as the video's latest prompt.",
+        "Wan low-noise model": "The Wan 2.2 model that draws the detail.",
+        "megapixels": "The size the video is redrawn at. 0.88 is about 1280×720, and 0.38 keeps Wan's 832×480. Larger is sharper but slower.",
+        "denoise": "How much of the video changes. 0.2 adds detail lightly, and 0.4 redraws more. Motion and composition stay either way.",
+    },
 }
 
 PROMPT = "Sharp details, clear focus, natural colours, high quality video."

@@ -10,6 +10,10 @@ SPEC = {
     "tags": ["Video", "Colour"],
     "applies_to": "videos", "menu": "Fix colours",  # the Enhance menu of a video
     "vram": 2,
+    "tips": {  # what each setting of the window does, shown on its name
+        "colour method": "How the colours are matched to the first frame. mkl_lab keeps colours natural. histogram matches harder.",
+        "colour strength": "How closely the colours follow the first frame. 1 matches fully, 0.5 halfway, and 0 leaves them as made.",
+    },
 }
 
 

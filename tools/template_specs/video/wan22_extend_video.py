@@ -15,6 +15,14 @@ SPEC = {
     "applies_to": "videos", "menu": "Extend",  # the Enhance menu of a video
     "keeps_source": True,  # the video before becomes an artifact of the longer one (Undo extension puts it back)
     "vram": 24,
+    "tips": {  # what each setting of the window does, shown on its name
+        "Prompt": "What happens in the new part. It starts as the video's latest prompt.",
+        "Wan high-noise model": "The Wan 2.2 model that lays out the motion of the new part.",
+        "Wan low-noise model": "The Wan 2.2 model that draws the detail. It follows the high-noise model you pick when that model has a pair.",
+        "length": "How many frames the new part has. 81 frames is about five seconds at 16 frames a second. More frames take longer and more memory.",
+        "colour method": "How the colours are matched to the first frame. mkl_lab keeps colours natural. histogram matches harder.",
+        "colour strength": "How closely the colours follow the first frame. 1 matches fully, 0.5 halfway, and 0 leaves them as made.",
+    },
 }
 
 

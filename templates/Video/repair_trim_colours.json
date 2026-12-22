@@ -21,6 +21,9 @@
    "applies_to": "videos",
    "menu": "Repair trim colours",
    "vram": 2,
+   "tips": {
+    "Strength": "How much of the magenta-red cast is undone. 1 undoes it fully."
+   },
    "stages": [
     "Video",
     "Colours",

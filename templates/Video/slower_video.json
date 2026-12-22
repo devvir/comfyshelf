@@ -22,6 +22,9 @@
    "applies_to": "videos",
    "menu": "Slower",
    "vram": 6,
+   "tips": {
+    "How much slower": "2 makes a 5 second clip last 10 seconds. Up to about 2 looks natural. Beyond that, fast motion such as hands turns soft."
+   },
    "stages": [
     "Video",
     "Smoother motion",

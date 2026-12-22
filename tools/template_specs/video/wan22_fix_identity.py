@@ -18,6 +18,15 @@ SPEC = {
     "points": ["Person"],  # a setting picked as points on the video's first frame (the window shows the frame)
     "parts": {"frames": FRAMES, "step": STEP},  # built for each video with as many parts as it needs (app/routes/applying.py)
     "vram": 24,
+    "tips": {  # what each setting of the window does, shown on its name
+        "Prompt": "What the video shows. It starts as the video's latest prompt.",
+        "Person": "Click the person on the first frame. Only that person is drawn again, even when others are in the video.",
+        "SAM3 model": "The model that finds the person and follows them through the video.",
+        "SCAIL-2 model": "The model that draws the person again from their pose in each frame.",
+        "Longest side": "The size the person is drawn at, in pixels. Larger is sharper but slower, and needs more memory.",
+        "colour method": "How the colours are matched to the first frame. mkl_lab keeps colours natural. histogram matches harder.",
+        "colour strength": "How closely the colours follow the first frame. 1 matches fully, 0.5 halfway, and 0 leaves them as made.",
+    },
 }
 
 

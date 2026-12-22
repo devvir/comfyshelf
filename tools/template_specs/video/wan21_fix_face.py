@@ -27,6 +27,8 @@ SPEC = {
                           "that part on the person you click. Everything else in the video stays as it is.",
         "Face": "Click the person's face on the first frame. Only that person is redrawn, even when others are in the video.",
         "Prompt": "How the redrawn part should look. The first frame decides the face, so this rarely needs changing.",
+        "SAM3 model": "The model that finds the person and their face, and follows them through the video.",
+        "Wan 2.1 VACE model": "The model that draws the face again in every frame.",
         "Longest side": "The size the part is drawn at, in pixels. Larger is sharper but slower, and needs more memory.",
     },
 }

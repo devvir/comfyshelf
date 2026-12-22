@@ -11,6 +11,9 @@ SPEC = {
     "tags": ["Video", "Colour"],
     "applies_to": "videos", "menu": "Repair trim colours",  # the Enhance menu of a video
     "vram": 2,
+    "tips": {  # what each setting of the window does, shown on its name
+        "Strength": "How much of the magenta-red cast is undone. 1 undoes it fully.",
+    },
 }
 
 

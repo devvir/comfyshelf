@@ -66,3 +66,22 @@ def test_a_packed_template_makes_the_same_job_as_its_nodes_unpacked(name, monkey
     monkeypatch.setattr(builder, "PLAIN", {name.split("/")[0].capitalize()})
     _, plain = builder.build(name, DEFS)
     assert _plain_ids(canvas.to_api(packed, DEFS, random.Random(0))) == canvas.to_api(plain, DEFS, random.Random(0))
+
+
+def test_every_setting_of_a_template_window_says_what_it_does():
+    """A template a menu opens (Enhance on a video) shows its box's settings in a window: each has a tip (SPEC tips),
+    shown on its name, as every setting in Settings has. The seed is New task's seed choice, not a field."""
+    import json
+    media = {"IMAGE", "VIDEO", "AUDIO", "MASK", "LATENT"}
+    without, windows = [], 0
+    for f in sorted((ROOT / "templates").glob("*/*.json")):
+        wf = json.loads(f.read_text())
+        shelf = (wf.get("extra") or {}).get("shelf") or {}
+        if not shelf.get("applies_to"):
+            continue
+        windows += 1
+        for sub in (wf.get("definitions") or {}).get("subgraphs") or []:
+            for i in sub.get("inputs", []):
+                if i.get("type") not in media and i["name"] != "seed" and not (shelf.get("tips") or {}).get(i["name"]):
+                    without.append(f"{f.name}: {i['name']}")
+    assert windows >= 10 and without == []

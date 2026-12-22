@@ -10,6 +10,9 @@ SPEC = {
     "tags": ["Video", "Frame interpolation", "Slow motion"],
     "applies_to": "videos", "menu": "Slower",  # the Enhance menu of a video
     "vram": 6,
+    "tips": {  # what each setting of the window does, shown on its name
+        "How much slower": "2 makes a 5 second clip last 10 seconds. Up to about 2 looks natural. Beyond that, fast motion such as hands turns soft.",
+    },
 }
 
 

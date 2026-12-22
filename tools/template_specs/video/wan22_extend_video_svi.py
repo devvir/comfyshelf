@@ -13,6 +13,11 @@ SPEC = {
     "applies_to": "videos", "menu": "Extend, same person",  # the Enhance menu of a video
     "keeps_source": True,  # the video before becomes an artifact of the longer one (Undo extension puts it back)
     "vram": 24,
+    "tips": {  # what each setting of the window does, shown on its name
+        "Prompt": "What happens in the new part. It starts as the video's latest prompt.",
+        "Wan high-noise model": "The Wan 2.2 model that lays out the motion of the new part.",
+        "Wan low-noise model": "The Wan 2.2 model that draws the detail. It follows the high-noise model you pick when that model has a pair.",
+    },
 }
 
 
