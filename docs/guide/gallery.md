@@ -201,7 +201,9 @@ the panel. Full screen fills the monitor. To fill only the browser window, turn 
 monitor** in Settings › Gallery › Viewer.
 
 A video's card shows a frame from a third of the way in, so a video made from a picture shows its motion, not the
-picture it started from. Its side panel has a **Frames** strip right under the player: frames spread evenly through the
+picture it started from. Its length is at the top left of the card, such as `5 s` or `1:05`.
+
+A video's side panel has a **Frames** strip right under the player: frames spread evenly through the
 video. A press on the strip takes the video there, paused.
 
 A video plays at once, loops, and starts muted. Once you turn the sound on, the next video plays with sound too.

@@ -15,6 +15,9 @@ def test_a_video_carries_its_prompt_and_its_size(tmp_path):
     assert json.loads(tags["prompt"]) == graph(seed=5)
     assert (w, h) == (64, 48) and media.is_video(v) and not media.is_video(tmp_path / "a.png")
     assert media.picture(v).size == (64, 48)
+    assert media.duration(v) == 1.0 and media.duration(tmp_path / "a.png") is None  # 8 frames at 8 a second
+    (tmp_path / "bad.mp4").write_bytes(b"not a video")
+    assert media.duration(tmp_path / "bad.mp4") == -1  # kept as unreadable, so it is not read again
 
 
 @pytest.fixture(scope="module")
@@ -44,6 +47,16 @@ def test_a_video_the_engine_saved_comes_into_the_gallery_filed_with_its_thumbnai
         # the gallery shows one kind at a time: images unless asked
         ids = lambda **p: {x["id"] for x in c.get("/api/images", params={"limit": 500, **p}).json()["items"]}  # noqa: E731
         assert r["id"] not in ids() and ids(kind="videos") == {r["id"]} and r["id"] in ids(kind="all")
+        # its length is kept when it comes in, and each card says it; one not known yet is read in the background
+        cards = lambda: {x["id"]: x for x in c.get("/api/images", params={"kind": "videos"}).json()["items"]}  # noqa: E731
+        assert r["duration"] == 1.0 and cards()[r["id"]]["duration"] == 1.0
+        k = db.connect()
+        k.execute("UPDATE images SET duration = NULL WHERE id = ?", (r["id"],))
+        k.commit()
+        assert cards()[r["id"]]["duration"] is None
+        from app.background import durations
+        durations._run()
+        assert cards()[r["id"]]["duration"] == 1.0
         assert c.get("/api/images", params={"kind": "sounds"}).status_code == 400
     finally:  # the library is shared by the modules: the video leaves it
         if r is not None:

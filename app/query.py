@@ -69,7 +69,7 @@ def parse_made(spec: str) -> tuple[float, float] | None:
 
 # a card needs only these; prompts, the graph and file details load when an image is opened
 def card_cols() -> str:
-    return ("id, sha256, family, path, width, height, gen_w, gen_h, model, loras_json, seed, steps, cfg, sampler, scheduler, prompt_hash, has_meta, parse_error, trashed, "
+    return ("id, sha256, family, path, width, height, duration, gen_w, gen_h, model, loras_json, seed, steps, cfg, sampler, scheduler, prompt_hash, has_meta, parse_error, trashed, "
             f"coalesce({MINE}, 0) AS stars, {auto_sql()} AS auto, {AUTO_STATE} AS auto_state, {EXTENDED_FROM} AS extended_from" + attribute_cols())
 
 
@@ -104,7 +104,8 @@ def card(r, aliases: dict, prompt_aliases: dict, groups: dict) -> dict:
     return {"attrs": attrs, **({"making": job} if job else {}),
         "id": r["id"], "v": r["sha256"][:12], "extended_from": r["extended_from"], "thumb": "" if job else db.media_url("thumb", r["id"], r["sha256"]),
         "file": "" if job else db.media_url("file", r["id"], r["sha256"]),
-        "path": rel(r["path"]), "width": r["width"], "height": r["height"], "made_size": [r["gen_w"], r["gen_h"]] if r["gen_w"] and r["gen_h"] else None,
+        "path": rel(r["path"]), "width": r["width"], "height": r["height"],
+        "duration": r["duration"] if "duration" in r.keys() and r["duration"] and r["duration"] > 0 else None, "made_size": [r["gen_w"], r["gen_h"]] if r["gen_w"] and r["gen_h"] else None,
         "model": r["model"], "model_alias": aliases.get(("model", r["model"])) if r["model"] else None,
         "loras": [{"name": l["short"], "alias": aliases.get(("lora", l["short"])), "strength": l.get("strength_model")} for l in loras],
         "seed": r["seed"], "steps": r["steps"], "cfg": r["cfg"], "sampler": r["sampler"], "scheduler": r["scheduler"],

@@ -4319,6 +4319,8 @@ export interface components {
              * @default default
              */
             collection?: string;
+            /** Duration */
+            duration?: number | null;
             /** Extended From */
             extended_from?: number | null;
             /** Family */
@@ -5689,6 +5691,8 @@ export interface components {
             collection?: string;
             /** Denoise */
             denoise: number | null;
+            /** Duration */
+            duration?: number | null;
             /** Extended From */
             extended_from?: number | null;
             /** Family */

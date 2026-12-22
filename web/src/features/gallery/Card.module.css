@@ -15,15 +15,16 @@
 }
 .card img[data-ok] { animation: none; background: #0b0d11; }
 @keyframes sk { to { background-position: -150% 0; } }
-.stars { position: absolute; top: 6px; left: 8px; font-size: 13px; letter-spacing: 1px; color: #ffcc4d; text-shadow: 0 1px 3px #000, 0 0 6px rgba(0,0,0,.8); }
+.corner { position: absolute; top: 6px; left: 6px; z-index: 2; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; pointer-events: none; }
+.length { padding: 1px 7px; border-radius: 6px; background: rgba(40, 44, 52, .65); color: #fff; font: 600 11px var(--cs-mono); }  /* a video's length */
+.stars { padding-left: 2px; font-size: 13px; letter-spacing: 1px; color: #ffcc4d; text-shadow: 0 1px 3px #000, 0 0 6px rgba(0,0,0,.8); }
 .stars[data-auto] { color: transparent; -webkit-text-stroke: 1px #ffcc4d; }
 .cap { position: relative; padding: 6px 8px; font: 12px/1.35 var(--cs-mono); color: #cfd4dc; }
 .p { font-family: system-ui, sans-serif; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cs-muted); }
 .autoTag { position: absolute; top: 6px; right: 6px; font: 600 10px system-ui, sans-serif; padding: 1px 6px; border-radius: 6px; color: #1a1205;
   background: var(--cs-acc); box-shadow: 0 1px 4px rgba(0, 0, 0, .5); pointer-events: none; }
-.tag { position: absolute; top: 6px; left: 6px; z-index: 2; padding: 1px 6px; border-radius: 6px; background: rgba(0, 0, 0, .7); color: var(--cs-acc); font: 600 11px var(--cs-mono); pointer-events: none; }
+.tag { padding: 1px 6px; border-radius: 6px; background: rgba(0, 0, 0, .7); color: var(--cs-acc); font: 600 11px var(--cs-mono); pointer-events: none; }
 
-.stars ~ .tag { top: 26px; }  /* under the stars, never over them */
 
 .card, .card img { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }  /* a long press is the menu, not the browser's */
 

@@ -101,7 +101,7 @@ def new_image(c: sqlite3.Connection, path: Path, sha: str, st, profile: int, tol
     vals = db.meta_values(meta)
     vals.update(sha256=sha, size=st.st_size, mtime_ns=st.st_mtime_ns, path=str(path), missing=IMG.PRESENT, width=w, height=h,
                 made_at=st.st_mtime, first_seen=now, last_seen=now, parse_error=err, graph_json=graph_json, gen_sig=sig, profile=profile,
-                job=job_of(c, path), kind=media.kind(path))
+                job=job_of(c, path), kind=media.kind(path), duration=media.duration(path))
     iid = placeholders.arrived(c, sig, profile, vals)  # its job's queued row, which becomes it, values and all
     ours = iid is not None
     if not ours:

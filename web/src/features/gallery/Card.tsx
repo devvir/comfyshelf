@@ -1,7 +1,7 @@
 // One image in the gallery: the picture (its own aspect), stars (yours, else predicted, outlined), and its settings.
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Card as CardT } from '../../api/types';
-import { isVideo, num, stars } from '../../lib/format';
+import { clockDur, isVideo, num, stars } from '../../lib/format';
 import { onCards, useOnCards } from '../attributes/api';
 import { textOf } from '../attributes/ui';
 import { useSession } from '../../store/session';
@@ -73,8 +73,12 @@ export const Card = memo(function Card({ it, i, current, picked, tag }: { it: Ca
       style={ratio(it)}>
       {it.making ? waiting ? <Queued /> : <Making id={it.making} /> : <img loading="lazy" src={it.thumb} alt="" draggable={false} data-ok={loaded || undefined} onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />}
       {!it.making && isVideo(it.path) && <span className={s.video} aria-label="Video">▶</span>}
-      {on('stars') && <span className={s.stars} data-auto={!it.stars || undefined}>{stars(it.stars || it.auto)}</span>}
-      {tag && <span className={s.tag}>{tag}</span>}
+      {/* the top left corner, one under the other: a video's length, the stars, the sort's value */}
+      <div className={s.corner}>
+        {!it.making && it.duration != null && <span className={s.length} aria-label="Length">{clockDur(it.duration)}</span>}
+        {on('stars') && <span className={s.stars} data-auto={!it.stars || undefined}>{stars(it.stars || it.auto)}</span>}
+        {tag && <span className={s.tag}>{tag}</span>}
+      </div>
       {gone && <span className={s.gone}>Filtered out</span>}
       {(it.auto_state === 'queued' || it.auto_state === 'passed') && <span className={s.autoTag} title="Auto enhance">{it.auto_state === 'queued' ? 'enhanced' : 'would pass'}</span>}
       <div className={s.cap}>

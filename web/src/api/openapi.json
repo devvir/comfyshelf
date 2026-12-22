@@ -1595,6 +1595,17 @@
       "title": "Collection",
       "type": "string"
      },
+     "duration": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Duration"
+     },
      "extended_from": {
       "anyOf": [
        {
@@ -5945,6 +5956,17 @@
        }
       ],
       "title": "Denoise"
+     },
+     "duration": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Duration"
      },
      "extended_from": {
       "anyOf": [

@@ -3003,3 +3003,23 @@ test('Help shows the documentation: a page from the menu, a link to another page
   await page.getByRole('button', { name: /Models › Model folders/ }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Model folders' })).toBeInViewport();
 });
+
+test("a video's card shows its length at the top left, above its stars", async ({ browser }) => {
+  const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });  // the page's own requests, routed below
+  const page = await ctx.newPage();
+  await page.route(/\/api\/images\?/, async r => {  // the first card is a video of 65 seconds, the second one of 5 (this library has none)
+    const res = await r.fetch(), body = await res.json();
+    if (body.items?.[1]) {
+      body.items[0] = { ...body.items[0], path: 'videos/default/long.webm', file: '/long.webm', duration: 65.2 };
+      body.items[1] = { ...body.items[1], path: 'videos/default/clip.webm', file: '/clip.webm', duration: 5.06 };
+    }
+    await r.fulfill({ response: res, json: body });
+  });
+  await page.goto('/#tab=gallery');
+  await expect(cards(page).nth(0).getByLabel('Length')).toHaveText('1:05');
+  await expect(cards(page).nth(1).getByLabel('Length')).toHaveText('5 s');
+  await expect(cards(page).nth(2).getByLabel('Length')).toHaveCount(0);  // a picture has none
+  const box = await cards(page).nth(0).getByLabel('Length').boundingBox(), card = await cards(page).nth(0).boundingBox();
+  expect(box!.x - card!.x).toBeLessThan(12);
+  expect(box!.y - card!.y).toBeLessThan(12);
+});

@@ -8,9 +8,12 @@ export const dur = (s: number | null | undefined) => s == null ? '?' : s < 60 ? 
   : `${Math.floor(s / 3600)} h ${String(Math.round(s % 3600 / 60)).padStart(2, '0')}`;
 
 /** A duration as a clock: 40 s, 3:05, 1:02:05. */
-export const clockDur = (s: number | null | undefined) => s == null ? '' : s < 60 ? `${Math.round(s)} s`
-  : s < 3600 ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
-  : `${Math.floor(s / 3600)}:${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+export const clockDur = (secs: number | null | undefined) => {
+  if (secs == null) return '';
+  const s = Math.round(secs);  // whole seconds first: 59.6 is 1:00, never 0:60
+  return s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+    : `${Math.floor(s / 3600)}:${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+};
 
 /** A moment: its time today, else its weekday and time. */
 export function at(t: number) {

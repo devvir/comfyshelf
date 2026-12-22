@@ -56,6 +56,14 @@ def info(path: str | Path) -> tuple[dict[str, str], int, int]:
     return tags, w, h
 
 
+def duration(path: str | Path) -> float | None:
+    """A video's length in seconds: None for a picture, -1 for a video that cannot be read (so it is not read again)."""
+    if not is_video(path):
+        return None
+    rate, n = timing(path)
+    return round(n / rate, 3) if rate and n else -1.0
+
+
 def picture(path: str | Path, at: float = FRAME_AT) -> Image.Image:
     """The file as a picture: an image itself; a video's frame this far into it (0: the start, 1: the end)."""
     if not is_video(path):
