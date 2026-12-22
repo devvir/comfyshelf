@@ -896,7 +896,7 @@ def settle(c, name: str, rel: str, keep: str) -> None:
     """A file in a models folder copied into the store that differs from the store's file of the same name: keep
     "store" deletes the copy in <name>; keep "this" puts it in the store's place (the store's file is replaced)."""
     global _reconciled
-    if not (safe(name) and safe(rel) and "/" not in name and keep in ("store", "this")):
+    if not (name and "/" not in name and name != ".." and safe(rel) and keep in ("store", "this")):
         return
     src, dst = root() / name / rel, root() / rel
     if not src.is_file():
