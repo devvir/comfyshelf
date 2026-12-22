@@ -70,10 +70,14 @@ export function applyEntries(list: Applicable[], it: Card, sel: Card[], before?:
   const kind = isVideo(it.path) ? 'videos' : 'images';
   const same = sel.filter(c => isVideo(c.path) === (kind === 'videos')).map(c => c.id), many = same.length > 1 && same.includes(it.id);
   const ids = many ? [it.id, ...same.filter(x => x !== it.id)] : [it.id];
-  return list.filter(t => t.applies_to === kind).flatMap((t): MenuEntry[] => [
+  const mine = list.filter(t => t.applies_to === kind);
+  // the templates that extend a video: each can retry the extension, named when there are several; Undo is said once
+  const extend = before != null && !many ? mine.filter(t => t.keeps_source) : [];
+  const last = extend[extend.length - 1];
+  return mine.flatMap((t): MenuEntry[] => [
     { label: `${t.menu}...`, title: QUICK, run: go({ path: t.path, menu: t.menu, it, ids }) },
-    ...(t.keeps_source && before != null && !many ? [
-      { label: 'Retry extension...', title: QUICK, run: go({ path: t.path, menu: t.menu, it, ids: [it.id], artifact: before, retry: true }) },
-      { label: 'Undo extension', title: 'To the trash', run: () => void undoExtension(it.id).catch(toastError) }] : []),
+    ...(extend.includes(t) ? [{ label: extend.length > 1 ? `Retry extension: ${t.menu}...` : 'Retry extension...', title: QUICK,
+      run: go({ path: t.path, menu: t.menu, it, ids: [it.id], artifact: before, retry: true }) }] : []),
+    ...(t === last ? [{ label: 'Undo extension', title: 'To the trash', run: () => void undoExtension(it.id).catch(toastError) }] : []),
   ]);
 }

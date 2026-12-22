@@ -2456,7 +2456,7 @@ test("a video's Enhance menu: the templates that work on a video, each with a wi
   page.on('request', q => { if (/\/api\/apply\/\d+\/settings/.test(q.url())) settingsAsked = q.url(); });
   await page.route(/\/api\/images\/\d+\/undo-extension$/, r => { undone = true; return r.fulfill({ json: { id: 5 } }); });
   await enhance();
-  await menu(page).getByText('Retry extension...', { exact: true }).click();
+  await menu(page).getByText('Retry extension: Extend...', { exact: true }).click();  // two templates extend a video: each named
   await expect(dialog.getByText('From the video before this extension')).toBeVisible();
   expect(settingsAsked).toContain('artifact=77');
   expect(settingsAsked).toContain('retry=true');
