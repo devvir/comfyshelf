@@ -92,6 +92,21 @@ def test_a_long_video_is_made_in_the_parts_chosen_each_with_its_own_prompt(env, 
     assert sum(n["class_type"] == "LoraLoaderModelOnly" and n["inputs"]["lora_name"].startswith("SVI_v2_PRO") for n in g.values()) == 2
 
 
+def test_a_long_ltx_video_is_made_in_the_parts_chosen_with_its_sound_joined(env, monkeypatch):  # noqa: F811
+    root, fc, client = env
+    monkeypatch.setattr(generate.shelf_mod, "missing", lambda client, graph: [])
+    monkeypatch.setattr(generate.graph_mod, "check", lambda graph, node: [])
+    have = generate.shelf_mod.model_files
+    monkeypatch.setattr(generate.shelf_mod, "model_files", lambda client: {**have(client), "ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors":
+                                                                          ("UNETLoader", "unet_name", "diffusion")})
+    c, row = db.connect(), _template()
+    base = converting.TEMPLATE + "local:shelf/Video/ltx25_long_video.json"
+    info = generate.template_info(c, row, client, workflow=f"{base}?parts=3")
+    assert info["parts"]["value"] == 3 and len(info["prompt_names"]) == 3, info["prompt_names"]
+    g = generate.plan(c, row, {"workflow": f"{base}?parts=3", "seed_mode": "list", "seed_spec": "1", "prompt": {"positive": "She waves."}}, client)["send"][0]["graph"]
+    assert sum(n["class_type"] == "ShelfJoinVideo" for n in g.values()) == 2 and sum(n["class_type"] == "AudioConcat" for n in g.values()) == 2
+
+
 def test_the_shipped_entries_name_templates_that_exist():
     for e in prefs.default("convert.menu.entries"):
         rid, _, rel = e["path"].removeprefix("local:").partition("/")
@@ -169,7 +184,7 @@ def test_an_engine_that_does_not_answer_leaves_the_template_asked_for_and_says_s
     assert own["workflow"] == generate.OWN and not own["problem"]
 
 
-def test_a_menu_a_user_changed_gets_the_long_video_entries():
+def test_a_menu_a_user_changed_gets_the_new_entries():
     import importlib
     import sqlite3
     m = importlib.import_module("app.migrations.0064_long_video_entries")
@@ -179,5 +194,7 @@ def test_a_menu_a_user_changed_gets_the_long_video_entries():
     c.execute("INSERT INTO settings VALUES ('pref@2:convert.menu.entries', ?)", (json.dumps(mine),))
     m.up(c)
     m.up(c)  # (once only)
+    importlib.import_module("app.migrations.0065_ltx_video_entries").up(c)
     got = json.loads(c.execute("SELECT value FROM settings").fetchone()[0])
-    assert [e["name"] for e in got] == ["Quick", "Long video, a prompt per part", "Long story from your words"]
+    assert [e["name"] for e in got] == ["Quick", "Long video, a prompt per part", "Long story from your words", "LTX-2.5, with sound",
+                                        "Long video with sound (LTX-2.5)"]

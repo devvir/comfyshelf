@@ -148,16 +148,20 @@ class LTX:
 
     # ------------------------------------------------------------ the flows
     def video(self, b: Builder, width: Out, height: Out, seconds: int = 5, picture: Out | None = None, audio: Out | None = None,
-              pos: Out | None = None, neg: Out | None = None, model: Out | None = None) -> tuple[Out, Out, Out]:
-        """Text or a first picture (and a given sound) to video, in two passes: (frames, sound, frame rate)."""
+              pos: Out | None = None, neg: Out | None = None, model: Out | None = None, timing: tuple[Out, Out, Out] | None = None,
+              part: str = "") -> tuple[Out, Out, Out]:
+        """Text or a first picture (and a given sound) to video, in two passes: (frames, sound, frame rate).
+        picture: one frame, or the last frames of a part before (the video goes on from them). timing: the length
+        worked out already (length()), for a video made in parts; part: the part's name, before its stages'."""
         v = self.v
-        with b.stage("Size and length"):
-            frames, fps, fps_int = self.length(b, seconds)
+        st = (lambda name: f"{part}: {name[0].lower()}{name[1:]}") if part else (lambda name: name)  # noqa: E731
+        with b.stage(st("Size and length")):
+            frames, fps, fps_int = timing or self.length(b, seconds)
             secs = b.add("ComfyMathExpression", title="Seconds of sound", expression="(a - 1) / b", **{"values.a": frames, "values.b": fps_int})[0]
             half_w = b.add("ComfyMathExpression", title="Half width", expression="a / 2", **{"values.a": width})[1]
             half_h = b.add("ComfyMathExpression", title="Half height", expression="a / 2", **{"values.a": height})[1]
         first, second = v.samplers_picture if picture is not None else v.samplers
-        with b.stage("Generate at half size"):
+        with b.stage(st("Generate at half size")):
             p, n = self.conditioning(b, fps, pos, neg)
             lat = b.add("EmptyLTXVLatentVideo", title="Video at half size", width=half_w, height=half_h, length=frames, batch_size=1)[0]
             if picture is not None:
@@ -167,7 +171,7 @@ class LTX:
             av = b.add("LTXVConcatAVLatent", video_latent=lat, audio_latent=snd)[0]
             out = self.sample(b, self.guider(b, p, n, "Half size: guidance", model), first, FULL, av, "Half size")
             parts = b.add("LTXVSeparateAVLatent", av_latent=out)
-        with b.stage("Finish at full size"):
+        with b.stage(st("Finish at full size")):
             up_model = b.add("LatentUpscaleModelLoader", title=f"{v.name} 2× upscale model", model_name=v.upscaler)[0]
             big = b.add("LTXVLatentUpsampler", title="Enlarged 2×", samples=parts[0], upscale_model=up_model, vae=self.vae)[0]
             if picture is not None:
@@ -198,3 +202,44 @@ class LTX:
             crop = b.add("LTXVCropGuides", positive=g[0], negative=g[1], latent=parts[0])
             images, sound = self.decode(b, crop[2], parts[1])
         return images, sound, fps
+
+
+# ---------------------------------------------------------------- long videos, in parts
+PART_SECONDS = 8   # a part: 193 frames at 24 a second
+OVERLAP = 9        # frames a part starts from: the last of the part before (two of LTX's latent frames)
+
+
+def choose_parts(default: int) -> dict:
+    """What New task offers: how many parts, and what each adds (the window shows the video's length)."""
+    first = PART_SECONDS * FPS + 1
+    return {"default": default, "min": 1, "max": 12, "first": first, "step": first - OVERLAP, "fps": FPS}
+
+
+def long_video(b: Builder, prompts: list[str]) -> None:
+    """A long video with sound from a picture, a part at a time: each part starts from the last frames of the part
+    before (its motion goes on), with its own prompt. The frames they share are crossfaded (ShelfJoinVideo), and the
+    sound of each part follows the sound so far."""
+    m = LTX(b, "2.5", prompts[0])
+    with b.stage("Prompt"):
+        encoded = [m.pos] + [b.text(m.clip, p, f"Part {k} prompt") for k, p in enumerate(prompts[1:], 2)]
+    with b.stage("Picture"):
+        from ._parts import load_image
+        img, _ = load_image(b, "First frame")
+        img, width, height = picture_size(b, img)
+    with b.stage("Size and length"):
+        timing = m.length(b, PART_SECONDS)
+    video = sound = None
+    start = img
+    for i, pos in enumerate(encoded, 1):
+        frames, snd, fps = m.video(b, width, height, picture=start, pos=pos, timing=timing, part=f"Part {i}")
+        with b.stage(f"Part {i}: join"):
+            if video is None:
+                video, sound = frames, snd
+            else:
+                video = b.add("ShelfJoinVideo", title=f"Parts 1 to {i}", frames=video, part=frames, overlap=OVERLAP)[0]
+                rest = b.add("TrimAudioDuration", title=f"Part {i}: sound after the frames it shares", audio=snd,
+                             start_index=OVERLAP / FPS, duration=10000.0)[0]
+                sound = b.add("AudioConcat", title=f"Sound of parts 1 to {i}", audio1=sound, audio2=rest, direction="after")[0]
+            start = b.add("ImageFromBatch", title=f"Part {i}: last frames", image=frames, batch_index=-OVERLAP, length=OVERLAP)[0]
+    from ._parts import save_video
+    save_video(b, video, timing[1], sound)

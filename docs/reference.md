@@ -707,6 +707,11 @@ New task shows **Parts** for these templates, with the length of the video besid
 twelve make about a minute. The first template has a prompt for each part: describe what happens in that part. The
 second splits your story into as many parts as chosen. Each part takes about as long as one Wan 2.2 video.
 
+**Long video with sound (LTX-2.5)** makes the sound with the video: voices, the place, music. Its parts are 8 seconds
+long, and each starts from the last frames of the part before, so the motion goes on without a cut. Each part has its
+own prompt. A face that leaves the frame for long may come back a little different, so for the same person
+throughout, use the Wan 2.2 long video.
+
 To make an existing video longer while keeping who it shows, use **Extend, same person** in the video's Enhance menu.
 The new part keeps to the video's first frame, so start the video on a frame that shows the person well.
 
@@ -716,8 +721,8 @@ The entries are yours to change in Tools > **Convert to video**:
 - **Add a template** lists every template that takes one picture and makes a video, ours and yours.
 - An entry removed leaves the menu. With no entries, the menu has no Convert to video.
 
-Each user has their own list. It starts with Wan 2.2 entries: 4 steps, more variety, a story in 3 parts, and the two
-long videos.
+Each user has their own list. It starts with Wan 2.2 entries (4 steps, more variety, a story in 3 parts, and the two
+long videos) and two LTX-2.5 entries with sound.
 
 ### Trimming a video
 

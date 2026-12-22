@@ -445,6 +445,12 @@ VIDEO_TEMPLATES = [
         {"path": _VIDEO + "wan22_long_story_svi.json", "name": "Long story from your words",
          "description": "Any length, told once in your own words. The story is split into parts of about 5 seconds. The same person and clothes from start to end. Wan 2.2 with SVI."},
     ]),
+    *(LTX_VIDEOS := [
+        {"path": _VIDEO + "ltx25_image_to_video.json", "name": "LTX-2.5, with sound",
+         "description": "About 5 seconds with its sound: voices, the place, music. Describe what moves and what is heard."},
+        {"path": _VIDEO + "ltx25_long_video.json", "name": "Long video with sound (LTX-2.5)",
+         "description": "Any length with its sound, in parts of 8 seconds, each with its own prompt. The motion goes on from part to part."},
+    ]),
 ]
 
 
