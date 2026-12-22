@@ -66,7 +66,7 @@ function Reach({ has }: { has: boolean }) {
   const guestOn = !!pref('access.guest.on')?.value;
   return <>
     <FormSection title="Where from" labelWidth={200}>
-      <FormRow label="Reach" hint={busy ? 'Applying...' : error ? errorText(error) : ts && ts.state !== 'off' && ts.state !== 'unavailable' ? 'Tailscale devices: always' : undefined}>
+      <FormRow label="Reach" tip={pref('access.where.level')?.tip} hint={busy ? 'Applying...' : error ? errorText(error) : ts && ts.state !== 'off' && ts.state !== 'unavailable' ? 'Tailscale devices: always' : undefined}>
         <Dropdown w={220} value={data?.level || 'local'} onChange={set} data={LEVELS} disabled={!data} busy={busy} aria-label="Reach" /></FormRow>
       {data?.level !== 'local' && data?.address && <FormRow label="On your network"><Code>{data.address}</Code></FormRow>}
       {data?.level === 'everywhere' && <FormRow label="From outside">
@@ -75,11 +75,11 @@ function Reach({ has }: { has: boolean }) {
       {!has && <FormRow label=""><Hint>Set a password for root before allowing other devices.</Hint></FormRow>}
     </FormSection>
     {data?.level === 'everywhere' && <FormSection title="Guest" labelWidth={200}>
-      <FormRow label="Guest access" hint="No password needed">
+      <FormRow label="Guest access" tip={pref('access.guest.on')?.tip} hint="No password needed">
         <Toggle checked={guestOn} label="Guest access" onChange={v => put('access.guest.on', v)} /></FormRow>
       {guestOn && <>
-        <FormRow label="Jobs waiting at once"><NumberField w={100} value={Number(pref('access.guest.max_waiting')?.value ?? 3)} min={1} max={100} onChange={v => put('access.guest.max_waiting', v)} /></FormRow>
-        <FormRow label="Jobs per day"><NumberField w={100} value={Number(pref('access.guest.max_per_day')?.value ?? 50)} min={1} max={10000} onChange={v => put('access.guest.max_per_day', v)} /></FormRow>
+        <FormRow label="Jobs waiting at once" tip={pref('access.guest.max_waiting')?.tip}><NumberField w={100} value={Number(pref('access.guest.max_waiting')?.value ?? 3)} min={1} max={100} onChange={v => put('access.guest.max_waiting', v)} /></FormRow>
+        <FormRow label="Jobs per day" tip={pref('access.guest.max_per_day')?.tip}><NumberField w={100} value={Number(pref('access.guest.max_per_day')?.value ?? 50)} min={1} max={10000} onChange={v => put('access.guest.max_per_day', v)} /></FormRow>
       </>}
     </FormSection>}
   </>;

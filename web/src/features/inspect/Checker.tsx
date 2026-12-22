@@ -76,7 +76,7 @@ export function Checker({ c, head, model, setModel, values, setValue, mayDownloa
           data={c.models.map(m => ({ value: m.id, label: m.ok ? m.label : `${m.label} · does not fit` }))} /></FormRow></FormGrid>}
       {model && f.ok && <Get c={c} model={model} mayDownload={mayDownload} />}
       {c.options.length > 0 && <Collapsible title="Options" open={open} onToggle={() => setOpen(!open)}>
-        <FormGrid>{c.options.map(o => <FormRow key={o.id} label={o.label} hint={o.hint || undefined}>
+        <FormGrid>{c.options.map(o => <FormRow key={o.id} label={o.label} tip={o.tip || undefined} hint={o.hint || undefined}>
           <Field o={o} value={values[o.id]} set={v => setValue(o.id, v)} /></FormRow>)}</FormGrid>
       </Collapsible>}
     </>}

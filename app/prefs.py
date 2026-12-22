@@ -30,12 +30,15 @@ def _bad(msg: str):
     raise PydanticCustomError("pref", msg)
 
 
-def S(default: Any, label: str, kind: str, hint: str = "", options: tuple = (), needs: str = "", ask: str = "", **constraints) -> Any:
+def S(default: Any, label: str, kind: str, hint: str = "", options: tuple = (), needs: str = "", ask: str = "", tip: str = "",
+      **constraints) -> Any:
     """A setting: its default, its row in the window (label, kind: which field, hint, options) and another
     setting of its page that must be set for this one to matter (needs, as section.field, or .field in the same section). ask: what turning it on
-    does that deserves a yes first (a download, say): the page asks with these words."""
+    does that deserves a yes first (a download, say): the page asks with these words. tip: what it does, in a sentence or
+    two, shown on its label (a label cannot say it all)."""
     return Field(default, title=label, description=hint,
-                 json_schema_extra={"kind": kind, "options": [list(o) if isinstance(o, tuple) else o for o in options], "needs": needs, "ask": ask},
+                 json_schema_extra={"kind": kind, "options": [list(o) if isinstance(o, tuple) else o for o in options], "needs": needs, "ask": ask,
+                                    "tip": tip},
                  **constraints)
 
 
@@ -133,7 +136,7 @@ def section(cls: type[Section], title: str) -> Any:
 
 # ---------------------------------------------------------------- the settings
 class Server(Section):
-    url: Url = S(os.environ.get("COMFY_URL", "http://127.0.0.1:8188"), "Address", "url")  # Docker: the stack's engine
+    url: Url = S(os.environ.get("COMFY_URL", "http://127.0.0.1:8188"), "Address", "url", tip='Where ComfyShelf reaches ComfyUI. Change it only to use a ComfyUI that runs elsewhere.')  # Docker: the stack's engine
 
 
 def _sources(v: Any) -> list:
@@ -155,23 +158,23 @@ Sources = Annotated[list[str], BeforeValidator(_sources)]
 
 
 class Tokens(Section):  # finding models, and downloads that need an account
-    sources: Sources = S(_source_defaults(), "Search models in", "checks", options=_source_options())
-    huggingface: Text = S("", "Hugging Face token", "secret", "For gated models")
-    civitai: Text = S("", "Civitai API key", "secret", ".com and .red")
+    sources: Sources = S(_source_defaults(), "Search models in", "checks", options=_source_options(), tip='The sites Explore searches for models, and New task looks on for a missing file.')
+    huggingface: Text = S("", "Hugging Face token", "secret", "For gated models", tip="Your Hugging Face access token. Some models download only with it, after you accept their license on the model's page.")
+    civitai: Text = S("", "Civitai API key", "secret", ".com and .red", tip='Your Civitai API key. Many Civitai models download only with it. The same key works on civitai.com and civitai.red.')
 
 
 class Explore(Section):  # the Explorer (app/explore)
-    adult: Bool = S(False, "Adult content", "bool", "NSFW switch in Explore")
+    adult: Bool = S(False, "Adult content", "bool", "NSFW switch in Explore", tip='Shows models and pictures marked as adult in Explore. Off hides them.')
 
 
 class Cards(Section):  # a machine with several cards: which waiting job a free card takes (app/dispatch.py, app/engines.py)
-    affinity: Bool = S(True, "Prefer the loaded model", "bool", "a card takes a job it has the model for")
-    window: int = S(20, "Look ahead", "int", "jobs", ge=1, le=500)
-    max_skips: int = S(10, "Passed over at most", "int", "times", ge=0, le=1000)
-    fails: int = S(3, "Set a card aside after", "int", "failures in a row", ge=1, le=100)
-    aside: int = S(60, "Try the card again after", "int", "seconds", ge=1, le=86400)
-    speed: Bool = S(False, "Every card on one job", "bool", "experimental")
-    speed_after: int = S(20, "Only for jobs longer than", "int", "seconds", ge=0, le=86400)
+    affinity: Bool = S(True, "Prefer the loaded model", "bool", "a card takes a job it has the model for", tip='A free card takes a waiting job whose model it already has loaded, even if other jobs are ahead of it. Loading a model can take longer than the job.')
+    window: int = S(20, "Look ahead", "int", "jobs", ge=1, le=500, tip='How far down the queue a free card looks for a job with its model loaded.')
+    max_skips: int = S(10, "Passed over at most", "int", "times", ge=0, le=1000, tip='How many times a job can be passed over by jobs behind it. After that, the next free card takes it whatever model it needs.')
+    fails: int = S(3, "Set a card aside after", "int", "failures in a row", ge=1, le=100, tip='A card whose jobs fail this many times in a row stops taking jobs for a while, so one broken card does not fail the whole queue.')
+    aside: int = S(60, "Try the card again after", "int", "seconds", ge=1, le=86400, tip='How long a card that was set aside waits before it takes jobs again.')
+    speed: Bool = S(False, "Every card on one job", "bool", "experimental", tip='A job alone in the queue runs on every card at once, each card working part of every step. Only jobs with CFG above 1 gain from it. Experimental.')
+    speed_after: int = S(20, "Only for jobs longer than", "int", "seconds", ge=0, le=86400, tip='Every card on one job is used only for jobs expected to take longer than this. Shorter jobs lose more time moving models than they gain.')
 
 
 SIDE_COUNTS = ("auto", *(str(n) for n in range(17)))  # Auto, or a number for every card (0: off)
@@ -179,29 +182,29 @@ SIDE_COUNTS = ("auto", *(str(n) for n in range(17)))  # Auto, or a number for ev
 
 class Side(Section):  # small engines beside each card's, for quick jobs that must not wait in line (app/side.py)
     per_card: Literal[SIDE_COUNTS] = S("auto", "Side engines per card", "choice", "for Counts",
-                                       options=(("auto", "Auto"), ("0", "Off"), *((str(n), str(n)) for n in range(1, 17))))
-    reserve: int = S(0, "Card for Inspect", "int", "card number, 0 = none", ge=0, le=16)
-    per_job: int = S(1, "Images per Inspect job", "int", "images", ge=1, le=64)
+                                       options=(("auto", "Auto"), ("0", "Off"), *((str(n), str(n)) for n in range(1, 17))), tip="Small extra engines on each card for quick jobs, such as Inspect's counts, so they never wait behind a long job. Auto starts them only while such jobs wait, and only while the card has memory to spare.")
+    reserve: int = S(0, "Card for Inspect", "int", "card number, 0 = none", ge=0, le=16, tip='Keeps one card for Inspect while Inspect jobs wait. The card takes other jobs again when none waits. 0 keeps no card.')
+    per_job: int = S(1, "Images per Inspect job", "int", "images", ge=1, le=64, tip='How many images one Inspect job checks. More images per job means fewer jobs and less waiting between them, but each job takes longer.')
 
 
 ROLES = (("main", "Main"), ("archive", "Archive"), ("backup", "Backup"))
 
 
 class BuiltinFolder(Section):  # the models folder in ComfyShelf's own folder: a main one, out of the box (app/folders.py)
-    max_gb: int = S(0, "Max size", "int", "GB, 0 = no limit", ge=0, le=1_000_000)
+    max_gb: int = S(0, "Max size", "int", "GB, 0 = no limit", ge=0, le=1_000_000, tip='When the models here take more than this, the models unused longest move to the archive or backup folder. 0 means no limit.')
 
 
 class ExtraFolder(Section):  # model folder 2 or 3: elsewhere (another drive), with a role (app/folders.py)
-    folder: HostFolder = S("", "Folder", "text", "empty = off")
-    role: Literal["main", "archive", "backup"] = S("main", "Role", "choice", options=ROLES, needs=".folder")
-    max_gb: int = S(0, "Max size", "int", "GB, 0 = no limit", ge=0, le=1_000_000, needs=".folder")
+    folder: HostFolder = S("", "Folder", "text", "empty = off", tip='A folder on the machine for models, usually on another drive. Empty turns this folder off. Saving restarts ComfyShelf.')
+    role: Literal["main", "archive", "backup"] = S("main", "Role", "choice", options=ROLES, needs=".folder", tip='Main: ComfyUI loads models from it. Archive: it takes models pushed out of a full main. Backup: it keeps a copy of every model, and takes models pushed out of a full main.')
+    max_gb: int = S(0, "Max size", "int", "GB, 0 = no limit", ge=0, le=1_000_000, needs=".folder", tip='When the models in this main folder take more than this, the models unused longest move to the archive or backup folder. 0 means no limit.')
 
 
 class Archiving(Section):
-    unused_days: int = S(7, "Archive models unused for", "int", "days", ge=0, le=3650)
-    verify: Bool = S(False, "Verify stored files in the background", "bool", "reads every file once")
+    unused_days: int = S(7, "Archive models unused for", "int", "days", ge=0, le=3650, tip='A model used or added within this many days is never pushed out of a full main folder.')
+    verify: Bool = S(False, "Verify stored files in the background", "bool", "reads every file once", tip='Reads every file in the archive or backup folder in full once, to check it. This takes hours for a large folder, and is not needed to keep models safe.')
     downloads_to: Literal["auto", "1", "2", "3"] = S("auto", "Downloads go to", "choice", options=(
-        ("auto", "First main with room"), ("1", "Built-in folder"), ("2", "Folder 2"), ("3", "Folder 3")))
+        ("auto", "First main with room"), ("1", "Built-in folder"), ("2", "Folder 2"), ("3", "Folder 3")), tip='The main folder new downloads go to. First main with room picks the first main folder under its max size.')
 
 
 class Models(Page):  # shown in Tools > Models, beside the models it acts on
@@ -213,7 +216,7 @@ class Models(Page):  # shown in Tools > Models, beside the models it acts on
 
 
 class Machine(Section):  # the machine's processors and memory in the top bar (app/machine.py)
-    load: Bool = S(True, "Show CPU and memory", "bool", "in the top bar")
+    load: Bool = S(True, "Show CPU and memory", "bool", "in the top bar", tip='Shows how busy the processor and memory are, in the top bar.')
 
 
 class Comfy(Page):
@@ -227,15 +230,15 @@ class Comfy(Page):
 
 
 class Scan(Section):
-    every_minutes: int = S(10, "Rescan everything every", "int", "minutes, 0 = never", ge=0, le=1440)
-    min_age: int = S(1, "Leave files younger than", "int", "seconds", ge=0, le=3600)
-    skip: Names = S([], "Folders to skip", "names", "comma separated")
+    every_minutes: int = S(10, "Rescan everything every", "int", "minutes, 0 = never", ge=0, le=1440, tip='ComfyShelf sees new files at once. A full rescan also catches files changed while it was not running. 0 never rescans.')
+    min_age: int = S(1, "Leave files younger than", "int", "seconds", ge=0, le=3600, tip='A file is added only once it is this old, so a file still being written is not read half done.')
+    skip: Names = S([], "Folders to skip", "names", "comma separated", tip='Folders inside the output folder that are never added to the gallery, such as temp.')
 
 
 
 class ImportPrefs(Section):
     # importing another ComfyShelf (app/importing): files fetched side by side, so many small ones are not one wait each
-    parallel: int = S(4, "Files at once", "int", "importing another ComfyShelf", ge=1, le=16)
+    parallel: int = S(4, "Files at once", "int", "importing another ComfyShelf", ge=1, le=16, tip='How many files are copied at the same time when importing another ComfyShelf. More is faster over a slow network with many small files.')
 
 
 class Library(Page):
@@ -246,35 +249,35 @@ class Library(Page):
 
 class Scores(Section):
     on: Bool = S(False, "Automatic scores", "bool", "predicted stars for every image",
-                 ask="Automatic scores need the CLIP model. The model is about 1 GB and is downloaded once from Hugging Face.")
-    threads: int = S(4, "Threads", "int", ge=1, le=64)
-    star_cuts: Cuts = S([4.5, 5.2, 5.8, 6.4], "Star cuts", "cuts", "score thresholds for 2 to 5 stars")
+                 ask="Automatic scores need the CLIP model. The model is about 1 GB and is downloaded once from Hugging Face.", tip='Gives every image predicted stars, from a model that judges how good a picture looks. Your own stars always come first.')
+    threads: int = S(4, "Threads", "int", ge=1, le=64, tip='Processor threads used for scoring. More is faster but leaves less for everything else.')
+    star_cuts: Cuts = S([4.5, 5.2, 5.8, 6.4], "Star cuts", "cuts", "score thresholds for 2 to 5 stars", tip='The predicted score an image needs for 2, 3, 4 and 5 stars. Raise them to give fewer stars.')
 
 
 class Pages(Section):
     # in rows (a grouped Grid, the Matrix): a page is whole rows, added until it has both
-    min_rows: int = S(10, "Rows per page, at least", "int", "grouped or in a Matrix", ge=1, le=500)
-    min_images: int = S(200, "Images per page, at least", "int", "grouped or in a Matrix", ge=1, le=5000)
+    min_rows: int = S(10, "Rows per page, at least", "int", "grouped or in a Matrix", ge=1, le=500, tip='When images are grouped or in a Matrix, a page holds at least this many rows.')
+    min_images: int = S(200, "Images per page, at least", "int", "grouped or in a Matrix", ge=1, le=5000, tip='When images are grouped or in a Matrix, a page holds at least this many images, adding rows until it does.')
 
 
 class Prompts(Section):
     # by prompt (a group, the Matrix): prompts this close share a row (similar.py)
-    similar: int = S(0, "Similar prompts", "int", "characters apart, shown as one; 0: off", ge=0, le=200)
+    similar: int = S(0, "Similar prompts", "int", "characters apart, shown as one; 0: off", ge=0, le=200, tip='Prompts that differ by at most this many characters are shown as one prompt. 0 keeps every prompt apart.')
 
 
 class Similar(Section):
     # "Similar" shows the images at least this close to one (0: anything, 100: the same); the slider on the page
     # starts here. One row per measure of likeness (looks/): a measure without a row uses its own default
-    content: int = S(75, "Content", "int", "how close counts; 0-100", ge=0, le=100)
-    composition: int = S(70, "Composition", "int", "how close counts; 0-100", ge=0, le=100)
-    same: int = S(80, "Same picture", "int", "how close counts; 0-100", ge=0, le=100)
+    content: int = S(75, "Content", "int", "how close counts; 0-100", ge=0, le=100, tip='How close an image must be in what it shows to appear under Similar content. Higher shows fewer, closer images.')
+    composition: int = S(70, "Composition", "int", "how close counts; 0-100", ge=0, le=100, tip='How close an image must be in its layout and shapes to appear under Similar composition. Higher shows fewer, closer images.')
+    same: int = S(80, "Same picture", "int", "how close counts; 0-100", ge=0, le=100, tip='How close an image must be to count as the same picture, such as an upscale or a small edit. Higher shows fewer, closer images.')
 
 
 class Viewer(Section):
     # the side panel's picture and its full screen view
-    fill_screen: Bool = S(True, "Full screen fills the monitor", "bool", "off: the browser window only")
-    autoplay: Bool = S(True, "Play videos at once", "bool")
-    loop: Bool = S(True, "Loop videos", "bool")
+    fill_screen: Bool = S(True, "Full screen fills the monitor", "bool", "off: the browser window only", tip='Full screen fills the whole monitor. Off fills only the browser window.')
+    autoplay: Bool = S(True, "Play videos at once", "bool", tip='Videos start playing when they are opened.')
+    loop: Bool = S(True, "Loop videos", "bool", tip='Videos start again when they end.')
 
 
 class Gallery(Page):
@@ -287,8 +290,8 @@ class Gallery(Page):
 
 
 class SeedPrefs(Section):
-    random_count: int = S(10, "Random seeds", "int", "default count", ge=1, le=1000)
-    range: Seeds = S("1-100", "Seed range", "seeds", "to start with")
+    random_count: int = S(10, "Random seeds", "int", "default count", ge=1, le=1000, tip='How many random seeds New task offers to start with.')
+    range: Seeds = S("1-100", "Seed range", "seeds", "to start with", tip='The seeds New task offers to start with when seeds are typed as a list, such as 1-100.')
 
 
 class NewTask(Page):
@@ -298,16 +301,16 @@ class NewTask(Page):
 
 # enhancement: by hand (Enhance) and automatic (Auto enhance) have the same shape, never tied to each other
 class ModelPick(Section):
-    model: str = S("", "Default", "checkpoint")  # '': each image's own
+    model: str = S("", "Default", "checkpoint", tip="The model used to redraw parts of an image. Empty uses each image's own model.")  # '': each image's own
 
 
 class Sampling(Section):
     # each one set or left as each image's own, whatever the model: a distilled model wants its own few steps and CFG 1
-    loras: Loras = S([], "LoRAs", "loras", needs="model.model")
-    sampler: str = S("", "Sampler", "sampler")       # '': each image's own
-    scheduler: str = S("", "Scheduler", "scheduler")
-    steps: int | None = S(None, "Steps", "int", ge=1, le=150)
-    cfg: float | None = S(None, "CFG", "float", ge=0, le=30)
+    loras: Loras = S([], "LoRAs", "loras", needs="model.model", tip="LoRAs added when redrawing. Each image's own LoRAs are used when this is empty.")
+    sampler: str = S("", "Sampler", "sampler", tip="The sampler used to redraw. Empty uses each image's own.")       # '': each image's own
+    scheduler: str = S("", "Scheduler", "scheduler", tip="The scheduler used to redraw. Empty uses each image's own.")
+    steps: int | None = S(None, "Steps", "int", ge=1, le=150, tip="The steps used to redraw. Empty uses each image's own. A fast model needs its own few steps.")
+    cfg: float | None = S(None, "CFG", "float", ge=0, le=30, tip="The CFG used to redraw. Empty uses each image's own. A fast model needs CFG 1.")
 
 
 SCALES = (1.0, 1.25, 1.5, 2.0)
@@ -315,24 +318,24 @@ Scale = Annotated[float, AfterValidator(lambda x: x if x in SCALES else _bad("on
 
 
 class Face(Section):
-    denoise: float = S(0.3, "Denoise", "float", ge=0.05, le=1)
-    add: Text = S("detailed eyes", "Add to prompt", "text")
+    denoise: float = S(0.3, "Denoise", "float", ge=0.05, le=1, tip='How much of each face is drawn again. Low keeps the face and adds detail. High can change who it is.')
+    add: Text = S("detailed eyes", "Add to prompt", "text", tip="Words added to the image's prompt while faces are redrawn.")
 
 
 class Textures(Section):
-    denoise: float = S(0.35, "Denoise", "float", ge=0.05, le=1)
-    add: Text = S("", "Add to prompt", "text")
-    scale: Scale = S(1.5, "Scale", "select", options=SCALES)
+    denoise: float = S(0.35, "Denoise", "float", ge=0.05, le=1, tip='How much of the whole picture is drawn again. Low adds fine detail. High changes what it shows.')
+    add: Text = S("", "Add to prompt", "text", tip="Words added to the image's prompt while textures are redrawn.")
+    scale: Scale = S(1.5, "Scale", "select", options=SCALES, tip='The picture is redrawn this many times larger, then brought back to its size. Larger adds finer detail and takes longer.')
 
 
 class Hands(Section):
-    denoise: float = S(0.4, "Denoise", "float", ge=0.05, le=1)
-    add: Text = S("", "Add to prompt", "text")
+    denoise: float = S(0.4, "Denoise", "float", ge=0.05, le=1, tip='How much of each hand is drawn again. Hands often need more than faces to fix their fingers.')
+    add: Text = S("", "Add to prompt", "text", tip="Words added to the image's prompt while hands are redrawn.")
 
 
 class People(Section):
-    denoise: float = S(0.3, "Denoise", "float", ge=0.05, le=1)
-    add: Text = S("", "Add to prompt", "text")
+    denoise: float = S(0.3, "Denoise", "float", ge=0.05, le=1, tip='How much of each person is drawn again. Low adds detail. High can change their pose and clothes.')
+    add: Text = S("", "Add to prompt", "text", tip="Words added to the image's prompt while people are redrawn.")
 
 
 UPSCALES = (1.5, 2.0, 3.0, 4.0)
@@ -340,8 +343,8 @@ UpScale = Annotated[float, AfterValidator(lambda x: x if x in UPSCALES else _bad
 
 
 class Upscaling(Section):
-    model: str = S("", "Model", "upscaler")  # '': the best installed, '-': a plain resize
-    scale: UpScale = S(2.0, "Scale", "select", options=UPSCALES)
+    model: str = S("", "Model", "upscaler", tip='The upscale model. Empty uses the best one installed. A plain resize uses none.')  # '': the best installed, '-': a plain resize
+    scale: UpScale = S(2.0, "Scale", "select", options=UPSCALES, tip='How many times larger the result is.')
 
 
 class Enhance(Page):
@@ -356,7 +359,7 @@ class Enhance(Page):
 
 
 class InspectEngine(Section):
-    slow: Bool = S(False, "Allow slow checkers", "bool", "too big for the GPU, or on a processor: minutes per image")
+    slow: Bool = S(False, "Allow slow checkers", "bool", "too big for the GPU, or on a processor: minutes per image", tip="Lets Inspect use checkers that do not fit in the card's memory or run on the processor. They take minutes per image.")
 
 
 class Inspect(Page):
@@ -365,54 +368,54 @@ class Inspect(Page):
 
 
 class AutoWhen(Section):
-    mode: Literal["", "dry", "on"] = S("", "Mode", "choice", options=(("", "Off"), ("dry", "Dry run"), ("on", "On")))
-    source: Literal["tasks", "all"] = S("tasks", "Images", "choice", options=(("tasks", "From New task"), ("all", "Every new image")))
+    mode: Literal["", "dry", "on"] = S("", "Mode", "choice", options=(("", "Off"), ("dry", "Dry run"), ("on", "On")), tip='Off: nothing happens. Dry run: shows what would be enhanced, without doing it. On: enhances new images that pass Quality.')
+    source: Literal["tasks", "all"] = S("tasks", "Images", "choice", options=(("tasks", "From New task"), ("all", "Every new image")), tip='Which new images are enhanced: only those made from New task, or every new image, including those made in ComfyUI.')
     preset: str = S("", "Preset", "preset", options=(("cpu", "CPU only"), ("balanced", "Balanced"), ("gpu_fast", "GPU fast"),
-                                                    ("gpu_quality", "GPU quality (slow)")))  # not kept: see PRESETS
+                                                    ("gpu_quality", "GPU quality (slow)")), tip='Sets the steps and checks below for a kind of machine. Each can still be changed afterwards.')  # not kept: see PRESETS
 
 
 class Quality(Section):
-    min_stars: int = S(3, "Stars at least", "int", "yours, else predicted; 0: any", ge=0, le=5)
-    min_aesthetic: float = S(0.0, "Aesthetic at least", "float", "0: any", ge=0, le=10)
-    min_match: float = S(0.0, "Prompt match at least", "float", "0: any", ge=0, le=100)
-    best_n: int = S(0, "Best of each batch", "int", "0: all that pass", ge=0, le=1000)
-    best_pct: int = S(0, "Top % of each batch", "int", "0: all that pass", ge=0, le=100)
+    min_stars: int = S(3, "Stars at least", "int", "yours, else predicted; 0: any", ge=0, le=5, tip='Only images with at least these stars are enhanced: yours, else the predicted ones. 0 enhances any image.')
+    min_aesthetic: float = S(0.0, "Aesthetic at least", "float", "0: any", ge=0, le=10, tip='Only images whose aesthetic score is at least this are enhanced. 0 enhances any image.')
+    min_match: float = S(0.0, "Prompt match at least", "float", "0: any", ge=0, le=100, tip='Only images that match their prompt at least this much are enhanced. 0 enhances any image.')
+    best_n: int = S(0, "Best of each batch", "int", "0: all that pass", ge=0, le=1000, tip='Only this many of the best images of each batch are enhanced. 0 enhances all that pass.')
+    best_pct: int = S(0, "Top % of each batch", "int", "0: all that pass", ge=0, le=100, tip='Only this share of the best images of each batch is enhanced. 0 enhances all that pass.')
 
 
 class AutoSteps(Section):
-    face: Bool = S(True, "Face", "bool")
-    hands: Bool = S(False, "Hands", "bool")
-    people: Bool = S(False, "People", "bool")
-    textures: Bool = S(True, "Textures", "bool")
-    upscale: Bool = S(False, "Upscale", "bool")
-    front: Bool = S(False, "Queue at the top", "bool")
-    keep_original: Bool = S(False, "Keep the originals", "bool", "in the gallery")
+    face: Bool = S(True, "Face", "bool", tip='Redraws faces.')
+    hands: Bool = S(False, "Hands", "bool", tip='Redraws hands.')
+    people: Bool = S(False, "People", "bool", tip='Redraws each person.')
+    textures: Bool = S(True, "Textures", "bool", tip='Redraws the whole picture larger for finer detail.')
+    upscale: Bool = S(False, "Upscale", "bool", tip='Makes the result larger with an upscale model.')
+    front: Bool = S(False, "Queue at the top", "bool", tip='Enhancement jobs go to the top of the queue instead of the end.')
+    keep_original: Bool = S(False, "Keep the originals", "bool", "in the gallery", tip='The image before enhancement stays in the gallery. Off keeps it only as an artifact of the enhanced one.')
 
 
 class AutoFace(Face):
-    denoise: float = S(0.3, "Denoise", "float", ge=0.05, le=1, needs="steps.face")
-    add: Text = S("detailed eyes", "Add to prompt", "text", needs="steps.face")
+    denoise: float = S(0.3, "Denoise", "float", ge=0.05, le=1, needs="steps.face", tip='How much of each face is drawn again. Low keeps the face and adds detail. High can change who it is.')
+    add: Text = S("detailed eyes", "Add to prompt", "text", needs="steps.face", tip="Words added to the image's prompt while faces are redrawn.")
 
 
 class AutoTextures(Textures):
-    denoise: float = S(0.35, "Denoise", "float", ge=0.05, le=1, needs="steps.textures")
-    add: Text = S("", "Add to prompt", "text", needs="steps.textures")
-    scale: Scale = S(1.5, "Scale", "select", options=SCALES, needs="steps.textures")
+    denoise: float = S(0.35, "Denoise", "float", ge=0.05, le=1, needs="steps.textures", tip='How much of the whole picture is drawn again. Low adds fine detail. High changes what it shows.')
+    add: Text = S("", "Add to prompt", "text", needs="steps.textures", tip="Words added to the image's prompt while textures are redrawn.")
+    scale: Scale = S(1.5, "Scale", "select", options=SCALES, needs="steps.textures", tip='The picture is redrawn this many times larger, then brought back to its size. Larger adds finer detail and takes longer.')
 
 
 class AutoHands(Hands):
-    denoise: float = S(0.4, "Denoise", "float", ge=0.05, le=1, needs="steps.hands")
-    add: Text = S("", "Add to prompt", "text", needs="steps.hands")
+    denoise: float = S(0.4, "Denoise", "float", ge=0.05, le=1, needs="steps.hands", tip='How much of each hand is drawn again. Hands often need more than faces to fix their fingers.')
+    add: Text = S("", "Add to prompt", "text", needs="steps.hands", tip="Words added to the image's prompt while hands are redrawn.")
 
 
 class AutoPeople(People):
-    denoise: float = S(0.3, "Denoise", "float", ge=0.05, le=1, needs="steps.people")
-    add: Text = S("", "Add to prompt", "text", needs="steps.people")
+    denoise: float = S(0.3, "Denoise", "float", ge=0.05, le=1, needs="steps.people", tip='How much of each person is drawn again. Low adds detail. High can change their pose and clothes.')
+    add: Text = S("", "Add to prompt", "text", needs="steps.people", tip="Words added to the image's prompt while people are redrawn.")
 
 
 class Upscale(Section):
-    model: str = S("", "Model", "upscaler", needs="steps.upscale")  # '': the best installed, '-': a plain resize
-    scale: UpScale = S(2.0, "Scale", "select", options=UPSCALES, needs="steps.upscale")
+    model: str = S("", "Model", "upscaler", needs="steps.upscale", tip='The upscale model. Empty uses the best one installed. A plain resize uses none.')  # '': the best installed, '-': a plain resize
+    scale: UpScale = S(2.0, "Scale", "select", options=UPSCALES, needs="steps.upscale", tip='How many times larger the result is.')
 
 
 class Auto(Page):
@@ -466,7 +469,7 @@ VIDEO_TEMPLATES = [
 
 
 class ConvertMenu(Section):
-    entries: VideoTemplates = S(VIDEO_TEMPLATES, "Menu entries", "video_templates")
+    entries: VideoTemplates = S(VIDEO_TEMPLATES, "Menu entries", "video_templates", tip="The entries of a picture's Convert to video menu, in order. Each opens New task with its template.")
 
 
 class Convert(Page):
@@ -476,13 +479,13 @@ class Convert(Page):
 
 class Reach(Section):
     level: Literal["local", "lan", "everywhere"] = S("local", "Reach", "choice",
-                                                      options=(("local", "This machine only"), ("lan", "The local network"), ("everywhere", "Everywhere")))
+                                                      options=(("local", "This machine only"), ("lan", "The local network"), ("everywhere", "Everywhere")), tip='Who can open ComfyShelf: only this machine, devices on your home network, or anyone with the address.')
 
 
 class Guest(Section):  # a user with no password, for whoever reaches the page, when it is open to everywhere
-    on: Bool = S(False, "Guest", "bool", "anyone reaching the page may use a shared space, without a password")
-    max_waiting: int = S(3, "Jobs waiting at once", "int", ge=1, le=100)
-    max_per_day: int = S(50, "Jobs per day", "int", ge=1, le=10000)
+    on: Bool = S(False, "Guest", "bool", "anyone reaching the page may use a shared space, without a password", tip='Anyone who opens ComfyShelf can use a shared space without a password, within the limits below.')
+    max_waiting: int = S(3, "Jobs waiting at once", "int", ge=1, le=100, tip='How many jobs a guest can have waiting at the same time.')
+    max_per_day: int = S(50, "Jobs per day", "int", ge=1, le=10000, tip='How many jobs a guest can queue in a day.')
 
 
 class Access(Page):  # drawn by its own page (web/src/features/access), not the generic one
@@ -492,7 +495,7 @@ class Access(Page):  # drawn by its own page (web/src/features/access), not the 
 
 
 class Push(Section):
-    on: Bool = S(True, "Push services", "bool", "Delivered encrypted by Google, Apple or Mozilla")
+    on: Bool = S(True, "Push services", "bool", "Delivered encrypted by Google, Apple or Mozilla", tip='Sends notifications to your phone or browser through the push service of Google, Apple or Mozilla. They are encrypted, so the service cannot read them.')
 
 
 class Notify(Page):  # drawn by its own page (web/src/features/notify), not the generic one
@@ -756,7 +759,7 @@ def listing() -> list[dict]:
         out.append({
             "key": path, "group": pcls.model_config["title"], "icon": pcls.model_config["json_schema_extra"]["icon"],
             "place": pcls.model_config["json_schema_extra"]["place"],
-            "section": sf.title, "label": f.title, "kind": x["kind"], "hint": f.description or "",
+            "section": sf.title, "label": f.title, "kind": x["kind"], "hint": f.description or "", "tip": x.get("tip", ""),
             "default": _dump(default(path)), "options": x["options"], "needs": needs, "ask": x.get("ask", ""),
             "min": next((m.ge for m in f.metadata if isinstance(m, Ge)), None), "max": next((m.le for m in f.metadata if isinstance(m, Le)), None),
             "value": preset_in_use(path) if x["kind"] == "preset" else shown(path, mine(path)),

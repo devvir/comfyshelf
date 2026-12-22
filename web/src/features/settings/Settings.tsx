@@ -49,7 +49,7 @@ function Setting({ p, off }: { p: Pref; off: boolean }) {
     }
   };
   const field = <kind.Field p={p} v={v} setV={setV} save={save} off={off} listed={listed} error={!!status.error} />;
-  return <FormRow label={p.label} hint={p.hint} status={status} disabled={off}
+  return <FormRow label={p.label} tip={p.tip} hint={p.hint} status={status} disabled={off}
     action={kind.auto !== false && <AutoButton active={kind.auto ? kind.auto.active(p) : !same(p.value, p.default)}
       title={kind.auto ? kind.auto.title : `Back to ${shown(p, p.default)}`} disabled={off} onClick={() => save(null)} />}>
     {field}
@@ -89,7 +89,7 @@ export function PrefsGroup({ group }: { group: string }) {
 export function PrefsPage({ group }: { group: string }) {
   const { data } = usePrefs();
   const q = useToolSearch();  // the Tools search narrows the settings shown
-  const prefs = data?.filter(p => p.group === group && matches(q, p.label, p.section, p.hint)) ?? [];
+  const prefs = data?.filter(p => p.group === group && matches(q, p.label, p.section, p.hint, p.tip)) ?? [];
   return <TabView tools={<Hint>Changes are saved immediately</Hint>}>
     {prefs.length > 0 ? <Page prefs={prefs} all={data!} /> : q && data ? <Text c="dimmed">No setting matches the search.</Text> : null}</TabView>;
 }

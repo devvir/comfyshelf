@@ -62,6 +62,7 @@ class Option:
     max: float | None = None
     step: float | None = None
     hint: str = ""
+    tip: str = ""                # what it does, in a sentence or two: on its label
 
 
 @dataclass(frozen=True)

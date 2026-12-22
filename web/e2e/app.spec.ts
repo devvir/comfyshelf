@@ -2974,3 +2974,19 @@ test('the top bar shows the machine\'s CPU and memory, kept by what the server s
     await page.request.put('/api/prefs', { data: { key: 'comfy.machine.load', value: true } });
   }
 });
+
+test('a setting says what it does on its label: on hovering it, and on focusing it with the keyboard', async ({ page }) => {
+  await page.goto('/#tab=gallery');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await settings.getByRole('tab', { name: 'ComfyUI', exact: true }).click();
+  const label = settings.getByText('Look ahead', { exact: true });
+  await label.hover();
+  await expect(page.getByRole('tooltip')).toHaveText('How far down the queue a free card looks for a job with its model loaded.');
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await settings.getByText('Passed over at most', { exact: true }).focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');  // reached with the keyboard
+  await expect(page.getByRole('tooltip')).toContainText('How many times a job can be passed over');
+});

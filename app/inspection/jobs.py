@@ -212,7 +212,7 @@ def info(client: comfy.Client) -> dict:
                     "ok": f["ok"], "slow": f["slow"], "why": f["why"], "use": use, "picked": picked, "model": model, "models": models,
                     "options": [{"id": o.id, "label": o.label, "kind": o.kind, "default": o.default, "value": d["options"][o.id],
                                  "choices": [{"value": v, "label": lab} for v, lab in o.choices], "min": o.min, "max": o.max, "step": o.step,
-                                 "hint": o.hint} for o in c.options if not (o.id == "model")],
+                                 "hint": o.hint, "tip": o.tip} for o in c.options if not (o.id == "model")],
                     "gates": c.gates, "engine_lacks": sorted(n for n in c.nodes if n in lacking),
                     "install": c.install() if c.install else None})
     w = users.current()

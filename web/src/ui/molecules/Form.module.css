@@ -2,6 +2,7 @@
 .row { display: contents; }
 .label { font-size: 13px; color: var(--cs-muted); min-height: 36px; display: flex; align-items: center; }
 .row[data-off] .label { opacity: .6; }
+.label[data-tip] { cursor: help; text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 4px; }
 .control { display: flex; gap: 8px; min-width: 0; }
 .field { flex: 1; min-width: 0; min-height: 36px; display: flex; flex-direction: column; justify-content: center; }
 .action { height: 36px; display: flex; align-items: center; }

@@ -58,10 +58,10 @@ def read(answer: dict, opts: dict) -> Result:
 CHECKER = Checker(
     "vision", "Vision model", "flaws you describe, in words", "vision", 20,
     needs=Needs(gpu_gb=11, cpu="slow"), models=(QWEN8, QWEN4),
-    options=(Option("model", "Model", "choice", QWEN8.id, choices=((QWEN8.id, QWEN8.label), (QWEN4.id, QWEN4.label))),
-             Option("question", "Question", "text", QUESTION, hint="{prompt}: the image's prompt; {flaws}: the list of flaws"),
-             Option("max_tokens", "Longest answer", "number", 512, min=64, max=4096, step=64, hint="tokens"),
-             Option("short_side", "Image size", "number", 1024, min=0, max=2048, step=64, hint="shorter side, pixels"),
-             Option("people_only", "Only images with people", "toggle", False)),
+    options=(Option("model", "Model", "choice", QWEN8.id, choices=((QWEN8.id, QWEN8.label), (QWEN4.id, QWEN4.label)), tip='The vision model that looks at each image. The larger one answers better and needs more memory.'),
+             Option("question", "Question", "text", QUESTION, hint="{prompt}: the image's prompt; {flaws}: the list of flaws", tip='What the vision model is asked about each image.'),
+             Option("max_tokens", "Longest answer", "number", 512, min=64, max=4096, step=64, hint="tokens", tip='The longest answer the model may give. Longer answers take more time.'),
+             Option("short_side", "Image size", "number", 1024, min=0, max=2048, step=64, hint="shorter side, pixels", tip="The image is shrunk until its shorter side is this many pixels before the model sees it. Larger sees more detail and takes longer. 0 keeps the image's size."),
+             Option("people_only", "Only images with people", "toggle", False, tip='Only images with a person in them are checked. The others are skipped.')),
     lost="Without it, there is no checker to ask your own questions, such as whether an outfit matches.",
     nodes=(NODE,), build=build, read=read, gates=True)

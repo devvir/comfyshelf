@@ -109,14 +109,14 @@ function Devices() {
 /** root: notifications through the browsers' push services, for everyone. */
 function Push() {
   const prefs = usePrefs();
-  const on = prefs.data?.find(p => p.key === 'notify.push.on')?.value !== false;
+  const me = prefs.data?.find(p => p.key === 'notify.push.on'), on = me?.value !== false;
   const put = async (value: boolean) => {
     try { await hopeful(prefSet('notify.push.on', value), () => ok(client.PUT('/api/prefs', { body: { key: 'notify.push.on', value } }))); }
     catch (e) { toast(errorText(e)); }
     void queryClient.invalidateQueries({ queryKey: [K.prefs] }); void again();
   };
   return <FormSection title="For everyone" labelWidth={200}>
-    <FormRow label="Push services" hint="Delivered encrypted by Google, Apple or Mozilla">
+    <FormRow label="Push services" tip={me?.tip} hint="Delivered encrypted by Google, Apple or Mozilla">
       <Toggle label="Notifications through push services" checked={on} onChange={put} /></FormRow>
   </FormSection>;
 }

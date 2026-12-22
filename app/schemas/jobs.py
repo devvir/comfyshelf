@@ -94,6 +94,7 @@ class Pref(Out):
     label: str
     kind: str
     hint: str
+    tip: str = ""  # what it does, shown on its label
     default: Any
     options: list[Any]
     needs: str

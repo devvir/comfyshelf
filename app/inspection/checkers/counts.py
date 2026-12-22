@@ -42,6 +42,6 @@ def read(answer: dict, opts: dict) -> Result:
 CHECKER = Checker(
     "counts", "Counts", "extra hands and faces", "counts", 10,
     needs=Needs(gpu_gb=0, cpu="fine"), models=(DETECTORS,),
-    options=(Option("threshold", "Detector confidence", "number", 0.4, min=0.1, max=0.9, step=0.05),),
+    options=(Option("threshold", "Detector confidence", "number", 0.4, min=0.1, max=0.9, step=0.05, tip='How sure the detector must be before it counts a person, face or hand. Higher counts fewer, surer ones.'),),
     lost="Without it, vision checkers cannot skip images without people.",
     nodes=(NODE,), build=build, read=read)

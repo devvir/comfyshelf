@@ -6075,6 +6075,11 @@ export interface components {
             min: number | null;
             /** Step */
             step: number | null;
+            /**
+             * Tip
+             * @default
+             */
+            tip?: string;
             /** Value */
             value: string | number | boolean | null;
         };
@@ -6920,6 +6925,11 @@ export interface components {
             section: string;
             /** Set */
             set?: boolean | null;
+            /**
+             * Tip
+             * @default
+             */
+            tip?: string;
             /** Value */
             value: unknown;
         };

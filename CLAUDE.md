@@ -13,6 +13,10 @@ Three audiences, three registers. Decide which one you are writing for before yo
 Terse. A label is a noun or a verb, not a sentence: "Install", "Collection", "Pause after this job". A tooltip
 names the thing in two to six words. Never explain a feature in a hint; that is for the docs.
 
+A setting is the exception: its label cannot say it all, so every setting has a tip (`tip=` in `app/prefs.py`, and on
+Inspect's options) shown on its label. A tip says what the setting does and what to weigh, in one or two plain
+sentences, as an app talking to its user. A test fails when a setting has none.
+
 ### 2. Dialogs, notices and errors (anything that is a sentence)
 
 An app talking to a user, not two friends chatting. Write full sentences that say what will happen, to what, and

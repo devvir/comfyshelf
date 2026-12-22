@@ -61,3 +61,15 @@ def test_settings_named_before_keep_their_values(tmp_path):
     s = prefs.now()
     assert (s.enhance.sampling.cfg, s.enhance.sampling.scheduler, s.auto.when.mode) == (1.0, "exponential", "dry")
     prefs.forget()
+
+
+def test_every_setting_says_what_it_does_on_its_label():
+    """A label cannot say it all: every setting has a tip of a sentence or two (shown on hovering, focusing or
+    tapping its label), written as the app talking to its user."""
+    from app import inspection
+    tips = {k: f[3].json_schema_extra.get("tip", "") for k, f in prefs.FIELDS.items()}
+    assert not [k for k, t in tips.items() if not t], "settings without a tip"
+    for k, t in tips.items():
+        assert t[0].isupper() and t.endswith(".") and len(t) <= 260, (k, t)
+    for c in inspection.ALL:  # Inspect's options too
+        assert all(o.tip for o in c.options), c.id

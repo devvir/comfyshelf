@@ -272,8 +272,8 @@ def read(answer: dict, opts: dict) -> Result:
 CHECKER = Checker(
     "magicassessor", "MagicAssessor", "every kind of flaw, with its reasoning", "vision", 10,
     needs=Needs(gpu_gb=20, cpu="slow"), models=(MODEL,),
-    options=(Option("max_tokens", "Longest answer", "number", 2048, min=256, max=8192, step=256, hint="tokens"),
-             Option("short_side", "Image size", "number", 1024, min=0, max=2048, step=64, hint="shorter side, pixels"),
-             Option("people_only", "Only images with people", "toggle", False)),
+    options=(Option("max_tokens", "Longest answer", "number", 2048, min=256, max=8192, step=256, hint="tokens", tip='The longest answer the model may give. Longer answers take more time.'),
+             Option("short_side", "Image size", "number", 1024, min=0, max=2048, step=64, hint="shorter side, pixels", tip="The image is shrunk until its shorter side is this many pixels before the model sees it. Larger sees more detail and takes longer. 0 keeps the image's size."),
+             Option("people_only", "Only images with people", "toggle", False, tip='Only images with a person in them are checked. The others are skipped.')),
     lost="Without it, flaws other than extra hands and faces are found only by a general vision model, which is less reliable.",
     nodes=(NODE,), build=build, read=read, gates=True)

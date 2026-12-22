@@ -48,6 +48,7 @@ class InspectOption(Out):
     max: float | None
     step: float | None
     hint: str
+    tip: str = ""  # what it does, shown on its label
 
 
 class InspectInstall(Out):

@@ -100,8 +100,8 @@ def read(answer: dict, opts: dict) -> Result:
 CHECKER = Checker(
     "hadm", "HADM", "boxes around malformed body parts", "detector", 10,
     needs=Needs(gpu_gb=8, cpu="fine"), models=(WEIGHTS,),
-    options=(Option("parts", "Malformed parts", "toggle", True),
-             Option("limbs", "Missing or extra parts", "toggle", True),
-             Option("threshold", "Confidence", "number", 0.5, min=0.1, max=0.95, step=0.05)),
+    options=(Option("parts", "Malformed parts", "toggle", True, tip='Marks parts drawn wrong, such as a twisted hand or a melted face.'),
+             Option("limbs", "Missing or extra parts", "toggle", True, tip='Marks a missing or extra arm, leg, hand or finger.'),
+             Option("threshold", "Confidence", "number", 0.5, min=0.1, max=0.95, step=0.05, tip='How sure the checker must be before it marks a flaw. Higher marks fewer, surer flaws.')),
     lost="Without it, flaws are named but not located, so they cannot be fixed automatically.",
     nodes=(NODE,), build=build, read=read, fits=fits, install=install, switch=switch)
