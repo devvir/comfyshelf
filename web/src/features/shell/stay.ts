@@ -4,7 +4,7 @@
 // Keys: Alt+1...9 opens a tab; on the canvas, Alt+W closes its workflow and Alt+T opens a new one. In the installed
 // app (a window of its own, where the browser lets a page have them): Ctrl+W and Ctrl+T do the same, Ctrl+Tab and
 // Ctrl+Shift+Tab move between tabs, and Ctrl+N does nothing. Alt+Tab and the system's keys are never the page's.
-import { TABS } from '../../app/tabs';
+import { TABS, tabOf } from '../../app/tabs';
 import { windowOpen } from '../../store/session';
 import { ui, useUi } from '../../store/ui';
 import { depth } from '../../lib/back';
@@ -14,23 +14,32 @@ const installed = () => window.matchMedia('(display-mode: standalone)').matches;
 
 // ---------------------------------------------------------------- the tabs in the browser's history
 let step = 0, from = false;  // step: this page's place in its own history (0: the first); from: a move the history made
-const here = () => ({ cs: true, step, tab: ui().tab, tool: ui().tool, layers: depth(), top: false });
-// the address names the tab (and the tool), so a reload, a bookmark or a link opens there
-const address = () => `#tab=${ui().tab}${ui().tab === 'tools' && ui().tool ? `&tool=${ui().tool}` : ''}`;
+// where in a tab you are (its place: the Tools tab's tool, Help's page), for the tab that is open
+const placeOf = (tab: string) => { const k = tabOf(tab).place; return k && tabOf(tab).id === tab ? k : null; };
+const where = () => { const k = placeOf(ui().tab); return k ? { [k]: ui()[k] } : {}; };
+const here = () => ({ cs: true, step, tab: ui().tab, ...where(), layers: depth(), top: false });
+// the address names the tab (and the place in it), so a reload, a bookmark or a link opens there
+const address = () => {
+  const k = placeOf(ui().tab), v = k ? ui()[k] : '';
+  return `#tab=${ui().tab}${k && v ? `&${k}=${encodeURIComponent(v).replace(/%2F/g, '/')}` : ''}`;
+};
 /** Opens what the address names, if it names a tab. */
 function openAddress() {
-  const asked = new URLSearchParams(location.hash.slice(1)), tab = asked.get('tab'), tool = asked.get('tool');
-  if (tab && TABS.some(t => t.id === tab)) ui().set({ tab, ...(tool ? { tool } : {}) });
+  const asked = new URLSearchParams(location.hash.slice(1)), tab = asked.get('tab');
+  if (!tab || !TABS.some(t => t.id === tab)) return;
+  const k = placeOf(tab), v = k && asked.get(k);
+  ui().set({ tab, ...(k && v ? { [k]: v } : {}) });
 }
 openAddress();
 history.replaceState({ ...history.state, ...here() }, '', address());
 useUi.subscribe((s, was) => {
-  if (!on() || from || (s.tab === was.tab && (s.tab !== 'tools' || s.tool === was.tool))) return;
+  const k = placeOf(s.tab);
+  if (!on() || from || (s.tab === was.tab && (!k || s[k] === was[k]))) return;
   step += 1;
   history.pushState(here(), '', address());
 });
 window.addEventListener('popstate', e => {
-  const st = e.state as { cs?: boolean; step?: number; tab?: string; tool?: string } | null;
+  const st = e.state as ({ cs?: boolean; step?: number; tab?: string } & Partial<Record<'tool' | 'doc', string>>) | null;
   if (!st?.cs) {  // not a step of ours: an address typed in, or a link to one. It opens, and is a step from now on
     step += 1; from = true; openAddress(); from = false;
     history.replaceState(here(), '', address());
@@ -38,7 +47,8 @@ window.addEventListener('popstate', e => {
   }
   step = st.step ?? 0;
   from = true;
-  ui().set({ tab: st.tab ?? ui().tab, ...(st.tool != null ? { tool: st.tool } : {}) });
+  const k = placeOf(st.tab ?? ui().tab), v = k ? st[k] : undefined;
+  ui().set({ tab: st.tab ?? ui().tab, ...(k && v != null ? { [k]: v } : {}) });
   from = false;
 });
 

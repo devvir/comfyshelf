@@ -128,7 +128,9 @@ services:
   # the page: built and served by nginx, passing /api and the media paths (/file, /thumb, /preview, /frame) to the API. WEB_HOST (.env) says where it
   # answers; the engine, the API and the builder answer this machine only (the page reaches the API through nginx)
   web:
-    build: ./web
+    build:
+      context: ./web
+      additional_contexts: { docs: ./docs }   # the documentation, shown in the page under Help
     image: comfyshelf-web:latest
     container_name: comfyshelf-web
     network_mode: host

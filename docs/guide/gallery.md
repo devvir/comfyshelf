@@ -139,7 +139,7 @@ named before its images exist.
 
 A prompt has a collection and tags, and every image of the prompt has them too. The collection is `default` unless
 another is given. A slash makes a folder, as in `outdoors/park`. An image can have values of its own, see
-[Attributes](attributes.md#attributes).
+[Attributes](attributes.md).
 
 Set them in the side panel, or with **Attributes...** in the image menu or the selection bar. The gallery filters list the
 collections and the most recent tags. Picking a collection shows it and everything under it. With two or more tags

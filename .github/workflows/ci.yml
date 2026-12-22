@@ -40,7 +40,7 @@ jobs:
           echo "$files"
           has() { echo "$files" | grep -qE "$1" && echo true || echo false; }
           echo "server=$(has '^(app|tests|tools|templates|builder|engine)/|^shelf$|^requirements|^ruff|^\.env\.example$|^docker-compose|^web/src/api/openapi\.json$|^\.github/')" >> "$GITHUB_OUTPUT"
-          echo "page=$(has '^web/|^\.github/')" >> "$GITHUB_OUTPUT"
+          echo "page=$(has '^web/|^docs/|^\.github/')" >> "$GITHUB_OUTPUT"
           echo "browser=$(has '^\.github/')" >> "$GITHUB_OUTPUT"
           echo "images=$(has '(^|/)Dockerfile|(^|/)\.dockerignore$|^docker-compose|^compose\.|^shelf$|^engine/|^tools/(inspect_)?engine_check\.py$|^builder/|^web/docker/|^requirements|^\.env\.example|^\.github/')" >> "$GITHUB_OUTPUT"
           echo "checkers=$(has '^checkers/|^\.github/')" >> "$GITHUB_OUTPUT"

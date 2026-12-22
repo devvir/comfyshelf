@@ -39,6 +39,8 @@ export interface UiState {
   shutDetail: string[];                           // side panel groups closed
   modelsTab: 'denoisers' | 'loras' | 'others' | 'folders';
   tool: string;                                   // the Tools tab's tool
+  doc: string;                                    // Help's page, and a heading in it: guide/install#the-gpu
+  docq: string;                                   // Help's search
   qq: string; qgroup: string; qsort: string; qdesc: boolean;
   toolq: string;                                  // the Tools tab's search: the open tool's list narrowed to it
   stay: boolean;                                  // keys and the mouse stay in ComfyShelf (features/shell/stay.ts)
@@ -64,7 +66,7 @@ export const useUi = create<UiState>()(persist(set => ({
   sort: 'made', desc: true, thumb: 200, across: 2, arranging: false, like: null, preview: '', rowOrder: {}, colOrder: {},
   side: 300, dw: 980, mw: 340, pvw: 300, dh: 50,
   openCats: [], openGroups: [], openPromptGroups: [], shutDetail: ['file'],
-  modelsTab: 'denoisers', tool: '',
+  modelsTab: 'denoisers', tool: '', doc: '', docq: '',
   qq: '', qgroup: '', qsort: '', qdesc: false, toolq: '',
   stay: true, shift: 'block',
   set: p => set(p),

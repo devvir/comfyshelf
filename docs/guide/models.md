@@ -199,4 +199,4 @@ engine as it was, and its log is shown.
 **Model downloads.** One search covers the sources chosen in Settings: ComfyUI-Manager's list, Hugging Face and
 Civitai. A URL works too. The files download into your models folder.
 
-**Import** copies a ComfyUI install into ComfyShelf from the install's folder, adds another ComfyShelf to this one, or brings in a ComfyUI's queue. See [Run it](install.md#run-it).
+**Import** copies a ComfyUI install into ComfyShelf from the install's folder, adds another ComfyShelf to this one, or brings in a ComfyUI's queue. See [Run it](install.md).

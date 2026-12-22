@@ -67,8 +67,9 @@ owner of `.env` can read that file. Other users and programs on the machine cann
 
 ## Users and spaces
 
-Isolation between spaces is not complete yet: what is done, the known gaps and the open questions are in
-[spaces.md](../notes/spaces.md). Read it before sharing ComfyShelf with anyone.
+Spaces do not yet keep users fully apart. The known gaps are listed in the
+[design notes](https://github.com/devvir/comfyshelf/blob/main/notes/spaces.md). Read them before you share ComfyShelf
+with anyone.
 
 A space is a folder in `output/`. Each user has a space of their own, and root can add shared spaces.
 

@@ -19,6 +19,7 @@ services:
       WEB_PORT: ${PORT:-8865}
     volumes:
       - ./web:/web
+      - ./docs:/docs:ro   # Help's pages, beside the page's folder as in the repository
       - web_dev_modules:/web/node_modules   # the container's packages, not the host's
 
 volumes:

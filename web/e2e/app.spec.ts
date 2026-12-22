@@ -2990,3 +2990,16 @@ test('a setting says what it does on its label: on hovering it, and on focusing 
   await page.keyboard.press('Shift+Tab');  // reached with the keyboard
   await expect(page.getByRole('tooltip')).toContainText('How many times a job can be passed over');
 });
+
+test('Help shows the documentation: a page from the menu, a link to another page, Back, and search', async ({ page }) => {
+  await page.goto('/#tab=help&doc=guide/install');
+  await expect(page.getByRole('heading', { level: 1, name: 'Installing and running' })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Models', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Models' })).toBeVisible();
+  await expect(page).toHaveURL(/doc=guide\/models/);
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 1, name: 'Installing and running' })).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Search help' }).fill('model folders');
+  await page.getByRole('button', { name: /Models › Model folders/ }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Model folders' })).toBeInViewport();
+});
