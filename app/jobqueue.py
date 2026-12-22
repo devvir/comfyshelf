@@ -304,6 +304,9 @@ def _finish(c, pid: str, state: str, error: str | None = None) -> None:
     now = time.time()
     r = c.execute("SELECT profile FROM queue WHERE id=?", (pid,)).fetchone()
     c.execute("UPDATE queue SET state=?, error=?, finished_at=? WHERE id=?", (state, error, now, pid))
+    if state in (JOB.DONE, JOB.FAILED) and r:  # what the run made, for when the queue runs empty (_emptied)
+        c.execute("""INSERT INTO run_counts (profile, done, failed) VALUES (?, ?, ?) ON CONFLICT(profile) DO UPDATE SET
+                      done = done + excluded.done, failed = failed + excluded.failed""", (r["profile"], int(state == JOB.DONE), int(state == JOB.FAILED)))
     _record(c, [pid], state, error)
     if state != JOB.DONE:  # no image will come: what the job was given goes (one refused before it ran has no row to take it)
         from . import jobvalues
@@ -330,12 +333,13 @@ def _record(c, ids: list[str], state: str, error: str | None = None) -> None:
 
 
 def _trim(c) -> None:
-    """Only the last finished jobs are kept, and those of the run still going (counted when the queue runs empty)."""
+    """Only the last finished jobs are kept. What a run made is counted beside (run_counts), not from these rows: a
+    queue that never runs empty kept every job that ever ended, and each job's end read them all."""
     # failed jobs are not among them: kept until seen to (failed.py), as many as its setting says
     from . import failed
     passing = f"state IN {sql_in(ENDED)} AND NOT ({failed.KEPT})"
-    old = f"{passing} AND finished_at <= ? AND id NOT IN (SELECT id FROM queue WHERE {passing} ORDER BY finished_at DESC LIMIT ?)"
-    args = (float(db.get_setting(c, IDLE) or 0), KEEP_FINISHED)
+    old = f"{passing} AND id NOT IN (SELECT id FROM queue WHERE {passing} ORDER BY finished_at DESC LIMIT ?)"
+    args = (KEEP_FINISHED,)
     # what was read of them goes with them: job_info holds jobs the queue holds (queue._whole sums it on its own)
     c.execute(f"DELETE FROM job_info WHERE id IN (SELECT id FROM queue WHERE {old})", args)
     c.execute(f"DELETE FROM queue WHERE {old}", args)
@@ -370,12 +374,10 @@ def _cancel_waiting(c, ids: list[str] | None) -> list:
 
 def _emptied(c) -> None:
     """The queue ran empty: what each space had done and failed since it was last empty (queue.empty)."""
-    since = float(db.get_setting(c, IDLE) or 0)
     db.set_setting(c, IDLE, time.time())
+    per = {r["profile"]: {JOB.DONE: r["done"], JOB.FAILED: r["failed"]} for r in c.execute("SELECT profile, done, failed FROM run_counts")}
+    c.execute("DELETE FROM run_counts")
     c.commit()
-    per: dict[int | None, dict[str, int]] = {}
-    for r in c.execute(f"SELECT profile, state FROM queue WHERE state IN {sql_in((JOB.DONE, JOB.FAILED))} AND finished_at > ?", (since,)):
-        per.setdefault(r["profile"], {JOB.DONE: 0, JOB.FAILED: 0})[r["state"]] += 1
     for profile, n in per.items():
         events.emit("queue.empty", profile, **n)
 
@@ -722,7 +724,7 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
                 return
     if settle_only or eng.aside:
         return  # it kept failing jobs: left alone for a while (engines.py)
-    if lane is None and not alone and count_waiting(c) and not paused(c):
+    if lane is None and not alone and not paused(c) and c.execute(f"SELECT EXISTS (SELECT 1 FROM queue WHERE state = '{JOB.WAITING}')").fetchone()[0]:  # is any job waiting: not how many (counting a long queue, at every round)
         for i, e in enumerate(all_):  # each card as it is now (asked without the queue's lock, at most once a second each)
             if not e.silent_since:
                 engines.look(e)

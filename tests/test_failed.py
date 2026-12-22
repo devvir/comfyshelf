@@ -90,3 +90,41 @@ def test_a_side_job_that_failed_is_not_kept(env, monkeypatch):  # noqa: F811
     jobqueue._trim(c)
     c.commit()
     assert failed.ids(c, None) == [b] and not c.execute("SELECT 1 FROM queue WHERE id = ?", (a,)).fetchone()
+
+
+def test_finished_jobs_are_trimmed_while_the_queue_never_runs_empty_and_the_run_is_still_counted(env, monkeypatch):  # noqa: F811
+    """With jobs always waiting the queue was never empty, so no finished job was ever removed: the table grew by
+    every job, and each job's end read them all. What the run made is counted beside, for when the queue does empty."""
+    from app import events
+    c, fc, client = env
+    monkeypatch.setattr(jobqueue, "KEEP_FINISHED", 2)
+    said = []
+    monkeypatch.setattr(events, "emit", lambda name, *a, **d: said.append((name, d)))
+    ids = [jobqueue.add(c, graph(s)) for s in range(8)]
+    for pid in ids[:5]:
+        jobqueue._finish(c, pid, JOB.DONE)
+    jobqueue._finish(c, ids[5], JOB.FAILED, "boom")
+    assert c.execute("SELECT COUNT(*) FROM queue WHERE state = 'done'").fetchone()[0] == 2  # two jobs still wait: trimmed all the same
+    assert not [n for n, _ in said if n == "queue.empty"]
+    jobqueue._finish(c, ids[6], JOB.DONE)
+    jobqueue._finish(c, ids[7], JOB.DONE)
+    assert [d for n, d in said if n == "queue.empty"] == [{"done": 7, "failed": 1}]  # every job of the run, though most are gone
+    assert not c.execute("SELECT COUNT(*) FROM run_counts").fetchone()[0]  # the next run starts from nothing
+
+
+def test_the_server_gives_freed_memory_back():
+    from app import memory
+    assert memory.frugal()  # glibc took both settings (the images and the tests run on it)
+
+
+def test_signatures_are_worked_out_again_a_part_at_a_time(env, monkeypatch):  # noqa: F811
+    import json
+
+    from app import reindex, workflow
+    c, fc, client = env
+    monkeypatch.setattr(reindex, "PART", 2)
+    for s in range(5):
+        c.execute("INSERT INTO images (path, sha256, size, mtime_ns, graph_json, gen_sig) VALUES (?, ?, 1, 1, ?, 'old')", (f"{s}.png", str(s), json.dumps(graph(s))))
+    c.execute("INSERT INTO images (path, sha256, size, mtime_ns) VALUES ('none.png', 'n', 1, 1)")
+    reindex.resign(c)
+    assert [r[0] for r in c.execute("SELECT gen_sig FROM images WHERE graph_json IS NOT NULL ORDER BY id")] == [workflow.signature(graph(s)) for s in range(5)]

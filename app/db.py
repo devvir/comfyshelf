@@ -222,6 +222,11 @@ CREATE TABLE IF NOT EXISTS queue (   -- ComfyShelf's own queue (jobqueue.py): th
   k_model TEXT, k_w INTEGER, k_h INTEGER, k_steps INTEGER,
   as_image    TEXT
 );
+CREATE TABLE IF NOT EXISTS run_counts (   -- what each space's jobs made since the queue was last empty (jobqueue._emptied says it, then starts again)
+  profile INTEGER PRIMARY KEY,
+  done    INTEGER NOT NULL DEFAULT 0,
+  failed  INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS job_info (   -- what a job in line is, read from its graph once (queue.describe): a job's graph never changes
   id       TEXT PRIMARY KEY,             -- the job's (queue.id)
   summary  TEXT NOT NULL,                -- as the Queue shows it (JSON)
@@ -569,8 +574,10 @@ def connect() -> sqlite3.Connection:
         c.execute("PRAGMA journal_mode=WAL")
         c.execute("PRAGMA synchronous=NORMAL")
         c.execute("PRAGMA foreign_keys=ON")
-        c.execute("PRAGMA cache_size=-65536")     # 64 MB of pages kept per connection (the default is 2 MB)
-        c.execute("PRAGMA mmap_size=1073741824")  # the file read through the system's own cache
+        # 8 MB of pages kept per connection. Every thread has its own connection, and a cache that fills is never
+        # given back: at 64 MB a busy server held about 0.8 GB for nothing (measured: the same requests no slower at 8)
+        c.execute("PRAGMA cache_size=-8192")
+        c.execute("PRAGMA mmap_size=2147418112")  # the file read through the system's own cache, as far as SQLite maps one (2 GB): pages beyond are copied into the connection's cache
         c.execute("PRAGMA temp_store=MEMORY")
         c.create_function("natkey", 1, natkey, deterministic=True)  # text in natural order (sorting.py)
         c.create_function("fold", 1, lambda s: s.casefold() if isinstance(s, str) else s, deterministic=True)  # text with its case put aside, accented letters too (SQLite's own LIKE and lower() only know A-Z)

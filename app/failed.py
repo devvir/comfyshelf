@@ -105,6 +105,8 @@ def dismiss(c, ids_: list[str]) -> int:
 def trim(c) -> None:
     """No more failed jobs than the setting keeps: the oldest go (not committed: the queue's own trim calls this)."""
     kept = int(prefs.now().comfy.failed.kept)
+    if c.execute(f"SELECT COUNT(*) FROM queue WHERE state = '{JOB.FAILED}'").fetchone()[0] <= kept:  # from the index: at every job's end, no row is read
+        return
     over = [r[0] for r in c.execute(f"SELECT id FROM queue WHERE {KEPT} ORDER BY finished_at DESC, id LIMIT -1 OFFSET ?", (kept,))]
     for ch in _chunks(over):
         marks = ",".join("?" * len(ch))

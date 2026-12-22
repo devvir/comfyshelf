@@ -22,7 +22,7 @@ _labels: dict[str, str] = {}  # engine id -> its card's name as last read (engin
 _sums: dict[tuple, object] = {}  # the database's sums over the queue (snapshot), by what the queue was when they were read
 _info: dict[str, dict] = {}  # job id -> its summary: read from its queue row (or its graph) once per server run
 
-KEPT = 20000  # summaries kept in memory (the rest are read from job_info when asked for)
+KEPT = 2000  # summaries kept in memory (the rest are read from job_info when asked for): a page's and the running jobs', many times over. 20,000 held 63 MB
 _waiting = 0  # the jobs waiting at the last look
 _read_after: tuple = (None, None)  # (the database, the place in line the background reading has reached)
 _read_upto: tuple = ()  # (the database, the queue's last row) when every job in line had been read: none newer, nothing to read

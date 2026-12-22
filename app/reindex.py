@@ -16,10 +16,25 @@ PARSE_VERSION = "3"  # 2: any sampler layout, model family, zeroed-out negatives
 def resign(c) -> None:
     """Every generation signature worked out again from its graph: the images' (queued ones too), and the jobs' as
     their submissions recorded them (while the job's graph is still in the queue)."""
-    for r in c.execute("SELECT id, graph_json FROM images WHERE graph_json IS NOT NULL").fetchall():
+    for r in _in_parts(c, "SELECT id, graph_json FROM images WHERE graph_json IS NOT NULL AND id > ? ORDER BY id LIMIT ?"):
         c.execute("UPDATE images SET gen_sig=? WHERE id=?", (workflow.signature(json.loads(r["graph_json"])), r["id"]))
-    for r in c.execute("SELECT s.id, q.graph FROM submissions s JOIN queue q ON q.id = s.prompt_id").fetchall():
+    for r in _in_parts(c, "SELECT s.id, q.graph FROM submissions s JOIN queue q ON q.id = s.prompt_id WHERE s.id > ? ORDER BY s.id LIMIT ?"):
         c.execute("UPDATE submissions SET gen_sig=? WHERE id=?", (workflow.signature(json.loads(r["graph"])), r["id"]))
+
+
+PART = 500  # rows read at once: every image's workflow together was gigabytes for a large gallery, kept by the server for good
+
+
+def _in_parts(c, sql: str):
+    """A query's rows, a part at a time. sql: ordered by its first column (an id), which it takes the last seen of,
+    then how many rows."""
+    last = 0
+    while True:
+        rows = c.execute(sql, (last, PART)).fetchall()
+        if not rows:
+            return
+        yield from rows
+        last = rows[-1][0]
 
 
 def reparse_all(log: Callable[[str], None] = print) -> dict:
@@ -27,8 +42,7 @@ def reparse_all(log: Callable[[str], None] = print) -> dict:
     given = {(r[0], r[1]) for r in c.execute("SELECT DISTINCT profile, target FROM attribute_values WHERE kind = 'prompt'")}
     carried: dict[tuple[int, str], str] = {}  # (space, new hash) -> old hash: a prompt whose hash changed keeps what it was given
     stats = dict(images=0, reparsed=0, errors=0, hash_changed=0)
-    rows = c.execute("SELECT id, profile, prompt_hash, graph_json FROM images WHERE graph_json IS NOT NULL").fetchall()
-    for r in rows:
+    for r in _in_parts(c, "SELECT id, profile, prompt_hash, graph_json FROM images WHERE graph_json IS NOT NULL AND id > ? ORDER BY id LIMIT ?"):
         stats["images"] += 1
         graph = json.loads(r["graph_json"])
         c.execute("UPDATE images SET gen_sig=? WHERE id=?", (workflow.signature(graph), r["id"]))
