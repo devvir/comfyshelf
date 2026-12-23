@@ -42,7 +42,9 @@ def build(b):
         fit = b.add("ShelfVideoFit", title="Fit to Wan", frames=frames, size_step=16, frame_step=4)
         drawn = fit[0]
     with b.stage("Redraw"):
-        lat = b.add("VAEEncodeTiled", pixels=drawn, vae=vae, tile_size=512, overlap=64, temporal_size=64, temporal_overlap=8)[0]
+        # in tiles of the picture, never in pieces of time: Wan's VAE encodes two frames at a time from those before
+        # them whatever the piece's length, and a second piece starts cold (a flicker every four seconds once redrawn)
+        lat = b.add("VAEEncodeTiled", pixels=drawn, vae=vae, tile_size=512, overlap=64, temporal_size=4096, temporal_overlap=8)[0]
         lat = b.add("KSampler", title="Redraw", model=model, positive=pos, negative=neg, latent_image=lat, seed=0, steps=4, cfg=1.0,
                     sampler_name="euler", scheduler="simple", denoise=0.3)[0]
         redrawn = decode_video(b, lat, vae)
