@@ -32,6 +32,14 @@ MODEL_KEYS = ("ckpt_name", "unet_name")
 EXTRAS = re.compile(r"LoadImage|ControlNet|IPAdapter|VAEEncode|Inpaint|InstantID|PuLID|Redux|StyleModel|ReferenceLatent", re.I)
 
 
+# the loaders of a text encoder and of a VAE, with the inputs that name their files (a dual loader: two encoders)
+ENCODER_LOADERS = {"CLIPLoader": ("clip_name",), "DualCLIPLoader": ("clip_name1", "clip_name2"),
+                   "TripleCLIPLoader": ("clip_name1", "clip_name2", "clip_name3"),
+                   "QuadrupleCLIPLoader": ("clip_name1", "clip_name2", "clip_name3", "clip_name4"),
+                   "CLIPLoaderGGUF": ("clip_name",), "DualCLIPLoaderGGUF": ("clip_name1", "clip_name2")}
+VAE_LOADERS = {"VAELoader": ("vae_name",)}
+
+
 @dataclass(frozen=True)
 class Slot:
     node: str
@@ -94,6 +102,7 @@ class Anatomy:
         if seconds:  # a video's length, where a template sets it once (LTX, MiniMax H3): a setting of its own
             self.slots["seconds"] = Slot(seconds, "value")
             self.free.add("seconds")
+        self._file_slots()
         self.size = self._size()
         self.family = self._family()
         self.text = {"positive": self._text(self.positive_link, "positive"), "negative": self._text(self.negative_link, "negative")}
@@ -104,6 +113,25 @@ class Anatomy:
                     if not any(sl == m for m in (self.text["positive"] or {}).values()) and not any(sl == m for m in (self.text["negative"] or {}).values()):
                         self.slots[text_key(sl, part)] = sl
                         self.free.add(text_key(sl, part))
+
+    def _file_slots(self) -> None:
+        """The text encoders and the VAE the workflow loads, as settings (text_encoder, text_encoder_2..., vae): the
+        first loader's file, and every loader of the same kind that loads the same one (a second pass's), together."""
+        self.files: dict[str, tuple[str, str]] = {}  # setting -> (loader class, input): where its choices come from
+        for kind, loaders in (("text_encoder", ENCODER_LOADERS), ("vae", VAE_LOADERS)):
+            ids = sorted((k for k, n in self.nodes.items() if n.get("class_type") in loaders), key=lambda x: (len(x), x))
+            if not ids:
+                continue
+            first = self.nodes[ids[0]]
+            for i, key in enumerate(loaders[first["class_type"]]):
+                v = first["inputs"].get(key)
+                if not isinstance(v, str) or _is_link(v):
+                    continue
+                name = kind if i == 0 else f"{kind}_{i + 1}"
+                self.groups[name] = [Slot(k, key) for k in ids if self.nodes[k]["class_type"] == first["class_type"]
+                                     and self.nodes[k]["inputs"].get(key) == v]
+                self.files[name] = (first["class_type"], key)
+                self.free.add(name)
 
     # ---------- finding slots
     def _id(self, link) -> str:

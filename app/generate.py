@@ -100,6 +100,16 @@ SETTINGS = [("sampler", "Sampler", "select"), ("scheduler", "Scheduler", "select
 PASS_SETTINGS = [("steps", "Steps", "int", None), ("switch", "Second pass from step", "int", None)]  # a split schedule's whole
 
 
+def file_choices(client: comfy.Client | None, loader: str, key: str, current: str | None) -> list[str]:
+    """What a text encoder or VAE setting offers: the workflow's own file, and the engine's files that are the same in
+    another precision or a remix of it (qwen3vl_32b_minimax_h3: its int8, NVFP4 and uncensored ones), A-Z. Never a
+    file of another kind: a Wan VAE is not offered for MiniMax H3."""
+    have = client.combo(loader, key) if client is not None else []
+    base = families.form_key(current or "")
+    fit = [f for f in have if len(base) >= 4 and families.form_key(f).startswith(base)]
+    return sorted({*fit, *([current] if current else [])}, key=comfymeta.natural)
+
+
 def _settings(a: Anatomy) -> list[dict]:
     """The settings a task may change: each one the workflow has; in a split schedule, the whole's, then each pass's;
     then the words of each prompt but the main one (a second pass's, a video's later parts), by prompt."""
@@ -114,6 +124,10 @@ def _settings(a: Anatomy) -> list[dict]:
         s = a.slots["seconds"]
         out.append({"key": "seconds", "label": "Seconds", "type": "int" if a.nodes[s.node]["class_type"] == "PrimitiveInt" else "float",
                     "value": a.value("seconds")})
+    for k in a.files:  # the text encoders and the VAE: their choices are the files that fit (file_choices)
+        n = k.rsplit("_", 1)[-1]
+        label = "VAE" if k == "vae" else "Text encoder" + (f" {n}" if n.isdigit() else "")
+        out.append({"key": k, "label": label, "type": "select", "value": a.value(k)})
     for ps in a.prompts[1:]:
         for role, name in (("positive", "Prompt"), ("negative", "Negative")):
             for part, sl in (ps[role] or {}).items():
@@ -415,7 +429,9 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
     a = f.pop("anatomy")
     choices = {"sampler": (opts or {}).get("samplers", []), "scheduler": (opts or {}).get("schedulers", [])}
     for x in f["settings"]:
-        if x["type"] == "select":
+        if x["key"] in a.files:
+            x["options"] = file_choices(client if opts else None, *a.files[x["key"]], x["value"])
+        elif x["type"] == "select":
             x["options"] = choices[x["key"].split("@")[0]]
     # models: families that have a workflow recipe or files, the image's family first; "" = can't tell
     # each model as you name it: its alias, else its file name without folder or extension (A-Z by that)

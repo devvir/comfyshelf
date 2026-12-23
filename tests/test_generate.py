@@ -570,3 +570,25 @@ def test_a_typed_prompt_with_choices_is_resolved_for_each_job_by_its_seed(env):
     colour = lambda t: t.split()[1]  # noqa: E731
     picks = [[colour(t) for t in texts(generate.plan(c, r, {"seed_mode": "list", "seed_spec": "1-8"}, client))] for r in rows]
     assert all(len(p) == 8 for p in picks) and picks[0] != picks[1], picks
+
+
+def test_a_text_encoder_and_a_vae_are_settings_of_a_workflow_that_loads_them():
+    """Flux loads two text encoders and a VAE: each is a setting, written into the loader, every loader of the same
+    file included (a second pass's). A checkpoint carries its own: no such settings."""
+    from app.anatomy import Anatomy
+    g = {"1": {"class_type": "UNETLoader", "inputs": {"unet_name": "flux1-dev.safetensors", "weight_dtype": "default"}},
+         "2": {"class_type": "DualCLIPLoader", "inputs": {"clip_name1": "clip_l.safetensors", "clip_name2": "t5xxl_fp16.safetensors", "type": "flux"}},
+         "3": {"class_type": "VAELoader", "inputs": {"vae_name": "ae.safetensors"}},
+         "4": {"class_type": "CLIPTextEncode", "inputs": {"text": "a cat", "clip": ["2", 0]}},
+         "5": {"class_type": "EmptySD3LatentImage", "inputs": {"width": 1024, "height": 1024, "batch_size": 1}},
+         "6": {"class_type": "KSampler", "inputs": {"seed": 1, "steps": 20, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0,
+                                                    "model": ["1", 0], "positive": ["4", 0], "negative": ["4", 0], "latent_image": ["5", 0]}},
+         "7": {"class_type": "VAEDecode", "inputs": {"samples": ["6", 0], "vae": ["3", 0]}},
+         "8": {"class_type": "VAELoader", "inputs": {"vae_name": "ae.safetensors"}}}
+    a = Anatomy(g)
+    labels = {x["key"]: x["label"] for x in generate._settings(a) if x["key"] in a.files}
+    assert labels == {"text_encoder": "Text encoder", "text_encoder_2": "Text encoder 2", "vae": "VAE"}
+    out = workflow.build(g, settings={"text_encoder_2": "t5xxl_fp8_e4m3fn.safetensors", "vae": "flux_vae.safetensors"})
+    assert out["2"]["inputs"]["clip_name2"] == "t5xxl_fp8_e4m3fn.safetensors" and out["2"]["inputs"]["clip_name1"] == "clip_l.safetensors"
+    assert out["3"]["inputs"]["vae_name"] == out["8"]["inputs"]["vae_name"] == "flux_vae.safetensors"
+    assert not Anatomy(graph()).files

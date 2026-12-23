@@ -2294,18 +2294,18 @@ test('Convert to video: a picture\'s menu offers your templates; New task opens 
   await page.reload();  // New task closed
   // Tools: the entries, in order; a template that fits added, named and described; one removed
   const names = page.getByRole('textbox', { name: 'Name' });
-  await expect(names).toHaveCount(9);  // Wan 2.2's three, the two long Wan videos, LTX-2.5's two and MiniMax H3's two
+  await expect(names).toHaveCount(10);  // Wan 2.2's three, the two long Wan videos, LTX-2.5's two, MiniMax H3's two and FastH3
   await expect(names.first()).toHaveValue('Wan 2.2, 4 steps');
   await page.getByRole('combobox', { name: 'Add a template' }).click();
   await page.getByRole('option', { name: /Longer video in parts/ }).click();
-  await expect(names).toHaveCount(10);
-  await names.nth(9).fill('Wan 2.2, 15 s');
-  await names.nth(9).blur();
+  await expect(names).toHaveCount(11);
+  await names.nth(10).fill('Wan 2.2, 15 s');
+  await names.nth(10).blur();
   await page.getByRole('button', { name: 'Remove Wan 2.2, more variety' }).click();
-  await expect(names).toHaveCount(9);
+  await expect(names).toHaveCount(10);
   await page.reload();
-  await expect(names).toHaveCount(9);
-  await expect(names.nth(8)).toHaveValue('Wan 2.2, 15 s');  // kept
+  await expect(names).toHaveCount(10);
+  await expect(names.nth(9)).toHaveValue('Wan 2.2, 15 s');  // kept
   await page.goto('/#tab=gallery');
   await cards(page).first().click({ button: 'right' });
   await menu(page).getByText('Convert to video', { exact: true }).hover();
