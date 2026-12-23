@@ -1,4 +1,5 @@
 from .._svi import MODELS, OVERLAP, PART, svi_wan  # noqa: F401 - MODELS: where its files come from
+from .._parts import video_part
 
 SPEC = {
     "title": "Extend a video, same person (Wan 2.2 + SVI, 4 steps)",
@@ -25,10 +26,11 @@ def build(b):
     w = svi_wan(b, "She turns toward the window and smiles. The camera slowly pushes in.")
     with b.stage("Video"):
         video = b.add("LoadVideo", title="Video", file="example.mp4")[0]
-        parts = b.add("GetVideoComponents", video=video)
-        frames = parts[0]
-        first = b.add("ImageFromBatch", title="First frame: who the video shows", image=frames, batch_index=0, length=1)[0]
-        tail = b.add("ImageFromBatch", title="Last frames: how things move", image=frames, batch_index=-OVERLAP, length=OVERLAP)[0]
+        # the first frame and the last few are all that is needed: never the whole video decoded
+        start = video_part(b, video, 0.0, 1.0, "The video's first second")
+        first = b.add("ImageFromBatch", title="First frame: who the video shows", image=start, batch_index=0, length=1)[0]
+        end = video_part(b, video, -4.0, 0.0, "The video's last seconds")
+        tail = b.add("ImageFromBatch", title="Last frames: how things move", image=end, batch_index=-OVERLAP, length=OVERLAP)[0]
     with b.stage("Next part"):
         anchor = b.add("VAEEncode", title="Anchor: the picture the new part keeps to", pixels=first, vae=w.vae)[0]
         before = b.add("VAEEncode", title="The end of the video", pixels=tail, vae=w.vae)[0]

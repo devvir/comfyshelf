@@ -1,4 +1,4 @@
-from .._parts import Wan, match_colours
+from .._parts import Wan, match_colours, video_part
 
 SPEC = {
     "title": "Extend a video (Wan 2.2, 4 steps)",
@@ -30,9 +30,8 @@ def build(b):
     w = Wan(b, "i2v", "She turns toward the window and smiles. The camera slowly pushes in.")
     with b.stage("Video"):
         video = b.add("LoadVideo", title="Video", file="example.mp4")[0]
-        parts = b.add("GetVideoComponents", video=video)
-        frames = parts[0]
-        last = b.add("ImageFromBatch", title="Last frame", image=frames, batch_index=-1, length=1)[0]
+        end = video_part(b, video, -1.0, 0.0, "The video's last second")  # the last frame alone is needed: never the whole video decoded
+        last = b.add("ImageFromBatch", title="Last frame", image=end, batch_index=-1, length=1)[0]
         size = b.add("GetImageSize", title="Video size", image=last)
     with b.stage("Next part"):
         v = b.add("WanImageToVideo", title="Next part: size and length", positive=w.pos, negative=w.neg, vae=w.vae, start_image=last,

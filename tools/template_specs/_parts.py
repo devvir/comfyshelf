@@ -320,6 +320,14 @@ def load_video(b: Builder, title: str = "Video") -> tuple[Out, Out, Out]:
     return c[0], c[1], c[2]
 
 
+def video_part(b: Builder, video: Out, start: float, seconds: float, title: str) -> Out:
+    """Only the frames of part of a video, decoded: from start (seconds; below 0, counted from the end) for this many
+    seconds (0: to the end). ComfyUI's Trim Video seeks to them, so a long video is not decoded whole, and does not sit
+    in memory as full-size frames, for the few frames a step needs (Extend's last frame)."""
+    part = b.add("Video Slice", title=title, video=video, start_time=start, duration=seconds, strict_duration=False)[0]
+    return b.add("GetVideoComponents", video=part)[0]
+
+
 def save_video(b: Builder, frames: Out, fps: float | Out, audio: Out | None = None) -> None:
     with b.stage("Save"):
         v = b.add("CreateVideo", images=frames, fps=fps, **({"audio": audio} if audio is not None else {}))
