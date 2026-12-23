@@ -3052,6 +3052,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/prompting/describe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Describe
+         * @description A description of an image's picture queued at the front of the queue: read it back as a rewrite (GET).
+         */
+        post: operations["describe_api_prompting_describe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/prompting/export": {
         parameters: {
             query?: never;
@@ -4882,6 +4902,16 @@ export interface components {
              */
             unused_collections?: string[];
         };
+        /** DescribeBody */
+        DescribeBody: {
+            /** Image Id */
+            image_id: number;
+            /**
+             * Video
+             * @default false
+             */
+            video?: boolean;
+        };
         /** Destroyed */
         Destroyed: {
             /** Destroyed */
@@ -5704,6 +5734,11 @@ export interface components {
         GenPrompt: {
             /** Editable */
             editable: boolean;
+            /**
+             * From Image
+             * @default
+             */
+            from_image?: string;
             /** G */
             g: string;
             /** Hash */
@@ -5721,6 +5756,11 @@ export interface components {
             negative_used: boolean;
             /** Positive */
             positive: string;
+            /**
+             * Starts Empty
+             * @default false
+             */
+            starts_empty?: boolean;
         };
         /** GenResult */
         GenResult: {
@@ -5872,6 +5912,11 @@ export interface components {
             size: number[];
             /** Source Family */
             source_family: string;
+            /**
+             * Source Video
+             * @default false
+             */
+            source_video?: boolean;
             /** Task Id */
             task_id: string | null;
             /** Thumb */
@@ -7335,6 +7380,7 @@ export interface components {
             model: components["schemas"]["PromptModel"];
             /** Styles */
             styles: components["schemas"]["PromptStyle"][];
+            vision: components["schemas"]["PromptModel"];
         };
         /** PromptItem */
         PromptItem: {
@@ -13939,6 +13985,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PromptHelper"];
+                };
+            };
+        };
+    };
+    describe_api_prompting_describe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DescribeBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptRewrite"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

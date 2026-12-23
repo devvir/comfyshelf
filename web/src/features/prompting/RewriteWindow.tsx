@@ -28,8 +28,10 @@ function useRewrite(id: number | null) {
     refetchInterval: q => (q.state.data?.state === 'waiting' ? SAFETY() : false) });  // prompt.rewritten says when it is answered
 }
 
-export function RewriteWindow({ opened, text, family, onUse, onClose }: {
-  opened: boolean; text: string; family: string | null; onUse: (prompt: string) => void; onClose: () => void;
+/** picture: describe this image's picture instead (a language model that sees writes the prompt from it); video:
+ *  the prompt is for a model that makes videos. */
+export function RewriteWindow({ opened, text, family, picture, onUse, onClose }: {
+  opened: boolean; text: string; family: string | null; picture?: { id: number; video: boolean }; onUse: (prompt: string) => void; onClose: () => void;
 }) {
   const { data: helper } = useHelper(opened);
   const [words, setWords] = useState(text), [style, setStyle] = useState<string | null>(null);
@@ -41,7 +43,8 @@ export function RewriteWindow({ opened, text, family, onUse, onClose }: {
   const result = edited ?? rw?.result ?? '';
   const ask = async () => {
     try {
-      const r = await ok(client.POST('/api/prompting/rewrite', { body: { text: words, style: chosen } }));
+      const r = picture ? await ok(client.POST('/api/prompting/describe', { body: { image_id: picture.id, video: picture.video } }))
+        : await ok(client.POST('/api/prompting/rewrite', { body: { text: words, style: chosen } }));
       setEdited(null); setId(r.id);
     } catch (e) { toastError(e); }
   };
@@ -52,19 +55,26 @@ export function RewriteWindow({ opened, text, family, onUse, onClose }: {
     onUse(result.trim());
     onClose();
   };
-  const m = helper?.model;
-  return <Dialog opened={opened} onClose={onClose} title="Rewrite the prompt" size={720} onTop>
-    {m && !m.here && <Notice tone="warn" title="The language model is not installed">
-      The prompt helper needs {m.name} in the {m.folder} folder. Z-Image uses the same file.
+  const m = picture ? helper?.vision : helper?.model;
+  return <Dialog opened={opened} onClose={onClose} title={picture ? 'Describe the picture' : 'Rewrite the prompt'} size={720} onTop>
+    {m && !m.here && <Notice tone="warn" title={picture ? 'No language model that can see is installed' : 'The language model is not installed'}>
+      {picture ? `Describing a picture needs ${m.name} in the ${m.folder} folder. LTX-2 uses the same file.`
+        : `The prompt helper needs ${m.name} in the ${m.folder} folder. Z-Image uses the same file.`}
       <Group mt="xs"><Button size="xs" tone="primary" onClick={() => download(m.url, m.folder, m.name)}>Download</Button></Group>
     </Notice>}
-    <SectionTitle as="h4" aside="Any language">Your words</SectionTitle>
-    <TextArea minRows={3} maxRows={8} value={words} onChange={setWords} aria-label="Your words" data-autofocus />
-    <Group mt="sm" justify="space-between">
-      <Dropdown w={220} data={styles} value={chosen} onChange={v => setStyle(v)} aria-label="Style" />
-      <Button tone={rw?.result ? 'default' : 'primary'} loading={writing} disabled={!words.trim() || !m?.here} onClick={ask}>
-        {rw?.result ? 'Rewrite again' : 'Rewrite'}</Button>
-    </Group>
+    {picture ? <Group justify="space-between">
+      <Hint>A language model looks at the picture and writes what it shows.</Hint>
+      <Button tone={rw?.result ? 'default' : 'primary'} loading={writing} disabled={!m?.here} onClick={ask} data-autofocus>
+        {rw?.result ? 'Describe again' : 'Describe'}</Button>
+    </Group> : <>
+      <SectionTitle as="h4" aside="Any language">Your words</SectionTitle>
+      <TextArea minRows={3} maxRows={8} value={words} onChange={setWords} aria-label="Your words" data-autofocus />
+      <Group mt="sm" justify="space-between">
+        <Dropdown w={220} data={styles} value={chosen} onChange={v => setStyle(v)} aria-label="Style" />
+        <Button tone={rw?.result ? 'default' : 'primary'} loading={writing} disabled={!words.trim() || !m?.here} onClick={ask}>
+          {rw?.result ? 'Rewrite again' : 'Rewrite'}</Button>
+      </Group>
+    </>}
     {rw?.state === 'failed' && <Notice>{rw.error}</Notice>}
     {rw?.result != null && <>
       <SectionTitle as="h4" aside={rw.examples ? `${rw.examples} past corrections used` : undefined}>Prompt</SectionTitle>

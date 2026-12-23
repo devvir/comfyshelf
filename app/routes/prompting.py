@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import PlainTextResponse
 
-from .. import comfy, context, db, may, prompting, users
+from .. import comfy, context, db, may, media, prompting, users
 from .. import schemas as S
 
 router = APIRouter(dependencies=[may.anyone])
@@ -18,13 +18,48 @@ def _here() -> bool:
         return False
 
 
+def _encoders() -> list[str]:
+    try:
+        return context.comfy_client.combo("CLIPLoader", "clip_name")
+    except comfy.ComfyError:
+        return []
+
+
+def _vision() -> dict:
+    """The language model that describes a picture: the first the engine has, else the first to download."""
+    found = prompting.vision_model(_encoders())
+    name, _kind, url = found or prompting.VISION[0]
+    return {"name": name, "here": found is not None, "url": url, "folder": prompting.MODEL_FOLDER}
+
+
 @router.get("/api/prompting", response_model=S.PromptHelper)
 def helper():
     c = db.connect()
     learned = c.execute("SELECT COUNT(*) FROM prompt_rewrites WHERE profile = ? AND final IS NOT NULL", (users.profile_id(),)).fetchone()[0]
     return {"styles": [{"id": s.id, "label": s.label, "about": s.for_, "families": list(s.families)} for s in prompting.styles().values()],
             "model": {"name": prompting.MODEL, "here": _here(), "url": prompting.MODEL_URL, "folder": prompting.MODEL_FOLDER},
-            "learned": learned}
+            "vision": _vision(), "learned": learned}
+
+
+@router.post("/api/prompting/describe", response_model=S.PromptRewrite, dependencies=[may.adds])
+def describe(body: S.DescribeBody):
+    """A description of an image's picture queued at the front of the queue: read it back as a rewrite (GET)."""
+    from pathlib import Path
+
+    from ..inpaint import upload_name
+    found = prompting.vision_model(_encoders())
+    if not found:
+        name = prompting.VISION[0][0]
+        raise HTTPException(422, f"Describing a picture needs a language model that can see, such as {name}. Download it from the prompt helper.")
+    from .images import own_ids
+    c = db.connect()
+    row = c.execute("SELECT id, path, sha256 FROM images WHERE id = ?", (body.image_id,)).fetchone() if own_ids(c, [body.image_id]) else None
+    if not row or not row["path"] or not Path(row["path"]).is_file():
+        raise HTTPException(404, "That image is no longer in the library.")
+    if media.is_video(Path(row["path"])):
+        raise HTTPException(422, "Only a picture can be described, not a video.")
+    picture = (row["path"], upload_name(row["sha256"], Path(row["path"])))
+    return prompting.submit_description(c, users.profile_id(), picture, found[:2], "videos" if body.video else "images", f"#{row['id']}")
 
 
 @router.post("/api/prompting/rewrite", response_model=S.PromptRewrite, dependencies=[may.adds])

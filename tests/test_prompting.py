@@ -114,3 +114,36 @@ def test_a_rewrite_has_no_card_in_the_gallery(app):
         fc.paused = False
     _answered(c, r["id"])
     assert not db.connect().execute("SELECT 1 FROM images WHERE sha256 LIKE 'job-%'").fetchone()
+
+
+def test_a_picture_is_described_by_a_language_model_that_sees(app, monkeypatch):
+    """Describe the picture: a job of the prompt helper's, with the picture handed in and a text encoder that can
+    see; read back as a rewrite. Without such a model the window is told which one to download; a video is refused."""
+    c, fc = app
+    info = c.get("/api/prompting").json()
+    assert not info["vision"]["here"] and info["vision"]["name"] == prompting.VISION[0][0] and info["vision"]["url"].startswith("https://")
+    from PIL import Image
+    pic, clip = TMP / "described.png", TMP / "clip.mp4"
+    Image.new("RGB", (8, 8), "red").save(pic)
+    clip.write_bytes(b"not really a video")
+    con = db.connect()
+    iid = con.execute("INSERT INTO images(sha256, size, mtime_ns, path) VALUES ('d1', 1, 1, ?)", (str(pic),)).lastrowid
+    vid = con.execute("INSERT INTO images(sha256, size, mtime_ns, path) VALUES ('d2', 1, 1, ?)", (str(clip),)).lastrowid
+    con.commit()
+    try:  # (the app's own database, which the next test modules count images in: the two rows go again)
+        img = {"id": iid}
+        r = c.post("/api/prompting/describe", json={"image_id": img["id"], "video": True})
+        assert r.status_code == 422 and "language model that can see" in r.json()["detail"]
+        from app.routes import prompting as route
+        monkeypatch.setattr(route, "_encoders", lambda: ["qwen_3_4b.safetensors", "gemma_3_12B_it_fp4_mixed.safetensors"])  # LTX-2's is here
+        assert c.get("/api/prompting").json()["vision"]["here"]
+        r = c.post("/api/prompting/describe", json={"image_id": img["id"], "video": True}).json()
+        assert r["style"] == prompting.DESCRIBE and r["state"] == "waiting"
+        got = _answered(c, r["id"])
+        assert got["state"] == "done" and got["result"] == "Rewritten: Describe this picture."
+        assert "makes videos" in fc.last_system and "Describe only what is visible" in fc.last_system
+        assert c.post("/api/prompting/describe", json={"image_id": vid}).status_code == 422  # a video: no one picture to describe
+        assert c.post("/api/prompting/describe", json={"image_id": 999999}).status_code == 404
+    finally:
+        con.execute("DELETE FROM images WHERE id IN (?, ?)", (iid, vid))
+        con.commit()

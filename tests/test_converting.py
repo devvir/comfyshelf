@@ -53,7 +53,8 @@ def test_new_task_with_a_template_puts_each_picture_in_its_picture_input(env, mo
     info = generate.template_info(c, row, client, workflow=name)
     assert info["workflow"] == name and info["family"] == "wan" and not info["problem"]
     assert info["kind"] == "i2v" and info["origin"] == name and {g["family"] for g in info["models"]} == {"wan"}  # its family's models only
-    assert info["prompt"]["positive"] == row["positive"]  # the picture's prompt to start from
+    # the picture's prompt is tags (SDXL), which Wan does not read: the field starts empty, the tags beside it
+    assert info["prompt"]["positive"] == "" and info["prompt"]["starts_empty"] and info["prompt"]["from_image"] == row["positive"]
     # the negative is the template's own: one written for the picture's model (SDXL tags) means nothing to Wan
     from tools.template_specs._parts import WAN_NEGATIVE, WAN_NEGATIVE_ZH
     assert row["negative"] and info["prompt"]["negative"] in (WAN_NEGATIVE, WAN_NEGATIVE_ZH)

@@ -23,6 +23,7 @@ class PromptModel(Out):
 class PromptHelper(Out):
     styles: list[PromptStyle]
     model: PromptModel
+    vision: PromptModel  # the language model that describes a picture: the first the engine has, else the one to download
     learned: int      # corrected or accepted rewrites kept, all styles
 
 
@@ -41,6 +42,11 @@ class RewriteBody(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
     style: str | None = None     # a style's id; else the family's
     family: str | None = None
+
+
+class DescribeBody(BaseModel):
+    image_id: int
+    video: bool = False          # for a model that makes videos (else pictures): what the description is written for
 
 
 class RewritesBody(BaseModel):

@@ -69,6 +69,8 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   const [form, setForm] = useState<Form | null>(null);
   const inMore = useInMore();
   const [rewrite, setRewrite] = useState<'positive' | 'g' | null>(null);  // the prompt helper, open on this field
+  const [describe, setDescribe] = useState<'positive' | 'g' | null>(null);  // the picture described, into this field
+  const [start, setStart] = useState<string | null>(null);  // Start from's choice (null: the window's own)
   const [promptPage, setPromptAt] = useState(0);  // which of the workflow's prompts is shown (0: the main one)
   const [formOf, setFormOf] = useState<GenTemplate | null>(null);  // the template the form was last made to fit
   const base = useRef<Form | null>(null), baseT = useRef<GenTemplate | null>(null), family = useRef('');
@@ -229,10 +231,30 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     if (gl) touch('prompt:gl');
     setF(f => ({ ...f, prompt: k === 'positive' ? { ...f.prompt, positive: v, g: v, l: v } : { ...f.prompt, [k]: v } }));
   };
+  // Start from: where the prompt comes from, chosen, then applied (the image's own words, nothing, a rewrite of them,
+  // or a description of its picture); the last two open the prompt helper's window
+  const fromImage = p.from_image ?? '', picture = !!tt.image_id && !tt.source_video;
+  const starts = [
+    ...(fromImage ? [{ value: 'image', label: "The image's prompt" }] : []),
+    { value: 'empty', label: 'Empty' },
+    { value: 'rewrite', label: 'Rewrite...' },
+    ...(picture ? [{ value: 'describe', label: 'Describe the picture...' }] : []),
+  ];
+  const startWith = start ?? 'rewrite';
+  const applyStart = (k: 'positive' | 'g', gl: boolean) => {
+    if (startWith === 'image') setPrompt(k, fromImage, gl);
+    else if (startWith === 'empty') setPrompt(k, '', gl);
+    else if (startWith === 'describe') setDescribe(k);
+    else setRewrite(k);
+  };
   const prompt = (k: 'positive' | 'g' | 'l' | 'negative', label: string, rows: [number, number], gl = false) => <>
     <SectionTitle as="h4" extra={k === 'positive' || k === 'g'
-      ? <GhostButton size="compact-xs" onClick={() => setRewrite(k)}>Rewrite...</GhostButton> : undefined}>{label}</SectionTitle>
-    <TextArea minRows={rows[0]} maxRows={rows[1]} value={form.prompt[k]} aria-label={label} onChange={v => setPrompt(k, v, gl)} />
+      ? <Group gap={6} wrap="nowrap">
+        <Dropdown size="xs" w={190} data={starts} value={startWith} onChange={v => setStart(v)} aria-label="Start from" title="Start from" />
+        <GhostButton size="compact-xs" onClick={() => applyStart(k, gl)}>Apply</GhostButton>
+      </Group> : undefined}>{label}</SectionTitle>
+    <TextArea minRows={rows[0]} maxRows={rows[1]} value={form.prompt[k]} aria-label={label} onChange={v => setPrompt(k, v, gl)}
+      placeholder={(k === 'positive' || k === 'g') && p.starts_empty ? fromImage : undefined} />
   </>;
   // a batch's prompt field: what all have, editable for all; or "Varies", with text to add before or after each one's own
   const batchPrompt = (k: Field, label: string, rows: [number, number]) => {
@@ -408,7 +430,9 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
       why={t ? whyBlocked({ engine: t.comfy.ok, problem: t.problem, missing: t.missing.length + (t.nodes?.length ?? 0) + stepNeeds.filter(m => !m.optional).length }) : null}
       busy={sending} disabled={blocked || done || (!!plan && !plan.send) || (!plan && !checking)}
       label={done ? 'Nothing new' : plan && !checking ? plan.send ? `Queue ${plan.send} job${plan.send === 1 ? '' : 's'}` : 'Nothing new' : 'Queue'} />
-    {rewrite && <RewriteWindow opened text={form.prompt[rewrite]} family={tt.family} onUse={v => setPrompt(rewrite, v, rewrite === 'g')} onClose={() => setRewrite(null)} />}
+    {rewrite && <RewriteWindow opened text={form.prompt[rewrite] || fromImage} family={tt.family} onUse={v => setPrompt(rewrite, v, rewrite === 'g')} onClose={() => setRewrite(null)} />}
+    {describe && tt.image_id && <RewriteWindow opened text="" family={tt.family} picture={{ id: tt.image_id, video: (tt.kind ?? '').endsWith('v') }}
+      onUse={v => setPrompt(describe, v, describe === 'g')} onClose={() => setDescribe(null)} />}
   </>;
 }
 

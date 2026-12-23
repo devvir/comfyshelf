@@ -108,6 +108,60 @@ def graph(text: str, system: str, seed: int = 0) -> dict:
     }
 
 
+# ---------------------------------------------------------------- describing a picture
+# A language model that can see: one of the text encoders some video models load anyway, tried in this order (the
+# smaller first). Each goes through ComfyUI's own TextGenerateV2, which hands it the picture.
+VISION = (
+    ("gemma_3_12B_it_fp4_mixed.safetensors", "ltxv",       # LTX-2's text encoder: Gemma 3 12B
+     "https://huggingface.co/Comfy-Org/ltx-2/resolve/main/split_files/text_encoders/gemma_3_12B_it_fp4_mixed.safetensors"),
+    ("qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", "minimax",  # MiniMax H3's: Qwen3-VL 32B
+     "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"),
+)
+DESCRIBE = "describe"  # the style id a description is kept under
+DESCRIBE_SYSTEM = (
+    "You see one picture. Describe what it shows, in plain English sentences, for a model that makes {what} from a "
+    "prompt: the subject and how it looks (clothing, hair, expression), what it is doing, the setting, the light, the "
+    "colours, the framing and the style (photo, painting, 3D render, anime). Describe only what is visible. Do not "
+    "guess names, brands or text you cannot read. One paragraph of 40 to 90 words. Answer with the description only: "
+    "no title, no quotes, no notes.")
+
+
+def vision_model(have: list[str]) -> tuple[str, str, str] | None:
+    """The first language model that can see among the engine's text encoders: (file, its CLIPLoader type, link)."""
+    from .. import families
+    for name, kind, url in VISION:
+        found = name if name in have else families.find(name, have)
+        if found:
+            return found, kind, url
+    return None
+
+
+def describe_graph(picture: str, model: tuple[str, str], what: str, seed: int = 0) -> dict:
+    """The engine job of a description: the picture loaded (picture: its name in the engine's input folder), the
+    language model that sees, and the answer reported (node 3, as a rewrite's)."""
+    g = graph("Describe this picture.", DESCRIBE_SYSTEM.format(what=what), seed=seed)
+    g["1"]["inputs"].update(clip_name=model[0], type=model[1])
+    g["5"] = {"class_type": "LoadImage", "inputs": {"image": picture}, "_meta": {"title": "Picture"}}
+    g["2"]["inputs"]["images.image1"] = ["5", 0]  # an Autogrow input: its first picture
+    g["2"]["_meta"]["title"] = "Describe the picture"
+    g["3"]["_meta"]["title"] = "Description"
+    return g
+
+
+def submit_description(c: sqlite3.Connection, profile: int, image: tuple[str, str], model: tuple[str, str], what: str,
+                       source: str) -> dict:
+    """A description of a picture queued at the front: its row (style "describe"), with the job that writes it.
+    image: (its file, its name in the engine's input folder), handed in with the job."""
+    from .. import jobqueue
+    rid = c.execute("INSERT INTO prompt_rewrites (profile, style, source, examples, at) VALUES (?, ?, ?, 0, ?)",
+                    (profile, DESCRIBE, source, time.time())).lastrowid
+    job = jobqueue.add(c, describe_graph(image[1], model, what, seed=rid), front=True, source=jobqueue.TEXT_ONLY, inputs=[list(image)])
+    c.execute("UPDATE prompt_rewrites SET job = ? WHERE id = ?", (job, rid))
+    c.commit()
+    jobqueue.queued(c)
+    return get(c, profile, rid)
+
+
 def answer(outputs: dict) -> str | None:
     """The rewritten prompt in a finished job's outputs (PreviewAny's text), tidied."""
     for v in (outputs.get("3") or {}).values():

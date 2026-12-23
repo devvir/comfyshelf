@@ -2737,6 +2737,24 @@
     "title": "Deleted",
     "type": "object"
    },
+   "DescribeBody": {
+    "properties": {
+     "image_id": {
+      "title": "Image Id",
+      "type": "integer"
+     },
+     "video": {
+      "default": false,
+      "title": "Video",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "image_id"
+    ],
+    "title": "DescribeBody",
+    "type": "object"
+   },
    "Destroyed": {
     "additionalProperties": false,
     "properties": {
@@ -5474,6 +5492,11 @@
       "title": "Editable",
       "type": "boolean"
      },
+     "from_image": {
+      "default": "",
+      "title": "From Image",
+      "type": "string"
+     },
      "g": {
       "title": "G",
       "type": "string"
@@ -5505,6 +5528,11 @@
      "positive": {
       "title": "Positive",
       "type": "string"
+     },
+     "starts_empty": {
+      "default": false,
+      "title": "Starts Empty",
+      "type": "boolean"
      }
     },
     "required": [
@@ -5905,6 +5933,11 @@
      "source_family": {
       "title": "Source Family",
       "type": "string"
+     },
+     "source_video": {
+      "default": false,
+      "title": "Source Video",
+      "type": "boolean"
      },
      "task_id": {
       "anyOf": [
@@ -10572,11 +10605,15 @@
       },
       "title": "Styles",
       "type": "array"
+     },
+     "vision": {
+      "$ref": "#/components/schemas/PromptModel"
      }
     },
     "required": [
      "styles",
      "model",
+     "vision",
      "learned"
     ],
     "title": "PromptHelper",
@@ -22907,6 +22944,45 @@
      }
     },
     "summary": "Helper"
+   }
+  },
+  "/api/prompting/describe": {
+   "post": {
+    "description": "A description of an image's picture queued at the front of the queue: read it back as a rewrite (GET).",
+    "operationId": "describe_api_prompting_describe_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DescribeBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PromptRewrite"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Describe"
    }
   },
   "/api/prompting/export": {

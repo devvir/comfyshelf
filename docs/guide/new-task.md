@@ -130,8 +130,28 @@ language model in the engine writes the English prompt the model family reads be
 The language model is Qwen3-4B, from the file `qwen_3_4b.safetensors` in `text_encoders`. Z-Image uses the same
 file. When it is missing, the prompt helper offers to download it.
 
-**In New task**, click **Rewrite...** beside the prompt. Type your words, check the style, and click **Rewrite**.
-Edit the result if you like, then click **Use** to put it in the prompt.
+**In New task**, pick **Rewrite...** in **Start from**, beside the prompt, and click **Apply**. Type your words,
+check the style, and click **Rewrite**. Edit the result if you like, then click **Use** to put it in the prompt.
+
+## Where the prompt starts
+
+**Start from**, beside the prompt, sets the prompt in one step. Pick an option and click **Apply**.
+
+| Option | What the prompt becomes |
+|---|---|
+| The image's prompt | The prompt of the image New task opened from |
+| Empty | Nothing, to write your own |
+| Rewrite... | The prompt helper's rewrite of your words, for the chosen model |
+| Describe the picture... | A description of the picture, written by a language model that can see it |
+
+An image made with SDXL or SD 1.5 has a prompt of tags. A model that reads sentences, such as a video model or Flux,
+follows tags poorly. So when New task opens such an image with a model that reads sentences, the prompt starts empty.
+The image's tags show in the empty field until you type.
+
+**Describing a picture** takes a language model that can see. ComfyShelf uses LTX-2's text encoder,
+`gemma_3_12B_it_fp4_mixed.safetensors`, or MiniMax H3's, when the engine has one. When neither is there, the window
+offers the first to download. A description takes a few seconds and says what is visible: the subject, the
+setting, the light and the style. For a video that starts from the picture, add what moves and how the camera moves.
 
 **For many prompts**, select them in Tools > Prompts and click **Rewrite...**. Each result can be corrected. **Keep
 all** keeps them, and **Copy all** copies them, one per line.

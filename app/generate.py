@@ -470,6 +470,24 @@ def _fields(s: Source, ch: dict) -> dict:
     }
 
 
+def _is_video_row(row) -> bool:
+    """The image New task opened from is a video (its picture cannot be described)."""
+    keys = row.keys() if hasattr(row, "keys") else ()
+    return bool("path" in keys and row["path"] and media.is_video(Path(row["path"])))
+
+
+def _start_prompt(p: dict, source_family: str | None, ch: dict) -> None:
+    """Where New task's prompt starts, in place. from_image: the image's own words, for Start from's "The image's
+    prompt". A prompt written as tags (SDXL, SD 1.5) means little to a model that reads sentences (a video model,
+    Flux): there the field starts empty, the tags shown under it, unless the workflow is the image's own."""
+    from . import prompting
+    p["from_image"] = p["positive"] if p["kind"] != "gl" else joined(p["g"], p["l"]) if p["g"] != p["l"] else p["g"]
+    tags = lambda fam: prompting.style_for(fam).id == "tags"  # noqa: E731
+    p["starts_empty"] = bool(p["editable"] and not ch.get("own") and p["from_image"] and tags(source_family) and not tags(ch.get("family")))
+    if p["starts_empty"]:
+        p.update(positive="", g="", l="")
+
+
 def _enhancing(c, row, ch: dict, client: comfy.Client | None) -> dict:
     """What New task's Then enhance row needs: whether the workflow can be enhanced in the same job (a picture made
     from text), each step's missing files and nodes, the scale of the steps that enlarge, and the steps the source
@@ -505,6 +523,7 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
               "name": asked or OWN, "graph": s.graph, "anatomy": s.anatomy, "own": asked is None, "missing": [],
               "problem": "ComfyUI did not answer in time, so this workflow could not be read." if asked else None}
     f = _fields(s, ch)
+    _start_prompt(f["prompt"], s.anatomy.family, ch)
     a = f.pop("anatomy")
     choices = {"sampler": (opts or {}).get("samplers", []), "scheduler": (opts or {}).get("schedulers", [])}
     for x in f["settings"]:
@@ -541,7 +560,7 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
         "image_id": row["id"], "thumb": db.media_url("thumb", row["id"], row["sha256"]) if row["id"] else None,
         "task_id": row["prompt_id"] if isinstance(row, dict) else None,
         "attributes": creation.inherited(c, row, users.profile_id()),  # what its new images take from it
-        "source_family": s.anatomy.family, "family": ch["family"], "family_label": families.label(ch["family"]),
+        "source_family": s.anatomy.family, "source_video": _is_video_row(row), "family": ch["family"], "family_label": families.label(ch["family"]),
         "model": ch["model"], "models": groups,
         "workflow": ch["name"], "workflows": ch["workflows"], "missing": ch["missing"], "problem": ch["problem"], "parts": ch.get("parts"),
         # Then enhance: offered for a picture made from text; what each step lacks, how much it enlarges, and the

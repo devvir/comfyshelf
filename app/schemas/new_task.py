@@ -68,6 +68,8 @@ class GenPrompt(Out):
     l: str
     negative: str
     hash: str
+    from_image: str = ""        # the image's own words (Start from: The image's prompt)
+    starts_empty: bool = False  # tags written for another kind of model: the field starts empty, these shown under it
 
 
 class PartsChoice(Out):  # a template made in as many parts as chosen (a long video): its workflow name says how many
@@ -89,6 +91,7 @@ class GenTemplate(Out):
     kind: str = "t2i"  # what the workflow makes from what: t2i, i2i, t2v, i2v, v2v
     kind_label: str = ""
     source_family: str
+    source_video: bool = False  # the image it opened from is a video
     family: str
     family_label: str
     model: str

@@ -2229,7 +2229,26 @@ test('the prompt helper: your words rewritten for the model family, your correct
     await cards(page).first().click({ button: 'right' });
     await menu(page).getByText('New task...').click();
     const task = page.getByRole('dialog', { name: 'New task' });
-    await task.getByRole('button', { name: 'Rewrite...' }).click();
+    // Start from: what the prompt is, chosen and then applied
+    const field = task.getByLabel('Prompt', { exact: true }), own = await field.inputValue();
+    const from = task.getByRole('combobox', { name: 'Start from' });
+    const startFrom = async (option: string) => {
+      await from.click();
+      await page.getByRole('listbox', { name: 'Start from' }).getByRole('option', { name: option, exact: true }).click();
+      await task.getByRole('button', { name: 'Apply', exact: true }).click();
+    };
+    await startFrom('Empty');
+    await expect(field).toHaveValue('');
+    await startFrom("The image's prompt");
+    await expect(field).toHaveValue(own);
+    // its picture described: without a language model that can see, the window says which one to download
+    await startFrom('Describe the picture...');
+    const describing = page.getByRole('dialog', { name: 'Describe the picture' });
+    await expect(describing.getByText('No language model that can see is installed')).toBeVisible();
+    await expect(describing.getByRole('button', { name: 'Describe', exact: true })).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(describing).toHaveCount(0);
+    await startFrom('Rewrite...');
     const helper = page.getByRole('dialog', { name: 'Rewrite the prompt' });
     await expect(helper.getByLabel('Your words')).not.toHaveValue('');  // the prompt as it is, to start from
     const style = helper.getByRole('combobox', { name: 'Style' });
@@ -2252,7 +2271,7 @@ test('the prompt helper: your words rewritten for the model family, your correct
     await expect(helper).toHaveCount(0);
     await expect(task.getByLabel('Prompt', { exact: true })).toHaveValue('photo, red fox, fresh snow, morning light');
     // the next rewrite of something like it is given that correction
-    await task.getByRole('button', { name: 'Rewrite...' }).click();
+    await task.getByRole('button', { name: 'Apply', exact: true }).click();  // (Start from is still Rewrite)
     await helper.getByLabel('Your words').fill('un zorro rojo en la nieve, de noche');
     await helper.getByRole('button', { name: 'Rewrite', exact: true }).click();
     await expect(helper.getByText('1 past corrections used')).toBeVisible({ timeout: 15_000 });
@@ -2285,6 +2304,10 @@ test('Convert to video: a picture\'s menu offers your templates; New task opens 
   const task = page.getByRole('dialog', { name: 'New task' });
   await expect(task.getByRole('combobox', { name: 'Image to video (Wan 2.2, 4 steps)' })).toBeVisible();  // the template, named by its title
   await expect(task.getByText(/wan2\.2_i2v_high_noise_14B_fp8_scaled/).first()).toBeVisible();  // this engine has no Wan: its files offered
+  // the picture's prompt is SDXL tags, which Wan does not read: the prompt starts empty, the tags shown in it until typed over
+  const field = task.getByLabel('Prompt', { exact: true });
+  await expect(field).toHaveValue('');
+  expect(await field.getAttribute('placeholder')).toBeTruthy();
   // several pictures: the template is for all of them, with its own model and its parts' prompts
   await page.reload();
   await cards(page).nth(0).click({ modifiers: ['Control'] });
