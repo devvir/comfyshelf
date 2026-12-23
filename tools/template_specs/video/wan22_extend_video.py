@@ -8,9 +8,9 @@ SPEC = {
                    "video it starts from stays as it is. Extend a video again and again to make one long shot, part by "
                    "part, and make a part again until it is right. Extend before smoothing or slowing a video: the new "
                    "part is made at 16 frames a second. The video's own frames are copied as they are, never encoded again, so "
-                   "a video extended many times keeps its quality and colours. The new part's colours are brought back to those of "
-                   "the video's last frame, so it goes on as the video ended. For a video whose colours already drifted, use Fix colours on it first. The "
-                   "video's sound is kept; the new part is silent.",
+                   "a video extended many times keeps its quality and colours. The new part is exactly what Wan makes from "
+                   "the video's last frame: nothing changes its colours. Colour strength above 0 pulls the new part's colours "
+                   "toward the last frame, for a model whose colours drift. The video's sound is kept; the new part is silent.",
     "tags": ["Video", "Image to Video", "Wan 2.2"],
     "applies_to": "videos", "menu": "Extend",  # the Extend menu of a video
     "keeps_source": True,  # the video before becomes an artifact of the longer one (Undo extension puts it back)
@@ -20,8 +20,8 @@ SPEC = {
         "Wan high-noise model": "The Wan 2.2 model that lays out the motion of the new part.",
         "Wan low-noise model": "The Wan 2.2 model that draws the detail. It follows the high-noise model you pick when that model has a pair.",
         "length": "How many frames the new part has. 81 frames is about five seconds at 16 frames a second. More frames take longer and more memory.",
-        "colour method": "How the new part's colours are matched to the video's last frame. mkl_lab keeps colours natural. histogram matches harder.",
-        "colour strength": "How closely the new part's colours follow the video's last frame. 1 matches fully, 0.5 halfway, and 0 leaves them as made.",
+        "colour method": "How the new part's colours are matched to the video's last frame when colour strength is above 0. mkl_lab keeps colours natural. histogram matches harder.",
+        "colour strength": "0 leaves the new part exactly as Wan made it. Above 0, its colours are pulled toward the video's last frame: 1 matches fully, 0.5 halfway. The match is worked out on the first new frame, so it can shift the whole part when that frame is unlike the rest.",
     },
 }
 
@@ -36,7 +36,8 @@ def build(b):
     with b.stage("Next part"):
         v = b.add("WanImageToVideo", title="Next part: size and length", positive=w.pos, negative=w.neg, vae=w.vae, start_image=last,
                   width=size[0], height=size[1], length=81, batch_size=1)
-        part = match_colours(b, w.sample(b, v[0], v[1], v[2]), last, "Next part: colours of the last frame")
+        # off unless asked (strength 0: the frames pass through untouched): the new part is what Wan makes from the last frame
+        part = match_colours(b, w.sample(b, v[0], v[1], v[2]), last, "Next part: colours of the last frame", strength=0.0)
         rest = b.add("ImageFromBatch", title="Next part without its first frame", image=part, batch_index=1, length=4096)[0]
     with b.stage("Save"):
         # the video as it was, every packet copied, then the new part encoded like it: an ffmpeg merge, never the
