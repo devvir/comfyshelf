@@ -299,3 +299,25 @@ def test_a_two_pass_workflow_offers_each_pair_by_its_high_noise_file(env):  # no
         fake_comfy.OPTIONS["UNETLoader"]["unet_name"] = old
     assert info["family"] == "wan"
     assert [(g["family"], [f["file"] for f in g["files"]]) for g in info["models"]] == [("wan", [files[0], files[2]])]
+
+
+def test_a_template_in_new_task_starts_on_your_default_model(env, monkeypatch):  # noqa: F811
+    """Use by default: Convert to video's window starts on your model of the template's family and kind; a model
+    picked in the window still wins."""
+    from app import defaults
+    root, fc, client = env
+    have = generate.shelf_mod.model_files
+    mine = ("Wan/Remix_i2v_high.safetensors", "Wan/Remix_i2v_low.safetensors")
+    monkeypatch.setattr(generate.shelf_mod, "missing", lambda client, graph: [])
+    monkeypatch.setattr(generate.graph_mod, "check", lambda graph, node: [])
+    monkeypatch.setattr(generate.shelf_mod, "model_files", lambda client: {**have(client), **{
+        f: ("UNETLoader", "unet_name", "diffusion") for f in (*mine, *(f"wan2.2_i2v_{k}_noise_14B_fp8_scaled.safetensors" for k in ("high", "low")))}})
+    c, row = db.connect(), _template()
+    name = converting.TEMPLATE + "local:shelf/Video/wan22_image_to_video.json"
+    defaults.choose(c, mine[0], "wan", ["i2v"], True)
+    try:
+        assert generate.template_info(c, row, client, workflow=name)["model"] == mine[0]
+        base = "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors"
+        assert generate.template_info(c, row, client, workflow=name, model=base)["model"] == base  # picked in the window
+    finally:
+        defaults.choose(c, mine[0], "", [], False)

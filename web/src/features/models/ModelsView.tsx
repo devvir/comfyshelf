@@ -30,6 +30,16 @@ function FamilyPick({ r, fams }: { r: ModelFile; fams: Record<string, string> })
     onChange={async v => { try { await ok(client.PUT('/api/models/family', { body: { file: r.file, family: v || null } })); toast('Family set'); refresh.models(); } catch (e) { toastError(e); } }} />;
 }
 
+/** A main model used by default for its family, for each kind it makes (app/defaults.py): templates start on it. */
+function UseByDefault({ r, labels, root }: { r: ModelFile; labels: Record<string, string>; root: boolean }) {
+  const on = (r.default_for ?? []).length > 0;
+  const kinds = (r.default_for ?? []).map(k => labels[k] ?? k).join(', ');
+  return <Button size="compact-xs" tone={on ? 'primary' : 'default'} aria-pressed={on} disabled={!root}
+    title={on ? `Templates of its family start on it: ${kinds}` : 'Templates of its family start on it'}
+    onClick={async () => { try { await ok(client.PUT('/api/models/default', { body: { file: r.file, on: !on } })); refresh.models(); } catch (e) { toastError(e); } }}>
+    {on ? 'Used by default' : 'Use by default'}</Button>;
+}
+
 /** What a model makes, where its family makes more than one kind: ComfyShelf's guess (auto), or what root says. */
 function MakesPick({ r, kinds, labels }: { r: ModelFile; kinds: string[]; labels: Record<string, string> }) {
   const how: Record<string, string> = { template: 'from its templates', name: 'from its name', family: 'its family' };
@@ -97,6 +107,7 @@ export function ModelsView() {
                 ? <div className={tableText.folder}>{`Only in the ${store} folder${r.stored_at ? ` since ${day(r.stored_at)}` : ''}`}</div>
                 : !!r.folder && r.folder !== 1 && <div className={tableText.folder}>{`Folder ${r.folder}${r.archived ? `, and in the ${store} folder` : ''}`}</div>}
               {r.folder === 1 && r.archived && <div className={tableText.folder}>{`Also in the ${store} folder`}</div>}
+              {sub !== 'others' && den && r.can_default && <div><UseByDefault r={r} labels={m?.kind_labels ?? {}} root={root} /></div>}
               {sub === 'others' && r.versions && <div><Button size="compact-xs" tone={r.chosen ? 'primary' : 'default'} aria-pressed={!!r.chosen}
                 title={r.chosen ? 'Used in place of its other versions' : 'Use in place of its other versions'} disabled={!root}
                 onClick={async () => { try { await ok(client.PUT('/api/models/use', { body: { file: r.file, on: !r.chosen } })); refresh.models(); } catch (e) { toastError(e); } }}>

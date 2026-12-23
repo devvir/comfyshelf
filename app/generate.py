@@ -382,8 +382,11 @@ def _from_template(c, row, client: comfy.Client, name: str, model: str | None, o
         if n.get("class_type") in converting.IMAGE_IN:
             n["inputs"]["image"] = upload
     a = Anatomy(graph)
-    model = model or a.model_file
     files = o.files
+    if not model and a.model_file and files:  # none picked: your default for its family and kind, else the template's own (defaults.py)
+        from . import defaults
+        model = defaults.for_slot(c, a.model_file, list(files))
+    model = model or a.model_file
     if model and files and model not in files:  # yours under the same name in a folder of its own (diffusion_models/Wan/...)
         model = families.find(model, list(files), pattern="") or model
     out.update(model=model, loader=files[model][0] if model in files else None, family=a.family, upload=(str(path), upload))

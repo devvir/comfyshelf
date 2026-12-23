@@ -457,8 +457,10 @@ class ApplyIn(BaseModel):
 def _followed(c, wf: dict, iid: int, artifact: int | None, defs) -> dict:
     """The template with the models this file calls for (app/follow.py): the source's own finetune, else ones the
     engine has."""
-    from .. import follow
-    return follow.apply(wf, follow.choose(wf, defs, _source_of(c, iid, artifact)))
+    from .. import defaults, follow
+    picks = defaults.chosen(c) if c is not None else {}
+    default = (lambda f, have: defaults.for_slot(c, f, have, picks)) if picks else None
+    return follow.apply(wf, follow.choose(wf, defs, _source_of(c, iid, artifact), default))
 
 
 def _source_of(c, iid: int, artifact: int | None) -> dict | None:

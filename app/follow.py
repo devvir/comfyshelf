@@ -45,8 +45,12 @@ def _same_kind(a: str, b: str) -> bool:
     return _family(a) is not None and _family(a) == _family(b) and not families.video_kind_warning(a, b)
 
 
-def choose(wf: dict, defs, source: dict | None) -> dict[str, str]:
-    """{template's file: the file to use instead}, for the template's model loaders (see the module's order)."""
+MODEL_SLOTS = (*UNET, "CheckpointLoaderSimple")  # the loaders of a main model, whose file a default can take (defaults.py)
+
+
+def choose(wf: dict, defs, source: dict | None, default=None) -> dict[str, str]:
+    """{template's file: the file to use instead}, for the template's model loaders (see the module's order).
+    default(file, have): your default in place of a template's own model file (defaults.for_slot), or None."""
     slots = []  # (file, the engine's files for that input)
     for n in _nodes(wf):
         d = defs(n.get("type")) or {}
@@ -64,12 +68,22 @@ def choose(wf: dict, defs, source: dict | None) -> dict[str, str]:
     mine = _pair([f for f, _ in unets])
     theirs = _pair(_source_unets(source))
     have_unets = sorted({h for _, hv in unets for h in hv})
+    picked = default(mine[0], have_unets) if mine and default else None
     if mine and theirs and _same_kind(theirs[0], mine[0]) and all(families.present(f, have_unets) for f in theirs):
         out = {mine[0]: theirs[0], mine[1]: theirs[1]}
+    elif picked and (low := families.low_partner(picked, have_unets)):  # your default pair, its low-noise file with it
+        out = {mine[0]: picked, mine[1]: low}
     elif mine and not all(families.present(f, have_unets) for f in mine):
         other = next((p for p in (_pair_of(f, have_unets) for f in have_unets) if p and _same_kind(p[0], mine[0])), None)
         if other:
             out = {mine[0]: other[0], mine[1]: other[1]}
+    paired = set(mine or ())
+    for f, have, t in slots:
+        if f in out or t not in MODEL_SLOTS or f in paired or not default:
+            continue
+        mine_default = default(f, have)  # a model of its own (not one of a pair): your default for it
+        if mine_default:
+            out[f] = mine_default
     for f, have, _t in slots:
         if f in out or f in have:
             continue

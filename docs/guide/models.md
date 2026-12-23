@@ -133,6 +133,19 @@ on the one you want. Every workflow ComfyShelf builds then uses it in place of i
 to video, Enhance and the templates' windows. A workflow you open on the canvas is left as it is. New task also shows
 **Text encoder** and **VAE** settings, to pick another version for one job.
 
+### A default model for a family
+
+A template names the model it was made with, such as Wan 2.2's own image to video files. To use another model
+instead, such as a finetune or a GGUF, press **Use by default** on its row in Tools > Models. Every template of that
+family that makes the same kind of thing then starts on your model: Convert to video, Extend, Enhance and the
+templates' windows, and New task with a template. The template itself is not changed, and its list still offers every
+model, so you can pick another one for a single job.
+
+- A model is the default for each kind it makes, such as image to video or text to video. Its row says which kinds
+  it makes, and you can change them there.
+- For Wan 2.2, press it on the high-noise file. Its low-noise file comes with it.
+- Extending or redrawing a video starts on the model the video was made with, before your default.
+
 ### The Workflows tab
 
 **Workflows** (Tools) shows each family you have models for:

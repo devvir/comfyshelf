@@ -210,3 +210,34 @@ def test_extend_starts_on_the_gguf_model_the_video_was_made_with(monkeypatch):
     # the video's model by default, not alone: the template's own (image to video) is offered too, though the
     # GGUF's name says it makes both kinds
     assert got["Wan high-noise model"]["options"] == [base[0], high] and got["Wan low-noise model"]["options"] == [base[1], low]
+
+
+def test_your_default_model_comes_after_the_videos_own_and_before_the_templates(tmp_path):
+    """Use by default (defaults.py): a template's model slot starts on the default for its family and kind, its
+    low-noise file with it; the model the video was made with still comes first."""
+    import copy
+
+    from app import db, defaults
+    from app.follow import choose
+    db._local.__dict__.clear()
+    db.init(tmp_path / "d.sqlite")
+    c = db.connect()
+    high, low = "Wan/Wan2.2-T2V_I2V-RemixHigh-GGUF-Q8_0.gguf", "Wan/Wan2.2-T2V_I2V-RemixLow-GGUF-Q8_0.gguf"
+    base = ["wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors", "wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors"]
+    other = ["Wan/Wan2.2_Remix_NSFW_i2v_14b_high_lighting_v2.0.safetensors", "Wan/Wan2.2_Remix_NSFW_i2v_14b_low_lighting_v2.0.safetensors"]
+
+    def defs(t):
+        d = DEFS("UNETLoader" if t == "UnetLoaderGGUF" else t)
+        if t in ("UNETLoader", "UnetLoaderGGUF") and d:
+            d = copy.deepcopy(d)
+            d["input"]["required"]["unet_name"] = [[*base, *other] if t == "UNETLoader" else [high, low]]
+        return d
+    wf = json.loads((ROOT / "Video" / "wan22_extend_video.json").read_text())
+    defaults.choose(c, high, "wan", ["t2v", "i2v"], True)
+    assert defaults.kinds_of(c, high) == ["t2v", "i2v"]
+    default = lambda f, have: defaults.for_slot(c, f, have)  # noqa: E731
+    assert choose(wf, defs, None, default) == {base[0]: high, base[1]: low}  # no video to follow: yours
+    made_with = {"1": {"class_type": "UNETLoader", "inputs": {"unet_name": other[0]}}, "2": {"class_type": "UNETLoader", "inputs": {"unet_name": other[1]}}}
+    assert choose(wf, defs, made_with, default) == {base[0]: other[0], base[1]: other[1]}  # the video's own first
+    defaults.choose(c, high, "", [], False)
+    assert defaults.kinds_of(c, high) == [] and choose(wf, defs, None, default) == {}  # none: the template's own

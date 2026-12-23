@@ -2597,6 +2597,24 @@
     "title": "Counts",
     "type": "object"
    },
+   "DefaultIn": {
+    "properties": {
+     "file": {
+      "title": "File",
+      "type": "string"
+     },
+     "on": {
+      "title": "On",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "file",
+     "on"
+    ],
+    "title": "DefaultIn",
+    "type": "object"
+   },
    "DefaultsIn": {
     "properties": {
      "checkers": {
@@ -8871,6 +8889,11 @@
       "title": "Archived",
       "type": "boolean"
      },
+     "can_default": {
+      "default": false,
+      "title": "Can Default",
+      "type": "boolean"
+     },
      "chosen": {
       "default": false,
       "title": "Chosen",
@@ -8886,6 +8909,14 @@
        }
       ],
       "title": "Complete"
+     },
+     "default_for": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Default For",
+      "type": "array"
      },
      "family": {
       "anyOf": [
@@ -21943,6 +21974,45 @@
      }
     },
     "summary": "Models"
+   }
+  },
+  "/api/models/default": {
+   "put": {
+    "description": "A model used by default for its family and each kind it makes, wherever a template names another (defaults.py).",
+    "operationId": "model_default_api_models_default_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DefaultIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Model Default"
    }
   },
   "/api/models/delete": {

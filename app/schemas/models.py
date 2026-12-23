@@ -27,6 +27,8 @@ class ModelFile(Out):
     chosen: bool = False            # the one used wherever a workflow names another of its versions
     makes: list[str] = []           # what it makes: t2i, i2i, t2v, i2v, v2v (makes.py)
     makes_source: str | None = None  # how that was told: set / template / name / family
+    default_for: list[str] = []  # the kinds it is used by default for, in its family (defaults.py)
+    can_default: bool = False    # it can be: its family is known, and it is no low-noise half of a pair
     complete: bool | None = None    # False: shorter than its own header says (a download or copy cut short); None: cannot tell
 
 

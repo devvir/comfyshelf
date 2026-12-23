@@ -66,13 +66,15 @@ def models():
         for x in (r["lora_names"] or "").split("|"):
             if x:
                 lora_used[x] = lora_used.get(x, 0) + r["n"]
-    from .. import makes
-    said = makes.overrides(c)
+    from .. import defaults, makes
+    said, picks = makes.overrides(c), defaults.chosen(c)
     den = []
     for f, (cls, _key, kind) in files.items():
         fam, src = shelf.family_source(f, over, known)
         den.append({"file": f, "kind": shelf.KIND_LABEL[kind], "loader": cls, "family": fam, "source": src, "images": used.get(strip_ext(f), 0),
                     "short": strip_ext(f), "alias": al.get(("model", strip_ext(f)), ""), "note": notes.get(("model", strip_ext(f)), ""),
+                    "default_for": [k for (pf, k), v in picks.items() if v == f and pf == fam],
+                    "can_default": bool(fam) and families.noise_role(f) != "low",  # a low-noise file comes with its high one
                     **_makes(f, fam, said), **facts("model", f)})
     lo, words = [], mine.words()
     for f in loras:
@@ -150,6 +152,35 @@ def model_use(body: UseIn):
     if have is None:
         raise HTTPException(404, "ComfyUI does not have this file.")
     encoders.choose(db.connect(), body.file, have, body.on)
+    return {"ok": True}
+
+
+class DefaultIn(BaseModel):
+    file: str
+    on: bool  # False: no longer the default for anything
+
+
+@router.put("/api/models/default", response_model=S.Ok, dependencies=[may.root])
+def model_default(body: DefaultIn):
+    """A model used by default for its family and each kind it makes, wherever a template names another (defaults.py)."""
+    from .. import defaults, makes
+    c, client = db.connect(), context.comfy_client
+    try:
+        files = shelf.model_files(client)
+    except comfy.ComfyError as e:
+        raise HTTPException(502, str(e))
+    if body.file not in files:
+        raise HTTPException(404, "ComfyUI does not have this model.")
+    if not body.on:
+        defaults.choose(c, body.file, "", [], False)
+        return {"ok": True}
+    fam, _src = shelf.family_source(body.file, shelf.family_overrides(c), shelf.known_families(c))
+    if not fam:
+        raise HTTPException(422, "This model's family is not known. Set its family first.")
+    if families.noise_role(body.file) == "low":
+        raise HTTPException(422, "A low-noise model comes with its high-noise model. Use the high-noise model by default instead.")
+    kinds, _how = makes.of(body.file, fam, makes.overrides(c))
+    defaults.choose(c, body.file, fam, kinds or ["t2i"], True)
     return {"ok": True}
 
 

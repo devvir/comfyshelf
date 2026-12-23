@@ -2744,6 +2744,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/models/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Model Default
+         * @description A model used by default for its family and each kind it makes, wherever a template names another (defaults.py).
+         */
+        put: operations["model_default_api_models_default_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/models/delete": {
         parameters: {
             query?: never;
@@ -4839,6 +4859,13 @@ export interface components {
             /** With Meta */
             with_meta: number;
         };
+        /** DefaultIn */
+        DefaultIn: {
+            /** File */
+            file: string;
+            /** On */
+            on: boolean;
+        };
         /** DefaultsIn */
         DefaultsIn: {
             /**
@@ -6774,12 +6801,22 @@ export interface components {
              */
             archived?: boolean;
             /**
+             * Can Default
+             * @default false
+             */
+            can_default?: boolean;
+            /**
              * Chosen
              * @default false
              */
             chosen?: boolean;
             /** Complete */
             complete?: boolean | null;
+            /**
+             * Default For
+             * @default []
+             */
+            default_for?: string[];
             /** Family */
             family?: string | null;
             /** File */
@@ -13423,6 +13460,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Models"];
+                };
+            };
+        };
+    };
+    model_default_api_models_default_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefaultIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
