@@ -213,12 +213,16 @@ def _field(node: dict | None, name: str) -> str:
     return "vae" if node["type"] in anatomy.VAE_LOADERS else _FIELDS.get(name, "")
 
 
-def _settings(wf: dict, defs) -> list[dict]:
-    """The settings on the box: each one's name, kind and value, with what its widget inside allows."""
+def _settings(wf: dict, defs, template: dict | None = None) -> list[dict]:
+    """The settings on the box: each one's name, kind and value, with what its widget inside allows. template: the
+    template as written, when wf has other models in it (the file's own, app/follow.py): a model setting offers the
+    files of the kind the template's own model is (text or picture to video), whatever the value now is."""
     found = _box(wf)
     if not found:
         return []
     box, sub = found
+    own = _box(template) if template else None
+    written = {i["name"]: v for i, v in zip([i for i in own[0]["inputs"] if i.get("widget")], own[0].get("widgets_values") or [])} if own else {}
     out, shown = [], [i for i in box["inputs"] if i.get("widget")]
     for i, value in zip(shown, box.get("widgets_values") or []):
         k = next(n for n, io in enumerate(sub["inputs"]) if io["name"] == i["name"])
@@ -236,8 +240,9 @@ def _settings(wf: dict, defs) -> list[dict]:
         role = families.noise_role(value) if options is not None and node and node["type"] in ("UNETLoader", "UnetLoaderGGUF") else None
         if role:  # one of a Wan 2.2 pair: only the files of that role (a low-noise step draws detail; a high-noise model cannot),
             # and of the same kind when the name says it (an image-to-video model takes a picture a text-to-video step has not)
-            makes = families.video_kind(value)
-            options = [x for x in options if x == value or (families.noise_role(str(x)) == role and families.video_kind(str(x)) in (makes, None))]
+            # (a file for both kinds, such as a T2V_I2V finetune, says nothing: the template's own file does)
+            makes = families.video_kind(value) or families.video_kind(written.get(i["name"]))
+            options = [x for x in options if x == value or (families.noise_role(str(x)) == role and (makes is None or families.video_kind(str(x)) in (makes, None)))]
         out.append({"name": i["name"], "kind": kind, "value": value, "options": options, "multiline": bool(o.get("multiline")),
                     "min": o.get("min"), "max": o.get("max"), "step": o.get("step"),
                     "field": _field(node, node["inputs"][link["target_slot"]]["name"] if node else ""),
@@ -327,11 +332,11 @@ def _latest_prompt(c, iid: int, artifact: int | None = None) -> str | None:
     return m["prompts"][-1]["positive"] if m.get("prompts") else m.get("positive")
 
 
-def _starting(c, wf: dict, defs, iid: int, artifact: int | None, retry: bool) -> tuple[list[dict], int | None]:
+def _starting(c, wf: dict, defs, iid: int, artifact: int | None, retry: bool, template: dict | None = None) -> tuple[list[dict], int | None]:
     """The settings as they start for this file, and the seed of the try made again (Retry: This same seed). The
     window shows these; queueing uses them for every setting the window did not change, so what was shown is what
     runs: the file's latest prompt (each file's own, for several), a try's own values when it is made again."""
-    out = _settings(wf, defs)
+    out = _settings(wf, defs, template)
     found = _box(wf)
     was = _box_values(c, iid, found[0]["type"]) if retry and found else {}
     picked = ((wf.get("extra") or {}).get("shelf") or {}).get("points") or []
@@ -404,7 +409,7 @@ def settings(iid: int, path: str, artifact: int | None = None, retry: bool = Fal
         mine = _followed(c, copy.deepcopy(wf), iid, artifact, defs)
         missing = _missing(mine, defs)
     missing += nodes_needed.needs(nodes_needed.unknown(mine, defs))  # nodes the engine lacks: its update, or a pack to install
-    out, same = _starting(c, mine, defs, iid, artifact, retry)
+    out, same = _starting(c, mine, defs, iid, artifact, retry, wf)
     _named(c, out)
     _paired(out)
     for m in missing:  # a file a setting names: missing only while that setting still names it (the window's choice)

@@ -203,5 +203,8 @@ def test_extend_starts_on_the_gguf_model_the_video_was_made_with(monkeypatch):
     monkeypatch.setattr(applying.shelf_mod, "known_families", lambda c: {})
     source = {"1": {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": high}}, "2": {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": low}}}
     monkeypatch.setattr(applying, "_source_of", lambda c, iid, artifact=None: source)
-    shown = {s["name"]: s["value"] for s in applying.settings(1, "local:shelf/Video/wan22_extend_video.json")["settings"]}
-    assert shown["Wan high-noise model"] == high and shown["Wan low-noise model"] == low
+    got = {s["name"]: s for s in applying.settings(1, "local:shelf/Video/wan22_extend_video.json")["settings"]}
+    assert got["Wan high-noise model"]["value"] == high and got["Wan low-noise model"]["value"] == low
+    # the video's model by default, not alone: the template's own (image to video) is offered too, though the
+    # GGUF's name says it makes both kinds
+    assert got["Wan high-noise model"]["options"] == [base[0], high] and got["Wan low-noise model"]["options"] == [base[1], low]
