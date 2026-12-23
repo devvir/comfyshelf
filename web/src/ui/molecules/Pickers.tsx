@@ -133,8 +133,9 @@ export function OrderedPicker({ options, value, onToggle, label, tip, note }: {
 
 /** Several of a few options, or none of them said (auto: what the app tells, shown as such). The button says what is
  * picked; the list stays open while picking. onChange(null): back to auto. */
-export function MultiPicker({ options, value, auto, onChange, label }: {
-  options: [string, string][]; value: string[] | null; auto: string; onChange: (v: string[] | null) => void; label: string }) {
+/** auto: what Auto picks, short, on the button; why: how Auto came to it, in its list only (a phone has no room). */
+export function MultiPicker({ options, value, auto, why, onChange, label }: {
+  options: [string, string][]; value: string[] | null; auto: string; why?: string; onChange: (v: string[] | null) => void; label: string }) {
   const names = Object.fromEntries(options), shown = value === null ? `auto: ${auto}` : value.map(v => names[v] ?? v).join(', ') || 'None';
   return <Popover position="bottom-start" shadow="xl">
     <Popover.Target>
@@ -142,7 +143,7 @@ export function MultiPicker({ options, value, auto, onChange, label }: {
     </Popover.Target>
     <Popover.Dropdown p={4}>
       <UnstyledButton className={s.pick} data-on={value === null || undefined} role="menuitemcheckbox" aria-checked={value === null}
-        onClick={() => onChange(null)}>{`Auto: ${auto}`}</UnstyledButton>
+        onClick={() => onChange(null)}>{`Auto: ${auto}${why ? `, ${why}` : ''}`}</UnstyledButton>
       {options.map(([v, name]) => {
         const on = value !== null && value.includes(v);
         return <UnstyledButton key={v} className={s.pick} data-on={on || undefined} role="menuitemcheckbox" aria-checked={on}
