@@ -129,8 +129,10 @@ _FAMILIES = (
     F("anima", "Anima", r"(?<![a-z])anima(?![a-z])", clip=("stable_diffusion",), encoder=r"qwen[-_]?3[-_]?0?\.?6b", loras=(ANIMA_TURBO,)),
     F("ernie", "ERNIE-Image", r"ernie", clip=("flux2",), encoder=r"ministral", fits={"txt2img-turbo": r"turbo"}),
     F("ideogram4", "Ideogram 4", r"ideogram", clip=("ideogram4",)),
-    F("minimax_h3", "MiniMax H3", r"minimax", line="minimax", clip=("minimax",), marker=r"MiniMaxH3Image"),
-    F("p_h3", "P-H3", r"p[-_ ]?h3|p[-_]image|fl2va", line="minimax", clip=("minimax",), marker=r"PH3Image"),
+    # every MiniMax H3 file: its image model, its video models (fl2va, ref2va) and FastH3. P-H3, ComfyUI's template
+    # for still pictures from the video model with a text encoder of its own, is the video model's image recipe
+    F("minimax_h3", "MiniMax H3", r"minimax|fasth3|p[-_ ]?h3|p[-_]image|(?<![a-z])h3(?![a-z])", line="minimax", clip=("minimax",),
+      marker=r"MiniMaxH3Image|PH3Image", fits={"txt2img-p": r"fl2va|p[-_ ]?h3"}),
     F("moss", "MOSS-Image", r"moss[-_ ]?image|(?<![a-z])moss(?![a-z])", clip=("moss_image",)),
     F("lens", "Lens", r"(?<![a-z])lens(?![a-z])", clip=("lens",), fits={"txt2img-turbo": r"turbo"}),
     F("boogu", "Boogu", r"boogu", clip=("boogu",)),
@@ -162,7 +164,7 @@ def other_match(text: str) -> str | None:
     return next((k for k, rx in OTHER_NAMES.items() if re.search(rx, t)), None)
 # when matching names: specific families before the looser ones they'd also match (SDXL's "xl" last)
 MATCH_ORDER = ["auraflow", "flux2_klein9b", "flux2_klein4b", "flux3_klein", "flux2", "flux", "chroma_radiance", "chroma",
-               "qwen_image2", "qwen_image", "krea2", "hidream_o1", "hidream", "p_h3", "minimax_h3", "zimage", "sd35"]
+               "qwen_image2", "qwen_image", "krea2", "hidream_o1", "hidream", "minimax_h3", "zimage", "sd35"]
 MATCH_ORDER += [k for k in FAMILIES if k not in MATCH_ORDER and k not in ("sd15", "sdxl")] + ["sd15", "sdxl"]
 
 
@@ -302,7 +304,11 @@ def native_area(family: str) -> int:
     return size[0] * size[1] if size and size[0] * size[1] else 1024 * 1024
 
 
-_PRECISION = re.compile(r"([-_.](fp8|fp16|bf16|fp32|fp4|nvfp4|e4m3fn|e5m2|scaled|mixed|fp8mixed|int8|int4|convrot|w4a8|gptq|pruned|v\d[\d.]*))+$")
+# how a file's precision or format is written after its name: the same model, stored another way
+_FORMS = r"fp8|fp16|bf16|fp32|fp4|nvfp4|mxfp4|e4m3fn|e5m2|scaled|mixed|fp8mixed|int8|int4|convrot|w4a8|w8a8|gptq|awq|svdq|pruned" \
+    r"|f16|f32|q\d(?:_[0-9a-z])?(?:_[a-z])?|iq\d\w*|gguf"
+_PRECISION = re.compile(rf"([-_.]({_FORMS}|v\d[\d.]*))+$")
+_FORM = re.compile(rf"([-_.]({_FORMS}))+$", re.I)  # the same, without versions (v1, v2): a LoRA's v2 is another LoRA
 
 
 def file_url(url: str | None, file: str) -> str | None:
@@ -416,19 +422,53 @@ def loader_kind(class_type: str) -> str:
 
 def present(wanted: str, have: list[str]) -> bool:
     """Whether the engine has this file: at this path, or under the same name in another folder (moved into its
-    family's folder since the workflow was written; the job finds it there when it is sent, shelf.resolve)."""
+    family's folder since the workflow was written; the job finds it there when it is sent, shelf.resolve), or in
+    another precision (version)."""
     return wanted in have or find(wanted, have, pattern="") is not None
 
 
+def form_stem(file: str) -> str:
+    """A file's name without folder, extension and the words of its precision or format: what its versions share
+    (qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors and qwen3vl_32b_minimax_h3_int8_convrot.safetensors:
+    qwen3vl_32b_minimax_h3). A remix keeps its own words (..._h3_int8_convrot_uncensored: ..._h3_uncensored)."""
+    stem = Path(file.replace("\\", "/").rsplit("/", 1)[-1]).stem.lower()
+    while True:  # a precision may sit before a remix's word: int8_convrot_uncensored
+        bare = _FORM.sub("", stem)
+        words = re.split(r"[-_.]", bare)
+        inner = [w for w in words if not re.fullmatch(_FORMS, w, re.I)]
+        if inner == words or not inner:
+            return "_".join(inner) if inner else bare
+        stem = "_".join(inner)
+
+
+def form_key(file: str) -> str:
+    """form_stem without its separators, to compare: Qwen3-8B-Q4_K_M.gguf and qwen_3_8b_fp8mixed are both qwen38b."""
+    return re.sub(r"[-_. ]", "", form_stem(file))
+
+
+def version(wanted: str, have: list[str]) -> str | None:
+    """The wanted file among yours in another precision or format (int8 for nvfp4, a GGUF for safetensors): the one
+    closest in name, or None. A remix (its own words) is not a version."""
+    key = form_key(wanted)
+    if len(key) < 4:
+        return None
+    cands = [f for f in have if form_key(f) == key]
+    if not cands:
+        return None
+    import difflib
+    return max(cands, key=lambda f: difflib.SequenceMatcher(None, f.lower(), wanted.lower()).ratio())
+
+
 def find(wanted: str, have: list[str], pattern: str | None = None) -> str | None:
-    """The wanted file among yours: the same name (in any subfolder), else one named alike."""
+    """The wanted file among yours: the same name (in any subfolder), else one named alike (pattern; "": only the
+    same file in another precision)."""
     base = lambda f: f.replace("\\", "/").rsplit("/", 1)[-1]
     same = [f for f in have if base(f).lower() == base(wanted).lower()]
     if same:
         return same[0]
     pattern = alike(wanted) if pattern is None else pattern
-    if not pattern:
-        return None
+    if not pattern:  # the same name only, or the same file in another precision
+        return version(wanted, have)
     cands = [f for f in have if re.search(pattern, base(f), re.I)]
     if not cands:
         return None

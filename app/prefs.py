@@ -472,6 +472,10 @@ VIDEO_TEMPLATES = [
         {"path": _VIDEO + "h3_long_video.json", "name": "Long video with sound (MiniMax H3)",
          "description": "Up to about a minute with stereo sound, made as one video with no seams. Describe the whole video in order in one prompt."},
     ]),
+    *(FAST_H3_VIDEOS := [
+        {"path": _VIDEO + "fasth3_image_to_video.json", "name": "MiniMax H3 fast, with sound",
+         "description": "FastH3: MiniMax H3 in 8 steps, a few times faster. About 5 seconds with stereo sound."},
+    ]),
 ]
 
 

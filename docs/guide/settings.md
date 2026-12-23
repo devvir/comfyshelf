@@ -363,7 +363,7 @@ In Tools, Convert to video.
 
 | Setting | Default | What it does |
 |---|---|---|
-| Menu entries | 9 entries | The entries of a picture's Convert to video menu, in order. Each opens New task with its template. |
+| Menu entries | 10 entries | The entries of a picture's Convert to video menu, in order. Each opens New task with its template. |
 
 ### Inspect
 

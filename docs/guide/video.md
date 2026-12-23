@@ -64,7 +64,8 @@ The entries are yours to change in Tools > **Convert to video**:
 - An entry removed leaves the menu. With no entries, the menu has no Convert to video.
 
 Each user has their own list. It starts with Wan 2.2 entries (4 steps, more variety, a story in 3 parts, and the two
-long videos), and two entries each for LTX-2.5 and MiniMax H3, with sound.
+long videos), two entries each for LTX-2.5 and MiniMax H3, with sound, and **MiniMax H3 fast, with sound**, which
+uses FastH3 in 8 steps.
 
 ## GGUF models
 

@@ -51,6 +51,8 @@ def test_a_seed_in_the_window_is_random_for_each_job_unless_one_is_typed(monkeyp
     monkeypatch.setattr(applying, "_latest_prompt", lambda c, iid, artifact=None: None)
     monkeypatch.setattr(applying.db, "connect", lambda: None)
     monkeypatch.setattr(applying.db, "aliases", lambda c: {})  # (no database: no names given to models)
+    monkeypatch.setattr(applying.shelf_mod, "family_overrides", lambda c: {})  # (nor families set by hand)
+    monkeypatch.setattr(applying.shelf_mod, "known_families", lambda c: {})
     monkeypatch.setattr(applying, "_source_of", lambda c, iid, artifact=None: None)
     got = {s["name"]: s for s in applying.settings(1, "local:shelf/Video/wan22_extend_video.json")["settings"]}
     assert got["seed"]["random"] and got["seed"]["value"] is None and not got["length"].get("random")
@@ -64,6 +66,8 @@ def test_fix_identity_picks_the_person_on_the_first_frame_and_makes_any_length_i
     monkeypatch.setattr(applying, "_latest_prompt", lambda c, iid, artifact=None: "She walks along the beach.")
     monkeypatch.setattr(applying.db, "connect", lambda: None)
     monkeypatch.setattr(applying.db, "aliases", lambda c: {})  # (no database: no names given to models)
+    monkeypatch.setattr(applying.shelf_mod, "family_overrides", lambda c: {})  # (nor families set by hand)
+    monkeypatch.setattr(applying.shelf_mod, "known_families", lambda c: {})
     monkeypatch.setattr(applying, "_source_of", lambda c, iid, artifact=None: None)
     path = "local:shelf/Video/wan22_fix_identity.json"
     got = {s["name"]: s for s in applying.settings(1, path)["settings"]}
@@ -97,6 +101,8 @@ def test_fix_face_draws_only_the_face_and_keeps_every_other_pixel(monkeypatch):
     monkeypatch.setattr(applying, "_latest_prompt", lambda c, iid, artifact=None: "She walks along the beach.")
     monkeypatch.setattr(applying.db, "connect", lambda: None)
     monkeypatch.setattr(applying.db, "aliases", lambda c: {})  # (no database: no names given to models)
+    monkeypatch.setattr(applying.shelf_mod, "family_overrides", lambda c: {})  # (nor families set by hand)
+    monkeypatch.setattr(applying.shelf_mod, "known_families", lambda c: {})
     monkeypatch.setattr(applying, "_source_of", lambda c, iid, artifact=None: None)
     path = "local:shelf/Video/wan21_fix_face.json"
     got = {s["name"]: s for s in applying.settings(1, path)["settings"]}
@@ -139,6 +145,8 @@ def test_extend_starts_on_the_finetune_the_video_was_made_with_and_needs_no_base
     monkeypatch.setattr(applying, "_latest_prompt", lambda c, iid, artifact=None: None)
     monkeypatch.setattr(applying.db, "connect", lambda: None)
     monkeypatch.setattr(applying.db, "aliases", lambda c: {})  # (no database: no names given to models)
+    monkeypatch.setattr(applying.shelf_mod, "family_overrides", lambda c: {})  # (nor families set by hand)
+    monkeypatch.setattr(applying.shelf_mod, "known_families", lambda c: {})
     source = {"1": {"class_type": "UNETLoader", "inputs": {"unet_name": high, "weight_dtype": "default"}},
               "2": {"class_type": "UNETLoader", "inputs": {"unet_name": low, "weight_dtype": "default"}}}
     monkeypatch.setattr(applying, "_source_of", lambda c, iid, artifact=None: source)

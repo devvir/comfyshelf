@@ -141,6 +141,10 @@
    "model": "minimax_h3_image_pruned_int8_convrot.safetensors",
    "template": "image_minimax_h3_image_t2i"
   },
+  "minimax_h3/txt2img-p": {
+   "model": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+   "template": "image_p_h3_t2i"
+  },
   "moss/txt2img": {
    "model": "moss_image_sft_int8_convrot.safetensors",
    "template": "image_moss_image_t2i"
@@ -156,10 +160,6 @@
   "ovis/txt2img": {
    "model": "ovis_image_bf16.safetensors",
    "template": "image_ovis_text_to_image"
-  },
-  "p_h3/txt2img": {
-   "model": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
-   "template": "image_p_h3_t2i"
   },
   "pixeldit/txt2img": {
    "model": "pixeldit_1300m_1024px_bf16.safetensors",

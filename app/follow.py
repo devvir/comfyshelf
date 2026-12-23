@@ -67,9 +67,9 @@ def choose(wf: dict, defs, source: dict | None) -> dict[str, str]:
         if other:
             out = {mine[0]: other[0], mine[1]: other[1]}
     for f, have, _t in slots:
-        if f in out or families.present(f, have):
+        if f in out or f in have:
             continue
-        alt = families.find(f, have)
+        alt = families.find(f, have)  # the same name in another folder, the same file in another precision, a look-alike
         if alt:
             out[f] = alt
     return out

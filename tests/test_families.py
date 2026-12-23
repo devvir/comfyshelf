@@ -367,3 +367,17 @@ def test_video_families_without_picture_recipes_are_told_by_folder_and_name():
     assert got == {"LTX/ltx-2-19b-distilled.safetensors": ("ltx", "folder"), "ltxv-13b-0.9.8.safetensors": ("ltx", "name"),
                    "hunyuan_video_t2v_720p_bf16.safetensors": ("hunyuan_video", "name"), "Wan/remix.safetensors": ("wan", "folder")}
     assert families.label("ltx") == "LTX" and families.label("hunyuan_video") == "Hunyuan Video"
+
+
+def test_a_file_in_another_precision_is_the_same_file_but_a_remix_is_not():
+    """A workflow asking for one version of a text encoder uses another you have (int8 for NVFP4, a GGUF for
+    safetensors). A remix with words of its own (uncensored) and a LoRA's next version are other files."""
+    h3 = "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"
+    official, remix = "qwen3vl_32b_minimax_h3_int8_convrot.safetensors", "qwen3vl_32b_minimax_h3_int8_convrot_uncensored.safetensors"
+    assert families.version(h3, [remix, official]) == official
+    assert families.version(h3, [remix]) is None
+    assert families.present(h3, [official]) and not families.present(h3, [remix])
+    assert families.version("qwen_3_8b_fp8mixed.safetensors", ["Qwen3-8B-Q4_K_M.gguf"]) == "Qwen3-8B-Q4_K_M.gguf"
+    assert families.version("umt5_xxl_fp16.safetensors", ["umt5_xxl_fp8_e4m3fn_scaled.safetensors"]) == "umt5_xxl_fp8_e4m3fn_scaled.safetensors"
+    assert families.version("detail_v1.safetensors", ["detail_v2.safetensors"]) is None
+    assert families.form_stem(remix) == "qwen3vl_32b_minimax_h3_uncensored"

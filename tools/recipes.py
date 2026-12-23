@@ -349,7 +349,7 @@ SPECS = [(f, n, t if isinstance(t, dict) else T(t)) for f, n, t in [
         ("Ideogram4Scheduler", "steps"): 20, ("Ideogram4Scheduler", "mu"): 0.0, ("Ideogram4Scheduler", "std"): 1.75})),
     ("minimax_h3", "txt2img", T("image_minimax_h3_image_t2i", set={  # its default size, said
         ("MiniMaxH3ImageConditioning", "width"): 2048, ("MiniMaxH3ImageConditioning", "height"): 2048})),
-    ("p_h3", "txt2img", "image_p_h3_t2i"),
+    ("minimax_h3", "txt2img-p", "image_p_h3_t2i"),  # P-H3: a still picture from H3's video model
     ("moss", "txt2img", T("image_moss_image_t2i", literals={"MOSSImageLayoutPrompt": ""})),
     ("lens", "txt2img", "image_lens_t2i"),
     ("lens", "txt2img-turbo", "image_lens_turbo_t2i"),

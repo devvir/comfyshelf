@@ -117,3 +117,22 @@ def test_a_missing_upscale_model_is_offered_like_any_other_file():
              "9": {"class_type": "EmptyLatentImage", "inputs": {"width": 832, "height": 480, "batch_size": 1}}}
     got = shelf.missing(Engine(), graph)
     assert [(m["node"], m["file"], m["kind"]) for m in got] == [("1", "ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors", "upscale model")]
+
+
+def test_a_text_encoder_in_another_precision_is_not_missing_and_the_job_uses_it():
+    """The H3 templates name the NVFP4 text encoder: with the int8 one on disk, nothing is offered for download, and
+    the job sent to the engine names the int8 file."""
+    have = ["qwen3vl_32b_minimax_h3_int8_convrot.safetensors"]
+
+    class Engine:
+        def combo(self, node, key):
+            return have if key == "clip_name" else []
+
+        def fresh_combo(self, node, key):
+            return self.combo(node, key)
+    graph = {"1": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", "type": "minimax"}},
+             "3": {"class_type": "KSampler", "inputs": {"model": ["9", 0], "seed": 1, "steps": 4, "cfg": 1.0, "sampler_name": "euler",
+                                                        "scheduler": "simple", "denoise": 1.0, "positive": ["9", 0], "negative": ["9", 0], "latent_image": ["9", 0]}},
+             "9": {"class_type": "EmptyLatentImage", "inputs": {"width": 832, "height": 480, "batch_size": 1}}}
+    assert shelf.missing(Engine(), graph) == []
+    assert shelf.resolve(Engine(), graph) and graph["1"]["inputs"]["clip_name"] == have[0]
