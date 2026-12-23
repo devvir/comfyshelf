@@ -23204,7 +23204,7 @@
   },
   "/api/queue": {
    "get": {
-    "description": "light: the running jobs and the page alone (what the tab shows first); the queue's sums and the finished jobs\nare asked for beside it (/api/queue/totals, /api/queue/finished). A request the page dropped (the search typed\non, another sort chosen) is not worked out to the end (cancellable.py).",
+    "description": "light: the running jobs and the page alone (what the tab shows first); the queue's sums and the finished jobs\nare asked for beside it (/api/queue/totals, /api/queue/finished).",
     "operationId": "get_queue_api_queue_get",
     "parameters": [
      {

@@ -3201,8 +3201,7 @@ export interface paths {
         /**
          * Get Queue
          * @description light: the running jobs and the page alone (what the tab shows first); the queue's sums and the finished jobs
-         *     are asked for beside it (/api/queue/totals, /api/queue/finished). A request the page dropped (the search typed
-         *     on, another sort chosen) is not worked out to the end (cancellable.py).
+         *     are asked for beside it (/api/queue/totals, /api/queue/finished).
          */
         get: operations["get_queue_api_queue_get"];
         put?: never;
