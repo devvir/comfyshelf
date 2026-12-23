@@ -5104,6 +5104,21 @@
       "title": "Count",
       "type": "integer"
      },
+     "enhance": {
+      "default": [],
+      "items": {
+       "enum": [
+        "face",
+        "hands",
+        "people",
+        "textures",
+        "upscale"
+       ],
+       "type": "string"
+      },
+      "title": "Enhance",
+      "type": "array"
+     },
      "front": {
       "default": false,
       "title": "Front",
@@ -5686,8 +5701,40 @@
       "title": "Attributes",
       "type": "object"
      },
+     "can_enhance": {
+      "default": false,
+      "title": "Can Enhance",
+      "type": "boolean"
+     },
      "comfy": {
       "$ref": "#/components/schemas/ComfyConn"
+     },
+     "enhance_needs": {
+      "additionalProperties": {
+       "items": {
+        "$ref": "#/components/schemas/Missing"
+       },
+       "type": "array"
+      },
+      "default": {},
+      "title": "Enhance Needs",
+      "type": "object"
+     },
+     "enhance_scale": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "default": {},
+      "title": "Enhance Scale",
+      "type": "object"
+     },
+     "enhanced_as": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Enhanced As",
+      "type": "array"
      },
      "family": {
       "title": "Family",

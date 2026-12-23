@@ -21,7 +21,7 @@ import { neededModel, TaskNotices } from '../task/TaskNotices';
 import { useSeedDefaults } from '../task/seeds';
 import { scopeIds, scopes, type Scope } from '../../lib/scope';
 import {
-  ask, askText, Button, ComfySelect, Dialog, DialogBody, DialogHeader, DialogLayout, Dropdown, FormGrid, FormRow, GhostButton, IconButton, LoraList, MoreSettings, Segmented, Notice, NumberField, QueueFooter, ScopePicker, SectionTitle, SeedsPicker, SettingField, TextArea, TextBlock, toast, toastError,
+  ask, askText, Button, ChipGroup, ComfySelect, Dialog, DialogBody, DialogHeader, DialogLayout, Dropdown, FormGrid, FormRow, GhostButton, Hint, IconButton, LoraList, MoreSettings, Segmented, Notice, NumberField, QueueFooter, ScopePicker, SectionTitle, SeedsPicker, SettingField, TextArea, TextBlock, toast, toastError,
 } from '../../ui';
 import { useGalleryPage } from '../gallery/useGallery';
 import { shortName } from '../../lib/format';
@@ -37,6 +37,8 @@ const wfLabel = (w: { name: string; error: string | null; label?: string | null 
 
 const OWN = "Each image's own";
 type Field = 'positive' | 'g' | 'l' | 'negative';
+type Step = 'face' | 'hands' | 'people' | 'textures' | 'upscale';
+const STEPS: [Step, string][] = [['face', 'Face'], ['hands', 'Hands'], ['people', 'People'], ['textures', 'Textures'], ['upscale', 'Upscale']];
 type Adds = Partial<Record<Field, { before?: string; after?: string }>>;
 
 function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObject<() => void> }) {
@@ -112,14 +114,14 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
         settings: Object.fromEntries(Object.entries(form.settings).filter(([k, v]) => touched.current.has('set:' + k) && v !== '' && v != null)),
         loras: form.lorasMode === 'own' && !forAll(t) ? null : lorasOut(form.loras, t.lora_clip),
         loras_mode: form.lorasMode === 'add' && !forAll(t) ? 'add' as const : 'set' as const,
-        seed_mode: seeds.mode, seed_spec: seeds.spec, count: seeds.count,
+        seed_mode: seeds.mode, seed_spec: seeds.spec, count: seeds.count, enhance: t.can_enhance ? form.enhance as Step[] : [],
       };
     }
     return {
       image_id: t.image_id, task_id: t.task_id, blank, model: t.model, workflow: t.workflow,
       prompt: p.editable ? (p.kind === 'gl' ? { g: form.prompt.g, l: form.prompt.l, negative: form.prompt.negative } as Record<string, string> : { positive: form.prompt.positive, negative: form.prompt.negative }) : null,
       size: t.resizable ? form.size : null, settings: form.settings, loras: lorasOut(form.loras, t.lora_clip),
-      seed_mode: seeds.mode, seed_spec: seeds.spec, count: seeds.count,
+      seed_mode: seeds.mode, seed_spec: seeds.spec, count: seeds.count, enhance: t.can_enhance ? form.enhance as Step[] : [],
     };
   }, [t, form, batch, batchModel, blank, adds]);  // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -168,7 +170,9 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     : promptChanged(t, form, baseT.current))), [t, form, batch, req, blank]);
   const labels: { attributes?: Values } = !promptEdited ? {} : batch ? (Object.keys(given).length ? { attributes: given } : {})
     : { attributes: { ...sourceValues, ...given } };
-  const blocked = !t || !!t.problem || t.missing.length + (t.nodes?.length ?? 0) > 0 || !t.comfy.ok;
+  // what the chosen Then enhance steps lack (a detector, a node pack): offered with the workflow's own missing files
+  const stepNeeds = t && form && t.can_enhance ? [...new Map(form.enhance.flatMap(st => t.enhance_needs?.[st] ?? []).map(m => [m.name, m])).values()] : [];
+  const blocked = !t || !!t.problem || t.missing.length + (t.nodes?.length ?? 0) + stepNeeds.filter(m => !m.optional).length > 0 || !t.comfy.ok;
   const { plan, planError, checking, setPlanError, again } = usePlan(body, blocked);
 
   // queueing; pressed while another model loads, it queues that one
@@ -331,7 +335,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     <DialogBody>
       <DialogLayout aside={aside} asideWidth="1fr" mainWidth="1.1fr">
         <FormGrid>
-          <TaskNotices engine={tt.comfy} problem={tt.problem} warning={tt.warning} missing={[...tt.missing.map(neededModel), ...(tt.nodes ?? [])]} archived={[...new Set([...(tt.archived ?? []), ...storedLoras])]} onFilesChanged={() => refresh.workflows()} />
+          <TaskNotices engine={tt.comfy} problem={tt.problem} warning={tt.warning} missing={[...tt.missing.map(neededModel), ...(tt.nodes ?? []), ...stepNeeds]} archived={[...new Set([...(tt.archived ?? []), ...storedLoras])]} onFilesChanged={() => refresh.workflows()} />
           <CreateRows shown={sourceValues} varies={varies} changed={given} onChange={setGiven} locked={!promptEdited} />
           <FormRow label="Model">
             <ComfySelect value={own ? common?.model ?? '' : tt.model} auto={batch && !tt.workflow.startsWith('template:') ? OWN : undefined}
@@ -376,6 +380,20 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
               <NumberField kind="size" w={110} value={shownSize?.[0] ?? ''} placeholder={shownSize ? undefined : VARIES} aria-label="Width" onChange={v => put(0, v)} /> ×
               <NumberField kind="size" w={110} value={shownSize?.[1] ?? ''} placeholder={shownSize ? undefined : VARIES} aria-label="Height" onChange={v => put(1, v)} /></Group></FormRow>;
           })()}
+          {tt.can_enhance && (() => {
+            // Then enhance: steps after the generation, in the same job; none unless chosen. What it makes is said here
+            const on = form.enhance, scale = tt.enhance_scale ?? {}, grow = on.reduce((k, st) => k * (scale[st] ?? 1), 1);
+            const was = tt.enhanced_as ?? [], same = was.length > 0 && was.length === on.length && was.every(st => on.includes(st));
+            const size = tt.resizable ? form.size : tt.size;
+            return <FormRow label="Then enhance" tip="Steps run on each new image, in the same job, with their settings from Settings > Enhance. The image gets larger with Textures and Upscale.">
+              <Group gap={8} wrap="wrap">
+                <ChipGroup options={STEPS} value={on} label="Then enhance" onChange={v => setF(f => ({ ...f, enhance: v }))} />
+                {was.length > 0 && !same && <GhostButton title="The steps the image was enhanced with" onClick={() => setF(f => ({ ...f, enhance: [...was] }))}>As the image was</GhostButton>}
+              </Group>
+              {on.length > 0 && <Hint>{grow !== 1 && size.every(n => n > 0)
+                ? `${size[0]}×${size[1]}, enhanced to ${Math.round(size[0] * grow)}×${Math.round(size[1] * grow)}` : 'Same size'}</Hint>}
+            </FormRow>;
+          })()}
           {fields(numbers.filter(x => !inMore(x.key)))}
           <FormRow full><MoreSettings changed={changedMore}>{fields(numbers.filter(x => inMore(x.key)))}</MoreSettings></FormRow>
           <FormRow full>{tt.seedable
@@ -387,7 +405,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     </DialogBody>
     <QueueFooter onClose={close} onQueue={f => { if (!done) void send(f); }} onEscape={() => { if (!useSession.getState().alias) close(); }} minWidth={150}
       status={<PlanLine plan={plan} error={planError} checking={checking} />}
-      why={t ? whyBlocked({ engine: t.comfy.ok, problem: t.problem, missing: t.missing.length + (t.nodes?.length ?? 0) }) : null}
+      why={t ? whyBlocked({ engine: t.comfy.ok, problem: t.problem, missing: t.missing.length + (t.nodes?.length ?? 0) + stepNeeds.filter(m => !m.optional).length }) : null}
       busy={sending} disabled={blocked || done || (!!plan && !plan.send) || (!plan && !checking)}
       label={done ? 'Nothing new' : plan && !checking ? plan.send ? `Queue ${plan.send} job${plan.send === 1 ? '' : 's'}` : 'Nothing new' : 'Queue'} />
     {rewrite && <RewriteWindow opened text={form.prompt[rewrite]} family={tt.family} onUse={v => setPrompt(rewrite, v, rewrite === 'g')} onClose={() => setRewrite(null)} />}

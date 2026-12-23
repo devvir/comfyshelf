@@ -5599,6 +5599,11 @@ export interface components {
              */
             count?: number;
             /**
+             * Enhance
+             * @default []
+             */
+            enhance?: ("face" | "hands" | "people" | "textures" | "upscale")[];
+            /**
              * Front
              * @default false
              */
@@ -5774,7 +5779,31 @@ export interface components {
             attributes?: {
                 [key: string]: unknown;
             };
+            /**
+             * Can Enhance
+             * @default false
+             */
+            can_enhance?: boolean;
             comfy: components["schemas"]["ComfyConn"];
+            /**
+             * Enhance Needs
+             * @default {}
+             */
+            enhance_needs?: {
+                [key: string]: components["schemas"]["Missing"][];
+            };
+            /**
+             * Enhance Scale
+             * @default {}
+             */
+            enhance_scale?: {
+                [key: string]: number;
+            };
+            /**
+             * Enhanced As
+             * @default []
+             */
+            enhanced_as?: string[];
             /** Family */
             family: string;
             /** Family Label */

@@ -156,6 +156,40 @@ def how(kind: str | list[str], order: list[str], upscaled: bool) -> str:
     return what + ("-upscaled" if upscaled or (not isinstance(kind, str) and "upscale" in order and what != "upscale") else "")
 
 
+def steps_of(enhanced: str | None) -> list[str]:
+    """The steps an image was enhanced with, from its Enhanced value (how()): face, everything-upscaled, face-textures."""
+    if not enhanced:
+        return []
+    what, up = (enhanced[:-len("-upscaled")], True) if enhanced.endswith("-upscaled") else (enhanced, False)
+    order = STEPS["all"] if what == "everything" else [st for st in what.split("-") if st in LABELS]
+    return [st for st in ORDER if st in order or (up and st == "upscale")]
+
+
+def after_generation(src: dict, order: list[str], size: tuple[int, int], client: comfy.Client) -> dict:
+    """A generation's workflow (from text) with these steps after it, in one job, each with its settings from
+    gear > Enhance: what New task makes when its Then enhance steps are on. GenError: a step ComfyUI lacks files or
+    nodes for, or a workflow that does not make its picture from text."""
+    order = [st for st in ORDER if st in order]
+    if not made.from_text(src):
+        raise GenError("Only a workflow that makes its picture from text can be enhanced in the same job.")
+    have = check(client, order)
+    if blocking(have["missing"]):
+        raise GenError("ComfyUI is missing " + ", ".join(m["name"] for m in blocking(have["missing"])) + ".")
+    prof = profile("manual")
+    steps = {st: dict(prof["steps"][st]) for st in order}
+    order = [st for st in order if BY_ID[st].choose(steps[st], have["steps"][st])]
+    opts = {"seed": None, "steps": {st: steps[st] for st in order}, "model": prof["model"] or None, "profile": "manual", "loras": prof["loras"],
+            "sampling": prof["sampling"]}
+    nodes = {n: client.node(n) for st in order for n in BY_ID[st].nodes} or None
+    return build(src, order, None, size, opts, nodes)
+
+
+def needs(client: comfy.Client) -> dict[str, list[dict]]:
+    """What each step lacks on this engine ({step: [{name, url, where, optional?}]}): what New task offers to add when
+    the step is on."""
+    return {st: check_step(client, st)["missing"] for st in ORDER}
+
+
 def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Client, which: str = "manual") -> dict:
     """Upload each image and queue its enhancement (kind: a menu entry, or the steps; which: the settings that
     fill what req leaves out, manual or auto). A batch uses each image's own seed; images without a workflow, or

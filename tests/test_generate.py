@@ -610,3 +610,29 @@ def test_a_job_made_again_takes_the_library_files_it_loads(env, tmp_path):
              "2": {"class_type": "LoadImage", "inputs": {"image": f"shelf-{pic['sha256'][:16]}.png"}},
              "3": {"class_type": "LoadImage", "inputs": {"image": f"shelf-{'cd' * 8}.png"}}}  # gone from the library: the engine's own, if it has it
     assert sorted(generate.library_inputs(c, graph)) == sorted([(str(before), f"shelf-{'ab' * 8}.mp4"), (pic["path"], f"shelf-{pic['sha256'][:16]}.png")])
+
+
+def test_new_task_from_an_enhanced_image_starts_from_its_generation_and_enhances_only_when_asked(env):
+    """New task opened from an enhanced image made it again with the enhancement, unasked: 832×1216 typed, 4992×7296
+    made. It starts from the image's generation now, and Then enhance runs the steps chosen, in the same job."""
+    from app import enhance
+    root, fc, client = env
+    c = db.connect()
+    row = _template()
+    src = json.loads(row["graph_json"])
+    whole = enhance.after_generation(src, ["face"], (row["width"], row["height"]), client)
+    assert any(n["class_type"] == "FaceDetailer" for n in whole.values())
+    c.execute("UPDATE images SET graph_json = ?, job = 'enh-1' WHERE id = ?", (json.dumps(whole), row["id"]))  # the enhanced image
+    c.execute("INSERT INTO artifacts (job, kind, label, path, graph_json) VALUES ('enh-1', 'original', 'Before face', '/x.png', ?)", (json.dumps(src),))
+    c.commit()
+    row = c.execute("SELECT * FROM images WHERE id = ?", (row["id"],)).fetchone()
+    ch = generate.choose(c, row, client, None)
+    assert ch["name"] == generate.OWN and not any(n["class_type"] == "FaceDetailer" for n in ch["graph"].values())  # its generation
+    info = generate.template_info(c, row, client)
+    assert info["can_enhance"] and "face" in info["enhance_needs"]
+    plain = generate.work_out(c, {"image_id": row["id"], "workflow": "own", "seed_mode": "list", "seed_spec": "5"}, lambda: row, client, None)
+    asked = generate.work_out(c, {"image_id": row["id"], "workflow": "own", "seed_mode": "list", "seed_spec": "5", "enhance": ["face"]}, lambda: row, client, None)
+    job = lambda w: w["plans"][0][1]["send"][0]["graph"]  # noqa: E731
+    assert not any(n["class_type"] == "FaceDetailer" for n in job(plain).values())
+    assert any(n["class_type"] == "FaceDetailer" for n in job(asked).values())
+    assert generate.task_of(job(asked), ["face", "textures"]) == "Text to image · then Face and Textures"

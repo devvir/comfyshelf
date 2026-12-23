@@ -25,6 +25,7 @@ from concurrent.futures import Future
 from pathlib import Path
 
 from . import archive, canvas, comfy, comfymeta, converting, db, encoders, families, jobqueue, jobvalues, media, nodes_needed, workflow, users
+from . import made as made_mod
 from . import graph as graph_mod
 from . import shelf as shelf_mod
 from .anatomy import Anatomy, text_key
@@ -96,6 +97,10 @@ def blank_row(client: comfy.Client) -> dict:
 
 # ---------------------------------------------------------------- the task's workflow
 OWN = "own"  # the workflow name for "this image's workflow"
+
+
+def is_own(name: str | None) -> bool:
+    return name == OWN
 SETTINGS = [("sampler", "Sampler", "select"), ("scheduler", "Scheduler", "select"), ("cfg", "CFG", "float"),
             ("guidance", "Guidance", "float"), ("steps", "Steps", "int"), ("shift", "Shift", "float")]
 PASS_SETTINGS = [("steps", "Steps", "int", None), ("switch", "Second pass from step", "int", None)]  # a split schedule's whole
@@ -179,6 +184,24 @@ class Source:
     def __init__(self, row):
         self.row = row
         self.graph = json.loads(row["graph_json"])
+
+    @functools.cached_property
+    def generation(self) -> dict | None:
+        """An enhanced image's generation alone (None for any other): its workflow (graph) makes it in one go, the
+        generation and then each enhancement (made.py), and New task starts a new image from the generation, at the
+        size typed in the window. The workflow of the first original before it is that generation (its artifact)."""
+        keys = self.row.keys() if hasattr(self.row, "keys") else ()
+        job = self.row["job"] if "job" in keys else None
+        if not job or not self.row["id"]:
+            return None
+        for r in db.connect().execute("SELECT graph_json FROM artifacts WHERE job = ? AND kind = 'original' AND graph_json IS NOT NULL ORDER BY ord, id", (job,)):
+            try:
+                g = json.loads(r[0])
+            except ValueError:
+                continue
+            if made_mod.from_text(g) and g != self.graph:
+                return g
+        return None
 
     @functools.cached_property
     def anatomy(self) -> Anatomy:
@@ -275,7 +298,10 @@ def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None 
     order = families.fitting(family, model, [w["name"] for w in flows])  # Flux schnell's, Z-Image base's... first
     flows.sort(key=lambda w: order.index(w["name"]))
     if family == sa.family:
-        flows.insert(0, {"name": OWN, "graph": src, "error": None, "anatomy": sa})
+        gen = s.generation  # an enhanced image: its generation is its own workflow (Then enhance repeats the steps, when asked)
+        flows.insert(0, {"name": OWN, "graph": gen or src, "error": None, "anatomy": Anatomy(gen) if gen else sa,
+                         "label": "This image's generation" if gen else None})
+
     warning = None
     if name and name.startswith(FILE) and shelf and shelf.root and users.is_root():  # opened by you (root's own folder): it must be for this family
         w = shelf_mod.open_file(shelf, name[len(FILE):])
@@ -292,13 +318,13 @@ def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None 
         if not w["error"] and kind and wk and wk != kind:
             w["error"] = f"for {shelf_mod.KIND_LABEL[wk]}"
     usable = [w for w in flows if not w["error"]]
-    if prefer_shelf and len(usable) > 1 and usable[0]["name"] == OWN:
-        usable = usable[1:] + usable[:1]
+    if prefer_shelf and len(usable) > 1 and is_own(usable[0]["name"]):
+        usable = [w for w in usable if not is_own(w["name"])] + [w for w in usable if is_own(w["name"])]
     pick = next((w for w in flows if w["name"] == name), None) or (usable[0] if usable else None) or (flows[0] if flows else None)
     out = {"model": model, "loader": files[model][0] if model in files else None, "family": family,
-           "workflows": [{"name": w["name"], "error": w["error"]} for w in flows],
+           "workflows": [{"name": w["name"], "error": w["error"], "label": w.get("label")} for w in flows],
            "name": pick["name"] if pick else "", "graph": pick["graph"] if pick else None, "anatomy": pick["anatomy"] if pick else None,
-           "own": bool(pick and pick["name"] == OWN), "missing": [], "problem": None, "warning": warning}
+           "own": bool(pick and is_own(pick["name"])), "missing": [], "problem": None, "warning": warning}
     if not pick:
         out["problem"] = f"no {families.label(family)} workflow" + ("" if shelf and shelf.root else ": set COMFYUI_DIR")
     elif pick["error"]:
@@ -442,6 +468,21 @@ def _fields(s: Source, ch: dict) -> dict:
     }
 
 
+def _enhancing(c, row, ch: dict, client: comfy.Client | None) -> dict:
+    """What New task's Then enhance row needs: whether the workflow can be enhanced in the same job (a picture made
+    from text), each step's missing files and nodes, the scale of the steps that enlarge, and the steps the source
+    image was enhanced with."""
+    from . import enhance
+    from .attributes import storage
+    can = bool(ch.get("graph")) and made_mod.from_text(ch["graph"])  # a picture made from noise (made.py: what Enhance can follow)
+    keys = row.keys() if hasattr(row, "keys") else ()
+    was = storage.image_values(c, "enhanced", users.profile_id(), row["sha256"]) if can and "sha256" in keys and row["sha256"] else None
+    steps = enhance.profile("manual")["steps"]
+    return {"can_enhance": can, "enhance_needs": enhance.needs(client) if can and client is not None else {},
+            "enhance_scale": {st: float(v["scale"]) for st, v in steps.items() if v.get("scale")},
+            "enhanced_as": enhance.steps_of(was[0]) if was else []}
+
+
 def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, model: str | None = None, workflow: str | None = None,
                   prefer_shelf: bool = False, origin: str | None = None) -> dict:
     """What the New task window shows: models by family, the workflows for the chosen model's family,
@@ -501,6 +542,9 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
         "source_family": s.anatomy.family, "family": ch["family"], "family_label": families.label(ch["family"]),
         "model": ch["model"], "models": groups,
         "workflow": ch["name"], "workflows": ch["workflows"], "missing": ch["missing"], "problem": ch["problem"], "parts": ch.get("parts"),
+        # Then enhance: offered for a picture made from text; what each step lacks, how much it enlarges, and the
+        # steps the source image was enhanced with (As the image was)
+        **_enhancing(c, row, ch, client if opts else None),
         # nodes the engine lacks (asked only of an engine that answered: one that did not has no definitions to go by)
         "nodes": nodes_needed.needs(nodes_needed.unknown_in_job(ch["graph"], o.defs.get)) if opts and ch.get("graph") else [],
         "archived": [r.rsplit("/", 1)[-1] for r in archive.from_archive(c, _as_chosen(ch))] if ch.get("graph") else [],
@@ -659,6 +703,12 @@ def _prepare(c, row, req: dict, client: comfy.Client | None, o: Offer) -> dict:
         built = workflow.build(graph, seed=0 if seedable else None, anatomy=a, **edits)  # every job: this, with its own seed
     except ValueError as e:
         raise GenError(str(e)) from None
+    if req.get("enhance"):  # Then enhance: the steps after the generation, in the same job (its seed's node stays where it is)
+        if client is None:
+            raise GenError("Enhancing in the same job needs the engine.")
+        from . import enhance
+        size = edits.get("size") or ((a.value_of(a.size["width"]), a.value_of(a.size["height"])) if a.size else (1024, 1024))
+        built = enhance.after_generation(built, list(req["enhance"]), size, client)
     # a prompt with choices ({red|blue}): each job picks on its own (the same job, the same picks: done jobs are known)
     dyn = []
     if any(isinstance(v, str) and "{" in v and "|" in v for n in built.values() if isinstance(n, dict) for v in (n.get("inputs") or {}).values()):
@@ -816,7 +866,8 @@ def _own(c, row, graph: dict, chosen: Chosen) -> dict:
     return {**takes, **dict.fromkeys(chosen.cleared), **chosen.to(c, graph)}
 
 
-def _send(c, plans: list[tuple[dict, list[dict]]], client: comfy.Client, front: bool, attributes: dict | None = None) -> tuple[int, list[str], Counter]:
+def _send(c, plans: list[tuple[dict, list[dict]]], client: comfy.Client, front: bool, attributes: dict | None = None,
+          enhance: list[str] | None = None) -> tuple[int, list[str], Counter]:
     """Queue each source's jobs (row, its jobs), as one batch (automatic enhancement ranks within it) and one change
     to the queue: each at the end, or at the front (sent in reverse there, so they keep their order). A job queued
     or made since it was worked out (Queue pressed twice) is left out, under the queue's lock. The queue's worker
@@ -831,7 +882,7 @@ def _send(c, plans: list[tuple[dict, list[dict]]], client: comfy.Client, front: 
         # exists (each is handed over with its prompt's values); what is left is each job's own
         jobs = [(row, job, own) for row, js in plans if js for own in [_own(c, row, js[0]["graph"], chosen)] for job in js]
         for row, job, own in (reversed(jobs) if front else jobs):
-            pid = jobqueue.add(c, job["graph"], front=front, inputs=job.get("inputs"), task=converting.KINDS.get(converting.kind_of(job["graph"]), "New task"),
+            pid = jobqueue.add(c, job["graph"], front=front, inputs=job.get("inputs"), task=task_of(job["graph"], enhance),
                                also=lambda pid, row=row, job=job: c.execute(
                 "INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, profile) VALUES (?,?,?,?,?,'task',?,?)",
                 (pid, job["sig"], row["id"], job["seed"], time.time(), batch, profile)))
@@ -867,6 +918,17 @@ def library_inputs(c, graph: dict) -> list[tuple[str, str]]:
     return [(p, name) for name, p in out.items()]
 
 
+def task_of(graph: dict, steps: list[str] | None) -> str:
+    """What a New task job does, as the Queue names it: its kind, and the steps it is enhanced with after it."""
+    k = "t2i" if made_mod.from_text(graph) else converting.kind_of(graph)  # a picture from noise, whatever guides it (a ControlNet's picture)
+    kind = converting.KINDS.get(k, "New task")
+    if not steps:
+        return kind
+    from .enhance import LABELS, ORDER
+    names = [LABELS[st] for st in ORDER if st in steps]
+    return f"{kind} · then {', '.join(names[:-1]) + ' and ' + names[-1] if len(names) > 1 else names[0]}"
+
+
 def queue(c, worked: dict, req: dict, client: comfy.Client | None = None) -> dict:
     """Queue the jobs worked out for a request (work_out, plan_many): its new ones. req: front, and attributes (what
     New task set for the attributes: Chosen)."""
@@ -874,7 +936,7 @@ def queue(c, worked: dict, req: dict, client: comfy.Client | None = None) -> dic
         for j in p["send"]:
             given = [tuple(p["upload"])] if p.get("upload") else []
             j["inputs"] = given + [x for x in library_inputs(c, j["graph"]) if x[1] not in {g[1] for g in given}] or None
-    sent, ids, late = _send(c, [(row, p["send"]) for row, p in worked["plans"]], client, bool(req.get("front")), req.get("attributes"))
+    sent, ids, late = _send(c, [(row, p["send"]) for row, p in worked["plans"]], client, bool(req.get("front")), req.get("attributes"), req.get("enhance"))
     return {"sent": sent, "skipped_existing": worked["exist"] + late["kept"], "skipped_trashed": worked["trashed"] + late["trashed"],
             "skipped_queued": worked["queued"] + late["queued"], "not_sent": worked["send"] - sent - sum(late.values()), "prompt_ids": ids, "error": None,
             "failed": worked["failed"], "reasons": worked["reasons"]}
@@ -963,7 +1025,7 @@ def batch_req(c, row, req: dict, client: comfy.Client, shelf: Shelf | None, offe
     after each one's own (prepend, append); size sets it for all."""
     o = offer or Offer(c, client, shelf)
     ch = choose(c, row, client, shelf, req.get("model") or None, req.get("workflow") or None,
-                prefer_shelf=bool(req.get("model")) and req.get("workflow") != OWN, offer=o)
+                prefer_shelf=bool(req.get("model")) and not is_own(req.get("workflow")), offer=o)
     t = _fields(o.source(row), ch)
     p = t["prompt"]
     prompt = _batch_prompt(p, req.get("prompt"), req.get("prompt_add")) if p["editable"] else None
@@ -1034,7 +1096,7 @@ def common(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
             s = o.source(r)
             try:
                 ch = choose(c, r, client, shelf, req.get("model") or None, req.get("workflow") or None,
-                            prefer_shelf=bool(req.get("model")) and req.get("workflow") != OWN, offer=o)
+                            prefer_shelf=bool(req.get("model")) and not is_own(req.get("workflow")), offer=o)
             except comfy.ComfyError:  # the engine not answering: each image's own workflow, as its window shows it then
                 ch = {"model": s.anatomy.model_file, "family": s.anatomy.family, "graph": s.graph, "anatomy": s.anatomy, "own": True}
             t = _fields(s, ch)

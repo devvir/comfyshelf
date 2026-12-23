@@ -37,6 +37,7 @@ class GenIn(BaseModel):
     settings: dict[str, float | int | str | None] = {}  # cfg, steps, sampler, scheduler, guidance, shift
     loras: list[LoraIn] | None = None  # the workflow's LoRAs made these (None: as they are)
     loras_mode: Literal["set", "add"] = "set"  # a batch: add puts them on top of each image's own
+    enhance: list[Literal["face", "hands", "people", "textures", "upscale"]] = []  # Then enhance: these steps after the generation, in the same job
     seed_mode: str = "list"     # same | random | list
     seed_spec: str = ""
     count: int = 10

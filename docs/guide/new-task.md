@@ -29,6 +29,14 @@ says how many of them you changed.
 You choose which settings go there in Settings > New task > Window, under **In More settings**. A setting left out
 is always shown in the window itself.
 
+**Then enhance.** New task can enhance each new image after it is generated, with the steps of Enhance, such as
+Face or Upscale. Pick the steps under **Then enhance**. The size line beside the field says the size the image will
+have once enhanced, so a larger result is never a surprise. Leave every step off to keep the image as generated.
+
+**Images that were enhanced.** An image that was enhanced is reproduced from its generation, not from the whole
+workflow that enhanced it. The size field shows the generated size. Click **As the image was** to pick the same
+enhance steps again.
+
 **Choices in a prompt.** Text in braces with options split by `|`, such as `a {red|blue|green} car`, picks one
 option for each job, as ComfyUI's own page does. Each job makes its own picks, and the same job always makes the
 same ones. Choices can be nested. The picks apply where the workflow types the prompt into a text encoder; the

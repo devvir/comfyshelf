@@ -97,6 +97,10 @@ class GenTemplate(Out):
     workflows: list[WorkflowChoice]
     missing: list[MissingFile]
     nodes: list[Missing] = []  # nodes the engine lacks: the engine's update, or the pack to install (nodes_needed.py)
+    can_enhance: bool = False               # Then enhance is offered: the workflow makes its picture from text
+    enhance_needs: dict[str, list[Missing]] = {}  # what each step lacks on this engine (Download, Install)
+    enhance_scale: dict[str, float] = {}    # how much a step enlarges the picture (Textures, Upscale), as gear > Enhance sets it
+    enhanced_as: list[str] = []             # the steps the source image was enhanced with: As the image was
     problem: str | None
     warning: str | None
     parts: PartsChoice | None = None
