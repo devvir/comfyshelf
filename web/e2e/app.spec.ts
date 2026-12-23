@@ -3235,3 +3235,54 @@ test('top: jobs picked in the queue order, then sorted over several pages, go to
   await request.post('/api/queue/cancel', { data: { ids: (await (await request.get('/api/queue/ids')).json()).ids } });
   await request.put('/api/queue/paused', { data: { paused: false } });
 });
+
+test('gallery tabs: a new one is a copy, shown arriving; each keeps its own search and order; Back returns to the tab before', async ({ page }) => {
+  const strip = page.getByRole('tablist', { name: 'Gallery tabs' });
+  const tabs = strip.getByRole('tab');
+  const search = page.getByPlaceholder('Search prompt, path or #hash');
+  const direction = page.getByRole('button', { name: /^Sort direction/ });
+  await expect(tabs).toHaveCount(1);
+  await expect(strip.getByRole('button', { name: /^Close/ })).toHaveCount(0);  // the last tab is not closed
+  const all = await cards(page).count();
+  await pick(cards(page).first());
+  await expect(page.getByText('1 selected')).toBeVisible();
+  // a new tab: the same list, nothing selected, and the tab itself seen arriving
+  await strip.getByRole('button', { name: 'New tab (Alt+N)' }).click();
+  await expect(tabs).toHaveCount(2);
+  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await expect(tabs.nth(1)).toHaveAttribute('data-fresh', 'true');
+  await expect(tabs.nth(1)).not.toHaveAttribute('data-fresh', 'true');  // for a moment
+  await expect(cards(page)).toHaveCount(all);
+  await expect(page.getByText('1 selected')).toBeHidden();
+  // its own search and order
+  await search.fill('zzz-no-image-says-this');
+  await expect(cards(page)).toHaveCount(0);
+  await expect(tabs.nth(1)).toHaveText(/zzz-no-image-says-this/);
+  await direction.click();
+  await expect(direction).toHaveAccessibleName('Sort direction: Ascending');
+  // the first tab is as it was left
+  await tabs.nth(0).click();
+  await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
+  await expect(search).toHaveValue('');
+  await expect(direction).toHaveAccessibleName('Sort direction: Descending');
+  await expect(cards(page)).toHaveCount(all);
+  // the browser's Back: the tab before, with what it showed
+  await page.goBack();
+  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await expect(search).toHaveValue('zzz-no-image-says-this');
+  await expect(direction).toHaveAccessibleName('Sort direction: Ascending');
+  // kept over a reload
+  await page.reload();
+  await expect(tabs).toHaveCount(2);
+  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await expect(search).toHaveValue('zzz-no-image-says-this');
+  // Alt+N makes one too; closed, the tab beside it opens
+  await page.locator('body').click({ position: { x: 5, y: 300 } });
+  await page.keyboard.press('Alt+n');
+  await expect(tabs).toHaveCount(3);
+  await tabs.nth(2).getByRole('button', { name: /^Close/ }).click();
+  await tabs.nth(1).getByRole('button', { name: /^Close/ }).click();
+  await expect(tabs).toHaveCount(1);
+  await expect(search).toHaveValue('');
+  await expect(cards(page)).toHaveCount(all);
+});

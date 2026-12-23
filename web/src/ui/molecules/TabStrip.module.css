@@ -9,3 +9,13 @@
 .add { border: 0; background: none; color: var(--cs-muted); font-size: 16px; line-height: 1; padding: 0 8px; cursor: pointer; }
 .add:hover { color: var(--mantine-color-text); }
 .tab:focus-visible { outline: 2px solid var(--cs-acc2); outline-offset: -2px; }
+/* a tab just made: it opens out from nothing and glows once, so a new tab that shows the same thing is still seen arriving */
+.tab[data-fresh] { animation: tab-in .9s ease-out; }
+@keyframes tab-in {
+  0% { max-width: 0; padding-left: 0; padding-right: 0; opacity: 0; box-shadow: 0 0 0 0 var(--cs-acc); }
+  35% { max-width: 220px; opacity: 1; box-shadow: 0 0 0 2px var(--cs-acc); background: color-mix(in srgb, var(--cs-acc) 35%, #1a1f28); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+@media (prefers-reduced-motion: reduce) { .tab[data-fresh] { animation: tab-glow .9s ease-out; } }
+@keyframes tab-glow { 0% { box-shadow: 0 0 0 2px var(--cs-acc); } 100% { box-shadow: 0 0 0 0 transparent; } }
+.tab:only-of-type { padding-right: 10px; }

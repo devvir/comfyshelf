@@ -9,6 +9,33 @@ order: 20
 ComfyUI writes the settings of every image into the image's file. ComfyShelf reads them when it scans the output
 folder, so each image can be found by its model, LoRAs, seed, steps, CFG, sampler, scheduler and prompt.
 
+## Tabs
+
+The gallery has tabs, above the images. Each tab is its own look at the library: its own filters, search, sorting,
+grouping, view and card size. Use one tab for the videos you are working on and another for a collection, and switch
+between them without setting anything again.
+
+| To | Do this |
+|---|---|
+| Make a tab | Click **+** at the end of the tabs, or press Alt+N |
+| Open a tab | Click it |
+| Close a tab | Click its **×**, or middle-click it. The last tab cannot be closed |
+| Rename a tab | Right-click it and choose **Rename...** |
+| Close every other tab | Right-click a tab and choose **Close the other tabs** |
+
+A new tab starts as a copy of the tab you were on, and opens at once. It shows the same images, so the tab itself
+lights up for a moment to show where it is.
+
+A tab is named by what it shows: its search, or the first filter picked, or "All images". A name you give stays
+until you choose **Name by what it shows**.
+
+- A tab you return to shows what it last showed at once, at the page and place you left it, and then reads the
+  library again for changes.
+- The selection is not kept. Opening or making a tab starts with nothing selected.
+- The browser's Back returns to the tab you were on before.
+- Tabs are remembered by this browser, for each user, like the rest of the gallery's view.
+- Any number of tabs can be open. A tab that is not shown reads nothing and uses no memory beyond its settings.
+
 ## Grid and Matrix
 
 - **Grid** shows every image the filters pick, or the images of one prompt. The images can be grouped by
@@ -313,6 +340,7 @@ Every key has a control on screen as well.
 | Delete | Delete |
 | 1 to 5 | Give stars |
 | PageUp, PageDown | Next or previous layer of the stacks |
+| Alt+N | A new gallery tab |
 | Ctrl+Enter, Shift+Enter in New task | Queue at the end, or at the top |
 
 ## Where the files go

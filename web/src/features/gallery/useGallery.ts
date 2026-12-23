@@ -5,7 +5,8 @@ import { create } from 'zustand';
 import { localPages, queryClient, useImages, usePref, usePromptNav } from '../../api/queries';
 import { lastGallery, listKey, useLastGallery } from './last';
 import type { Card, NavPrompt } from '../../api/types';
-import { filterQuery, listQuery, focusOn, useUi } from '../../store/ui';
+import { filterQuery, listQuery, listSig, focusOn, useUi } from '../../store/ui';
+import { keepList, keptList, startPage } from './tabPages';
 import { session, useSession } from '../../store/session';
 import { inPin, type Pin } from '../../lib/stack';
 import { makingFirst } from '../../lib/making';
@@ -60,12 +61,18 @@ export function useGallery() {
   [list, size, page, rows, minRows, minImages, custom]);
   const space = (queryClient.getQueryData(['access']) as { profile?: { id?: number } } | undefined)?.profile?.id ?? null;
   const kept = listKey(space, params);
-  const images = useImages(params, valid, () => lastGallery(kept));
-  useEffect(() => { if (images.data && !images.isPlaceholderData) useLastGallery.getState().keep(kept, images.data); }, [images.data, images.isPlaceholderData, kept]);
+  // shown at once, before the server answers: what a tab last showed of this very list (a tab opened again), or the
+  // gallery as it was when the page was last open
+  const images = useImages(params, valid, () => keptList(kept) ?? lastGallery(kept));
+  useEffect(() => {
+    if (!images.data || images.isPlaceholderData) return;
+    useLastGallery.getState().keep(kept, images.data);
+    keepList(kept, images.data);
+  }, [images.data, images.isPlaceholderData, kept]);
 
   // something else listed (filters, focus, order): the first page, nothing selected. Similar opened over the gallery
   // remembers the page it was opened from, and closing it returns there
-  const key = JSON.stringify([list, u.mode, rows]);
+  const key = listSig(u);
   const lastKey = useRef(key), wasLike = useRef(like), from = useRef(0);
   useEffect(() => {
     if (lastKey.current === key) return;
@@ -73,7 +80,7 @@ export function useGallery() {
     const opened = like && !wasLike.current, closed = !like && wasLike.current;
     wasLike.current = like;
     if (opened) from.current = useGalleryPage.getState().page;
-    useGalleryPage.setState({ page: closed ? from.current : 0 });
+    useGalleryPage.setState({ page: closed ? from.current : startPage(key) });  // (a tab opened again: the page it was on)
     session().set({ picked: new Set(), anchor: null, stack: null, stale: new Set() });
   }, [key]);  // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { session().set({ picked: new Set(), stack: null, stale: new Set() }); }, [page]);

@@ -9,6 +9,7 @@ import { session } from '../../store/session';
 import { ui } from '../../store/ui';
 import { deleteImages, newTask, openDetail, rate, selectAll, targets, toggleFull, walk } from './actions';
 import { turnPage } from './Toolbar';
+import { newTab } from './tabs';
 import { galleryItems } from './useGallery';
 
 const ARROWS: Record<string, 'left' | 'right' | 'up' | 'down'> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
@@ -32,6 +33,8 @@ export const keys: KeysDef = {
       return false;
     }
     if (!here) return false;
+    // a new tab. (Ctrl+T and Ctrl+N are the browser's own: a page is never given them.)
+    if (e.altKey && !ctrl && !e.shiftKey && e.key.toLowerCase() === 'n') { e.preventDefault(); newTab(); return true; }
     if ((e.key === 'PageUp' || e.key === 'PageDown') && ui().z.length && !s.detail) { e.preventDefault(); stepLayer(e.key === 'PageUp' ? 1 : -1); return true; }
     if (ctrl && !e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); turnPage(e.key === 'ArrowRight' ? 1 : -1); return true; }
     if (ctrl && !e.altKey && e.key.toLowerCase() === 'a' && !s.detail) { e.preventDefault(); selectAll(); return true; }

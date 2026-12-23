@@ -15,6 +15,7 @@ export interface Axes { x: string[]; y: string[]; z?: string[] }
 
 export interface UiState {
   tab: Tab;
+  gtab: string;             // the gallery's open tab (features/gallery/tabs.ts): what follows, down to the view, is that tab's
   // the gallery's filters (sidebar): the values picked per attribute (f, by its key), the other values attributes'
   // filters read (p: seed ranges, all or any tags, whose stars, which images, made between two days...), the search
   f: Filters; p: Params; q: string;
@@ -60,7 +61,7 @@ const axList = (v: unknown): string[] => [...new Set(Array.isArray(v) ? v : v ? 
   .filter(a => typeof a === 'string' && (AXES.some(([x]) => x === a) || FIELD.test(a))).slice(0, MAX_AXES) as string[];
 
 export const useUi = create<UiState>()(persist(set => ({
-  tab: 'start',
+  tab: 'start', gtab: '1',
   f: {}, p: { meta: 'with' }, q: '',
   mode: 'gallery', x: ['model'], y: ['seed'], z: [], layer: null, axes: {}, group: '', focus: { gallery: '', compare: null },
   sort: 'made', desc: true, thumb: 200, across: 2, arranging: false, like: null, preview: '', rowOrder: {}, colOrder: {},
@@ -138,6 +139,13 @@ export function filterQuery(s: Pick<UiState, 'f' | 'q' | 'p'>) {
 export function listQuery(s: Pick<UiState, 'f' | 'q' | 'p' | 'like' | 'focus' | 'mode' | 'sort' | 'desc'>) {
   if (s.like) return { like: String(s.like.id), likeby: s.like.by, ...(s.like.cut == null ? {} : { likecut: String(s.like.cut) }), focus: '', sort: s.like.sort, desc: s.like.desc };
   return { ...filterQuery(s), focus: s.focus[s.mode] || '', sort: s.sort, desc: s.desc };
+}
+
+/** What makes a list another list: what is listed, the view, and the rows it is paged by. The gallery starts at its
+ *  first page when this changes; a gallery tab opened again is known by it (features/gallery/tabPages.ts). */
+export function listSig(s: Pick<UiState, 'f' | 'q' | 'p' | 'like' | 'focus' | 'mode' | 'sort' | 'desc' | 'x' | 'group'>) {
+  const rows = (s.mode === 'compare' ? s.x : s.group ? [s.group] : []).join(',');
+  return JSON.stringify([listQuery(s), s.mode, rows]);
 }
 
 /** One of the values attributes' filters read (p): a seed range, all or any... */

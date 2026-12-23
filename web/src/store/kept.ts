@@ -14,6 +14,13 @@ interface Kept {
 
 const stores = new Map<string, Kept>();
 let owner: Owner | null = null;
+let changing = false;
+const after = new Set<() => void>();
+/** The kept stores are being emptied and filled with another user's just now: what follows one of them (the gallery's
+ *  tabs follow the gallery's look) leaves these changes alone, and looks again once they are over (onHands). */
+export const changingHands = () => changing;
+/** Called each time the page has changed hands and every kept store holds the new user's. */
+export const onHands = (f: () => void) => { after.add(f); };
 
 const stored = (base: string, o: Owner) => (o.root || o.user === null ? base : `${base}@${o.user}`);
 
@@ -30,12 +37,14 @@ function switchTo(store: Kept, name: string) {
 export function perUser<S>(store: S, base: string): S {
   const k = store as unknown as Kept;
   stores.set(base, k);
-  if (owner) switchTo(k, stored(base, owner));
+  if (owner) { changing = true; try { switchTo(k, stored(base, owner)); } finally { changing = false; } }
   return store;
 }
 
 /** The page is now for this user: every kept store holds theirs. */
 export function keepFor(o: Owner): void {
   owner = o;
-  for (const [base, k] of stores) switchTo(k, stored(base, o));
+  changing = true;
+  try { for (const [base, k] of stores) switchTo(k, stored(base, o)); } finally { changing = false; }
+  after.forEach(f => f());
 }

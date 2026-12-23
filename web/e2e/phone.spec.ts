@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
 
 test('the gallery on a phone: tab bar, filters sheet, Select mode, a long press, the side panel', async ({ page }) => {
   await page.goto('/');
-  const bar = page.getByRole('tablist', { name: 'Tabs' });
+  const bar = page.getByRole('tablist', { name: 'Tabs', exact: true });
   await expect(bar).toBeVisible();
   await bar.getByRole('tab', { name: 'Gallery' }).click();
   await expect(page.getByRole('button', { name: /^Filters/ })).toBeVisible();
@@ -139,7 +139,7 @@ test('the queue on a phone: the running job and the list fit the screen; the res
   const its = (await (await page.request.get('/api/images?meta=with&limit=1')).json()).items;
   await page.request.post('/api/gen/submit', { data: { image_id: its[0].id, seed_mode: 'list', seed_spec: '701-704' } });
   await page.goto('/');
-  await page.getByRole('tablist', { name: 'Tabs' }).getByRole('tab', { name: /Queue/ }).click();
+  await page.getByRole('tablist', { name: 'Tabs', exact: true }).getByRole('tab', { name: /Queue/ }).click();
   const rows = page.locator('tr[data-job]');
   await expect(rows.first()).toBeVisible();
   const width = page.viewportSize()!.width;
@@ -318,7 +318,7 @@ test('a phone: the tools and their lists fit the screen; the side panel has its 
 
 test('the Matrix on a phone: the side panel swiped across walks the row, up and down the column, as the arrows', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('tablist', { name: 'Tabs' }).getByRole('tab', { name: 'Gallery' }).click();
+  await page.getByRole('tablist', { name: 'Tabs', exact: true }).getByRole('tab', { name: 'Gallery' }).click();
   await page.getByRole('button', { name: 'Arrange' }).click();
   await page.getByText('Matrix', { exact: true }).click();
   const table = page.locator('[data-gallery] table');

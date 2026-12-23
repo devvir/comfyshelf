@@ -99,7 +99,9 @@ export function narrowed(prev: ImagesPage | undefined, was: Record<string, unkno
 /** last: this list's page as the browser kept it (gallery/last.ts), shown until the first answer comes. */
 export const useImages = (params: ImageQuery, enabled: boolean, last?: () => ImagesPage | null) =>
   useQuery({ queryKey: [K.images, params], queryFn: () => ok(client.GET('/api/images', { params: { query: params } })), enabled,
-    placeholderData: (prev, q) => prev ? narrowed(prev, q?.queryKey[1] as Record<string, unknown> | undefined, params as Record<string, unknown>) : known(last?.()) });
+    // shown until the server answers: this very list as it was last shown (last: a gallery tab opened again, the
+    // page opened again), else the list before narrowed to what is asked now
+    placeholderData: (prev, q) => known(last?.()) ?? (prev ? narrowed(prev, q?.queryKey[1] as Record<string, unknown> | undefined, params as Record<string, unknown>) : undefined) });
 
 /** A page shown before the server answers, as one worked out here (localPages): its cards are usable meanwhile. */
 function known(page: ImagesPage | null | undefined): ImagesPage | undefined {

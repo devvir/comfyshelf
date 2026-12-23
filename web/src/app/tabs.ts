@@ -13,9 +13,9 @@ export interface TabDef {
   View: ComponentType;
   /** Shown beside the label: a count, a warning. */
   Badge?: ComponentType;
-  /** The field of the ui store that says where in the tab you are (the Tools tab's tool, Help's page): it goes into
-   * the address and the browser's history with the tab, so Back returns to it. */
-  place?: 'tool' | 'doc';
+  /** The field of the ui store that says where in the tab you are (the Tools tab's tool, Help's page, the gallery's
+   * open tab): it goes into the address and the browser's history with the tab, so Back returns to it. */
+  place?: 'tool' | 'doc' | 'gtab';
 }
 
 const found = import.meta.glob<{ tab: TabDef }>('../features/*/tab.tsx', { eager: true });

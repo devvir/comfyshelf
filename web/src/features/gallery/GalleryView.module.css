@@ -1,4 +1,4 @@
-.view { position: relative; overflow: auto; flex: 1; min-width: 0; height: 100%; scrollbar-gutter: stable; display: flex; flex-direction: column; }
+.view { position: relative; overflow: auto; flex: 1; min-width: 0; min-height: 0; height: 100%; scrollbar-gutter: stable; display: flex; flex-direction: column; }
 .tools {
   position: sticky; top: 0; left: 0; z-index: 2;  /* stays put when a wide compare table scrolls sideways */ padding: 10px 16px;
   background: rgba(14, 16, 20, .88); backdrop-filter: blur(8px); border-bottom: 1px solid #1e232c;
