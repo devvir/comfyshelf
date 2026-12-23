@@ -46,6 +46,10 @@ class Slot:
     key: str
 
 
+# the inputs that carry the picture itself (a latent, an image): followed back from the sampler to find its sizes
+PICTURE_INPUTS = ("latent_image", "samples", "latent", "latents", "pixels", "image", "images")
+
+
 class Anatomy:
     def __init__(self, graph: dict):
         self.graph = graph
@@ -484,9 +488,47 @@ class Anatomy:
             graph[slots["l"].node]["inputs"][slots["l"].key] = l
         return True
 
+    def _sizes_along(self) -> list[tuple[Slot, Slot]]:
+        """The other widths and heights on the picture's way, besides the size itself: the latents and pictures the
+        sampler starts from, back to where they begin (an empty latent before a hires pass's upscale, a resize of an
+        input picture), and every node after the sampler (that upscale, a resize before saving). Left as they were,
+        a new size would be stretched to the template's own by one of them."""
+        if self.sampler not in self.nodes or not self.size:
+            return []
+        own = {(self.size["width"].node, self.size["width"].key), (self.size["height"].node, self.size["height"].key)}
+        up, todo = set(), [self.sampler]
+        while todo:  # back from the sampler, along what carries the picture alone
+            for k, v in (self.nodes.get(todo.pop(), {}).get("inputs") or {}).items():
+                if k in PICTURE_INPUTS and _is_link(v) and self._id(v) not in up:
+                    up.add(self._id(v))
+                    todo.append(self._id(v))
+        after = {nid for nid in self.nodes if nid != self.sampler and self.sampler in self._behind(nid)}
+        out = []
+        for nid in sorted(up | after):
+            n = self.nodes[nid]
+            if n.get("class_type") == "CLIPTextEncodeSDXL" or not {"width", "height"} <= set(n.get("inputs") or {}):
+                continue
+            w, h = self.slot(nid, "width"), self.slot(nid, "height")
+            if not w or not h or {(w.node, w.key), (h.node, h.key)} & own:
+                continue
+            if all(isinstance(self.value_of(x), int) for x in (w, h)):
+                out.append((w, h))
+        return list(dict.fromkeys(out))
+
     def set_size(self, graph: dict, width: int, height: int) -> bool:
+        """The picture's size. Every other size on its way (an upscale, a resize) changes in step, by the same factor
+        on each side, so the picture keeps the shape asked for."""
         if not self.size:
             return False
+        was = self.latent_size()
+        if was and all(was):
+            fw, fh = int(width) / was[0], int(height) / was[1]
+            for w, h in self._sizes_along():
+                for s, f in ((w, fw), (h, fh)):
+                    old = self.value_of(s)
+                    if old <= 0:  # 0: that side follows the other, the shape kept
+                        continue
+                    graph[s.node]["inputs"][s.key] = max(8, round(old * f / 8) * 8) if old % 8 == 0 else max(1, round(old * f))
         graph[self.size["width"].node]["inputs"][self.size["width"].key] = int(width)
         graph[self.size["height"].node]["inputs"][self.size["height"].key] = int(height)
         for n in graph.values():  # SDXL's encoder conditions on the size too

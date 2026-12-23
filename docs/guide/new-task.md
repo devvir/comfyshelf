@@ -15,7 +15,7 @@ image, and every field can be changed:
 | Model | Every checkpoint and diffusion model the engine has, GGUF files too, grouped by family |
 | Workflow | The workflows that fit the model. "This image's" reuses the image's whole workflow |
 | Prompt | The image's prompt. A negative prompt shows only where the workflow uses one |
-| Size | The image's size. For a model of another family, the same shape at that family's usual size |
+| Size | The image's size. For a model of another family, the same shape at that family's usual size. A workflow that sets sizes in more than one place, such as an upscale or a resize, changes them all in step |
 | Settings | Only the ones the workflow has: steps, CFG, guidance, a video's length |
 | More settings | A small window for the settings changed less often: sampler, scheduler, shift, text encoders, VAE |
 | LoRAs | The image's LoRAs. Add any LoRA the engine has, remove one, or change a strength |
