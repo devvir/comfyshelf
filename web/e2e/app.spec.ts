@@ -3285,6 +3285,7 @@ test('gallery tabs: a new one is a copy, shown arriving; each keeps its own sear
   await expect(tabs).toHaveCount(1);
   await expect(search).toHaveValue('');
   await expect(cards(page)).toHaveCount(all);
+});
 
 test('a New task window put aside comes back from its pill as it was left, beside another one', async ({ page }) => {
   await page.goto('/#tab=gallery');
