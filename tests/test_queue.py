@@ -1895,8 +1895,8 @@ def test_the_database_sorts_groups_and_searches_as_the_rules_say(env):
             want = [j["id"] for j in sorted(every, key=rule, reverse=desc)]
             assert ids(sort=key, desc=desc) == want, (key, desc)
             assert [j["id"] for j in queue.snapshot(c, sort=key, desc=desc, offset=20, limit=7)["pending"]] == want[20:27]
-    for q in ("aardvark", "ZETA", "cat 9", "out/dre", "zebra 20", "nothing-has-this", "#" + (every[0]["prompt_hash"] or "x")):
-        want = [j["id"] for j in every if queue.found(q, j) or q == "ZETA" and j["model"] == "aardvark"]  # a file is found by its own name too
+    for q in ("aardvark", "ZETA", "cat 9", "out/dre", "zebra 20", "nothing-has-this", "#" + (every[0]["prompt_hash"] or "x"), "ze", "pi a", 'a"b', "100%"):
+        want = [j["id"] for j in every if queue.found(q, j) or q.casefold() in "zeta" and j["model"] == "aardvark"]  # a file is found by its own name too
         got = queue.snapshot(c, q=q, limit=1000)
         assert [j["id"] for j in got["pending"]] == want and got["shown"] == len(want) and got["total"] == 60, q
     for key, rule in queue.GROUPS.items():
@@ -1921,6 +1921,21 @@ def test_the_database_sorts_groups_and_searches_as_the_rules_say(env):
             got = queue.snapshot(c, group=key, sort="steps", desc=desc, limit=1000)
             assert [g["key"] for g in got["groups"]] == list(first) and [j["id"] for j in got["pending"]] == [j["id"] for j in sorted(listed, key=lambda j: first[queue.GROUPS[key](j)])]
     assert queue.snapshot(c, sort="model", q="cat", ids_of="") == [j["id"] for j in sorted(every, key=queue.SORTS["model"]) if queue.found("cat", j)]
+    # the text index follows the jobs: one that leaves the line is no longer found, one queued is
+    monkey = jobqueue.add(c, graph(5, prompt="a capuchin monkey"))
+    assert [j["id"] for j in queue.snapshot(c, q="puchin")["pending"]] == [monkey]
+    c.execute("DELETE FROM job_info WHERE id = ?", (monkey,))
+    c.execute("DELETE FROM queue WHERE id = ?", (monkey,))
+    assert c.execute("SELECT COUNT(*) FROM job_text WHERE job_text MATCH '\"capuchin\"'").fetchone()[0] == 0 and not queue.snapshot(c, q="puchin")["pending"]
+    few_was = queue.FEW_FOUND
+    queue.FEW_FOUND = 0  # many found: the sorted list is walked for them, to the same answer
+    try:
+        assert queue.snapshot(c, sort="model", q="cat", ids_of="") == [j["id"] for j in sorted(every, key=queue.SORTS["model"]) if queue.found("cat", j)]
+        got = queue.snapshot(c, group="model", sort="seed", q="cat", limit=1000)
+    finally:
+        queue.FEW_FOUND = few_was
+    few = queue.snapshot(c, group="model", sort="seed", q="cat", limit=1000)
+    assert [j["id"] for j in got["pending"]] == [j["id"] for j in few["pending"]] and got["pending"] and (got["groups"], got["shown"]) == (few["groups"], few["shown"])
     # a job's place in the queue and when it starts: the same however the list is sorted, and as the queue moves
     c.executemany("INSERT INTO durations (prompt_id, model, width, height, steps, seconds, finished) VALUES (?, ?, ?, ?, ?, ?, 1)",  # each job's time is known
                   [(f"{m}{sz}{st}", m, sz, sz, st, sz * st / 1000) for (m,) in c.execute("SELECT DISTINCT k_model FROM job_info").fetchall()

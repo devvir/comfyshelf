@@ -328,8 +328,27 @@ BEGIN
   UPDATE images SET made_at = NEW.made_at + {AHEAD} WHERE missing = {IMG.QUEUED} AND profile = NEW.profile AND made_at <= NEW.made_at;
 END;
 """
+# the words of each job in line (job_info.d_text), indexed by their runs of three letters: a search in the Queue finds
+# a word anywhere in them from this index, not by reading every job. A job's words are found by its number in
+# job_words (a table's own row numbers change when a file is compacted, as an export is). Kept by triggers.
+JOB_TEXT = """
+CREATE TABLE IF NOT EXISTS job_words (n INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE);
+CREATE VIRTUAL TABLE IF NOT EXISTS job_text USING fts5(text, tokenize='trigram');
+CREATE TRIGGER IF NOT EXISTS tr_job_text_read AFTER INSERT ON job_info WHEN NEW.d_text IS NOT NULL
+BEGIN
+  DELETE FROM job_text WHERE rowid = (SELECT n FROM job_words WHERE id = NEW.id);
+  INSERT INTO job_words (id) SELECT NEW.id WHERE NOT EXISTS (SELECT 1 FROM job_words WHERE id = NEW.id);
+  INSERT INTO job_text (rowid, text) SELECT n, NEW.d_text FROM job_words WHERE id = NEW.id;
+END;
+CREATE TRIGGER IF NOT EXISTS tr_job_text_gone AFTER DELETE ON job_info
+BEGIN
+  DELETE FROM job_text WHERE rowid = (SELECT n FROM job_words WHERE id = OLD.id);
+  DELETE FROM job_words WHERE id = OLD.id;
+END;
+"""
 SCHEMA += MORE_INDEXES
 SCHEMA += RUNNING_NEWEST
+SCHEMA += JOB_TEXT
 SCHEMA += storage.TABLE + defined.TABLE  # attributes people give, and those root defines (app/attributes)
 from . import notify as _notify  # noqa: E402 - its tables (it reads the database only when it runs)
 SCHEMA += _notify.TABLE  # devices with notifications on, and each user's events
