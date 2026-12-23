@@ -35,8 +35,10 @@ def values(row) -> tuple[dict, dict | None]:
     row: the job (queue), with sig where its signature is known."""
     from . import comfymeta, db, live, made, media, workflow
     ran = json.loads(row["graph"])
-    said = made.read_extra(row["extra"] if "extra" in row.keys() else None)  # an enhance job: described as its image will be (made.py)
-    graph = said[0] if said else ran
+    extra = row["extra"] if "extra" in row.keys() else None
+    said = made.read_extra(extra)  # an enhance job: described as its image will be (made.py)
+    like = None if said else made.like_of(extra)  # a job with no prompt of its own (a video smoothed, recoloured): described as its source, as its file will be
+    graph = said[0] if said else like or ran
     try:
         meta = comfymeta.parse_graph(graph)
     except Exception:  # noqa: BLE001 - a workflow we don't understand: shown without its settings
@@ -46,7 +48,7 @@ def values(row) -> tuple[dict, dict | None]:
     vals = db.meta_values(meta)
     vals.update(sha256=sha_of(row["id"]), size=0, mtime_ns=0, path=f"job:{row['id']}", missing=QUEUED, width=int(w) if w.isdigit() else None,
                 height=int(hgt) if hgt.isdigit() else None, made_at=at, first_seen=at, last_seen=at, parse_error=None,
-                graph_json=json.dumps(graph), gen_sig=(row["sig"] if "sig" in row.keys() else None) or workflow.signature(graph), profile=row["profile"],
+                graph_json=json.dumps(graph), gen_sig=(row["sig"] if "sig" in row.keys() else None) or workflow.signature(ran if like else graph), profile=row["profile"],
                 kind=media.kind_of_graph(ran))
     return vals, meta
 

@@ -101,6 +101,17 @@ def read_extra(extra: str | dict | None) -> tuple[dict, tuple[int, int] | None] 
         return None
 
 
+def like_of(extra: str | dict | None) -> dict | None:
+    """The workflow a job's file will be described by when the job has no prompt of its own (like_extra), from the
+    job's extra data: its card in the gallery says the same while the job waits and runs."""
+    try:
+        ex = json.loads(extra) if isinstance(extra, str) else (extra or {})
+        like = ((ex.get("extra_pnginfo") or {}).get("comfyshelf") or {}).get(LIKE)
+    except (ValueError, AttributeError):
+        return None
+    return like if isinstance(like, dict) and like else None
+
+
 def read_text(comfyshelf_text: str | None) -> tuple[dict, tuple[int, int] | None] | None:
     """The same, from a file's "comfyshelf" text."""
     try:
