@@ -26,7 +26,7 @@ def build(b):
         motion = b.text(w.clip, MOTION, "Motion")
     with b.stage("Character and motion"):
         img, _ = load_image(b, "Character picture")
-        frames, audio, fps = load_video(b, "Motion video")
+        frames, audio, fps = load_video(b, "Motion video", seconds=12.0)  # 81 frames at most
     with b.stage("Size"):
         frames, width, height = video_size(b, frames, megapixels=0.4)
         n = b.add("GetImageSize", title="Frames in the video", image=frames)[2]

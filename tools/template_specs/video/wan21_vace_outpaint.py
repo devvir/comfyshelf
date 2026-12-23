@@ -20,7 +20,7 @@ def build(b):
     fast = b.add("LoraLoaderModelOnly", title="CausVid LoRA", lora_name="Wan21_CausVid_14B_T2V_lora_rank32.safetensors", strength_model=0.4, model=unet)[0]
     model = b.add("ModelSamplingSD3", model=fast, shift=8)[0]
     with b.stage("Video"):
-        frames, audio, fps = load_video(b)
+        frames, audio, fps = load_video(b, seconds=12.0)  # 81 frames at most
     with b.stage("New borders"):
         frames, _, _ = video_size(b, frames, megapixels=0.3)
         length = frames_up_to(b, frames)

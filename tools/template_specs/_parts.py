@@ -315,9 +315,12 @@ def smoother(b: Builder, frames: Out, times: int = 2) -> Out:
         return b.add("FrameInterpolate", interp_model=m[0], images=frames, multiplier=times)[0]
 
 
-def load_video(b: Builder, title: str = "Video") -> tuple[Out, Out, Out]:
-    """A video's frames, its sound and its frame rate."""
+def load_video(b: Builder, title: str = "Video", seconds: float = 0.0) -> tuple[Out, Out, Out]:
+    """A video's frames, its sound and its frame rate. seconds: only the video's first seconds are decoded (a step
+    that uses its first 81 frames at most), so a long video is not held whole in memory for them."""
     v = b.add("LoadVideo", title=title, file="example.mp4")
+    if seconds:
+        v = b.add("Video Slice", title=f"{title}: its first seconds", video=v[0], start_time=0.0, duration=seconds, strict_duration=False)
     c = b.add("GetVideoComponents", video=v[0])
     return c[0], c[1], c[2]
 

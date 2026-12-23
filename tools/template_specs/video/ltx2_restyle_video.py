@@ -28,7 +28,7 @@ def build(b):
     with b.stage("Prompt"):
         pos, neg = b.text(clip, PROMPT, "Prompt"), b.text(clip, NEGATIVE, "Negative prompt")
     with b.stage("Video and look"):
-        frames, _, _ = load_video(b)
+        frames, _, _ = load_video(b, seconds=18.0)  # 121 frames at most
         look, _ = load_image(b, "New first frame")
     with b.stage("Outlines"):
         frames = b.add("ShelfResizeVideo", title="Video size: the video's shape", frames=frames, scale_by=1.0, megapixels=0.88, size_step=64)[0]

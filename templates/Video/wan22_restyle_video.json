@@ -1,6 +1,6 @@
 {
- "last_node_id": 24,
- "last_link_id": 47,
+ "last_node_id": 25,
+ "last_link_id": 48,
  "config": {},
  "extra": {
   "ds": {
@@ -52,7 +52,7 @@
      "name": "VIDEO",
      "type": "VIDEO",
      "links": [
-      36
+      37
      ],
      "slot_index": 0
     }
@@ -67,7 +67,7 @@
    "title": "Video"
   },
   {
-   "id": 11,
+   "id": 12,
    "type": "LoadImage",
    "pos": [
     -420,
@@ -86,7 +86,7 @@
      "name": "IMAGE",
      "type": "IMAGE",
      "links": [
-      37
+      38
      ],
      "slot_index": 0
     },
@@ -107,7 +107,7 @@
    "title": "New look"
   },
   {
-   "id": 24,
+   "id": 25,
    "type": "81550053-706d-5749-901e-40eddf12e12e",
    "pos": [
     0,
@@ -125,12 +125,12 @@
     {
      "name": "Video",
      "type": "VIDEO",
-     "link": 36
+     "link": 37
     },
     {
      "name": "New look",
      "type": "IMAGE",
-     "link": 37
+     "link": 38
     },
     {
      "name": "Prompt",
@@ -202,7 +202,7 @@
      "name": "video",
      "type": "VIDEO",
      "links": [
-      39
+      40
      ]
     }
    ],
@@ -219,7 +219,7 @@
    ]
   },
   {
-   "id": 23,
+   "id": 24,
    "type": "SaveVideo",
    "pos": [
     520,
@@ -236,7 +236,7 @@
     {
      "name": "video",
      "type": "VIDEO",
-     "link": 39
+     "link": 40
     }
    ],
    "outputs": [
@@ -260,26 +260,26 @@
  ],
  "links": [
   [
-   36,
+   37,
    9,
    0,
-   24,
+   25,
    0,
    "VIDEO"
   ],
   [
-   37,
-   11,
+   38,
+   12,
    0,
-   24,
+   25,
    1,
    "IMAGE"
   ],
   [
-   39,
-   24,
+   40,
+   25,
    0,
-   23,
+   24,
    0,
    "VIDEO"
   ]
@@ -295,8 +295,8 @@
     "name": "Restyle a video by its outlines (Wan 2.2 Fun Control)",
     "state": {
      "lastGroupId": 6,
-     "lastNodeId": 22,
-     "lastLinkId": 47,
+     "lastNodeId": 23,
+     "lastLinkId": 48,
      "lastRerouteId": 0
     },
     "inputNode": {
@@ -311,7 +311,7 @@
     "outputNode": {
      "id": -20,
      "bounding": [
-      5760,
+      6160,
       0,
       120,
       60
@@ -331,7 +331,7 @@
       "name": "New look",
       "type": "IMAGE",
       "linkIds": [
-       11
+       12
       ],
       "label": "New look",
       "id": "1d47e4f4-4d98-5c28-8144-0ef7b30c60ca"
@@ -340,7 +340,7 @@
       "name": "Prompt",
       "type": "STRING",
       "linkIds": [
-       40
+       41
       ],
       "label": "Prompt",
       "id": "4eaff587-c938-5b19-a0ac-0511e4cf37ce"
@@ -349,7 +349,7 @@
       "name": "Negative prompt",
       "type": "STRING",
       "linkIds": [
-       41
+       42
       ],
       "label": "Negative prompt",
       "id": "328cdf6a-ebda-50a4-9186-bf84accdc1bc"
@@ -358,7 +358,7 @@
       "name": "Wan 2.2 Fun Control high-noise model",
       "type": "COMBO",
       "linkIds": [
-       42
+       43
       ],
       "label": "Wan 2.2 Fun Control high-noise model",
       "id": "564baca6-d5b2-564d-b08d-273603cdd9ce"
@@ -367,7 +367,7 @@
       "name": "Wan 2.2 Fun Control low-noise model",
       "type": "COMBO",
       "linkIds": [
-       43
+       44
       ],
       "label": "Wan 2.2 Fun Control low-noise model",
       "id": "f5b99471-1f15-5a8c-af50-a43c23146f4c"
@@ -376,7 +376,7 @@
       "name": "megapixels",
       "type": "FLOAT",
       "linkIds": [
-       44
+       45
       ],
       "label": "megapixels",
       "id": "e6d04332-f1fe-51a1-9b6b-350d1b67b11e"
@@ -385,7 +385,7 @@
       "name": "low threshold",
       "type": "FLOAT",
       "linkIds": [
-       45
+       46
       ],
       "label": "low threshold",
       "id": "b51dc25c-b226-54f2-acde-4f4435db6a47"
@@ -394,7 +394,7 @@
       "name": "high threshold",
       "type": "FLOAT",
       "linkIds": [
-       46
+       47
       ],
       "label": "high threshold",
       "id": "a9b67c49-f41b-538c-ae9b-dfca6d1fc430"
@@ -403,7 +403,7 @@
       "name": "seed",
       "type": "INT",
       "linkIds": [
-       47
+       48
       ],
       "label": "seed",
       "id": "9f48eec9-a9da-5aa5-8905-1b8d665b7e69"
@@ -414,7 +414,7 @@
       "name": "video",
       "type": "VIDEO",
       "linkIds": [
-       38
+       39
       ],
       "label": "video",
       "id": "9dcd4cc9-8609-5098-84e6-4255c2ef02e1"
@@ -485,8 +485,8 @@
         "name": "VAE",
         "type": "VAE",
         "links": [
-         16,
-         31
+         17,
+         32
         ],
         "slot_index": 0
        }
@@ -527,7 +527,7 @@
         "widget": {
          "name": "unet_name"
         },
-        "link": 42
+        "link": 43
        }
       ],
       "outputs": [
@@ -577,7 +577,7 @@
         "widget": {
          "name": "unet_name"
         },
-        "link": 43
+        "link": 44
        }
       ],
       "outputs": [
@@ -632,7 +632,7 @@
         "widget": {
          "name": "text"
         },
-        "link": 40
+        "link": 41
        }
       ],
       "outputs": [
@@ -640,7 +640,7 @@
         "name": "CONDITIONING",
         "type": "CONDITIONING",
         "links": [
-         14
+         15
         ],
         "slot_index": 0
        }
@@ -679,7 +679,7 @@
         "widget": {
          "name": "text"
         },
-        "link": 41
+        "link": 42
        }
       ],
       "outputs": [
@@ -687,7 +687,7 @@
         "name": "CONDITIONING",
         "type": "CONDITIONING",
         "links": [
-         15
+         16
         ],
         "slot_index": 0
        }
@@ -726,7 +726,7 @@
         "name": "MODEL",
         "type": "MODEL",
         "links": [
-         22
+         23
         ],
         "slot_index": 0
        }
@@ -764,7 +764,7 @@
         "name": "MODEL",
         "type": "MODEL",
         "links": [
-         26
+         27
         ],
         "slot_index": 0
        }
@@ -778,14 +778,14 @@
      },
      {
       "id": 10,
-      "type": "GetVideoComponents",
+      "type": "Video Slice",
       "pos": [
        1840,
        0
       ],
       "size": [
        340,
-       190
+       172
       ],
       "flags": {},
       "order": 1,
@@ -799,10 +799,51 @@
       ],
       "outputs": [
        {
+        "name": "VIDEO",
+        "type": "VIDEO",
+        "links": [
+         6
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "Video Slice"
+      },
+      "widgets_values": [
+       0.0,
+       12.0,
+       false
+      ],
+      "title": "Video: its first seconds"
+     },
+     {
+      "id": 11,
+      "type": "GetVideoComponents",
+      "pos": [
+       2240,
+       0
+      ],
+      "size": [
+       340,
+       190
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "video",
+        "type": "VIDEO",
+        "link": 6
+       }
+      ],
+      "outputs": [
+       {
         "name": "images",
         "type": "IMAGE",
         "links": [
-         6
+         7
         ],
         "slot_index": 0
        },
@@ -810,7 +851,7 @@
         "name": "audio",
         "type": "AUDIO",
         "links": [
-         34
+         35
         ],
         "slot_index": 1
        },
@@ -818,7 +859,7 @@
         "name": "fps",
         "type": "FLOAT",
         "links": [
-         33
+         34
         ],
         "slot_index": 2
        },
@@ -841,10 +882,10 @@
       "widgets_values": []
      },
      {
-      "id": 12,
+      "id": 13,
       "type": "ImageScaleToTotalPixels",
       "pos": [
-       2320,
+       2720,
        0
       ],
       "size": [
@@ -852,13 +893,13 @@
        172
       ],
       "flags": {},
-      "order": 2,
+      "order": 3,
       "mode": 0,
       "inputs": [
        {
         "name": "image",
         "type": "IMAGE",
-        "link": 6
+        "link": 7
        },
        {
         "name": "megapixels",
@@ -866,7 +907,7 @@
         "widget": {
          "name": "megapixels"
         },
-        "link": 44
+        "link": 45
        }
       ],
       "outputs": [
@@ -874,9 +915,9 @@
         "name": "IMAGE",
         "type": "IMAGE",
         "links": [
-         7,
          8,
-         10
+         9,
+         11
         ],
         "slot_index": 0
        }
@@ -892,10 +933,10 @@
       "title": "Video size: the picture's shape"
      },
      {
-      "id": 13,
+      "id": 14,
       "type": "GetImageSize",
       "pos": [
-       2720,
+       3120,
        0
       ],
       "size": [
@@ -903,13 +944,13 @@
        142
       ],
       "flags": {},
-      "order": 3,
+      "order": 4,
       "mode": 0,
       "inputs": [
        {
         "name": "image",
         "type": "IMAGE",
-        "link": 7
+        "link": 8
        }
       ],
       "outputs": [
@@ -917,8 +958,8 @@
         "name": "width",
         "type": "INT",
         "links": [
-         12,
-         17
+         13,
+         18
         ],
         "slot_index": 0
        },
@@ -926,8 +967,8 @@
         "name": "height",
         "type": "INT",
         "links": [
-         13,
-         18
+         14,
+         19
         ],
         "slot_index": 1
        },
@@ -945,10 +986,10 @@
       "title": "Video size"
      },
      {
-      "id": 14,
+      "id": 15,
       "type": "GetImageSize",
       "pos": [
-       2720,
+       3120,
        192
       ],
       "size": [
@@ -956,13 +997,13 @@
        142
       ],
       "flags": {},
-      "order": 3,
+      "order": 4,
       "mode": 0,
       "inputs": [
        {
         "name": "image",
         "type": "IMAGE",
-        "link": 8
+        "link": 9
        }
       ],
       "outputs": [
@@ -982,7 +1023,7 @@
         "name": "batch_size",
         "type": "INT",
         "links": [
-         9
+         10
         ],
         "slot_index": 2
        }
@@ -994,10 +1035,10 @@
       "title": "Frames in the video"
      },
      {
-      "id": 16,
+      "id": 17,
       "type": "Canny",
       "pos": [
-       2720,
+       3120,
        384
       ],
       "size": [
@@ -1005,13 +1046,13 @@
        142
       ],
       "flags": {},
-      "order": 3,
+      "order": 4,
       "mode": 0,
       "inputs": [
        {
         "name": "image",
         "type": "IMAGE",
-        "link": 10
+        "link": 11
        },
        {
         "name": "low_threshold",
@@ -1019,7 +1060,7 @@
         "widget": {
          "name": "low_threshold"
         },
-        "link": 45
+        "link": 46
        },
        {
         "name": "high_threshold",
@@ -1027,7 +1068,7 @@
         "widget": {
          "name": "high_threshold"
         },
-        "link": 46
+        "link": 47
        }
       ],
       "outputs": [
@@ -1035,7 +1076,7 @@
         "name": "IMAGE",
         "type": "IMAGE",
         "links": [
-         21
+         22
         ],
         "slot_index": 0
        }
@@ -1050,10 +1091,10 @@
       "title": "Outlines"
      },
      {
-      "id": 15,
+      "id": 16,
       "type": "ComfyMathExpression",
       "pos": [
-       3120,
+       3520,
        0
       ],
       "size": [
@@ -1061,13 +1102,13 @@
        280
       ],
       "flags": {},
-      "order": 4,
+      "order": 5,
       "mode": 0,
       "inputs": [
        {
         "name": "values.a",
         "type": "FLOAT,INT,BOOLEAN",
-        "link": 9
+        "link": 10
        }
       ],
       "outputs": [
@@ -1081,7 +1122,7 @@
         "name": "INT",
         "type": "INT",
         "links": [
-         19
+         20
         ],
         "slot_index": 1
        },
@@ -1101,10 +1142,10 @@
       "title": "Length"
      },
      {
-      "id": 17,
+      "id": 18,
       "type": "ImageScale",
       "pos": [
-       3120,
+       3520,
        330
       ],
       "size": [
@@ -1112,18 +1153,18 @@
        204
       ],
       "flags": {},
-      "order": 4,
+      "order": 5,
       "mode": 0,
       "inputs": [
        {
         "name": "image",
         "type": "IMAGE",
-        "link": 11
+        "link": 12
        },
        {
         "name": "width",
         "type": "INT",
-        "link": 12,
+        "link": 13,
         "widget": {
          "name": "width"
         }
@@ -1131,7 +1172,7 @@
        {
         "name": "height",
         "type": "INT",
-        "link": 13,
+        "link": 14,
         "widget": {
          "name": "height"
         }
@@ -1142,7 +1183,7 @@
         "name": "IMAGE",
         "type": "IMAGE",
         "links": [
-         20
+         21
         ],
         "slot_index": 0
        }
@@ -1159,10 +1200,10 @@
       "title": "New look, at the video's size"
      },
      {
-      "id": 18,
+      "id": 19,
       "type": "Wan22FunControlToVideo",
       "pos": [
-       3600,
+       4000,
        0
       ],
       "size": [
@@ -1170,28 +1211,28 @@
        334
       ],
       "flags": {},
-      "order": 5,
+      "order": 6,
       "mode": 0,
       "inputs": [
        {
         "name": "positive",
         "type": "CONDITIONING",
-        "link": 14
+        "link": 15
        },
        {
         "name": "negative",
         "type": "CONDITIONING",
-        "link": 15
+        "link": 16
        },
        {
         "name": "vae",
         "type": "VAE",
-        "link": 16
+        "link": 17
        },
        {
         "name": "width",
         "type": "INT",
-        "link": 17,
+        "link": 18,
         "widget": {
          "name": "width"
         }
@@ -1199,7 +1240,7 @@
        {
         "name": "height",
         "type": "INT",
-        "link": 18,
+        "link": 19,
         "widget": {
          "name": "height"
         }
@@ -1207,7 +1248,7 @@
        {
         "name": "length",
         "type": "INT",
-        "link": 19,
+        "link": 20,
         "widget": {
          "name": "length"
         }
@@ -1215,12 +1256,12 @@
        {
         "name": "ref_image",
         "type": "IMAGE",
-        "link": 20
+        "link": 21
        },
        {
         "name": "control_video",
         "type": "IMAGE",
-        "link": 21
+        "link": 22
        }
       ],
       "outputs": [
@@ -1228,8 +1269,8 @@
         "name": "positive",
         "type": "CONDITIONING",
         "links": [
-         23,
-         27
+         24,
+         28
         ],
         "slot_index": 0
        },
@@ -1237,8 +1278,8 @@
         "name": "negative",
         "type": "CONDITIONING",
         "links": [
-         24,
-         28
+         25,
+         29
         ],
         "slot_index": 1
        },
@@ -1246,7 +1287,7 @@
         "name": "latent",
         "type": "LATENT",
         "links": [
-         25
+         26
         ],
         "slot_index": 2
        }
@@ -1263,10 +1304,10 @@
       "title": "Size and length"
      },
      {
-      "id": 19,
+      "id": 20,
       "type": "KSamplerAdvanced",
       "pos": [
-       4000,
+       4400,
        0
       ],
       "size": [
@@ -1274,28 +1315,28 @@
        442
       ],
       "flags": {},
-      "order": 6,
+      "order": 7,
       "mode": 0,
       "inputs": [
        {
         "name": "model",
         "type": "MODEL",
-        "link": 22
+        "link": 23
        },
        {
         "name": "positive",
         "type": "CONDITIONING",
-        "link": 23
+        "link": 24
        },
        {
         "name": "negative",
         "type": "CONDITIONING",
-        "link": 24
+        "link": 25
        },
        {
         "name": "latent_image",
         "type": "LATENT",
-        "link": 25
+        "link": 26
        },
        {
         "name": "noise_seed",
@@ -1303,7 +1344,7 @@
         "widget": {
          "name": "noise_seed"
         },
-        "link": 47
+        "link": 48
        }
       ],
       "outputs": [
@@ -1311,7 +1352,7 @@
         "name": "LATENT",
         "type": "LATENT",
         "links": [
-         29
+         30
         ],
         "slot_index": 0
        }
@@ -1334,10 +1375,10 @@
       "title": "Motion (high-noise model)"
      },
      {
-      "id": 20,
+      "id": 21,
       "type": "KSamplerAdvanced",
       "pos": [
-       4400,
+       4800,
        0
       ],
       "size": [
@@ -1345,28 +1386,28 @@
        442
       ],
       "flags": {},
-      "order": 7,
+      "order": 8,
       "mode": 0,
       "inputs": [
        {
         "name": "model",
         "type": "MODEL",
-        "link": 26
+        "link": 27
        },
        {
         "name": "positive",
         "type": "CONDITIONING",
-        "link": 27
+        "link": 28
        },
        {
         "name": "negative",
         "type": "CONDITIONING",
-        "link": 28
+        "link": 29
        },
        {
         "name": "latent_image",
         "type": "LATENT",
-        "link": 29
+        "link": 30
        }
       ],
       "outputs": [
@@ -1374,7 +1415,7 @@
         "name": "LATENT",
         "type": "LATENT",
         "links": [
-         30
+         31
         ],
         "slot_index": 0
        }
@@ -1397,10 +1438,10 @@
       "title": "Detail (low-noise model)"
      },
      {
-      "id": 21,
+      "id": 22,
       "type": "VAEDecodeTiled",
       "pos": [
-       4800,
+       5200,
        0
       ],
       "size": [
@@ -1408,18 +1449,18 @@
        230
       ],
       "flags": {},
-      "order": 8,
+      "order": 9,
       "mode": 0,
       "inputs": [
        {
         "name": "samples",
         "type": "LATENT",
-        "link": 30
+        "link": 31
        },
        {
         "name": "vae",
         "type": "VAE",
-        "link": 31
+        "link": 32
        }
       ],
       "outputs": [
@@ -1427,7 +1468,7 @@
         "name": "IMAGE",
         "type": "IMAGE",
         "links": [
-         32
+         33
         ],
         "slot_index": 0
        }
@@ -1443,10 +1484,10 @@
       ]
      },
      {
-      "id": 22,
+      "id": 23,
       "type": "CreateVideo",
       "pos": [
-       5280,
+       5680,
        0
       ],
       "size": [
@@ -1454,18 +1495,18 @@
        262
       ],
       "flags": {},
-      "order": 9,
+      "order": 10,
       "mode": 0,
       "inputs": [
        {
         "name": "images",
         "type": "IMAGE",
-        "link": 32
+        "link": 33
        },
        {
         "name": "fps",
         "type": "FLOAT",
-        "link": 33,
+        "link": 34,
         "widget": {
          "name": "fps"
         }
@@ -1473,7 +1514,7 @@
        {
         "name": "audio",
         "type": "AUDIO",
-        "link": 34
+        "link": 35
        }
       ],
       "outputs": [
@@ -1481,7 +1522,7 @@
         "name": "VIDEO",
         "type": "VIDEO",
         "links": [
-         38
+         39
         ],
         "slot_index": 0
        }
@@ -1528,7 +1569,7 @@
       "bounding": [
        1410,
        -70,
-       800,
+       1200,
        402
       ],
       "color": "#3f789e",
@@ -1538,7 +1579,7 @@
      {
       "title": "Outlines",
       "bounding": [
-       2290,
+       2690,
        -70,
        1200,
        644
@@ -1550,7 +1591,7 @@
      {
       "title": "Generate",
       "bounding": [
-       3570,
+       3970,
        -70,
        1600,
        552
@@ -1562,7 +1603,7 @@
      {
       "title": "Save",
       "bounding": [
-       5250,
+       5650,
        -70,
        800,
        372
@@ -1617,13 +1658,13 @@
       "id": 6,
       "origin_id": 10,
       "origin_slot": 0,
-      "target_id": 12,
+      "target_id": 11,
       "target_slot": 0,
-      "type": "IMAGE"
+      "type": "VIDEO"
      },
      {
       "id": 7,
-      "origin_id": 12,
+      "origin_id": 11,
       "origin_slot": 0,
       "target_id": 13,
       "target_slot": 0,
@@ -1631,7 +1672,7 @@
      },
      {
       "id": 8,
-      "origin_id": 12,
+      "origin_id": 13,
       "origin_slot": 0,
       "target_id": 14,
       "target_slot": 0,
@@ -1639,222 +1680,230 @@
      },
      {
       "id": 9,
-      "origin_id": 14,
-      "origin_slot": 2,
-      "target_id": 15,
-      "target_slot": 0,
-      "type": "INT"
-     },
-     {
-      "id": 10,
-      "origin_id": 12,
+      "origin_id": 13,
       "origin_slot": 0,
-      "target_id": 16,
+      "target_id": 15,
       "target_slot": 0,
       "type": "IMAGE"
      },
      {
+      "id": 10,
+      "origin_id": 15,
+      "origin_slot": 2,
+      "target_id": 16,
+      "target_slot": 0,
+      "type": "INT"
+     },
+     {
       "id": 11,
-      "origin_id": -10,
-      "origin_slot": 1,
+      "origin_id": 13,
+      "origin_slot": 0,
       "target_id": 17,
       "target_slot": 0,
       "type": "IMAGE"
      },
      {
       "id": 12,
-      "origin_id": 13,
-      "origin_slot": 0,
-      "target_id": 17,
-      "target_slot": 1,
-      "type": "INT"
+      "origin_id": -10,
+      "origin_slot": 1,
+      "target_id": 18,
+      "target_slot": 0,
+      "type": "IMAGE"
      },
      {
       "id": 13,
-      "origin_id": 13,
-      "origin_slot": 1,
-      "target_id": 17,
-      "target_slot": 2,
+      "origin_id": 14,
+      "origin_slot": 0,
+      "target_id": 18,
+      "target_slot": 1,
       "type": "INT"
      },
      {
       "id": 14,
-      "origin_id": 3,
-      "origin_slot": 0,
+      "origin_id": 14,
+      "origin_slot": 1,
       "target_id": 18,
-      "target_slot": 0,
-      "type": "CONDITIONING"
+      "target_slot": 2,
+      "type": "INT"
      },
      {
       "id": 15,
-      "origin_id": 4,
+      "origin_id": 3,
       "origin_slot": 0,
-      "target_id": 18,
-      "target_slot": 1,
+      "target_id": 19,
+      "target_slot": 0,
       "type": "CONDITIONING"
      },
      {
       "id": 16,
+      "origin_id": 4,
+      "origin_slot": 0,
+      "target_id": 19,
+      "target_slot": 1,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 17,
       "origin_id": 2,
       "origin_slot": 0,
-      "target_id": 18,
+      "target_id": 19,
       "target_slot": 2,
       "type": "VAE"
      },
      {
-      "id": 17,
-      "origin_id": 13,
-      "origin_slot": 0,
-      "target_id": 18,
-      "target_slot": 3,
-      "type": "INT"
-     },
-     {
       "id": 18,
-      "origin_id": 13,
-      "origin_slot": 1,
-      "target_id": 18,
-      "target_slot": 4,
+      "origin_id": 14,
+      "origin_slot": 0,
+      "target_id": 19,
+      "target_slot": 3,
       "type": "INT"
      },
      {
       "id": 19,
-      "origin_id": 15,
+      "origin_id": 14,
       "origin_slot": 1,
-      "target_id": 18,
-      "target_slot": 5,
+      "target_id": 19,
+      "target_slot": 4,
       "type": "INT"
      },
      {
       "id": 20,
-      "origin_id": 17,
+      "origin_id": 16,
+      "origin_slot": 1,
+      "target_id": 19,
+      "target_slot": 5,
+      "type": "INT"
+     },
+     {
+      "id": 21,
+      "origin_id": 18,
       "origin_slot": 0,
-      "target_id": 18,
+      "target_id": 19,
       "target_slot": 6,
       "type": "IMAGE"
      },
      {
-      "id": 21,
-      "origin_id": 16,
+      "id": 22,
+      "origin_id": 17,
       "origin_slot": 0,
-      "target_id": 18,
+      "target_id": 19,
       "target_slot": 7,
       "type": "IMAGE"
      },
      {
-      "id": 22,
+      "id": 23,
       "origin_id": 6,
       "origin_slot": 0,
-      "target_id": 19,
+      "target_id": 20,
       "target_slot": 0,
       "type": "MODEL"
      },
      {
-      "id": 23,
-      "origin_id": 18,
-      "origin_slot": 0,
-      "target_id": 19,
-      "target_slot": 1,
-      "type": "CONDITIONING"
-     },
-     {
       "id": 24,
-      "origin_id": 18,
-      "origin_slot": 1,
-      "target_id": 19,
-      "target_slot": 2,
+      "origin_id": 19,
+      "origin_slot": 0,
+      "target_id": 20,
+      "target_slot": 1,
       "type": "CONDITIONING"
      },
      {
       "id": 25,
-      "origin_id": 18,
+      "origin_id": 19,
+      "origin_slot": 1,
+      "target_id": 20,
+      "target_slot": 2,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 26,
+      "origin_id": 19,
       "origin_slot": 2,
-      "target_id": 19,
+      "target_id": 20,
       "target_slot": 3,
       "type": "LATENT"
      },
      {
-      "id": 26,
+      "id": 27,
       "origin_id": 8,
       "origin_slot": 0,
-      "target_id": 20,
+      "target_id": 21,
       "target_slot": 0,
       "type": "MODEL"
      },
      {
-      "id": 27,
-      "origin_id": 18,
-      "origin_slot": 0,
-      "target_id": 20,
-      "target_slot": 1,
-      "type": "CONDITIONING"
-     },
-     {
       "id": 28,
-      "origin_id": 18,
-      "origin_slot": 1,
-      "target_id": 20,
-      "target_slot": 2,
+      "origin_id": 19,
+      "origin_slot": 0,
+      "target_id": 21,
+      "target_slot": 1,
       "type": "CONDITIONING"
      },
      {
       "id": 29,
       "origin_id": 19,
-      "origin_slot": 0,
-      "target_id": 20,
-      "target_slot": 3,
-      "type": "LATENT"
+      "origin_slot": 1,
+      "target_id": 21,
+      "target_slot": 2,
+      "type": "CONDITIONING"
      },
      {
       "id": 30,
       "origin_id": 20,
       "origin_slot": 0,
       "target_id": 21,
-      "target_slot": 0,
+      "target_slot": 3,
       "type": "LATENT"
      },
      {
       "id": 31,
-      "origin_id": 2,
-      "origin_slot": 0,
-      "target_id": 21,
-      "target_slot": 1,
-      "type": "VAE"
-     },
-     {
-      "id": 32,
       "origin_id": 21,
       "origin_slot": 0,
       "target_id": 22,
       "target_slot": 0,
-      "type": "IMAGE"
+      "type": "LATENT"
+     },
+     {
+      "id": 32,
+      "origin_id": 2,
+      "origin_slot": 0,
+      "target_id": 22,
+      "target_slot": 1,
+      "type": "VAE"
      },
      {
       "id": 33,
-      "origin_id": 10,
+      "origin_id": 22,
+      "origin_slot": 0,
+      "target_id": 23,
+      "target_slot": 0,
+      "type": "IMAGE"
+     },
+     {
+      "id": 34,
+      "origin_id": 11,
       "origin_slot": 2,
-      "target_id": 22,
+      "target_id": 23,
       "target_slot": 1,
       "type": "FLOAT"
      },
      {
-      "id": 34,
-      "origin_id": 10,
+      "id": 35,
+      "origin_id": 11,
       "origin_slot": 1,
-      "target_id": 22,
+      "target_id": 23,
       "target_slot": 2,
       "type": "AUDIO"
      },
      {
-      "id": 38,
-      "origin_id": 22,
+      "id": 39,
+      "origin_id": 23,
       "origin_slot": 0,
       "target_id": -20,
       "target_slot": 0,
       "type": "VIDEO"
      },
      {
-      "id": 40,
+      "id": 41,
       "origin_id": -10,
       "origin_slot": 2,
       "target_id": 3,
@@ -1862,7 +1911,7 @@
       "type": "STRING"
      },
      {
-      "id": 41,
+      "id": 42,
       "origin_id": -10,
       "origin_slot": 3,
       "target_id": 4,
@@ -1870,7 +1919,7 @@
       "type": "STRING"
      },
      {
-      "id": 42,
+      "id": 43,
       "origin_id": -10,
       "origin_slot": 4,
       "target_id": 5,
@@ -1878,7 +1927,7 @@
       "type": "COMBO"
      },
      {
-      "id": 43,
+      "id": 44,
       "origin_id": -10,
       "origin_slot": 5,
       "target_id": 7,
@@ -1886,34 +1935,34 @@
       "type": "COMBO"
      },
      {
-      "id": 44,
-      "origin_id": -10,
-      "origin_slot": 6,
-      "target_id": 12,
-      "target_slot": 1,
-      "type": "FLOAT"
-     },
-     {
       "id": 45,
       "origin_id": -10,
-      "origin_slot": 7,
-      "target_id": 16,
+      "origin_slot": 6,
+      "target_id": 13,
       "target_slot": 1,
       "type": "FLOAT"
      },
      {
       "id": 46,
       "origin_id": -10,
-      "origin_slot": 8,
-      "target_id": 16,
-      "target_slot": 2,
+      "origin_slot": 7,
+      "target_id": 17,
+      "target_slot": 1,
       "type": "FLOAT"
      },
      {
       "id": 47,
       "origin_id": -10,
+      "origin_slot": 8,
+      "target_id": 17,
+      "target_slot": 2,
+      "type": "FLOAT"
+     },
+     {
+      "id": 48,
+      "origin_id": -10,
       "origin_slot": 9,
-      "target_id": 19,
+      "target_id": 20,
       "target_slot": 4,
       "type": "INT"
      }

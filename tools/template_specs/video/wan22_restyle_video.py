@@ -19,7 +19,7 @@ def build(b):
     w = Base(b, PROMPT)
     pair = experts(b, "control")
     with b.stage("Video and look"):
-        frames, audio, fps = load_video(b)
+        frames, audio, fps = load_video(b, seconds=12.0)  # 81 frames at most
         look, _ = load_image(b, "New look")
     with b.stage("Outlines"):
         frames, width, height = video_size(b, frames)
