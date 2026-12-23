@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from . import background, db, events, routes, workers
+from . import background, cancellable, db, events, routes, workers
 
 
 @asynccontextmanager
@@ -100,14 +100,16 @@ def create_app() -> FastAPI:
     for check in (engine_page_reads, careful_headers, signed_in):  # the last one added sees a request first
         app.middleware("http")(check)
     app.exception_handler(PermissionError)(not_allowed)
+    app.exception_handler(cancellable.Gone)(cancellable.gone)
     for r in routes.all_routers():
         for route in r.routes:  # each route is one piece of work on the database: kept whole, or undone (db.owned)
             if hasattr(route, "endpoint") and not inspect.iscoroutinefunction(route.endpoint) and not getattr(route.endpoint, "_owned", False):
-                work = db.owned(route.endpoint)
+                work = cancellable.stoppable(db.owned(route.endpoint))  # and stopped when its client goes away, if it only reads (cancellable.py)
                 work.__signature__ = inspect.signature(route.endpoint, eval_str=True)  # its types, read where it was written
                 work._owned = True
                 route.endpoint = work
         app.include_router(r)
+    app.add_middleware(cancellable.StopsWithClient)  # added last: it is the one that hears the client
     return app
 
 

@@ -1,10 +1,10 @@
 """The Queue tab: ComfyShelf's queue (jobqueue.py): moving, pausing, stopping and cancelling jobs, the finished ones."""
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel
 
-from .. import cancellable, comfy, context, db, events, jobqueue, may, queue, users
+from .. import comfy, context, db, events, jobqueue, may, queue, users
 
 from .. import schemas as S
 from ..states import JOB
@@ -38,18 +38,11 @@ def _own(ids: list[str], change: bool = False) -> list[str]:
 
 
 @router.get("/api/queue", response_model=S.QueueData)
-async def get_queue(request: Request, q: str = "", group: str = "", offset: int = 0, limit: int = 100, sort: str = "", desc: bool = False,
-                    light: bool = False):
+def get_queue(q: str = "", group: str = "", offset: int = 0, limit: int = 100, sort: str = "", desc: bool = False, light: bool = False):
     """light: the running jobs and the page alone (what the tab shows first); the queue's sums and the finished jobs
-    are asked for beside it (/api/queue/totals, /api/queue/finished). A request the page dropped (the search typed
-    on, another sort chosen) is not worked out to the end (cancellable.py)."""
-    try:
-        return await cancellable.answer(request, lambda c: queue.snapshot(c, context.monitor, q=q, group=group, offset=offset,
-                                                                          limit=min(max(limit, 1), 500), sort=sort, desc=desc, light=light))
-    except queue.QueueError as e:
-        raise HTTPException(409, str(e))
-    except comfy.ComfyError as e:
-        raise HTTPException(502, str(e))
+    are asked for beside it (/api/queue/totals, /api/queue/finished)."""
+    return _run(lambda: queue.snapshot(db.connect(), context.monitor, q=q, group=group, offset=offset,
+                                       limit=min(max(limit, 1), 500), sort=sort, desc=desc, light=light))
 
 
 @router.get("/api/queue/totals", response_model=S.QueueTotals)

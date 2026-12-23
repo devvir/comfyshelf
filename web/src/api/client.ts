@@ -23,7 +23,23 @@ const reason = (e: unknown, r: Response): string => {
   return typeof d === 'string' ? d : d !== undefined ? JSON.stringify(d) : typeof e === 'string' && e ? e : `${r.status} ${r.statusText}`;
 };
 
-export const client = createClient<paths>({ querySerializer: { array: { style: 'form', explode: true } } });
+export const client = createClient<paths>({ querySerializer: { array: { style: 'form', explode: true } }, fetch: request => globalThis.fetch(request) });
+
+// A request made while a query is being read is that query's: dropped with it. A page asks again as its user types,
+// sorts or moves on, and only the last answer matters: the query library aborts the read it no longer wants
+// (queries.ts: reading), and the server then stops working it out (app/cancellable.py). Set in one place, here, so
+// that no query has to pass its own signal along.
+let reading: AbortSignal | undefined;
+/** `read()` with every request it makes at once tied to `signal`: aborted when the signal is. */
+export function during<T>(signal: AbortSignal, read: () => T): T {
+  const was = reading;
+  reading = signal;
+  try { return read(); } finally { reading = was; }
+}
+for (const method of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const) {
+  const call = client[method] as (path: unknown, init?: Record<string, unknown>) => unknown;
+  (client as unknown as Record<string, unknown>)[method] = (path: unknown, init?: Record<string, unknown>) => call(path, reading ? { signal: reading, ...init } : init);
+}
 
 /** Called when the server says "sign in" (a password was set, or the session ended): the page asks for it. */
 export const signedOut = new Set<() => void>();

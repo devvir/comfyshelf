@@ -1,7 +1,7 @@
 // Everything read from the server, cached and refreshed by TanStack Query. A change made here refreshes
 // whatever shows it (refresh.*), so no view has to remember to redraw another.
-import { QueryClient, keepPreviousData, useQuery } from '@tanstack/react-query';
-import { client, ok } from './client';
+import { QueryClient, keepPreviousData, useQuery, type DefaultOptions } from '@tanstack/react-query';
+import { client, during, ok } from './client';
 import { K, type Key } from './keys';
 
 export { K };
@@ -11,8 +11,15 @@ import { isVideo } from '../lib/format';
 import { session } from '../store/session';
 import { live } from '../lib/events';
 
+// reading: every query's read runs with its requests tied to the query's own signal (client.ts: during). A query
+// nobody shows any more (the search typed on, another sort or page, a panel closed) or that is asked again while it
+// is still being read aborts its request, so only the last one asked is worked out and answered. (The library calls
+// this hook a "persister": it is its one place to wrap every query's read.) A read asked for in code, with no view
+// showing it (fetchQuery: a step of an action that waits for it), is left alone: it is not a view's to drop.
+const reading: NonNullable<DefaultOptions['queries']>['persister'] = (read, context, query) =>
+  query.getObserversCount() ? during(context.signal, () => read(context)) : read(context);
 export const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 5_000, refetchOnWindowFocus: false, retry: 1 } },
+  defaultOptions: { queries: { staleTime: 5_000, refetchOnWindowFocus: false, retry: 1, persister: reading } },
 });
 
 /** The gallery's query (filters, sort, page), as /api/images takes it; the sidebar and navigator take the same. */
@@ -137,8 +144,7 @@ export const useJobs = () => useQuery({
 // the running jobs and the page of the list first, alone (light); the queue's sums (time left, duplicates) and the
 // finished jobs beside them, each when it comes and read again less often: the tab shows without waiting for them
 export const useQueue = (params: QueueQuery, enabled: boolean) => useQuery({
-  // signal: a request for a list no longer shown (the search typed on, another sort) is dropped, and the server stops working it out
-  queryKey: [K.queue, params], queryFn: ({ signal }) => ok(client.GET('/api/queue', { params: { query: { ...params, light: true } }, signal })), enabled, placeholderData: keepPreviousData,
+  queryKey: [K.queue, params], queryFn: () => ok(client.GET('/api/queue', { params: { query: { ...params, light: true } } })), enabled, placeholderData: keepPreviousData,
   refetchInterval: SAFETY, staleTime: 0,  // read again when jobs are queued, start, end or are moved (queue/listeners.ts)
 });
 export const QUEUE_TOTALS = 'queue-totals', QUEUE_FINISHED = 'queue-finished';

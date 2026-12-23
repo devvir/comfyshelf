@@ -235,6 +235,23 @@ the old state.
 A layer must give the same result when it is applied twice. Actions that compute something first keep waiting for
 the server: queueing a task, Enhance, scans, installs and signing in.
 
+### Only the last request matters
+
+A view asks again whenever its user types, sorts, changes page or moves on. Only the answer to the last request is
+used, and the earlier ones are not worked out. Nothing has to be written for this: it is in place for every query
+and every route.
+
+| Where | What happens |
+|---|---|
+| The page (`web/src/api/queries.ts`, `client.ts`) | A request made while a query is read belongs to that query. The request is aborted when no view shows the query any more, or when the query is refreshed again before its answer. |
+| The server (`app/cancellable.py`) | A `GET` under `/api/` is watched for its client going away. The database is then told to stop the work for that request, and the work is undone. |
+
+Three rules follow:
+
+- A route that changes something is never a `GET`. A `POST`, `PUT` or `DELETE` is carried out whoever waits.
+- A read that an action waits for (`queryClient.fetchQuery`) is not aborted: no view owns it.
+- A search box waits for a pause in the typing before it asks (`useDebouncedCallback`).
+
 ## Tests
 
 ```bash
