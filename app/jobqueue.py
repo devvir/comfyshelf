@@ -297,6 +297,7 @@ stopping: dict[str, float] = {}  # running jobs that were cancelled, and when: t
 
 LOST_AT_MOST = 2  # times a job goes back in line after its engine restarted under it; once more, and it has failed
 _lost: dict[str, int] = {}  # job -> how often its engine restarted while running it (since this server started)
+_lost_ram: dict[str, tuple[int, int]] = {}  # job -> the most memory its engine, and the other engines together, were seen to hold then
 
 
 def _finish(c, pid: str, state: str, error: str | None = None, where: str | None = None) -> None:
@@ -640,6 +641,18 @@ def _again(c, run: dict, eng: engines.Engine, all_: engines.Engines) -> bool:
     return True
 
 
+def _lost_text(held: int, others: int) -> str:
+    """Why a job failed whose engine stopped under it every time, with the memory it held: what tells a job too
+    large for the machine from one that ran beside others."""
+    out = f"The engine stopped {LOST_AT_MOST + 1} times while running this job, most likely for lack of memory."
+    mem = _memory()
+    if held and mem:
+        out += f" Its engine held up to {_gb(held)} GB of the machine's {_gb(mem.total)} GB."
+        if others:
+            out += f" The other engines held {_gb(others)} GB at the same time."
+    return out
+
+
 def _gb(n: int) -> str:
     return f"{n / 2 ** 30:.0f}"
 
@@ -790,11 +803,15 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
                 eng.models = frozenset()  # restarted: it holds nothing
                 _seen(c, run["id"], eng.job_ram)  # what it held when last seen: the job is not run beside another again without room for that
                 _lost[run["id"]] = _lost.get(run["id"], 0) + 1
+                busy = {r[0] for r in c.execute(f"SELECT engine FROM queue WHERE state = '{JOB.RUNNING}' AND id != ?", (run["id"],))}
+                others = sum(e.job_ram for e in [*all_, *all_.side] if e is not eng and e.id in busy)  # those running a job now
+                was = _lost_ram.get(run["id"], (0, 0))
+                _lost_ram[run["id"]] = (max(was[0], eng.job_ram), max(was[1], others))
                 if _lost[run["id"]] > LOST_AT_MOST:
                     # the same job, its engine gone each time (out of memory, most often): run again it would only
                     # take the engine down again, every few minutes, for good
                     _lost.pop(run["id"])
-                    _finish(c, run["id"], JOB.FAILED, f"The engine stopped {LOST_AT_MOST + 1} times while running this job. The machine may be out of memory for it.")
+                    _finish(c, run["id"], JOB.FAILED, _lost_text(*_lost_ram.pop(run["id"])))
                 else:
                     c.execute(f"UPDATE queue SET state = '{JOB.WAITING}', position=?, engine=NULL, why=NULL WHERE id=?", (_top(c), run["id"]))
                 c.commit()

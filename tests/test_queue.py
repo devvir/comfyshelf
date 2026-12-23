@@ -309,12 +309,14 @@ def test_a_job_whose_engine_keeps_restarting_under_it_fails_after_a_few_times(en
     again, for good. After LOST_AT_MOST returns the job has failed, saying why, and the next job runs."""
     c, fc, client = env
     fc.run_seconds = 30
+    fc.state = {"card": {"total": 32 * 2 ** 30, "used": 0}, "models": [], "ram": 41 * 2 ** 30}  # its engine's process: 41 GB
     a, b = jobqueue.add(c, graph(1)), jobqueue.add(c, graph(2))
     jobqueue.set_paused(c, False)
     for lost in range(jobqueue.LOST_AT_MOST + 1):
         tick(c, client)
         assert jobqueue.running(c)["id"] == a, lost
         started(fc, a)
+        tick(c, client)  # at work: what its engine holds is seen
         with fc.lock:
             fc.interrupted.add(a)
         t0 = time.time()
@@ -327,6 +329,7 @@ def test_a_job_whose_engine_keeps_restarting_under_it_fails_after_a_few_times(en
     tick(c, client)
     row = c.execute("SELECT state, error FROM queue WHERE id = ?", (a,)).fetchone()
     assert row["state"] == "failed" and "stopped" in row["error"], dict(row)
+    assert "most likely for lack of memory. Its engine held up to 41 GB of the machine's" in row["error"], row["error"]  # what tells why
     tick(c, client)
     assert jobqueue.running(c)["id"] == b
 

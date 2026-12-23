@@ -1,6 +1,6 @@
 {
- "last_node_id": 20,
- "last_link_id": 31,
+ "last_node_id": 18,
+ "last_link_id": 30,
  "config": {},
  "extra": {
   "ds": {
@@ -13,7 +13,7 @@
   "shelf": {
    "title": "Redraw a video (Wan 2.2)",
    "purpose": "Sharper detail in a video, like a hires pass for pictures.",
-   "description": "The video is resized to about 1280×720 (megapixels: 0.88; 0.38 keeps Wan's 832×480), then Wan 2.2's low-noise model, the one that draws detail, redraws it at a low denoise: motion and composition stay, detail and sharpness come back. Denoise sets how much changes: 0.2 is light, 0.4 redraws more. Describe the video in the prompt. Any length works: the video is redrawn in overlapping windows of 81 frames. The sound and frame rate are kept. For faded colours, use Fix colours first.",
+   "description": "Wan 2.2's low-noise model, the one that draws detail, redraws the video at a low denoise: motion and composition stay, detail and sharpness come back. The video keeps its size, its frames, its frame rate and its sound. To make it larger too, upscale it first and redraw the larger video. Denoise sets how much changes: 0.2 is light, 0.4 redraws more. Describe the video in the prompt. Any length works: the video is redrawn in overlapping windows of 81 frames. For faded colours, use Fix colours first.",
    "tags": [
     "Video",
     "Upscale",
@@ -25,7 +25,6 @@
    "tips": {
     "Prompt": "What the video shows. It starts as the video's latest prompt.",
     "Wan low-noise model": "The Wan 2.2 model that draws the detail.",
-    "megapixels": "The size the video is redrawn at. 0.88 is about 1280×720, and 0.38 keeps Wan's 832×480. Larger is sharper but slower.",
     "denoise": "How much of the video changes. 0.2 adds detail lightly, and 0.4 redraws more. Motion and composition stay either way."
    },
    "stages": [
@@ -75,7 +74,7 @@
    "title": "Video"
   },
   {
-   "id": 20,
+   "id": 18,
    "type": "6da790f3-7ee8-597d-b0af-dd5b7d6fb497",
    "pos": [
     0,
@@ -83,7 +82,7 @@
    ],
    "size": [
     440,
-    346
+    314
    ],
    "flags": {},
    "order": 1,
@@ -108,14 +107,6 @@
      "type": "COMBO",
      "widget": {
       "name": "Wan low-noise model"
-     },
-     "link": null
-    },
-    {
-     "name": "megapixels",
-     "type": "FLOAT",
-     "widget": {
-      "name": "megapixels"
      },
      "link": null
     },
@@ -149,13 +140,12 @@
    "widgets_values": [
     "Sharp details, clear focus, natural colours, high quality video.",
     "wan2.2_t2v_low_noise_14B_fp8_scaled.safetensors",
-    0.88,
     0,
     0.3
    ]
   },
   {
-   "id": 19,
+   "id": 17,
    "type": "SaveVideo",
    "pos": [
     520,
@@ -199,15 +189,15 @@
    24,
    9,
    0,
-   20,
+   18,
    0,
    "VIDEO"
   ],
   [
    26,
-   20,
+   18,
    0,
-   19,
+   17,
    0,
    "VIDEO"
   ]
@@ -223,8 +213,8 @@
     "name": "Redraw a video (Wan 2.2)",
     "state": {
      "lastGroupId": 6,
-     "lastNodeId": 18,
-     "lastLinkId": 31,
+     "lastNodeId": 16,
+     "lastLinkId": 30,
      "lastRerouteId": 0
     },
     "inputNode": {
@@ -233,13 +223,13 @@
       -260,
       0,
       120,
-      160
+      140
      ]
     },
     "outputNode": {
      "id": -20,
      "bounding": [
-      6560,
+      5760,
       0,
       120,
       60
@@ -274,19 +264,10 @@
       "id": "481e96ec-9a50-5a31-b35e-51a31e7403e7"
      },
      {
-      "name": "megapixels",
-      "type": "FLOAT",
-      "linkIds": [
-       29
-      ],
-      "label": "megapixels",
-      "id": "451da0b0-f064-59cc-8695-89a67d35ac6e"
-     },
-     {
       "name": "seed",
       "type": "INT",
       "linkIds": [
-       30
+       29
       ],
       "label": "seed",
       "id": "1e5c79a2-a7ce-592c-aaba-80e22ccb9031"
@@ -295,7 +276,7 @@
       "name": "denoise",
       "type": "FLOAT",
       "linkIds": [
-       31
+       30
       ],
       "label": "denoise",
       "id": "4d2c26ca-d207-526b-8444-312fd0983a31"
@@ -377,8 +358,8 @@
         "name": "VAE",
         "type": "VAE",
         "links": [
-         13,
-         19
+         9,
+         15
         ],
         "slot_index": 0
        }
@@ -529,7 +510,7 @@
         "name": "CONDITIONING",
         "type": "CONDITIONING",
         "links": [
-         15
+         11
         ],
         "slot_index": 0
        }
@@ -568,7 +549,7 @@
         "name": "CONDITIONING",
         "type": "CONDITIONING",
         "links": [
-         16
+         12
         ],
         "slot_index": 0
        }
@@ -685,53 +666,67 @@
      },
      {
       "id": 11,
-      "type": "ImageScaleToTotalPixels",
+      "type": "ShelfVideoFit",
       "pos": [
        3120,
        0
       ],
       "size": [
        340,
-       172
+       218
       ],
       "flags": {},
       "order": 2,
       "mode": 0,
       "inputs": [
        {
-        "name": "image",
+        "name": "frames",
         "type": "IMAGE",
         "link": 7
-       },
-       {
-        "name": "megapixels",
-        "type": "FLOAT",
-        "widget": {
-         "name": "megapixels"
-        },
-        "link": 29
        }
       ],
       "outputs": [
        {
-        "name": "IMAGE",
+        "name": "frames",
         "type": "IMAGE",
         "links": [
-         8,
-         10
+         8
         ],
         "slot_index": 0
+       },
+       {
+        "name": "width",
+        "type": "INT",
+        "links": [
+         17
+        ],
+        "slot_index": 1
+       },
+       {
+        "name": "height",
+        "type": "INT",
+        "links": [
+         18
+        ],
+        "slot_index": 2
+       },
+       {
+        "name": "count",
+        "type": "INT",
+        "links": [
+         19
+        ],
+        "slot_index": 3
        }
       ],
       "properties": {
-       "Node name for S&R": "ImageScaleToTotalPixels"
+       "Node name for S&R": "ShelfVideoFit"
       },
       "widgets_values": [
-       "lanczos",
-       0.88,
-       16
+       16,
+       4
       ],
-      "title": "Size to redraw at"
+      "title": "Fit to Wan"
      },
      {
       "id": 6,
@@ -759,7 +754,7 @@
         "name": "MODEL",
         "type": "MODEL",
         "links": [
-         14
+         10
         ],
         "slot_index": 0
        }
@@ -782,156 +777,9 @@
      },
      {
       "id": 12,
-      "type": "GetImageSize",
-      "pos": [
-       3520,
-       0
-      ],
-      "size": [
-       340,
-       142
-      ],
-      "flags": {},
-      "order": 3,
-      "mode": 0,
-      "inputs": [
-       {
-        "name": "image",
-        "type": "IMAGE",
-        "link": 8
-       }
-      ],
-      "outputs": [
-       {
-        "name": "width",
-        "type": "INT",
-        "links": [],
-        "slot_index": 0
-       },
-       {
-        "name": "height",
-        "type": "INT",
-        "links": [],
-        "slot_index": 1
-       },
-       {
-        "name": "batch_size",
-        "type": "INT",
-        "links": [
-         9
-        ],
-        "slot_index": 2
-       }
-      ],
-      "properties": {
-       "Node name for S&R": "GetImageSize"
-      },
-      "widgets_values": [],
-      "title": "Frames in the video"
-     },
-     {
-      "id": 13,
-      "type": "ComfyMathExpression",
-      "pos": [
-       3920,
-       0
-      ],
-      "size": [
-       340,
-       280
-      ],
-      "flags": {},
-      "order": 4,
-      "mode": 0,
-      "inputs": [
-       {
-        "name": "values.a",
-        "type": "FLOAT,INT,BOOLEAN",
-        "link": 9
-       }
-      ],
-      "outputs": [
-       {
-        "name": "FLOAT",
-        "type": "FLOAT",
-        "links": [],
-        "slot_index": 0
-       },
-       {
-        "name": "INT",
-        "type": "INT",
-        "links": [
-         11
-        ],
-        "slot_index": 1
-       },
-       {
-        "name": "BOOL",
-        "type": "BOOLEAN",
-        "links": [],
-        "slot_index": 2
-       }
-      ],
-      "properties": {
-       "Node name for S&R": "ComfyMathExpression"
-      },
-      "widgets_values": [
-       "a - (a - 1) % 4"
-      ],
-      "title": "Frames Wan can take (4 × n + 1)"
-     },
-     {
-      "id": 14,
-      "type": "ImageFromBatch",
-      "pos": [
-       4320,
-       0
-      ],
-      "size": [
-       340,
-       142
-      ],
-      "flags": {},
-      "order": 5,
-      "mode": 0,
-      "inputs": [
-       {
-        "name": "image",
-        "type": "IMAGE",
-        "link": 10
-       },
-       {
-        "name": "length",
-        "type": "INT",
-        "link": 11,
-        "widget": {
-         "name": "length"
-        }
-       }
-      ],
-      "outputs": [
-       {
-        "name": "IMAGE",
-        "type": "IMAGE",
-        "links": [
-         12
-        ],
-        "slot_index": 0
-       }
-      ],
-      "properties": {
-       "Node name for S&R": "ImageFromBatch"
-      },
-      "widgets_values": [
-       0,
-       1
-      ]
-     },
-     {
-      "id": 15,
       "type": "VAEEncodeTiled",
       "pos": [
-       4800,
+       4000,
        0
       ],
       "size": [
@@ -939,18 +787,18 @@
        230
       ],
       "flags": {},
-      "order": 6,
+      "order": 3,
       "mode": 0,
       "inputs": [
        {
         "name": "pixels",
         "type": "IMAGE",
-        "link": 12
+        "link": 8
        },
        {
         "name": "vae",
         "type": "VAE",
-        "link": 13
+        "link": 9
        }
       ],
       "outputs": [
@@ -958,7 +806,7 @@
         "name": "LATENT",
         "type": "LATENT",
         "links": [
-         17
+         13
         ],
         "slot_index": 0
        }
@@ -974,10 +822,10 @@
       ]
      },
      {
-      "id": 16,
+      "id": 13,
       "type": "KSampler",
       "pos": [
-       5200,
+       4400,
        0
       ],
       "size": [
@@ -985,28 +833,28 @@
        346
       ],
       "flags": {},
-      "order": 7,
+      "order": 4,
       "mode": 0,
       "inputs": [
        {
         "name": "model",
         "type": "MODEL",
-        "link": 14
+        "link": 10
        },
        {
         "name": "positive",
         "type": "CONDITIONING",
-        "link": 15
+        "link": 11
        },
        {
         "name": "negative",
         "type": "CONDITIONING",
-        "link": 16
+        "link": 12
        },
        {
         "name": "latent_image",
         "type": "LATENT",
-        "link": 17
+        "link": 13
        },
        {
         "name": "seed",
@@ -1014,7 +862,7 @@
         "widget": {
          "name": "seed"
         },
-        "link": 30
+        "link": 29
        },
        {
         "name": "denoise",
@@ -1022,7 +870,7 @@
         "widget": {
          "name": "denoise"
         },
-        "link": 31
+        "link": 30
        }
       ],
       "outputs": [
@@ -1030,7 +878,7 @@
         "name": "LATENT",
         "type": "LATENT",
         "links": [
-         18
+         14
         ],
         "slot_index": 0
        }
@@ -1050,10 +898,10 @@
       "title": "Redraw"
      },
      {
-      "id": 17,
+      "id": 14,
       "type": "VAEDecodeTiled",
       "pos": [
-       5600,
+       4800,
        0
       ],
       "size": [
@@ -1061,18 +909,18 @@
        230
       ],
       "flags": {},
-      "order": 8,
+      "order": 5,
       "mode": 0,
       "inputs": [
        {
         "name": "samples",
         "type": "LATENT",
-        "link": 18
+        "link": 14
        },
        {
         "name": "vae",
         "type": "VAE",
-        "link": 19
+        "link": 15
        }
       ],
       "outputs": [
@@ -1080,7 +928,7 @@
         "name": "IMAGE",
         "type": "IMAGE",
         "links": [
-         20
+         16
         ],
         "slot_index": 0
        }
@@ -1096,10 +944,62 @@
       ]
      },
      {
-      "id": 18,
+      "id": 15,
+      "type": "ShelfVideoCrop",
+      "pos": [
+       3520,
+       0
+      ],
+      "size": [
+       340,
+       166
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "frames",
+        "type": "IMAGE",
+        "link": 16
+       },
+       {
+        "name": "width",
+        "type": "INT",
+        "link": 17
+       },
+       {
+        "name": "height",
+        "type": "INT",
+        "link": 18
+       },
+       {
+        "name": "count",
+        "type": "INT",
+        "link": 19
+       }
+      ],
+      "outputs": [
+       {
+        "name": "IMAGE",
+        "type": "IMAGE",
+        "links": [
+         20
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "ShelfVideoCrop"
+      },
+      "widgets_values": [],
+      "title": "The video's own size and frames"
+     },
+     {
+      "id": 16,
       "type": "CreateVideo",
       "pos": [
-       6080,
+       5280,
        0
       ],
       "size": [
@@ -1107,7 +1007,7 @@
        262
       ],
       "flags": {},
-      "order": 9,
+      "order": 7,
       "mode": 0,
       "inputs": [
        {
@@ -1193,8 +1093,8 @@
       "bounding": [
        3090,
        -70,
-       1600,
-       390
+       800,
+       328
       ],
       "color": "#3f789e",
       "font_size": 24,
@@ -1203,7 +1103,7 @@
      {
       "title": "Redraw",
       "bounding": [
-       4770,
+       3970,
        -70,
        1200,
        456
@@ -1215,7 +1115,7 @@
      {
       "title": "Save",
       "bounding": [
-       6050,
+       5250,
        -70,
        800,
        372
@@ -1292,30 +1192,62 @@
      },
      {
       "id": 9,
-      "origin_id": 12,
-      "origin_slot": 2,
-      "target_id": 13,
-      "target_slot": 0,
-      "type": "INT"
+      "origin_id": 2,
+      "origin_slot": 0,
+      "target_id": 12,
+      "target_slot": 1,
+      "type": "VAE"
      },
      {
       "id": 10,
-      "origin_id": 11,
+      "origin_id": 6,
       "origin_slot": 0,
-      "target_id": 14,
+      "target_id": 13,
       "target_slot": 0,
-      "type": "IMAGE"
+      "type": "MODEL"
      },
      {
       "id": 11,
-      "origin_id": 13,
-      "origin_slot": 1,
-      "target_id": 14,
+      "origin_id": 7,
+      "origin_slot": 0,
+      "target_id": 13,
       "target_slot": 1,
-      "type": "INT"
+      "type": "CONDITIONING"
      },
      {
       "id": 12,
+      "origin_id": 8,
+      "origin_slot": 0,
+      "target_id": 13,
+      "target_slot": 2,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 13,
+      "origin_id": 12,
+      "origin_slot": 0,
+      "target_id": 13,
+      "target_slot": 3,
+      "type": "LATENT"
+     },
+     {
+      "id": 14,
+      "origin_id": 13,
+      "origin_slot": 0,
+      "target_id": 14,
+      "target_slot": 0,
+      "type": "LATENT"
+     },
+     {
+      "id": 15,
+      "origin_id": 2,
+      "origin_slot": 0,
+      "target_id": 14,
+      "target_slot": 1,
+      "type": "VAE"
+     },
+     {
+      "id": 16,
       "origin_id": 14,
       "origin_slot": 0,
       "target_id": 15,
@@ -1323,66 +1255,34 @@
       "type": "IMAGE"
      },
      {
-      "id": 13,
-      "origin_id": 2,
-      "origin_slot": 0,
+      "id": 17,
+      "origin_id": 11,
+      "origin_slot": 1,
       "target_id": 15,
       "target_slot": 1,
-      "type": "VAE"
-     },
-     {
-      "id": 14,
-      "origin_id": 6,
-      "origin_slot": 0,
-      "target_id": 16,
-      "target_slot": 0,
-      "type": "MODEL"
-     },
-     {
-      "id": 15,
-      "origin_id": 7,
-      "origin_slot": 0,
-      "target_id": 16,
-      "target_slot": 1,
-      "type": "CONDITIONING"
-     },
-     {
-      "id": 16,
-      "origin_id": 8,
-      "origin_slot": 0,
-      "target_id": 16,
-      "target_slot": 2,
-      "type": "CONDITIONING"
-     },
-     {
-      "id": 17,
-      "origin_id": 15,
-      "origin_slot": 0,
-      "target_id": 16,
-      "target_slot": 3,
-      "type": "LATENT"
+      "type": "INT"
      },
      {
       "id": 18,
-      "origin_id": 16,
-      "origin_slot": 0,
-      "target_id": 17,
-      "target_slot": 0,
-      "type": "LATENT"
+      "origin_id": 11,
+      "origin_slot": 2,
+      "target_id": 15,
+      "target_slot": 2,
+      "type": "INT"
      },
      {
       "id": 19,
-      "origin_id": 2,
-      "origin_slot": 0,
-      "target_id": 17,
-      "target_slot": 1,
-      "type": "VAE"
+      "origin_id": 11,
+      "origin_slot": 3,
+      "target_id": 15,
+      "target_slot": 3,
+      "type": "INT"
      },
      {
       "id": 20,
-      "origin_id": 17,
+      "origin_id": 15,
       "origin_slot": 0,
-      "target_id": 18,
+      "target_id": 16,
       "target_slot": 0,
       "type": "IMAGE"
      },
@@ -1390,7 +1290,7 @@
       "id": 21,
       "origin_id": 10,
       "origin_slot": 2,
-      "target_id": 18,
+      "target_id": 16,
       "target_slot": 1,
       "type": "FLOAT"
      },
@@ -1398,13 +1298,13 @@
       "id": 22,
       "origin_id": 10,
       "origin_slot": 1,
-      "target_id": 18,
+      "target_id": 16,
       "target_slot": 2,
       "type": "AUDIO"
      },
      {
       "id": 25,
-      "origin_id": 18,
+      "origin_id": 16,
       "origin_slot": 0,
       "target_id": -20,
       "target_slot": 0,
@@ -1430,23 +1330,15 @@
       "id": 29,
       "origin_id": -10,
       "origin_slot": 3,
-      "target_id": 11,
-      "target_slot": 1,
-      "type": "FLOAT"
+      "target_id": 13,
+      "target_slot": 4,
+      "type": "INT"
      },
      {
       "id": 30,
       "origin_id": -10,
       "origin_slot": 4,
-      "target_id": 16,
-      "target_slot": 4,
-      "type": "INT"
-     },
-     {
-      "id": 31,
-      "origin_id": -10,
-      "origin_slot": 5,
-      "target_id": 16,
+      "target_id": 13,
       "target_slot": 5,
       "type": "FLOAT"
      }

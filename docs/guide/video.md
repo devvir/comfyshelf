@@ -123,13 +123,14 @@ how it looks. The picture enhancements are not there, since they do not work on 
 | Fix colours | Colours that faded or drifted brought back to those of the first frame |
 | Fix face | One face drawn again in every frame as it looks in the first frame; nothing else changes |
 | Replace person | One person drawn again in every frame as they look in the first frame |
-| Redraw | Sharper detail: the video redrawn at a low denoise, at up to 720p, like a hires pass for a picture |
+| Redraw | Sharper detail: the video redrawn at a low denoise, like a hires pass for a picture. Its size and frames stay |
 | Smoother motion | Twice the frames, at twice the frame rate |
 | Slower | Slow motion without stutter, up to four times slower |
 | Upscale 2× | The video twice as large, nothing drawn again |
 
-Upscale 2× makes the video larger but adds no detail. Redraw adds detail, and can make the video larger at the same
-time. For a video whose colours faded, use Fix colours before Redraw.
+Upscale 2× makes the video larger but adds no detail. Redraw adds detail and keeps the video's size and every frame.
+For a larger, sharper video, upscale it first and redraw the larger one. Redraw needs a low-noise Wan 2.2 model, the
+kind that draws detail. For a video whose colours faded, use Fix colours before Redraw.
 
 Each entry opens a window with the settings on the template's box. Change any of them, then **Queue**. The result is
 a new video, and the video it came from stays as it is. A result of an entry with no prompt of its own, such as Fix

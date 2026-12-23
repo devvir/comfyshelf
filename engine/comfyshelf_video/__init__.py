@@ -127,6 +127,58 @@ class ShelfAppendVideo:
         return (InputImpl.VideoFromFile(joined),)
 
 
-NODE_CLASS_MAPPINGS = {"ShelfWanContinue": ShelfWanContinue, "ShelfJoinVideo": ShelfJoinVideo, "ShelfAppendVideo": ShelfAppendVideo}
+class ShelfVideoFit:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "frames": ("IMAGE", {"tooltip": "The video's frames."}),
+            "size_step": ("INT", {"default": 16, "min": 1, "max": 256, "tooltip": "The model draws sizes in steps of this many pixels."}),
+            "frame_step": ("INT", {"default": 4, "min": 1, "max": 64, "tooltip": "The model takes this many frames and one more, any number of times."}),
+        }}
+
+    RETURN_TYPES = ("IMAGE", "INT", "INT", "INT")
+    RETURN_NAMES = ("frames", "width", "height", "count")
+    FUNCTION = "fit"
+    CATEGORY = "image/video"
+    DESCRIPTION = ("The frames made the size and count the model takes, never resampled: the edges and the last frame "
+                   "repeated as needed. Width, height and count are the video's own, to crop back to (Crop video to size).")
+
+    def fit(self, frames, size_step, frame_step):
+        import torch
+        n, h, w = frames.shape[0], frames.shape[1], frames.shape[2]
+        ph, pw = -h % size_step, -w % size_step
+        pn = -(n - 1) % frame_step
+        if not (ph or pw or pn):
+            return frames, w, h, n  # already fits: the same frames, no copy
+        out = frames
+        if ph or pw:  # edges repeated: (frames, h, w, c) -> padded on the right and the bottom
+            out = torch.nn.functional.pad(out.movedim(-1, 1), (0, pw, 0, ph), mode="replicate").movedim(1, -1)
+        if pn:
+            out = torch.cat([out, out[-1:].expand(pn, *out.shape[1:])], dim=0)
+        return out, w, h, n
+
+
+class ShelfVideoCrop:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "frames": ("IMAGE", {"tooltip": "The frames to bring back."}),
+            "width": ("INT", {"default": 832, "min": 1, "max": MAX * 4, "forceInput": True}),
+            "height": ("INT", {"default": 480, "min": 1, "max": MAX * 4, "forceInput": True}),
+            "count": ("INT", {"default": 81, "min": 1, "max": MAX * 64, "forceInput": True}),
+        }}
+
+    RETURN_TYPES = ("IMAGE",)
+    FUNCTION = "crop"
+    CATEGORY = "image/video"
+    DESCRIPTION = "The first frames of a video, cut to a size from the top left: what Fit video to model added, taken off."
+
+    def crop(self, frames, width, height, count):
+        return (frames[:count, :height, :width],)
+
+
+NODE_CLASS_MAPPINGS = {"ShelfWanContinue": ShelfWanContinue, "ShelfJoinVideo": ShelfJoinVideo, "ShelfAppendVideo": ShelfAppendVideo,
+                       "ShelfVideoFit": ShelfVideoFit, "ShelfVideoCrop": ShelfVideoCrop}
 NODE_DISPLAY_NAME_MAPPINGS = {"ShelfWanContinue": "Continue with Wan (long video)", "ShelfJoinVideo": "Join video parts",
-                              "ShelfAppendVideo": "Append to video (copies the video)"}
+                              "ShelfAppendVideo": "Append to video (copies the video)", "ShelfVideoFit": "Fit video to model",
+                              "ShelfVideoCrop": "Crop video to size"}

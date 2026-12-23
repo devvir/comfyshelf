@@ -41,3 +41,16 @@ def test_parts_are_joined_with_their_shared_frames_crossfaded(video):
     with pytest.raises(ValueError, match="same size"):
         video.ShelfJoinVideo().join(a, torch.ones(8, 3, 2, 3), 4)
 
+
+
+def test_a_video_is_fitted_to_the_model_without_resampling_and_cropped_back_exactly(video):
+    """Redraw: Wan takes sizes in steps of 16 and 4 × n + 1 frames. The edges and the last frame are repeated, never
+    a frame resampled, and the redrawn video is cropped back to the video's own size and frames."""
+    frames = torch.rand(10, 50, 70, 3)
+    fitted, w, h, n = video.ShelfVideoFit().fit(frames, 16, 4)
+    assert fitted.shape == (13, 64, 80, 3) and (w, h, n) == (70, 50, 10)
+    assert torch.equal(fitted[:10, :50, :70], frames)  # the video itself, untouched
+    assert torch.equal(fitted[10:, :50, :70], frames[-1:].expand(3, 50, 70, 3)) and torch.equal(fitted[:10, 50:, :70], frames[:, -1:].expand(10, 14, 70, 3))
+    assert torch.equal(video.ShelfVideoCrop().crop(fitted, w, h, n)[0], frames)
+    fit = torch.rand(9, 48, 64, 3)
+    assert video.ShelfVideoFit().fit(fit, 16, 4)[0] is fit  # already fits: no copy
