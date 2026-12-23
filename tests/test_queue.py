@@ -1991,3 +1991,22 @@ def test_each_job_says_what_it_does_and_the_list_groups_sorts_and_searches_by_it
     assert [(x["key"], x["count"]) for x in g["groups"]] == [("Redraw", 1), ("Extend", 1), ("import", 1), ("Enhance · Face", 1)]
     assert [j["seed"] for j in queue.snapshot(c, sort="task")["pending"]] == [4, 2, 3, 1]  # Enhance, Extend, import, Redraw
     assert [j["seed"] for j in queue.snapshot(c, q="redraw")["pending"]] == [1]
+
+
+def test_a_job_says_it_waits_for_memory_only_while_a_card_that_takes_jobs_waits_for_it(env):
+    """The words stayed after the card that waited was stopped, or memory was free again: a job seemed to wait for
+    memory the machine had."""
+    from types import SimpleNamespace
+    c, fc, client = env
+    a, b = jobqueue.add(c, graph(1)), jobqueue.add(c, graph(2))
+    say = f"{jobqueue.MEMORY_WAIT} It needs 54 GB and 28 GB are free."
+    c.execute("UPDATE queue SET why = ? WHERE id IN (?, ?)", (say, a, b))
+    cards = [SimpleNamespace(id="gpu0", waits=True, waits_for=a, aside=False, silent_since=None),
+             SimpleNamespace(id="gpu1", waits=True, waits_for=b, aside=False, silent_since=None)]
+    engines.set_stopped(c, "gpu1", True)
+    jobqueue._waits_said(c, cards)
+    why = dict(c.execute("SELECT id, why FROM queue").fetchall())
+    assert why[a] == say and why[b] is None and not cards[1].waits  # gpu1 is stopped: nothing waits for it
+    cards[0].waits_for = None  # gpu0 took a job, or memory was free
+    jobqueue._waits_said(c, cards)
+    assert c.execute("SELECT why FROM queue WHERE id = ?", (a,)).fetchone()[0] is None

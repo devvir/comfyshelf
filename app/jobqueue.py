@@ -483,6 +483,7 @@ def tick(c, client) -> None:
                 for eid in stuck:
                     release(c, eid)
         hands = [h for eng, lane in rounds if (h := _tick(c, eng, all_, lane=lane))]
+        _waits_said(c, all_)
         if c.in_transaction:  # nothing of this round left open: the hand-overs write on connections of their own
             c.commit()
         _each(hands)
@@ -642,6 +643,22 @@ def _again(c, run: dict, eng: engines.Engine, all_: engines.Engines) -> bool:
               (_top(c), better.id, run["id"]))
     c.commit()
     return True
+
+
+MEMORY_WAIT = "Waiting for memory."  # how the line's first job that waits for the machine's memory says so (queue.why)
+
+
+def _waits_said(c, all_: engines.Engines) -> None:
+    """A job says it waits for memory only while an engine that takes jobs waits for it: once memory is free, the
+    card that waited is stopped, or another job is first, the words go (they stayed, and a job seemed to wait for
+    memory the machine had)."""
+    off = engines.stopped(c)
+    waited = [e.waits_for for e in all_ if getattr(e, "waits_for", None) and e.id not in off and not e.aside and not e.silent_since]
+    for e in all_:
+        if e.id in off:
+            e.waits, e.waits_for = False, None
+    c.execute(f"UPDATE queue SET why = NULL WHERE state = '{JOB.WAITING}' AND why LIKE ? AND id NOT IN ({','.join('?' * len(waited))})",
+              (MEMORY_WAIT + "%", *waited))
 
 
 def _lost_text(held: int, others: int) -> str:
@@ -861,14 +878,16 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             # nothing taken for want of memory: the card says so, and so does the job it waits for (it looks idle with jobs waiting)
             wait = None if took else dispatch.waits_for_memory(line, eng.id, others, policy, eng.room, mem, eng.ram)
             eng.waits = wait is not None
+            eng.waits_for = wait[0].id if wait else None
             if wait:
-                say = f"Waiting for memory. It needs {_gb(wait[1])} GB and {_gb(wait[2])} GB are free."
+                say = f"{MEMORY_WAIT} It needs {_gb(wait[1])} GB and {_gb(wait[2])} GB are free."
                 c.execute("UPDATE queue SET why = ? WHERE id = ? AND coalesce(why, '') != ?", (say, wait[0].id, say))
                 c.commit()
         nxt = took and c.execute(f"SELECT * FROM queue WHERE id = ? AND state = '{JOB.WAITING}'", (took.job.id,)).fetchone()
         nxt = dict(nxt) if nxt else None
         if nxt:
             _taking[nxt["id"]] = eng.id  # being handed to this engine: the others, handed out at the same time, pick past it
+            eng.waits, eng.waits_for = False, None
             held, eng.models = eng.models, _models(c, nxt["id"])  # and know what it will hold
             eng.job_ram = 0
     if not nxt:
