@@ -42,7 +42,8 @@ def build(b):
     with b.stage("Save"):
         # the video as it was (its encoded frames copied, never encoded again: a video extended many times does not
         # lose quality or colour), then the new part, encoded alike; the video's sound as the whole soundtrack
-        new = b.add("CreateVideo", title="Next part as video", images=rest, fps=fps)[0]
+        rate = b.add("ShelfVideoRate", title="Frame rate the video was made at", fps=fps)[0]  # a joined video reads it slightly off
+        new = b.add("CreateVideo", title="Next part as video", images=rest, fps=rate)[0]
         joined = b.add("ConcatenateVideo", title="The video and the next part", codec="auto", complete_audio=audio,
                        **{"videos.video0": video, "videos.video1": new})[0]
         b.add("SaveVideo", video=joined, filename_prefix="video/ComfyShelf", format="auto", **{"format.codec": "auto"})

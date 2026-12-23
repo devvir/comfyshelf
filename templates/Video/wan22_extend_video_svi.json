@@ -1,6 +1,6 @@
 {
- "last_node_id": 27,
- "last_link_id": 43,
+ "last_node_id": 28,
+ "last_link_id": 44,
  "config": {},
  "extra": {
   "ds": {
@@ -60,7 +60,7 @@
      "name": "VIDEO",
      "type": "VIDEO",
      "links": [
-      37
+      38
      ],
      "slot_index": 0
     }
@@ -75,7 +75,7 @@
    "title": "Video"
   },
   {
-   "id": 27,
+   "id": 28,
    "type": "747ae316-0e27-53c7-b7b5-fdab10df5726",
    "pos": [
     0,
@@ -93,7 +93,7 @@
     {
      "name": "Video",
      "type": "VIDEO",
-     "link": 37
+     "link": 38
     },
     {
      "name": "Prompt",
@@ -133,7 +133,7 @@
      "name": "video",
      "type": "VIDEO",
      "links": [
-      39
+      40
      ]
     }
    ],
@@ -146,7 +146,7 @@
    ]
   },
   {
-   "id": 26,
+   "id": 27,
    "type": "SaveVideo",
    "pos": [
     520,
@@ -163,7 +163,7 @@
     {
      "name": "video",
      "type": "VIDEO",
-     "link": 39
+     "link": 40
     }
    ],
    "outputs": [
@@ -187,18 +187,18 @@
  ],
  "links": [
   [
-   37,
+   38,
    13,
    0,
-   27,
+   28,
    0,
    "VIDEO"
   ],
   [
-   39,
-   27,
+   40,
+   28,
    0,
-   26,
+   27,
    0,
    "VIDEO"
   ]
@@ -214,8 +214,8 @@
     "name": "Extend a video, same person (Wan 2.2 + SVI, 4 steps)",
     "state": {
      "lastGroupId": 5,
-     "lastNodeId": 25,
-     "lastLinkId": 43,
+     "lastNodeId": 26,
+     "lastLinkId": 44,
      "lastRerouteId": 0
     },
     "inputNode": {
@@ -230,7 +230,7 @@
     "outputNode": {
      "id": -20,
      "bounding": [
-      6880,
+      7280,
       0,
       120,
       60
@@ -242,7 +242,7 @@
       "type": "VIDEO",
       "linkIds": [
        9,
-       33
+       34
       ],
       "label": "Video",
       "id": "1a27048e-7c39-5f9b-ae04-0d48b3a7ea94"
@@ -251,7 +251,7 @@
       "name": "Prompt",
       "type": "STRING",
       "linkIds": [
-       40
+       41
       ],
       "label": "Prompt",
       "id": "b5ee0ea2-02d3-5349-be98-5f477c31b2cd"
@@ -260,7 +260,7 @@
       "name": "Wan high-noise model",
       "type": "COMBO",
       "linkIds": [
-       41
+       42
       ],
       "label": "Wan high-noise model",
       "id": "b23c3ae0-0ecb-5f09-8e2f-f63fd3944c42"
@@ -269,7 +269,7 @@
       "name": "Wan low-noise model",
       "type": "COMBO",
       "linkIds": [
-       42
+       43
       ],
       "label": "Wan low-noise model",
       "id": "6a737734-6536-5925-b41d-d5d84d3c2771"
@@ -278,7 +278,7 @@
       "name": "seed",
       "type": "INT",
       "linkIds": [
-       43
+       44
       ],
       "label": "seed",
       "id": "a276f3f9-3bb9-5dda-bccc-3abe175715a1"
@@ -289,7 +289,7 @@
       "name": "video",
       "type": "VIDEO",
       "linkIds": [
-       38
+       39
       ],
       "label": "video",
       "id": "91fefbcb-8bbb-59cc-8ae6-e36c83084ae0"
@@ -401,7 +401,7 @@
         "widget": {
          "name": "unet_name"
         },
-        "link": 41
+        "link": 42
        }
       ],
       "outputs": [
@@ -451,7 +451,7 @@
         "widget": {
          "name": "unet_name"
         },
-        "link": 42
+        "link": 43
        }
       ],
       "outputs": [
@@ -600,7 +600,7 @@
         "widget": {
          "name": "text"
         },
-        "link": 40
+        "link": 41
        }
       ],
       "outputs": [
@@ -695,7 +695,7 @@
         "name": "audio",
         "type": "AUDIO",
         "links": [
-         35
+         36
         ],
         "slot_index": 1
        },
@@ -703,7 +703,7 @@
         "name": "fps",
         "type": "FLOAT",
         "links": [
-         32
+         31
         ],
         "slot_index": 2
        },
@@ -898,6 +898,43 @@
        5
       ],
       "title": "Last frames: how things move"
+     },
+     {
+      "id": 24,
+      "type": "ShelfVideoRate",
+      "pos": [
+       6000,
+       0
+      ],
+      "size": [
+       340,
+       94
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "fps",
+        "type": "FLOAT",
+        "link": 31
+       }
+      ],
+      "outputs": [
+       {
+        "name": "fps",
+        "type": "FLOAT",
+        "links": [
+         33
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "ShelfVideoRate"
+      },
+      "widgets_values": [],
+      "title": "Frame rate the video was made at"
      },
      {
       "id": 6,
@@ -1173,7 +1210,7 @@
         "widget": {
          "name": "noise_seed"
         },
-        "link": 43
+        "link": 44
        }
       ],
       "outputs": [
@@ -1336,7 +1373,7 @@
         "name": "IMAGE",
         "type": "IMAGE",
         "links": [
-         31
+         32
         ],
         "slot_index": 0
        }
@@ -1351,10 +1388,10 @@
       "title": "Next part without the frames the video has"
      },
      {
-      "id": 24,
+      "id": 25,
       "type": "CreateVideo",
       "pos": [
-       6000,
+       6400,
        0
       ],
       "size": [
@@ -1368,12 +1405,12 @@
        {
         "name": "images",
         "type": "IMAGE",
-        "link": 31
+        "link": 32
        },
        {
         "name": "fps",
         "type": "FLOAT",
-        "link": 32,
+        "link": 33,
         "widget": {
          "name": "fps"
         }
@@ -1389,7 +1426,7 @@
         "name": "VIDEO",
         "type": "VIDEO",
         "links": [
-         34
+         35
         ],
         "slot_index": 0
        }
@@ -1407,10 +1444,10 @@
       "title": "Next part as video"
      },
      {
-      "id": 25,
+      "id": 26,
       "type": "ConcatenateVideo",
       "pos": [
-       6400,
+       6800,
        0
       ],
       "size": [
@@ -1424,17 +1461,17 @@
        {
         "name": "videos.video0",
         "type": "VIDEO",
-        "link": 33
+        "link": 34
        },
        {
         "name": "videos.video1",
         "type": "VIDEO",
-        "link": 34
+        "link": 35
        },
        {
         "name": "complete_audio",
         "type": "AUDIO",
-        "link": 35
+        "link": 36
        }
       ],
       "outputs": [
@@ -1442,7 +1479,7 @@
         "name": "VIDEO",
         "type": "VIDEO",
         "links": [
-         38
+         39
         ],
         "slot_index": 0
        }
@@ -1510,7 +1547,7 @@
       "bounding": [
        5970,
        -70,
-       1200,
+       1600,
        372
       ],
       "color": "#3f789e",
@@ -1761,54 +1798,62 @@
      },
      {
       "id": 31,
+      "origin_id": 14,
+      "origin_slot": 2,
+      "target_id": 24,
+      "target_slot": 0,
+      "type": "FLOAT"
+     },
+     {
+      "id": 32,
       "origin_id": 23,
       "origin_slot": 0,
-      "target_id": 24,
+      "target_id": 25,
       "target_slot": 0,
       "type": "IMAGE"
      },
      {
-      "id": 32,
-      "origin_id": 14,
-      "origin_slot": 2,
-      "target_id": 24,
-      "target_slot": 1,
-      "type": "FLOAT"
-     },
-     {
       "id": 33,
-      "origin_id": -10,
-      "origin_slot": 0,
-      "target_id": 25,
-      "target_slot": 0,
-      "type": "VIDEO"
-     },
-     {
-      "id": 34,
       "origin_id": 24,
       "origin_slot": 0,
       "target_id": 25,
       "target_slot": 1,
+      "type": "FLOAT"
+     },
+     {
+      "id": 34,
+      "origin_id": -10,
+      "origin_slot": 0,
+      "target_id": 26,
+      "target_slot": 0,
       "type": "VIDEO"
      },
      {
       "id": 35,
+      "origin_id": 25,
+      "origin_slot": 0,
+      "target_id": 26,
+      "target_slot": 1,
+      "type": "VIDEO"
+     },
+     {
+      "id": 36,
       "origin_id": 14,
       "origin_slot": 1,
-      "target_id": 25,
+      "target_id": 26,
       "target_slot": 2,
       "type": "AUDIO"
      },
      {
-      "id": 38,
-      "origin_id": 25,
+      "id": 39,
+      "origin_id": 26,
       "origin_slot": 0,
       "target_id": -20,
       "target_slot": 0,
       "type": "VIDEO"
      },
      {
-      "id": 40,
+      "id": 41,
       "origin_id": -10,
       "origin_slot": 1,
       "target_id": 11,
@@ -1816,7 +1861,7 @@
       "type": "STRING"
      },
      {
-      "id": 41,
+      "id": 42,
       "origin_id": -10,
       "origin_slot": 2,
       "target_id": 3,
@@ -1824,7 +1869,7 @@
       "type": "COMBO"
      },
      {
-      "id": 42,
+      "id": 43,
       "origin_id": -10,
       "origin_slot": 3,
       "target_id": 7,
@@ -1832,7 +1877,7 @@
       "type": "COMBO"
      },
      {
-      "id": 43,
+      "id": 44,
       "origin_id": -10,
       "origin_slot": 4,
       "target_id": 20,

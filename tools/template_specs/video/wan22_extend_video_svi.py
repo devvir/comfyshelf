@@ -38,7 +38,8 @@ def build(b):
                      temporal_size=4096, temporal_overlap=8)[0]
         rest = b.add("ImageFromBatch", title="Next part without the frames the video has", image=part, batch_index=OVERLAP, length=4096)[0]
     with b.stage("Save"):
-        new = b.add("CreateVideo", title="Next part as video", images=rest, fps=fps)[0]
+        rate = b.add("ShelfVideoRate", title="Frame rate the video was made at", fps=fps)[0]  # a joined video reads it slightly off
+        new = b.add("CreateVideo", title="Next part as video", images=rest, fps=rate)[0]
         joined = b.add("ConcatenateVideo", title="The video and the next part", codec="auto", complete_audio=audio,
                        **{"videos.video0": video, "videos.video1": new})[0]
         b.add("SaveVideo", video=joined, filename_prefix="video/ComfyShelf", format="auto", **{"format.codec": "auto"})

@@ -6,6 +6,11 @@ last latent frames of the part before (how things were moving). With the SVI 2.0
 chain for minutes without the picture drifting away.
 
 Join video parts puts a part after the frames so far, the frames they share crossfaded, so the seam does not show.
+
+Frame rate as made gives back the rate a video was made at. A video joined from parts reads a rate slightly off
+(16 fps reads 15.9988 after one extension, as each join shifts the average). A part made at that rate no longer
+matches the video, so ComfyUI encodes the whole video again to join them, and that fails ("Invalid argument:
+'<none>'"). The rate snapped back to 16 makes the part match, and the video's frames are copied as they are.
 """
 from __future__ import annotations
 
@@ -81,5 +86,34 @@ class ShelfJoinVideo:
         return (torch.cat([frames[:-n], blended, part[n:].to(frames)], dim=0),)
 
 
-NODE_CLASS_MAPPINGS = {"ShelfWanContinue": ShelfWanContinue, "ShelfJoinVideo": ShelfJoinVideo}
-NODE_DISPLAY_NAME_MAPPINGS = {"ShelfWanContinue": "Continue with Wan (long video)", "ShelfJoinVideo": "Join video parts"}
+# the rates videos are made at: whole numbers, and the NTSC ones (23.976, 29.97...). A rate read from a joined video
+# is within a few parts in a hundred thousand of one of them; 24 and 23.976 are a part in a thousand apart.
+RATES = [*range(1, 241), *(k * 1000 / 1001 for k in (24, 30, 48, 60, 120))]
+NEAR = 4e-4
+
+
+def as_made(fps: float) -> float:
+    """The rate a video was made at, from the rate it reads: the nearest usual rate when it is that close, else as read."""
+    best = min(RATES, key=lambda r: abs(r - fps))
+    return float(best) if abs(best - fps) <= NEAR * best else float(fps)
+
+
+class ShelfVideoRate:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"fps": ("FLOAT", {"default": 16.0, "min": 0.01, "max": 1000.0, "step": 0.001, "forceInput": True,
+                                               "tooltip": "The video's frame rate, as read from the file."})}}
+
+    RETURN_TYPES = ("FLOAT",)
+    RETURN_NAMES = ("fps",)
+    FUNCTION = "snap"
+    CATEGORY = "image/video"
+    DESCRIPTION = "The rate the video was made at (16, 24, 29.97...), for a part that must match it."
+
+    def snap(self, fps):
+        return (as_made(fps),)
+
+
+NODE_CLASS_MAPPINGS = {"ShelfWanContinue": ShelfWanContinue, "ShelfJoinVideo": ShelfJoinVideo, "ShelfVideoRate": ShelfVideoRate}
+NODE_DISPLAY_NAME_MAPPINGS = {"ShelfWanContinue": "Continue with Wan (long video)", "ShelfJoinVideo": "Join video parts",
+                              "ShelfVideoRate": "Frame rate as made"}
