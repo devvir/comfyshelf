@@ -7483,6 +7483,8 @@ export interface components {
              * @default false
              */
             stopping?: boolean;
+            /** Tries */
+            tries?: number | null;
             /** Waits */
             waits?: string | null;
             /** Why */

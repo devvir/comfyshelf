@@ -466,6 +466,9 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
                 run["side"] = f"Side {engines.side_of(run_row['engine'])[1]}"  # which of the card's side engines
         if mine(run_row):
             run["why"] = run_row["why"]  # taken ahead of others: why (its own space's to know; nothing of another's job is in it)
+            again = jobqueue._lost.get(run_row["id"], 0) + int(run_row["retried"] or 0)
+            if again:
+                run["tries"] = again + 1  # run again after its engine stopped under it, or it ran out of the card's memory: said, not silent
         free_at.append(now + run["left"] if run["left"] is not None else None)
         runs.append(run)
     # when each waiting job starts: the engines take them in turn, each as it is free (one engine: one after the other)

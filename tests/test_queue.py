@@ -1847,3 +1847,25 @@ def test_a_paused_queue_still_runs_what_someone_waits_for_at_a_window(env):
     assert c.execute("SELECT state FROM queue WHERE id = ?", (text,)).fetchone()[0] == "done"
     tick(c, client)
     assert c.execute("SELECT state FROM queue WHERE id = ?", (a,)).fetchone()[0] == "waiting" and not fc.running  # the image's job: not while paused
+
+
+def test_a_job_run_again_says_so_while_it_runs(env):
+    """A job whose engine stopped under it goes back and runs again: silently, it looked as if nothing had happened."""
+    c, fc, client = env
+    fc.run_seconds = 30
+    a = jobqueue.add(c, graph(1))
+    jobqueue.set_paused(c, False)
+    tick(c, client)
+    started(fc, a)
+    assert queue.snapshot(c)["running"][0].get("tries") is None
+    with fc.lock:
+        fc.interrupted.add(a)
+    t0 = time.time()
+    while fc.running:
+        assert time.time() - t0 < 5; time.sleep(0.02)
+    with fc.lock:
+        fc.history.clear()  # the engine restarted: it knows nothing of the job
+    tick(c, client)
+    tick(c, client)
+    started(fc, a)
+    assert queue.snapshot(c)["running"][0]["tries"] == 2

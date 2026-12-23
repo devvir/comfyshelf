@@ -35,6 +35,7 @@ class QueueJob(Task):
     pin: str | None = None       # a waiting job: the engine root said runs it (Run on)
     why: str | None = None       # a running job taken ahead of others: why, as a label (dispatch.py)
     waits: str | None = None     # a waiting job whose turn it is: what it waits for, as a sentence
+    tries: int | None = None     # a running job on its second or third try (its engine stopped under it, or it ran out of memory)
 
 
 class QueueGroup(Out):

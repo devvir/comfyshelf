@@ -102,7 +102,8 @@ run in the order shown:
 - A job that runs out of memory on one card is tried once on a card with more room.
 - A job passed over many times is taken next.
 
-A job taken ahead of others says why in the Queue, for example *Same model*.
+A job taken ahead of others says why in the Queue, for example *Same model*. A job being run again, because its
+engine stopped under it or it ran out of memory, is marked *First retry* or *Second retry* while it runs.
 
 How much memory a job takes is measured the first time a job with the same models runs. Before that it is worked
 out from the model files. Two files of the same model can differ a lot here: a file in a quantized layout, such as

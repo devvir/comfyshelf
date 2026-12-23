@@ -228,7 +228,7 @@ def waiting(c) -> list[dict]:
     return _rows(c, (JOB.WAITING,))
 
 
-LIGHT = "id, position, state, source, created_at, started_at, finished_at, error, profile, user, engine, pin, why"  # a job without its workflow
+LIGHT = "id, position, state, source, created_at, started_at, finished_at, error, profile, user, engine, pin, why, retried"  # a job without its workflow
 
 
 def listed(c, states: tuple[str, ...], profile: int | None = None, limit: int | None = None) -> list[dict]:

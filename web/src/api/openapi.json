@@ -11537,6 +11537,17 @@
       "title": "Stopping",
       "type": "boolean"
      },
+     "tries": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tries"
+     },
      "waits": {
       "anyOf": [
        {
