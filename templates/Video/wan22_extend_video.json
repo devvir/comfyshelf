@@ -28,8 +28,8 @@
     "Wan high-noise model": "The Wan 2.2 model that lays out the motion of the new part.",
     "Wan low-noise model": "The Wan 2.2 model that draws the detail. It follows the high-noise model you pick when that model has a pair.",
     "length": "How many frames the new part has. 81 frames is about five seconds at 16 frames a second. More frames take longer and more memory.",
-    "colour method": "How the colours are matched to the first frame. mkl_lab keeps colours natural. histogram matches harder.",
-    "colour strength": "How closely the colours follow the first frame. 1 matches fully, 0.5 halfway, and 0 leaves them as made."
+    "colour method": "How the new part's colours are matched to the video's last frame. mkl_lab keeps colours natural. histogram matches harder.",
+    "colour strength": "How closely the new part's colours follow the video's last frame. 1 matches fully, 0.5 halfway, and 0 leaves them as made."
    },
    "stages": [
     "Models",
@@ -1289,7 +1289,7 @@
       "widgets_values": [
        "mkl_lab",
        "target_frame",
-       0,
+       1,
        1.0
       ],
       "title": "Next part: colours of the last frame"

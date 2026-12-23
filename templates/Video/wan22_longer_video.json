@@ -1407,7 +1407,7 @@
       "widgets_values": [
        "mkl_lab",
        "target_frame",
-       0,
+       1,
        1.0
       ],
       "title": "Part 1: colours of its first picture"
@@ -1799,7 +1799,7 @@
       "widgets_values": [
        "mkl_lab",
        "target_frame",
-       0,
+       1,
        1.0
       ],
       "title": "Part 2: colours of its first picture"
@@ -2273,7 +2273,7 @@
       "widgets_values": [
        "mkl_lab",
        "target_frame",
-       0,
+       1,
        1.0
       ],
       "title": "Part 3: colours of its first picture"

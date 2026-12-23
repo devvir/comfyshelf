@@ -146,8 +146,8 @@ offers the seed the extension was made with.
 and extend the result again. A long shot grows part by part this way.
 
 - Each part starts from the last frame of the part before, so faces can drift over many parts.
-- Colours do not drift. Each new part is matched to the colours of the video's first frame. **Colour strength**
-  sets how closely, and 0 turns the matching off. For a video made before this matching existed, use Fix colours
+- Colours do not drift. Each new part is matched to the colours of the video's last frame, so the colours do not
+  jump where the new part starts. **Colour strength** sets how closely, and 0 turns the matching off. For a video made before this matching existed, use Fix colours
   first.
 - The video is never encoded again. Its picture and sound are copied into the longer video exactly as they are,
   the way an ffmpeg merge joins two files. Only the new part is encoded, the same way as the video.

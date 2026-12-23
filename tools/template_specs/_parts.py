@@ -148,12 +148,14 @@ def story_parts(b: Builder, llm: Out, words: Out, n: int) -> list[Out]:
 def match_colours(b: Builder, frames: Out, start: Out, title: str) -> Out:
     """A part's colours brought back to those of the picture it started from (ComfyUI's ColorTransfer, mkl_lab). A
     video made from a picture comes out of the VAE and the 4-step LoRA a little warmer and more saturated, and from
-    part to part that adds up. The part's first frame is that picture again, so the change that takes the first frame
-    back to the picture is worked out once and applied to every frame alike (target_frame): the drift goes, and what
-    changes within the part (the light, what comes into view) stays. Matched frame by frame to one picture, every
-    frame was forced to that picture's colours, whatever it showed by then."""
+    part to part that adds up. The change is worked out once and applied to every frame alike (target_frame): the
+    drift goes, and what changes within the part (the light, what comes into view) stays. It is worked out on the
+    first frame the part made, not on its frame 0: frame 0 is the picture itself again, so its colours already match
+    and nothing was corrected, while the frames after it jump in colour (the seam of an extension). The first new
+    frame shows the same moment as the picture, so the change that takes it back to the picture is the jump alone.
+    Matched frame by frame to one picture, every frame was forced to that picture's colours, whatever it showed."""
     return b.add("ColorTransfer", title=title, image_target=frames, image_ref=start, method="mkl_lab", source_stats="target_frame",
-                 strength=1.0, **{"source_stats.target_index": 0})[0]
+                 strength=1.0, **{"source_stats.target_index": 1})[0]
 
 
 def in_parts(b: Builder, w: "Wan", prompts: list[Out], start: Out, width: Out | int, height: Out | int) -> Out:
