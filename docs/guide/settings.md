@@ -215,6 +215,12 @@ In Settings, New task.
 | Random seeds | 10 | How many random seeds New task offers to start with. |
 | Seed range | 1-100 | The seeds New task offers to start with when seeds are typed as a list, such as 1-100. |
 
+**Window**
+
+| Setting | Default | What it does |
+|---|---|---|
+| In More settings | Sampler, Scheduler, Shift, Second pass from step, Text encoders, VAE | The settings New task keeps in its More settings window, to keep the window short. The others are always shown, in the same place for every model. |
+
 ### Enhance
 
 In Tools, Enhance.

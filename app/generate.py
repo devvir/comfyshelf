@@ -24,7 +24,7 @@ from concurrent.futures import Future
 
 from pathlib import Path
 
-from . import archive, canvas, comfy, comfymeta, converting, db, encoders, families, jobqueue, jobvalues, media, workflow, users
+from . import archive, canvas, comfy, comfymeta, converting, db, encoders, families, jobqueue, jobvalues, media, prefs, workflow, users
 from . import graph as graph_mod
 from . import shelf as shelf_mod
 from .anatomy import Anatomy, text_key
@@ -111,6 +111,13 @@ def file_choices(client: comfy.Client | None, loader: str, key: str, current: st
     return sorted({*fit, *([current] if current else [])}, key=comfymeta.natural)
 
 
+def field_of(key: str) -> str:
+    """A setting's field, as the More settings window groups them (prefs.TASK_FIELDS): a pass's steps are steps, every
+    text encoder is encoders."""
+    base = key.split("@")[0]
+    return "encoders" if base.startswith("text_encoder") else base
+
+
 def _settings(a: Anatomy) -> list[dict]:
     """The settings a task may change: each one the workflow has; in a split schedule, the whole's, then each pass's;
     then the words of each prompt but the main one (a second pass's, a video's later parts), by prompt."""
@@ -137,6 +144,12 @@ def _settings(a: Anatomy) -> list[dict]:
                     out.append({"key": k, "label": f"{name} {part.upper()}" if part in ("g", "l") else name, "type": "text",
                                 "value": str(a.value(k) or ""), "prompt": ps["label"], "role": role})
     return out
+
+
+def _placed(settings: list[dict]) -> list[dict]:
+    """Each setting marked with where New task shows it: in More settings when the user keeps its field there."""
+    more = set(prefs.mine("new_task.window.more"))
+    return [{**x, "more": x["type"] != "text" and field_of(x["key"]) in more} for x in settings]
 
 
 def _words(a: Anatomy, role: str) -> dict:
@@ -434,7 +447,7 @@ def _fields(s: Source, ch: dict) -> dict:
                    "positive": pos["text"] if "text" in pos else sm["positive"], "g": pos.get("g", pos.get("text", "")), "l": pos.get("l", pos.get("text", "")),
                    "negative": neg_typed.get("text", neg_typed.get("g")) if neg_typed else (sm["negative"] or ""), "hash": sm["prompt_hash"]},
         "size": list(size), "resizable": a.size is not None,
-        "settings": _settings(a), "passes": max(1, len(a.passes)),
+        "settings": _placed(_settings(a)), "passes": max(1, len(a.passes)),
         "prompt_label": _own_label(a),
         "prompt_names": [ps["label"] for ps in a.prompts] if len(a.prompts) > 1 else [],  # the main prompt's first
         "loras": _loras(a),

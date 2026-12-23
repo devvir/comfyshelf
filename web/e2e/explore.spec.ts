@@ -80,7 +80,11 @@ test("a picture's making, into a new task", async ({ page }) => {
   await expect(task.getByRole('textbox').nth(1)).toHaveValue('blurry');
   const row = (label: string) => task.locator('label', { hasText: label }).locator('xpath=following::input[1]');
   await expect(row('Steps')).toHaveValue('28');
-  await expect(row('Sampler')).toHaveValue('euler_ancestral');
+  await task.getByRole('button', { name: 'More settings' }).click();  // the sampler: kept in More settings by default
+  const more = page.getByRole('dialog', { name: 'More settings' });
+  const moreRow = (label: string) => more.locator('label', { hasText: label }).locator('xpath=following::input[1]');
+  await expect(moreRow('Sampler')).toHaveValue('euler_ancestral');
+  await more.getByRole('button', { name: 'Done' }).click();
   await expect(task.getByPlaceholder('1-100, 250')).toHaveValue('7');
   await task.getByRole('button', { name: 'Queue 1 job' }).click();
   await expect(task.getByText('1 already queued')).toBeVisible();
@@ -103,8 +107,12 @@ test('a picture whose list came without details: the site is asked about that pi
   const row = (label: string) => task.locator('label', { hasText: label }).locator('xpath=following::input[1]');
   await expect(row('Steps')).toHaveValue('8');
   await expect(row('CFG')).toHaveValue('1.5');
-  await expect(row('Sampler')).toHaveValue('lcm');
-  await expect(row('Scheduler')).toHaveValue('exponential');
+  await task.getByRole('button', { name: 'More settings' }).click();
+  const more = page.getByRole('dialog', { name: 'More settings' });
+  const moreRow = (label: string) => more.locator('label', { hasText: label }).locator('xpath=following::input[1]');
+  await expect(moreRow('Sampler')).toHaveValue('lcm');
+  await expect(moreRow('Scheduler')).toHaveValue('exponential');
+  await more.getByRole('button', { name: 'Done' }).click();
   await expect(task.getByPlaceholder('1-100, 250')).toHaveValue('124428233');
 });
 

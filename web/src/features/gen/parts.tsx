@@ -56,8 +56,8 @@ export function PassSettings({ settings, passes, shown, onChange }: { settings: 
     : settings.filter(x => x.of_pass === +scope).map(x => field(x, [x.key]));
   return <>
     {whole.map(x => field(x, [x.key]))}
-    <FormRow label="Passes"><Segmented size="xs" aria-label="Passes" value={scope} onChange={setScope}
-      data={[['both', 'Both'], ...Array.from({ length: passes }, (_, i) => [String(i + 1), `Pass ${i + 1}`] as [string, string])]} /></FormRow>
+    {settings.some(x => x.of_pass != null) && <FormRow label="Passes"><Segmented size="xs" aria-label="Passes" value={scope} onChange={setScope}
+      data={[['both', 'Both'], ...Array.from({ length: passes }, (_, i) => [String(i + 1), `Pass ${i + 1}`] as [string, string])]} /></FormRow>}
     {own}
   </>;
 }

@@ -16,10 +16,15 @@ image, and every field can be changed:
 | Workflow | The workflows that fit the model. "This image's" reuses the image's whole workflow |
 | Prompt | The image's prompt. A negative prompt shows only where the workflow uses one |
 | Size | The image's size. For a model of another family, the same shape at that family's usual size |
-| Settings | Only the ones the workflow has: sampler, scheduler, CFG, guidance, steps, shift |
+| Settings | Only the ones the workflow has: steps, CFG, guidance, a video's length |
+| More settings | A small window for the settings changed less often: sampler, scheduler, shift, text encoders, VAE |
 | LoRAs | The image's LoRAs. Add any LoRA the engine has, remove one, or change a strength |
 | Seeds | The same seed, a number of random seeds, or a range such as `1-100, 250` |
 | Collection, tags, other attributes | The source image's values, unless changed here |
+
+**More settings.** Settings that rarely change from one job to the next wait in their own window, so New task stays
+short and looks the same for every model. The button says how many of them you changed. You choose which settings
+go there in Settings > New task > Window, under **In More settings**. A setting left out is always shown in New task.
 
 **Choices in a prompt.** Text in braces with options split by `|`, such as `a {red|blue|green} car`, picks one
 option for each job, as ComfyUI's own page does. Each job makes its own picks, and the same job always makes the

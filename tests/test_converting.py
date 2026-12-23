@@ -108,7 +108,7 @@ def test_a_long_ltx_video_is_made_in_the_parts_chosen_with_its_sound_joined(env,
     assert sum(n["class_type"] == "ShelfJoinVideo" for n in g.values()) == 2 and sum(n["class_type"] == "AudioConcat" for n in g.values()) == 2
     assert not any(x["key"] == "seconds" for x in info["settings"])  # each part's length is fixed: Parts makes the length
     one = converting.TEMPLATE + "local:shelf/Video/ltx25_image_to_video.json"
-    assert {"key": "seconds", "label": "Seconds", "type": "int", "value": 5} in generate.template_info(c, row, client, workflow=one)["settings"]
+    assert {"key": "seconds", "label": "Seconds", "type": "int", "value": 5, "more": False} in generate.template_info(c, row, client, workflow=one)["settings"]
     g = generate.plan(c, row, {"workflow": one, "seed_mode": "list", "seed_spec": "1", "settings": {"seconds": 12}}, client)["send"][0]["graph"]
     assert [n["inputs"]["value"] for n in g.values() if n.get("_meta", {}).get("title") == "Seconds"] == [12]
 

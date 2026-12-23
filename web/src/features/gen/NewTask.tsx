@@ -21,7 +21,7 @@ import { neededModel, TaskNotices } from '../task/TaskNotices';
 import { useSeedDefaults } from '../task/seeds';
 import { scopeIds, scopes, type Scope } from '../../lib/scope';
 import {
-  ask, askText, Button, ComfySelect, Dialog, DialogBody, DialogHeader, DialogLayout, Dropdown, FormGrid, FormRow, GhostButton, IconButton, LoraList, Segmented, Notice, NumberField, QueueFooter, ScopePicker, SectionTitle, SeedsPicker, SettingField, TextArea, TextBlock, toast, toastError,
+  ask, askText, Button, ComfySelect, Dialog, DialogBody, DialogHeader, DialogLayout, Dropdown, FormGrid, FormRow, GhostButton, IconButton, LoraList, MoreSettings, Segmented, Notice, NumberField, QueueFooter, ScopePicker, SectionTitle, SeedsPicker, SettingField, TextArea, TextBlock, toast, toastError,
 } from '../../ui';
 import { useGalleryPage } from '../gallery/useGallery';
 import { shortName } from '../../lib/format';
@@ -271,6 +271,14 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   // of type text, by prompt, so a batch shares or varies them as any setting
   const names = tt.prompt_names ?? [], promptAt = Math.min(promptPage, Math.max(0, names.length - 1));
   const numbers = tt.settings.filter(x => x.type !== 'text');  // the Settings section's: the prompts' words are shown with the prompt
+  // the settings as fields: a split schedule's by pass. Those the user keeps in More settings are in its own window.
+  const fields = (list: typeof numbers) => !list.length ? null : (tt.passes ?? 1) > 1
+    ? <PassSettings settings={list} passes={tt.passes!}
+        shown={k => !batch || touched.current.has('set:' + k) ? form.settings[k] : common?.settings[k] ?? null}
+        onChange={(keys, v) => { keys.forEach(k => touch('set:' + k)); setF(f => ({ ...f, settings: { ...f.settings, ...Object.fromEntries(keys.map(k => [k, v])) } })); }} />
+    : list.map(x => <SettingField key={x.key} x={x} batch={batch} value={form.settings[x.key]} set={touched.current.has('set:' + x.key)} all={common?.settings[x.key]}
+        onChange={v => { touch('set:' + x.key); setF(f => ({ ...f, settings: { ...f.settings, [x.key]: v } })); }} />);
+  const changedMore = numbers.filter(x => x.more && touched.current.has('set:' + x.key) && (batch || form.settings[x.key] !== x.value)).length;
   const shownSetting = (k: string) => !batch || touched.current.has('set:' + k) ? form.settings[k] : common?.settings[k] ?? null;
   const otherPrompt = (name: string) => tt.settings.filter(x => x.type === 'text' && x.prompt === name).map(x => {
     const v = shownSetting(x.key);
@@ -366,12 +374,8 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
               <NumberField kind="size" w={110} value={shownSize?.[0] ?? ''} placeholder={shownSize ? undefined : VARIES} aria-label="Width" onChange={v => put(0, v)} /> ×
               <NumberField kind="size" w={110} value={shownSize?.[1] ?? ''} placeholder={shownSize ? undefined : VARIES} aria-label="Height" onChange={v => put(1, v)} /></Group></FormRow>;
           })()}
-          {(tt.passes ?? 1) > 1
-            ? <PassSettings settings={numbers} passes={tt.passes!}
-                shown={k => !batch || touched.current.has('set:' + k) ? form.settings[k] : common?.settings[k] ?? null}
-                onChange={(keys, v) => { keys.forEach(k => touch('set:' + k)); setF(f => ({ ...f, settings: { ...f.settings, ...Object.fromEntries(keys.map(k => [k, v])) } })); }} />
-            : numbers.map(x => <SettingField key={x.key} x={x} batch={batch} value={form.settings[x.key]} set={touched.current.has('set:' + x.key)} all={common?.settings[x.key]}
-                onChange={v => { touch('set:' + x.key); setF(f => ({ ...f, settings: { ...f.settings, [x.key]: v } })); }} />)}
+          {fields(numbers.filter(x => !x.more))}
+          <FormRow full><MoreSettings changed={changedMore}>{fields(numbers.filter(x => x.more))}</MoreSettings></FormRow>
           <FormRow full>{tt.seedable
             ? <SeedsPicker value={form.seeds} each={batch} same={batch ? `This same seed (${common?.seed ?? 'various'})` : blank ? '' : `This same seed (${tt.seed})`}
                 onPick={() => { seedPicked.current = true; }} onChange={v => setF(f => ({ ...f, seeds: v }))} />

@@ -5590,6 +5590,11 @@
       "title": "Label",
       "type": "string"
      },
+     "more": {
+      "default": false,
+      "title": "More",
+      "type": "boolean"
+     },
      "of_pass": {
       "anyOf": [
        {

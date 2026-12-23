@@ -5739,6 +5739,11 @@ export interface components {
             key: string;
             /** Label */
             label: string;
+            /**
+             * More
+             * @default false
+             */
+            more?: boolean;
             /** Of Pass */
             of_pass?: number | null;
             /** Options */

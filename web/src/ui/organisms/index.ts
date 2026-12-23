@@ -16,3 +16,4 @@ export { Tour, type TourStep } from './Tour';
 export { useSortable, SortHandle, type Sorting } from './Sortable';
 export { useFlip } from './flip';
 export { Markdown, type MarkdownProps } from './Markdown';
+export { MoreSettings } from './MoreSettings';

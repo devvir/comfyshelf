@@ -16,6 +16,7 @@ class GenSetting(Out):
     of_pass: int | None = None  # a pass of a split schedule (1, 2...): the setting is that pass's alone
     prompt: str | None = None  # text: the words of one of the workflow's other prompts, by its name
     role: Literal["positive", "negative"] | None = None
+    more: bool = False  # shown in the More settings window (new_task.window.more), not in New task itself
 
 
 class GenLora(Out):
