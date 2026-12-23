@@ -13,7 +13,8 @@ The kinds:
             wait in the staging folder's .artifacts/ (prefix()), where the watcher never files images; file_staged()
             moves them to the output folder's .artifacts/<job>/ and records them.
   input     a file the job was given (keep_input()): the picture an image-to-video or image-to-image job started
-            from. It stays in the gallery.
+            from. It stays in the gallery. The picture's own artifacts come before it, and a job given an artifact
+            (New task made again from an extended video) gets that artifact and those before it.
   original  the image an enhancement started from, once the enhanced image arrives (keep_original()); it also
             stays in the gallery, or leaves it, as the Enhance setting says.
   extended  the same for the video an extension started from (Extend a video): every version before is kept, so
@@ -89,13 +90,22 @@ def _first(c: sqlite3.Connection, job: str, aid: int) -> None:
 
 
 def keep_input(c: sqlite3.Connection, settings, job: str, path: str, profile: int) -> bool:
-    """A file the job was given, forked into its artifacts as what it started from (once per job and file). False:
-    kept already, gone, or itself an artifact (an extension tried again from a video before: copy_chain() has it)."""
+    """A file the job was given, forked into its artifacts as what it started from, after the way to it: a picture's
+    own artifacts (the original before it was enhanced), or, for an artifact (a video before an extension, made again
+    in New task), it and those before it (copy_chain()), as it was. So a result shows everything it was made from,
+    and can be made again from any step. Once per job and file. False: kept already, or gone."""
     src = Path(path)
-    if not src.is_file() or FOLDER in src.parts:
+    if not src.is_file():
         return False
-    if c.execute("SELECT 1 FROM artifacts WHERE job = ? AND source_path = ? LIMIT 1", (job, path)).fetchone():
+    if c.execute("SELECT 1 FROM artifacts WHERE job = ? AND (source_path = ? OR path = ?) LIMIT 1", (job, path, path)).fetchone():
         return False
+    if FOLDER in src.parts:  # an artifact: the first one kept of this file has the way to it
+        a = c.execute("SELECT id FROM artifacts WHERE path = ? AND profile = ? ORDER BY id LIMIT 1", (path, profile)).fetchone()
+        if a is None:
+            return False
+        copy_chain(c, a["id"], job)
+        c.commit()
+        return True
     r = c.execute("SELECT sha256, width, height, made_at, graph_json, job FROM images WHERE path = ?", (path,)).fetchone()
     sha = r["sha256"] if r else _sha(src)
     dest = folder(settings) / job / f"input-{sha[:16]}{src.suffix.lower()}"
@@ -107,6 +117,10 @@ def keep_input(c: sqlite3.Connection, settings, job: str, path: str, profile: in
                     (job, str(dest), sha, w, h, r["made_at"] if r else src.stat().st_mtime, profile,
                      r["graph_json"] if r else None, path, r["job"] if r else None)).lastrowid
     _first(c, job, aid)
+    if r and r["job"] and r["job"] != job:  # the picture's own way to it, before it
+        last = c.execute("SELECT id FROM artifacts WHERE job = ? ORDER BY ord DESC, id DESC LIMIT 1", (r["job"],)).fetchone()
+        if last:
+            copy_chain(c, last["id"], job)
     c.commit()
     return True
 
@@ -221,7 +235,9 @@ def copy_chain(c: sqlite3.Connection, aid: int, job: str) -> None:
     a = c.execute("SELECT job, ord FROM artifacts WHERE id = ?", (aid,)).fetchone()
     if a is None:
         return
-    chain = [r[0] for r in c.execute("SELECT id FROM artifacts WHERE job = ? AND (ord < ? OR id = ?) ORDER BY ord, id", (a["job"], a["ord"], aid))]
+    have = {p for (p,) in c.execute("SELECT path FROM artifacts WHERE job = ?", (job,))}  # a file it has already (two inputs with one past)
+    chain = [r[0] for r in c.execute("SELECT id, path FROM artifacts WHERE job = ? AND (ord < ? OR id = ?) ORDER BY ord, id", (a["job"], a["ord"], aid))
+             if r[1] not in have]
     own = [r[0] for r in c.execute("SELECT id FROM artifacts WHERE job = ? ORDER BY ord, id", (job,))]
     copies = [c.execute(f"INSERT INTO artifacts(job, ord, {_COLS}) SELECT ?, 0, {_COLS} FROM artifacts WHERE id = ?", (job, x)).lastrowid for x in chain]
     for i, x in enumerate([*copies, *own], 1):

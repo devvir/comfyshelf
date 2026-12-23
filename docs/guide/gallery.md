@@ -368,6 +368,12 @@ that belong to no artifact are deleted too.
 first step to the last. An extended video does the same with the video before it, and every earlier version is kept.
 Each original's label says what was done to it next, such as **Before face** or **Before smoother motion**.
 
+**The whole history comes along.** A picture a job is given brings its own artifacts, listed before it. A video
+made from an enhanced picture therefore also lists the picture's original. A job made again in New task from an
+extended video loads the video before the extension, so the new video gets that video and everything it came from.
+**Undo extension** and **Extend from here** then work on the new video too. The file New task was opened from is
+not an artifact, because the job does not use it.
+
 Every window that changes a file, such as Enhance, Extend, Smoother motion or Trim, has **Keep the original**. It is
 off by default: the original leaves the gallery and stays as the result's artifact. Turned on, the original stays in
 the gallery too. Auto enhance has the same choice in Tools > Auto enhance, **Keep the originals**.
