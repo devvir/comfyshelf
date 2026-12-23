@@ -7,6 +7,9 @@ chain for minutes without the picture drifting away.
 
 Join video parts puts a part after the frames so far, the frames they share crossfaded, so the seam does not show.
 
+Continue a video's colours takes the step in contrast and colour out of a new part, measured where the part and the
+video show the same thing (colour.py).
+
 Append to video puts a new part after a video the way an ffmpeg merge does (append.py): the video's packets are
 copied as they are, so what it shows never changes, however many times it is extended. Only the part is encoded,
 like the video and at the rate the video was made at. A part that cannot be encoded like it is refused.
@@ -154,6 +157,42 @@ class ShelfAppendVideo:
         return (InputImpl.VideoFromFile(joined),)
 
 
+class ShelfContinueColours:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "part": ("IMAGE", {"tooltip": "The new part of the video. Every frame of it gets the same change."}),
+            "video": ("IMAGE", {"tooltip": "Frames of the video that show what the measured frames of the part show: its last frames."}),
+            "first": ("INT", {"default": 1, "min": 0, "max": MAX, "tooltip": "The first frame of the part that is measured."}),
+            "frames": ("INT", {"default": 4, "min": 1, "max": 64, "tooltip": "How many frames of the part are measured."}),
+            "strength": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 1.0, "step": 0.05,
+                                   "tooltip": "How closely the part's colours follow the video's. 0 leaves the part as it was made."}),
+        }}
+
+    RETURN_TYPES = ("IMAGE",)
+    FUNCTION = "match"
+    CATEGORY = "image/video"
+    DESCRIPTION = ("A new part of a video given the colours the video ends on: the step in contrast and colour between "
+                   "the two is measured on frames that show the same thing, and taken out of every frame of the part.")
+
+    def match(self, part, video, first, frames, strength):
+        import torch
+
+        from .colour import change, stats
+        if strength <= 0 or part.shape[0] == 0 or video.shape[0] == 0:
+            return (part,)
+        first = min(first, part.shape[0] - 1)
+        measured = part[first:first + frames, ..., :3].float().cpu().numpy()
+        t, offset = change(stats(measured), stats(video[..., :3].float().cpu().numpy()), strength)
+        t, offset = torch.from_numpy(t).to(part.device, torch.float32), torch.from_numpy(offset).to(part.device, torch.float32)
+        out = torch.empty_like(part)
+        for i in range(part.shape[0]):  # a frame at a time: a long part is never held twice over
+            out[i, ..., :3] = (part[i, ..., :3].float() @ t.T + offset).clamp(0, 1).to(part.dtype)
+            if part.shape[-1] > 3:
+                out[i, ..., 3:] = part[i, ..., 3:]
+        return (out,)
+
+
 class ShelfVideoFit:
     @classmethod
     def INPUT_TYPES(cls):
@@ -275,9 +314,11 @@ class ShelfUpscaleVideo:
 
 
 NODE_CLASS_MAPPINGS = {"ShelfWanContinue": ShelfWanContinue, "ShelfJoinVideo": ShelfJoinVideo, "ShelfJoinParts": ShelfJoinParts, "ShelfAppendVideo": ShelfAppendVideo,
+                       "ShelfContinueColours": ShelfContinueColours,
                        "ShelfVideoFit": ShelfVideoFit, "ShelfVideoCrop": ShelfVideoCrop, "ShelfResizeVideo": ShelfResizeVideo,
                        "ShelfUpscaleVideo": ShelfUpscaleVideo}
 NODE_DISPLAY_NAME_MAPPINGS = {"ShelfWanContinue": "Continue with Wan (long video)", "ShelfJoinVideo": "Join video parts", "ShelfJoinParts": "Join all video parts",
                               "ShelfAppendVideo": "Append to video (copies the video)", "ShelfVideoFit": "Fit video to model",
+                              "ShelfContinueColours": "Continue a video's colours",
                               "ShelfVideoCrop": "Crop video to size", "ShelfResizeVideo": "Resize video (on the card)",
                               "ShelfUpscaleVideo": "Upscale video with model (on the card)"}

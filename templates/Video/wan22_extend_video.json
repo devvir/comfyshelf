@@ -1,6 +1,6 @@
 {
  "last_node_id": 24,
- "last_link_id": 42,
+ "last_link_id": 41,
  "config": {},
  "extra": {
   "ds": {
@@ -13,7 +13,7 @@
   "shelf": {
    "title": "Extend a video (Wan 2.2, 4 steps)",
    "purpose": "Five more seconds after the end of a video, from a prompt.",
-   "description": "Wan 2.2 makes about five seconds that start from the last frame of the video, following the prompt. The new part is joined to the end, at the video's size and frame rate, and saved as a new video. The video it starts from stays as it is. Extend a video again and again to make one long shot, part by part, and make a part again until it is right. Extend before smoothing or slowing a video: the new part is made at 16 frames a second. The video's own frames are copied as they are, never encoded again, so a video extended many times keeps its quality and colours. The new part is exactly what Wan makes from the video's last frame: nothing changes its colours. Colour strength above 0 pulls the new part's colours toward the last frame, for a model whose colours drift. The video's sound is kept; the new part is silent.",
+   "description": "Wan 2.2 makes about five seconds that start from the last frame of the video, following the prompt. The new part is joined to the end, at the video's size and frame rate, and saved as a new video. The video it starts from stays as it is. Extend a video again and again to make one long shot, part by part, and make a part again until it is right. Extend before smoothing or slowing a video: the new part is made at 16 frames a second. The video's own frames are copied as they are, never encoded again, so a video extended many times keeps its quality and colours. Wan draws what it makes with a little more contrast and colour than the picture it starts from, which would show as a jump where the new part begins: that step is measured on the first new frames and taken out of the whole new part, so it goes on in the colours the video ends on. The video's sound is kept; the new part is silent.",
    "tags": [
     "Video",
     "Image to Video",
@@ -28,8 +28,7 @@
     "Wan high-noise model": "The Wan 2.2 model that lays out the motion of the new part.",
     "Wan low-noise model": "The Wan 2.2 model that draws the detail. It follows the high-noise model you pick when that model has a pair.",
     "length": "How many frames the new part has. 81 frames is about five seconds at 16 frames a second. More frames take longer and more memory.",
-    "colour method": "How the new part's colours are matched to the video's last frame when colour strength is above 0. mkl_lab keeps colours natural. histogram matches harder.",
-    "colour strength": "0 leaves the new part exactly as Wan made it. Above 0, its colours are pulled toward the video's last frame: 1 matches fully, 0.5 halfway. The match is worked out on the first new frame, so it can shift the whole part when that frame is unlike the rest."
+    "colour strength": "How closely the new part's colours follow the colours the video ends on. 1 takes the jump at the seam out fully, and 0 leaves the new part as Wan made it."
    },
    "stages": [
     "Models",
@@ -85,7 +84,7 @@
    ],
    "size": [
     440,
-    410
+    378
    ],
    "flags": {},
    "order": 1,
@@ -130,14 +129,6 @@
      "link": null
     },
     {
-     "name": "colour method",
-     "type": "COMBO",
-     "widget": {
-      "name": "colour method"
-     },
-     "link": null
-    },
-    {
      "name": "colour strength",
      "type": "FLOAT",
      "widget": {
@@ -169,8 +160,7 @@
     "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors",
     "wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors",
     81,
-    "mkl_lab",
-    0.0,
+    1.0,
     0
    ]
   },
@@ -244,7 +234,7 @@
     "state": {
      "lastGroupId": 5,
      "lastNodeId": 22,
-     "lastLinkId": 42,
+     "lastLinkId": 41,
      "lastRerouteId": 0
     },
     "inputNode": {
@@ -253,7 +243,7 @@
       -260,
       0,
       120,
-      200
+      180
      ]
     },
     "outputNode": {
@@ -313,19 +303,10 @@
       "id": "ff0e2e1a-abbf-5d0c-b292-fa8e111c2fc8"
      },
      {
-      "name": "colour method",
-      "type": "COMBO",
-      "linkIds": [
-       40
-      ],
-      "label": "colour method",
-      "id": "0c300973-9a44-54ff-a2fa-ef0836aceb91"
-     },
-     {
       "name": "colour strength",
       "type": "FLOAT",
       "linkIds": [
-       41
+       40
       ],
       "label": "colour strength",
       "id": "5b12470a-54b5-5cdd-9768-6f03a1d8eb4b"
@@ -334,7 +315,7 @@
       "name": "seed",
       "type": "INT",
       "linkIds": [
-       42
+       41
       ],
       "label": "seed",
       "id": "6ba51628-99a9-5112-812b-63ba08141a87"
@@ -1135,7 +1116,7 @@
         "widget": {
          "name": "noise_seed"
         },
-        "link": 42
+        "link": 41
        }
       ],
       "outputs": [
@@ -1274,7 +1255,7 @@
      },
      {
       "id": 20,
-      "type": "ColorTransfer",
+      "type": "ShelfContinueColours",
       "pos": [
        5520,
        0
@@ -1288,22 +1269,14 @@
       "mode": 0,
       "inputs": [
        {
-        "name": "image_target",
+        "name": "part",
         "type": "IMAGE",
         "link": 27
        },
        {
-        "name": "image_ref",
+        "name": "video",
         "type": "IMAGE",
         "link": 28
-       },
-       {
-        "name": "method",
-        "type": "COMBO",
-        "widget": {
-         "name": "method"
-        },
-        "link": 40
        },
        {
         "name": "strength",
@@ -1311,12 +1284,12 @@
         "widget": {
          "name": "strength"
         },
-        "link": 41
+        "link": 40
        }
       ],
       "outputs": [
        {
-        "name": "image",
+        "name": "IMAGE",
         "type": "IMAGE",
         "links": [
          29
@@ -1325,15 +1298,14 @@
        }
       ],
       "properties": {
-       "Node name for S&R": "ColorTransfer"
+       "Node name for S&R": "ShelfContinueColours"
       },
       "widgets_values": [
-       "mkl_lab",
-       "target_frame",
        1,
-       0.0
+       4,
+       1.0
       ],
-      "title": "Next part: colours of the last frame"
+      "title": "Next part: the colours the video ends on"
      },
      {
       "id": 21,
@@ -1775,20 +1747,12 @@
       "origin_slot": 5,
       "target_id": 20,
       "target_slot": 2,
-      "type": "COMBO"
+      "type": "FLOAT"
      },
      {
       "id": 41,
       "origin_id": -10,
       "origin_slot": 6,
-      "target_id": 20,
-      "target_slot": 3,
-      "type": "FLOAT"
-     },
-     {
-      "id": 42,
-      "origin_id": -10,
-      "origin_slot": 7,
       "target_id": 17,
       "target_slot": 4,
       "type": "INT"

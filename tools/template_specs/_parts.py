@@ -162,6 +162,15 @@ def match_colours(b: Builder, frames: Out, start: Out, title: str, strength: flo
                  strength=strength, **{"source_stats.target_index": 1})[0]
 
 
+def continue_colours(b: Builder, part: Out, video: Out, title: str, first: int = 1, frames: int = 4) -> Out:
+    """A new part of a video given the colours the video ends on (ShelfContinueColours, engine/comfyshelf_video/colour.py).
+    Wan draws what it makes with a little more contrast and colour than the picture it is given: inside a clip nobody
+    sees it, at a seam the look steps in the middle of the playback. The step is measured on frames of the part
+    (from `first`, this many) against frames of the video that show the same thing (video), and taken out of every
+    frame of the part alike."""
+    return b.add("ShelfContinueColours", title=title, part=part, video=video, first=first, frames=frames, strength=1.0)[0]
+
+
 def in_parts(b: Builder, w: "Wan", prompts: list[Out], start: Out, width: Out | int, height: Out | int) -> Out:
     """A video made a part at a time (Wan 2.2 image to video, 81 frames each): each part starts from the last frame
     of the part before, with its own prompt, its colours brought back to those of the frame it started from; the parts

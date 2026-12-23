@@ -147,10 +147,12 @@ offers the seed the extension was made with.
 and extend the result again. A long shot grows part by part this way.
 
 - Each part starts from the last frame of the part before, so faces can drift over many parts.
-- The new part is exactly what the model makes from the video's last frame. Nothing changes its colours.
-- **Colour strength** is 0 at first. Above 0, the new part's colours are pulled toward the video's last frame, for a
-  model whose colours drift from part to part. The pull is worked out on the first new frame and applied to the
-  whole part, so it can shift every frame when that first frame is unlike the rest.
+- The new part goes on in the colours the video ends on. The model draws what it makes with a little more contrast
+  and colour than what it is given. Inside one clip that is not seen, but at the start of a new part it would show
+  as a jump. ComfyShelf measures that step on frames of the new part and of the video that show the same thing, and
+  takes it out of every frame of the new part. What changes within the part, such as the light, stays.
+- **Colour strength** sets how much of the step is taken out. It is 1 at first. 0 leaves the new part as the model
+  made it.
 - The video is never encoded again. Its picture and sound are copied into the longer video exactly as they are,
   the way an ffmpeg merge joins two files. Only the new part is encoded, the same way as the video.
 - A video the new part cannot be encoded like, such as one recorded on a phone, cannot be extended. The job stops

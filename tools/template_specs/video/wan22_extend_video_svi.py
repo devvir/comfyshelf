@@ -1,5 +1,5 @@
 from .._svi import MODELS, OVERLAP, PART, svi_wan  # noqa: F401 - MODELS: where its files come from
-from .._parts import video_part
+from .._parts import continue_colours, video_part
 
 SPEC = {
     "title": "Extend a video, same person (Wan 2.2 + SVI, 4 steps)",
@@ -9,7 +9,10 @@ SPEC = {
                    "they are not in view at the end. Stable Video Infinity 2.0 Pro LoRAs on both Wan models are made for "
                    "this. Start the video on a frame that shows the person well. The new part is joined to the end and "
                    "saved as a new video. The video's own frames are copied as they are, never encoded again, so a video "
-                   "extended many times keeps its quality. The video's sound is kept; the new part is silent.",
+                   "extended many times keeps its quality. Wan draws what it makes with a little more contrast and colour "
+                   "than what it is given, which would show as a jump where the new part begins. The new part draws the "
+                   "video's last frames again, so that step is measured on them and taken out of the whole new part. The "
+                   "video's sound is kept; the new part is silent.",
     "tags": ["Video", "Image to Video", "Long video", "Wan 2.2"],
     "applies_to": "videos", "menu": "Extend, same person",  # the Extend menu of a video
     "keeps_source": True,  # the video before becomes an artifact of the longer one (Undo extension puts it back)
@@ -18,6 +21,7 @@ SPEC = {
         "Prompt": "What happens in the new part. It starts as the video's latest prompt.",
         "Wan high-noise model": "The Wan 2.2 model that lays out the motion of the new part.",
         "Wan low-noise model": "The Wan 2.2 model that draws the detail. It follows the high-noise model you pick when that model has a pair.",
+        "colour strength": "How closely the new part's colours follow the colours the video ends on. 1 takes the jump at the seam out fully, and 0 leaves the new part as Wan made it.",
     },
 }
 
@@ -38,6 +42,10 @@ def build(b):
                   length=PART, motion_latents=1, previous=before)
         part = b.add("VAEDecodeTiled", samples=w.denoise(b, c[0], c[1], c[2]), vae=w.vae, tile_size=512, overlap=64,
                      temporal_size=4096, temporal_overlap=8)[0]
+        # the part draws the video's last four frames again (its frames 1 to 4, after the anchor), in Wan's own look:
+        # the same moments in both, so the step in colour between them is measured exactly, and taken out of the part
+        same = b.add("ImageFromBatch", title="The video's last four frames", image=end, batch_index=-(OVERLAP - 1), length=OVERLAP - 1)[0]
+        part = continue_colours(b, part, same, "Next part: the colours the video ends on", first=1, frames=OVERLAP - 1)
         rest = b.add("ImageFromBatch", title="Next part without the frames the video has", image=part, batch_index=OVERLAP, length=4096)[0]
     with b.stage("Save"):
         # the video as it was, every packet copied, then the new part encoded like it: an ffmpeg merge, never the

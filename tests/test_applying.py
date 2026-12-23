@@ -13,13 +13,15 @@ ROOT = Path(__file__).resolve().parent.parent / "templates"
 def test_the_window_shows_the_settings_on_the_box_and_a_change_reaches_the_job():
     wf = json.loads((ROOT / "Video" / "wan22_extend_video.json").read_text())
     shown = {s["name"]: s for s in applying._settings(wf, DEFS)}
-    assert list(shown) == ["Prompt", "Wan high-noise model", "Wan low-noise model", "length", "colour method", "colour strength", "seed"]
-    # the new part is what Wan makes from the last frame, nothing more: the colour matching is there, and off unless asked
-    assert shown["colour strength"]["value"] == 0
+    assert list(shown) == ["Prompt", "Wan high-noise model", "Wan low-noise model", "length", "colour strength", "seed"]
+    # the new part goes on in the colours the video ends on (ShelfContinueColours), unless turned down
+    assert shown["colour strength"]["value"] == 1 and (shown["colour strength"]["min"], shown["colour strength"]["max"]) == (0, 1)
+    same = {s["name"]: s for s in applying._settings(json.loads((ROOT / "Video" / "wan22_extend_video_svi.json").read_text()), DEFS)}
+    assert same["colour strength"]["value"] == 1 and same["colour strength"]["field"] == "colour"  # Extend, same person: the same
     assert shown["Prompt"]["kind"] == "STRING" and shown["Prompt"]["multiline"]
     assert shown["length"]["kind"] == "INT" and shown["length"]["value"] == 81 and shown["length"]["step"]
     assert shown["Wan high-noise model"]["kind"] == "COMBO" and shown["Wan high-noise model"]["options"] is not None
-    assert [s["field"] for s in shown.values()] == ["", "", "", "", "colour", "colour", ""]  # what each sets: More settings groups them so
+    assert [s["field"] for s in shown.values()] == ["", "", "", "", "colour", ""]  # what each sets: More settings groups them so
     applying._set(wf, {"Prompt": "a red fox runs off", "length": 49}, DEFS)
     job = canvas.to_api(wf, DEFS, random.Random(0))
     assert "a red fox runs off" in [n["inputs"].get("text") for n in job.values()]

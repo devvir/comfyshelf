@@ -208,7 +208,7 @@ def _field(node: dict | None, name: str) -> str:
         return ""
     if node["type"] in anatomy.ENCODER_LOADERS:
         return "encoders"
-    if re.search(r"colou?r(transfer|match)", node["type"], re.I):  # matching a part's colours to the first's
+    if re.search(r"colou?r(transfer|match)|continuecolours", node["type"], re.I):  # matching a part's colours to the first's, or to its video's
         return "colour"
     return "vae" if node["type"] in anatomy.VAE_LOADERS else _FIELDS.get(name, "")
 
