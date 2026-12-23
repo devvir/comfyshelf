@@ -63,7 +63,7 @@ A job queued again is the same job. When the job was made from an image, such as
 goes to that image.
 
 ComfyShelf keeps 5,000 failed jobs and removes the oldest beyond that. Change the number with **Failed jobs kept** in
-Settings, ComfyUI. Each user sees the failed jobs of their own space, and root sees every space's.
+Settings, ComfyUI. Each user sees the failed jobs of their own space only. That includes root.
 
 **Root also runs the queue.** These controls are root's alone:
 

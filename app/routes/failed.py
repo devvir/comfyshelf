@@ -1,4 +1,4 @@
-"""Failed jobs, kept until seen to (app/failed.py): listed by how they failed, queued again, dismissed. A failed
+"""Failed jobs, kept until seen to (app/failed.py): a space's own, listed by how they failed, queued again, dismissed. A failed
 job is still a job: New task and the canvas open it by its id, as they do one in line."""
 from __future__ import annotations
 
@@ -11,10 +11,10 @@ from .. import schemas as S
 router = APIRouter(dependencies=[may.anyone])
 
 
-def _only() -> int | None:
-    """Whose failed jobs: root every space's, a user those of the space they are in."""
-    w = users.current()
-    return None if w is None or w.root else w.profile["id"]
+def _only() -> int:
+    """Whose failed jobs: those of the space the user is in, root's own included. A failed job shows its prompt and
+    its error: another space's are not root's to read because root can."""
+    return users.profile_id()
 
 
 @router.get("/api/queue/failed", response_model=S.FailedJobs)
