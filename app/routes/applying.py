@@ -517,7 +517,8 @@ def queue(body: ApplyIn):
                    int(body.keep_original), (template.get("extra") or {}).get("shelf", {}).get("menu") or None)
             # a template with no prompt of its own (Fix colours, Smoother motion): its result is described as its source
             like = made.like_extra(_source_graph(c, iid)) if not body.artifact and not creation.has_prompt(job) else {}
-            after = jobqueue.add(c, job, workflow=wf, extra=like, inputs=[given], front=body.front, after=after if body.front else None, also=lambda pid, sub=sub: c.execute(
+            after = jobqueue.add(c, job, workflow=wf, extra=like, inputs=[given], front=body.front, after=after if body.front else None, task=sub[-1] or (template.get("extra") or {}).get("shelf", {}).get("title") or "Template",
+                                 also=lambda pid, sub=sub: c.execute(
                 "INSERT INTO submissions(prompt_id, gen_sig, source_id, source_artifact, created, kind, profile, keep_source, what) VALUES (?,?,?,?,?,?,?,?,?)",
                 (pid, *sub)))
             jobvalues.give(c, after, profile, creation.to_prompt(c, job, creation.of_image(c, iid, profile), profile, fill=True),

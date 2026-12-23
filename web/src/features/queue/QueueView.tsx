@@ -29,7 +29,7 @@ import s from './QueueView.module.css';
 
 const PAGE = 100;
 const SORTS = [['', 'queue'], ['prompt', 'prompt'], ['hash', 'hash'], ['model', 'model'], ['loras', 'LoRAs'], ['size', 'size'], ['steps', 'steps'], ['cfg', 'CFG'], ['sampler', 'sampler'], ['scheduler', 'scheduler'], ['seed', 'seed'], ['takes', 'time']];
-const GROUPS = [['', 'none'], ['prompt', 'prompt'], ['hash', 'hash'], ['model', 'model'], ['family', 'family'], ['loras', 'LoRAs'], ['source', 'source']];
+const GROUPS = [['', 'none'], ['task', 'task'], ['prompt', 'prompt'], ['hash', 'hash'], ['model', 'model'], ['family', 'family'], ['loras', 'LoRAs'], ['source', 'source']];
 
 const promptOf = (j: QueueJob) => j.prompt_alias || j.positive || '';
 const lorasOf = (j: QueueJob) => (j.loras || []).map(l => l.name + (l.strength != null && l.strength !== 1 ? ` ${l.strength}` : '')).join(', ');
@@ -51,6 +51,7 @@ const RETRY = ['First retry', 'Second retry', 'Third retry'];  // a running job 
 
 function Cells({ j, tags }: { j: QueueJob; tags?: React.ReactNode }) {
   return <>
+    <td className={s.task} title={j.task || undefined}>{j.task || ''}</td>
     <td className={`${tableText.prompt} ${s.t}`} title={j.positive || ''}><span className={s.clamp}>{j.prompt_alias ? <AliasText alias={j.prompt_alias} /> : j.positive || <span className="muted">?</span>}{tags}</span></td>
     <td className="mono" title={j.prompt_hash || undefined}>{j.prompt_hash ? `#${j.prompt_hash.slice(0, 8)}` : ''}</td>
     <td className="mono">{j.model || (j.steps == null ? '' : '?')}</td><td>{lorasOf(j)}</td><td className="mono">{j.size || ''}</td><td className="mono">{j.steps ?? ''}</td><td className="mono">{j.cfg ?? ''}</td><td>{j.sampler || ''}</td><td>{j.scheduler || ''}</td><td className="mono">{j.seed ?? ''}</td>
@@ -90,7 +91,7 @@ function Running({ j, inner }: { j: QueueJob; inner?: boolean /* one of a card's
   return <div className={inner ? s.runInner : s.run} data-run draggable onDragStart={e => { dragToComfy(e, jobWorkflowUrl(j.id, j.prompt_alias)); e.dataTransfer.effectAllowed = 'copy'; dragGhost(e, { label: '1 job' }); }}
     onContextMenu={e => { e.preventDefault(); taskMenu(j.id, e.clientX, e.clientY, false); }}>
     <div className={s.runRow}>
-      {!inner && <b className={j.stopping ? 'warn' : 'acc'}>{j.stopping ? 'Stopping' : 'Running'}</b>}{j.side ? <Tag title="Side engine">{j.side}</Tag> : j.card && <span data-card><Tag title="Card">{j.card}</Tag></span>}{j.why && <Tag tone="info" title="Taken ahead of other jobs">{j.why}</Tag>}{j.tries && <Tag tone="warn" title="The engine stopped while running this job, or ran out of memory. The job is being run again.">{RETRY[j.tries - 2] ?? `Retry ${j.tries - 1}`}</Tag>}{j.overdue && <Tag tone="warn" title="The engine or the card may be stuck">Much longer than usual</Tag>}<span className={`${s.ellipsis} ${s.runName}`}>{promptOf(j)}</span>
+      {!inner && <b className={j.stopping ? 'warn' : 'acc'}>{j.stopping ? 'Stopping' : 'Running'}</b>}{j.side ? <Tag title="Side engine">{j.side}</Tag> : j.card && <span data-card><Tag title="Card">{j.card}</Tag></span>}{j.task && <Tag tone="info" title="Task">{j.task}</Tag>}{j.why && <Tag tone="info" title="Taken ahead of other jobs">{j.why}</Tag>}{j.tries && <Tag tone="warn" title="The engine stopped while running this job, or ran out of memory. The job is being run again.">{RETRY[j.tries - 2] ?? `Retry ${j.tries - 1}`}</Tag>}{j.overdue && <Tag tone="warn" title="The engine or the card may be stuck">Much longer than usual</Tag>}<span className={`${s.ellipsis} ${s.runName}`}>{promptOf(j)}</span>
       <span className={`muted ${s.ellipsis} ${s.runWhat}`}>{[j.model, lorasOf(j), j.size, settingsOf(j), j.seed != null && `seed ${j.seed}`].filter(Boolean).join(' · ')}</span>
       <span className={`mono ${s.runTime}`}>{j.stage ? `${j.stage} · ` : ''}{p ? `step ${p.value}/${p.max} · ` : ''}<span title="Running for">{dur(elapsed)}</span>{left != null ? ` · ~${dur(left)} left` : ''}</span>
       <span className={s.runStop}><Panel id={j.id} /><Button size="compact-sm" tone="danger" disabled={j.stopping} title={j.stopping ? 'Stops after its current step' : undefined} onClick={() => cancel([j.id])}>Cancel</Button></span>
@@ -386,7 +387,7 @@ export function QueueView() {
         {d.pending.length ? <Table className={`${s.list} ${s.wait}`} data-sorted={u.qsort || undefined}
           onDragOver={e => { if (!dragging || !runsQueue()) return; const a = dropAt(e); setDrop(a); if (a) e.preventDefault(); }}
           onDrop={e => { const a = dragging && dropAt(e); setDrop(null); if (!a) return; e.preventDefault(); setDragging(false); move(selected(), a.to, a.id); }}>
-          <thead><tr><th /><th className={s.pos} title="Place in the queue">#</th>{th('prompt', 'Prompt')}{th('hash', 'Hash')}{th('model', 'Model')}{th('loras', 'LoRAs')}{th('size', 'Size')}{th('steps', 'Steps')}{th('cfg', 'CFG')}{th('sampler', 'Sampler')}{th('scheduler', 'Scheduler')}
+          <thead><tr><th /><th className={s.pos} title="Place in the queue">#</th>{th('task', 'Task')}{th('prompt', 'Prompt')}{th('hash', 'Hash')}{th('model', 'Model')}{th('loras', 'LoRAs')}{th('size', 'Size')}{th('steps', 'Steps')}{th('cfg', 'CFG')}{th('sampler', 'Sampler')}{th('scheduler', 'Scheduler')}
             {th('seed', 'Seed')}{th('takes', 'Takes')}<th className={s.sortable} data-on={!u.qsort || undefined} title="Queue order" onClick={() => sortBy('')}>Starts</th><th /></tr></thead>
           <tbody>{d.pending.map(j => {
             const head = u.qgroup && j.group !== last ? d.groups.find(x => x.key === j.group) : null;
@@ -395,7 +396,7 @@ export function QueueView() {
             return <Fragment key={j.id}>
               {head && <tr className={s.group} onClick={e => {  // a group header selects its jobs, on every page (Ctrl: adds them)
                 void selectAll(e.ctrlKey || e.metaKey, head.key);
-              }}><td colSpan={phone ? 4 : 14}><b>{head.key}</b> <small className="muted">{head.count} job{head.count > 1 ? 's' : ''}{head.seconds != null ? ` · ${dur(head.seconds)}` : ''}</small></td></tr>}
+              }}><td colSpan={phone ? 5 : 15}><b>{head.key}</b> <small className="muted">{head.count} job{head.count > 1 ? 's' : ''}{head.seconds != null ? ` · ${dur(head.seconds)}` : ''}</small></td></tr>}
               <tr data-job data-id={j.id} className={s.job} aria-selected={st.sel.has(j.id)} data-sel={st.sel.has(j.id) || undefined} data-moving={(dragging && st.sel.has(j.id)) || undefined}
                 data-drop={drop?.id === j.id ? drop.to : undefined} draggable={!phone}
                 onClick={e => pick(j.id, e)} onDoubleClick={() => { if (twice(j.id)) session().set({ gen: { task: j.id } }); }}
@@ -417,7 +418,7 @@ export function QueueView() {
                 <td className="mono">{dur(j.estimate)}</td><td className="mono">{d.paused || !runsQueue() ? '' : j.starts ? at(j.starts) : '?'}</td>
                 <td className={s.side}><Panel id={j.id} /></td>
               </tr>
-              {open && <tr className={s.det}><td /><td /><td colSpan={phone ? 3 : 13}><Details j={j} /></td></tr>}
+              {open && <tr className={s.det}><td /><td /><td colSpan={phone ? 3 : 14}><Details j={j} /></td></tr>}
             </Fragment>;
           })}</tbody>
         </Table> : <p className="muted">{d.total ? 'No jobs match the filter.' : 'The queue is empty.'}</p>}
@@ -426,7 +427,7 @@ export function QueueView() {
         {d.finished.length > 0 && <>
           <SectionTitle apart extra={<ClearFinished />}>Finished</SectionTitle>
           <Table className={`${s.list} ${s.done}`}>
-            <thead><tr><th /><th>Prompt</th><th>Hash</th><th>Model</th><th>LoRAs</th><th>Size</th><th>Steps</th><th>CFG</th><th>Sampler</th><th>Scheduler</th><th>Seed</th><th>Took</th><th>At</th><th /></tr></thead>
+            <thead><tr><th /><th>Task</th><th>Prompt</th><th>Hash</th><th>Model</th><th>LoRAs</th><th>Size</th><th>Steps</th><th>CFG</th><th>Sampler</th><th>Scheduler</th><th>Seed</th><th>Took</th><th>At</th><th /></tr></thead>
             <tbody>{d.finished.slice(0, 40).map(j => <Fragment key={j.id}>
               <tr draggable onDragStart={e => { dragToComfy(e, jobWorkflowUrl(j.id, nameOf(d, j.id))); e.dataTransfer.effectAllowed = 'copy'; dragGhost(e, { label: '1 job' }); }}
                 onDoubleClick={() => session().set({ gen: { task: j.id } })}>
@@ -434,7 +435,7 @@ export function QueueView() {
                 <Cells j={j} /><td className="mono">{dur(j.seconds)}</td><td className="mono">{j.finished ? at(j.finished) : ''}</td>
                 <td className={s.side}><Panel id={j.id} /></td>
               </tr>
-              {j.error && j.error !== 'cancelled' && <tr className={s.det}><td /><td colSpan={phone ? 3 : 13} className="warn">{j.error.split('\n')[0]}</td></tr>}
+              {j.error && j.error !== 'cancelled' && <tr className={s.det}><td /><td colSpan={phone ? 3 : 14} className="warn">{j.error.split('\n')[0]}</td></tr>}
             </Fragment>)}</tbody>
           </Table>
         </>}

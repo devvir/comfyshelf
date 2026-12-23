@@ -13,6 +13,7 @@
 .list :global(td.mono) { white-space: nowrap; }
 .t { max-width: 60ch; }
 .pos { width: 1%; color: var(--cs-muted); }
+.task { white-space: nowrap; max-width: 12em; overflow: hidden; text-overflow: ellipsis; }
 .sortable { cursor: pointer; user-select: none; }
 .sortable:hover { color: var(--cs-ink); }
 .sortable[data-on] { color: var(--cs-acc); }
@@ -36,16 +37,16 @@
   .runStop { grid-column: 3; grid-row: 1 / 3; }
   .narrow { display: block; }
   .list { table-layout: fixed; width: 100%; }
-  .wait th:nth-child(n+4):nth-child(-n+13), .wait .job td:nth-child(n+4):nth-child(-n+13) { display: none; }
+  .wait th:nth-child(n+5):nth-child(-n+14), .wait .job td:nth-child(n+5):nth-child(-n+14) { display: none; }
   .wait th:nth-child(1), .wait td:nth-child(1) { width: 34px; }
   .wait th:nth-child(2), .wait td:nth-child(2) { width: 38px; }
-  .wait th:nth-child(14), .wait td:nth-child(14) { width: 58px; text-align: right; }
+  .wait th:nth-child(15), .wait td:nth-child(15) { width: 58px; text-align: right; }
   .list .t { max-width: none; white-space: normal; }
   .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-  .done th:nth-child(n+3):nth-child(-n+12), .done tr:not(.det) td:nth-child(n+3):nth-child(-n+12) { display: none; }
+  .done th:nth-child(n+4):nth-child(-n+13), .done tr:not(.det) td:nth-child(n+4):nth-child(-n+13) { display: none; }
   .wait .det td:nth-child(3) { padding-left: 0; }
   .done th:nth-child(1), .done td:nth-child(1) { width: 28px; }
-  .done th:nth-child(13), .done td:nth-child(13) { width: 58px; text-align: right; }
+  .done th:nth-child(14), .done td:nth-child(14) { width: 58px; text-align: right; }
 }
 
 .side { width: 1%; padding-block: 0; text-align: right; }  /* the row's side panel button: last, as narrow as it is */

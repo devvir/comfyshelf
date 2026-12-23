@@ -50,13 +50,14 @@ function JobRow({ j }: { j: Job }) {
   return <Fragment>
     <tr>
       <td><ExpandButton open={open} label="Error" onToggle={() => setOpen(o => !o)} /></td>
+      <td>{j.task || ''}</td>
       <td className={s.prompt} title={j.positive || ''}>{j.prompt_alias ? <AliasText alias={j.prompt_alias} /> : j.positive || j.id.slice(0, 8)}</td>
       <td className="mono">{j.model || ''}</td><td className="mono">{j.size || ''}</td><td className="mono">{j.seed ?? ''}</td>
       <td className="mono">{j.finished ? at(j.finished) : ''}</td>
       <td><Group gap={6} wrap="nowrap" justify="flex-end"><Actions which={{ ids: [j.id] }} n={1} small />
         <Button size="compact-xs" onClick={() => { useFailed.setState({ open: false }); void openJob(j.id); }}>Open in canvas</Button></Group></td>
     </tr>
-    {open && <tr><td /><td colSpan={6}><pre className={s.error}>{j.error}</pre></td></tr>}
+    {open && <tr><td /><td colSpan={7}><pre className={s.error}>{j.error}</pre></td></tr>}
   </Fragment>;
 }
 
@@ -66,7 +67,7 @@ function GroupJobs({ group }: { group: FailedGroup }) {
   if (!data) return <Text size="sm" c="dimmed">Reading the jobs…</Text>;
   return <>
     <Table className={s.jobs}>
-      <thead><tr><th /><th>Prompt</th><th>Model</th><th>Size</th><th>Seed</th><th>Failed</th><th /></tr></thead>
+      <thead><tr><th /><th>Task</th><th>Prompt</th><th>Model</th><th>Size</th><th>Seed</th><th>Failed</th><th /></tr></thead>
       <tbody>{data.jobs.map(j => <JobRow key={j.id} j={j} />)}</tbody>
     </Table>
     {data.jobs.length < group.n && <Button size="compact-xs" mt={6} loading={isFetching} onClick={() => setLimit(l => Math.min(200, l + PAGE))}

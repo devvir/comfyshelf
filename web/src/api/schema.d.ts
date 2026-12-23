@@ -7590,6 +7590,8 @@ export interface components {
              * @default false
              */
             stopping?: boolean;
+            /** Task */
+            task?: string | null;
             /** Tries */
             tries?: number | null;
             /** Waits */

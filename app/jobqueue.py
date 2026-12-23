@@ -138,7 +138,7 @@ def batch(c):
 
 def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None, front: bool = False, source: str = "ComfyShelf",
         after: str | None = None, also: Callable[[str], None] | None = None, inputs: list[tuple[str, str]] | None = None,
-        lane: str | None = None) -> str:
+        lane: str | None = None, task: str | None = None) -> str:
     """Queue a job: at the end, or at the front (ahead of every waiting job; not the running one), or right after
     another job (the next of a batch sent to the front: the batch stays in its order). Its id.
     The job belongs to the request's user and space (users.py): its images go there.
@@ -146,7 +146,9 @@ def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None,
     transaction, so no tick can hand the engine a job whose submission isn't written yet.
     inputs: the pictures the job needs, (path here, name in the engine's input folder): handed to the engine that
     runs it when it is (hand_in), not now. Queueing is a put: it never waits on an engine.
-    lane: side for a quick job the side engines take while they run (side.py); None: the cards'."""
+    lane: side for a quick job the side engines take while they run (side.py); None: the cards'.
+    task: what the job does, as the Queue names it (Extend, Redraw, Enhance · Face, Image to video); None: where it
+    came from, when that is not ComfyShelf itself (an import, the prompt helper)."""
     from . import users
     w = users.current()
     if w and not w.can_add:
@@ -182,9 +184,10 @@ def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None,
     if getattr(_many, "jobs", None) is None and c.in_transaction:
         c.commit()  # what the caller wrote for this job is kept now: nothing written is held while waiting for the lock (see batch)
     with _lock:
-        c.execute("INSERT INTO queue (id, position, state, graph, extra, created_at, source, profile, user, inputs, lane) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        c.execute("INSERT INTO queue (id, position, state, graph, extra, created_at, source, profile, user, inputs, lane, task) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                   (pid, (_behind(c, after) if after else None) or (_top(c) if front else at if at is not None else _bottom(c)), JOB.WAITING, json.dumps(graph), json.dumps(ex),
-                   time.time(), source, profile, user, json.dumps([list(x) for x in inputs]) if inputs else None, lane))
+                   time.time(), source, profile, user, json.dumps([list(x) for x in inputs]) if inputs else None, lane,
+                   task or (source if source != "ComfyShelf" else None)))
         if also:
             also(pid)
         if getattr(_many, "jobs", None) is not None:  # one of a batch: written and said with the rest

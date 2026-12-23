@@ -217,6 +217,7 @@ CREATE TABLE IF NOT EXISTS queue (   -- ComfyShelf's own queue (jobqueue.py): th
   inputs      TEXT,                     -- the pictures it needs: handed to the engine with it (JSON pairs of path and name)
   lane        TEXT,                     -- side: a quick job for the side engines (side.py); NULL: the cards'
   given       TEXT,                     -- a failed job: the values it was given (jobvalues.taken), its own again when it is queued again (failed.py)
+  task        TEXT,                     -- what the job does, as the Queue names it: Extend, Redraw, Enhance · Face, Image to video, Canvas...
   -- no longer used (0054: kept in job_info, whose rows are small). Left in place: dropping them rewrites every row
   summary     TEXT,
   job_sig     TEXT,
@@ -240,7 +241,8 @@ CREATE TABLE IF NOT EXISTS job_info (   -- what a job in line is, read from its 
   k_model  TEXT, k_w INTEGER, k_h INTEGER, k_steps INTEGER,  -- what its time depends on (queue.Estimator)
   as_image TEXT,                         -- what its image will have, as the images table's columns (JSON): its card while it waits (waiting.py)
   -- what the Queue's list is sorted, grouped and searched by (jobdims.py): as the job's files say it, never an alias
-  d_prompt TEXT, d_model TEXT, d_loras TEXT, d_size TEXT, d_settings TEXT, d_seed TEXT, d_key TEXT, d_family TEXT, d_source TEXT, d_text TEXT, d_hash TEXT
+  d_prompt TEXT, d_model TEXT, d_loras TEXT, d_size TEXT, d_settings TEXT, d_seed TEXT, d_key TEXT, d_family TEXT, d_source TEXT, d_text TEXT, d_hash TEXT,
+  d_task TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_job_info_key ON job_info(id, k_model, k_w, k_h, k_steps, job_sig);  -- the time the queue takes, summed (queue.snapshot)
 CREATE INDEX IF NOT EXISTS ix_job_info_sig ON job_info(job_sig, id);  -- jobs that make the same image
@@ -255,6 +257,7 @@ CREATE INDEX IF NOT EXISTS ix_job_info_d_key ON job_info(d_key);
 CREATE INDEX IF NOT EXISTS ix_job_info_d_family ON job_info(d_family);
 CREATE INDEX IF NOT EXISTS ix_job_info_d_source ON job_info(d_source);
 CREATE INDEX IF NOT EXISTS ix_job_info_d_hash ON job_info(d_hash);
+CREATE INDEX IF NOT EXISTS ix_job_info_d_task ON job_info(d_task);
 CREATE TABLE IF NOT EXISTS needs (       -- the most memory a set of models took on a card (dispatch.py): learned from jobs that ran
   models TEXT PRIMARY KEY,               -- the model files, sorted, one per line
   peak   INTEGER NOT NULL,               -- bytes

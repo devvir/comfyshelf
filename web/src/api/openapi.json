@@ -11651,6 +11651,17 @@
       "title": "Stopping",
       "type": "boolean"
      },
+     "task": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Task"
+     },
      "tries": {
       "anyOf": [
        {

@@ -236,7 +236,8 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
             sub = (workflow.signature(whole or graph), r["id"], seed, time.time(), "auto" if which == "auto" else "enhance", batch, users.profile_id(),
                    int(bool(req.get("keep_original"))), what)
             began = (r["gen_w"] or r["width"], r["gen_h"] or r["height"])  # the size of the picture it began as: its original's
-            pid = jobqueue.add(c, graph, extra=made.in_extra(whole, began), front=front, inputs=[(str(path), name)], also=lambda pid, sub=sub: c.execute(
+            pid = jobqueue.add(c, graph, extra=made.in_extra(whole, began), front=front, inputs=[(str(path), name)],
+                               task=f"{'Auto enhance' if which == 'auto' else 'Enhance'} · {what}", also=lambda pid, sub=sub: c.execute(
                 "INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, profile, keep_source, what) VALUES (?,?,?,?,?,?,?,?,?,?)",
                 (pid, *sub)))
             jobvalues.give(c, pid, users.profile_id(), given, prompt_less=not creation.has_prompt(graph))

@@ -13,6 +13,7 @@ class QueueJob(Task):
     state: str | None = None
     ours: bool | None = None
     source: str | None = None
+    task: str | None = None      # what it does: Extend, Redraw, Enhance · Face, Image to video, Canvas...
     estimate: float | None = None
     pos: int | None = None
     group: str | None = None

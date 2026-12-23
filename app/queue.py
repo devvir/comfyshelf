@@ -122,7 +122,9 @@ def describe(c, limit: int | None = DESCRIBE_AT_ONCE, ids: list[str] | None = No
     rows = []
     for at in range(0, len(found), 500):  # their workflows: these jobs' alone
         part = found[at:at + 500]
-        rows += c.execute(f"""SELECT q.rowid AS card, q.id, q.graph, q.extra, q.created_at, q.profile, q.source, {placeholders.SIG},
+        rows += c.execute(f"""SELECT q.rowid AS card, q.id, q.graph, q.extra, q.created_at, q.profile, q.source, q.task,
+                              (SELECT s.kind FROM submissions s WHERE s.prompt_id = q.id) AS sent_kind,
+                              (SELECT s.what FROM submissions s WHERE s.prompt_id = q.id) AS sent_what, {placeholders.SIG},
                               {jobqueue.MAKES_CARD} AS makes_card FROM queue q WHERE q.id IN ({','.join('?' * len(part))})""", part).fetchall()
     if not rows:
         if not ids:
@@ -137,8 +139,10 @@ def describe(c, limit: int | None = DESCRIBE_AT_ONCE, ids: list[str] | None = No
             image = {x: v for x, v in placeholders.values(r)[0].items() if x != "graph_json"} if r["makes_card"] else None
         except Exception:  # noqa: BLE001 - a workflow we don't understand: its card shows without its settings
             image = None
+        task = jobdims.task_of(r["task"], r["sent_kind"], r["sent_what"], r["source"])  # what it does: Extend, Redraw, Enhance · Face...
+        info = _keep(pid, {**info, "task": task or None})
         out.append((pid, json.dumps(info), info["sig"], k["model"], k["w"], k["h"], k["steps"], json.dumps(image) if image else None,
-                    *jobdims.dims(info, r["source"])))
+                    *jobdims.dims(info, r["source"], task)))
     c.executemany(f"""INSERT OR REPLACE INTO job_info (id, summary, job_sig, k_model, k_w, k_h, k_steps, as_image, {', '.join(jobdims.COLS)})
                       VALUES ({', '.join('?' * (8 + len(jobdims.COLS)))})""", out)
     # what each one's time depends on, by its number, on its row in the queue: the line is counted from one index (_ahead)
@@ -242,6 +246,7 @@ GROUPS = {
     "family": lambda j: j.get("family_label") or "?",
     "loras": lambda j: ", ".join(l["name"] for l in j.get("loras") or []) or "no LoRAs",
     "source": lambda j: j["source"],
+    "task": lambda j: j.get("task") or "?",
 }
 
 
@@ -268,6 +273,7 @@ SORTS = {
     "settings": lambda j: (j.get("steps") or 0, j.get("cfg") or 0, j.get("sampler") or "", j.get("scheduler") or ""),
     "seed": lambda j: j.get("seed") if isinstance(j.get("seed"), int) else -1,
     "takes": lambda j: j["estimate"] if j["estimate"] is not None else float("inf"),
+    "task": lambda j: (j.get("task") or "").lower(),
 }
 
 
@@ -276,7 +282,7 @@ def _text(j: dict) -> str:
     h = j.get("prompt_hash")  # found with or without the # the gallery copies it with
     loras = [x for l in j.get("loras") or [] for x in (l.get("name"), l.get("alias"))]
     said = (j.get("prompt_alias"), j.get("positive"), j.get("negative"), j.get("model"), j.get("model_alias"), *loras, j.get("family_label"),
-            j.get("sampler"), j.get("scheduler"), j.get("size"), j["source"], j.get("seed"), h and f"#{h}")
+            j.get("sampler"), j.get("scheduler"), j.get("size"), j["source"], j.get("seed"), h and f"#{h}", j.get("task"))
     return " ".join(str(x) for x in said if x is not None).casefold()
 
 
@@ -307,7 +313,7 @@ def _fields(j: dict) -> str:
     its family, sampler, scheduler, size and where it was queued from. Few distinct values each, whatever the queue's
     length: a word of any length is looked for in them."""
     said = (j.get("prompt_alias"), j.get("model"), *(l.get("name") for l in j.get("loras") or []), j.get("family_label"), j.get("sampler"),
-            j.get("scheduler"), j.get("size"), j.get("source"))
+            j.get("scheduler"), j.get("size"), j.get("source"), j.get("task"))
     return " ".join(str(x) for x in said if x).casefold()
 
 
@@ -660,7 +666,7 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
                     wargs.append("%" + "%/%".join(x.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") for x in w.split("/")) + "%")
             else:  # a short word: all but the prompts' text
                 named = {"d_hash": [h for h, name in pal.items() if h and hit(name.casefold())]} | \
-                    {col: having(col, lambda j, hit=hit: hit(_fields(j))) for col in ("d_model", "d_loras", "d_family", "d_settings", "d_size", "d_source")}
+                    {col: having(col, lambda j, hit=hit: hit(_fields(j))) for col in ("d_model", "d_loras", "d_family", "d_settings", "d_size", "d_source", "d_task")}
                 if len(w) > 1 and w[0] == "#":  # the start of a prompt's hash: a stretch of its index
                     sets, wargs = [f"{numbered} j.d_hash >= ? AND j.d_hash < ?"], [w[1:], w[1:] + "\uffff"]
             for col, values in named.items():
@@ -812,8 +818,8 @@ def _ahead(c, page: list[tuple], only: int | None, est) -> dict[str, tuple]:
 # which of job_info's columns (jobdims.py) each sort and each grouping goes by
 OWN_ORDER = {"seed": "d_seed", "hash": "d_hash"}
 SORT_COL = {"prompt": "d_prompt", "model": "d_model", "loras": "d_loras", "size": "d_size", "steps": "d_settings", "cfg": "d_settings",
-            "sampler": "d_settings", "scheduler": "d_settings", "settings": "d_settings", "takes": "d_key"}
-GROUP_COL = {"prompt": "d_prompt", "model": "d_model", "family": "d_family", "loras": "d_loras", "source": "d_source"}
+            "sampler": "d_settings", "scheduler": "d_settings", "settings": "d_settings", "takes": "d_key", "task": "d_task"}
+GROUP_COL = {"prompt": "d_prompt", "model": "d_model", "family": "d_family", "loras": "d_loras", "source": "d_source", "task": "d_task"}
 
 
 def _distinct(c, col: str) -> list[str]:
@@ -836,7 +842,7 @@ def _as_job(col: str, v: str, names: tuple[dict, dict], est=None) -> dict:
         return dict(zip(("steps", "cfg", "sampler", "scheduler"), json.loads(v)))
     if col == "d_key":
         return {"estimate": est.seconds(dict(zip(("model", "w", "h", "steps"), json.loads(v)))) if est else None}
-    return {{"d_size": "size", "d_family": "family_label", "d_source": "source"}[col]: v or None}
+    return {{"d_size": "size", "d_family": "family_label", "d_source": "source", "d_task": "task"}[col]: v or None}
 
 
 def _names_of(col: str, v: str, names: tuple[dict, dict]) -> str:

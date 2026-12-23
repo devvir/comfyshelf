@@ -1974,3 +1974,20 @@ def test_the_database_sorts_groups_and_searches_as_the_rules_say(env):
     now = places()
     assert len(now) == 59 and now[every[40]["id"]][0] == 1 and same(places(sort="seed"), now)
     assert same(places(q="cat", sort="model"), {k: v for k, v in now.items() if k in places(q="cat")})
+
+
+def test_each_job_says_what_it_does_and_the_list_groups_sorts_and_searches_by_it(env):
+    """The Queue names what each job does (Extend, Redraw, Enhance · Face...), without opening the job."""
+    c, fc, client = env
+    a = jobqueue.add(c, graph(1), task="Redraw")
+    b = jobqueue.add(c, graph(2), task="Extend")
+    d = jobqueue.add(c, graph(3), source="import")  # none said: where it came from
+    e = jobqueue.add(c, graph(4))  # nothing says what: the old way a job was queued
+    c.execute("INSERT INTO submissions (prompt_id, gen_sig, created, kind, what) VALUES (?, 's', 0, 'enhance', 'Face')", (e,))
+    c.commit()
+    jobs = {j["id"]: j for j in queue.snapshot(c)["pending"]}
+    assert [jobs[x]["task"] for x in (a, b, d, e)] == ["Redraw", "Extend", "import", "Enhance · Face"]
+    g = queue.snapshot(c, group="task")
+    assert [(x["key"], x["count"]) for x in g["groups"]] == [("Redraw", 1), ("Extend", 1), ("import", 1), ("Enhance · Face", 1)]
+    assert [j["seed"] for j in queue.snapshot(c, sort="task")["pending"]] == [4, 2, 3, 1]  # Enhance, Extend, import, Redraw
+    assert [j["seed"] for j in queue.snapshot(c, q="redraw")["pending"]] == [1]

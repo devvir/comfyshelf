@@ -356,7 +356,7 @@ def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
             def also(pid, subs=subs, job=job):
                 c.executemany("INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, profile) VALUES (?,?,?,?,?,?,?,?)", [(pid, *s) for s in subs])
                 c.execute("INSERT OR REPLACE INTO inspect_jobs (prompt_id, sha256, profile, checkers, rule, items) VALUES (?,?,?,?,?,?)", (pid, *job))
-            jobqueue.add(c, graph, front=front, also=also, inputs=inputs, lane=side.LANE if _quick(group[0][4]) else side.INSPECT)
+            jobqueue.add(c, graph, front=front, also=also, inputs=inputs, lane=side.LANE if _quick(group[0][4]) else side.INSPECT, task="Inspect")
             out["sent"] += len(group)
             out["jobs"] += 1
     out["not_sent"] = len(jobs) - out["sent"]

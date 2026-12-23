@@ -829,7 +829,8 @@ def _send(c, plans: list[tuple[dict, list[dict]]], client: comfy.Client, front: 
         # exists (each is handed over with its prompt's values); what is left is each job's own
         jobs = [(row, job, own) for row, js in plans if js for own in [_own(c, row, js[0]["graph"], chosen)] for job in js]
         for row, job, own in (reversed(jobs) if front else jobs):
-            pid = jobqueue.add(c, job["graph"], front=front, inputs=job.get("inputs"), also=lambda pid, row=row, job=job: c.execute(
+            pid = jobqueue.add(c, job["graph"], front=front, inputs=job.get("inputs"), task=converting.KINDS.get(converting.kind_of(job["graph"]), "New task"),
+                               also=lambda pid, row=row, job=job: c.execute(
                 "INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, profile) VALUES (?,?,?,?,?,'task',?,?)",
                 (pid, job["sig"], row["id"], job["seed"], time.time(), batch, profile)))
             ids.append((pid, own))
