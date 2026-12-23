@@ -2589,14 +2589,14 @@ test('a video plays in the side panel, fits it, and zooms as a picture does', as
   await page.route(/\/api\/images\/\d+\/artifacts$/, hang);
   await page.route(/\/api\/apply$/, hang);
   await panel.getByRole('button', { name: 'More actions' }).click();
-  await expect(menu(page).getByText('Compare with...', { exact: true })).toBeVisible({ timeout: 1500 });
+  await expect(menu(page).getByText('New task...', { exact: true })).toBeVisible({ timeout: 1500 });
   await page.keyboard.press('Escape');
   await page.unroute(/\/api\/images\/\d+\/artifacts$/);
   await page.unroute(/\/api\/apply$/);
   // a right-click on the video: its menu, as on its card
   await expect.poll(async () => {  // once the late answers are in: what they add is there too
     await video.click({ button: 'right' });
-    await menu(page).getByText('Compare with...', { exact: true }).waitFor();
+    await menu(page).getByText('New task...', { exact: true }).waitFor();
     const n = await menu(page).getByText('Enhance', { exact: true }).count();
     await page.keyboard.press('Escape');
     return n;
@@ -3161,4 +3161,38 @@ test("a template whose nodes the engine lacks: Update the engine for ComfyShelf'
   await ask.getByRole('button', { name: 'Update' }).click();
   await expect.poll(() => applied).toBe(1);
   await ctx.close();
+});
+
+test('top: jobs picked in the queue order, then sorted over several pages, go to the top in the order sorted', async ({ page, request }) => {
+  test.setTimeout(90_000);
+  await page.goto('/#tab=gallery');
+  const cards = page.locator('[data-gallery] [data-i]');
+  await expect(cards.first()).toBeVisible();
+  await request.put('/api/queue/paused', { data: { paused: true } });
+  await cards.first().click({ button: 'right' });
+  await page.getByRole('menu').getByText('New task...').click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox', { name: 'How many random seeds' }).fill('130');
+  await dialog.getByRole('button', { name: /^Queue \d+ jobs/ }).click();
+  await expect(page.getByText(/jobs queued/)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('tab', { name: /^Queue/ }).click();
+  const rows = page.locator('tr[data-job]');
+  await expect(rows.nth(99)).toBeAttached();
+  const line = (await (await request.get('/api/queue/ids')).json()).ids as string[];
+  expect(line.length).toBeGreaterThan(100);
+  // the first ten in line, the first job included
+  for (const [i, id] of line.slice(0, 10).entries()) await page.locator(`tr[data-id="${id}"]`).click({ modifiers: i ? ['Control'] : [] });
+  await expect(page.locator('tr[data-job][aria-selected="true"]')).toHaveCount(10);
+  await page.getByRole('columnheader', { name: /Seed/ }).click();
+  await expect(page.getByRole('columnheader', { name: /Seed/ })).toContainText('▴');
+  const picked = new Set(line.slice(0, 10));
+  const bySeed = ((await (await request.get('/api/queue/ids?sort=seed')).json()).ids as string[]).filter(i => picked.has(i));
+  expect(bySeed).not.toEqual(line.slice(0, 10));
+  await page.getByRole('toolbar', { name: 'Selection' }).getByRole('button', { name: 'Top' }).click();
+  await expect(page.getByText('10 jobs moved.')).toBeVisible();
+  await expect.poll(async () => ((await (await request.get('/api/queue/ids')).json()).ids as string[]).slice(0, 10)).toEqual(bySeed);
+  // the queue as the next test expects it
+  await request.post('/api/queue/cancel', { data: { ids: (await (await request.get('/api/queue/ids')).json()).ids } });
+  await request.put('/api/queue/paused', { data: { paused: false } });
 });

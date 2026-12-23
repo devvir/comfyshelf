@@ -143,8 +143,17 @@ const useSel = create<Sel>(() => ({ sel: new Set(), anchor: null, focus: null, o
 /** The page's jobs, in the order listed. The list sends one page; the ids of every page are asked for when needed
  *  (listed: Select all, a group, a Shift range reaching another page). */
 const order = () => (qState.data?.pending ?? []).map(j => j.id);
+/** The selected jobs that are still waiting, as far as the page knows: a job that started or ended since it was picked is left out. */
+const waitingSel = () => { const sel = useSel.getState().sel, d = qState.data, gone = new Set([...(d?.running ?? []), ...(d?.finished ?? [])].map(j => j?.id));
+  return { sel, left: [...sel].filter(i => !gone.has(i)) }; };
 /** The selection, as listed when the page holds it all; else in the order it was picked (a range or Select all: as listed). */
-const selected = () => { const sel = useSel.getState().sel, page = order(); return [...sel].every(i => page.includes(i)) ? page.filter(i => sel.has(i)) : [...sel]; };
+const selected = () => { const { sel, left } = waitingSel(), page = order(); return left.every(i => page.includes(i)) ? page.filter(i => sel.has(i)) : [...sel]; };
+/** The selection in the order listed, every page included, for a move: the block keeps the order the user sees. */
+async function inListOrder(): Promise<string[]> {
+  const { sel, left } = waitingSel(), page = order();
+  if (left.every(i => page.includes(i))) return page.filter(i => sel.has(i));
+  return (await listed()).filter(i => sel.has(i));
+}
 /** The ids of every job listed (every page), in the order listed; key: one group's. */
 async function listed(key = ''): Promise<string[]> {
   const u = useUi.getState();
@@ -180,6 +189,8 @@ function move(ids: string[], to: string, ref?: string) {
   return act(jobsMoved(ids, to, ref, inQueueOrder()), () => ok(client.POST('/api/queue/move', { body: { ids, to, ref } })),
     r => r.skipped ? `${r.moved} job${r.moved === 1 ? '' : 's'} moved. ${r.skipped} had already started.` : inQueueOrder() ? null : `${r.moved} job${r.moved === 1 ? '' : 's'} moved.`);
 }
+/** The selection moved as one block, in the order listed. */
+const moveSelected = (to: string, ref?: string) => inListOrder().then(ids => move(ids, to, ref), toastError);
 async function cancel(ids: string[]) {
   const n = `${ids.length} job${ids.length > 1 ? 's' : ''}`;
   if (!ids.length || !await ask({ title: `Cancel ${n}?`, message: ids.length === 1 ? 'The job will be removed from the queue.' : `The ${ids.length} jobs will be removed from the queue.`, action: `Cancel ${n}`, danger: true, cancel: 'Keep' })) return;
@@ -316,7 +327,7 @@ export function QueueView() {
       } else if (e.key === 'Delete' && x.sel.size) { e.preventDefault(); cancel(selected()); }
       else if (e.key === 'Escape' && x.sel.size) useSel.setState({ sel: new Set() });
       else if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'a') { e.preventDefault(); void selectAll(); }
-      else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && x.sel.size) { e.preventDefault(); move(selected(), e.key === 'ArrowUp' ? 'up' : 'down'); }
+      else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && x.sel.size) { e.preventDefault(); moveSelected(e.key === 'ArrowUp' ? 'up' : 'down'); }
       else if (!e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && x.sel.size) { e.preventDefault(); walk(e.key === 'ArrowUp' ? -1 : 1, e.shiftKey); }
     };
     window.addEventListener('keydown', onKey);
@@ -344,7 +355,7 @@ export function QueueView() {
     if (!st.sel.has(j.id)) useSel.setState({ sel: new Set([j.id]), anchor: j.id, focus: j.id });
     const n = useSel.getState().sel.size;
     showMenu(x, y, [
-      ...(runsQueue() ? [{ label: 'Move to top', run: () => move(selected(), 'top') }, { label: 'Move to bottom', run: () => move(selected(), 'bottom') }, ...runOnEntries(selected()), '-' as const] : []),
+      ...(runsQueue() ? [{ label: 'Move to top', run: () => moveSelected('top') }, { label: 'Move to bottom', run: () => moveSelected('bottom') }, ...runOnEntries(selected()), '-' as const] : []),
       // one entry, for what is selected (as in the gallery): the job alone, or every job picked
       n > 1 ? { label: `New task for ${n} jobs...`, run: () => session().set({ gen: { task: j.id, tasks: selected() } }) }
         : { label: 'New task...', run: () => session().set({ gen: { task: j.id } }) },
@@ -386,7 +397,7 @@ export function QueueView() {
         </div>
         {d.pending.length ? <Table className={`${s.list} ${s.wait}`} data-sorted={u.qsort || undefined}
           onDragOver={e => { if (!dragging || !runsQueue()) return; const a = dropAt(e); setDrop(a); if (a) e.preventDefault(); }}
-          onDrop={e => { const a = dragging && dropAt(e); setDrop(null); if (!a) return; e.preventDefault(); setDragging(false); move(selected(), a.to, a.id); }}>
+          onDrop={e => { const a = dragging && dropAt(e); setDrop(null); if (!a) return; e.preventDefault(); setDragging(false); moveSelected(a.to, a.id); }}>
           <thead><tr><th /><th className={s.pos} title="Place in the queue">#</th>{th('task', 'Task')}{th('prompt', 'Prompt')}{th('hash', 'Hash')}{th('model', 'Model')}{th('loras', 'LoRAs')}{th('size', 'Size')}{th('steps', 'Steps')}{th('cfg', 'CFG')}{th('sampler', 'Sampler')}{th('scheduler', 'Scheduler')}
             {th('seed', 'Seed')}{th('takes', 'Takes')}<th className={s.sortable} data-on={!u.qsort || undefined} title="Queue order" onClick={() => sortBy('')}>Starts</th><th /></tr></thead>
           <tbody>{d.pending.map(j => {
@@ -441,8 +452,8 @@ export function QueueView() {
         </>}
       </div>
       {st.sel.size > 0 && <SelectionBar count={st.sel.size} actions={[
-        ...(runsQueue() ? [{ label: 'Top', title: 'Run first', run: () => move(selected(), 'top') }, { label: 'Up', run: () => move(selected(), 'up') },
-          { label: 'Down', run: () => move(selected(), 'down') }, { label: 'Bottom', title: 'Run last', run: () => move(selected(), 'bottom') }] : []),
+        ...(runsQueue() ? [{ label: 'Top', title: 'Run first', run: () => moveSelected('top') }, { label: 'Up', run: () => moveSelected('up') },
+          { label: 'Down', run: () => moveSelected('down') }, { label: 'Bottom', title: 'Run last', run: () => moveSelected('bottom') }] : []),
         { label: 'New task...', run: () => session().set({ gen: st.sel.size > 1 ? { task: selected()[0], tasks: selected() } : { task: selected()[0] } }) },
         ...jobEntries(selected()), { label: 'Cancel', danger: true, run: () => cancel(selected()) },
         ...(st.sel.size < d.shown ? [{ label: 'Select all', run: () => void selectAll() }] : []),
