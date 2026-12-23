@@ -7,10 +7,9 @@ chain for minutes without the picture drifting away.
 
 Join video parts puts a part after the frames so far, the frames they share crossfaded, so the seam does not show.
 
-Frame rate as made gives back the rate a video was made at. A video joined from parts reads a rate slightly off
-(16 fps reads 15.9988 after one extension, as each join shifts the average). A part made at that rate no longer
-matches the video, so ComfyUI encodes the whole video again to join them, and that fails ("Invalid argument:
-'<none>'"). The rate snapped back to 16 makes the part match, and the video's frames are copied as they are.
+Append to video puts a new part after a video the way an ffmpeg merge does (append.py): the video's packets are
+copied as they are, so what it shows never changes, however many times it is extended. Only the part is encoded,
+like the video and at the rate the video was made at. A part that cannot be encoded like it is refused.
 """
 from __future__ import annotations
 
@@ -86,34 +85,48 @@ class ShelfJoinVideo:
         return (torch.cat([frames[:-n], blended, part[n:].to(frames)], dim=0),)
 
 
-# the rates videos are made at: whole numbers, and the NTSC ones (23.976, 29.97...). A rate read from a joined video
-# is within a few parts in a hundred thousand of one of them; 24 and 23.976 are a part in a thousand apart.
-RATES = [*range(1, 241), *(k * 1000 / 1001 for k in (24, 30, 48, 60, 120))]
-NEAR = 4e-4
-
-
-def as_made(fps: float) -> float:
-    """The rate a video was made at, from the rate it reads: the nearest usual rate when it is that close, else as read."""
-    best = min(RATES, key=lambda r: abs(r - fps))
-    return float(best) if abs(best - fps) <= NEAR * best else float(fps)
-
-
-class ShelfVideoRate:
+class ShelfAppendVideo:
     @classmethod
     def INPUT_TYPES(cls):
-        return {"required": {"fps": ("FLOAT", {"default": 16.0, "min": 0.01, "max": 1000.0, "step": 0.001, "forceInput": True,
-                                               "tooltip": "The video's frame rate, as read from the file."})}}
+        return {"required": {
+            "video": ("VIDEO", {"tooltip": "The video. It is copied as it is, never encoded again."}),
+            "part": ("IMAGE", {"tooltip": "The frames that go after the video."}),
+        }}
 
-    RETURN_TYPES = ("FLOAT",)
-    RETURN_NAMES = ("fps",)
-    FUNCTION = "snap"
+    RETURN_TYPES = ("VIDEO",)
+    FUNCTION = "join"
     CATEGORY = "image/video"
-    DESCRIPTION = "The rate the video was made at (16, 24, 29.97...), for a part that must match it."
+    DESCRIPTION = ("The part after the video, as an ffmpeg merge joins them: the video's picture and sound copied as they are, "
+                   "the part encoded like the video at the rate it was made at.")
 
-    def snap(self, fps):
-        return (as_made(fps),)
+    def join(self, video, part):
+        import io
+        from fractions import Fraction
+
+        import av
+        from comfy_api.latest import InputImpl, Types
+        from comfy_api.latest._input_impl import video_types as vt
+
+        from .append import Mismatch, append, rate_of
+        source = video.get_stream_source()
+        rate = rate_of(source)
+        if isinstance(source, io.BytesIO):
+            source.seek(0)
+        with av.open(source) as c:  # the part encoded as the video is: its depth, colours and chroma, as ComfyUI reads them
+            s = c.streams.video[0]
+            depth, space, chroma = vt.video_stream_bit_depth(s), vt.video_stream_color_space(s) or "sRGB", vt.video_stream_chroma_subsampling(s)
+        made = InputImpl.VideoFromComponents(Types.VideoComponents(images=part, audio=None, frame_rate=Fraction(rate)),
+                                             bit_depth=depth, color_space=space, chroma_subsampling=chroma)
+        encoded = io.BytesIO()
+        made.save_to(encoded, format=Types.VideoContainer.MP4, codec=Types.VideoCodec.AUTO)
+        try:
+            joined = append(source, encoded)
+        except Mismatch as e:
+            raise ValueError(f"The new part could not be encoded like the video. These differ: {e}. "
+                             "Joining them would mean encoding the video again, so the video was not changed.") from None
+        return (InputImpl.VideoFromFile(joined),)
 
 
-NODE_CLASS_MAPPINGS = {"ShelfWanContinue": ShelfWanContinue, "ShelfJoinVideo": ShelfJoinVideo, "ShelfVideoRate": ShelfVideoRate}
+NODE_CLASS_MAPPINGS = {"ShelfWanContinue": ShelfWanContinue, "ShelfJoinVideo": ShelfJoinVideo, "ShelfAppendVideo": ShelfAppendVideo}
 NODE_DISPLAY_NAME_MAPPINGS = {"ShelfWanContinue": "Continue with Wan (long video)", "ShelfJoinVideo": "Join video parts",
-                              "ShelfVideoRate": "Frame rate as made"}
+                              "ShelfAppendVideo": "Append to video (copies the video)"}

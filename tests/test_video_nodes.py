@@ -41,11 +41,3 @@ def test_parts_are_joined_with_their_shared_frames_crossfaded(video):
     with pytest.raises(ValueError, match="same size"):
         video.ShelfJoinVideo().join(a, torch.ones(8, 3, 2, 3), 4)
 
-
-def test_a_joined_videos_rate_goes_back_to_the_rate_it_was_made_at(video):
-    """Each join shifts a video's average rate a little; a part made at that rate no longer matches the video, and
-    joining them fails. The rate as made: the usual rate it is close to, else as read."""
-    snap = lambda fps: video.ShelfVideoRate().snap(fps)[0]  # noqa: E731
-    assert snap(329728 / 20609) == 16.0 and snap(1981440 / 66043) == 30.0  # 16 and 30 fps after one extension
-    assert snap(24000 / 1001) == 24000 / 1001 and snap(23.9759) == 24000 / 1001 and snap(24.0) == 24.0  # NTSC stays NTSC
-    assert snap(17.5) == 17.5  # no usual rate near: as read

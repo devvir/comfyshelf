@@ -148,8 +148,10 @@ and extend the result again. A long shot grows part by part this way.
 - Colours do not drift. Each new part is matched to the colours of the video's first frame. **Colour strength**
   sets how closely, and 0 turns the matching off. For a video made before this matching existed, use Fix colours
   first.
-- The parts already made are copied into the longer video as they are, so a video extended many times keeps its
-  quality.
+- The video is never encoded again. Its picture and sound are copied into the longer video exactly as they are,
+  the way an ffmpeg merge joins two files. Only the new part is encoded, the same way as the video.
+- A video the new part cannot be encoded like, such as one recorded on a phone, cannot be extended. The job stops
+  and says what differs, and the video is not changed.
 - Extend before smoothing or slowing a video, because the new part is made at 16 frames a second.
 
 When the longer video arrives, the video before it becomes its artifact (see [Artifacts](gallery.md#artifacts)). It leaves

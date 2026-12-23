@@ -31,7 +31,7 @@ def build(b):
     with b.stage("Video"):
         video = b.add("LoadVideo", title="Video", file="example.mp4")[0]
         parts = b.add("GetVideoComponents", video=video)
-        frames, audio, fps = parts[0], parts[1], parts[2]
+        frames = parts[0]
         last = b.add("ImageFromBatch", title="Last frame", image=frames, batch_index=-1, length=1)[0]
         size = b.add("GetImageSize", title="Video size", image=last)
     with b.stage("Next part"):
@@ -40,10 +40,7 @@ def build(b):
         part = match_colours(b, w.sample(b, v[0], v[1], v[2]), last, "Next part: colours of the last frame")
         rest = b.add("ImageFromBatch", title="Next part without its first frame", image=part, batch_index=1, length=4096)[0]
     with b.stage("Save"):
-        # the video as it was (its encoded frames copied, never encoded again: a video extended many times does not
-        # lose quality or colour), then the new part, encoded alike; the video's sound as the whole soundtrack
-        rate = b.add("ShelfVideoRate", title="Frame rate the video was made at", fps=fps)[0]  # a joined video reads it slightly off
-        new = b.add("CreateVideo", title="Next part as video", images=rest, fps=rate)[0]
-        joined = b.add("ConcatenateVideo", title="The video and the next part", codec="auto", complete_audio=audio,
-                       **{"videos.video0": video, "videos.video1": new})[0]
+        # the video as it was, every packet copied, then the new part encoded like it: an ffmpeg merge, never the
+        # video encoded again (a video extended many times keeps every earlier part exactly)
+        joined = b.add("ShelfAppendVideo", title="The video and the next part", video=video, part=rest)[0]
         b.add("SaveVideo", video=joined, filename_prefix="video/ComfyShelf", format="auto", **{"format.codec": "auto"})
