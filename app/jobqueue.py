@@ -920,14 +920,15 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
         # the window (twenty jobs pinned to the other card first, and this card found nothing to do)
         theirs = sorted(usable - {eng.id})
         not_theirs = "".join(f" AND coalesce({col}, '') NOT IN ({','.join('?' * len(theirs))})" for col in ("engine", "pin")) if theirs else ""
-        rows = [r for r in c.execute(f"SELECT id, engine, pin, skips FROM queue WHERE state = '{JOB.WAITING}'{lanes}{not_theirs} ORDER BY position, created_at LIMIT ?",
+        rows = [r for r in c.execute(f"SELECT id, engine, pin, skips, source FROM queue WHERE state = '{JOB.WAITING}'{lanes}{not_theirs} ORDER BY position, created_at LIMIT ?",
                                      (*theirs, *theirs, policy.window + len(_taking) + len(held))).fetchall() if r["id"] not in _taking and r["id"] not in held][:policy.window]
         if alone or lane:  # one engine, or a side engine: the line's order, as ever
             line = [dispatch.Job(r["id"], ok(r["engine"]), pin=ok(r["pin"])) for r in rows]
             took = dispatch.pick(line, eng.id, policy=policy)
         else:
             where = eng.client.models_dir
-            line = [dispatch.Job(r["id"], ok(r["engine"]), _models(c, r["id"]), ok(r["pin"]), r["skips"], _need(c, r["id"], where), _ram(c, r["id"], where)) for r in rows]
+            line = [dispatch.Job(r["id"], ok(r["engine"]), _models(c, r["id"]), ok(r["pin"]), r["skips"], _need(c, r["id"], where), _ram(c, r["id"], where),
+                                 urgent=r["source"] == TEXT_ONLY) for r in rows]  # the prompt helper's: someone waits for the answer
             # each other engine: what it holds, and the job it runs or was just handed with what that job will take
             jobs_of = {all_.of(r).id: r["id"] for r in running_jobs(c)} | {e: p for p, e in _taking.items()}
             keep = _kept_for_inspect(all_, c)

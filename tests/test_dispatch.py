@@ -1,5 +1,5 @@
 """dispatch.pick: which waiting job a free engine takes. Every rule, without an engine."""
-from app.dispatch import FITS, FRESH_MODEL, PINNED, SAME_MODEL, WAITED, Card, Job, Memory, Policy, models_of, pick
+from app.dispatch import FITS, FRESH_MODEL, PINNED, SAME_MODEL, URGENT, WAITED, Card, Job, Memory, Policy, models_of, pick
 
 A, B = frozenset({"a.safetensors"}), frozenset({"b.safetensors"})
 
@@ -178,3 +178,13 @@ def test_two_cards_never_pass_the_first_job_over_without_end():
                         break
                     busy[me], skips = True, skips + ("v" in took.passed)
                 assert started is not None and started <= 2 * policy.max_skips + 4, (fit, rooms, free, started, skips)
+
+
+def test_a_job_someone_waits_for_is_taken_first_whatever_the_card_holds():
+    """The prompt helper's text: asked for in the middle of a task. Even with a job of its loaded model in line, and
+    a job passed over too often, the next free card takes it."""
+    jobs = line(A, B, A, frozenset({"llm.safetensors"}), skips={1: 50}, urgent={3: True})
+    p = pick(jobs, "gpu0", holds=A)
+    assert p.job.id == "3" and p.why == URGENT and p.passed == ("0", "1", "2")
+    assert pick(line(frozenset({"llm.safetensors"}), A, urgent={0: True}), "gpu0", holds=A).why == ""  # first anyway: nothing to say
+    assert pick(line(A, B, pin={1: "gpu1"}, urgent={1: True}), "gpu0").job.id == "0"  # one pinned to another card stays that card's

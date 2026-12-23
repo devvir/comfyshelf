@@ -16,6 +16,7 @@ FITS = "Fits this card"
 RETRIED = "Out of memory on another card"
 MEMORY = "Needs less memory"  # the job ahead waits for the machine's memory
 EVERY = "Alone in the queue"  # given every card (speed.py)
+URGENT = "Someone is waiting"  # the prompt helper's text, asked for in the middle of a task
 
 # the inputs of loader nodes that name a model file. LoRAs are left out: small, and quick to change
 MODEL_INPUTS = ("ckpt_name", "unet_name", "vae_name", "clip_name", "clip_name1", "clip_name2", "clip_name3", "clip_name4")
@@ -40,6 +41,7 @@ class Job:
     skips: int = 0                     # how often a job behind it was taken first
     need: int | None = None            # bytes of a card's memory it takes (learned, else its files' sizes); None: not known
     ram: int | None = None             # bytes of the machine's memory an engine's process holds while running it: measured, else worked out from its files (ram.py); None: not known
+    urgent: bool = False               # someone waits for it in the middle of what they are doing (the prompt helper's text): the next free card takes it first
 
 
 @dataclass(frozen=True)
@@ -164,6 +166,9 @@ def pick(waiting: list[Job], engine: str, holds: frozenset[str] = frozenset(), o
     if not mine:
         return None
     first = mine[0]
+    hurry = next((j for j in mine if j.urgent), None)
+    if hurry is not None:  # 0. a job someone waits for, whatever the card holds and whoever was passed over
+        return Picked(hurry, URGENT if hurry is not may[0] else "", tuple(x.id for x in may[:may.index(hurry)]))
     left = policy.fit and first is not may[0] and not _fits(may[0], here)  # the line's first was left for a card it fits
 
     def took(j: Job, why: str) -> Picked:
