@@ -346,6 +346,17 @@ test('queued jobs are in the gallery as the images they will be; trashed images 
   await page.getByRole('complementary', { name: 'Image details' }).getByText('Full graph').click();  // its whole workflow, as for an image
   await expect(page.getByRole('complementary', { name: 'Image details' }).getByText(/"class_type"/).first()).toBeVisible();
   await page.keyboard.press('Escape');
+  // its place in the queue, from its card: run first, then last
+  const line = async () => (await (await request.get('/api/queue/ids')).json()).ids as string[];
+  await page.locator('[data-i][data-queued]').last().click({ button: 'right' });
+  await menu(page).getByText('Queue', { exact: true }).hover();
+  await menu(page).getByText('Top', { exact: true }).click();
+  await expect(page.getByText(/^(1 job moved to the top of the queue\.|Already at the top of the queue\.)$/)).toBeVisible();
+  const moved = (await line())[0];
+  await page.locator('[data-i][data-queued]').last().click({ button: 'right' });
+  await menu(page).getByText('Queue', { exact: true }).hover();
+  await menu(page).getByText('Bottom', { exact: true }).click();
+  await expect.poll(async () => (await line()).at(-1)).toBe(moved);
   await page.locator('[data-queued]').first().click({ button: 'right' });  // cancelled from its card: gone from the gallery
   await menu(page).getByText('Cancel this job').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel job' }).click();

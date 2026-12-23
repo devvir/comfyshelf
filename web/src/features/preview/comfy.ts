@@ -7,6 +7,7 @@ import { ask, showMenu, toast, toastError } from '../../ui';
 import { session } from '../../store/session';
 import { openJob } from '../canvas/actions';
 import { jobEntries } from '../attributes/Edit';
+import { queueEntries } from '../queue/moves';
 
 /** The running job, as the live preview acts on it: its side panel (a click, Enter), a new task from it (a double
  *  click, Space). */
@@ -29,7 +30,7 @@ export async function cancelTask(id: string | null | undefined) {
 export function taskMenu(id: string | null, x: number, y: number, inPanel = false) {
   if (!id) return showMenu(x, y, [{ h: 'No job is running.' }]);
   showMenu(x, y, [{ label: 'New task...', run: () => session().set({ gen: { task: id } }) },
-    ...jobEntries([id]),
+    ...queueEntries([id]), ...jobEntries([id]),
     { label: 'Open in canvas', run: () => openJob(id) },
     ...(inPanel ? [] : [{ label: 'Show in side panel', run: () => session().set({ detail: { kind: 'task', id } }) }]), '-',
     { label: 'Cancel this job', danger: true, run: () => cancelTask(id) }]);

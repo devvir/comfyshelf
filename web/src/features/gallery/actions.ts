@@ -15,6 +15,7 @@ import { mergeEntry } from '../merge/menu';
 import { applicableNow, applyEntries } from '../apply/applying';
 import { known } from '../attributes/api';
 import { imageEntries, jobEntries } from '../attributes/Edit';
+import { queueEntries } from '../queue/moves';
 import { session } from '../../store/session';
 import { ui, type Filters } from '../../store/ui';
 import { galleryItems, useGalleryPage } from './useGallery';
@@ -326,7 +327,7 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number, more =
 function jobsMenu(it: Card, cards: Card[], x: number, y: number) {
   const ids = cards.map(c => c.making!), n = `${ids.length} jobs`;
   showMenu(x, y, [{ label: `New task for ${n}...`, run: () => session().set({ gen: { task: it.making!, tasks: ids } }) },
-    ...jobEntries(ids), '-',
+    ...queueEntries(ids), ...jobEntries(ids), '-',
     { label: `Cancel ${n}...`, danger: true, run: () => cancelJobs(cards) }]);
 }
 
