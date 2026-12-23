@@ -39,6 +39,10 @@ And on what else uses the cards: "the user may be loading other stuff outside co
 reality check, and we need to be able to tell the user when they need to free the cards if they want a job done, and
 those jobs stay queued until they do. As always, they have the chance to say 'no, send it anyway' at their own risk".
 
+And on what is kept: "other users will share this comfyshelf, so any logs must not keep personal or identifiable data.
+Prompts, paths in the user's machine, user itself, don't belong in logs. Only generic info such as the source image's
+dimensions or the settings".
+
 ## What follows from them
 
 - Nothing is hardcoded per model or per machine. Every figure is read from this machine or measured on it.
@@ -54,6 +58,11 @@ those jobs stay queued until they do. As always, they have the chance to say 'no
 - What was learned is stored (it survives a restart) and can be unlearned: a later run corrects a figure that was
   too high.
 - The user can always queue a failed job again, as it was or with changes.
+- What is learned and logged is about the machine and the models, never about a person: model file names, sizes
+  and layouts, a picture's dimensions and frame count, settings, memory figures, which rule decided. No prompt, no
+  path on the user's computer, no user or space. A job's own error stays with the job, which only its space and root
+  can open; what is kept beside the job for learning (the `needs` table, the lesson of a failure, the server's log)
+  holds none of it.
 - What a card has free is checked against reality at every decision: memory taken by another program (not by
   ComfyShelf's engines) is seen, not assumed away. A job that would fit the card but for that memory stays queued, and
   says so ("Card 1 has 9 GB taken by another program. Free it to run this job."), with a "Send it anyway" for the
