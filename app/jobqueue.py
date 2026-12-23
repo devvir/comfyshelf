@@ -300,7 +300,7 @@ stopping: dict[str, float] = {}  # running jobs that were cancelled, and when: t
 
 LOST_AT_MOST = 2  # times a job goes back in line after its engine restarted under it; once more, and it has failed
 _lost: dict[str, int] = {}  # job -> how often its engine restarted while running it (since this server started)
-_lost_ram: dict[str, tuple[int, int]] = {}  # job -> the most memory its engine, and the other engines together, were seen to hold then
+_lost_ram: dict[str, tuple[int, int, str | None]] = {}  # job -> the most memory its engine, and the other engines together, were seen to hold then, and its node then
 
 
 def _finish(c, pid: str, state: str, error: str | None = None, where: str | None = None) -> None:
@@ -692,16 +692,32 @@ def _waits_said(c, all_: engines.Engines) -> None:
               (MEMORY_WAIT + "%", *waited))
 
 
-def _lost_text(held: int, others: int) -> str:
+def _lost_text(held: int, others: int, node: str | None = None, graph: str | None = None) -> str:
     """Why a job failed whose engine stopped under it every time, with the memory it held: what tells a job too
-    large for the machine from one that ran beside others."""
+    large for the machine from one that ran beside others. node: the job's node that ran when the most was held,
+    named as the workflow names it (graph: the job's, API format)."""
     out = f"The engine stopped {LOST_AT_MOST + 1} times while running this job, most likely for lack of memory."
     mem = _memory()
     if held and mem:
         out += f" Its engine held up to {_gb(held)} GB of the machine's {_gb(mem.total)} GB."
+        step = _node_name(graph, node)
+        if step:
+            out += f" The most was held during the step {step}."
         if others:
             out += f" The other engines held {_gb(others)} GB at the same time."
     return out
+
+
+def _node_name(graph: str | None, node: str | None) -> str | None:
+    """A job's node as the user can find it: its title in quotes, and its type when the title is not the type."""
+    try:
+        n = json.loads(graph or "{}").get(str(node)) if node is not None else None
+    except ValueError:
+        n = None
+    if not isinstance(n, dict):
+        return None
+    kind, title = n.get("class_type") or "", ((n.get("_meta") or {}).get("title") or "").strip()
+    return f"“{title}” ({kind})" if title and title != kind else f"“{kind}”" if kind else None
 
 
 def _gb(n: int) -> str:
@@ -812,8 +828,11 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             return  # the engine isn't answering: nothing to settle, nothing to hand it
         eng.answered()
         if queued and not ended:  # at work: how much of the machine's memory its process holds, the most seen kept (_learn, _seen)
-            ram = (client.state() or {}).get("ram")  # (not engines.look: an engine still loading holds nothing yet, which look takes for models let go)
+            st = client.state() or {}  # (not engines.look: an engine still loading holds nothing yet, which look takes for models let go)
+            ram, most = st.get("ram"), st.get("ram_most") or {}
             eng.job_ram = max(eng.job_ram, ram if isinstance(ram, int) else 0)
+            if isinstance(most.get("ram"), int) and most["ram"] >= eng.job_ram and most.get("node") is not None:
+                eng.job_ram, eng.job_ram_at = most["ram"], str(most["node"])  # the engine saw more, between two looks
         # what the ending needs from the engines is asked now, before the queue's lock: never while holding it
         said = None
         if ended and ended[0] == JOB.DONE and eng.room is not None:  # only an engine that says what it holds is asked
@@ -858,13 +877,13 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
                 _lost[run["id"]] = _lost.get(run["id"], 0) + 1
                 busy = {r[0] for r in c.execute(f"SELECT engine FROM queue WHERE state = '{JOB.RUNNING}' AND id != ?", (run["id"],))}
                 others = sum(e.job_ram for e in [*all_, *all_.side] if e is not eng and e.id in busy)  # those running a job now
-                was = _lost_ram.get(run["id"], (0, 0))
-                _lost_ram[run["id"]] = (max(was[0], eng.job_ram), max(was[1], others))
+                was = _lost_ram.get(run["id"], (0, 0, None))
+                _lost_ram[run["id"]] = (max(was[0], eng.job_ram), max(was[1], others), eng.job_ram_at if eng.job_ram >= was[0] else was[2])
                 if _lost[run["id"]] > LOST_AT_MOST:
                     # the same job, its engine gone each time (out of memory, most often): run again it would only
                     # take the engine down again, every few minutes, for good
                     _lost.pop(run["id"])
-                    _finish(c, run["id"], JOB.FAILED, _lost_text(*_lost_ram.pop(run["id"])))
+                    _finish(c, run["id"], JOB.FAILED, _lost_text(*_lost_ram.pop(run["id"]), graph=run["graph"]))
                 else:
                     c.execute(f"UPDATE queue SET state = '{JOB.WAITING}', position=?, engine=NULL, why=NULL WHERE id=?", (_top(c), run["id"]))
                 c.commit()
@@ -922,7 +941,7 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             _taking[nxt["id"]] = eng.id  # being handed to this engine: the others, handed out at the same time, pick past it
             eng.waits, eng.waits_for = False, None
             held, eng.models = eng.models, _models(c, nxt["id"])  # and know what it will hold
-            eng.job_ram = 0
+            eng.job_ram, eng.job_ram_at = 0, None
     if not nxt:
         return None
 

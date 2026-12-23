@@ -71,15 +71,28 @@ def _memory() -> dict:
         return {}
 
 
+# the job's node that ran when this process held the most of the machine's memory, and that much: what says which
+# step of a job that ran out of memory took it (a model moved off the card, a decode's frames, a text encoder)
+_most: dict = {"node": None, "ram": 0}
+_node: list = [None]  # the node running now, as the engine says (its "executing" event)
+
+
+def _note(own: int | None) -> None:
+    if isinstance(own, int) and _node[0] is not None and own > _most["ram"]:
+        _most.update(node=_node[0], ram=own)
+
+
 def read() -> dict:
     import torch
 
     import comfy.model_management as mm
     device = mm.get_torch_device()
     m = _memory()
+    _note(m.get("own"))
     # ram: what counts against the machine's memory for this engine (own). Not the files it reads through the cache:
     # counted, two engines on the same mapped model looked twice as large as the machine.
-    return {"card": _card(torch, device), "loaded": _loaded(mm), "ram": m.get("own"), "ram_file": m.get("file")}
+    return {"card": _card(torch, device), "loaded": _loaded(mm), "ram": m.get("own"), "ram_file": m.get("file"),
+            "ram_most": dict(_most) if _most["node"] is not None else None}
 
 
 def new_job() -> None:
@@ -111,6 +124,12 @@ def serve(prompt_server) -> None:
     def send_sync(event, data, sid=None):
         if event == "execution_start":
             new_job()
+            _most.update(node=None, ram=0)
+            _node[0] = None
+        elif event in ("executing", "progress") and isinstance(data, dict):
+            _note(_memory().get("own"))  # what the node that ran until now took, before the next one starts
+            if event == "executing":
+                _node[0] = data.get("node")
         send(event, data, sid)
 
     prompt_server.send_sync = send_sync
