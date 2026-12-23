@@ -54,3 +54,16 @@ def test_a_video_is_fitted_to_the_model_without_resampling_and_cropped_back_exac
     assert torch.equal(video.ShelfVideoCrop().crop(fitted, w, h, n)[0], frames)
     fit = torch.rand(9, 48, 64, 3)
     assert video.ShelfVideoFit().fit(fit, 16, 4)[0] is fit  # already fits: no copy
+
+
+def test_all_parts_joined_at_once_are_what_joining_them_one_after_another_makes(video):
+    """A long video's parts: one join for all of them (one copy of the video), the same frames as part after part."""
+    parts = [torch.rand(9, 2, 2, 3), torch.rand(7, 2, 2, 3), torch.rand(8, 2, 2, 3), torch.rand(3, 2, 2, 3)]
+    step = parts[0]
+    for p in parts[1:]:
+        (step,) = video.ShelfJoinVideo().join(step, p, 4)
+    (once,) = video.ShelfJoinParts().join(4, parts[0], part_2=parts[1], part_3=parts[2], part_4=parts[3])
+    assert once.shape == step.shape and torch.allclose(once, step)
+    assert torch.equal(video.ShelfJoinParts().join(4, parts[0])[0], parts[0])
+    with pytest.raises(ValueError, match="same size"):
+        video.ShelfJoinParts().join(4, parts[0], part_2=torch.rand(5, 3, 2, 3))

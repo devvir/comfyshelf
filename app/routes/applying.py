@@ -233,6 +233,11 @@ def _settings(wf: dict, defs) -> list[dict]:
             more = dict(canvas.input_specs(defs(gguf))).get(node["inputs"][link["target_slot"]]["name"])
             more = (more[0] if more and isinstance(more[0], list) else canvas._spec_options(more).get("options") or []) if more else []
             options = [*options, *(x for x in more if x not in options)]
+        role = families.noise_role(value) if options is not None and node and node["type"] in ("UNETLoader", "UnetLoaderGGUF") else None
+        if role:  # one of a Wan 2.2 pair: only the files of that role (a low-noise step draws detail; a high-noise model cannot),
+            # and of the same kind when the name says it (an image-to-video model takes a picture a text-to-video step has not)
+            makes = families.video_kind(value)
+            options = [x for x in options if x == value or (families.noise_role(str(x)) == role and families.video_kind(str(x)) in (makes, None))]
         out.append({"name": i["name"], "kind": kind, "value": value, "options": options, "multiline": bool(o.get("multiline")),
                     "min": o.get("min"), "max": o.get("max"), "step": o.get("step"),
                     "field": _field(node, node["inputs"][link["target_slot"]]["name"] if node else ""),

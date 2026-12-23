@@ -160,3 +160,20 @@ def test_extend_starts_on_the_finetune_the_video_was_made_with_and_needs_no_base
         **DEFS(t)["input"]["required"], "unet_name": [["other.safetensors"]]}}} if t == "UNETLoader" else DEFS(t)))
     gone = {m["name"]: m["setting"] for m in applying.settings(1, "local:shelf/Video/wan22_extend_video.json")["missing"]}
     assert gone["wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors"] == "Wan high-noise model"
+
+
+def test_a_low_noise_slot_offers_only_low_noise_models_and_a_high_noise_slot_only_high():
+    """Redraw draws detail: its Wan model must be a low-noise one. Extend's two slots each get their half of a pair."""
+    import gzip
+    from tests.test_templates import DEFS
+    files = ["wan2.2_t2v_low_noise_14B_fp8_scaled.safetensors", "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors",
+             "wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors", "Wan/Wan2.2_Remix_NSFW_i2v_14b_high_lighting_fp8_e4m3fn_v3.0.safetensors",
+             "Wan/Wan2.2_Remix_NSFW_i2v_14b_low_lighting_fp8_e4m3fn_v3.0.safetensors", "wan2.2_ti2v_5B_fp16.safetensors"]
+    info = json.loads(gzip.decompress((Path(__file__).parent / "fixtures" / "engine_object_info.json.gz").read_bytes()))
+    unet = json.loads(json.dumps(info["UNETLoader"]))
+    unet["input"]["required"]["unet_name"][0] = files
+    defs = lambda t: unet if t == "UNETLoader" else DEFS(t)  # noqa: E731
+    redraw = {s["name"]: s for s in applying._settings(json.loads((ROOT / "Video" / "wan22_redraw_video.json").read_text()), defs)}
+    assert redraw["Wan low-noise model"]["options"] == [files[0]]  # text to video, low noise: an image-to-video model takes a picture Redraw has not
+    extend = {s["name"]: s for s in applying._settings(json.loads((ROOT / "Video" / "wan22_extend_video.json").read_text()), defs)}
+    assert extend["Wan high-noise model"]["options"] == [files[1], files[3]] and extend["Wan low-noise model"]["options"] == [files[2], files[4]]

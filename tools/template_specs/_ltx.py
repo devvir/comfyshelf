@@ -218,7 +218,7 @@ def choose_parts(default: int) -> dict:
 
 def long_video(b: Builder, prompts: list[str]) -> None:
     """A long video with sound from a picture, a part at a time: each part starts from the last frames of the part
-    before (its motion goes on), with its own prompt. The frames they share are crossfaded (ShelfJoinVideo), and the
+    before (its motion goes on), with its own prompt. The frames they share are crossfaded (ShelfJoinParts), and the
     sound of each part follows the sound so far."""
     m = LTX(b, "2.5", prompts[0])
     with b.stage("Prompt"):
@@ -229,18 +229,21 @@ def long_video(b: Builder, prompts: list[str]) -> None:
         img, width, height = picture_size(b, img)
     with b.stage("Size and length"):
         timing = m.length(b, PART_SECONDS, "Seconds of each part")
-    video = sound = None
+    pieces, sound = [], None
     start = img
     for i, pos in enumerate(encoded, 1):
         frames, snd, fps = m.video(b, width, height, picture=start, pos=pos, timing=timing, part=f"Part {i}")
         with b.stage(f"Part {i}: join"):
-            if video is None:
-                video, sound = frames, snd
+            pieces.append(frames)
+            if sound is None:
+                sound = snd
             else:
-                video = b.add("ShelfJoinVideo", title=f"Parts 1 to {i}", frames=video, part=frames, overlap=OVERLAP)[0]
                 rest = b.add("TrimAudioDuration", title=f"Part {i}: sound after the frames it shares", audio=snd,
                              start_index=OVERLAP / FPS, duration=10000.0)[0]
                 sound = b.add("AudioConcat", title=f"Sound of parts 1 to {i}", audio1=sound, audio2=rest, direction="after")[0]
             start = b.add("ImageFromBatch", title=f"Part {i}: last frames", image=frames, batch_index=-OVERLAP, length=OVERLAP)[0]
+    with b.stage("Save"):  # every part at once (joined part after part, each join copied the video so far again)
+        video = pieces[0] if len(pieces) == 1 else b.add("ShelfJoinParts", title="The parts, their shared frames crossfaded", overlap=OVERLAP,
+                                                         **{f"part_{k}": x for k, x in enumerate(pieces, 1)})[0]
     from ._parts import save_video
     save_video(b, video, timing[1], sound)

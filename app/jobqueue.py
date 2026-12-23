@@ -397,9 +397,31 @@ def _where_it_failed(m: dict) -> str:
     return "\n".join(x for x in (f"Node: {node}" if node else "", str(m.get("exception_type") or ""), trace.strip()) if x)
 
 
+# how a job ends that would otherwise leave no trace: done with nothing in the gallery, or gone from the engine
+NO_FILE = "The engine finished this job but saved no file."
+UNASKED = "The engine stopped this job before it finished. Nobody cancelled the job in ComfyShelf."
+
+
+def _saving_nodes(graph: dict) -> set[str]:
+    """The nodes of a job's workflow (API form) that save its files: those with a file name prefix (Save Image, Save
+    Video...), but Keep as artifact, whose pictures are not the job's result."""
+    from . import artifacts
+    return {str(k) for k, n in (graph or {}).items() if isinstance(n, dict) and "filename_prefix" in (n.get("inputs") or {})
+            and n.get("class_type") != artifacts.NODE}
+
+
+def _saved_by(outputs: dict, nodes: set[str]) -> bool:
+    """Whether any of these nodes saved a file, as the engine says of a job's outputs ({node: {"images": [{filename,
+    subfolder, type}]}}: pictures, videos and sound alike)."""
+    return any(isinstance(x, dict) and x.get("filename") and x.get("type", "output") == "output"
+               for k, out in (outputs or {}).items() if str(k) in nodes and isinstance(out, dict)
+               for v in out.values() if isinstance(v, list) for x in v)
+
+
 def _ended(client: comfy.Client, pid: str) -> tuple[str, str | None, str | None] | tuple[str, str | None] | None:
     """(state, error, where it failed) once the engine's history has the job; None while it hasn't. The error is the
-    engine's message, which everything that reads it goes by; where it failed is kept with the job beside it."""
+    engine's message, which everything that reads it goes by; where it failed is kept with the job beside it. A job
+    whose workflow saves files and that saved none failed, saying so: done, it left nothing anywhere (NO_FILE)."""
     h = client.history(pid)
     if h is None:
         return None
@@ -412,6 +434,15 @@ def _ended(client: comfy.Client, pid: str) -> tuple[str, str | None, str | None]
         where = "\n\n".join(w for m in st.get("messages", []) if isinstance(m, list) and len(m) > 1 and isinstance(m[1], dict) and m[1].get("exception_message")
                             for w in [_where_it_failed(m[1])] if w)
         return JOB.FAILED, "; ".join(x.strip() for x in msgs if x) or "failed", where or None
+    prompt = h.get("prompt")
+    saving = _saving_nodes(prompt[2] if isinstance(prompt, list) and len(prompt) > 2 and isinstance(prompt[2], dict) else {})
+    if saving:
+        outputs = h.get("outputs") or {}
+        if not _saved_by(outputs, saving):  # what the live connection saw of it, for an engine whose history says less
+            from . import context
+            run = context.monitor.run(pid) if getattr(context, "monitor", None) else None
+            if not _saved_by((run or {}).get("outputs") or {}, saving):
+                return JOB.FAILED, NO_FILE
     return JOB.DONE, None
 
 
@@ -774,6 +805,8 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             engine_running, engine_pending = client.queue()
             queued = run["id"] in engine_running or run["id"] in engine_pending
             ended = _ended(client, run["id"])
+            if ended and ended[0] == JOB.CANCELLED and run["id"] not in stopping:  # interrupted, and nobody here asked: never silently gone
+                ended = (JOB.FAILED, UNASKED)
         except comfy.ComfyError:
             eng.silent()
             return  # the engine isn't answering: nothing to settle, nothing to hand it

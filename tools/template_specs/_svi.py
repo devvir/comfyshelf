@@ -33,20 +33,24 @@ def svi_wan(b: Builder, prompt: str | Out) -> Wan:
 
 
 def in_parts(b: Builder, w: Wan, prompts: list[Out], picture: Out) -> Out:
-    """The video, a part at a time, each part continuing the one before (ShelfWanContinue), joined with the frames
-    they share crossfaded (ShelfJoinVideo)."""
+    """The video, a part at a time, each part continuing the one before (ShelfWanContinue), all the parts joined once
+    at the end with the frames they share crossfaded (ShelfJoinParts): joined part after part, each join copied the
+    video so far again, and a long video's job held many copies of it."""
     with b.stage("Anchor"):
         anchor = b.add("VAEEncode", title="Anchor: the picture every part keeps to", pixels=picture, vae=w.vae)[0]
-    video, before = None, None
+    pieces, before = [], None
     for i, pos in enumerate(prompts, 1):
         with b.stage(f"Part {i}"):
             c = b.add("ShelfWanContinue", title=f"Part {i}: continues part {i - 1}" if before is not None else "Part 1",
                       positive=pos, negative=w.neg, anchor=anchor, length=PART, motion_latents=1,
                       **({"previous": before} if before is not None else {}))
             before = w.denoise(b, c[0], c[1], c[2])
-            part = decode_video(b, before, w.vae)
-            video = part if video is None else b.add("ShelfJoinVideo", title=f"Parts 1 to {i}", frames=video, part=part, overlap=OVERLAP)[0]
-    return video
+            pieces.append(decode_video(b, before, w.vae))
+    if len(pieces) == 1:
+        return pieces[0]
+    with b.stage("Save"):
+        return b.add("ShelfJoinParts", title="The parts, their shared frames crossfaded", overlap=OVERLAP,
+                     **{f"part_{k}": x for k, x in enumerate(pieces, 1)})[0]
 
 
 def long_video(b: Builder, prompts: list[str | Out]) -> None:

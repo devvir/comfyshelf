@@ -70,8 +70,8 @@ def choose(wf: dict, defs, source: dict | None) -> dict[str, str]:
         if f in out or f in have:
             continue
         alt = families.find(f, have)  # the same name in another folder, the same file in another precision, a look-alike
-        if alt:
-            out[f] = alt
+        if alt and families.noise_role(alt) == families.noise_role(f) and families.video_kind(alt) in (families.video_kind(f), None):
+            out[f] = alt  # never the other half of a Wan pair, nor a model of the other kind, in its place
     return out
 
 

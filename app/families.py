@@ -390,6 +390,23 @@ def video_kind_warning(model: str | None, workflow_model: str | None) -> str | N
     return "This model makes videos from a picture. This workflow starts from text only. Pick a model with T2V in its name."
 
 
+_LOW_WORD = re.compile(r"low[-_ ]?noise|low|ln|lo|l", re.I)
+
+
+def noise_role(file: str | None) -> str | None:
+    """Which of a Wan 2.2 pair a file is, by its name: "high" (the high-noise model, that lays out the motion), "low"
+    (the low-noise one, that draws the detail), or None (a model on its own, or a name that does not say). The words
+    a pair is told by (low_partner), as whole words; one letter (H, L) only beside a separator or digit."""
+    base = (file or "").replace("\\", "/").rsplit("/", 1)[-1]
+    found = set()
+    for rx, role in ((_HIGH, "high"), (_LOW_WORD, "low")):
+        for m in rx.finditer(base):
+            w = m.group()
+            if _word_at(base, m.start(), m.end()) and (len(w) > 1 or base[m.end():m.end() + 1] in "-_ .0123456789" and base[m.start() - 1:m.start()] in "-_ .0123456789"):
+                found.add(role)
+    return found.pop() if len(found) == 1 else None
+
+
 def low_partner(high: str, have: list[str]) -> str | None:
     """A Wan 2.2 high-noise model's low-noise file, if ComfyUI has it: the same name with low for high."""
     folder, _, base = high.replace("\\", "/").rpartition("/")

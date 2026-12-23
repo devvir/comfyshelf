@@ -85,6 +85,47 @@ class ShelfJoinVideo:
         return (torch.cat([frames[:-n], blended, part[n:].to(frames)], dim=0),)
 
 
+PARTS_MOST = 50  # parts Join video parts at once takes (a long video's: 24 at most)
+
+
+class ShelfJoinParts:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "overlap": ("INT", {"default": 5, "min": 0, "max": 4096, "tooltip": "Frames each part shares with the one before, crossfaded."}),
+            "part_1": ("IMAGE", {"tooltip": "The first part."}),
+        }, "optional": {f"part_{k}": ("IMAGE", {"tooltip": f"Part {k}."}) for k in range(2, PARTS_MOST + 1)}}
+
+    RETURN_TYPES = ("IMAGE",)
+    FUNCTION = "join"
+    CATEGORY = "image/video"
+    DESCRIPTION = ("A long video's parts, one after another, the frames each shares with the one before crossfaded: joined "
+                   "once, into one copy of the video (Join video parts, part after part, copies the video so far each time).")
+
+    def join(self, overlap, part_1, **more):
+        import torch
+        parts = [part_1, *(more[f"part_{k}"] for k in range(2, PARTS_MOST + 1) if more.get(f"part_{k}") is not None)]
+        for p in parts[1:]:
+            if p.shape[1:3] != part_1.shape[1:3]:
+                raise ValueError(f"A part is {p.shape[2]}×{p.shape[1]} and the first {part_1.shape[2]}×{part_1.shape[1]}. All must be the same size.")
+        shared, total = [], part_1.shape[0]
+        for p in parts[1:]:  # as Join video parts would, one part after another
+            n = min(overlap, total, p.shape[0])
+            shared.append(n)
+            total += p.shape[0] - n
+        out = torch.empty((total, *part_1.shape[1:]), dtype=part_1.dtype, device=part_1.device)
+        out[:part_1.shape[0]] = part_1
+        at = part_1.shape[0]
+        for p, n in zip(parts[1:], shared):
+            p = p.to(out)
+            if n:
+                alpha = torch.linspace(0, 1, n + 2, device=out.device, dtype=out.dtype)[1:-1].view(-1, 1, 1, 1)
+                out[at - n:at] = (1 - alpha) * out[at - n:at] + alpha * p[:n]
+            out[at:at + p.shape[0] - n] = p[n:]
+            at += p.shape[0] - n
+        return (out,)
+
+
 class ShelfAppendVideo:
     @classmethod
     def INPUT_TYPES(cls):
@@ -247,10 +288,10 @@ class ShelfUpscaleVideo:
         return (upscale(frames, upscale_model, upscale_model.scale, w, h, device, tiled, model_management.intermediate_device()),)
 
 
-NODE_CLASS_MAPPINGS = {"ShelfWanContinue": ShelfWanContinue, "ShelfJoinVideo": ShelfJoinVideo, "ShelfAppendVideo": ShelfAppendVideo,
+NODE_CLASS_MAPPINGS = {"ShelfWanContinue": ShelfWanContinue, "ShelfJoinVideo": ShelfJoinVideo, "ShelfJoinParts": ShelfJoinParts, "ShelfAppendVideo": ShelfAppendVideo,
                        "ShelfVideoFit": ShelfVideoFit, "ShelfVideoCrop": ShelfVideoCrop, "ShelfResizeVideo": ShelfResizeVideo,
                        "ShelfUpscaleVideo": ShelfUpscaleVideo}
-NODE_DISPLAY_NAME_MAPPINGS = {"ShelfWanContinue": "Continue with Wan (long video)", "ShelfJoinVideo": "Join video parts",
+NODE_DISPLAY_NAME_MAPPINGS = {"ShelfWanContinue": "Continue with Wan (long video)", "ShelfJoinVideo": "Join video parts", "ShelfJoinParts": "Join all video parts",
                               "ShelfAppendVideo": "Append to video (copies the video)", "ShelfVideoFit": "Fit video to model",
                               "ShelfVideoCrop": "Crop video to size", "ShelfResizeVideo": "Resize video (on the card)",
                               "ShelfUpscaleVideo": "Upscale video with model (on the card)"}

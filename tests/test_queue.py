@@ -2010,3 +2010,46 @@ def test_a_job_says_it_waits_for_memory_only_while_a_card_that_takes_jobs_waits_
     cards[0].waits_for = None  # gpu0 took a job, or memory was free
     jobqueue._waits_said(c, cards)
     assert c.execute("SELECT why FROM queue WHERE id = ?", (a,)).fetchone()[0] is None
+
+
+def test_a_job_that_saved_no_file_fails_saying_so(env):
+    """The engine says it finished, and its Save Image saved nothing: the job was done, and nothing was anywhere.
+    It fails, says why, and is listed with the failed jobs."""
+    from app import failed
+    c, fc, client = env
+    fc.saves_nothing = True
+    a = jobqueue.add(c, graph(1))
+    jobqueue.set_paused(c, False)
+    tick(c, client)
+    t0 = time.time()
+    while c.execute("SELECT state FROM queue WHERE id = ?", (a,)).fetchone()[0] != "failed":
+        assert time.time() - t0 < 10
+        time.sleep(0.05)
+        tick(c, client)
+    assert c.execute("SELECT error FROM queue WHERE id = ?", (a,)).fetchone()[0] == jobqueue.NO_FILE
+    assert [g["error"] for g in failed.groups(c, None)] == [jobqueue.NO_FILE]
+
+
+def test_a_job_the_engine_stopped_unasked_fails_and_one_cancelled_here_is_cancelled(env):
+    """Interrupted on the engine (its own page, another program) while nobody cancelled it in ComfyShelf: it fails,
+    saying so, never gone without a trace. Cancelled in ComfyShelf, it is cancelled."""
+    c, fc, client = env
+    fc.run_seconds = 30
+    a, b = jobqueue.add(c, graph(1)), jobqueue.add(c, graph(2))
+    jobqueue.set_paused(c, False)
+    for pid, ours in ((a, False), (b, True)):
+        tick(c, client)
+        assert jobqueue.running(c)["id"] == pid
+        started(fc, pid)
+        if ours:
+            jobqueue.cancel(c, client, [pid])
+        else:
+            with fc.lock:
+                fc.interrupted.add(pid)
+        t0 = time.time()
+        while c.execute("SELECT state FROM queue WHERE id = ?", (pid,)).fetchone()[0] == "running":
+            assert time.time() - t0 < 10
+            time.sleep(0.05)
+            tick(c, client)
+    rows = dict(c.execute("SELECT id, state || ':' || coalesce(error, '') FROM queue").fetchall())
+    assert rows[a] == f"failed:{jobqueue.UNASKED}" and rows[b] == "cancelled:cancelled"
