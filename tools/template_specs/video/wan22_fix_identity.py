@@ -24,8 +24,8 @@ SPEC = {
         "SAM3 model": "The model that finds the person and follows them through the video.",
         "SCAIL-2 model": "The model that draws the person again from their pose in each frame.",
         "Longest side": "The size the person is drawn at, in pixels. Larger is sharper but slower, and needs more memory.",
-        "colour method": "How the colours are matched to the first frame. mkl_lab keeps colours natural. histogram matches harder.",
-        "colour strength": "How closely the colours follow the first frame. 1 matches fully, 0.5 halfway, and 0 leaves them as made.",
+        "colour method": "How each part's colours are matched to the last frame of the part before. mkl_lab keeps colours natural. histogram matches harder.",
+        "colour strength": "How closely each part's colours follow the part before. 1 matches fully, 0.5 halfway, and 0 leaves them as made.",
     },
 }
 
@@ -110,8 +110,11 @@ def _part(b, k: int, parts: int, n, video, colored, reference, seen, pos, neg, m
             return frames
         new = b.add("ImageFromBatch", title=f"{name}: its new frames", image=frames, batch_index=OVERLAP, length=4096)[0]
         last = b.add("ImageFromBatch", title=f"{name}: last frame before it", image=before, batch_index=-1, length=1)[0]
+        # the change that takes the part's first new frame to the last frame before it, applied to all its frames alike:
+        # no jump at the seam, and what changes within the part stays (matched frame by frame, every frame was forced
+        # to that one frame's colours, whatever it showed)
         matched = b.add("ColorTransfer", title=f"{name}: colours matched to the part before", image_target=new, image_ref=last,
-                        method="reinhard_lab", source_stats="per_frame", strength=1.0)[0]
+                        method="reinhard_lab", source_stats="target_frame", strength=1.0, **{"source_stats.target_index": 0})[0]
         keep = b.add("ComfyMathExpression", title=f"{name}: frames kept before it", expression=f"a + {OVERLAP}", **{"values.a": start})[1]
         head = b.add("ImageFromBatch", title=f"{name}: the video before it", image=made, batch_index=0, length=keep)[0]
         return b.add("BatchImagesNode", title=f"Up to {name.lower()}", **{"images.image0": head, "images.image1": matched})[0]
