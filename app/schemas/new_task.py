@@ -84,6 +84,9 @@ class GenTemplate(Out):
     image_id: int | None
     thumb: str | None
     task_id: str | None
+    origin: str = ""  # the workflow the window first opened with: sent back with each change (keeps kind and family)
+    kind: str = "t2i"  # what the workflow makes from what: t2i, i2i, t2v, i2v, v2v
+    kind_label: str = ""
     source_family: str
     family: str
     family_label: str

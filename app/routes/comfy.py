@@ -161,14 +161,16 @@ def comfy_task(prompt_id: str):
 
 @router.get("/api/gen/template", response_model=S.GenTemplate)
 def gen_template(image: int | None = None, prompt: str | None = None, task: str | None = None, model: str = "", workflow: str = "",
-                 shelf_first: bool = False, blank: bool = False):
+                 shelf_first: bool = False, blank: bool = False, origin: str = ""):
     """What a new task starts from: an image, the newest image of a prompt / alias group, or a ComfyUI task;
-    with model (and workflow), another model and the workflow it uses."""
+    with model (and workflow), another model and the workflow it uses. origin: the workflow the window first opened
+    with (the answer's own), which keeps the window to its kind and, for a template, its family."""
     def run():
         c = db.connect()
         row = _template(c, image, prompt, task, blank)
         first = row.get("model") if isinstance(row, dict) else None  # a blank task where the engine has no checkpoint
-        return generate.template_info(c, row, context.comfy_client, context.shelf, model or first or None, workflow or None, shelf_first)
+        return generate.template_info(c, row, context.comfy_client, context.shelf, model or first or None, workflow or None, shelf_first,
+                                      origin or None)
     return _errors(run)
 
 

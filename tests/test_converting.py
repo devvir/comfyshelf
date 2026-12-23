@@ -52,6 +52,7 @@ def test_new_task_with_a_template_puts_each_picture_in_its_picture_input(env, mo
     name = converting.TEMPLATE + "local:shelf/Video/wan22_image_to_video.json"
     info = generate.template_info(c, row, client, workflow=name)
     assert info["workflow"] == name and info["family"] == "wan" and not info["problem"]
+    assert info["kind"] == "i2v" and info["origin"] == name and {g["family"] for g in info["models"]} == {"wan"}  # its family's models only
     assert info["prompt"]["positive"] == row["positive"]  # the picture's prompt to start from
     assert info["seedable"] and info["prompt_label"] is None  # an ordinary prompt
     story = converting.TEMPLATE + "local:shelf/Video/wan22_story_3_parts.json"
@@ -245,3 +246,22 @@ def test_a_video_made_from_a_picture_takes_the_pictures_collection_and_tags(env,
             req = {"workflow": converting.TEMPLATE + f"local:shelf/Video/{f}.json", "seed_mode": "list", "seed_spec": "1", **({"prompt": {"positive": words}} if words else {})}
             pid = generate.submit(c, row, req, client)["prompt_ids"][0]
             assert creation.of_job(c, pid, P) == {"collection": "char/blonde", "tags": ["a", "b"]}, (f, words)
+
+
+def test_a_workflow_is_told_by_what_it_makes_from_what():
+    """Text to image, image to image, text to video, image to video, video to video: from the nodes that load and save."""
+    save, video = {"class_type": "SaveImage", "inputs": {}}, {"class_type": "SaveVideo", "inputs": {}}
+    load, loadv = {"class_type": "LoadImage", "inputs": {}}, {"class_type": "LoadVideo", "inputs": {}}
+    assert [converting.kind_of(g) for g in ({"1": save}, {"1": load, "2": save}, {"1": video}, {"1": load, "2": video}, {"1": loadv, "2": video})] \
+        == ["t2i", "i2i", "t2v", "i2v", "v2v"]
+
+
+def test_a_model_picked_in_a_templates_window_brings_the_template_made_for_it():
+    """In MiniMax H3's window, FastH3 brings FastH3's own template (its 8 steps), and the base model back brings back
+    the window's first template, not another of the same model. A model no template was made for stays in this one."""
+    h3, fast = "template:local:shelf/Video/h3_image_to_video.json", "template:local:shelf/Video/fasth3_image_to_video.json"
+    f = "fastvideo_fasth3_8step_v2_pruned_int8_convrot.safetensors"
+    assert generate._template_for(h3, f, h3) == fast
+    assert generate._template_for(fast, "minimax_h3_fl2va_pruned_int8_convrot.safetensors", h3) == h3
+    assert generate._template_for(h3, "minimax_h3_fl2va_bf16.safetensors", h3) == h3  # its own model, in another precision
+    assert generate._template_for(h3, "some_h3_finetune.safetensors", h3) == h3

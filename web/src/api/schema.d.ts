@@ -1752,7 +1752,8 @@ export interface paths {
         /**
          * Gen Template
          * @description What a new task starts from: an image, the newest image of a prompt / alias group, or a ComfyUI task;
-         *     with model (and workflow), another model and the workflow it uses.
+         *     with model (and workflow), another model and the workflow it uses. origin: the workflow the window first opened
+         *     with (the answer's own), which keeps the window to its kind and, for a template, its family.
          */
         get: operations["gen_template_api_gen_template_get"];
         put?: never;
@@ -5735,6 +5736,16 @@ export interface components {
             family_label: string;
             /** Image Id */
             image_id: number | null;
+            /**
+             * Kind
+             * @default t2i
+             */
+            kind?: string;
+            /**
+             * Kind Label
+             * @default
+             */
+            kind_label?: string;
             /** Lora Clip */
             lora_clip: boolean;
             /** Lora Names */
@@ -5749,6 +5760,11 @@ export interface components {
             model: string;
             /** Models */
             models: components["schemas"]["ModelGroup"][];
+            /**
+             * Origin
+             * @default
+             */
+            origin?: string;
             parts?: components["schemas"]["PartsChoice"] | null;
             /**
              * Passes
@@ -11376,6 +11392,7 @@ export interface operations {
                 workflow?: string;
                 shelf_first?: boolean;
                 blank?: boolean;
+                origin?: string;
             };
             header?: never;
             path?: never;

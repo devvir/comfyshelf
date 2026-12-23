@@ -249,14 +249,14 @@ class Offer:
 
 
 def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None = None, name: str | None = None,
-           prefer_shelf: bool = False, offer: Offer | None = None) -> dict:
+           prefer_shelf: bool = False, offer: Offer | None = None, origin: str | None = None) -> dict:
     """The model, family and workflow of a task: the named one (also an opened file), else the image's
     own workflow for a model of its family (unless prefer_shelf), else that family's first shelf
     workflow that can load the model. {model, loader, family, workflows, name, graph, anatomy, own, missing,
     problem, warning}"""
     o = offer or Offer(c, client, shelf)
     if name and name.startswith(converting.TEMPLATE):
-        return _from_template(c, row, client, name, model, o)
+        return _from_template(c, row, client, name, model, o, origin)
     s = o.source(row)
     src, sa = s.graph, s.anatomy
     files = o.files
@@ -308,10 +308,29 @@ def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None 
     return out
 
 
-def _from_template(c, row, client: comfy.Client, name: str, model: str | None, o: Offer) -> dict:
+def _template_for(name: str, model: str | None, origin: str | None) -> str:
+    """The template to use for a model picked in a template's window: this one, unless it was made for another model
+    and one was made for this one (the window's first template first, then the others of its kind): FastH3 picked
+    in MiniMax H3's window opens FastH3's template, and the base model back brings back the first."""
+    rest = name[len(converting.TEMPLATE):]
+    path = converting.split(rest)[0]
+    try:
+        own = converting.own_model(converting.read(path))
+    except (OSError, ValueError):
+        return name
+    if not model or not own or families.form_key(own) == families.form_key(model):
+        return name
+    first = converting.split(origin[len(converting.TEMPLATE):])[0] if origin and origin.startswith(converting.TEMPLATE) else None
+    found = converting.made_for(model, [{"path": first}] if first else []) or converting.made_for(model, converting.candidates())
+    return converting.TEMPLATE + found if found else name
+
+
+def _from_template(c, row, client: comfy.Client, name: str, model: str | None, o: Offer, origin: str | None = None) -> dict:
     """A template that makes a video from a picture (converting.py), with this picture in its picture input: the
     template's model (or the one picked, of its family), workflow and settings; the picture's prompt to start from.
+    A model picked that another template was made for brings that template (_template_for).
     upload: the picture, put into the engine's input folder when its jobs are queued (_hand_in)."""
+    name = _template_for(name, model, origin)
     out = {"model": model, "loader": None, "family": None, "workflows": [{"name": name, "error": None, "label": None}], "name": name, "graph": None,
            "anatomy": None, "own": False, "missing": [], "problem": None, "warning": None, "upload": None, "parts": None}
     keys = row.keys() if hasattr(row, "keys") else ()
@@ -354,13 +373,23 @@ def _loras(a: Anatomy) -> list[dict]:
     return [{"name": l["name"], "strength": l["strength"], "clip": l["clip"]} for l in workflow.loras_of(a)]
 
 
-def _lora_offer(c, client: comfy.Client, family: str, a: Anatomy) -> dict:
-    """What can be added: every LoRA the engine has, the family's own speed and quality LoRAs (with your file for
-    each, None when it is not downloaded) and whether a LoRA can also change the text encoder in this workflow."""
+def _lora_offer(c, client: comfy.Client, family: str, a: Anatomy, o: Offer | None = None) -> dict:
+    """What can be added: the LoRAs the engine has for this family and those of no known family (lora_names_for), the family's own speed and quality LoRAs (with your file for each, None when it is not downloaded) and
+    whether a LoRA can also change the text encoder in this workflow."""
     fam = families.FAMILIES.get(family)
-    return {"lora_names": client.options()["loras"],
+    return {"lora_names": lora_names_for(c, client.options()["loras"], family),
             "lora_suggested": [{"label": l.label, "file": shelf_mod.lora_file(c, client, l), "strength": l.strength} for l in (fam.loras if fam else ())],
             "lora_clip": bool(a.loader and workflow.clip_beside(a.g, a.loader.node))}
+
+
+def lora_names_for(c, names: list[str], family: str | None) -> list[str]:
+    """The LoRAs that can go with a model of this family: its own (SDXL's go with Pony and Illustrious, which are
+    SDXL), and those whose family nobody can tell (in no family's folder, with a name that says none). Another
+    family's LoRA would do nothing, or harm: DMD2, an SDXL LoRA, is not offered for Z-Image."""
+    if not family:
+        return names
+    over = shelf_mod.family_overrides(c) if c is not None else {}
+    return [n for n in names if shelf_mod.family_source(n, over, {})[0] in ("", family)]
 
 
 def _same_loras(want: list[dict], have: list[dict]) -> bool:
@@ -410,14 +439,17 @@ def _fields(s: Source, ch: dict) -> dict:
 
 
 def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, model: str | None = None, workflow: str | None = None,
-                  prefer_shelf: bool = False) -> dict:
+                  prefer_shelf: bool = False, origin: str | None = None) -> dict:
     """What the New task window shows: models by family, the workflows for the chosen model's family,
-    the prompt (editable), size, the settings that workflow has, its optional LoRAs, and the seed."""
+    the prompt (editable), size, the settings that workflow has, its optional LoRAs, and the seed.
+    origin: the workflow the window first opened with. The window keeps its kind (text to image, image to video...):
+    the models offered are those of the families that have a workflow of that kind, and only the template's family
+    when it opened with a template (a menu entry names its family). kind and origin go back with each answer."""
     o = Offer(c, client, shelf)
     s = o.source(row)
     try:
         opts, err, starting = o.options, None, False
-        ch = choose(c, row, client, shelf, model, workflow, prefer_shelf, offer=o)
+        ch = choose(c, row, client, shelf, model, workflow, prefer_shelf, offer=o, origin=origin)
         mods = o.models
     except comfy.ComfyError as e:
         opts, err, starting, mods = None, str(e), e.starting, {}
@@ -439,7 +471,17 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
     shown = lambda f: al.get(("model", comfymeta.strip_ext(f))) or comfymeta.strip_ext(f)  # noqa: E731
     groups = [g | {"files": sorted(({"file": f, "label": shown(f)} for f in g["files"]), key=lambda x: comfymeta.natural(x["label"]))}
               for g in families.grouped(mods, first=s.anatomy.family)]
+    first = origin or ch["name"]
+    kind = converting.kind_of(ch["graph"]) if ch.get("graph") else "t2i"
+    if first.startswith(converting.TEMPLATE):  # a menu entry's template: its family, whatever model is picked
+        groups = [g for g in groups if g["family"] == ch["family"]]
+    elif kind != "t2i":  # only text to image has a workflow in every family: the others stay in theirs
+        groups = [g for g in groups if g["family"] in (ch["family"], s.anatomy.family)]
+    else:
+        # every family with a picture workflow, and models of no known family (they go into the picture's own workflow)
+        groups = [g for g in groups if g["family"] in families.FAMILIES or g["family"] in ("", ch["family"], s.anatomy.family)]
     return {
+        "origin": first, "kind": kind, "kind_label": converting.KINDS.get(kind, kind),
         "image_id": row["id"], "thumb": db.media_url("thumb", row["id"], row["sha256"]) if row["id"] else None,
         "task_id": row["prompt_id"] if isinstance(row, dict) else None,
         "attributes": creation.inherited(c, row, users.profile_id()),  # what its new images take from it
@@ -449,7 +491,7 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
         "archived": [r.rsplit("/", 1)[-1] for r in archive.from_archive(c, _as_chosen(ch))] if ch.get("graph") else [],
         "warning": ch.get("warning") or families.video_kind_warning(ch["model"], ch["anatomy"].model_file if ch.get("anatomy") else None),
         **f,
-        **(_lora_offer(c, client, ch["family"], a) if opts is not None else {"lora_names": [], "lora_suggested": [], "lora_clip": False}),
+        **(_lora_offer(c, client, ch["family"], a, o) if opts is not None else {"lora_names": [], "lora_suggested": [], "lora_clip": False}),
         "comfy": {"ok": opts is not None, "error": err, "starting": starting, "url": client.url},
     }
 

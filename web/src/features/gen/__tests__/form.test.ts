@@ -33,7 +33,9 @@ describe('the New task form', () => {
     const touched = carry(next, was, 'sdxl', true, new Set(['set:steps', 'size', 'loras']));
     expect(touched.settings.steps).toBe(30);
     expect(touched.size).toEqual([512, 512]);
-    expect(touched.loras).toEqual(was.loras);
+    expect(touched.loras).toEqual([]);  // even LoRAs chosen by hand: an SDXL LoRA does nothing on Flux
+    const kin = carry(template({ family: 'sdxl', size: [1024, 1024], loras: [] }), was, 'sdxl', true, new Set(['loras']));
+    expect(kin.loras).toEqual(was.loras);  // the same family: kept
   });
 
   it('keeps the settings for another model of the same family, but not a choice the new workflow lacks', () => {

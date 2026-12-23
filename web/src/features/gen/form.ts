@@ -30,7 +30,7 @@ const sameAs = (x: GenTemplate['settings'][number]) => x.prompt ? `prompt:${x.pr
 
 export function carry(t: GenTemplate, was: Form, wasFamily: string, byModel: boolean, touched: Set<string>, before?: GenTemplate | null): Form {
   const kin = wasFamily === t.family, mine = (k: string) => touched.has(k), f = formFrom(t, was.seeds);
-  if (mine('loras')) { f.loras = was.loras; f.lorasMode = was.lorasMode; }
+  if (mine('loras') && kin) { f.loras = was.loras; f.lorasMode = was.lorasMode; }  // another family: no LoRA of the one before fits
   const keyWas = new Map((before?.settings ?? []).map(x => [sameAs(x), x.key]));  // a setting here: its key in the workflow before
   for (const x of t.settings) {
     const old = keyWas.get(sameAs(x)) ?? x.key, v = was.settings[old];

@@ -5703,6 +5703,16 @@
       ],
       "title": "Image Id"
      },
+     "kind": {
+      "default": "t2i",
+      "title": "Kind",
+      "type": "string"
+     },
+     "kind_label": {
+      "default": "",
+      "title": "Kind Label",
+      "type": "string"
+     },
      "lora_clip": {
       "title": "Lora Clip",
       "type": "boolean"
@@ -5745,6 +5755,11 @@
       },
       "title": "Models",
       "type": "array"
+     },
+     "origin": {
+      "default": "",
+      "title": "Origin",
+      "type": "string"
      },
      "parts": {
       "anyOf": [
@@ -18233,7 +18248,7 @@
   },
   "/api/gen/template": {
    "get": {
-    "description": "What a new task starts from: an image, the newest image of a prompt / alias group, or a ComfyUI task;\nwith model (and workflow), another model and the workflow it uses.",
+    "description": "What a new task starts from: an image, the newest image of a prompt / alias group, or a ComfyUI task;\nwith model (and workflow), another model and the workflow it uses. origin: the workflow the window first opened\nwith (the answer's own), which keeps the window to its kind and, for a template, its family.",
     "operationId": "gen_template_api_gen_template_get",
     "parameters": [
      {
@@ -18322,6 +18337,16 @@
        "default": false,
        "title": "Blank",
        "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "origin",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Origin",
+       "type": "string"
       }
      }
     ],

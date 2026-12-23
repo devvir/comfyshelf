@@ -54,7 +54,11 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   const batch = scope !== 'one' || !!jobs;
 
   const [pick, setPick] = useState({ model: '', workflow: src.workflow ?? '', shelfFirst: false, by: (src.workflow ? 'workflow' : null) as null | 'model' | 'workflow' });
-  const params = useMemo(() => ({ image: src.image, prompt: src.prompt, task: src.task, blank, model: pick.model, workflow: pick.workflow, shelf_first: pick.shelfFirst }), [src, pick, blank]);
+  // the workflow the window first opened with: sent with each change, so the window keeps its kind and, for a
+  // template (a menu entry), its family (generate.template_info)
+  const origin = useRef('');
+  const params = useMemo(() => ({ image: src.image, prompt: src.prompt, task: src.task, blank, model: pick.model, workflow: pick.workflow,
+    shelf_first: pick.shelfFirst, origin: origin.current }), [src, pick, blank]);
   const tq = useGenTemplate(params);
   const t = tq.data && !tq.isPlaceholderData ? tq.data : null;  // the template for the current pick
   const shown = tq.data;                                         // what the window shows (the previous one while the next loads)
@@ -75,6 +79,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   useEffect(() => {
     if (!t || (t.problem && !t.comfy.ok)) return;  // the workflow could not be read yet (the engine busy): the form waits for it
     if (!base.current) {
+      origin.current = t.origin ?? '';
       const f = formFrom(t, seedDefaults);
       base.current = f; baseT.current = t;
       if (blank) seedPicked.current = true;  // no seed to keep: random ones, or the one that came along

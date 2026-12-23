@@ -23,6 +23,56 @@ def _types(wf: dict) -> list[str]:
     return [n.get("class_type", "") for n in wf.values() if isinstance(n, dict)]
 
 
+IMAGE_OUT = {"SaveImage"}
+KINDS = {"t2i": "Text to image", "i2i": "Image to image", "t2v": "Text to video", "i2v": "Image to video", "v2v": "Video to video"}
+
+
+def kind_of(wf: dict) -> str:
+    """What a workflow (a file or a job) makes from what: t2i, i2i, t2v, i2v or v2v, told by its nodes: a video
+    loaded, else a picture loaded, else nothing; a video saved, else a picture."""
+    types = _types(wf)
+    out = "v" if any(t in VIDEO_OUT for t in types) else "i"
+    into = "v" if any(t in VIDEO_IN for t in types) else "i" if any(t in IMAGE_IN for t in types) else "t"
+    return f"{into}2{out}"
+
+
+def own_model(wf: dict) -> str | None:
+    """A template's own model: the file its first model loader loads (checkpoint, diffusion model, GGUF)."""
+    from .families import MODEL_LOADERS
+    loaders = {cls for cls, _key, _kind in MODEL_LOADERS}
+    nodes = wf.get("nodes") if isinstance(wf.get("nodes"), list) else None
+    if nodes is not None:
+        subs = ((wf.get("definitions") or {}).get("subgraphs") or [])
+        for n in [*nodes, *(x for s in subs for x in s.get("nodes") or [])]:
+            vals = n.get("widgets_values")
+            if n.get("type") in loaders and isinstance(vals, list) and vals and isinstance(vals[0], str):
+                return vals[0]
+        return None
+    for n in wf.values():
+        if isinstance(n, dict) and n.get("class_type") in loaders:
+            v = next((v for k, v in (n.get("inputs") or {}).items() if k in ("ckpt_name", "unet_name")), None)
+            if isinstance(v, str):
+                return v
+    return None
+
+
+def made_for(model: str, among: list[dict]) -> str | None:
+    """The template among these ({path}) whose own model is this file, in any precision (FastH3's own template for
+    FastH3): None when none is."""
+    from .families import form_key
+    key = form_key(model)
+    for t in among:
+        f = templates.file(t["path"])
+        try:
+            wf = json.loads(f.read_text()) if f else None
+        except (OSError, ValueError):
+            continue
+        own = own_model(wf) if isinstance(wf, dict) else None
+        if own and form_key(own) == key:
+            return t["path"]
+    return None
+
+
 def makes_video_from_a_picture(wf: dict) -> bool:
     """One picture in, a video out, no video in."""
     types = _types(wf)
