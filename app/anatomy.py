@@ -386,9 +386,10 @@ class Anatomy:
         """From the text encoder loaders (CLIPLoader(type="chroma"), DualCLIPLoader(type="flux")...),
         else from what the graph and its model file say."""
         loaders = []
-        for n in self.nodes.values():
+        prompting = self._prompt_encoders()
+        for nid, n in self.nodes.items():
             inp = n.get("inputs", {})
-            if "CLIPLoader" in n["class_type"]:
+            if "CLIPLoader" in n["class_type"] and (not prompting or nid in prompting):
                 t = inp.get("type")
                 names = " ".join(str(v) for k, v in inp.items() if k.startswith("clip_name"))
                 loaders.append((t.lower() if isinstance(t, str) else None, names))
@@ -406,6 +407,30 @@ class Anatomy:
             w, h = self.latent_size() or (0, 0)
             return "sdxl" if w * h >= 0.6 * 1024 * 1024 else "sd15" if w * h else "sdxl"
         return model_family or "other"
+
+    def _prompt_encoders(self) -> set[str]:
+        """The text encoder loaders that encode the prompt the sampler is given: reached from a text encode node
+        behind the sampler, through its clip input (and the LoRAs on the way). Not one that only loads a language
+        model to write the prompt's words (a story's writer, whose loader type says nothing of the video model).
+        Empty when none can be told: every loader counts then."""
+        out = set()
+        for nid in self._behind(self.sampler) if self.sampler in self.nodes else ():
+            n = self.nodes.get(nid, {})
+            link = (n.get("inputs") or {}).get("clip")
+            if "TextEncode" not in n.get("class_type", "") or not _is_link(link):
+                continue
+            at, seen = str(link[0]), set()
+            while at in self.nodes and at not in seen:  # back along the clip: LoRA loaders, then the loader itself
+                seen.add(at)
+                m = self.nodes[at]
+                if "CLIPLoader" in m["class_type"]:
+                    out.add(at)
+                    break
+                up = (m.get("inputs") or {}).get("clip")
+                if not _is_link(up):
+                    break
+                at = str(up[0])
+        return out
 
     def _behind(self, nid: str) -> set[str]:
         """Every node a node's inputs come from, however far back."""

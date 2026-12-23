@@ -481,6 +481,10 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
     said = makes.overrides(c)
     groups = [g | {"files": [x for x in g["files"] if x["file"] == ch["model"] or kind in (makes.of(x["file"], g["family"] or None, said)[0] or [kind])]}
               for g in groups]  # the models that make this kind (one nobody can tell about: offered); the chosen one always
+    if len(a.passes) >= 2:  # a high- and low-noise pair runs in two passes: its low file comes with its high one, never alone
+        every = [x["file"] for g in groups for x in g["files"]]
+        lows = {families.low_partner(f, every) for f in every} - {None, ch["model"]}
+        groups = [g | {"files": [x for x in g["files"] if x["file"] not in lows]} for g in groups]
     groups = [g for g in groups if g["files"]]
     if first.startswith(converting.TEMPLATE):  # a menu entry's template: its family, whatever model is picked
         groups = [g for g in groups if g["family"] == ch["family"]]

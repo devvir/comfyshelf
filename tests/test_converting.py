@@ -265,3 +265,33 @@ def test_a_model_picked_in_a_templates_window_brings_the_template_made_for_it():
     assert generate._template_for(fast, "minimax_h3_fl2va_pruned_int8_convrot.safetensors", h3) == h3
     assert generate._template_for(h3, "minimax_h3_fl2va_bf16.safetensors", h3) == h3  # its own model, in another precision
     assert generate._template_for(h3, "some_h3_finetune.safetensors", h3) == h3
+
+
+def test_a_template_is_of_the_family_of_the_encoder_of_its_prompt_not_of_a_story_writer():
+    """Wan 2.2, a story in 3 parts: a language model (loaded as LTX's text encoder) writes the parts' prompts; the
+    video is Wan's, so New task offers Wan's models."""
+    import random
+
+    from app import canvas
+    from app.anatomy import Anatomy
+    from tests.test_templates import DEFS
+    for name in ("wan22_story_3_parts", "wan22_image_to_video"):
+        g = canvas.to_api(json.loads((ROOT / "Video" / f"{name}.json").read_text()), DEFS, random.Random(0))
+        assert Anatomy(g).family == "wan", name
+
+
+def test_a_two_pass_workflow_offers_each_pair_by_its_high_noise_file(env):  # noqa: F811
+    root, fc, client = env
+    from tests import fake_comfy
+    files = ["Wan/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors", "Wan/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors",
+             "Wan/Wan2.2_Remix_NSFW_i2v_14b_high_lighting_fp8_e4m3fn_v3.0.safetensors", "Wan/Wan2.2_Remix_NSFW_i2v_14b_low_lighting_fp8_e4m3fn_v3.0.safetensors",
+             "ltx-2.3-22b-dev-fp8.safetensors"]
+    old = fake_comfy.OPTIONS["UNETLoader"]["unet_name"]
+    fake_comfy.OPTIONS["UNETLoader"]["unet_name"] = [*old, *files]
+    try:
+        wf = converting.TEMPLATE + "local:shelf/Video/wan22_story_3_parts.json"
+        info = generate.template_info(db.connect(), _template(), client, workflow=wf, origin=wf)
+    finally:
+        fake_comfy.OPTIONS["UNETLoader"]["unet_name"] = old
+    assert info["family"] == "wan"
+    assert [(g["family"], [f["file"] for f in g["files"]]) for g in info["models"]] == [("wan", [files[0], files[2]])]
