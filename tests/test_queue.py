@@ -10,9 +10,11 @@ from app.anatomy import Anatomy
 from tests.fake_comfy import FakeComfy
 
 
-def graph(seed, model="SDXL/juggernautXL.safetensors", steps=20, size=1024):
+def graph(seed, model="SDXL/juggernautXL.safetensors", steps=20, size=1024, prompt=None):
     g = families.recipe("sdxl", "txt2img")
     a = Anatomy(g)
+    if prompt is not None:
+        a.set_prompt(g, "positive", {"text": prompt, "g": prompt, "l": prompt} if "g" in (a.text.get("positive") or {}) else {"text": prompt})
     a.set(g, "model", model)
     a.set(g, "seed", seed)
     a.set(g, "steps", steps)
@@ -1869,3 +1871,71 @@ def test_a_job_run_again_says_so_while_it_runs(env):
     tick(c, client)
     started(fc, a)
     assert queue.snapshot(c)["running"][0]["tries"] == 2
+
+
+def test_the_database_sorts_groups_and_searches_as_the_rules_say(env):
+    """Every sort, grouping and search of the Queue's list, worked out by the database (jobdims.py's columns), gives
+    what SORTS, GROUPS and found say of each job, names given by the user (aliases) included."""
+    import random
+    c, fc, client = env
+    rnd = random.Random(7)
+    models = ["SDXL/zeta.safetensors", "SDXL/Alpha.safetensors", "SDXL/mid.safetensors"]
+    for _ in range(60):
+        jobqueue.add(c, graph(rnd.randint(1, 10**6), model=rnd.choice(models), steps=rnd.choice((8, 20, 30)), size=rnd.choice((512, 768, 1024)),
+                              prompt=rnd.choice(("a cat 10", "a cat 9", "Zebra", "apple pie", "outdoors/dresses red"))))
+    db.set_alias(c, "model", "zeta", "aardvark")  # a name sorts, groups and is found as the name
+    every = queue.snapshot(c, limit=1000)["pending"]
+    assert len(every) == 60 and len({j["model"] for j in every}) == 3 and "aardvark" in {j["model"] for j in every}
+
+    def ids(**kw):
+        return [j["id"] for j in queue.snapshot(c, limit=1000, **kw)["pending"]]
+
+    for key, rule in queue.SORTS.items():
+        for desc in (False, True):
+            want = [j["id"] for j in sorted(every, key=rule, reverse=desc)]
+            assert ids(sort=key, desc=desc) == want, (key, desc)
+            assert [j["id"] for j in queue.snapshot(c, sort=key, desc=desc, offset=20, limit=7)["pending"]] == want[20:27]
+    for q in ("aardvark", "ZETA", "cat 9", "out/dre", "zebra 20", "nothing-has-this", "#" + (every[0]["prompt_hash"] or "x")):
+        want = [j["id"] for j in every if queue.found(q, j) or q == "ZETA" and j["model"] == "aardvark"]  # a file is found by its own name too
+        got = queue.snapshot(c, q=q, limit=1000)
+        assert [j["id"] for j in got["pending"]] == want and got["shown"] == len(want) and got["total"] == 60, q
+    for key, rule in queue.GROUPS.items():
+        for sort in ("", "seed", "model"):
+            listed = sorted(every, key=queue.SORTS[sort]) if sort else every
+            first = {}
+            for i, j in enumerate(listed):
+                first.setdefault(rule(j), i)
+            want = sorted(listed, key=lambda j: first[rule(j)])
+            got = queue.snapshot(c, group=key, sort=sort, limit=1000)
+            assert [j["id"] for j in got["pending"]] == [j["id"] for j in want], (key, sort)
+            assert [(g["key"], g["count"]) for g in got["groups"]] == [(k, sum(rule(j) == k for j in every)) for k in first], (key, sort)
+            assert [j["group"] for j in got["pending"]] == [rule(j) for j in want]
+            one = next(iter(first))
+            assert queue.snapshot(c, group=key, sort=sort, ids_of=one) == [j["id"] for j in want if rule(j) == one]
+    for key in queue.GROUPS:  # groups that tie on the sort: the one whose first such job is ahead in the queue, either way
+        for desc in (False, True):
+            listed = sorted(every, key=queue.SORTS["steps"], reverse=desc)
+            first = {}
+            for i, j in enumerate(listed):
+                first.setdefault(queue.GROUPS[key](j), i)
+            got = queue.snapshot(c, group=key, sort="steps", desc=desc, limit=1000)
+            assert [g["key"] for g in got["groups"]] == list(first) and [j["id"] for j in got["pending"]] == [j["id"] for j in sorted(listed, key=lambda j: first[queue.GROUPS[key](j)])]
+    assert queue.snapshot(c, sort="model", q="cat", ids_of="") == [j["id"] for j in sorted(every, key=queue.SORTS["model"]) if queue.found("cat", j)]
+    # a job's place in the queue and when it starts: the same however the list is sorted, and as the queue moves
+    c.executemany("INSERT INTO durations (prompt_id, model, width, height, steps, seconds, finished) VALUES (?, ?, ?, ?, ?, ?, 1)",  # each job's time is known
+                  [(f"{m}{sz}{st}", m, sz, sz, st, sz * st / 1000) for (m,) in c.execute("SELECT DISTINCT k_model FROM job_info").fetchall()
+                   for sz in (512, 768, 1024) for st in (8, 20, 30)])
+
+    def places(**kw):
+        return {j["id"]: (j["pos"], j["starts"]) for j in queue.snapshot(c, limit=1000, **kw)["pending"]}
+
+    def same(a, b):
+        return a.keys() == b.keys() and all(a[k][0] == b[k][0] and a[k][1] == pytest.approx(b[k][1], abs=2) for k in a)
+    plain = places()
+    assert all(v[1] for v in plain.values()) and len({round(v[1]) for v in plain.values()}) > 50
+    assert same(places(sort="seed"), plain) and same(places(group="model", sort="prompt", desc=True), plain)
+    jobqueue.move(c, [every[40]["id"], every[41]["id"]], "top")
+    jobqueue.cancel(c, client, [every[3]["id"]])
+    now = places()
+    assert len(now) == 59 and now[every[40]["id"]][0] == 1 and same(places(sort="seed"), now)
+    assert same(places(q="cat", sort="model"), {k: v for k, v in now.items() if k in places(q="cat")})

@@ -220,7 +220,12 @@ CREATE TABLE IF NOT EXISTS queue (   -- ComfyShelf's own queue (jobqueue.py): th
   summary     TEXT,
   job_sig     TEXT,
   k_model TEXT, k_w INTEGER, k_h INTEGER, k_steps INTEGER,
-  as_image    TEXT
+  as_image    TEXT,
+  kid         INTEGER                   -- what its time depends on (job_keys.kid), once it is read (queue.describe); NULL: not read yet
+);
+CREATE TABLE IF NOT EXISTS job_keys (    -- each model, size and steps a job's time depends on, numbered: the queue's line holds the number (ix_queue_ahead)
+  kid INTEGER PRIMARY KEY,
+  k   TEXT NOT NULL UNIQUE               -- [model, width, height, steps] (JSON), as job_info.d_key
 );
 CREATE TABLE IF NOT EXISTS run_counts (   -- what each space's jobs made since the queue was last empty (jobqueue._emptied says it, then starts again)
   profile INTEGER PRIMARY KEY,
@@ -232,11 +237,23 @@ CREATE TABLE IF NOT EXISTS job_info (   -- what a job in line is, read from its 
   summary  TEXT NOT NULL,                -- as the Queue shows it (JSON)
   job_sig  TEXT,                         -- what it makes (workflow.signature): the same job, the same image
   k_model  TEXT, k_w INTEGER, k_h INTEGER, k_steps INTEGER,  -- what its time depends on (queue.Estimator)
-  as_image TEXT                          -- what its image will have, as the images table's columns (JSON): its card while it waits (waiting.py)
+  as_image TEXT,                         -- what its image will have, as the images table's columns (JSON): its card while it waits (waiting.py)
+  -- what the Queue's list is sorted, grouped and searched by (jobdims.py): as the job's files say it, never an alias
+  d_prompt TEXT, d_model TEXT, d_loras TEXT, d_size TEXT, d_settings TEXT, d_seed TEXT, d_key TEXT, d_family TEXT, d_source TEXT, d_text TEXT, d_hash TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_job_info_key ON job_info(id, k_model, k_w, k_h, k_steps, job_sig);  -- the time the queue takes, summed (queue.snapshot)
 CREATE INDEX IF NOT EXISTS ix_job_info_sig ON job_info(job_sig, id);  -- jobs that make the same image
 CREATE INDEX IF NOT EXISTS ix_job_info_k ON job_info(k_model, k_w, k_h, k_steps);  -- the time every job takes, summed without the queue (queue._whole)
+CREATE INDEX IF NOT EXISTS ix_job_info_d_prompt ON job_info(d_prompt);
+CREATE INDEX IF NOT EXISTS ix_job_info_d_model ON job_info(d_model);
+CREATE INDEX IF NOT EXISTS ix_job_info_d_loras ON job_info(d_loras);
+CREATE INDEX IF NOT EXISTS ix_job_info_d_size ON job_info(d_size);
+CREATE INDEX IF NOT EXISTS ix_job_info_d_settings ON job_info(d_settings);
+CREATE INDEX IF NOT EXISTS ix_job_info_d_seed ON job_info(d_seed);
+CREATE INDEX IF NOT EXISTS ix_job_info_d_key ON job_info(d_key);
+CREATE INDEX IF NOT EXISTS ix_job_info_d_family ON job_info(d_family);
+CREATE INDEX IF NOT EXISTS ix_job_info_d_source ON job_info(d_source);
+CREATE INDEX IF NOT EXISTS ix_job_info_d_hash ON job_info(d_hash);
 CREATE TABLE IF NOT EXISTS needs (       -- the most memory a set of models took on a card (dispatch.py): learned from jobs that ran
   models TEXT PRIMARY KEY,               -- the model files, sorted, one per line
   peak   INTEGER NOT NULL,               -- bytes
@@ -245,6 +262,10 @@ CREATE TABLE IF NOT EXISTS needs (       -- the most memory a set of models took
 );
 CREATE INDEX IF NOT EXISTS ix_queue_state ON queue(state, position);
 CREATE INDEX IF NOT EXISTS ix_queue_line ON queue(state, position, id);  -- the jobs in line, their ids from the index alone (the rows hold workflows; these columns come before them, so building it reads no workflow)
+-- the line with what each job's time depends on: a job's place in line and the work ahead of it, counted from this index alone (queue._ahead)
+CREATE INDEX IF NOT EXISTS ix_queue_ahead ON queue(state, position, created_at, profile, kid);
+-- a job's place in the line by its id, without its row (which holds its workflow): the Queue's list sorted, where each job found by a column of job_info is looked up here
+CREATE INDEX IF NOT EXISTS ix_queue_place ON queue(id, state, profile, position, created_at);
 CREATE INDEX IF NOT EXISTS ix_queue_lane ON queue(state, lane, position);  -- each lane's line (side.py)
 CREATE INDEX IF NOT EXISTS ix_sub_sig ON submissions(gen_sig);
 CREATE INDEX IF NOT EXISTS ix_sub_status ON submissions(status);

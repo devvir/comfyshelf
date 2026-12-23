@@ -10,7 +10,7 @@ import json
 import statistics
 import time
 
-from . import db, families, jobqueue, live, matching, workflow, users
+from . import db, families, jobdims, jobqueue, live, matching, workflow, users
 from .anatomy import Anatomy
 from .states import ACTIVE, ENDED, IMG, JOB, sql_in
 
@@ -136,8 +136,14 @@ def describe(c, limit: int | None = DESCRIBE_AT_ONCE, ids: list[str] | None = No
             image = {x: v for x, v in placeholders.values(r)[0].items() if x != "graph_json"} if r["makes_card"] else None
         except Exception:  # noqa: BLE001 - a workflow we don't understand: its card shows without its settings
             image = None
-        out.append((pid, json.dumps(info), info["sig"], k["model"], k["w"], k["h"], k["steps"], json.dumps(image) if image else None))
-    c.executemany("INSERT OR REPLACE INTO job_info (id, summary, job_sig, k_model, k_w, k_h, k_steps, as_image) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", out)
+        out.append((pid, json.dumps(info), info["sig"], k["model"], k["w"], k["h"], k["steps"], json.dumps(image) if image else None,
+                    *jobdims.dims(info, r["source"])))
+    c.executemany(f"""INSERT OR REPLACE INTO job_info (id, summary, job_sig, k_model, k_w, k_h, k_steps, as_image, {', '.join(jobdims.COLS)})
+                      VALUES ({', '.join('?' * (8 + len(jobdims.COLS)))})""", out)
+    # what each one's time depends on, by its number, on its row in the queue: the line is counted from one index (_ahead)
+    at = jobdims.COLS.index("d_key") + 8
+    c.executemany("INSERT OR IGNORE INTO job_keys (k) VALUES (?)", [(k,) for k in {o[at] for o in out}])
+    c.executemany("UPDATE queue SET kid = (SELECT kid FROM job_keys WHERE k = ?) WHERE id = ? AND kid IS NULL", [(o[at], o[0]) for o in out])
     c.commit()
     return len(rows)
 
@@ -380,7 +386,8 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
     cover the whole queue. Read from the database as it is: the queue is moved along by its worker
     (background/queue.py) and by what changes it, never by being looked at.
     In queue order, the page's jobs alone are read; the counts and times are the database's sums over every job's
-    summary (describe). A search, a sort or a grouping reads every job's summary.
+    summary (describe). A search, a sort or a grouping is the database's too: by job_info's columns and their indexes
+    (jobdims.py), the page's jobs alone read.
     ids_of: the ids of the jobs listed (every page), instead: "" all of them, else one group's.
     light: what the tab shows first, alone: the running jobs and the page. The sums over the whole queue (time left,
     duplicates) and the finished jobs are left out (0, None, []): asked for beside it (totals, finished_jobs)."""
@@ -557,67 +564,215 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
                        "dups": dups, "repeats": repeats, "done_at": max(done) if done and (runs or total) and only is None else None,
                        "unknown": all_unknown + sum(r["left"] is None for r in runs)}
 
-    # a search, a sort or a grouping: every job's summary, read from the queue at once (those not read yet: by their
-    # graphs, as the background would)
-    pending = jobqueue.listed(c, (JOB.WAITING,), only)
-    # (held here for this answer, not in the memory kept between answers: a long queue's would not fit)
-    loaded: dict[str, dict] = {r["id"]: _info[r["id"]] for r in pending if r["id"] in _info}
-    unread = [r["id"] for r in pending if r["id"] not in loaded]
-    describe(c, EVERY_AT_ONCE, unread)
-    for i in range(0, len(unread), 500):
-        part = unread[i:i + 500]
-        for pid, info in c.execute(f"SELECT id, summary FROM job_info WHERE id IN ({','.join('?' * len(part))})", part):
-            loaded[pid] = json.loads(info)
-    infos = {r["id"]: loaded.get(r["id"]) or (_what(c, r["id"]) if r in run_rows else UNREAD) for r in run_rows + pending}
-    sigs = {k: v["sig"] for k, v in infos.items()}
+    # a search, a sort or a grouping: the database orders and pages the list from job_info's columns and indexes
+    # (jobdims.py), and only the page's jobs are read
+    unread = c.execute(f"SELECT COUNT(*) FROM queue q INDEXED BY ix_queue_ahead WHERE {waiting_sql} AND q.kid IS NULL").fetchone()[0]
+    if unread:  # jobs not read yet: these now, as the background would (past that many, listed once it has read them)
+        describe(c, EVERY_AT_ONCE, [r[0] for r in c.execute(f"""SELECT q.id FROM queue q INDEXED BY ix_queue_ahead WHERE {waiting_sql} AND q.kid IS NULL
+                                                                 ORDER BY q.position, q.created_at LIMIT ?""", (EVERY_AT_ONCE,))])
+        unread = max(0, unread - EVERY_AT_ONCE)
+    read = _waiting - unread
+    # a job's own columns are found by their index, and its row in the queue says whether it still waits, and where
+    waits = "CROSS JOIN queue q INDEXED BY ix_queue_place ON q.id = j.id"
+    for t in ("q_rank", "q_group"):  # each value of a column with its rank in the sort, or its group (_ranked)
+        c.execute(f"CREATE TEMP TABLE IF NOT EXISTS {t} (v TEXT PRIMARY KEY, r, label TEXT) WITHOUT ROWID")
+        c.execute(f"CREATE INDEX IF NOT EXISTS temp.ix_{t} ON {t}(r, v)")
+    where, args = waiting_sql, []
+    words = q.casefold().split()
+    al, pal = nm
+    for w in words:  # every word typed: in what the job says, or in a name given to its prompt, its model or one of its LoRAs
+        hit = matching.matcher(w)
+        said = ["j.d_text LIKE ? ESCAPE '\\'" if "/" in w else "instr(j.d_text, ?) > 0"]
+        args.append("%" + "%/%".join(x.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") for x in w.split("/")) + "%" if "/" in w else w)
+        named = {"d_hash": [h for h, name in pal.items() if h and hit(name.casefold())],
+                 "d_model": [f for (kind, f), name in al.items() if kind == "model" and name and hit(name.casefold())],
+                 "d_loras": [v for v in _distinct(c, "d_loras") if hit(_names_of("d_loras", v, nm))]}
+        for col, values in named.items():
+            if values:
+                said.append(f"j.{col} IN ({','.join('?' * len(values))})")
+                args += values
+        where += f" AND ({' OR '.join(said)})"
+    # the list's order: the sort's (its column's own order, or the rank of each of the column's values), then the queue's
+    scol = SORT_COL.get(sort)
+    front, by = "", []
+    own = OWN_ORDER.get(sort)  # a column whose own order is the sort's: read in the order of its index
+    if own:
+        scol = None
+        by = [f"j.{own}{' DESC' if desc else ''}"]
+        front = f"job_info j INDEXED BY ix_job_info_{own} {waits}"
+    elif scol:
+        _ranked(c, "q_rank", scol, SORTS[sort], None, nm, est, sort)
+        by = [f"s.r{' DESC' if desc else ''}"]
+        front = f"q_rank s CROSS JOIN job_info j INDEXED BY ix_job_info_{scol} ON j.{scol} = s.v {waits}"
+    groups = []
+    gcol = GROUP_COL.get(group)
+    if gcol:
+        labels = _ranked(c, "q_group", gcol, None, GROUPS[group], nm, est, group)
+        # each group's jobs counted by the database, by the values of its columns (few), and put in the order their
+        # first job comes in the list: by the sort, then by the queue's order
+        ranked = bool(scol)
+        first_of = f"{'MAX' if desc else 'MIN'}(j.{own})" if own else "s.r" if ranked else "0"
+        tally: dict[str, list] = {}  # label -> [jobs, seconds, some can't be told, its first job's sort value, that job's place]
+        for v, key, first_at, n, pos in c.execute(f"""SELECT j.{gcol}, j.d_key, {first_of}, COUNT(*), MIN(q.position) FROM job_info j INDEXED BY ix_job_info_{gcol} {waits}
+                                                      {f'LEFT JOIN q_rank s ON s.v = j.{scol}' if ranked else ''}
+                                                      WHERE {where} GROUP BY 1, 2{', 3' if ranked else ''}""", args):
+            secs = est.seconds(dict(zip(("model", "w", "h", "steps"), json.loads(key)))) if key else None
+            first_at = (-1 if ranked else "") if first_at is None else first_at
+            g = tally.setdefault(labels[v] if v in labels else GROUPS[group]({"source": "ComfyShelf"}), [0, 0.0, False, first_at, pos])
+            g[0] += n
+            g[1] += secs * n if secs is not None else 0
+            g[2] = g[2] or secs is None
+            if (first_at > g[3] if desc else first_at < g[3]) or (first_at == g[3] and pos < g[4]):
+                g[3], g[4] = first_at, pos
+        at = sorted(sorted(tally, key=lambda k: tally[k][4]), key=lambda k: tally[k][3], reverse=desc)  # (stable: the queue's order among equals)
+        groups = [{"key": k, "count": tally[k][0], "seconds": None if tally[k][2] else tally[k][1]} for k in at]
+        rank = {k: n for n, k in enumerate(at)}
+        c.executemany("UPDATE q_group SET r = ? WHERE v = ?", [(rank.get(label), v) for v, label in labels.items()])
+        # the groups in turn, each one's jobs found by the grouping's index; the sort's rank is looked up for each
+        front = f"q_group g CROSS JOIN job_info j INDEXED BY ix_job_info_{gcol} ON j.{gcol} = g.v {waits}" + \
+            (f" LEFT JOIN q_rank s ON s.v = j.{scol}" if scol else "")
+        by = ["g.r", *by]
+    one = " AND g.label = ?" if gcol and ids_of else ""  # one group's jobs alone
+    # (a search alone: the line in its own order, each job's words read as it comes)
+    listed = f"FROM {front or 'queue q INDEXED BY ix_queue_ahead CROSS JOIN job_info j ON j.id = q.id'} WHERE {where}{one} ORDER BY {', '.join([*by, 'q.position', 'q.created_at'])}"
+    if ids_of is not None:
+        got = [r[0] for r in c.execute(f"SELECT j.id {listed}", (*args, ids_of) if one else args)]
+        c.commit()
+        return got
+    shown = c.execute(f"SELECT COUNT(*) FROM job_info j {waits} WHERE {where}", args).fetchone()[0] if words else read
+    offset = max(0, min(offset, max(0, shown - 1)))
+    page = c.execute(f"SELECT j.id, q.position, q.created_at{', g.label' if gcol else ''} {listed} LIMIT ? OFFSET ?", (*args, limit, offset)).fetchall()
+    page_ids = [r[0] for r in page]
+    marks = ",".join("?" * len(page_ids))
+    rows = {r["id"]: dict(r) for r in c.execute(f"SELECT {jobqueue.LIGHT} FROM queue WHERE id IN ({marks})", page_ids)} if page_ids else {}
+    ahead = _ahead(c, [(r[0], r[1], r[2]) for r in page], only, est)
+    sigs = {pid: _what(c, pid)["sig"] for pid in page_ids}
     made = _made(c, list(set(sigs.values())))
     first: dict[str, str] = {}
-    for run_row, run in zip(run_rows, runs):
-        first.setdefault(sigs[run_row["id"]], run["id"])
-    jobs, unknown = [], 0
-    for pos, r in enumerate(pending, 1):
-        j = job(r, "pending", infos[r["id"]])
-        j["pos"] = pos  # its place in the queue, whatever the list's sort or filter
-        if root and n_engines > 1 and r["pin"]:
-            j["pin"], j["card"] = r["pin"], cards.get(r["pin"])  # root said which card runs it
+    for sig in {x for x in sigs.values() if x}:
+        f = c.execute(f"""SELECT q.id FROM job_info j JOIN queue q ON q.id = j.id WHERE j.job_sig = ? AND q.state IN {sql_in(ACTIVE)}{mine_sql}
+                          ORDER BY q.state = '{JOB.RUNNING}' DESC, q.position, q.created_at LIMIT 1""", (sig,)).fetchone()
+        if f:
+            first[sig] = f[0]
+    known = None not in free
+    jobs = []
+    for r in page:
+        pid = r[0]
+        if pid not in rows:
+            continue
+        j = job(rows[pid], "pending")
+        pos, secs, unknown = ahead[pid]
+        j["pos"] = pos
+        if root and n_engines > 1 and rows[pid]["pin"]:
+            j["pin"], j["card"] = rows[pid]["pin"], cards.get(rows[pid]["pin"])
         if only is not None:
-            j["number"] = pos  # a user's place among their own jobs: never where they stand among everyone's
-        sig = sigs[r["id"]]
-        j["dup_of"] = first.get(sig) if sig else None
-        if sig:
-            first.setdefault(sig, r["id"])
+            j["number"] = pos
+        sig = sigs[pid]
+        j["dup_of"] = first.get(sig) if sig and first.get(sig) != pid else None
         j["made"] = made.get(sig)
-        # the engine free first takes it; with an engine whose job can't be estimated, which one that is isn't known
-        k = free.index(None) if None in free else min(range(len(free)), key=lambda i: free[i])
-        clock = free[k]
-        j["starts"] = clock if only is None else None  # None once a job ahead can't be estimated; a user is not told when (others' jobs decide)
-        free[k] = clock + j["estimate"] if clock is not None and j["estimate"] is not None else None
-        unknown += j["estimate"] is None
+        j["starts"] = min(_fill(free, secs)) if only is None and known and not unknown else None  # type: ignore[arg-type]
+        if gcol:
+            j["group"] = r[3]
         jobs.append(j)
-    jobs = [j for j in jobs if not j.get("other")]  # another space's: only in the clock
-    hit = matching.matcher(q)  # compiled once for every job
-    shown = [j for j in jobs if hit(_text(j))] if q.strip() else jobs
-    if sort in SORTS:  # stable: queue order among equals
-        shown = sorted(shown, key=SORTS[sort], reverse=desc)
-    groups = []
-    if group in GROUPS:
-        first_at: dict[str, int] = {}
-        for i, j in enumerate(shown):
-            j["group"] = GROUPS[group](j)
-            first_at.setdefault(j["group"], i)
-        shown = sorted(shown, key=lambda j: first_at[j["group"]])  # stable: the list's order within a group
-        by: dict[str, list] = {}
-        for j in shown:
-            by.setdefault(j["group"], []).append(j)
-        groups = [{"key": k, "count": len(js), "seconds": sum(j["estimate"] for j in js) if all(j["estimate"] is not None for j in js) else None}
-                  for k, js in by.items()]
-    if ids_of is not None:
-        return [j["id"] for j in shown if not ids_of or j.get("group") == ids_of]
-    offset = max(0, min(offset, max(0, len(shown) - 1)))
-    clock = max(free) if all(f is not None for f in free) else None  # when the last engine is done
-    return base | {"pending": shown[offset:offset + limit], "total": len(jobs), "shown": len(shown), "offset": offset, "limit": limit,
-                   "groups": groups, "dups": sum(bool(j["dup_of"] or j["made"]) for j in jobs), "repeats": sum(bool(j["dup_of"]) for j in jobs),
-                   "done_at": clock if (runs or jobs) and only is None else None, "unknown": unknown + sum(r["left"] is None for r in runs)}
+    c.commit()  # (the temporary tables: nothing of the database's own was written)
+    if light:
+        repeats, dups, done, all_unknown = 0, 0, None, 0
+    else:
+        if (mark, "dups", P) not in _sums and only is None:
+            whole()
+        if (mark, "dups", P) not in _sums:
+            _sums[(mark, "dups", P)] = _dups(c, only, P)
+        repeats, dups = _sums[(mark, "dups", P)]
+        all_secs, all_unknown = work()
+        done = _fill(free, all_secs) if known and not all_unknown else None  # type: ignore[arg-type]
+    return base | {"pending": jobs, "total": _waiting, "shown": shown, "offset": offset, "limit": limit, "groups": groups,
+                   "dups": dups, "repeats": repeats, "done_at": max(done) if done and (runs or _waiting) and only is None else None,
+                   "unknown": all_unknown + sum(r["left"] is None for r in runs)}
+
+
+def _ahead(c, page: list[tuple], only: int | None, est) -> dict[str, tuple]:
+    """For each of a page's jobs (id, its place's two values in line): its number in line, the seconds of work ahead
+    of it and how many of the jobs ahead can't be told. Counted from the line's index (ix_queue_ahead), each stretch
+    of the line between two of the page's jobs once: no job's row is read."""
+    mine = "" if only is None else f" AND profile = {int(only)}"
+    takes = {kid: est.seconds(dict(zip(("model", "w", "h", "steps"), json.loads(k)))) for kid, k in c.execute("SELECT kid, k FROM job_keys").fetchall()}
+    out, n, secs, unknown = {}, 0, 0.0, 0
+    last: tuple | None = None
+    for pid, pos, at in sorted(page, key=lambda r: (r[1], r[2] or 0)):
+        after, args = ("", ()) if last is None else (" AND (position, created_at) >= (?, ?)", last)
+        for kid, k in c.execute(f"""SELECT kid, COUNT(*) FROM queue INDEXED BY ix_queue_ahead
+                                    WHERE state = '{JOB.WAITING}'{after} AND (position, created_at) < (?, ?){mine} GROUP BY kid""", (*args, pos, at)).fetchall():
+            e = takes.get(kid)
+            n += k
+            unknown += k if e is None else 0
+            secs += e * k if e is not None else 0
+        out[pid] = (n + 1, secs, unknown)
+        last = (pos, at)
+    return out
+
+
+# which of job_info's columns (jobdims.py) each sort and each grouping goes by
+OWN_ORDER = {"seed": "d_seed", "hash": "d_hash"}
+SORT_COL = {"prompt": "d_prompt", "model": "d_model", "loras": "d_loras", "size": "d_size", "steps": "d_settings", "cfg": "d_settings",
+            "sampler": "d_settings", "scheduler": "d_settings", "settings": "d_settings", "takes": "d_key"}
+GROUP_COL = {"prompt": "d_prompt", "model": "d_model", "family": "d_family", "loras": "d_loras", "source": "d_source"}
+
+
+def _distinct(c, col: str) -> list[str]:
+    """The distinct values of one of job_info's columns: few (models, prompts, sizes), read from its index."""
+    return [r[0] for r in c.execute(f"SELECT DISTINCT {col} FROM job_info WHERE {col} IS NOT NULL")]
+
+
+def _as_job(col: str, v: str, names: tuple[dict, dict], est=None) -> dict:
+    """A column's value as the part of a job it stands for, with the names the user gave (aliases): what SORTS and
+    GROUPS read."""
+    al, pal = names
+    if col == "d_prompt":
+        h, positive = json.loads(v)
+        return {"prompt_hash": h or None, "positive": positive or None, "prompt_alias": pal.get(h or "")}
+    if col == "d_model":
+        return {"model": (al.get(("model", v)) or v) if v else None}
+    if col == "d_loras":
+        return {"loras": [{"name": al.get(("lora", x)) or x} for x in json.loads(v)]}
+    if col == "d_settings":
+        return dict(zip(("steps", "cfg", "sampler", "scheduler"), json.loads(v)))
+    if col == "d_key":
+        return {"estimate": est.seconds(dict(zip(("model", "w", "h", "steps"), json.loads(v)))) if est else None}
+    return {{"d_size": "size", "d_family": "family_label", "d_source": "source"}[col]: v or None}
+
+
+def _names_of(col: str, v: str, names: tuple[dict, dict]) -> str:
+    """The names given to a column's value (a prompt's collection, a model's or a LoRA's alias), folded: what a search
+    finds beside the job's own words."""
+    j = _as_job(col, v, names)
+    said = (j.get("prompt_alias"), j.get("model") if col == "d_model" and j.get("model") != v else None, *(l["name"] for l in j.get("loras") or []))
+    return " ".join(str(x) for x in said if x).casefold()
+
+
+def _ranked(c, table: str, col: str, key, label, names: tuple[dict, dict], est, what: str = "") -> dict[str, str]:
+    """The temporary table `table` filled with each distinct value of a column and its rank by `key` (a sort's: equal
+    keys share a rank, so the queue's order decides among them), or its `label` (a grouping's). {value: label}.
+    Kept as it is while nothing it was made from has changed (no job read since, the same names, the same times)."""
+    al, pal = names
+    stamp = json.dumps([col, what, c.execute("SELECT MAX(rowid) FROM job_info").fetchone()[0], hash(frozenset(al.items())), hash(frozenset(pal.items())),
+                        list(_est[:2]) if col == "d_key" else None], default=str)
+    c.execute("CREATE TEMP TABLE IF NOT EXISTS q_stamp (t TEXT PRIMARY KEY, stamp TEXT)")
+    if tuple(c.execute("SELECT stamp FROM q_stamp WHERE t = ?", (table,)).fetchone() or ()) == (stamp,):
+        return dict(c.execute(f"SELECT v, label FROM {table}").fetchall()) if label else {}
+    c.execute(f"DELETE FROM {table}")
+    jobs = {v: {"source": "ComfyShelf", "estimate": None} | _as_job(col, v, names, est) for v in _distinct(c, col)}
+    ranks: dict[str, int] = {}
+    if key:
+        keys = {v: key(j) for v, j in jobs.items()}
+        n, last = -1, object()
+        for v in sorted(keys, key=keys.get):
+            if keys[v] != last:
+                n, last = n + 1, keys[v]
+            ranks[v] = n
+    labels = {v: label(j) for v, j in jobs.items()} if label else {}
+    c.executemany(f"INSERT INTO {table} (v, r, label) VALUES (?, ?, ?)", [(v, ranks.get(v), labels.get(v)) for v in jobs])
+    c.execute("INSERT OR REPLACE INTO q_stamp (t, stamp) VALUES (?, ?)", (table, stamp))
+    return labels
 
 
 def totals(c, monitor=None) -> dict:
