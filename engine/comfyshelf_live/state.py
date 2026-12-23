@@ -50,14 +50,25 @@ def _loaded(mm) -> list[dict]:
     return out
 
 
-def _ram() -> int | None:
-    """The machine's memory this process holds, in bytes (the models it keeps there are most of it)."""
+def _memory() -> dict:
+    """The machine's memory this process holds, in bytes, by kind (/proc/self/status):
+    - own: what only this process holds and the system cannot take back (anonymous and shared memory, and what of
+      it was swapped out). A model copied into memory is this; it is what a second engine cannot also have.
+    - file: pages of files read through the system's cache (a model file mapped, not copied). Every engine reading
+      the same file shares them, and the system takes them back when memory is short: never a reason to wait.
+    {} where the system does not say (not Linux)."""
     try:
-        import os
-        with open("/proc/self/statm") as f:
-            return int(f.read().split()[1]) * os.sysconf("SC_PAGE_SIZE")
+        kb = {}
+        with open("/proc/self/status") as f:
+            for line in f:
+                k, _, v = line.partition(":")
+                if k in ("RssAnon", "RssFile", "RssShmem", "VmSwap"):
+                    kb[k] = int(v.split()[0]) * 1024
+        if "RssAnon" not in kb:
+            return {}
+        return {"own": kb["RssAnon"] + kb.get("RssShmem", 0) + kb.get("VmSwap", 0), "file": kb.get("RssFile", 0)}
     except Exception:  # noqa: BLE001 - not Linux
-        return None
+        return {}
 
 
 def read() -> dict:
@@ -65,7 +76,10 @@ def read() -> dict:
 
     import comfy.model_management as mm
     device = mm.get_torch_device()
-    return {"card": _card(torch, device), "loaded": _loaded(mm), "ram": _ram()}
+    m = _memory()
+    # ram: what counts against the machine's memory for this engine (own). Not the files it reads through the cache:
+    # counted, two engines on the same mapped model looked twice as large as the machine.
+    return {"card": _card(torch, device), "loaded": _loaded(mm), "ram": m.get("own"), "ram_file": m.get("file")}
 
 
 def new_job() -> None:
