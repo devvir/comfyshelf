@@ -15,7 +15,8 @@ export const pageSize = (mode: string) => mode === 'compare' ? 1000 : 200;
 export const CUSTOM = 'custom';  // the sort the user arranges by dragging (rows and columns)
 export const MAX_PLACED = 1200;  // rows kept in a custom order: what an address can carry
 /** The page shown, and its images (for the keys, menus and the side panel). */
-export const useGalleryPage = create<{ page: number; pages: number; items: Card[]; nav: NavPrompt[]; total: number }>(() => ({ page: 0, pages: 1, items: [], nav: [], total: 0 }));
+export const useGalleryPage = create<{ page: number; pages: number; items: Card[]; nav: NavPrompt[]; total: number; query: Record<string, unknown> | null }>(
+  () => ({ page: 0, pages: 1, items: [], nav: [], total: 0, query: null }));  // query: what lists them all (the search and order, no page)
 /** The cards the keys, clicks and menus act on: the page's, or the pinned stack's while one is pinned (StackPanel). */
 export const galleryItems = () => inStack(useGalleryPage.getState().items, session().stack, useUi.getState().z);
 export const useGalleryItems = () => {
@@ -102,7 +103,7 @@ export function useGallery() {
   // two of them can show different lists
   const newest = (list.sort === 'made' && list.desc !== false) || list.sort === CUSTOM;  // Generated, newest first (also within a custom row)
   const read: Card[] = useMemo(() => newest ? makingFirst(images.data?.items ?? []) : images.data?.items ?? [], [images.data, newest]);
-  useEffect(() => { useGalleryPage.setState({ items: read, total, pages }); }, [read, total, pages]);
+  useEffect(() => { useGalleryPage.setState({ items: read, total, pages, query: list }); }, [read, total, pages, list]);
   useEffect(() => { useGalleryPage.setState({ nav: navList }); }, [navList]);
   const shown = useGalleryPage();
   return { items: shown.items, total: shown.total, pages: shown.pages, rows: !!rows, navList, focus, page, size,

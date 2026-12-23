@@ -8,8 +8,8 @@ import { compareWith } from '../../store/session';
 import { client, ok } from '../../api/client';
 import { lookOnly, refresh } from '../../api/queries';
 import type { Card } from '../../api/types';
-import { ask, copy, type MenuEntry, type MenuEvent, showMenu, toast, toastError } from '../../ui';
-import { isVideo, num, shortHash, stars } from '../../lib/format';
+import { ask, copy, type MenuEntry, type MenuEvent, showMenu, toast, toastError, working } from '../../ui';
+import { count, isVideo, num, shortHash, stars } from '../../lib/format';
 import { convertMenu } from '../convert/menu';
 import { mergeEntry } from '../merge/menu';
 import { applicableNow, applyEntries } from '../apply/applying';
@@ -39,6 +39,42 @@ export function targets(): Card[] {
 
 /** Every card shown (this page). */
 export const selectAll = () => session().set({ picked: new Set(galleryItems().map(x => x.id)) });
+/** Every image the gallery lists, on every page (Select all N): this page's are selected at once, the others are
+ *  read from the server only when something is done with them (pickedCards). */
+export const selectEverything = () => session().set({ picked: new Set(galleryItems().map(x => x.id)), pickedAll: true });
+
+const BATCH = 1000;  // images read at a time, everything selected
+let readAll: { key: string; cards: Promise<Card[]> } | null = null;
+
+/** What an action takes: these cards of the page, or (everything selected, and these are in it) every image the
+ *  gallery lists, read from the server a batch at a time the first time it is needed. */
+export async function pickedCards(page: Card[]): Promise<Card[]> {
+  const s = session();
+  if (!s.pickedAll || !page.some(x => s.picked.has(x.id))) return page;
+  const { query, total } = useGalleryPage.getState();
+  if (!query) return page;
+  const key = JSON.stringify([query, total]);
+  if (readAll?.key !== key) readAll = { key, cards: readEvery(query, total) };
+  return readAll.cards;
+}
+
+async function readEvery(query: Record<string, unknown>, total: number): Promise<Card[]> {
+  const done = working(`Reading the ${count(total)} selected images…`);
+  try {
+    const out: Card[] = [];
+    for (let at = 0; at < total; at += BATCH) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the gallery's own query, as useImages sends it
+      const r = await ok(client.GET('/api/images', { params: { query: { ...query, limit: BATCH, offset: at } as any } }));
+      out.push(...r.items);
+      if (r.items.length < BATCH) break;
+    }
+    return out;
+  } catch (e) { readAll = null; throw e; }
+  finally { done(); }
+}
+
+/** An action on the selection, everything selected included (read first). */
+export const onPicked = (page: Card[], act: (cards: Card[]) => unknown) => () => { pickedCards(page).then(act, toastError); };
 const ids = (items: Card[], ks: number[]) => ks.map(k => items[k]).filter(Boolean).map(x => x.id);
 
 export function setCurrent(i: number) {
@@ -177,7 +213,7 @@ export async function rateItems(all: Card[], n: number) {
   try { await hopeful(cardsChanged(ids, { stars: to }), () => ok(client.POST('/api/images/rate', { body: { ids, stars: to } }))); } catch (e) { return toastError(e); }
   await settle(ids);
 }
-export const rate = (n: number) => rateItems(targets(), n);
+export const rate = (n: number) => onPicked(targets(), all => rateItems(all, n))();
 
 // ------------------------------------------------ delete
 /** The gallery shows the trash alone (Trashed on, Kept off). */
@@ -341,5 +377,5 @@ export function cardMenu(i: number, x: number, y: number, more = false) {
   }
   if (!s.picked.has(it.id)) s.set({ picked: new Set([it.id]), anchor: i });
   const picked = session().picked;
-  imageMenu(it, items.filter(c => picked.has(c.id)), x, y, more);
+  onPicked(items.filter(c => picked.has(c.id)), all => imageMenu(it, all, x, y, more))();  // everything selected: once read
 }

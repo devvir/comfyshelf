@@ -189,6 +189,10 @@ the one clicked: its rows and its columns, not everything in between.
 A click on a stack opens it, to select among its images. **Select**, Ctrl+click or Shift+click on a stack selects
 the stack whole. A click between the images, or Esc, clears the selection.
 
+**Select all**, in the bar or with Ctrl+A, selects the images on this page. When more images are listed, a message
+above the bar offers to select all of them, on every page. They are read from the server only when you do something
+with them, such as Delete or New task. **Select this page only** goes back to the page's images.
+
 The bar that appears with a selection has
 **Multi-select: Block or Rows**. Rows makes Shift+click select everything from the first image to the one clicked, in
 reading order. Attributes, Collection and Delete are on the right click. A right click opens the image menu:
@@ -284,6 +288,10 @@ Firefox shows its own menu on Shift + right click. Use Ctrl or Alt there.
 When the last image of a prompt is deleted and no job is queued with it, the prompt's collection, tags and other
 values are deleted with it. When no image or queued job is left in a collection, ComfyShelf offers to delete the
 collection.
+
+A collection or tag that no image has any more is not offered in lists and filters, so they never fill up with
+names nothing uses. One given to prompts whose jobs are still in the queue stays offered, as does one given in the
+last hour.
 
 The Images filter has three switches, and any of them can be on:
 

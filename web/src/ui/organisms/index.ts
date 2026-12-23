@@ -8,7 +8,7 @@ export { Drawer } from './Drawer';
 export { SideSheet } from './SideSheet';
 export { HeldBar, HoldScope, useHeldStatus, type HeldWindow } from './Held';
 export { ContextMenuHost, showMenu, showMenuAt, menuOpen, closeMenu, type MenuEntry, type MenuEvent } from './ContextMenu';
-export { SelectionBar, type BarAction } from './SelectionBar';
+export { SelectionBar, type BarAction, type BarOffer } from './SelectionBar';
 export { Zoomable, type ZoomApi, type Beside } from './Zoomable';
 export { Lightbox } from './Lightbox';
 export { frameAt, mediaKey, stepFrame } from './media';

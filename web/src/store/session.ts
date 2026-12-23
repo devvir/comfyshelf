@@ -21,6 +21,7 @@ export interface AliasRequest { hashes: string[]; current: string; text: string;
 
 interface Session {
   picked: Set<number>;       // selected cards (ids)
+  pickedAll: boolean;        // every image the gallery lists selected, on every page (picked: this page's); a change of selection ends it
   stale: Set<number>;        // cards changed so they no longer match the filters: dimmed in place until the next refresh
   anchor: number | null;     // where a Shift+click or Shift+arrow range starts (card index)
   current: number | null;    // the outlined card (id): arrows move it, the side panel shows it
@@ -48,10 +49,10 @@ interface Session {
 }
 
 export const useSession = create<Session>()(set => ({
-  picked: new Set(), stale: new Set(), anchor: null, current: null, detail: null, full: false, stack: null, stackZoom: null,
+  picked: new Set(), pickedAll: false, stale: new Set(), anchor: null, current: null, detail: null, full: false, stack: null, stackZoom: null,
   gen: null, enhance: null, inspect: null, compare: null, edit: null, settings: false, settingsPage: null, filters: false, selecting: false, clean: false, alias: null, log: false,
   preview: { active: false }, previewJob: null,
-  set: p => set(p),
+  set: p => set('picked' in p && !('pickedAll' in p) ? { ...p, pickedAll: false } : p),  // another selection: not "all" any more
 }));
 export const session = () => useSession.getState();
 

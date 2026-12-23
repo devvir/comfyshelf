@@ -1,5 +1,5 @@
 // The gallery: toolbar, images (clicks, menus and drags handled once for every card), pages, selection bar.
-import { isVideo } from '../../lib/format';
+import { count, isVideo } from '../../lib/format';
 import { openMerge } from '../merge/store';
 import { JOB_DRAG } from '../canvas/actions';
 import { useFind } from '../../app/find';
@@ -18,7 +18,7 @@ import { useStackZoom } from './Stack';
 import { StackPanel, ZOOM } from './StackPanel';
 import { Toolbar, Pager } from './Toolbar';
 import { Button, Segmented, SelectionBar, dragGhost, usePhone } from '../../ui';
-import { cardMenu, clickCard, closeDetail, selectCard, clickOutside, deleteImages, doubleClickCard, inTrash, newTask, restoreImages, selectAll, setFilters, trashOnly } from './actions';
+import { cardMenu, clickCard, closeDetail, selectCard, clickOutside, deleteImages, doubleClickCard, inTrash, newTask, onPicked, restoreImages, selectAll, selectEverything, setFilters, trashOnly } from './actions';
 import { galleryItems, useGallery, useGalleryItems, useGalleryPage } from './useGallery';
 import { Clean } from './Clean';
 import { onPinch } from '../../lib/pinch';
@@ -133,6 +133,11 @@ export function GalleryView() {
     return () => ro.disconnect();
   }, []);
   const sel = g.items.filter(x => picked.has(x.id));
+  // a whole page selected and more listed: everything offered, as a mail client offers every message of a search
+  const all = useSession(x => x.pickedAll) && sel.length > 0;
+  const offer = all ? { text: `All ${count(g.total)} images are selected.`, action: 'Select this page only', run: selectAll }
+    : sel.length === g.items.length && g.total > g.items.length
+      ? { text: `All ${sel.length} on this page are selected.`, action: `Select all ${count(g.total)}`, run: selectEverything } : null;
   const made = sel.filter(x => !x.making);  // an image being made has no file yet: what acts on files leaves it out
   const videos = made.filter(x => isVideo(x.path));
   return (
@@ -147,13 +152,14 @@ export function GalleryView() {
       {pinned && <Pinned view={view} />}
       <Clean items={g.items} more={g.page + 1 < g.pages} />
       {g.pages > 1 && <div className={s.pager}><Pager size={g.size} rows={g.rows} /></div>}
-      {sel.length > 0 && <SelectionBar count={sel.length} actions={[
-        ...(sel.some(x => x.has_meta || x.making) ? [{ label: 'New task...', run: () => newTask(sel[0], sel) }] : []),
-        ...(made.length === 2 && !made.some(x => isVideo(x.path)) ? [{ label: 'Compare', run: () => compareWith(made[0], made[1]) }] : []),
-        ...(videos.length > 1 ? [{ label: `Merge ${videos.length} videos...`, run: () => openMerge(videos) }] : []),
-        // a phone has no right click: what the image menu holds is here too
-        ...(phone ? [...imageEntries(made), ...(inTrash(sel) ? [{ label: 'Restore', run: () => restoreImages(sel) }, { label: 'Delete...', danger: true, run: () => deleteImages(sel, true) }]
-          : [{ label: 'Move to trash...', danger: true, run: () => deleteImages(sel) }])] : []),
+      {sel.length > 0 && <SelectionBar count={all ? `All ${count(g.total)}` : sel.length} offer={offer} actions={[
+        ...(sel.some(x => x.has_meta || x.making) ? [{ label: 'New task...', run: onPicked(sel, c => newTask(c[0], c)) }] : []),
+        ...(!all && made.length === 2 && !made.some(x => isVideo(x.path)) ? [{ label: 'Compare', run: () => compareWith(made[0], made[1]) }] : []),
+        ...(!all && videos.length > 1 ? [{ label: `Merge ${videos.length} videos...`, run: () => openMerge(videos) }] : []),
+        // a phone has no right click: what the image menu holds is here too (everything selected: read when used)
+        ...(phone ? [...(all ? imageEntries(made).map(e => ({ ...e, run: onPicked(made, c => imageEntries(c.filter(x => !x.making)).find(x => x.label === e.label)?.run()) })) : imageEntries(made)),
+          ...(inTrash(sel) ? [{ label: 'Restore', run: onPicked(sel, restoreImages) }, { label: 'Delete...', danger: true, run: onPicked(sel, c => deleteImages(c, true)) }]
+          : [{ label: 'Move to trash...', danger: true, run: onPicked(sel, c => deleteImages(c)) }])] : []),
         ...(sel.length < g.items.length ? [{ label: 'Select all', run: selectAll }] : []),
         { label: 'Clear selection', run: () => useSession.getState().set({ picked: new Set() }) }]}>
         {!phone && <label className={s.shift} title="What Shift+click selects between two images">Multi-select:

@@ -3347,3 +3347,43 @@ test('a prompt being written: its task put aside, the pill says when the prompt 
     await request.post('/api/test/engine?paused=true');
   }
 });
+
+test('Select all takes the page; everything listed is offered, read from the server only when something is done with it', async ({ page }) => {
+  // pages of a few rows: the gallery grouped, each page as few rows and images as the server allows
+  // (the page's own requests: settings are each user's)
+  await page.request.put('/api/prefs', { data: { key: 'gallery.pages.min_rows', value: 1 } });
+  await page.request.put('/api/prefs', { data: { key: 'gallery.pages.min_images', value: 1 } });
+  try {
+    await page.goto('/#tab=gallery');
+    await page.reload();  // (the settings are read once, when the page loads)
+    await page.getByLabel('Group by').first().click();
+    await page.getByRole('option', { name: 'prompt', exact: true }).click();
+    const total = (await (await page.request.get('/api/images', { params: { limit: '1', meta: 'with' } })).json()).total as number;
+    await expect.poll(() => cards(page).count()).toBeLessThan(total);
+    const onPage = await cards(page).count();
+    await cards(page).first().click({ modifiers: ['Control'] });
+    const bar = page.getByRole('toolbar', { name: 'Selection' });
+    await bar.getByRole('button', { name: 'Select all', exact: true }).click();
+    await expect(bar.getByText(`${onPage} selected`)).toBeVisible();
+    await expect(bar.getByText(`All ${onPage} on this page are selected.`)).toBeVisible();
+    let read = 0;
+    page.on('request', r => { if (/\/api\/images\?/.test(r.url()) && r.url().includes('limit=1000')) read++; });
+    await bar.getByRole('button', { name: `Select all ${total}` }).click();
+    await expect(bar.getByText(`All ${total} selected`)).toBeVisible();
+    await expect(bar.getByText(`All ${total} images are selected.`)).toBeVisible();
+    expect(read).toBe(0);  // nothing read yet
+    // something done with them: every one of them, read first
+    await cards(page).first().click({ button: 'right' });
+    await expect(menu(page).getByText(`Inspect ${total} images...`)).toBeVisible();
+    expect(read).toBe(1);
+    await page.keyboard.press('Escape');
+    // back to this page only
+    await bar.getByRole('button', { name: 'Select this page only' }).click();
+    await expect(bar.getByText(`${onPage} selected`)).toBeVisible();
+  } finally {
+    await page.request.put('/api/prefs', { data: { key: 'gallery.pages.min_rows', value: null } });
+    await page.request.put('/api/prefs', { data: { key: 'gallery.pages.min_images', value: null } });
+    await page.getByLabel('Group by').first().click();  // the gallery as the next test expects it: not grouped
+    await page.getByRole('option', { name: 'none', exact: true }).click();
+  }
+});

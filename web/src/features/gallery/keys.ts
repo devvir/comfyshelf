@@ -7,7 +7,7 @@ import { known } from '../attributes/api';
 import { layersOf } from '../../lib/stack';
 import { session } from '../../store/session';
 import { ui } from '../../store/ui';
-import { deleteImages, newTask, openDetail, rate, selectAll, targets, toggleFull, walk } from './actions';
+import { deleteImages, newTask, onPicked, openDetail, rate, selectAll, targets, toggleFull, walk } from './actions';
 import { turnPage } from './Toolbar';
 import { newTab } from './tabs';
 import { galleryItems } from './useGallery';
@@ -56,10 +56,10 @@ export const keys: KeysDef = {
     if (e.key.toLowerCase() === 'f' && !e.shiftKey && it && !s.detail) { e.preventDefault(); toggleFull(); return true; }  // the panel, full screen
     if (e.key === ' ' && it) {  // New task: for the selection when this image is in it
       e.preventDefault();
-      newTask(it, s.picked.has(it.id) && s.picked.size > 1 ? items.filter(x => s.picked.has(x.id)) : [it]);
+      onPicked(s.picked.has(it.id) && s.picked.size > 1 ? items.filter(x => s.picked.has(x.id)) : [it], all => newTask(it, all))();
       return true;
     }
-    if (e.key === 'Delete' && targets().length) { e.preventDefault(); deleteImages(targets(), e.shiftKey); return true; }  // Shift: not kept in the trash
+    if (e.key === 'Delete' && targets().length) { e.preventDefault(); const shift = e.shiftKey; onPicked(targets(), all => deleteImages(all, shift))(); return true; }  // Shift: not kept in the trash
     if (/^[1-5]$/.test(e.key) && !e.shiftKey && known().some(a => a.id === 'stars')) { e.preventDefault(); rate(+e.key); return true; }
     return false;
   },
