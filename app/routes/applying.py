@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 
 from .. import canvas, comfy, comfymeta, context, db, engine_files, families, inpaint, jobqueue, jobvalues, made, may, media, templates, users, workflow
 from .. import graph as graph_mod
+from .. import shelf as shelf_mod
 from .. import schemas as S
 from ..states import IMG
 from ..generate import MAX_JOBS, GenError, parse_seed_spec
@@ -212,8 +213,14 @@ def _settings(wf: dict, defs) -> list[dict]:
         o = canvas._spec_options(spec) if spec else {}
         kind = canvas._spec_type(spec) if spec else i["type"]
         options = (spec[0] if isinstance(spec[0], list) else o.get("options") or []) if kind == "COMBO" else None
+        gguf = canvas.GGUF_LOADERS.get(node["type"]) if node and options is not None else None
+        if gguf and defs(gguf):  # a loader's file: the GGUF files of its kind too (the job then uses the GGUF loader, canvas.gguf_loaders)
+            more = dict(canvas.input_specs(defs(gguf))).get(node["inputs"][link["target_slot"]]["name"])
+            more = (more[0] if more and isinstance(more[0], list) else canvas._spec_options(more).get("options") or []) if more else []
+            options = [*options, *(x for x in more if x not in options)]
         out.append({"name": i["name"], "kind": kind, "value": value, "options": options, "multiline": bool(o.get("multiline")),
-                    "min": o.get("min"), "max": o.get("max"), "step": o.get("step")})
+                    "min": o.get("min"), "max": o.get("max"), "step": o.get("step"),
+                    "_model": bool(node) and any(node["type"] == cls for cls, _, _ in families.MODEL_LOADERS)})
     return out
 
 
@@ -330,9 +337,17 @@ def _named(c, settings: list[dict]) -> None:
     everywhere else."""
     al = db.aliases(c)
     by = {comfymeta.strip_ext(str(name)).replace("\\", "/").rsplit("/", 1)[-1]: alias for (_kind, name), alias in al.items() if alias}
+    over, known = shelf_mod.family_overrides(c), shelf_mod.known_families(c)
     for s in settings:
+        model = s.pop("_model", False)
         if s["kind"] != "COMBO":
             continue
+        if model and isinstance(s.get("value"), str):
+            # a model's setting offers the models of the family the template is for (and those whose family cannot
+            # be told): a Wan template does not list every diffusion model the engine has
+            fam = shelf_mod.family_source(s["value"], over, known)[0]
+            if fam:
+                s["options"] = [o for o in s.get("options") or [] if o == s["value"] or shelf_mod.family_source(str(o), over, known)[0] in (fam, "")]
         labels = {str(o): by[k] for o in s.get("options") or [] if (k := comfymeta.strip_ext(str(o)).replace("\\", "/").rsplit("/", 1)[-1]) in by}
         if labels:
             s["labels"] = labels

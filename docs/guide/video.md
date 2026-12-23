@@ -66,6 +66,12 @@ The entries are yours to change in Tools > **Convert to video**:
 Each user has their own list. It starts with Wan 2.2 entries (4 steps, more variety, a story in 3 parts, and the two
 long videos), and two entries each for LTX-2.5 and MiniMax H3, with sound.
 
+## GGUF models
+
+A template's model setting also lists GGUF files of the same family, when the GGUF nodes are installed. Pick one like
+any other model: the job then uses the GGUF loader. A GGUF file is read through the system's file cache, so it takes
+less of the machine's memory than a plain fp8 or fp16 file of the same model.
+
 ## Trimming a video
 
 The Frames strip has a handle at each end, as a phone's video editor has. Use it to cut a video to the part you
