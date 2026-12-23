@@ -28,6 +28,7 @@ class ApplySetting(Out):
     follows: dict[str, Any] | None = None  # a low-noise model's: {"setting": the high-noise one's, "pairs": {high file: its low file}}
     points: bool = False             # points on the file's first frame (where a person is): JSON [{"x", "y"}] in its pixels
     tip: str = ""                    # what it does, shown on its name (the template's spec: "tips")
+    field: str = ""                  # what it sets (sampler, steps, encoders...): More settings holds the fields the user keeps there
 
 
 class Stored(Out):

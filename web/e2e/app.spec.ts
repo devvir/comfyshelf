@@ -1250,7 +1250,10 @@ test('enhance: people, with the sampling and the upscaling set in the window; ha
   await expect(menu(page).getByText('Everything...')).toBeVisible();
   await page.getByRole('menuitem', { name: 'People...' }).click();
   const win = page.getByRole('dialog', { name: /Enhance · People/ });
-  await expect(win.getByLabel('Sampler')).toBeVisible();   // settable whatever the model
+  await win.getByRole('button', { name: 'More settings' }).click();  // the sampler: kept in More settings by default
+  const more = page.getByRole('dialog', { name: 'More settings' });
+  await expect(more.getByLabel('Sampler')).toBeVisible();   // settable whatever the model
+  await more.getByRole('button', { name: 'Done' }).click();
   await win.getByLabel('Steps').fill('6');
   await win.getByLabel('CFG').fill('1');
   await expect(win.getByLabel('Upscale model')).toHaveCount(0);  // upscaling: offered, off until asked for

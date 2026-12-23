@@ -593,11 +593,3 @@ def test_a_text_encoder_and_a_vae_are_settings_of_a_workflow_that_loads_them():
     assert out["3"]["inputs"]["vae_name"] == out["8"]["inputs"]["vae_name"] == "flux_vae.safetensors"
     assert not Anatomy(graph()).files
 
-
-def test_more_settings_holds_the_fields_the_user_keeps_there(env):
-    from app import generate, prefs
-    s = [{"key": "steps@1", "type": "int"}, {"key": "sampler@2", "type": "select"}, {"key": "text_encoder_2", "type": "select"},
-         {"key": "cfg", "type": "float"}, {"key": "text:7.text", "type": "text"}]
-    assert [x["more"] for x in generate._placed(s)] == [False, True, True, False, False]  # the default: the rarely changed ones
-    prefs.put_mine("new_task.window.more", ["steps"])
-    assert [x["more"] for x in generate._placed(s)] == [True, False, False, False, False]

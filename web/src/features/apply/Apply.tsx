@@ -7,13 +7,14 @@ import { useQuery } from '@tanstack/react-query';
 import { queryClient } from '../../api/queries';
 import { errorText } from '../../api/client';
 import type { ApplySetting } from '../../api/types';
-import { Dialog, DialogBody, DialogHeader, DialogLayout, FormGrid, FormRow, GhostButton, KeepOriginal, PointPicker, QueueFooter, SeedsPicker, Thumb, type Point, type Seeds, useDirty, ValueField } from '../../ui';
+import { Dialog, DialogBody, DialogHeader, DialogLayout, FormGrid, FormRow, GhostButton, KeepOriginal, MoreSettings, PointPicker, QueueFooter, SeedsPicker, Thumb, type Point, type Seeds, useDirty, ValueField } from '../../ui';
 import { useStoredOnly } from '../archive/stored';
 import { openApplied } from '../canvas/actions';
 import { whyBlocked } from '../task/blocked';
 import { TaskNotices } from '../task/TaskNotices';
 import { usePicked } from './picked';
 import { useSeedDefaults } from '../task/seeds';
+import { useInMore } from '../task/more';
 import { queue, settingsOf, useApply, type ApplyRequest } from './applying';
 
 /** How many jobs a choice of seeds makes for each file (a range counts its seeds; one that does not read counts as one). */
@@ -38,6 +39,7 @@ function Window({ req, close }: { req: ApplyRequest; close: () => void }) {
   const { data, error } = useQuery({ queryKey: ['apply-settings', req.path, req.it.id, req.opened], gcTime: 0, queryFn: () => settingsOf(req) });
   // what was changed here; the rest as the template has it (a refresh, after a download, keeps the changes)
   const [edits, setEdits] = useState<Record<string, unknown>>({}), [busy, setBusy] = useState(false), [failed, setFailed] = useState<string | null>(null);
+  const inMore = useInMore();
   const [keep, setKeep] = useState(false);  // the file it is applied to stays in the gallery too (the result's artifact either way)
   // a missing file a setting names is needed only while that setting still names it
   const missing = data?.missing.filter(m => !m.setting || (m.setting in edits ? edits[m.setting] : data.settings.find(s => s.name === m.setting)?.value) === m.name);
@@ -76,13 +78,8 @@ function Window({ req, close }: { req: ApplyRequest; close: () => void }) {
   const unpicked = fields.find(s => s.points && !pointsOf(s).length);  // where a person is, not clicked yet
   const pick = fields.find(s => s.points), clicked = pick && pointsOf(pick).length ? JSON.stringify(pointsOf(pick)) : null;
   const found = usePicked(req.it.id, req.artifact, blocked ? null : clicked);  // who that click picks (needs the files the window offers)
-  return <>
-      <DialogHeader title={data?.title || req.menu} onClose={close} />
-      <DialogBody><DialogLayout aside={<Thumb src={req.it.thumb} />}>
-        <FormGrid>
-          <TaskNotices error={error} missing={missing} archived={archived} onFilesChanged={() => void queryClient.invalidateQueries({ queryKey: ['apply-settings'] })} />
-          {data && !data.settings.length && <FormRow full>This template has no settings to change.</FormRow>}
-          {fields.map(s => s.points
+  // a setting's row; those the user keeps in More settings are in its own window
+  const row = (s: ApplySetting) => s.points
             ? <FormRow key={s.name} label={s.name} tip={s.tip}>
                 <PointPicker label={`First frame: click the ${s.name.toLowerCase()}`} value={pointsOf(s)} max={1}
                   src={`/api/apply/${req.it.id}/first-frame${req.artifact != null ? `?artifact=${req.artifact}` : ''}`}
@@ -91,7 +88,16 @@ function Window({ req, close }: { req: ApplyRequest; close: () => void }) {
                     : found.error ?? (found.src ? 'The bright part is who was found.' : `Click the ${s.name.toLowerCase()}`)}
                   onChange={v => setEdits(x => ({ ...x, [s.name]: JSON.stringify(v) }))} /></FormRow>
             : <FormRow key={s.name} label={s.name} tip={s.tip}>
-                <ValueField s={s} value={valueOf(s)} onChange={v => setEdits(x => ({ ...x, [s.name]: v, ...led(s, v) }))} /></FormRow>)}
+                <ValueField s={s} value={valueOf(s)} onChange={v => setEdits(x => ({ ...x, [s.name]: v, ...led(s, v) }))} /></FormRow>;
+  return <>
+      <DialogHeader title={data?.title || req.menu} onClose={close} />
+      <DialogBody><DialogLayout aside={<Thumb src={req.it.thumb} />}>
+        <FormGrid>
+          <TaskNotices error={error} missing={missing} archived={archived} onFilesChanged={() => void queryClient.invalidateQueries({ queryKey: ['apply-settings'] })} />
+          {data && !data.settings.length && <FormRow full>This template has no settings to change.</FormRow>}
+          {fields.filter(s => !inMore(s.field)).map(row)}
+          {!!fields.length && <FormRow full><MoreSettings changed={fields.filter(s => inMore(s.field) && s.name in edits && edits[s.name] !== s.value).length}>
+            {fields.filter(s => inMore(s.field)).map(row)}</MoreSettings></FormRow>}
           {seeded && <FormRow full><SeedsPicker value={seeds} onChange={v => { setSeeds(v); setSeedsSet(true); }} each={req.ids.length > 1} note=""
             same={data?.seed != null ? `This same seed (${data.seed})` : ''} /></FormRow>}
           {req.artifact == null && <KeepOriginal value={keep} onChange={setKeep} />}

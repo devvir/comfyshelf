@@ -3996,6 +3996,11 @@ export interface components {
         };
         /** ApplySetting */
         ApplySetting: {
+            /**
+             * Field
+             * @default
+             */
+            field?: string;
             /** Follows */
             follows?: {
                 [key: string]: unknown;
@@ -5739,11 +5744,6 @@ export interface components {
             key: string;
             /** Label */
             label: string;
-            /**
-             * More
-             * @default false
-             */
-            more?: boolean;
             /** Of Pass */
             of_pass?: number | null;
             /** Options */

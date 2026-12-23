@@ -17,6 +17,7 @@ def test_the_window_shows_the_settings_on_the_box_and_a_change_reaches_the_job()
     assert shown["Prompt"]["kind"] == "STRING" and shown["Prompt"]["multiline"]
     assert shown["length"]["kind"] == "INT" and shown["length"]["value"] == 81 and shown["length"]["step"]
     assert shown["Wan high-noise model"]["kind"] == "COMBO" and shown["Wan high-noise model"]["options"] is not None
+    assert [s["field"] for s in shown.values()] == ["", "", "", "", "colour", "colour", ""]  # what each sets: More settings groups them so
     applying._set(wf, {"Prompt": "a red fox runs off", "length": 49}, DEFS)
     job = canvas.to_api(wf, DEFS, random.Random(0))
     assert "a red fox runs off" in [n["inputs"].get("text") for n in job.values()]

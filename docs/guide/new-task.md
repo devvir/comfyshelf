@@ -23,8 +23,11 @@ image, and every field can be changed:
 | Collection, tags, other attributes | The source image's values, unless changed here |
 
 **More settings.** Settings that rarely change from one job to the next wait in their own window, so New task stays
-short and looks the same for every model. The button says how many of them you changed. You choose which settings
-go there in Settings > New task > Window, under **In More settings**. A setting left out is always shown in New task.
+short and looks the same for every model. Enhance and the template windows, such as Extend, do the same. The button
+says how many of them you changed.
+
+You choose which settings go there in Settings > New task > Window, under **In More settings**. A setting left out
+is always shown in the window itself.
 
 **Choices in a prompt.** Text in braces with options split by `|`, such as `a {red|blue|green} car`, picks one
 option for each job, as ComfyUI's own page does. Each job makes its own picks, and the same job always makes the

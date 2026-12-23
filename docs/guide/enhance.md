@@ -31,6 +31,8 @@ The window sets everything for that run:
 - **Model**: each image's own, or one checkpoint for all.
 - **Sampler, Scheduler, Steps, CFG**: each one set, or left empty for each image's own. A distilled model needs its
   own few steps and a low CFG: set them here, or as defaults.
+  The sampler and scheduler are under **More settings**, unless you choose to show them in the window (see
+  [New task](new-task.md)).
 - **Each step**: denoise, words added to the prompt, and the detector when there are several.
 - **Upscale**: off unless you turn it on. Face, Hands, People, Textures and Everything can upscale the result, with
   the scale and the upscale model you pick.

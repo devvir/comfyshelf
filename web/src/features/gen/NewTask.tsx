@@ -27,6 +27,7 @@ import { useGalleryPage } from '../gallery/useGallery';
 import { shortName } from '../../lib/format';
 import { carry, filled, formFrom, lorasOut, promptChanged, sameLoras, type Form } from './form';
 import { OpenWorkflow, PassSettings, PlanLine, ThumbOrPreview } from './parts';
+import { useInMore } from '../task/more';
 import { PromptPager } from '../detail/prompt';
 import { keepsOrChanges } from './promptNow';
 import { usePlan } from './usePlan';
@@ -64,6 +65,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   const shown = tq.data;                                         // what the window shows (the previous one while the next loads)
 
   const [form, setForm] = useState<Form | null>(null);
+  const inMore = useInMore();
   const [rewrite, setRewrite] = useState<'positive' | 'g' | null>(null);  // the prompt helper, open on this field
   const [promptPage, setPromptAt] = useState(0);  // which of the workflow's prompts is shown (0: the main one)
   const [formOf, setFormOf] = useState<GenTemplate | null>(null);  // the template the form was last made to fit
@@ -278,7 +280,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
         onChange={(keys, v) => { keys.forEach(k => touch('set:' + k)); setF(f => ({ ...f, settings: { ...f.settings, ...Object.fromEntries(keys.map(k => [k, v])) } })); }} />
     : list.map(x => <SettingField key={x.key} x={x} batch={batch} value={form.settings[x.key]} set={touched.current.has('set:' + x.key)} all={common?.settings[x.key]}
         onChange={v => { touch('set:' + x.key); setF(f => ({ ...f, settings: { ...f.settings, [x.key]: v } })); }} />);
-  const changedMore = numbers.filter(x => x.more && touched.current.has('set:' + x.key) && (batch || form.settings[x.key] !== x.value)).length;
+  const changedMore = numbers.filter(x => inMore(x.key) && touched.current.has('set:' + x.key) && (batch || form.settings[x.key] !== x.value)).length;
   const shownSetting = (k: string) => !batch || touched.current.has('set:' + k) ? form.settings[k] : common?.settings[k] ?? null;
   const otherPrompt = (name: string) => tt.settings.filter(x => x.type === 'text' && x.prompt === name).map(x => {
     const v = shownSetting(x.key);
@@ -374,8 +376,8 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
               <NumberField kind="size" w={110} value={shownSize?.[0] ?? ''} placeholder={shownSize ? undefined : VARIES} aria-label="Width" onChange={v => put(0, v)} /> ×
               <NumberField kind="size" w={110} value={shownSize?.[1] ?? ''} placeholder={shownSize ? undefined : VARIES} aria-label="Height" onChange={v => put(1, v)} /></Group></FormRow>;
           })()}
-          {fields(numbers.filter(x => !x.more))}
-          <FormRow full><MoreSettings changed={changedMore}>{fields(numbers.filter(x => x.more))}</MoreSettings></FormRow>
+          {fields(numbers.filter(x => !inMore(x.key)))}
+          <FormRow full><MoreSettings changed={changedMore}>{fields(numbers.filter(x => inMore(x.key)))}</MoreSettings></FormRow>
           <FormRow full>{tt.seedable
             ? <SeedsPicker value={form.seeds} each={batch} same={batch ? `This same seed (${common?.seed ?? 'various'})` : blank ? '' : `This same seed (${tt.seed})`}
                 onPick={() => { seedPicked.current = true; }} onChange={v => setF(f => ({ ...f, seeds: v }))} />

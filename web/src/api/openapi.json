@@ -222,6 +222,11 @@
    "ApplySetting": {
     "additionalProperties": false,
     "properties": {
+     "field": {
+      "default": "",
+      "title": "Field",
+      "type": "string"
+     },
      "follows": {
       "anyOf": [
        {
@@ -5589,11 +5594,6 @@
      "label": {
       "title": "Label",
       "type": "string"
-     },
-     "more": {
-      "default": false,
-      "title": "More",
-      "type": "boolean"
      },
      "of_pass": {
       "anyOf": [

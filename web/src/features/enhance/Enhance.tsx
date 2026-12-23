@@ -11,13 +11,14 @@ import { K } from '../../api/keys';
 import { queryClient, refresh, useEnhanceInfo } from '../../api/queries';
 import { whyBlocked } from '../task/blocked';
 import { TaskNotices } from '../task/TaskNotices';
+import { useInMore } from '../task/more';
 import type { EnhanceInfo, EnhanceStep } from '../../api/types';
 import { shortName } from '../../lib/format';
 import { scopeIds, scopes, type Scope } from '../../lib/scope';
 import { autoOpenPreview, useSession, type EnhanceRequest } from '../../store/session';
 import { ui } from '../../store/ui';
 import {
-  ComfySelect, Dialog, DialogBody, DialogLayout, Dropdown, FormGrid, FormRow, Hint, KeepOriginal, NumberField, QueueFooter, ScopePicker, TextField, Thumb, Toggle, useDirty,
+  ComfySelect, Dialog, DialogBody, DialogLayout, Dropdown, FormGrid, FormRow, Hint, KeepOriginal, MoreSettings, NumberField, QueueFooter, ScopePicker, TextField, Thumb, Toggle, useDirty,
   toast, toastError,
 } from '../../ui';
 import { useGalleryPage } from '../gallery/useGallery';
@@ -88,6 +89,18 @@ function Form({ req, t, onClose }: { req: EnhanceRequest; t: EnhanceInfo; onClos
   // left as it is: each image's own, or, for one image, what that image has
   const it = req.it, one = scope === 'one';
   const own = (v: unknown) => one ? (v == null || v === '' ? "The image's own" : `The image's own: ${typeof v === 'number' ? num(v) : v}`) : OWN;
+  // the sampling's fields, by the setting each one is (More settings holds those the user keeps there)
+  const inMore = useInMore();
+  const fields: [string, React.ReactNode, boolean][] = [
+    ['sampler', <FormRow key="sampler" label="Sampler"><ComfySelect value={sampling.sampler_name} onChange={v => setSampling({ ...sampling, sampler_name: v ?? '' })} auto={own(it.sampler)} data={t.samplers} aria-label="Sampler" /></FormRow>,
+      sampling.sampler_name !== (t.sampling.sampler_name ?? '')],
+    ['scheduler', <FormRow key="scheduler" label="Scheduler"><ComfySelect value={sampling.scheduler} onChange={v => setSampling({ ...sampling, scheduler: v ?? '' })} auto={own(it.scheduler)} data={t.schedulers} aria-label="Scheduler" /></FormRow>,
+      sampling.scheduler !== (t.sampling.scheduler ?? '')],
+    ['steps', <FormRow key="steps" label="Steps"><NumberField kind="steps" value={sampling.steps} onChange={v => setSampling({ ...sampling, steps: v })} placeholder={own(it.steps)} aria-label="Steps" /></FormRow>,
+      String(sampling.steps) !== String(t.sampling.steps ?? '')],
+    ['cfg', <FormRow key="cfg" label="CFG"><NumberField kind="cfg" value={sampling.cfg} onChange={v => setSampling({ ...sampling, cfg: v })} placeholder={own(it.cfg)} aria-label="CFG" /></FormRow>,
+      String(sampling.cfg) !== String(t.sampling.cfg ?? '')],
+  ];
   const send = async (front: boolean) => {
     if (sending || blocked(t)) return;
     setSending(true); setError(null);
@@ -112,10 +125,9 @@ function Form({ req, t, onClose }: { req: EnhanceRequest; t: EnhanceInfo; onClos
           <ComfySelect value={model} onChange={setModel} auto={own(it.model_alias || it.model)} data={t.models} aria-label="Model" />
           {model && withLoras(t) && <Hint>{withLoras(t)}</Hint>}
         </FormRow>
-        <FormRow label="Sampler"><ComfySelect value={sampling.sampler_name} onChange={v => setSampling({ ...sampling, sampler_name: v ?? '' })} auto={own(it.sampler)} data={t.samplers} aria-label="Sampler" /></FormRow>
-        <FormRow label="Scheduler"><ComfySelect value={sampling.scheduler} onChange={v => setSampling({ ...sampling, scheduler: v ?? '' })} auto={own(it.scheduler)} data={t.schedulers} aria-label="Scheduler" /></FormRow>
-        <FormRow label="Steps"><NumberField kind="steps" value={sampling.steps} onChange={v => setSampling({ ...sampling, steps: v })} placeholder={own(it.steps)} aria-label="Steps" /></FormRow>
-        <FormRow label="CFG"><NumberField kind="cfg" value={sampling.cfg} onChange={v => setSampling({ ...sampling, cfg: v })} placeholder={own(it.cfg)} aria-label="CFG" /></FormRow>
+        {fields.filter(([k]) => !inMore(k)).map(([, f]) => f)}
+        <FormRow full><MoreSettings changed={fields.filter(([k, , c]) => inMore(k) && c).length}>
+          {fields.filter(([k]) => inMore(k)).map(([, f]) => f)}</MoreSettings></FormRow>
         {t.steps.map(st => <StepFields key={st.step} st={st} o={opts[st.step]} set={o => setOpts({ ...opts, [st.step]: o })} size={[t.size[0], t.size[1]]}
           prefix={t.steps.length > 1 ? `${st.label}: ` : ''} />)}
         {t.upscale && up && <>

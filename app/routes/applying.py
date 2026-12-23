@@ -9,6 +9,7 @@ from __future__ import annotations
 import copy
 import json
 import random
+import re
 import time
 from pathlib import Path
 from typing import Any, Literal
@@ -16,7 +17,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import canvas, comfy, comfymeta, context, db, encoders, engine_files, families, inpaint, jobqueue, jobvalues, made, may, media, templates, users, workflow
+from .. import anatomy, canvas, comfy, comfymeta, context, db, encoders, engine_files, families, inpaint, jobqueue, jobvalues, made, may, media, templates, users, workflow
 from .. import graph as graph_mod
 from .. import shelf as shelf_mod
 from .. import schemas as S
@@ -198,6 +199,20 @@ def _box(wf: dict) -> tuple[dict, dict] | None:
     return (box, subs[box["type"]]) if box else None
 
 
+# what a setting is, from the input it sets: the field More settings groups it by (web/src/features/task/more.ts)
+_FIELDS = {"sampler_name": "sampler", "scheduler": "scheduler", "steps": "steps", "cfg": "cfg", "guidance": "guidance", "shift": "shift"}
+
+
+def _field(node: dict | None, name: str) -> str:
+    if not node:
+        return ""
+    if node["type"] in anatomy.ENCODER_LOADERS:
+        return "encoders"
+    if re.search(r"colou?r(transfer|match)", node["type"], re.I):  # matching a part's colours to the first's
+        return "colour"
+    return "vae" if node["type"] in anatomy.VAE_LOADERS else _FIELDS.get(name, "")
+
+
 def _settings(wf: dict, defs) -> list[dict]:
     """The settings on the box: each one's name, kind and value, with what its widget inside allows."""
     found = _box(wf)
@@ -220,6 +235,7 @@ def _settings(wf: dict, defs) -> list[dict]:
             options = [*options, *(x for x in more if x not in options)]
         out.append({"name": i["name"], "kind": kind, "value": value, "options": options, "multiline": bool(o.get("multiline")),
                     "min": o.get("min"), "max": o.get("max"), "step": o.get("step"),
+                    "field": _field(node, node["inputs"][link["target_slot"]]["name"] if node else ""),
                     "_model": bool(node) and any(node["type"] == cls for cls, _, _ in families.MODEL_LOADERS)})
     return out
 
