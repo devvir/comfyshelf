@@ -3116,3 +3116,15 @@ test('videos selected are merged from a window: their order by drag or arrows, e
   expect(sent).toEqual({ parts: [{ id: ids[2] }, { id: ids[1], start: 0.5 / 8, end: 13.5 / 8 }], fit: 'crop' });
   await expect(page.getByText('2 videos were merged into a new video.', { exact: false })).toBeVisible();
 });
+
+test('a window that breaks is reported in a window where it was, saying what broke, with Close and Try again', async ({ page }) => {
+  page.removeAllListeners('pageerror');  // the break is the point here
+  await page.route(/\/api\/gen\/template\?/, async r => { const res = await r.fetch(), body = await res.json(); await r.fulfill({ response: res, json: { ...body, settings: null } }); });
+  await cards(page).first().click({ button: 'right' });
+  await menu(page).getByText('New task...').click();
+  const report = page.getByRole('dialog', { name: 'New task stopped working' });
+  await expect(report.getByText("Cannot read properties of null (reading 'map')")).toBeVisible();
+  await expect(report.getByRole('button', { name: 'Try again' })).toBeVisible();
+  await report.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});

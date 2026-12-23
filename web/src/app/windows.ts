@@ -9,6 +9,8 @@ export interface WindowDef {
   View: ComponentType;
   /** Their order in the page, smallest first (a later one opens over an earlier one). */
   order: number;
+  /** Closes it: what the report of a failure inside it offers, beside Try again. */
+  close?: () => void;
 }
 
 const found = import.meta.glob<{ window: WindowDef }>('../features/*/window.tsx', { eager: true });

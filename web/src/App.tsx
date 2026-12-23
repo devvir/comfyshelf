@@ -32,7 +32,7 @@ export function App() {
       {phone && <TabBar />}
       <ErrorBoundary name="The live preview"><LivePreview /></ErrorBoundary>
       <LogDrawer />
-      {WINDOWS.map(w => <ErrorBoundary key={w.name} name={w.name}><w.View /></ErrorBoundary>)}
+      {WINDOWS.map(w => <ErrorBoundary key={w.name} name={w.name} window onClose={w.close}><w.View /></ErrorBoundary>)}
       <ContextMenuHost />
       <ConfirmHost />
     </div>
