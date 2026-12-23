@@ -154,7 +154,7 @@
    "properties": {},
    "widgets_values": [
     "The camera glides slowly forward. The flowers sway gently in the mist and open one by one, sparkling in the light.",
-    "",
+    "Static, 2D cartoon, cartoon, 2d animation, paintings, images, worst quality, low quality, ugly, deformed, walking backwards",
     "kandinsky5lite_i2v_5s.safetensors",
     121,
     0.375,
@@ -598,7 +598,7 @@
        "Node name for S&R": "CLIPTextEncode"
       },
       "widgets_values": [
-       ""
+       "Static, 2D cartoon, cartoon, 2d animation, paintings, images, worst quality, low quality, ugly, deformed, walking backwards"
       ],
       "title": "Negative prompt"
      },

@@ -154,7 +154,7 @@
    "properties": {},
    "widgets_values": [
     "The animal moves forward through the forest, looking around alertly. Sunlight flickers through the trees. The camera tracks beside it.",
-    "",
+    "static, still image, blurry, low quality, worst quality, overexposed, jpeg artifacts, watermark, text, subtitles, logo, deformed, distorted, extra fingers, bad anatomy, flickering",
     "hunyuanvideo1.5_720p_i2v_fp16.safetensors",
     121,
     0.88,
@@ -675,7 +675,7 @@
        "Node name for S&R": "CLIPTextEncode"
       },
       "widgets_values": [
-       ""
+       "static, still image, blurry, low quality, worst quality, overexposed, jpeg artifacts, watermark, text, subtitles, logo, deformed, distorted, extra fingers, bad anatomy, flickering"
       ],
       "title": "Negative prompt"
      },

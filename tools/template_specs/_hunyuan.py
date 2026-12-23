@@ -19,10 +19,14 @@ MODELS = {
     "sigclip_vision_patch14_384.safetensors": ("clip_vision", "https://huggingface.co/Comfy-Org/sigclip_vision_384/resolve/main/sigclip_vision_patch14_384.safetensors"),
 }
 FPS = 24
+# HunyuanVideo's authors give no negative prompt; it counts here (CFG 6), so a short one for what video models get
+# wrong: a still picture, a blur, words and marks over the frame, broken bodies
+NEGATIVE = ("static, still image, blurry, low quality, worst quality, overexposed, jpeg artifacts, watermark, text, subtitles, logo, "
+            "deformed, distorted, extra fingers, bad anatomy, flickering")
 
 
 class Hunyuan:
-    def __init__(self, b: Builder, kind: str, prompt: str, negative: str = ""):
+    def __init__(self, b: Builder, kind: str, prompt: str, negative: str = NEGATIVE):
         """kind: t2v or i2v (two models: the picture model has inputs for the first frame)."""
         self.model = b.add("UNETLoader", title="HunyuanVideo 1.5 model", unet_name=f"hunyuanvideo1.5_720p_{kind}_fp16.safetensors", weight_dtype="default")[0]
         clip = b.add("DualCLIPLoader", title="HunyuanVideo 1.5 text encoders", clip_name1="qwen_2.5_vl_7b_fp8_scaled.safetensors",

@@ -116,7 +116,7 @@
    "properties": {},
    "widgets_values": [
     "Soft light, medium close-up, dusk, warm tones. A woman with curly brown hair stands by a window and turns to look outside as the curtains move in the breeze. The camera slowly pushes in.",
-    "",
+    "Static, 2D cartoon, cartoon, 2d animation, paintings, images, worst quality, low quality, ugly, deformed, walking backwards",
     "kandinsky5lite_t2v_sft_5s.safetensors",
     121,
     768,
@@ -639,7 +639,7 @@
        "Node name for S&R": "CLIPTextEncode"
       },
       "widgets_values": [
-       ""
+       "Static, 2D cartoon, cartoon, 2d animation, paintings, images, worst quality, low quality, ugly, deformed, walking backwards"
       ],
       "title": "Negative prompt"
      },

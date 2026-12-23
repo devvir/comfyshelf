@@ -6,6 +6,8 @@ from app.graph import Out
 
 from ..templates import Builder
 
+# the negative prompt of the model's authors' own examples (it counts: Kandinsky samples at CFG 5)
+NEGATIVE = "Static, 2D cartoon, cartoon, 2d animation, paintings, images, worst quality, low quality, ugly, deformed, walking backwards"
 MODELS = {
     "kandinsky5lite_t2v_sft_5s.safetensors": ("diffusion_models", "https://huggingface.co/kandinskylab/Kandinsky-5.0-T2V-Lite-sft-5s/resolve/main/model/kandinsky5lite_t2v_sft_5s.safetensors"),
     "kandinsky5lite_i2v_5s.safetensors": ("diffusion_models", "https://huggingface.co/kandinskylab/Kandinsky-5.0-I2V-Lite-5s/resolve/main/model/kandinsky5lite_i2v_5s.safetensors"),
@@ -24,7 +26,7 @@ def video(b: Builder, kind: str, prompt: str, picture: Out | None = None) -> Out
     vae = b.add("VAELoader", title="Kandinsky 5 VAE", vae_name="hunyuan_video_vae_bf16.safetensors")[0]
     model = b.add("ModelSamplingSD3", model=unet, shift=5)[0]
     with b.stage("Prompt"):
-        pos, neg = b.text(clip, prompt, "Prompt"), b.text(clip, "", "Negative prompt")
+        pos, neg = b.text(clip, prompt, "Prompt"), b.text(clip, NEGATIVE, "Negative prompt")
     with b.stage("Size and length"):
         if picture is None:
             width, height = b.add("PrimitiveInt", title="Width", value=768)[0], b.add("PrimitiveInt", title="Height", value=512)[0]

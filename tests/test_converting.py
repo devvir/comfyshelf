@@ -54,6 +54,9 @@ def test_new_task_with_a_template_puts_each_picture_in_its_picture_input(env, mo
     assert info["workflow"] == name and info["family"] == "wan" and not info["problem"]
     assert info["kind"] == "i2v" and info["origin"] == name and {g["family"] for g in info["models"]} == {"wan"}  # its family's models only
     assert info["prompt"]["positive"] == row["positive"]  # the picture's prompt to start from
+    # the negative is the template's own: one written for the picture's model (SDXL tags) means nothing to Wan
+    from tools.template_specs._parts import WAN_NEGATIVE, WAN_NEGATIVE_ZH
+    assert row["negative"] and info["prompt"]["negative"] in (WAN_NEGATIVE, WAN_NEGATIVE_ZH)
     assert info["seedable"] and info["prompt_label"] is None  # an ordinary prompt
     story = converting.TEMPLATE + "local:shelf/Video/wan22_story_3_parts.json"
     s = generate.template_info(c, row, client, workflow=story)

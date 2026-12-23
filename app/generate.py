@@ -449,7 +449,9 @@ def _fields(s: Source, ch: dict) -> dict:
     # the image's own workflow: the words as typed there (editing replaces those; a fixed part before them stays);
     # another workflow: all of the image's prompt
     pos = _typed(a, "positive") if ch["own"] else _words(sa, "positive")
-    neg_typed = _typed(a, "negative") if ch["own"] else {}
+    # the negative: a negative prompt is written for one family's model (Wan's, LTX's, SDXL's quirks), so a workflow of
+    # another family, a video template's above all, keeps its own; one of the image's family takes the image's
+    neg_typed = _typed(a, "negative") if ch["own"] or ch["family"] != sa.family else {}
     row = s.row
     w, h = sa.latent_size() or ((row["width"], row["height"]) if row["id"] and row["width"] else (1024, 1024))
     size = (w, h) if ch["family"] == sa.family else _native_size(ch["family"], w, h)
