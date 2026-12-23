@@ -10959,6 +10959,14 @@
       "title": "Shown",
       "type": "integer"
      },
+     "skipped": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Skipped",
+      "type": "array"
+     },
      "total": {
       "title": "Total",
       "type": "integer"

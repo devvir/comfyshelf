@@ -280,10 +280,38 @@ def _text(j: dict) -> str:
     return " ".join(str(x) for x in said if x is not None).casefold()
 
 
+SHORTEST = 3  # the letters a word of a search has, at least: the text index (db.JOB_TEXT) goes by runs of three
+
+
+def asked(q: str) -> tuple[list[str], list[str]]:
+    """The words of a search that are looked for, and those that are not (too short). A word has three letters or
+    more ("out/dre", the parts of a name: one of its parts has). A shorter one is taken only when it is a number,
+    and is then looked for in a job's numbers alone (_numbers), never in its words."""
+    words, skipped = [], []
+    for w in q.casefold().split():
+        (words if any(len(x) >= SHORTEST for x in w.split("/")) or _short_number(w) else skipped).append(w)
+    return words, skipped
+
+
+def _short_number(w: str) -> bool:
+    return len(w) < SHORTEST and w.isascii() and w.isdigit()
+
+
+def _numbers(j: dict) -> set:
+    """A job's numbers: its seed, steps, CFG, width and height."""
+    return {x for x in (j.get("seed"), j.get("steps"), j.get("cfg"), *_area_sides(j)) if isinstance(x, (int, float)) and not isinstance(x, bool)}
+
+
+def _area_sides(j: dict) -> tuple:
+    w, _, h = str(j.get("size") or "").partition("×")
+    return (int(w), int(h)) if w.isdigit() and h.isdigit() else ()
+
+
 def found(q: str, j: dict) -> bool:
-    """Every word typed is somewhere in what the job says (in any order, like the Tools search; "out/dre" for the
-    parts of a name: matching.py)."""
-    return matching.matcher(q)(_text(j))
+    """Every word looked for (asked) is somewhere in what the job says, in any order, like the Tools search ("out/dre"
+    for the parts of a name: matching.py); a short number is one of the job's numbers. The Queue's list is searched
+    by the database (snapshot), to the same answer."""
+    return all(int(w) in _numbers(j) if _short_number(w) else matching.matcher(w)(_text(j)) for w in asked(q)[0])
 
 
 def _made(c, sigs: list[str]) -> dict[str, int]:
@@ -398,7 +426,8 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
     only = None if (w0 is None or w0.root) else users.profile_id()
     mine_sql = "" if only is None else f" AND q.profile = {int(only)}"
     waiting_sql = f"q.state = '{JOB.WAITING}'{mine_sql}"
-    every = bool(q.strip()) or sort in SORTS or group in GROUPS
+    words, skipped = asked(q)
+    every = bool(words) or sort in SORTS or group in GROUPS
     if ids_of is not None and not every:  # the queue's own order: the ids alone, from the index
         # as one value (a JSON list made by the database): fetched a row at a time, a hundred thousand ids took a minute
         # whenever another thread was busy (each row gives the turn away)
@@ -482,7 +511,8 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
     # when each waiting job starts: the engines take them in turn, each as it is free (one engine: one after the other)
     free: list[float | None] = (free_at + [now] * n_engines)[:max(n_engines, len(free_at))]
     base = {"running": runs, "finished": [] if light else [_public(f, nm) for f in finished(c, mine=None if root else P)], "now": now,
-            "paused": jobqueue.paused(c) if only is None else False}  # pausing is root's, and root's to know
+            "paused": jobqueue.paused(c) if only is None else False,  # pausing is root's, and root's to know
+            "skipped": skipped}
 
     mark = (db._path, only, *c.execute(f"""SELECT COUNT(*), TOTAL(rowid), TOTAL(CASE WHEN state = '{JOB.RUNNING}' THEN rowid END), TOTAL(position), MAX(created_at) FROM queue
                                            INDEXED BY ix_queue_waiting WHERE state IN {sql_in(ACTIVE)}""").fetchone(),
@@ -579,49 +609,39 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
         c.execute(f"CREATE TEMP TABLE IF NOT EXISTS {t} (v TEXT PRIMARY KEY, r, label TEXT) WITHOUT ROWID")
         c.execute(f"CREATE INDEX IF NOT EXISTS temp.ix_{t} ON {t}(r, v)")
     where, args = waiting_sql, []
-    words = q.casefold().split()
     al, pal = nm
     found = 0
     if words:
-        # the jobs found, by their numbers in job_words: every word typed is in what the job says (the text index,
-        # job_text: a word of three letters or more is found from it, a shorter one by reading each job's words), or
-        # in a name given to its prompt, its model or one of its LoRAs
+        # the jobs found, by their numbers in job_words: every word is in what the job says (the text index, job_text),
+        # or in a name given to its prompt, its model or one of its LoRAs; a short number is one of the job's numbers
         c.execute("CREATE TEMP TABLE IF NOT EXISTS q_found (r INTEGER PRIMARY KEY)")
         c.execute("DELETE FROM q_found")
         numbered = "SELECT w.n FROM job_info j JOIN job_words w ON w.id = j.id WHERE"
-
-        def indexed(w: str) -> bool:
-            return any(len(x) >= 3 for x in w.split("/"))
-        for n, w in enumerate(sorted(words, key=lambda w: not indexed(w))):  # the words the index finds first: a short one is then looked for in those jobs alone
-            hit = matching.matcher(w)
-            exact, arg = ("text LIKE ? ESCAPE '\\'", "%" + "%/%".join(x.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") for x in w.split("/")) + "%") \
-                if "/" in w else ("instr(text, ?) > 0", w)
-            long = [x for x in w.split("/") if len(x) >= 3]
-            asked = " ".join('"' + x.replace('"', '""') + '"' for x in long)
-            named = {"d_hash": [h for h, name in pal.items() if h and hit(name.casefold())],
-                     "d_model": [f for (kind, f), name in al.items() if kind == "model" and name and hit(name.casefold())],
-                     "d_loras": [v for v in _distinct(c, "d_loras") if hit(_names_of("d_loras", v, nm))]}
+        for n, w in enumerate(words):
             sets, wargs = [], []
+            if _short_number(w):  # by the indexes of the columns that hold numbers
+                named = {"d_seed": [jobdims.SEED.format(int(w))],
+                         "d_settings": [v for v in _distinct(c, "d_settings") if int(w) in _numbers(_as_job("d_settings", v, nm))],
+                         "d_size": [v for v in _distinct(c, "d_size") if int(w) in _numbers(_as_job("d_size", v, nm))]}
+            else:
+                hit = matching.matcher(w)
+                named = {"d_hash": [h for h, name in pal.items() if h and hit(name.casefold())],
+                         "d_model": [f for (kind, f), name in al.items() if kind == "model" and name and hit(name.casefold())],
+                         "d_loras": [v for v in _distinct(c, "d_loras") if hit(_names_of("d_loras", v, nm))]}
+                long = [x for x in w.split("/") if len(x) >= SHORTEST]
+                sets, wargs = ["SELECT rowid FROM job_text WHERE job_text MATCH ?"], [" ".join('"' + x.replace('"', '""') + '"' for x in long)]
+                if long != [w]:  # the parts of a name: the jobs with each part, their words then read for the whole of it
+                    sets[0] += " AND text LIKE ? ESCAPE '\\'"
+                    wargs.append("%" + "%/%".join(x.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") for x in w.split("/")) + "%")
             for col, values in named.items():
                 for k in range(0, len(values), 500):
                     part = values[k:k + 500]
                     sets.append(f"{numbered} j.{col} IN ({','.join('?' * len(part))})")
                     wargs += part
-            if long == [w]:  # the index's own answer: the word, anywhere
-                sets, wargs = [*sets, "SELECT rowid FROM job_text WHERE job_text MATCH ?"], [*wargs, asked]
-            elif long:  # the parts of a path: the jobs with each part, their words then read for the whole of it
-                sets, wargs = [*sets, f"SELECT rowid FROM job_text WHERE job_text MATCH ? AND {exact}"], [*wargs, asked, arg]
-            elif n == 0 or c.execute("SELECT COUNT(*) FROM q_found").fetchone()[0] > FEW_FOUND:
-                # a short word (the index goes by runs of three letters), with nothing or little to narrow it: every job's words are read, once
-                sets, wargs = [*sets, f"SELECT rowid FROM job_text WHERE {exact}"], [*wargs, arg]
-                long = [w]
             if n == 0:
                 c.execute(f"INSERT OR IGNORE INTO q_found (r) {' UNION '.join(sets)}", wargs)
-            elif long:
+            else:
                 c.execute(f"DELETE FROM q_found WHERE r NOT IN ({' UNION '.join(sets)})", wargs)
-            else:  # a short word: in the words of the jobs found so far
-                named_too = f"r NOT IN ({' UNION '.join(sets)}) AND " if sets else ""
-                c.execute(f"DELETE FROM q_found WHERE {named_too}NOT coalesce((SELECT {exact} FROM job_text WHERE rowid = q_found.r), 0)", [*wargs, arg])
         found = c.execute("SELECT COUNT(*) FROM q_found").fetchone()[0]
         where += " AND (SELECT w.n FROM job_words w WHERE w.id = j.id) IN (SELECT r FROM q_found)"
     few = bool(words) and found <= FEW_FOUND  # few jobs found: these are read and put in order, rather than the whole list walked for them

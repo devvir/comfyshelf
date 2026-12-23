@@ -7419,6 +7419,11 @@ export interface components {
             running: components["schemas"]["QueueJob"][];
             /** Shown */
             shown: number;
+            /**
+             * Skipped
+             * @default []
+             */
+            skipped?: string[];
             /** Total */
             total: number;
             /** Unknown */

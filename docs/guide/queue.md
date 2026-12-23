@@ -38,6 +38,15 @@ click opens New task from the job.
 
 The list shows 100 jobs per page. Selecting, filtering and grouping cover the whole queue.
 
+### Filtering
+
+Type one or more words in the filter. A job is listed when it has every word, in any order: in its prompt, its
+model, its LoRAs, its settings, its seed or its `#hash`.
+
+A word needs at least three letters. A shorter word is not looked for, and the filter turns red and names it. The
+exception is a short number, such as `20` or `7`: the filter looks for it in a job's steps, CFG, seed, width and
+height, and nowhere else.
+
 The Prompt column shows a prompt's collection, or its text when it has none. Sorting by Prompt follows what the
 column shows, then the prompt itself, as the gallery sorts prompts. The jobs of one prompt stay together.
 

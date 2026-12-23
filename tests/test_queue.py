@@ -691,6 +691,10 @@ def test_the_queue_search_finds_words_in_any_case_and_any_order_in_all_a_job_say
         assert queue.found(q, j), q
     for q in ("cafe", "niña playa", "euler"):  # another word (an accent is a letter of its own), or one not there
         assert not queue.found(q, j), q
+    # a word of one or two letters is not looked for, unless it is a number: then in the job's numbers alone
+    assert queue.asked("ni 42 Café a/b out/dre 7") == (["42", "café", "out/dre", "7"], ["ni", "a/b"])
+    assert queue.found("ni café", j) and not queue.found("83", j) and not queue.found("12", j)  # (832 and 1216 hold them, as words)
+    assert queue.found("42 lcm", j | {"steps": 8, "cfg": 1}) and queue.found("8 1", j | {"steps": 8, "cfg": 1.0}) and not queue.found("9", j | {"steps": 8})
 
 
 # ---------------------------------------------------------------- several engines (notes/multi-gpu.md)
@@ -1895,10 +1899,13 @@ def test_the_database_sorts_groups_and_searches_as_the_rules_say(env):
             want = [j["id"] for j in sorted(every, key=rule, reverse=desc)]
             assert ids(sort=key, desc=desc) == want, (key, desc)
             assert [j["id"] for j in queue.snapshot(c, sort=key, desc=desc, offset=20, limit=7)["pending"]] == want[20:27]
-    for q in ("aardvark", "ZETA", "cat 9", "out/dre", "zebra 20", "nothing-has-this", "#" + (every[0]["prompt_hash"] or "x"), "ze", "pi a", 'a"b', "100%"):
-        want = [j["id"] for j in every if queue.found(q, j) or q.casefold() in "zeta" and j["model"] == "aardvark"]  # a file is found by its own name too
+    for q in ("aardvark", "ZETA", "cat 9", "out/dre", "zebra 20", "nothing-has-this", "#" + (every[0]["prompt_hash"] or "x"), "ze", "pi a", 'a"b', "100%",
+              "20", "8 cat", "30 zebra 7", "51", "512", str(every[5]["seed"]), "99"):
+        want = [j["id"] for j in every if queue.found(q, j) or q == "ZETA" and j["model"] == "aardvark"]  # a file is found by its own name too
         got = queue.snapshot(c, q=q, limit=1000)
         assert [j["id"] for j in got["pending"]] == want and got["shown"] == len(want) and got["total"] == 60, q
+        assert got["skipped"] == queue.asked(q)[1]
+    assert queue.snapshot(c, q="ze pi")["skipped"] == ["ze", "pi"] and len(queue.snapshot(c, q="20 cat", limit=1000)["pending"]) not in (0, 60)
     for key, rule in queue.GROUPS.items():
         for sort in ("", "seed", "model"):
             listed = sorted(every, key=queue.SORTS[sort]) if sort else every

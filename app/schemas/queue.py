@@ -49,6 +49,7 @@ class QueueData(Out):
     pending: list[QueueJob]
     total: int
     shown: int
+    skipped: list[str] = []  # the words of the search that were not looked for: too short (queue.asked)
     offset: int
     limit: int
     groups: list[QueueGroup]
