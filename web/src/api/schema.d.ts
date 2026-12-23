@@ -2785,6 +2785,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/models/makes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Model Makes
+         * @description Say what a model makes (text to image, image to video...), where its family makes more than one kind.
+         */
+        put: operations["model_makes_api_models_makes_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notes": {
         parameters: {
             query?: never;
@@ -6514,6 +6534,13 @@ export interface components {
             /** Swap Used */
             swap_used?: number | null;
         };
+        /** MakesIn */
+        MakesIn: {
+            /** File */
+            file: string;
+            /** Makes */
+            makes?: string[] | null;
+        };
         /** Measure */
         Measure: {
             /** About */
@@ -6663,6 +6690,13 @@ export interface components {
             last_used?: number | null;
             /** Loader */
             loader?: string | null;
+            /**
+             * Makes
+             * @default []
+             */
+            makes?: string[];
+            /** Makes Source */
+            makes_source?: string | null;
             /** Note */
             note: string;
             /** Rel */
@@ -6741,8 +6775,22 @@ export interface components {
                 string,
                 string
             ][];
+            /**
+             * Kind Labels
+             * @default {}
+             */
+            kind_labels?: {
+                [key: string]: string;
+            };
             /** Loras */
             loras: components["schemas"]["FamilyFiles"][];
+            /**
+             * Makes
+             * @default {}
+             */
+            makes?: {
+                [key: string]: string[];
+            };
             /** Others */
             others: components["schemas"]["KindFiles"][];
             /**
@@ -13269,6 +13317,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["FamilyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    model_makes_api_models_makes_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MakesIn"];
             };
         };
         responses: {

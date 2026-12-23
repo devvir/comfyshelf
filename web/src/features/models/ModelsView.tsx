@@ -8,7 +8,7 @@ import { refresh, useArchive, useModels } from '../../api/queries';
 import type { ModelFile } from '../../api/types';
 import { baseName, bytes, day } from '../../lib/format';
 import { useUi } from '../../store/ui';
-import { Accordion, CopyWords, Dropdown, Group, IconButton, InlineEdit, Notice, Segmented, TabView, Table, ask, tableText, toast, toastError } from '../../ui';
+import { Accordion, CopyWords, Dropdown, Group, IconButton, InlineEdit, MultiPicker, Notice, Segmented, Stack, TabView, Table, ask, tableText, toast, toastError } from '../../ui';
 import { isRoot } from '../../app/who';
 import { NoteInput } from '../names/NoteInput';
 import { matches, useToolSearch } from '../../app/tools';
@@ -28,6 +28,14 @@ function FamilyPick({ r, fams }: { r: ModelFile; fams: Record<string, string> })
     { value: 'none', label: 'Not a model' }];  // A to Z; Not a model last
   return <Dropdown size="xs" value={r.source === 'set' ? r.family || 'none' : ''} data={data.slice(1)} auto={data[0].label}
     onChange={async v => { try { await ok(client.PUT('/api/models/family', { body: { file: r.file, family: v || null } })); toast('Family set'); refresh.models(); } catch (e) { toastError(e); } }} />;
+}
+
+/** What a model makes, where its family makes more than one kind: ComfyShelf's guess (auto), or what root says. */
+function MakesPick({ r, kinds, labels }: { r: ModelFile; kinds: string[]; labels: Record<string, string> }) {
+  const how: Record<string, string> = { template: 'from its templates', name: 'from its name', family: 'its family' };
+  const made = r.makes ?? [], said = r.makes_source === 'set', auto = said ? 'reset' : `${made.map(k => labels[k] ?? k).join(', ') || '?'}, ${how[r.makes_source ?? ''] ?? ''}`;
+  return <MultiPicker label="Makes" options={kinds.map(k => [k, labels[k] ?? k])} value={said ? made : null} auto={auto}
+    onChange={async v => { try { await ok(client.PUT('/api/models/makes', { body: { file: r.file, makes: v } })); refresh.models(); } catch (e) { toastError(e); } }} />;
 }
 
 // the file's column takes what is left: the others are kept narrow enough that it stays readable beside a row's buttons
@@ -91,7 +99,10 @@ export function ModelsView() {
               {r.folder === 1 && r.archived && <div className={tableText.folder}>{`Also in the ${store} folder`}</div>}</td>
               {sub === 'others' ? <><td className={tableText.prompt} data-row data-label="Used by">{r.used_by?.join(', ') || <span className="muted">—</span>}</td>
                 <td className="mono" data-label="Size"><Size bytes={r.size} whole={r.complete} /></td></> : <>
-                {den && <td className="mono">{r.kind}</td>}<td data-label="Family"><FamilyPick r={r} fams={fams} /></td><td className="mono" data-label="Images">{r.images}</td>
+                {den && <td className="mono">{r.kind}</td>}<td data-label="Family"><Stack gap={4}><FamilyPick r={r} fams={fams} />
+                  {den && r.family && m?.makes?.[r.family] && (root
+                    ? <MakesPick r={r} kinds={m.makes[r.family]} labels={m.kind_labels ?? {}} />
+                    : <Text size="xs" c="dimmed">{(r.makes ?? []).map(k => m.kind_labels?.[k] ?? k).join(', ')}</Text>)}</Stack></td><td className="mono" data-label="Images">{r.images}</td>
                 <td className="mono" data-label="Size"><Size bytes={r.size} whole={r.complete} /></td>
                 <td data-label="Last used">{r.last_used ? day(r.last_used) : <span className="muted">—</span>}</td>
                 {!den && <td data-label="Trigger words">{r.words?.length ? <CopyWords words={r.words} what="Trigger word" /> : <span className="muted">—</span>}</td>}</>}

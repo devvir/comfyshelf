@@ -107,6 +107,18 @@ ComfyShelf knows the open text-to-image families that ComfyUI has a template for
 (with Pony V6, Illustrious and NoobAI), SD 3.5, Flux, Flux.2, Chroma, Z-Image, Qwen-Image, Krea 2, AuraFlow,
 HiDream, Lumina 2, Anima and Kandinsky 5. The Workflows tab shows the full list.
 
+### A model's family, and what it makes
+
+ComfyShelf tells a model's family from its folder or its name. If it guesses wrong, or cannot tell, choose the family
+in Tools > Models, in the model's row.
+
+Some families make more than one kind of thing. Wan, for example, has models for text to video and others for image
+to video. For a model of such a family, the row also says what the model makes: from the templates made for it, from
+its name (`i2v`, `t2v`, `ti2v`...), or else everything its family makes. Root can correct it there, and pick more
+than one kind. New task offers only the models that make what its window makes.
+
+### The Workflows tab
+
 **Workflows** (Tools) shows each family you have models for:
 
 - its workflows, and how many of your models each one can load;

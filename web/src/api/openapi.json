@@ -8387,6 +8387,33 @@
     "title": "MachineLoad",
     "type": "object"
    },
+   "MakesIn": {
+    "properties": {
+     "file": {
+      "title": "File",
+      "type": "string"
+     },
+     "makes": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Makes"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "MakesIn",
+    "type": "object"
+   },
    "Measure": {
     "additionalProperties": false,
     "properties": {
@@ -8837,6 +8864,25 @@
       ],
       "title": "Loader"
      },
+     "makes": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Makes",
+      "type": "array"
+     },
+     "makes_source": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Makes Source"
+     },
      "note": {
       "title": "Note",
       "type": "string"
@@ -9092,12 +9138,31 @@
       "title": "Families",
       "type": "array"
      },
+     "kind_labels": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "default": {},
+      "title": "Kind Labels",
+      "type": "object"
+     },
      "loras": {
       "items": {
        "$ref": "#/components/schemas/FamilyFiles"
       },
       "title": "Loras",
       "type": "array"
+     },
+     "makes": {
+      "additionalProperties": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "default": {},
+      "title": "Makes",
+      "type": "object"
      },
      "others": {
       "items": {
@@ -21770,6 +21835,45 @@
      }
     },
     "summary": "Model Family"
+   }
+  },
+  "/api/models/makes": {
+   "put": {
+    "description": "Say what a model makes (text to image, image to video...), where its family makes more than one kind.",
+    "operationId": "model_makes_api_models_makes_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MakesIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Model Makes"
    }
   },
   "/api/notes": {

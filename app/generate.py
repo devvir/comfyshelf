@@ -473,6 +473,11 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
               for g in families.grouped(mods, first=s.anatomy.family)]
     first = origin or ch["name"]
     kind = converting.kind_of(ch["graph"]) if ch.get("graph") else "t2i"
+    from . import makes
+    said = makes.overrides(c)
+    groups = [g | {"files": [x for x in g["files"] if x["file"] == ch["model"] or kind in (makes.of(x["file"], g["family"] or None, said)[0] or [kind])]}
+              for g in groups]  # the models that make this kind (one nobody can tell about: offered); the chosen one always
+    groups = [g for g in groups if g["files"]]
     if first.startswith(converting.TEMPLATE):  # a menu entry's template: its family, whatever model is picked
         groups = [g for g in groups if g["family"] == ch["family"]]
     elif kind != "t2i":  # only text to image has a workflow in every family: the others stay in theirs

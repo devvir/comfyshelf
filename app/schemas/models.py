@@ -23,6 +23,8 @@ class ModelFile(Out):
     kept: bool = False              # Always keep: never pushed out of a full main
     archived: bool = False          # the store (archive or backup folder) has a copy
     stored_at: float | None = None  # only the store has it (folder None): since when
+    makes: list[str] = []           # what it makes: t2i, i2i, t2v, i2v, v2v (makes.py)
+    makes_source: str | None = None  # how that was told: set / template / name / family
     complete: bool | None = None    # False: shorter than its own header says (a download or copy cut short); None: cannot tell
 
 
@@ -44,6 +46,8 @@ class Models(Out):
     loras: list[FamilyFiles]
     others: list[KindFiles]
     families: list[tuple[str, str]]
+    makes: dict[str, list[str]] = {}  # the families whose models make more than one kind: those kinds (a model's choice)
+    kind_labels: dict[str, str] = {}  # t2i: Text to image...
     unmoved: list[str] = []  # models left outside their family's folder: a different file of that name is there
 
 

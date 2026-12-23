@@ -5,7 +5,7 @@ export { EngineNotice, type EngineConn } from './EngineNotice';
 export { PickFilter, rankOptions, type PickOption } from './PickFilter';
 export { FilterHead, type MatchMode } from './FilterHead';
 export { TabStrip, type StripTab } from './TabStrip';
-export { ComfySelect, LoraList, SeedsPicker, ScopePicker, StarRating, OrderedPicker,
+export { ComfySelect, LoraList, SeedsPicker, ScopePicker, StarRating, OrderedPicker, MultiPicker,
   type LoraValue, type LoraQuick, type Seeds } from './Pickers';
 export { QueueButton, AutoButton, Pager, ToolbarField, InlineEdit, DownloadLink, MissingNotice, KeyValues,
   type Needed, type KeyValue } from './Actions';

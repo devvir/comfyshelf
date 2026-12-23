@@ -7,7 +7,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from .. import comfy, context, db, families, may, model_folders, shelf, users
+from .. import comfy, context, converting, db, families, may, model_folders, shelf, users
 from ..explore import mine
 from ..comfymeta import strip_ext
 
@@ -66,12 +66,14 @@ def models():
         for x in (r["lora_names"] or "").split("|"):
             if x:
                 lora_used[x] = lora_used.get(x, 0) + r["n"]
+    from .. import makes
+    said = makes.overrides(c)
     den = []
     for f, (cls, _key, kind) in files.items():
         fam, src = shelf.family_source(f, over, known)
         den.append({"file": f, "kind": shelf.KIND_LABEL[kind], "loader": cls, "family": fam, "source": src, "images": used.get(strip_ext(f), 0),
                     "short": strip_ext(f), "alias": al.get(("model", strip_ext(f)), ""), "note": notes.get(("model", strip_ext(f)), ""),
-                    **facts("model", f)})
+                    **_makes(f, fam, said), **facts("model", f)})
     lo, words = [], mine.words()
     for f in loras:
         fam, src = shelf.family_source(f, over, {})
@@ -89,7 +91,7 @@ def models():
             fam, src = shelf.family_source(f, over, known)
             den.append({"file": f, "kind": shelf.KIND_LABEL[families.DIFFUSION if top != "checkpoints" else families.CHECKPOINT], "family": fam,
                         "source": src, "images": used.get(strip_ext(f), 0), "short": strip_ext(f), "alias": al.get(("model", strip_ext(f)), ""),
-                        "note": notes.get(("model", strip_ext(f)), ""), **_stored(rel, x, f, keep, last)})
+                        "note": notes.get(("model", strip_ext(f)), ""), **_makes(f, fam, said), **_stored(rel, x, f, keep, last)})
         elif top in FOLDERS["lora"] and f:
             fam, src = shelf.family_source(f, over, {})
             lo.append({"file": f, "family": fam, "source": src, "images": lora_used.get(strip_ext(f), 0), "short": strip_ext(f),
@@ -111,9 +113,34 @@ def models():
                                           for rel, x in held.items() if rel not in disk and rel.partition("/")[0] in FOLDERS[k]
                                           and rel.partition("/")[2] not in others[k]]}
            for k, (label, _l) in OTHERS.items()]
+    kinds = {fam: makes.of_family(fam) for fam in {r["family"] for r in den} if fam}
     return {"denoisers": _group(den), "loras": _group(lo), "others": oth,
+            "makes": {fam: k for fam, k in kinds.items() if len(k) > 1}, "kind_labels": converting.KINDS,
             "families": [[k, f.label] for k, f in families.FAMILIES.items()] + [[k, families.label(k)] for k in families.OTHER_NAMES],
             "unmoved": list(model_folders.unmoved)}
+
+
+def _makes(f: str, family: str | None, said: dict) -> dict:
+    """What a model makes (makes.of), and how that was told."""
+    from .. import makes
+    kinds, how = makes.of(f, family, said)
+    return {"makes": kinds, "makes_source": how}
+
+
+class MakesIn(BaseModel):
+    file: str
+    makes: list[str] | None = None  # None or empty: ComfyShelf tells again
+
+
+@router.put("/api/models/makes", response_model=S.Ok, dependencies=[may.root])
+def model_makes(body: MakesIn):
+    """Say what a model makes (text to image, image to video...), where its family makes more than one kind."""
+    from .. import makes
+    bad = [k for k in body.makes or [] if k not in converting.KINDS]
+    if bad:
+        raise HTTPException(400, f"There is no kind of task called {bad[0]!r}.")
+    makes.put(db.connect(), body.file, body.makes)
+    return {"ok": True}
 
 
 def _stored(rel: str, x: dict, f: str, keep, last: dict) -> dict:

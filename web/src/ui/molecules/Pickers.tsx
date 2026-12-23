@@ -130,3 +130,25 @@ export function OrderedPicker({ options, value, onToggle, label, tip, note }: {
     </Popover.Dropdown>
   </Popover>;
 }
+
+/** Several of a few options, or none of them said (auto: what the app tells, shown as such). The button says what is
+ * picked; the list stays open while picking. onChange(null): back to auto. */
+export function MultiPicker({ options, value, auto, onChange, label }: {
+  options: [string, string][]; value: string[] | null; auto: string; onChange: (v: string[] | null) => void; label: string }) {
+  const names = Object.fromEntries(options), shown = value === null ? `auto: ${auto}` : value.map(v => names[v] ?? v).join(', ') || 'None';
+  return <Popover position="bottom-start" shadow="xl">
+    <Popover.Target>
+      <Button size="compact-sm" className={s.axis} rightSection="▾" aria-label={`${label}: ${shown}`}>{shown}</Button>
+    </Popover.Target>
+    <Popover.Dropdown p={4}>
+      <UnstyledButton className={s.pick} data-on={value === null || undefined} role="menuitemcheckbox" aria-checked={value === null}
+        onClick={() => onChange(null)}>{`Auto: ${auto}`}</UnstyledButton>
+      {options.map(([v, name]) => {
+        const on = value !== null && value.includes(v);
+        return <UnstyledButton key={v} className={s.pick} data-on={on || undefined} role="menuitemcheckbox" aria-checked={on}
+          onClick={() => { const now = value ?? []; const next = on ? now.filter(x => x !== v) : [...now, v]; onChange(next.length ? options.map(o => o[0]).filter(o => next.includes(o)) : null); }}>
+          {name}</UnstyledButton>;
+      })}
+    </Popover.Dropdown>
+  </Popover>;
+}
