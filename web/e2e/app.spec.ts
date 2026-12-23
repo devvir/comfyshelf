@@ -3387,3 +3387,21 @@ test('Select all takes the page; everything listed is offered, read from the ser
     await page.getByRole('option', { name: 'none', exact: true }).click();
   }
 });
+
+test('the gallery scrolled: what a card puts on itself (its stars, its marks) goes under the toolbar, never over it', async ({ page, request }) => {
+  const ids = (await (await request.get('/api/images', { params: { limit: 200 } })).json()).items.map((i: { id: number }) => i.id);
+  await request.post('/api/images/rate', { data: { ids, stars: 3 } });
+  await page.reload();
+  await expect(cards(page).first()).toBeVisible();
+  // the toolbar stays in place over the cards as they scroll: it is above everything in the cards' own layer (what
+  // floats over the whole page, a preview held open, is fixed and not the cards' layer). A mark on a card takes no
+  // clicks, so what is on top is told from the layers themselves
+  const layers = await page.evaluate(() => {
+    const z = (el: Element) => Number(getComputedStyle(el).zIndex) || 0;
+    const inCards = [...document.querySelectorAll('[data-gallery] *')].filter(el => getComputedStyle(el).position !== 'fixed' && getComputedStyle(el).position !== 'static');
+    return { toolbar: z(document.querySelector('[data-gallery-view] [class*=tools]')!), cards: Math.max(0, ...inCards.map(z)), marks: inCards.filter(el => z(el) > 0).length };
+  });
+  expect(layers.marks).toBeGreaterThan(0);  // (the stars are there)
+  expect(layers.toolbar).toBeGreaterThan(layers.cards);
+  await request.post('/api/images/rate', { data: { ids, stars: 0 } });
+});
