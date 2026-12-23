@@ -29,6 +29,13 @@ class ModelFolder(Out):
     limit: int             # its max size (0: none; only mains have one)
     kept: int              # what the models marked Always keep take in it
     kept_over: bool        # the kept models alone are over its max size: it cannot be met
+    # over its max size, and the models that may move do not bring it under (archive._limit_plan): what it still holds
+    # after them, and how many models stay because they were used or added lately, are kept, or a queued job needs them
+    stays_over: int | None = None
+    held_recent: int = 0
+    held_kept: int = 0
+    held_queued: int = 0
+    reading_use: bool = False  # which models were last used is still being read from the images: the limit waits for it
 
 
 class ArchivedModel(Out):  # (a stored file)

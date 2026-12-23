@@ -6766,6 +6766,21 @@ export interface components {
         ModelFolder: {
             /** Folder */
             folder: string;
+            /**
+             * Held Kept
+             * @default 0
+             */
+            held_kept?: number;
+            /**
+             * Held Queued
+             * @default 0
+             */
+            held_queued?: number;
+            /**
+             * Held Recent
+             * @default 0
+             */
+            held_recent?: number;
             /** Kept */
             kept: number;
             /** Kept Over */
@@ -6776,10 +6791,17 @@ export interface components {
             limit: number;
             /** Reachable */
             reachable: boolean;
+            /**
+             * Reading Use
+             * @default false
+             */
+            reading_use?: boolean;
             /** Role */
             role: string;
             /** Slot */
             slot: number;
+            /** Stays Over */
+            stays_over?: number | null;
             /** Total */
             total: number;
         };

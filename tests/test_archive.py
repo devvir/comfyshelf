@@ -138,16 +138,16 @@ def test_files_put_in_the_archive_by_hand_are_listed(arch):
 
 def test_over_the_limit_the_models_unused_longest_are_archived_but_never_kept_ones(arch, monkeypatch):
     c, models, where, told = arch
-    _arrived_long_ago(monkeypatch)
+    import time
+    real = archive._seen  # each there long ago, but fresh: downloaded just now, never used yet
+    monkeypatch.setattr(archive, "_seen", lambda c: {k: time.time() if k == "fresh" else 1000.0 for k in real(c)})
     _mount(where)
     import os
     for i, name in enumerate(["old", "kept", "used", "fresh"]):
         p = _put(models / "checkpoints" / "SDXL" / f"{name}.safetensors", b"m" * 1000)
-        os.utime(p, (1000 + i, 1000 + i))  # when each arrived
-    import time
-    os.utime(models / "checkpoints" / "SDXL" / "fresh.safetensors", (time.time(), time.time()))  # downloaded just now, never used yet
-    _put(models / "vae" / "big.safetensors", b"v" * 1000)  # use not told by the images: never archived by the limit
-    monkeypatch.setattr(archive, "last_used", lambda c: {"used": 2000})
+        os.utime(p, (1000 + i, 1000 + i))
+    _put(models / "upscale_models" / "big.safetensors", b"v" * 1000)  # an upscaler used lately: its use is told too
+    monkeypatch.setattr(archive, "last_used", lambda c: {"used": 2000, "big": time.time()})
     one = len(_st(b"m" * 1000))  # each file's size, header included
     monkeypatch.setattr(folders.Folder, "max_bytes", lambda f: 3 * one if f.slot == 1 else 0)
     archive.keep(c, ["SDXL/kept.safetensors"], True)
@@ -159,6 +159,8 @@ def test_over_the_limit_the_models_unused_longest_are_archived_but_never_kept_on
     assert (sp["slot"], sp["role"], sp["total"], sp["limit"], sp["kept"], sp["kept_over"]) == (1, "main", 3 * one, 3 * one, one, False)
     monkeypatch.setattr(folders.Folder, "max_bytes", lambda f: 500 if f.slot == 1 else 0)
     assert archive.state(c)["folders"][0]["kept_over"] is True  # the kept models alone take more than the max size: the page warns
+    sp = archive.state(c)["folders"][0]  # and says what keeps it over: the fresh one and the upscaler, used or added lately
+    assert (sp["held_recent"], sp["held_kept"], sp["stays_over"]) == (2, 1, 3 * one)
 
 
 def test_a_folder_that_could_not_be_set_is_shown_said_once_and_tried_again_every_minute(arch, monkeypatch):
@@ -585,10 +587,12 @@ def test_the_new_task_note_is_about_the_model_chosen_not_the_workflow_s_own():
 
 def test_a_model_copied_in_with_an_old_date_counts_as_new_from_when_it_was_first_seen(arch, monkeypatch):
     """A model copied in keeping its file's date (rsync -a, cp -p) is not pushed out before it can be used: it counts
-    from when ComfyShelf first found it, for the days the setting says. Once those days are over, it can go."""
+    from when ComfyShelf first found it, for the days the setting says. Once those days are over, it can go. The
+    models there when ComfyShelf first looked (an install, an import) were there long before: they get no such days."""
     import os
     c, models, where, told = arch
     _mount(where)
+    c.execute("INSERT INTO model_seen (name, first) VALUES ('there-before', 1000)")  # the first models noted, long ago
     os.utime(_put(models / "checkpoints" / "SDXL" / "old.safetensors", b"m" * 1000), (1000, 1000))
     monkeypatch.setattr(folders.Folder, "max_bytes", lambda f: 10 if f.slot == 1 else 0)
     monkeypatch.setattr(archive, "use_read", lambda c: True)
@@ -619,3 +623,18 @@ def test_moves_failed_by_the_old_check_are_forgotten():
                                                            ("b", "There is not enough space."), ("c", None)])
     importlib.import_module("app.migrations.0068_stale_incomplete_moves").up(c)
     assert [r[0] for r in c.execute("SELECT rel FROM model_moves ORDER BY rel")] == ["b", "c"]
+
+
+def test_models_there_when_comfyshelf_first_looked_move_at_once_and_a_text_encoder_too(arch, monkeypatch):
+    """An install, or models copied in before its first look: they were there long before, so a max size lowered
+    the same day moves the unused ones at once, text encoders and other kinds whose use the images tell included."""
+    c, models, where, told = arch
+    _mount(where)
+    _put(models / "checkpoints" / "SDXL" / "a.safetensors", b"m" * 1000)
+    _put(models / "text_encoders" / "big_encoder.safetensors", b"t" * 3000)
+    monkeypatch.setattr(archive, "use_read", lambda c: True)
+    one = len(_st(b"m" * 1000))
+    monkeypatch.setattr(folders.Folder, "max_bytes", lambda f: one if f.slot == 1 else 0)
+    archive.work()
+    archive.work()
+    assert list(archive.archived(c)) == ["text_encoders/big_encoder.safetensors"]  # the largest unused one: enough

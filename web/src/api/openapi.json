@@ -9022,6 +9022,21 @@
       "title": "Folder",
       "type": "string"
      },
+     "held_kept": {
+      "default": 0,
+      "title": "Held Kept",
+      "type": "integer"
+     },
+     "held_queued": {
+      "default": 0,
+      "title": "Held Queued",
+      "type": "integer"
+     },
+     "held_recent": {
+      "default": 0,
+      "title": "Held Recent",
+      "type": "integer"
+     },
      "kept": {
       "title": "Kept",
       "type": "integer"
@@ -9042,6 +9057,11 @@
       "title": "Reachable",
       "type": "boolean"
      },
+     "reading_use": {
+      "default": false,
+      "title": "Reading Use",
+      "type": "boolean"
+     },
      "role": {
       "title": "Role",
       "type": "string"
@@ -9049,6 +9069,17 @@
      "slot": {
       "title": "Slot",
       "type": "integer"
+     },
+     "stays_over": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stays Over"
      },
      "total": {
       "title": "Total",

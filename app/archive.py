@@ -156,7 +156,10 @@ def keep(c, names: list[str], on: bool) -> None:
 
 
 # ---------------------------------------------------------------- the models folder, and each model's last use
-KINDS_USED = ("checkpoints", "diffusion_models", "unet", "loras")  # whose use the images tell: the size limit archives only these
+# whose use the images tell (every file an image's workflow loaded: model_use): the size limit archives only these
+KINDS_USED = ("checkpoints", "diffusion_models", "unet", "loras", "text_encoders", "clip", "vae", "upscale_models", "latent_upscale_models",
+              "clip_vision", "controlnet", "model_patches")
+SETTLED = 3600  # a model first seen within this long of the first models ever noted was there before: it gets no new-model grace
 
 
 def scan(f: folders.Folder) -> dict[str, dict]:
@@ -299,6 +302,8 @@ def space(c) -> list[dict]:
     """Each folder: its role, whether it can be reached, and how full it is. For a main with a max size, also what
     the kept models alone take, and whether they alone are over it (the max then cannot be met: the page warns)."""
     k, out = kept(c), []
+    reading = not use_read(c)
+    _, over = _limit_plan(c) if configured() else ([], {})
     for f in folders.every():
         ok = f.reachable()
         disk = scan(f) if ok else {}
@@ -306,20 +311,27 @@ def space(c) -> list[dict]:
         keep_size = sum(v["size"] for rel, v in disk.items() if rel.rsplit("/", 1)[-1] in k)
         out.append({"slot": f.slot, "label": f.label, "role": f.role, "folder": f.host, "reachable": ok,
                     "total": sum(v["size"] for v in disk.values()), "limit": lim, "kept": keep_size,
-                    "kept_over": bool(lim) and keep_size > lim})
+                    "kept_over": bool(lim) and keep_size > lim,
+                    "reading_use": bool(lim) and reading and sum(v["size"] for v in disk.values()) > lim,
+                    **({"stays_over": over[f.slot]["after"], "held_recent": over[f.slot]["held"]["recent"], "held_kept": over[f.slot]["held"]["kept"],
+                        "held_queued": over[f.slot]["held"]["queued"]} if f.slot in over and not reading else {})})
     return out
 
 
-def _limit_round(c) -> None:
-    """Each main over its max size: the models unused longest asked to be moved to the store until it is under.
-    Only models whose use the images tell; never one kept, one asked for already, one a queued job needs, or one
-    used (or arrived) within the days the setting says. A model never used counts from when it arrived, so a fresh
-    download is not pushed out at once. Called once every image's use has been read (use_read())."""
+def _limit_plan(c) -> tuple[list[str], dict[int, dict]]:
+    """What the size limit moves, and for each main over its max size what keeps it over: (the models to move, {slot:
+    {after, held}}): after, what the main still holds once they are moved; held, how many models stay and why (kept,
+    used or added within the days the setting says, needed by a job in line). Only models whose use the images tell
+    move; never one kept, one asked for already, one a queued job needs, or one used (or arrived) within those days.
+    A model never used counts from when it arrived, so a fresh download is not pushed out at once; a model that was
+    there when the first models were noted (an install, an import) arrived long before and gets no such grace."""
     k, used = kept(c), last_used(c)
     arrived = _seen(c)
+    first = min(arrived.values(), default=0.0)
     asked = {r[0] for r in c.execute("SELECT rel FROM model_moves")}
     recent = time.time() - unused_for()  # used or arrived since: never pushed out
     pick: list[str] = []
+    why: dict[int, dict] = {}
     for f in folders.mains():
         lim = f.max_bytes()
         if not lim:
@@ -328,16 +340,36 @@ def _limit_round(c) -> None:
         size = sum(v["size"] for v in disk.values())
         if size <= lim:
             continue
-        cands = sorted((t, rel, v["size"]) for rel, v in disk.items()
-                       if rel.split("/", 1)[0] in KINDS_USED and rel.rsplit("/", 1)[-1] not in k and rel not in asked
-                       and folders.holding(rel) == f and (t := max(used.get(_stem(rel), 0.0), arrived.get(_stem(rel), 0.0), v["mtime"])) < recent)
-        for _t, rel, n in cands:
+        held = {"kept": 0, "recent": 0, "queued": 0, "other": 0}
+        cands = []
+        for rel, v in disk.items():
+            came = arrived.get(_stem(rel), 0.0)
+            t = max(used.get(_stem(rel), 0.0), came if came > first + SETTLED else 0.0)
+            if rel.split("/", 1)[0] not in KINDS_USED or folders.holding(rel) != f:
+                held["other"] += 1
+            elif rel.rsplit("/", 1)[-1] in k:
+                held["kept"] += 1
+            elif rel not in asked and t >= recent:
+                held["recent"] += 1
+            elif rel not in asked:
+                cands.append((t, rel, v["size"]))
+        for _t, rel, n in sorted(cands, key=lambda x: (x[0], -x[2], x[1])):  # unused longest first; as long unused, the larger first
             if size <= lim:
                 break
             if _in_queue(c, rel):
+                held["queued"] += 1
                 continue
             pick.append(rel)
             size -= n
+        if size > lim:
+            why[f.slot] = {"after": size, "held": held}
+    return pick, why
+
+
+def _limit_round(c) -> None:
+    """Each main over its max size: the models unused longest asked to be moved to the store until it is under
+    (_limit_plan). Called once every image's use has been read (use_read())."""
+    pick, _ = _limit_plan(c)
     if pick:
         log.info("mains over their max size: moving %d models to the store", len(pick))
         ask(c, pick, ARCHIVE, why="limit")
