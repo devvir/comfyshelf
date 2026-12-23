@@ -82,6 +82,7 @@ In Settings, ComfyUI.
 | Prefer the loaded model | On | A free card takes a waiting job whose model it already has loaded, even if other jobs are ahead of it. Loading a model can take longer than the job. Wait for a card with room is a separate setting. |
 | Wait for a card with room | On | A job that needs more memory than a free card has waits for a card it fits, and the free card takes a smaller job behind it. When this is off, the free card takes the job anyway. The job then runs slower, or fails when the card runs out of memory. |
 | Memory kept free | 6 | A job starts beside another only when the machine's memory has room for both with this much to spare. Raise it if engines are still stopped for lack of memory. Lower it if a card waits while memory is free. |
+| Free memory during video jobs | Off | A video job lets go of models it no longer needs, such as its text encoder, when free memory falls below this share. 40 suits two engines on one machine. A model let go loads again when next needed. 0 is ComfyUI's own behaviour. |
 | Look ahead | 20 jobs | How far down the queue a free card looks for a job with its model loaded. |
 | Passed over at most | 10 times | How many times a job can be passed over by jobs behind it. After that, the next free card takes it whatever model it needs. |
 | Set a card aside after | 3 failures in a row | A card whose jobs fail this many times in a row stops taking jobs for a while, so one broken card does not fail the whole queue. |

@@ -2058,3 +2058,15 @@ def test_a_job_the_engine_stopped_unasked_fails_and_one_cancelled_here_is_cancel
             tick(c, client)
     rows = dict(c.execute("SELECT id, state || ':' || coalesce(error, '') FROM queue").fetchall())
     assert rows[a] == f"failed:{jobqueue.UNASKED}" and rows[b] == "cancelled:cancelled"
+
+
+def test_a_video_job_asks_its_engine_to_free_memory_as_it_runs_when_root_turned_it_on(env, monkeypatch):
+    c, _fc, _client = env
+    video = graph(1)
+    video["99"] = {"class_type": "SaveVideo", "inputs": {"video": ["8", 0], "filename_prefix": "v", "format": "auto", "codec": "auto"}}
+    a, b = jobqueue.add(c, video), jobqueue.add(c, graph(2))
+    row = lambda i: c.execute("SELECT * FROM queue WHERE id = ?", (i,)).fetchone()  # noqa: E731
+    assert "comfyshelf_ram_headroom" not in jobqueue._handed(c, row(a))  # off by default
+    monkeypatch.setattr(jobqueue, "_video_release", lambda: 40)
+    assert jobqueue._handed(c, row(a))["comfyshelf_ram_headroom"] == 0.4
+    assert "comfyshelf_ram_headroom" not in jobqueue._handed(c, row(b))  # a picture's job: as ComfyUI does it

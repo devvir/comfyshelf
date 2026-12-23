@@ -467,7 +467,17 @@ def _handed(c, row) -> dict:
         ex["extra_pnginfo"] = info
     else:
         ex.pop("extra_pnginfo", None)
+    share = _video_release()
+    from . import converting
+    if share and converting.kind_of(json.loads(row["graph"]))[-1] == "v":  # a video job: spent models are let go as it runs (comfyshelf_live/release.py)
+        ex["comfyshelf_ram_headroom"] = share / 100
     return ex
+
+
+def _video_release() -> int:
+    """Root's setting: below what share of free memory a video job's engine lets go of what it no longer needs (0: off)."""
+    from . import prefs
+    return int(getattr(prefs.now().comfy.cards, "video_release", 0) or 0)
 
 
 def tick(c, client) -> None:

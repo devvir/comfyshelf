@@ -89,6 +89,12 @@ try:  # a job starts without the last job's models, unless it uses them too (lef
 except Exception as e:  # noqa: BLE001 - a ComfyUI release that names these otherwise: the engine runs as before
     print(f"comfyshelf_live: not letting the last job's results go when a job starts ({e})")
 
+try:  # a video job lets go of what it no longer needs as it runs, when ComfyShelf asks (release.py)
+    from .release import let_video_jobs_free_memory
+    let_video_jobs_free_memory()
+except Exception as e:  # noqa: BLE001 - a ComfyUI release that names these otherwise: the engine runs as before
+    print(f"comfyshelf_live: video jobs keep ComfyUI's own memory headroom ({e})")
+
 try:  # LTX's latent upsampler gets the card cleared too (video_decode.py)
     from .video_decode import free_the_card_for_latent_upscales
     free_the_card_for_latent_upscales()
