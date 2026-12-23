@@ -24,7 +24,7 @@ from concurrent.futures import Future
 
 from pathlib import Path
 
-from . import archive, canvas, comfy, comfymeta, converting, db, encoders, families, jobqueue, jobvalues, media, workflow, users
+from . import archive, canvas, comfy, comfymeta, converting, db, encoders, families, jobqueue, jobvalues, media, nodes_needed, workflow, users
 from . import graph as graph_mod
 from . import shelf as shelf_mod
 from .anatomy import Anatomy, text_key
@@ -501,6 +501,8 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
         "source_family": s.anatomy.family, "family": ch["family"], "family_label": families.label(ch["family"]),
         "model": ch["model"], "models": groups,
         "workflow": ch["name"], "workflows": ch["workflows"], "missing": ch["missing"], "problem": ch["problem"], "parts": ch.get("parts"),
+        # nodes the engine lacks (asked only of an engine that answered: one that did not has no definitions to go by)
+        "nodes": nodes_needed.needs(nodes_needed.unknown_in_job(ch["graph"], o.defs.get)) if opts and ch.get("graph") else [],
         "archived": [r.rsplit("/", 1)[-1] for r in archive.from_archive(c, _as_chosen(ch))] if ch.get("graph") else [],
         "warning": ch.get("warning") or families.video_kind_warning(ch["model"], ch["anatomy"].model_file if ch.get("anatomy") else None),
         **f,

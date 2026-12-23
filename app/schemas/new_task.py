@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any, Literal
 
 from ._base import Out
+from .enhance import Missing
 from .tasks import ComfyConn
 
 
@@ -95,6 +96,7 @@ class GenTemplate(Out):
     workflow: str
     workflows: list[WorkflowChoice]
     missing: list[MissingFile]
+    nodes: list[Missing] = []  # nodes the engine lacks: the engine's update, or the pack to install (nodes_needed.py)
     problem: str | None
     warning: str | None
     parts: PartsChoice | None = None

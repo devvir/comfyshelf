@@ -17,7 +17,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import anatomy, canvas, comfy, comfymeta, context, db, encoders, engine_files, families, inpaint, jobqueue, jobvalues, made, may, media, templates, users, workflow
+from .. import anatomy, canvas, comfy, nodes_needed, comfymeta, context, db, encoders, engine_files, families, inpaint, jobqueue, jobvalues, made, may, media, templates, users, workflow
 from .. import graph as graph_mod
 from .. import shelf as shelf_mod
 from .. import schemas as S
@@ -403,6 +403,7 @@ def settings(iid: int, path: str, artifact: int | None = None, retry: bool = Fal
         defs = _defs(fresh=True).get
         mine = _followed(c, copy.deepcopy(wf), iid, artifact, defs)
         missing = _missing(mine, defs)
+    missing += nodes_needed.needs(nodes_needed.unknown(mine, defs))  # nodes the engine lacks: its update, or a pack to install
     out, same = _starting(c, mine, defs, iid, artifact, retry)
     _named(c, out)
     _paired(out)

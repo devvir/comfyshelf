@@ -5807,6 +5807,11 @@ export interface components {
             /** Models */
             models: components["schemas"]["ModelGroup"][];
             /**
+             * Nodes
+             * @default []
+             */
+            nodes?: components["schemas"]["Missing"][];
+            /**
              * Origin
              * @default
              */

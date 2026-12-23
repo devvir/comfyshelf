@@ -168,7 +168,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     : promptChanged(t, form, baseT.current))), [t, form, batch, req, blank]);
   const labels: { attributes?: Values } = !promptEdited ? {} : batch ? (Object.keys(given).length ? { attributes: given } : {})
     : { attributes: { ...sourceValues, ...given } };
-  const blocked = !t || !!t.problem || t.missing.length > 0 || !t.comfy.ok;
+  const blocked = !t || !!t.problem || t.missing.length + (t.nodes?.length ?? 0) > 0 || !t.comfy.ok;
   const { plan, planError, checking, setPlanError, again } = usePlan(body, blocked);
 
   // queueing; pressed while another model loads, it queues that one
@@ -331,7 +331,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     <DialogBody>
       <DialogLayout aside={aside} asideWidth="1fr" mainWidth="1.1fr">
         <FormGrid>
-          <TaskNotices engine={tt.comfy} problem={tt.problem} warning={tt.warning} missing={tt.missing.map(neededModel)} archived={[...new Set([...(tt.archived ?? []), ...storedLoras])]} onFilesChanged={() => refresh.workflows()} />
+          <TaskNotices engine={tt.comfy} problem={tt.problem} warning={tt.warning} missing={[...tt.missing.map(neededModel), ...(tt.nodes ?? [])]} archived={[...new Set([...(tt.archived ?? []), ...storedLoras])]} onFilesChanged={() => refresh.workflows()} />
           <CreateRows shown={sourceValues} varies={varies} changed={given} onChange={setGiven} locked={!promptEdited} />
           <FormRow label="Model">
             <ComfySelect value={own ? common?.model ?? '' : tt.model} auto={batch && !tt.workflow.startsWith('template:') ? OWN : undefined}
@@ -387,7 +387,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     </DialogBody>
     <QueueFooter onClose={close} onQueue={f => { if (!done) void send(f); }} onEscape={() => { if (!useSession.getState().alias) close(); }} minWidth={150}
       status={<PlanLine plan={plan} error={planError} checking={checking} />}
-      why={t ? whyBlocked({ engine: t.comfy.ok, problem: t.problem, missing: t.missing.length }) : null}
+      why={t ? whyBlocked({ engine: t.comfy.ok, problem: t.problem, missing: t.missing.length + (t.nodes?.length ?? 0) }) : null}
       busy={sending} disabled={blocked || done || (!!plan && !plan.send) || (!plan && !checking)}
       label={done ? 'Nothing new' : plan && !checking ? plan.send ? `Queue ${plan.send} job${plan.send === 1 ? '' : 's'}` : 'Nothing new' : 'Queue'} />
     {rewrite && <RewriteWindow opened text={form.prompt[rewrite]} family={tt.family} onUse={v => setPrompt(rewrite, v, rewrite === 'g')} onClose={() => setRewrite(null)} />}

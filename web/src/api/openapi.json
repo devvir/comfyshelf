@@ -5761,6 +5761,14 @@
       "title": "Models",
       "type": "array"
      },
+     "nodes": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/Missing"
+      },
+      "title": "Nodes",
+      "type": "array"
+     },
      "origin": {
       "default": "",
       "title": "Origin",

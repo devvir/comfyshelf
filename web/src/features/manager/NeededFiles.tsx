@@ -8,8 +8,8 @@ import { GetFile } from '../downloads/GetFile';
 import { useAccess } from '../access/AccessGate';
 import { download, installPacks } from './actions';
 
-const PACK = 'custom_nodes', MODELS = 'models/';
-const isPack = (m: Needed) => m.where === PACK;
+const PACK = 'custom_nodes', ENGINE = 'engine', MODELS = 'models/';  // where each comes from (app/nodes_needed.py)
+const isPack = (m: Needed) => m.where === PACK || m.where === ENGINE;  // added by rebuilding the engine
 
 /** The notice, with Download beside each model file, Install beside each node pack, and Download all. changed: read
  * the needs again (a download ended, the engine is back with a new pack). */
@@ -26,11 +26,16 @@ export function NeededFiles({ items, blocking, changed }: { items: Needed[]; blo
 
   const get = (m: Needed) => void download(m.url, m.where.slice(MODELS.length), m.name);
   const install = async (m: Needed) => {
-    if (!await ask({ title: `Install ${m.name}?`, message: 'Installing a node pack restarts the engine. Any running job will be cancelled.', action: 'Install' })) return;
-    try { built.current = false; setInstalling(true); await installPacks([m.url]); } catch (e) { setInstalling(false); toastError(e); }
+    const engine = m.where === ENGINE;
+    if (!await ask(engine
+      ? { title: 'Update the engine?', message: "Updating the engine rebuilds it with this version of ComfyShelf's nodes and restarts it. Any running job will be cancelled.", action: 'Update' }
+      : { title: `Install ${m.name}?`, message: 'Installing a node pack restarts the engine. Any running job will be cancelled.', action: 'Install' })) return;
+    try { built.current = false; setInstalling(true); await installPacks(engine ? [] : [m.url]); } catch (e) { setInstalling(false); toastError(e); }
   };
   const action = (m: Needed) => {
-    if (isPack(m)) return <Button size="xs" tone="primary" loading={installing} aria-busy={installing || undefined} onClick={() => install(m)}>Install</Button>;
+    if (isPack(m) && !m.url && m.where !== ENGINE) return null;  // a node no known pack has: nothing to press
+    if (isPack(m)) return <Button size="xs" tone="primary" loading={installing} aria-busy={installing || undefined} onClick={() => install(m)}>
+      {m.where === ENGINE ? 'Update the engine' : 'Install'}</Button>;
     return m.where.startsWith(MODELS) ? <GetFile url={m.url} folder={m.where.slice(MODELS.length)} file={m.name} /> : null;
   };
   const waiting = items.filter(m => !isPack(m) && m.where.startsWith(MODELS) && !going(m));

@@ -3132,3 +3132,33 @@ test('a window that breaks is reported in a window where it was, saying what bro
   await report.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+test("a template whose nodes the engine lacks: Update the engine for ComfyShelf's, one click, asked first; Queue waits", async ({ browser }) => {
+  const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  await page.route(/\/api\/images\?/, async r => {  // the first card is a video (this library has none)
+    const res = await r.fetch(), body = await res.json();
+    if (body.items?.[0]) body.items[0] = { ...body.items[0], path: 'videos/default/clip.webm', file: '/clip.webm' };
+    await r.fulfill({ response: res, json: body });
+  });
+  await page.route(/\/api\/apply\/\d+\/settings\?.*extend/, async r => {  // an engine built before Append to video
+    const res = await r.fetch(), body = await res.json();
+    await r.fulfill({ response: res, json: { ...body, missing: [{ name: "ComfyShelf's engine nodes: ShelfAppendVideo", url: '', where: 'engine' }] } });
+  });
+  let applied = 0;
+  await page.route(/\/api\/manager\/apply$/, async r => { applied++; await r.fulfill({ json: { ok: true } }); });
+  await page.goto('/#tab=gallery');
+  await expect(cards(page).first().getByLabel('Video')).toBeVisible();
+  await cards(page).first().click({ button: 'right' });
+  await menu(page).getByText('Extend', { exact: true }).hover();
+  await menu(page).getByText('Extend...', { exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: /Extend a video/ });
+  await expect(dialog.getByText("ComfyShelf's engine nodes: ShelfAppendVideo")).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Queue', exact: true })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Update the engine' }).click();
+  const ask = page.getByRole('dialog', { name: 'Update the engine?' });
+  await expect(ask.getByText('Any running job will be cancelled.', { exact: false })).toBeVisible();
+  await ask.getByRole('button', { name: 'Update' }).click();
+  await expect.poll(() => applied).toBe(1);
+  await ctx.close();
+});
