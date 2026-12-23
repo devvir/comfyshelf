@@ -3295,3 +3295,45 @@ def test_a_template_applied_to_a_file_keeps_it_as_said_and_names_it_by_what_was_
             events.drain()
             assert [(a["label"], a["kind"]) for a in c.get(f"/api/images/{made}/artifacts").json()] == [("Before smoother motion", "original")]
             assert c.get(f"/api/images/{src}").status_code == (200 if keep else 404)
+
+
+def test_a_video_extended_twice_and_undone_once_keeps_its_own_history(monkeypatch):
+    """Extend, extend again, then Undo extension: the video back in the gallery is the one extended once, with the
+    video before it as its artifact, so its extension can be tried again or undone too."""
+    import app.web as web
+    from app import events
+    with TestClient(web.app) as c:
+        con = db.connect()
+        j1, j2, j3 = ("e1e2c3d4" + "0" * 24, "e2e2c3d4" + "0" * 24, "e3e2c3d4" + "0" * 24)
+        for j in (j1, j2, j3):
+            _artifact_job(con, j, {})
+        v1, v2, v3 = (i["id"] for i in c.get("/api/images", params={"limit": 3, "sort": "old"}).json()["items"])
+        for iid, j in ((v1, j1), (v2, j2), (v3, j3)):  # each file named by the job that saved it, as a job's file is, and each job given its source's file
+            old = Path(con.execute("SELECT path FROM images WHERE id = ?", (iid,)).fetchone()[0])
+            new = old.with_name(f"cs-9~{j[:8]}_00001_{old.suffix}")
+            old.rename(new)
+            con.execute("UPDATE images SET job = ?, path = ? WHERE id = ?", (j, str(new), iid))
+        path = lambda iid: con.execute("SELECT path FROM images WHERE id = ?", (iid,)).fetchone()[0]  # noqa: E731
+        con.execute("UPDATE queue SET inputs = ? WHERE id = ?", (json.dumps([[path(v1), "v1.mp4"]]), j2))
+        con.execute("UPDATE queue SET inputs = ? WHERE id = ?", (json.dumps([[path(v2), "v2.mp4"]]), j3))
+        con.execute("INSERT INTO submissions (prompt_id, gen_sig, source_id, created, kind) VALUES (?, 'x', ?, 0, 'extend')", (j2, v1))
+        con.execute("INSERT INTO submissions (prompt_id, gen_sig, source_id, created, kind) VALUES (?, 'x', ?, 0, 'extend')", (j3, v2))
+        con.commit()
+        got = lambda iid: [(a["label"], a["kind"]) for a in c.get(f"/api/images/{iid}/artifacts").json()]  # noqa: E731
+        try:
+            events.emit("image.arrived", 0, id=v2, sha="x", job=j2)
+            events.drain()
+            assert got(v2) == [("Before extending", "extended")]
+            events.emit("image.arrived", 0, id=v3, sha="x", job=j3)
+            events.drain()
+            assert got(v3) == [("Before extending", "extended")] * 2  # the first video, then the one extended once
+            back = c.post(f"/api/images/{v3}/undo-extension").json()["id"]
+            events.drain()  # what listens to the video coming back has run
+            assert got(back) == [("Before extending", "extended")]  # its own: the first video
+            card = c.get(f"/api/images/{back}").json()
+            assert card["extended_from"] is not None  # so Retry extension and Undo extension are offered on it
+            first = c.post(f"/api/images/{back}/undo-extension")
+            assert first.status_code == 200 and got(first.json()["id"]) == []
+        finally:
+            con.execute("UPDATE images SET job = NULL WHERE job IN (?, ?, ?)", (j1, j2, j3))
+            con.commit()
