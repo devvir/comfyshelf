@@ -75,12 +75,47 @@ def test_the_videos_sound_is_copied_as_it_is():
         assert [bytes(p) for p in c.demux(c.streams.audio[0]) if p.size] == sound
 
 
-def test_a_part_encoded_otherwise_is_refused_and_the_video_never_encoded_again():
-    video = _encode(32, 16)
+def _decoded(f) -> list:
+    f.seek(0)
+    with av.open(f) as c:
+        return [fr.to_ndarray(format="rgb24") for fr in c.decode(video=0)]
+
+
+def test_a_part_of_another_size_is_refused_and_the_video_never_encoded_again():
     with pytest.raises(append.Mismatch, match="width"):
-        append.append(video, _encode(16, 16, size=(80, 48)))
-    with pytest.raises(append.Mismatch, match="encoder settings"):
-        append.append(video, _encode(16, 16, crf="30"))
+        append.append(_encode(32, 16), _encode(16, 16, size=(80, 48)))
+
+
+def test_a_part_whose_encoder_header_differs_carries_its_own_and_the_video_stays_exactly_as_it_was():
+    """A video encoded with other settings (an older ComfyUI, other colour tags): the part's header goes in its own
+    stream, as an ffmpeg merge does. The video's packets are copied as they are, and every frame of both decodes."""
+    video, part = _encode(32, 16), _encode(17, 16, start=32, crf="30")
+    joined = append.append(video, part)
+    assert _video_packets(joined)[:len(_video_packets(video))] == _video_packets(video)
+    frames = _decoded(joined)
+    assert len(frames) == 49
+    assert all(np.array_equal(a, b) for a, b in zip(frames[:32], _decoded(video)))
+    assert all(np.array_equal(a, b) for a, b in zip(frames[32:], _decoded(part)))
+    again = append.append(joined, _encode(16, 16, start=49, crf="30"))  # extended again
+    assert len(_decoded(again)) == 65
+
+
+def test_the_part_is_encoded_with_the_videos_own_settings():
+    """Colour tags and pixel format read from the video: the headers match, and the part's colours are read alike."""
+    from av.video.reformatter import ColorPrimaries, ColorRange, ColorTrc
+    video = io.BytesIO()
+    with av.open(video, mode="w", format="mp4") as c:  # tagged BT.709 throughout, as an older ComfyUI wrote it
+        v = c.add_stream("libx264", rate=16)
+        v.width, v.height, v.pix_fmt, v.options = 64, 48, "yuv420p", {"crf": "18"}
+        v.codec_context.color_primaries, v.codec_context.color_trc, v.codec_context.colorspace = ColorPrimaries.BT709, ColorTrc.BT709, 1
+        v.codec_context.color_range = ColorRange.MPEG
+        for i in range(16):
+            c.mux(v.encode(av.VideoFrame.from_ndarray(np.full((48, 64, 3), i * 9, dtype=np.uint8), format="rgb24")))
+        c.mux(v.encode(None))
+    part = append.encode_like(video, (np.full((48, 64, 3), 200, dtype=np.uint8) for _ in range(8)), 16.0)
+    video.seek(0)
+    with av.open(video) as a, av.open(part) as b:
+        assert bytes(a.streams.video[0].codec_context.extradata) == bytes(b.streams.video[0].codec_context.extradata)
 
 
 def test_the_rate_is_the_one_the_video_was_encoded_at():

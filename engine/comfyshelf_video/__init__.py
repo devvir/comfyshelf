@@ -141,30 +141,16 @@ class ShelfAppendVideo:
                    "the part encoded like the video at the rate it was made at.")
 
     def join(self, video, part):
-        import io
-        from fractions import Fraction
+        from comfy_api.latest import InputImpl
 
-        import av
-        from comfy_api.latest import InputImpl, Types
-        from comfy_api.latest._input_impl import video_types as vt
-
-        from .append import Mismatch, append, rate_of
+        from .append import Mismatch, append, encode_like, rate_of
         source = video.get_stream_source()
-        rate = rate_of(source)
-        if isinstance(source, io.BytesIO):
-            source.seek(0)
-        with av.open(source) as c:  # the part encoded as the video is: its depth, colours and chroma, as ComfyUI reads them
-            s = c.streams.video[0]
-            depth, space, chroma = vt.video_stream_bit_depth(s), vt.video_stream_color_space(s) or "sRGB", vt.video_stream_chroma_subsampling(s)
-        made = InputImpl.VideoFromComponents(Types.VideoComponents(images=part, audio=None, frame_rate=Fraction(rate)),
-                                             bit_depth=depth, color_space=space, chroma_subsampling=chroma)
-        encoded = io.BytesIO()
-        made.save_to(encoded, format=Types.VideoContainer.MP4, codec=Types.VideoCodec.AUTO)
+        frames = ((part[i, ..., :3] * 255).clamp(0, 255).byte().cpu().numpy() for i in range(part.shape[0]))  # one at a time, as ComfyUI encodes
         try:
-            joined = append(source, encoded)
+            joined = append(source, encode_like(source, frames, rate_of(source)))
         except Mismatch as e:
-            raise ValueError(f"The new part could not be encoded like the video. These differ: {e}. "
-                             "Joining them would mean encoding the video again, so the video was not changed.") from None
+            raise ValueError(f"The new part cannot be joined to this video without encoding the video again. These differ: {e}. "
+                             "The video was not changed.") from None
         return (InputImpl.VideoFromFile(joined),)
 
 
