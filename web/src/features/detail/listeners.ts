@@ -49,3 +49,13 @@ onEvent('image.gone', e => {
   const ids = ((e.data.ids as number[] | undefined) ?? []).filter(i => !moved.has(i));  // a card followed elsewhere is not closed
   if (e.data.how === 'unqueued') closeOn(d => d?.kind === 'image' ? ids.includes(d.id) : d?.kind === 'current' && ids.includes(session().current ?? -1));
 });
+// An image made from the one the side panel shows (an enhancement, an extension, a template's result): the panel
+// shows the new one, once it is here. Only a panel still on the image it was made from moves (this tab's, or one put
+// aside in another tab); the gallery's outlined card follows it there.
+onEvent('image.followed', e => {
+  const was = e.data.was as number, now = e.data.now as number;
+  const on = (d: DetailTarget) => d?.kind === 'image' ? d.id === was : d?.kind === 'current' && session().current === was;
+  const s = session();
+  if (on(s.detail)) s.set(s.detail?.kind === 'current' ? { current: now } : { detail: { kind: 'image', id: now } });
+  for (const tab of Object.keys(kept)) if (kept[tab]?.kind === 'image' && kept[tab]?.id === was) kept[tab] = { kind: 'image', id: now };
+});

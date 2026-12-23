@@ -3078,7 +3078,7 @@ def test_what_a_result_was_made_from_is_its_artifact_and_each_side_keeps_its_own
         assert not orig_path.exists() and art.exists() and c.get(f"/api/images/{enhanced}/artifacts").json()
 
 
-def test_an_extension_keeps_the_video_before_and_can_be_undone_or_tried_again():
+def test_an_extension_keeps_the_video_before_and_can_be_undone_or_tried_again(monkeypatch):
     """Extend: the video before leaves the gallery as an artifact of the longer one, after its own artifacts; a second
     try of the same video gets them too. Undo extension puts the video before back where it was, with its own
     artifacts, and the extension in the trash; the second try keeps its copies. A try made again from a video
@@ -3102,8 +3102,13 @@ def test_an_extension_keeps_the_video_before_and_can_be_undone_or_tried_again():
         for j in (e1, e2):
             con.execute("INSERT INTO submissions (prompt_id, gen_sig, source_id, created, kind) VALUES (?, 'x', ?, 0, 'extend')", (j, video))
         con.commit()
+        said, emit = [], events.emit
+        monkeypatch.setattr(events, "emit", lambda name, profile=None, /, **d: (said.append((name, d)), emit(name, profile, **d))[1])
         events.emit("image.arrived", 0, id=one, sha="x", job=e1)  # the first try arrived, the second still under way
         events.drain()
+        # what showed the video before shows the extension, told before the video before leaves the gallery
+        names = [n for n, _ in said]
+        assert ("image.followed", {"was": video, "now": one}) in said and names.index("image.followed") < names.index("image.gone")
         chain = [("Before hires pass", "step"), ("Before extending", "extended")]
         got = lambda iid: [(a["label"], a["kind"]) for a in c.get(f"/api/images/{iid}/artifacts").json()]  # noqa: E731
         assert got(one) == chain and got(two) == chain and c.get(f"/api/images/{video}").status_code == 404 and not src.exists()

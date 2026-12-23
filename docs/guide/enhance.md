@@ -12,7 +12,8 @@ larger size. You can enhance one image, a selection, or every new image as it ar
 ## Enhance
 
 Right-click an image (or the side panel's image) and choose **Enhance**. An enhancement is a light second pass over
-the image itself. The result is a new image under the same prompt.
+the image itself. The result is a new image under the same prompt. A side panel left open on the image shows the
+enhanced image as soon as it is made. The same goes for a video that is extended or changed by a template.
 
 | Enhancement | What it does | Needs |
 |---|---|---|

@@ -36,6 +36,7 @@ EVENTS: dict[str, str] = {
     "image.changed": "Images were given something: stars, a collection, tags, an attribute. ids, what (the attribute's id).",
     "image.gone": "Images left the library. ids, how: trashed, deleted (for good: shas and their jobs too), missing, or replaced (another picture in its file). was: [card, waiting card] for a job back in line.",
     "image.restored": "Images came back from the trash. ids.",
+    "image.followed": "An image was made from another, which it now stands for (an enhancement, an extension, a template's result): what shows the other one shows this one. was, now (image ids).",
     "artifact.kept": "Pictures were kept as artifacts of the images of these jobs (artifacts.py). jobs.",
     "prompt.rewritten": "The prompt helper's language model answered a rewrite, or could not (app/prompting). id.",
     "machine.load": "The machine's load was read (machine.py). cpu (0-100), ram_used, ram_total, swap_used, swap_total (bytes).",

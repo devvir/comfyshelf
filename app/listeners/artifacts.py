@@ -19,6 +19,9 @@ def original(e: events.Event) -> None:
     c = db.connect()
     kept = False
     r = c.execute("SELECT source_id, source_artifact, kind, keep_source, what FROM submissions WHERE prompt_id = ?", (job,)).fetchone()
+    if r is not None and r["source_id"] and e.data.get("id") and r["kind"] in ("enhance", "auto", "apply", "extend"):
+        # first, before the image it was made from leaves the gallery: the side panel on that one moves to this one
+        events.emit("image.followed", e.profile, was=r["source_id"], now=e.data["id"])
     stay = bool(r and r["keep_source"])  # the choice made where it was asked for: the original stays in the gallery too
     if r is not None and r["kind"] in ("enhance", "auto", "apply") and r["source_id"]:
         label = f"Before {r['what'][0].lower()}{r['what'][1:]}" if r["what"] else "Original"  # what it was used for: Before face

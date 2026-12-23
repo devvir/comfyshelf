@@ -2025,6 +2025,11 @@ test("an enhanced image's original leaves the gallery and is its first artifact,
     const original = (await (await request.get('/api/images', { params: { limit: 1, meta: 'with' } })).json()).items[0];
     expect(original.seed).toBe(515001);
     await expect.poll(async () => (await (await request.get(`/api/images/${original.id}`)).json()).making ?? null, { timeout: 15_000 }).toBeNull();  // made: the image itself
+    // the side panel open on it while it is enhanced: the panel moves to the enhanced image when it arrives
+    await page.goto('/#tab=gallery');
+    await details(cards(page).first());
+    const panel = page.getByRole('complementary', { name: 'Image details' });
+    await expect(panel.getByRole('button', { name: 'Restore' })).toHaveCount(0);  // no earlier version yet
     const sent = await (await request.post('/api/enhance', { data: { image_ids: [original.id], kind: 'textures', seed: 7 } })).json();
     expect(sent.sent, JSON.stringify(sent)).toBe(1);
     await expect.poll(async () => (await request.get(`/api/images/${original.id}`)).status(), { timeout: 30_000 }).toBe(404);  // out of the gallery
@@ -2033,9 +2038,7 @@ test("an enhanced image's original leaves the gallery and is its first artifact,
     const kept = await (await request.get(`/api/images/${made.id}/artifacts`)).json();
     expect(kept.map((a: { label: string; kind: string }) => [a.label, a.kind])).toEqual([['Before textures', 'original']]);  // what it was used for
     expect((await request.get(kept[0].file)).ok()).toBe(true);
-    await page.goto('/#tab=gallery');
-    await details(cards(page).first());
-    await page.getByRole('complementary', { name: 'Image details' }).getByRole('button', { name: 'Restore' }).click();
+    await panel.getByRole('button', { name: 'Restore' }).click();  // the enhanced image's, in the panel that was open, not opened again
     await expect(page.getByText('The earlier version is back in the gallery.')).toBeVisible();
     await expect.poll(total, { timeout: 15_000 }).toBe(before + 2);  // the original back, beside the enhanced one
   } finally {
