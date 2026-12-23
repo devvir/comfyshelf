@@ -22,6 +22,7 @@ class ModelFile(Out):
     folder: int | None = None       # the main it is in: 1 the built-in folder, 2 or 3 (None: only in the store)
     kept: bool = False              # Always keep: never pushed out of a full main
     archived: bool = False          # the store (archive or backup folder) has a copy
+    stored_at: float | None = None  # only the store has it (folder None): since when
     complete: bool | None = None    # False: shorter than its own header says (a download or copy cut short); None: cannot tell
 
 

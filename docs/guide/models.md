@@ -71,9 +71,10 @@ a full main is only deleted from the main, once the backup holds the same file. 
 **With an archive.** The space is divided. A model taken out of a main moves to the archive, and one brought back
 leaves the archive.
 
-**By hand.** Tools > Models shows each model's size, its folder and when it last made an image. Root sees a button
-on each model's row to move it to the archive or backup. Models only there are listed under **In the archive** or
-**In the backup**, with **Restore**. A model that a queued job needs is not moved.
+**By hand.** Tools > Models lists every model in its family, wherever its file is. Each row shows the model's size,
+when it last made an image, and where it is: a main folder, also the archive or backup, or only the archive or
+backup. Root sees the moves that apply on each row: **Archive** (or **To backup**) for a model in a main folder, and
+**Restore** for one only in the archive or backup. A model that a queued job needs is not moved.
 
 **Always keep.** The pin in a model's row keeps it in its main, whatever the max size. Pinning a model that only the
 archive or backup has copies it back to a main at once. When the models marked Always

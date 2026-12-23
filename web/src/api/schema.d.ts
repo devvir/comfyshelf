@@ -6673,6 +6673,8 @@ export interface components {
             size?: number | null;
             /** Source */
             source?: string | null;
+            /** Stored At */
+            stored_at?: number | null;
             /** Used By */
             used_by?: string[] | null;
             /** Words */

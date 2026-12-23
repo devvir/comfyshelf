@@ -2794,7 +2794,7 @@ test('the gallery draws only the cards near the view, and keeps every place whil
   await page.keyboard.press('Escape');
 });
 
-test('Tools > Models with an archive folder: archive a model, find it under In the archive, restore it; Always keep, and the warnings', async ({ page, request }) => {
+test('Tools > Models with an archive folder: archive a model, its row saying it is only in the archive, restore it; Always keep, and the warnings', async ({ page, request }) => {
   await request.post('/api/test/archive?mode=on');
   try {
     await page.goto('/#tab=tools&tool=models');
@@ -2802,14 +2802,13 @@ test('Tools > Models with an archive folder: archive a model, find it under In t
     const row = page.locator('tr').filter({ hasText: 'juggernautXL_ragnarok' });
     await expect(row.getByText('4 KB')).toBeVisible();
     await row.getByRole('button', { name: 'Archive' }).click();
-    // moved by the server's worker: the model is now only in the archive, with a way back
-    await page.getByRole('button', { name: /In the archive/ }).click();
-    const kept = page.locator('tr[data-archived]').filter({ hasText: 'juggernautXL_ragnarok' });
-    await expect(kept).toBeVisible();
+    // moved by the server's worker: the model is now only in the archive, in the same list, with a way back
+    await expect(row.getByText('Only in the archive folder', { exact: false })).toBeVisible();
+    await expect(row).toHaveCount(1);  // one row, wherever the file is
     await expect(row.getByRole('button', { name: 'Archive' })).toHaveCount(0);
-    await kept.getByRole('button', { name: 'Restore' }).click();
+    await row.getByRole('button', { name: 'Restore' }).click();
     await expect(row.getByRole('button', { name: 'Archive' })).toBeVisible();
-    await expect(page.locator('tr[data-archived]')).toHaveCount(0);
+    await expect(row.getByText('Only in the archive folder', { exact: false })).toHaveCount(0);
     // Always keep, and kept models alone over the size limit: the limit cannot be met, and the page says so
     await request.post('/api/test/archive?mode=on&big_gb=2');
     await page.reload();  // (the SDXL group stays open: the page keeps which groups are)

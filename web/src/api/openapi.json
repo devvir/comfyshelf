@@ -8878,6 +8878,17 @@
       ],
       "title": "Source"
      },
+     "stored_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stored At"
+     },
      "used_by": {
       "anyOf": [
        {

@@ -49,6 +49,9 @@ def models():
         """Its file, the main it is in, size, last use, Always keep, whether the store has it, and whether it is whole.
         A model only in the store: its size there, and no main."""
         rel = next((f"{fo}/{f}" for fo in FOLDERS[kind] if f"{fo}/{f}" in disk), None)
+        stored = next((f"{fo}/{f}" for fo in FOLDERS[kind] if f"{fo}/{f}" in held), None)
+        if rel is None and stored:  # gone from the mains since the engine listed it (just archived): only in the store
+            return _stored(stored, held[stored], f, keep, last)
         name = f.replace("\\", "/").rsplit("/", 1)[-1]
         at = disk[rel]["folder"] if rel else None
         whole = model_check.complete_now(at.path / rel, disk[rel]["size"], disk[rel]["mtime"]) if at else None
@@ -75,6 +78,23 @@ def models():
         lo.append({"file": f, "family": fam, "source": src, "images": lora_used.get(strip_ext(f), 0),
                    "short": strip_ext(f), "alias": al.get(("lora", strip_ext(f)), ""), "note": notes.get(("lora", strip_ext(f)), ""),
                    "words": words.get(f.replace("\\", "/").rsplit("/", 1)[-1]), **facts("lora", f)})
+    # the models only the store (the archive or backup folder) holds: in their family's list like any other, saying where
+    # they are, so a model is found in one place wherever it is (Restore on its row)
+    listed = {(r["file"]) for r in den + lo}
+    for rel, x in held.items():
+        top, _, f = rel.partition("/")
+        if rel in disk or f in listed:
+            continue
+        if top in FOLDERS["model"] and f:
+            fam, src = shelf.family_source(f, over, known)
+            den.append({"file": f, "kind": shelf.KIND_LABEL[families.DIFFUSION if top != "checkpoints" else families.CHECKPOINT], "family": fam,
+                        "source": src, "images": used.get(strip_ext(f), 0), "short": strip_ext(f), "alias": al.get(("model", strip_ext(f)), ""),
+                        "note": notes.get(("model", strip_ext(f)), ""), **_stored(rel, x, f, keep, last)})
+        elif top in FOLDERS["lora"] and f:
+            fam, src = shelf.family_source(f, over, {})
+            lo.append({"file": f, "family": fam, "source": src, "images": lora_used.get(strip_ext(f), 0), "short": strip_ext(f),
+                       "alias": al.get(("lora", strip_ext(f)), ""), "note": notes.get(("lora", strip_ext(f)), ""),
+                       "words": words.get(f.rsplit("/", 1)[-1]), **_stored(rel, x, f, keep, last)})
     # which shelf workflows use each VAE / text encoder
     by: dict[str, list[str]] = {}
     for fam in families.FAMILIES:
@@ -85,11 +105,22 @@ def models():
                     if isinstance(v, str):
                         by.setdefault(v, []).append(f"{families.label(fam)}/{w['name']}")
     oth = [{"kind": k, "label": label, "files": [{"file": f, "short": strip_ext(f), "alias": al.get((k, strip_ext(f)), ""), "note": notes.get((k, strip_ext(f)), ""),
-                                                  "used_by": sorted(set(by.get(f, []))), **facts(k, f)} for f in others[k]]}
+                                                  "used_by": sorted(set(by.get(f, []))), **facts(k, f)} for f in others[k]]
+                                       + [{"file": rel.partition("/")[2], "short": strip_ext(rel.partition("/")[2]), "alias": "", "note": "", "used_by": [],
+                                           **_stored(rel, x, rel.partition("/")[2], keep, last)}
+                                          for rel, x in held.items() if rel not in disk and rel.partition("/")[0] in FOLDERS[k]
+                                          and rel.partition("/")[2] not in others[k]]}
            for k, (label, _l) in OTHERS.items()]
     return {"denoisers": _group(den), "loras": _group(lo), "others": oth,
             "families": [[k, f.label] for k, f in families.FAMILIES.items()] + [[k, families.label(k)] for k in families.OTHER_NAMES],
             "unmoved": list(model_folders.unmoved)}
+
+
+def _stored(rel: str, x: dict, f: str, keep, last: dict) -> dict:
+    """The facts of a model only the store holds: no main, its size there, since when it is there."""
+    from .. import archive
+    return {"rel": rel, "folder": None, "size": x["size"], "last_used": last.get(archive._stem(f)), "kept": f.rsplit("/", 1)[-1] in keep,
+            "archived": True, "complete": x["complete"], "stored_at": x["archived_at"]}
 
 
 # where each kind of model is kept, under the models folder (a file is named from one of them, as ComfyUI lists it)
