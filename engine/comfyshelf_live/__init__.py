@@ -83,7 +83,13 @@ try:  # a video's decode gets the card cleared, as far as the machine's memory a
 except Exception as e:  # noqa: BLE001 - a ComfyUI release that names these otherwise: the engine runs as before
     print(f"comfyshelf_live: not freeing the card before video decodes ({e})")
 
-try:  # and so does LTX's latent upsampler
+try:  # a job starts without the last job's models, unless it uses them too (leftovers.py)
+    from .leftovers import let_the_last_jobs_leftovers_go
+    let_the_last_jobs_leftovers_go()
+except Exception as e:  # noqa: BLE001 - a ComfyUI release that names these otherwise: the engine runs as before
+    print(f"comfyshelf_live: not letting the last job's results go when a job starts ({e})")
+
+try:  # LTX's latent upsampler gets the card cleared too (video_decode.py)
     from .video_decode import free_the_card_for_latent_upscales
     free_the_card_for_latent_upscales()
 except Exception as e:  # noqa: BLE001 - a ComfyUI release that names these otherwise: the engine runs as before
