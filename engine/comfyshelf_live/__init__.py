@@ -77,6 +77,12 @@ try:
 except Exception as e:  # noqa: BLE001 - a ComfyUI release that names these otherwise: the engine runs as before
     print(f"comfyshelf_live: not tidying after stopped jobs ({e})")
 
+try:  # a video's decode gets the whole card (video_decode.py)
+    from .video_decode import free_the_card_for_video_decodes
+    free_the_card_for_video_decodes()
+except Exception as e:  # noqa: BLE001 - a ComfyUI release that names these otherwise: the engine runs as before
+    print(f"comfyshelf_live: not freeing the card before video decodes ({e})")
+
 
 try:
     from .precision import keep_the_files_precision
