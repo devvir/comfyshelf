@@ -437,6 +437,8 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
                 "estimate": est_of(r, state).seconds(s["key"]), "space": spaces.get(r["profile"])}
         if not mine(r):  # another space's job: its place in line, and nothing that names it
             return base | {"id": "other", "other": True}
+        if state == "pending" and r["why"]:
+            base["waits"] = r["why"]  # why it is not started though it is its turn (the machine's memory, a model coming back from the archive)
         return base | _public(s, nm) if described else base
 
     runs, free_at = [], []  # free_at: when each engine at work is free again (None: not known)

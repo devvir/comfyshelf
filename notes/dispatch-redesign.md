@@ -63,10 +63,15 @@ those jobs stay queued until they do. As always, they have the chance to say 'no
 
 1. Done: "Wait for a card with room" is bounded and counted, and never waits for a card that is stopped, set aside,
    silent or whose room is not known. The window of jobs looked at counts only jobs the card may take.
-2. How ComfyUI loads a job's models into RAM and onto the card, written down from its source, and an estimator of a
-   job's peak RAM and peak card memory from its graph. (Being reviewed.)
-3. Measuring in the engine: memory that cannot be had back, a peak per job, the card's peak, reported with each job.
-4. One calculation with a reservation for jobs still loading; the first job in line reserved; the reason on the job.
+2. Done for the machine's memory: how ComfyUI holds a model file is in `notes/wan-review.md` (section 7), and
+   `app/ram.py` works a job's figure out from its files. Not yet: the card's memory from the graph (the review's
+   formula for `card_peak`).
+3. Partly: the engine reports its own memory apart from the files it reads through the cache, and the figure kept
+   per set of models is the last run's. Not yet: the peak sampled in the engine itself (it is sampled by the server,
+   once a second, and lost when the server restarts mid-job).
+4. Done: one calculation with memory set aside for jobs still loading (`dispatch.fits_now`); the first job in line
+   waited for (`fits_beside`); the reason on the job. Not yet: an idle engine told to let go of what it holds when
+   the first job needs that memory.
 5. Failures classified, the lesson stored with the job, retries with care, "impossible" only on evidence.
 6. At queueing: the window says when a job will need the machine to itself, or cannot run on it.
 7. Memory taken on a card by other programs: seen, said on the waiting job, with "Send it anyway".

@@ -39,7 +39,7 @@ class Job:
     pin: str | None = None             # the engine root said it runs on ("Run on"): no other takes it
     skips: int = 0                     # how often a job behind it was taken first
     need: int | None = None            # bytes of a card's memory it takes (learned, else its files' sizes); None: not known
-    ram: int | None = None             # bytes of the machine's memory an engine was seen to hold with its models loaded; None: never seen
+    ram: int | None = None             # bytes of the machine's memory an engine's process holds while running it: measured, else worked out from its files (ram.py); None: not known
 
 
 @dataclass(frozen=True)
@@ -65,6 +65,8 @@ class Card:
     room: int | None = None
     busy: bool = False
     usable: bool = True  # it takes jobs like this one: not stopped by root, set aside, silent, or kept for other work
+    ram_now: int | None = None  # bytes of the machine's memory its engine's process holds now (its own; None: it does not say)
+    ram_job: int | None = None  # what the job it runs, or is being handed, takes of the machine's memory (Job.ram); None: not known, or idle
 
 
 def _fits(j: Job, card: Card) -> bool:
@@ -77,55 +79,88 @@ def _will_fit(j: Job, card: Card) -> bool:
     return card.usable and card.room is not None and (j.need is None or j.need <= card.room)
 
 
-def short_of_memory(j: Job, engine: str, ram_free: int, ram_held: int | None) -> bool:
-    """Rule 3: has the machine's memory no room for this job on this engine, while another engine works? Only by
-    what was seen: the memory an engine's process held after a job with these models (j.ram), against what is free
-    and what this engine's process holds now (ram_held), which the job's models replace. Never by the files' sizes:
-    a model moved to the card is no longer in the machine's memory, and a guess kept jobs waiting that run fine.
-    Not known (a set of models never run, an engine that does not say): not held back. Nor is a job root pinned to
-    this engine: root said where it runs."""
-    if j.pin == engine or j.ram is None or ram_held is None:
-        return False
-    return j.ram > ram_free + ram_held
+@dataclass(frozen=True)
+class Memory:
+    """The machine's memory as it is now, in bytes. margin: what is never counted on (a share of the total)."""
+    free: int      # what can still be taken (MemAvailable)
+    total: int
+    margin: int = 0
+
+
+def _left(mem: Memory, cards: dict[str, Card]) -> int:
+    """What a new job can have: what is free, less the margin, less what the jobs other engines run or were just
+    handed will still take (a job handed over a second ago has loaded nothing yet: free memory does not show it)."""
+    return mem.free - mem.margin - sum(max(0, (c.ram_job or 0) - (c.ram_now or 0)) for c in cards.values() if c.busy)
+
+
+def fits_now(j: Job, engine: str, mem: Memory | None, cards: dict[str, Card], ram_held: int | None) -> bool:
+    """Has the machine's memory room for this job on this engine, beside what the other engines run? The job takes
+    the place of what the engine's process holds now (ram_held). Not known (no figure for the job, an engine that
+    does not say): it runs. So does a job root pinned to this engine, and any job while no other engine is at work:
+    alone on the machine is the most room there is."""
+    if mem is None or j.ram is None or ram_held is None or j.pin == engine or not any(c.busy for c in cards.values()):
+        return True
+    return j.ram - ram_held <= _left(mem, cards)
+
+
+def fits_beside(j: Job, head: Job, mem: Memory, cards: dict[str, Card], ram_held: int | None) -> bool:
+    """Would the machine still have room for the line's first job (head) with this one running? Counted: both jobs,
+    and what is taken by everything that is not an engine (ComfyShelf's server, other programs)."""
+    engines_hold = (ram_held or 0) + sum(c.ram_now or 0 for c in cards.values())
+    else_held = max(0, mem.total - mem.free - engines_hold)
+    return (j.ram or 0) + (head.ram or 0) + else_held <= mem.total - mem.margin
+
+
+def waits_for_memory(waiting: list[Job], engine: str, others: dict[str, Card], policy: Policy, room: int | None,
+                     mem: Memory | None, ram_held: int | None) -> tuple[Job, int, int] | None:
+    """When pick took nothing: (the job the engine waits for, the bytes it needs more than the engine holds, the
+    bytes there are) if the machine's memory is why; None otherwise. What the queue says on that job."""
+    if mem is None:
+        return None
+    mine = _mine(waiting, engine, others, policy, room)
+    if not mine or fits_now(mine[0], engine, mem, others, ram_held):
+        return None
+    return mine[0], (mine[0].ram or 0) - (ram_held or 0), max(0, _left(mem, others))
+
+
+def _mine(waiting: list[Job], engine: str, cards: dict[str, Card], policy: Policy, room: int | None) -> list[Job]:
+    """Rules 1 and 2: the jobs this engine may take and does not leave for another card."""
+    here = Card(room=room)
+    may = [j for j in waiting[:policy.window] if j.engine in (None, engine) and j.pin in (None, engine)]
+    return [j for j in may if not policy.fit or _fits(j, here) or j.pin == engine or j.skips >= policy.max_skips
+            or not any(_will_fit(j, c) for c in cards.values())]
 
 
 def pick(waiting: list[Job], engine: str, holds: frozenset[str] = frozenset(), others: dict[str, frozenset[str] | Card] | None = None,
-         policy: Policy = Policy(), room: int | None = None, ram_free: int | None = None, sizes: dict[str, int] | None = None,
-         ram_held: int | None = None) -> Picked | None:
+         policy: Policy = Policy(), room: int | None = None, mem: Memory | None = None, ram_held: int | None = None) -> Picked | None:
     """The job this engine takes, from the line's first `window` jobs. holds: the models it has loaded; room: the
-    bytes a job can have on its card; others: each other engine's card (or just what it has loaded). In order:
+    bytes a job can have on its card; others: each other engine's card (or just what it has loaded); mem: the
+    machine's memory; ram_held: what this engine's own process holds of it. In order:
 
     1. Only jobs this engine may take: not held for another engine, not pinned to another.
     2. Not a job too big for this card that another engine's card is known to have room for and would take
        (policy.fit; off: in order), until the job was passed over max_skips times. A job that fits no such card runs
        on whichever card is free (ComfyUI makes do with the machine's memory: slower, but it runs).
-    3. While another engine is at work: not a job the machine's memory was seen to have no room for
-       (short_of_memory; ram_held: the memory this engine's own process holds). Never a job pinned to this engine.
+    3. The machine's memory (fits_now). The first job left is the line's: if there is room for it now, only jobs
+       there is room for are taken. If there is not, the line's first job is waited for: a job behind it is taken
+       only if there is room for it now and there would still be room for the first one beside it (fits_beside).
+       With no such job, nothing is taken, and the first job says what it waits for (waits_for_memory).
     4. A job passed over max_skips times is taken, the first such.
     5. With models loaded: the first job that loads only what it holds.
     6. With nothing loaded: the first job whose models no other engine holds (that engine will want it).
-    7. Otherwise the first in line.
-    A job held back by rule 3 is passed over like any other, and waited for once passed over max_skips times.
-    sizes: each model file's bytes (for rule 3)."""
+    7. Otherwise the first in line."""
     cards = {k: v if isinstance(v, Card) else Card(holds=v) for k, v in (others or {}).items()}
     here = Card(holds=holds, room=room)
     may = [j for j in waiting[:policy.window] if j.engine in (None, engine) and j.pin in (None, engine)]
-    # rule 2, a preference like any other: bounded by max_skips, and each time a job is left it is passed over once more
-    mine = [j for j in may if not policy.fit or _fits(j, here) or j.pin == engine or j.skips >= policy.max_skips
-            or not any(_will_fit(j, c) for c in cards.values())]
-    short: list[Job] = []  # held back by rule 3
-    if ram_free is not None and any(c.busy for c in cards.values()):
-        short = [j for j in mine if short_of_memory(j, engine, ram_free, ram_held)]
-        mine = [j for j in mine if j not in short]
-        # Smaller jobs behind are taken meanwhile, but not for ever: each time, the job held back is passed over
-        # once more. Passed over max_skips times, it is waited for: this engine takes nothing, so do the others, and
-        # with no engine at work rule 3 no longer holds it back. Not while another engine runs a job as large (its
-        # models at least half as big): that wait would be long, and the memory is truly taken.
-        size = lambda models: sum((sizes or {}).get(m, 0) for m in models)  # noqa: E731
-        due = next((j for j in short if j.skips >= policy.max_skips), None)
-        big = size(due.models) if due else 0  # 0: its files' sizes are not known, and nothing can be said of the other card's job
-        if due and not (big and any(c.busy and 2 * size(c.holds) >= big for c in cards.values())):
-            return None
+    mine = _mine(waiting, engine, cards, policy, room)
+    if not mine:
+        return None
+    head = mine[0]
+    waits = not fits_now(head, engine, mem, cards, ram_held)  # the line's first job has no room yet: it is waited for
+    if waits:
+        mine = [j for j in mine[1:] if fits_now(j, engine, mem, cards, ram_held) and fits_beside(j, head, mem, cards, ram_held)]
+    else:
+        mine = [j for j in mine if fits_now(j, engine, mem, cards, ram_held)]
     if not mine:
         return None
     first = mine[0]
@@ -135,7 +170,6 @@ def pick(waiting: list[Job], engine: str, holds: frozenset[str] = frozenset(), o
         at = may.index(j)
         ahead = tuple(x.id for x in may[:at])  # every job ahead that this engine may take, whatever rule kept it back: each is passed over
         chose = any(x in mine for x in may[:at])  # it was taken ahead of a job this engine could have run now: why says which preference
-        waits = any(x in short for x in may[:at])
         return Picked(j, why if (chose and not waits) or why == PINNED else MEMORY if waits else FITS if left else "", ahead)
 
     if first.pin == engine:

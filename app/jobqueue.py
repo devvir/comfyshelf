@@ -546,16 +546,31 @@ MODEL_FOLDERS = ("checkpoints", "diffusion_models", "unet", "vae", "text_encoder
 _sizes: dict[str, int | None] = {}
 
 
-def _size(models_dir, name: str) -> int | None:
-    """A model file's size in bytes (None: not found here, as with an engine on another machine)."""
+def _file(models_dir, name: str):
+    """A model file where the engine reads it (None: not found here, as with an engine on another machine). A file
+    not found is looked for again the next time: it may have been downloaded since."""
     if not models_dir:
         return None
-    if name not in _sizes:
+    if name not in _files:
         from . import folders
         bases = [models_dir, *(f.path for f in folders.every() if f.slot != 1 and f.reachable())]  # mains first, as the engine
         found = next((p for p in (b / f / name for b in bases for f in MODEL_FOLDERS) if p.is_file()), None)
-        _sizes[name] = found.stat().st_size if found else None
-    return _sizes[name]
+        if found is None:
+            return None
+        _files[name] = found
+    return _files[name]
+
+
+_files: dict = {}
+
+
+def _size(models_dir, name: str) -> int | None:
+    """A model file's size in bytes (None: not found)."""
+    f = _file(models_dir, name)
+    try:
+        return f.stat().st_size if f else None
+    except OSError:
+        return None
 
 
 def _key(models: frozenset[str]) -> str:
@@ -581,7 +596,9 @@ def _seen(c, pid: str, ram: int) -> None:
     least such a job takes, and the only time it is ever seen."""
     models = _models(c, pid)
     if models and ram > 0:
-        c.execute("INSERT INTO needs (models, peak, at, ram) VALUES (?, 0, ?, ?) ON CONFLICT(models) DO UPDATE SET ram = MAX(coalesce(ram, 0), excluded.ram)",
+        # the figure of the last run, not the largest ever: one that was too large (its engine still held another
+        # job's models) is put right by the next run, and can never hold a job back for good
+        c.execute("INSERT INTO needs (models, peak, at, ram) VALUES (?, 0, ?, ?) ON CONFLICT(models) DO UPDATE SET ram = excluded.ram",
                   (_key(models), time.time(), int(ram)))
 
 
@@ -596,11 +613,17 @@ def _learn(c, s: dict | None, pid: str, ram_seen: int = 0) -> None:
     _seen(c, pid, max(ram if isinstance(ram, int) else 0, ram_seen))
 
 
-def _ram(c, pid: str) -> int | None:
-    """The machine's memory a job's engine was seen to hold with its models loaded; None: never seen (not guessed)."""
+def _ram(c, pid: str, models_dir=None) -> int | None:
+    """What an engine's process holds of the machine's memory while running this job: as measured for its models
+    (_seen), else worked out from its model files (ram.estimate). None: neither is known."""
+    from . import ram
     models = _models(c, pid)
-    r = c.execute("SELECT ram FROM needs WHERE models = ?", (_key(models),)).fetchone() if models else None
-    return r["ram"] if r else None
+    if not models:
+        return None
+    r = c.execute("SELECT ram FROM needs WHERE models = ?", (_key(models),)).fetchone()
+    if r and r["ram"]:
+        return r["ram"]
+    return ram.estimate([_file(models_dir, m) for m in sorted(models)]) if models_dir else None
 
 
 def _again(c, run: dict, eng: engines.Engine, all_: engines.Engines) -> bool:
@@ -615,6 +638,32 @@ def _again(c, run: dict, eng: engines.Engine, all_: engines.Engines) -> bool:
               (_top(c), better.id, run["id"]))
     c.commit()
     return True
+
+
+def _gb(n: int) -> str:
+    return f"{n / 2 ** 30:.0f}"
+
+
+def _margin() -> float:
+    """The share of the machine's memory never counted on (root's setting)."""
+    from . import prefs
+    return float(prefs.now().comfy.cards.margin) / 100
+
+
+def _memory(policy_margin: float = 0.0):
+    """The machine's memory as it is now (dispatch.Memory); None where the system does not say."""
+    v = {}
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                k, _, rest = line.partition(":")
+                if k in ("MemTotal", "MemAvailable"):
+                    v[k] = int(rest.split()[0]) * 1024
+    except (OSError, ValueError):
+        return None
+    if len(v) < 2:
+        return None
+    return dispatch.Memory(free=v["MemAvailable"], total=v["MemTotal"], margin=int(v["MemTotal"] * policy_margin))
 
 
 def _ram_free() -> int | None:
@@ -779,16 +828,23 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             took = dispatch.pick(line, eng.id, policy=policy)
         else:
             where = eng.client.models_dir
-            line = [dispatch.Job(r["id"], ok(r["engine"]), _models(c, r["id"]), ok(r["pin"]), r["skips"], _need(c, r["id"], where), _ram(c, r["id"])) for r in rows]
-            at_work = {all_.of(r).id for r in running_jobs(c)} | set(_taking.values())
+            line = [dispatch.Job(r["id"], ok(r["engine"]), _models(c, r["id"]), ok(r["pin"]), r["skips"], _need(c, r["id"], where), _ram(c, r["id"], where)) for r in rows]
+            # each other engine: what it holds, and the job it runs or was just handed with what that job will take
+            jobs_of = {all_.of(r).id: r["id"] for r in running_jobs(c)} | {e: p for p, e in _taking.items()}
             keep = _kept_for_inspect(all_, c)
             away = engines.stopped(c)
-            others = {e.id: dispatch.Card(_holds(c, e), e.room, e.id in at_work, usable=not (e.id in away or e.aside or e.silent_since or e is keep))
+            others = {e.id: dispatch.Card(_holds(c, e), e.room, e.id in jobs_of, usable=not (e.id in away or e.aside or e.silent_since or e is keep),
+                                          ram_now=e.ram, ram_job=_ram(c, jobs_of[e.id], where) if e.id in jobs_of else None)
                       for e in all_ if e is not eng}
-            sizes = {m: _size(where, m) or 0 for ms in [*(j.models for j in line), *(o.holds for o in others.values())] for m in ms}
-            took = dispatch.pick(line, eng.id, _holds(c, eng), others, policy, eng.room, _ram_free(), sizes, eng.ram)
-            # nothing taken that would be, were memory not counted: the card says so (it looks idle with jobs waiting)
-            eng.waits = not took and bool(line) and dispatch.pick(line, eng.id, _holds(c, eng), others, policy, eng.room, None, sizes) is not None
+            mem = _memory(policy_margin=_margin())
+            took = dispatch.pick(line, eng.id, _holds(c, eng), others, policy, eng.room, mem, eng.ram)
+            # nothing taken for want of memory: the card says so, and so does the job it waits for (it looks idle with jobs waiting)
+            wait = None if took else dispatch.waits_for_memory(line, eng.id, others, policy, eng.room, mem, eng.ram)
+            eng.waits = wait is not None
+            if wait:
+                say = f"Waiting for memory. It needs {_gb(wait[1])} GB and {_gb(wait[2])} GB are free."
+                c.execute("UPDATE queue SET why = ? WHERE id = ? AND coalesce(why, '') != ?", (say, wait[0].id, say))
+                c.commit()
         nxt = took and c.execute(f"SELECT * FROM queue WHERE id = ? AND state = '{JOB.WAITING}'", (took.job.id,)).fetchone()
         nxt = dict(nxt) if nxt else None
         if nxt:

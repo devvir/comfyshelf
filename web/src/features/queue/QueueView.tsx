@@ -410,7 +410,7 @@ export function QueueView() {
                 onDragEnd={() => { setDragging(false); setDrop(null); }}>
                 <td><ExpandButton open={open} label="Details" onToggle={() => { const o = new Set(st.open); if (open) o.delete(j.id); else o.add(j.id); useSel.setState({ open: o }); }} /></td>
                 <td className={`mono ${s.pos}`}>{j.pos}</td>
-                <Cells j={j} tags={<>{j.dup_of && <Tag title="Duplicate of an earlier job">repeat</Tag>}{j.made && <Tag title="Image already generated">generated</Tag>}{j.card && <Tag title="Runs on this card">{j.card}</Tag>}</>} />
+                <Cells j={j} tags={<>{j.dup_of && <Tag title="Duplicate of an earlier job">repeat</Tag>}{j.made && <Tag title="Image already generated">generated</Tag>}{j.card && <Tag title="Runs on this card">{j.card}</Tag>}{j.waits && <Tag tone="warn" title={j.waits}>Waiting</Tag>}</>} />
                 <td className="mono">{dur(j.estimate)}</td><td className="mono">{d.paused || !runsQueue() ? '' : j.starts ? at(j.starts) : '?'}</td>
                 <td className={s.side}><Panel id={j.id} /></td>
               </tr>

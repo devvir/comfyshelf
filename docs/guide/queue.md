@@ -93,11 +93,21 @@ run in the order shown:
 
 - A card takes a job it already has the model for, so models are loaded less often (**Prefer the loaded model**).
 - A job that needs more memory than a card has free waits for a card with room, and the free card takes a smaller
-  job behind it (**Wait for a card with room**). The Queue marks such a job *Fits this card*.
+  job behind it (**Wait for a card with room**). The Queue marks such a job *Fits this card*. A job is left this way
+  only for a card that has the room and is taking jobs, and counts as passed over each time.
+- Two jobs run side by side only when the machine's memory has room for both. The memory a job will take is set
+  aside when a card takes the job. When the first job in line has no room yet, the cards take only jobs that leave
+  room for it, or wait. The waiting job is marked *Waiting*, and its tooltip says how much memory it needs and how
+  much is free. **Memory kept free** sets the reserve.
 - A job that runs out of memory on one card is tried once on a card with more room.
 - A job passed over many times is taken next.
 
 A job taken ahead of others says why in the Queue, for example *Same model*.
+
+How much memory a job takes is measured the first time a job with the same models runs. Before that it is worked
+out from the model files. Two files of the same model can differ a lot here: a file in a quantized layout, such as
+ComfyUI's scaled fp8 or GGUF, is read through the system's file cache and shared by the cards, while a plain fp8 or
+fp16 file is copied into memory once per card.
 
 Root sees each card above the queue, with what it is doing and how much of its memory is free. Root can also keep
 waiting jobs for one card: right click the jobs, then **Run on**. **Any card** frees them again.
@@ -129,6 +139,7 @@ with the reason when the pointer is on it.
 |---|---|
 | Prefer the loaded model | On |
 | Wait for a card with room | On |
+| Memory kept free | 6% of the machine's memory |
 | Look ahead | 20 jobs |
 | Passed over at most | 10 times |
 | Set a card aside after | 3 failures in a row |
