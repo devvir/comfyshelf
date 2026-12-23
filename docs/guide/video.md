@@ -140,8 +140,8 @@ in it. Ctrl+click in the menu queues at once with the template's settings; Shift
 several videos selected, the same settings go to each one.
 
 Seeds work as in New task. **Random seeds** queues that many jobs, each with a new seed, to pick the best take. A
-list such as `42` or `40-45` queues one job for each seed, to make a part again exactly. **Retry extension** also
-offers the seed the extension was made with.
+list such as `42` or `40-45` queues one job for each seed, to make a part again exactly. **Retry extension** starts on
+the seed the extension was made with, so only what you change differs. Pick **Random seeds** for a new take.
 
 **Extend** starts its prompt from the latest prompt the video was made with. Extend a video, look at the new part,
 and extend the result again. A long shot grows part by part this way.
@@ -165,7 +165,7 @@ made by extending another has two more entries in its Extend menu:
 
 | Entry | What it does |
 |---|---|
-| Retry extension | Opens Extend for the video before, with this extension's prompt and settings and a new seed. With **Keep the current video** off, the default, this extension goes to the trash once the new one is made |
+| Retry extension | Opens Extend for the video before, with this extension's prompt, settings and seed. With **Keep the current video** off, the default, this extension goes to the trash once the new one is made |
 | Undo extension | Puts the video before back in the gallery and moves this extension to the trash |
 
 Takes of the same video sit side by side in the gallery, each with the earlier versions as its artifacts. Keep the

@@ -2443,8 +2443,8 @@ test("a video's Extend and Enhance menus: the templates that work on a video, ea
     await r.fulfill({ response: await r.fetch({ url: `/api/canvas/template?path=${encodeURIComponent(asked)}` }) });
   });
   await page.route(/\/api\/apply\/\d+\/settings\?.*extend/, async r => {  // an engine with Wan 2.2 (this one has none)
-    const res = await r.fetch();
-    await r.fulfill({ response: res, json: { ...await res.json(), missing: [] } });
+    const res = await r.fetch();  // a try made again: the seed it was made with
+    await r.fulfill({ response: res, json: { ...await res.json(), missing: [], ...(r.request().url().includes('retry=true') ? { seed: 1234 } : {}) } });
   });
   await page.route(/\/api\/apply$/, async r => {
     if (r.request().method() !== 'POST') return r.fallback();
@@ -2510,9 +2510,10 @@ test("a video's Extend and Enhance menus: the templates that work on a video, ea
   expect(settingsAsked).toContain('retry=true');
   // the video tried again: to the trash unless kept
   await expect(dialog.getByRole('switch', { name: 'Keep the current video' })).not.toBeChecked();
+  await expect(dialog.getByRole('radio', { name: 'This same seed (1234)' })).toBeChecked();  // the try's own seed, until changed
   await dialog.getByRole('button', { name: 'Queue', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  expect(sent).toMatchObject({ artifact: 77, retry: true, keep_original: false });
+  expect(sent).toMatchObject({ artifact: 77, retry: true, keep_original: false, seeds: { mode: 'list', spec: '1234' } });
   await extend();
   await menu(page).getByText('Undo extension', { exact: true }).click();
   await expect(page.getByText('The extension is in the trash. The video before it is back in the gallery.')).toBeVisible();

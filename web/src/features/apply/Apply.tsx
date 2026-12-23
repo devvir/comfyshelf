@@ -55,7 +55,9 @@ function Window({ req, close }: { req: ApplyRequest; close: () => void }) {
   // loaded from the archive or backup: the template's own files while their setting still names them, and any file picked here
   const picked = useStoredOnly((data?.settings ?? []).map(s => { const v = s.name in edits ? edits[s.name] : s.value; return typeof v === 'string' ? v : null; }));
   const archived = [...new Set([...(data?.archived ?? []).filter(m => !m.setting || (m.setting in edits ? edits[m.setting] : data!.settings.find(s => s.name === m.setting)?.value) === m.name).map(m => m.name), ...picked])];
-  const start = useSeedDefaults(1), [seeds, setSeeds] = useState<Seeds>(start), [seedsSet, setSeedsSet] = useState(false);
+  const start = useSeedDefaults(1), [chosenSeeds, setSeeds] = useState<Seeds>(start), [seedsSet, setSeedsSet] = useState(false);
+  // a try made again starts on its own seed; otherwise the seeds as New task starts them, until changed here
+  const seeds = seedsSet || data?.seed == null ? chosenSeeds : { ...chosenSeeds, mode: 'same' as const };
   const seeded = !!data?.settings.some(s => s.random);  // a seed on the box: chosen below, as in New task
   const valueOf = (s: ApplySetting) => s.name in edits ? edits[s.name] : s.value;
   const n = req.ids.length * (seeded ? perFile(seeds) : 1);
