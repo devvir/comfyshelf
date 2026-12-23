@@ -23,8 +23,8 @@ def _nodes(wf: dict) -> list[dict]:
 
 def _source_unets(graph: dict | None) -> list[str]:
     """The diffusion model files a generation's workflow (its API form) loaded."""
-    return [n["inputs"]["unet_name"] for n in (graph or {}).values()
-            if isinstance(n, dict) and n.get("class_type") in UNET and isinstance((n.get("inputs") or {}).get("unet_name"), str)]
+    return [n["inputs"]["unet_name"] for n in (graph or {}).values()  # any loader of one: GGUF's, MultiGPU's, a pack's
+            if isinstance(n, dict) and isinstance((n.get("inputs") or {}).get("unet_name"), str)]
 
 
 def _pair(files: list[str]) -> tuple[str, str] | None:
@@ -68,6 +68,13 @@ def choose(wf: dict, defs, source: dict | None, default=None) -> dict[str, str]:
     mine = _pair([f for f, _ in unets])
     theirs = _pair(_source_unets(source))
     have_unets = sorted({h for _, hv in unets for h in hv})
+    # a template with one half of a pair only (Redraw: the low-noise model draws detail): that half of the file's own pair
+    half = [f for f, _ in unets if families.noise_role(f)] if not mine else []
+    if len(half) == 1:
+        role = families.noise_role(half[0])
+        same = next((x for x in _source_unets(source) if families.noise_role(x) == role), None)
+        if same and same != half[0] and _same_kind(same, half[0]) and families.present(same, have_unets):
+            out[half[0]] = same
     picked = default(mine[0], have_unets) if mine and default else None
     if mine and theirs and _same_kind(theirs[0], mine[0]) and all(families.present(f, have_unets) for f in theirs):
         out = {mine[0]: theirs[0], mine[1]: theirs[1]}

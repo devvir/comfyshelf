@@ -205,8 +205,11 @@ def test_extend_starts_on_the_gguf_model_the_video_was_made_with(monkeypatch):
     monkeypatch.setattr(applying.shelf_mod, "known_families", lambda c: {})
     source = {"1": {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": high}}, "2": {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": low}}}
     monkeypatch.setattr(applying, "_source_of", lambda c, iid, artifact=None: source)
-    got = {s["name"]: s for s in applying.settings(1, "local:shelf/Video/wan22_extend_video.json")["settings"]}
-    assert got["Wan high-noise model"]["value"] == high and got["Wan low-noise model"]["value"] == low
+    for t in ("wan22_extend_video", "wan22_extend_video_svi"):  # Extend, and Extend, same person: the same
+        got = {s["name"]: s for s in applying.settings(1, f"local:shelf/Video/{t}.json")["settings"]}
+        assert got["Wan high-noise model"]["value"] == high and got["Wan low-noise model"]["value"] == low, t
+    # Redraw has the low-noise half only: the low-noise half of the video's own pair
+    assert {s["name"]: s["value"] for s in applying.settings(1, "local:shelf/Video/wan22_redraw_video.json")["settings"]}["Wan low-noise model"] == low
     # the video's model by default, not alone: the template's own (image to video) is offered too, though the
     # GGUF's name says it makes both kinds
     assert got["Wan high-noise model"]["options"] == [base[0], high] and got["Wan low-noise model"]["options"] == [base[1], low]
@@ -241,3 +244,46 @@ def test_your_default_model_comes_after_the_videos_own_and_before_the_templates(
     assert choose(wf, defs, made_with, default) == {base[0]: other[0], base[1]: other[1]}  # the video's own first
     defaults.choose(c, high, "", [], False)
     assert defaults.kinds_of(c, high) == [] and choose(wf, defs, None, default) == {}  # none: the template's own
+
+
+def test_every_video_window_starts_on_the_gguf_pair_a_video_was_made_with(monkeypatch):
+    """Each Wan 2.2 template that works on a video, for a video made by any Wan 2.2 template with a GGUF pair: every
+    Wan 2.2 model the window starts on is that video's own (Redraw: its low-noise half)."""
+    import copy
+    from types import SimpleNamespace
+
+    from app import canvas, families
+    high, low = "Wan/Wan2.2-T2V_I2V-RemixHigh-GGUF-Q8_0.gguf", "Wan/Wan2.2-T2V_I2V-RemixLow-GGUF-Q8_0.gguf"
+
+    def defs(t):
+        d = DEFS("UNETLoader" if t == "UnetLoaderGGUF" else t)
+        if t == "UnetLoaderGGUF" and d:
+            d = copy.deepcopy(d)
+            d["input"]["required"]["unet_name"] = [[high, low]]
+        return d
+    monkeypatch.setattr(applying, "_defs", lambda fresh=False: SimpleNamespace(get=defs))
+    monkeypatch.setattr(applying, "_latest_prompt", lambda c, iid, artifact=None: None)
+    monkeypatch.setattr(applying.db, "connect", lambda: None)
+    monkeypatch.setattr(applying.db, "aliases", lambda c: {})
+    monkeypatch.setattr(applying.shelf_mod, "family_overrides", lambda c: {})
+    monkeypatch.setattr(applying.shelf_mod, "known_families", lambda c: {})
+
+    def made_with_gguf(wf):  # the job as the engine ran it, its Wan 2.2 loaders given the GGUF pair
+        g = canvas.to_api(copy.deepcopy(wf), defs)
+        for n in g.values():
+            role = families.noise_role(str(n["inputs"].get("unet_name", ""))) if n.get("class_type") == "UNETLoader" else None
+            if role:
+                n["class_type"], n["inputs"] = "UnetLoaderGGUF", {"unet_name": high if role == "high" else low}
+        return g
+    files = sorted((ROOT / "Video").glob("wan22*.json"))
+    made = {f.stem: made_with_gguf(json.loads(f.read_text())) for f in files}
+    made = {k: g for k, g in made.items() if any(n["class_type"] == "UnetLoaderGGUF" for n in g.values())}
+    windows = [f.stem for f in files if (json.loads(f.read_text()).get("extra") or {}).get("shelf", {}).get("applies_to") == "videos"]
+    assert len(made) > 10 and {"wan22_extend_video", "wan22_extend_video_svi", "wan22_redraw_video"} <= set(windows)
+    for by, source in made.items():
+        monkeypatch.setattr(applying, "_source_of", lambda c, iid, artifact=None, source=source: source)
+        for t in windows:
+            for s in applying.settings(1, f"local:shelf/Video/{t}.json")["settings"]:
+                v = s.get("value")
+                if isinstance(v, str) and families.noise_role(v) and "wan2.2" in v.lower():
+                    assert v in (high, low), (by, t, s["name"], v)
