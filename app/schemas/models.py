@@ -23,6 +23,8 @@ class ModelFile(Out):
     kept: bool = False              # Always keep: never pushed out of a full main
     archived: bool = False          # the store (archive or backup folder) has a copy
     stored_at: float | None = None  # only the store has it (folder None): since when
+    versions: bool = False          # a text encoder or VAE with other versions or remixes on disk (encoders.py)
+    chosen: bool = False            # the one used wherever a workflow names another of its versions
     makes: list[str] = []           # what it makes: t2i, i2i, t2v, i2v, v2v (makes.py)
     makes_source: str | None = None  # how that was told: set / template / name / family
     complete: bool | None = None    # False: shorter than its own header says (a download or copy cut short); None: cannot tell

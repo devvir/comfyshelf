@@ -8,7 +8,7 @@ import { refresh, useArchive, useModels } from '../../api/queries';
 import type { ModelFile } from '../../api/types';
 import { baseName, bytes, day } from '../../lib/format';
 import { useUi } from '../../store/ui';
-import { Accordion, CopyWords, Dropdown, Group, IconButton, InlineEdit, MultiPicker, Notice, Segmented, Stack, TabView, Table, ask, tableText, toast, toastError } from '../../ui';
+import { Accordion, Button, CopyWords, Dropdown, Group, IconButton, InlineEdit, MultiPicker, Notice, Segmented, Stack, TabView, Table, ask, tableText, toast, toastError } from '../../ui';
 import { isRoot } from '../../app/who';
 import { NoteInput } from '../names/NoteInput';
 import { matches, useToolSearch } from '../../app/tools';
@@ -96,7 +96,11 @@ export function ModelsView() {
               <td className="mono" title={r.file} data-row>{sub === 'others' ? r.file : baseName(r.file)}{sub !== 'others' && r.file !== baseName(r.file) && <div className={tableText.folder}>{r.file.slice(0, -baseName(r.file).length)}</div>}{r.folder == null && r.rel
                 ? <div className={tableText.folder}>{`Only in the ${store} folder${r.stored_at ? ` since ${day(r.stored_at)}` : ''}`}</div>
                 : !!r.folder && r.folder !== 1 && <div className={tableText.folder}>{`Folder ${r.folder}${r.archived ? `, and in the ${store} folder` : ''}`}</div>}
-              {r.folder === 1 && r.archived && <div className={tableText.folder}>{`Also in the ${store} folder`}</div>}</td>
+              {r.folder === 1 && r.archived && <div className={tableText.folder}>{`Also in the ${store} folder`}</div>}
+              {sub === 'others' && r.versions && <div><Button size="compact-xs" tone={r.chosen ? 'primary' : 'default'} aria-pressed={!!r.chosen}
+                title={r.chosen ? 'Used in place of its other versions' : 'Use in place of its other versions'} disabled={!root}
+                onClick={async () => { try { await ok(client.PUT('/api/models/use', { body: { file: r.file, on: !r.chosen } })); refresh.models(); } catch (e) { toastError(e); } }}>
+                {r.chosen ? 'Used by default' : 'Use by default'}</Button></div>}</td>
               {sub === 'others' ? <><td className={tableText.prompt} data-row data-label="Used by">{r.used_by?.join(', ') || <span className="muted">—</span>}</td>
                 <td className="mono" data-label="Size"><Size bytes={r.size} whole={r.complete} /></td></> : <>
                 {den && <td className="mono">{r.kind}</td>}<td data-label="Family"><Stack gap={4}><FamilyPick r={r} fams={fams} />

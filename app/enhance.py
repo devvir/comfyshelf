@@ -22,7 +22,7 @@ from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
-from . import comfy, comfymeta, db, jobqueue, jobvalues, made, pipeline, prefs, workflow, users
+from . import comfy, comfymeta, db, encoders, jobqueue, jobvalues, made, pipeline, prefs, workflow, users
 from .generate import GenError, _taken
 from .graph import Graph, check as check_graph
 from .states import IMG
@@ -231,6 +231,7 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
             # the enhanced image goes where its source is (its prompt takes the source's values where it has none), and says how it was enhanced
             from .attributes import creation
             from .attributes.modules import core_post
+            encoders.apply(c, client, graph)  # the text encoders and VAEs you chose, in place of their other versions
             given = {**creation.to_prompt(c, graph, creation.of_image(c, r["id"], users.profile_id()), users.profile_id(), fill=True), core_post.ID: how_enhanced}
             sub = (workflow.signature(whole or graph), r["id"], seed, time.time(), "auto" if which == "auto" else "enhance", batch, users.profile_id(),
                    int(bool(req.get("keep_original"))), what)

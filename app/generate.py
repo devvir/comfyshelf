@@ -11,6 +11,7 @@ on the engine but its model lists, and those only before it first gave them (com
 """
 from __future__ import annotations
 
+import copy
 import functools
 import json
 import random
@@ -23,7 +24,7 @@ from concurrent.futures import Future
 
 from pathlib import Path
 
-from . import archive, canvas, comfy, comfymeta, converting, db, families, jobqueue, jobvalues, media, workflow, users
+from . import archive, canvas, comfy, comfymeta, converting, db, encoders, families, jobqueue, jobvalues, media, workflow, users
 from . import graph as graph_mod
 from . import shelf as shelf_mod
 from .anatomy import Anatomy, text_key
@@ -243,7 +244,10 @@ class Offer:
             g, a = w["graph"], w["anatomy"]
             if model and a.loader:
                 g = _companions(g, a, model, self.client)
-                a = a if g is w["graph"] else Anatomy(g)
+            mine = copy.deepcopy(g)
+            if encoders.apply(self.c, self.client, mine):  # the text encoders and VAEs you chose, in place of their other versions
+                g = mine
+            a = a if g is w["graph"] else Anatomy(g)
             self._ready[key] = (g, a, shelf_mod.missing(self.client, g), w["graph"])  # the workflow is held: its id stays its own
         return self._ready[key][:3]
 

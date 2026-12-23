@@ -16,7 +16,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import canvas, comfy, comfymeta, context, db, engine_files, families, inpaint, jobqueue, jobvalues, made, may, media, templates, users, workflow
+from .. import canvas, comfy, comfymeta, context, db, encoders, engine_files, families, inpaint, jobqueue, jobvalues, made, may, media, templates, users, workflow
 from .. import graph as graph_mod
 from .. import shelf as shelf_mod
 from .. import schemas as S
@@ -493,6 +493,7 @@ def queue(body: ApplyIn):
                 job = graph_mod.used(canvas.to_api(wf, defs.get), defs.get, None)
             except canvas.CanvasError as e:
                 raise HTTPException(422, str(e)) from None
+            encoders.apply(c, context.comfy_client, job)  # the text encoders and VAEs you chose, in place of their other versions
             problems = graph_mod.check(job, defs.get)
             if problems:
                 raise HTTPException(422, "; ".join(problems[:5]))

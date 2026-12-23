@@ -117,6 +117,17 @@ to video. For a model of such a family, the row also says what the model makes: 
 its name (`i2v`, `t2v`, `ti2v`...), or else everything its family makes. Root can correct it there, and pick more
 than one kind. New task offers only the models that make what its window makes.
 
+### Text encoders and VAEs
+
+Many text encoders and VAEs come in several versions: the same file in another precision (bf16, int8, NVFP4, a GGUF),
+or a remix of it. A workflow that names one version uses another one you have, without asking you to download
+anything.
+
+When you have more than one version, Tools > Models, under Others, shows **Use by default** on each of them. Press it
+on the one you want. Every workflow ComfyShelf builds then uses it in place of its other versions: New task, Convert
+to video, Enhance and the templates' windows. A workflow you open on the canvas is left as it is. New task also shows
+**Text encoder** and **VAE** settings, to pick another version for one job.
+
 ### The Workflows tab
 
 **Workflows** (Tools) shows each family you have models for:

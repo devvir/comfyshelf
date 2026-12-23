@@ -106,8 +106,13 @@ def models():
                     v = n.get("inputs", {}).get(k) if isinstance(n, dict) else None
                     if isinstance(v, str):
                         by.setdefault(v, []).append(f"{families.label(fam)}/{w['name']}")
+    from .. import encoders
+    picks = encoders.chosen(c)
+    grouped = {k: {f: g for g, fs in encoders.groups(others[k]).items() for f in fs if len(fs) > 1} for k in others}
     oth = [{"kind": k, "label": label, "files": [{"file": f, "short": strip_ext(f), "alias": al.get((k, strip_ext(f)), ""), "note": notes.get((k, strip_ext(f)), ""),
-                                                  "used_by": sorted(set(by.get(f, []))), **facts(k, f)} for f in others[k]]
+                                                  "used_by": sorted(set(by.get(f, []))), **facts(k, f),
+                                                  "versions": f in grouped[k], "chosen": f in grouped[k] and picks.get(grouped[k][f]) == f}
+                                                 for f in others[k]]
                                        + [{"file": rel.partition("/")[2], "short": strip_ext(rel.partition("/")[2]), "alias": "", "note": "", "used_by": [],
                                            **_stored(rel, x, rel.partition("/")[2], keep, last)}
                                           for rel, x in held.items() if rel not in disk and rel.partition("/")[0] in FOLDERS[k]
@@ -125,6 +130,27 @@ def _makes(f: str, family: str | None, said: dict) -> dict:
     from .. import makes
     kinds, how = makes.of(f, family, said)
     return {"makes": kinds, "makes_source": how}
+
+
+class UseIn(BaseModel):
+    file: str
+    on: bool  # False: no file chosen for its group (each workflow uses the version it names)
+
+
+@router.put("/api/models/use", response_model=S.Ok, dependencies=[may.root])
+def model_use(body: UseIn):
+    """A text encoder or VAE used wherever a workflow names another version of it, or a remix of it (encoders.py)."""
+    from .. import encoders
+    client = context.comfy_client
+    try:
+        lists = [sorted({f for cls, key in loaders for f in client.combo(cls, key)}) for _l, loaders in OTHERS.values()]
+    except comfy.ComfyError as e:
+        raise HTTPException(502, str(e))
+    have = next((fs for fs in lists if body.file in fs), None)  # its own kind's files: a VAE is no version of a text encoder
+    if have is None:
+        raise HTTPException(404, "ComfyUI does not have this file.")
+    encoders.choose(db.connect(), body.file, have, body.on)
+    return {"ok": True}
 
 
 class MakesIn(BaseModel):

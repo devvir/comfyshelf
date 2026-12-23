@@ -2805,6 +2805,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/models/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Model Use
+         * @description A text encoder or VAE used wherever a workflow names another version of it, or a remix of it (encoders.py).
+         */
+        put: operations["model_use_api_models_use_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notes": {
         parameters: {
             query?: never;
@@ -6669,6 +6689,11 @@ export interface components {
              * @default false
              */
             archived?: boolean;
+            /**
+             * Chosen
+             * @default false
+             */
+            chosen?: boolean;
             /** Complete */
             complete?: boolean | null;
             /** Family */
@@ -6711,6 +6736,11 @@ export interface components {
             stored_at?: number | null;
             /** Used By */
             used_by?: string[] | null;
+            /**
+             * Versions
+             * @default false
+             */
+            versions?: boolean;
             /** Words */
             words?: string[] | null;
         };
@@ -8161,6 +8191,13 @@ export interface components {
         UseBody: {
             /** Final */
             final: string;
+        };
+        /** UseIn */
+        UseIn: {
+            /** File */
+            file: string;
+            /** On */
+            on: boolean;
         };
         /** UserIn */
         UserIn: {
@@ -13350,6 +13387,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["MakesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    model_use_api_models_use_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UseIn"];
             };
         };
         responses: {

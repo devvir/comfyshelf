@@ -8778,6 +8778,11 @@
       "title": "Archived",
       "type": "boolean"
      },
+     "chosen": {
+      "default": false,
+      "title": "Chosen",
+      "type": "boolean"
+     },
      "complete": {
       "anyOf": [
        {
@@ -8948,6 +8953,11 @@
        }
       ],
       "title": "Used By"
+     },
+     "versions": {
+      "default": false,
+      "title": "Versions",
+      "type": "boolean"
      },
      "words": {
       "anyOf": [
@@ -13395,6 +13405,24 @@
      "final"
     ],
     "title": "UseBody",
+    "type": "object"
+   },
+   "UseIn": {
+    "properties": {
+     "file": {
+      "title": "File",
+      "type": "string"
+     },
+     "on": {
+      "title": "On",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "file",
+     "on"
+    ],
+    "title": "UseIn",
     "type": "object"
    },
    "UserIn": {
@@ -21874,6 +21902,45 @@
      }
     },
     "summary": "Model Makes"
+   }
+  },
+  "/api/models/use": {
+   "put": {
+    "description": "A text encoder or VAE used wherever a workflow names another version of it, or a remix of it (encoders.py).",
+    "operationId": "model_use_api_models_use_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UseIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Model Use"
    }
   },
   "/api/notes": {
