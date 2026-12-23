@@ -3718,60 +3718,64 @@
      },
      {
       "id": 67,
-      "type": "ResizeImageMaskNode",
+      "type": "ShelfResizeVideo",
       "pos": [
        20240,
        0
       ],
       "size": [
        340,
-       236
+       262
       ],
       "flags": {},
       "order": 27,
       "mode": 0,
       "inputs": [
        {
-        "name": "input",
-        "type": "COMFY_MATCHTYPE_V3",
+        "name": "frames",
+        "type": "IMAGE",
         "link": 113
        },
        {
-        "name": "resize_type.width",
+        "name": "width",
         "type": "INT",
-        "link": 114,
-        "widget": {
-         "name": "resize_type.width"
-        }
+        "link": 114
        },
        {
-        "name": "resize_type.height",
+        "name": "height",
         "type": "INT",
-        "link": 115,
-        "widget": {
-         "name": "resize_type.height"
-        }
+        "link": 115
        }
       ],
       "outputs": [
        {
-        "name": "resized",
-        "type": "COMFY_MATCHTYPE_V3",
+        "name": "frames",
+        "type": "IMAGE",
         "links": [
          122
         ],
         "slot_index": 0
+       },
+       {
+        "name": "width",
+        "type": "INT",
+        "links": [],
+        "slot_index": 1
+       },
+       {
+        "name": "height",
+        "type": "INT",
+        "links": [],
+        "slot_index": 2
        }
       ],
       "properties": {
-       "Node name for S&R": "ResizeImageMaskNode"
+       "Node name for S&R": "ShelfResizeVideo"
       },
       "widgets_values": [
-       "scale dimensions",
-       512,
-       512,
-       "disabled",
-       "lanczos"
+       1.0,
+       0.0,
+       1
       ],
       "title": "The video's own size again"
      },
@@ -4943,7 +4947,7 @@
       "origin_slot": 0,
       "target_id": 71,
       "target_slot": 1,
-      "type": "COMFY_MATCHTYPE_V3"
+      "type": "IMAGE"
      },
      {
       "id": 123,

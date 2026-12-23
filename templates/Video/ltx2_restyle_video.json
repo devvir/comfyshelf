@@ -1,6 +1,6 @@
 {
  "last_node_id": 46,
- "last_link_id": 82,
+ "last_link_id": 81,
  "config": {},
  "extra": {
   "ds": {
@@ -116,7 +116,7 @@
    ],
    "size": [
     440,
-    546
+    514
    ],
    "flags": {},
    "order": 1,
@@ -154,14 +154,6 @@
      "type": "COMBO",
      "widget": {
       "name": "LTX-2 model"
-     },
-     "link": null
-    },
-    {
-     "name": "megapixels",
-     "type": "FLOAT",
-     "widget": {
-      "name": "megapixels"
      },
      "link": null
     },
@@ -204,7 +196,6 @@
     "A squirrel in a garden full of golden ornaments and white flowers, painted in soft watercolour, gentle light. Sound: birds singing, leaves rustling.",
     "blurry, low quality, still frame, frames, watermark, overlay, titles, has blurbox, has subtitles",
     "ltx-2-19b-dev-fp8.safetensors",
-    0.88,
     0.4,
     0.8,
     0
@@ -288,7 +279,7 @@
     "state": {
      "lastGroupId": 7,
      "lastNodeId": 44,
-     "lastLinkId": 82,
+     "lastLinkId": 81,
      "lastRerouteId": 0
     },
     "inputNode": {
@@ -297,7 +288,7 @@
       -260,
       0,
       120,
-      220
+      200
      ]
     },
     "outputNode": {
@@ -356,19 +347,10 @@
       "id": "75a35a32-9aff-5820-b2c0-cff42b6aed7b"
      },
      {
-      "name": "megapixels",
-      "type": "FLOAT",
-      "linkIds": [
-       78
-      ],
-      "label": "megapixels",
-      "id": "bb7d0a45-f8dd-5d5c-8d09-39ca21fa443c"
-     },
-     {
       "name": "low threshold",
       "type": "FLOAT",
       "linkIds": [
-       79
+       78
       ],
       "label": "low threshold",
       "id": "f34c97c8-bdf5-5e62-a452-600c6069ef83"
@@ -377,7 +359,7 @@
       "name": "high threshold",
       "type": "FLOAT",
       "linkIds": [
-       80
+       79
       ],
       "label": "high threshold",
       "id": "7d4dacab-d805-532d-b4f2-7bf46b895405"
@@ -386,8 +368,8 @@
       "name": "seed",
       "type": "INT",
       "linkIds": [
-       81,
-       82
+       80,
+       81
       ],
       "label": "seed",
       "id": "b25d541d-fc3f-58c8-af0a-4725888d317c"
@@ -583,7 +565,7 @@
         "widget": {
          "name": "noise_seed"
         },
-        "link": 81
+        "link": 80
        }
       ],
       "outputs": [
@@ -697,7 +679,7 @@
         "widget": {
          "name": "noise_seed"
         },
-        "link": 82
+        "link": 81
        }
       ],
       "outputs": [
@@ -1034,49 +1016,63 @@
      },
      {
       "id": 11,
-      "type": "ImageScaleToTotalPixels",
+      "type": "ShelfResizeVideo",
       "pos": [
        2720,
        0
       ],
       "size": [
        340,
-       172
+       262
       ],
       "flags": {},
       "order": 2,
       "mode": 0,
       "inputs": [
        {
-        "name": "image",
+        "name": "frames",
         "type": "IMAGE",
         "link": 6
        },
        {
-        "name": "megapixels",
-        "type": "FLOAT",
-        "widget": {
-         "name": "megapixels"
-        },
-        "link": 78
+        "name": "width",
+        "type": "INT",
+        "link": null
+       },
+       {
+        "name": "height",
+        "type": "INT",
+        "link": null
        }
       ],
       "outputs": [
        {
-        "name": "IMAGE",
+        "name": "frames",
         "type": "IMAGE",
         "links": [
          7,
          9
         ],
         "slot_index": 0
+       },
+       {
+        "name": "width",
+        "type": "INT",
+        "links": [],
+        "slot_index": 1
+       },
+       {
+        "name": "height",
+        "type": "INT",
+        "links": [],
+        "slot_index": 2
        }
       ],
       "properties": {
-       "Node name for S&R": "ImageScaleToTotalPixels"
+       "Node name for S&R": "ShelfResizeVideo"
       },
       "widgets_values": [
-       "lanczos",
+       1.0,
        0.88,
        64
       ],
@@ -1346,42 +1342,66 @@
      },
      {
       "id": 16,
-      "type": "ImageScaleBy",
+      "type": "ShelfResizeVideo",
       "pos": [
        4320,
        0
       ],
       "size": [
        340,
-       142
+       262
       ],
       "flags": {},
       "order": 6,
       "mode": 0,
       "inputs": [
        {
-        "name": "image",
+        "name": "frames",
         "type": "IMAGE",
         "link": 14
+       },
+       {
+        "name": "width",
+        "type": "INT",
+        "link": null
+       },
+       {
+        "name": "height",
+        "type": "INT",
+        "link": null
        }
       ],
       "outputs": [
        {
-        "name": "IMAGE",
+        "name": "frames",
         "type": "IMAGE",
         "links": [
          15
         ],
         "slot_index": 0
+       },
+       {
+        "name": "width",
+        "type": "INT",
+        "links": [],
+        "slot_index": 1
+       },
+       {
+        "name": "height",
+        "type": "INT",
+        "links": [],
+        "slot_index": 2
        }
       ],
       "properties": {
-       "Node name for S&R": "ImageScaleBy"
+       "Node name for S&R": "ShelfResizeVideo"
       },
       "widgets_values": [
-       "lanczos",
-       0.5
-      ]
+       0.5,
+       0.0,
+       1
+      ],
+      "title": "Half size"
      },
      {
       "id": 17,
@@ -1409,7 +1429,7 @@
         "widget": {
          "name": "low_threshold"
         },
-        "link": 79
+        "link": 78
        },
        {
         "name": "high_threshold",
@@ -1417,7 +1437,7 @@
         "widget": {
          "name": "high_threshold"
         },
-        "link": 80
+        "link": 79
        }
       ],
       "outputs": [
@@ -3149,7 +3169,7 @@
       "id": 78,
       "origin_id": -10,
       "origin_slot": 5,
-      "target_id": 11,
+      "target_id": 17,
       "target_slot": 1,
       "type": "FLOAT"
      },
@@ -3158,29 +3178,21 @@
       "origin_id": -10,
       "origin_slot": 6,
       "target_id": 17,
-      "target_slot": 1,
+      "target_slot": 2,
       "type": "FLOAT"
      },
      {
       "id": 80,
       "origin_id": -10,
       "origin_slot": 7,
-      "target_id": 17,
-      "target_slot": 2,
-      "type": "FLOAT"
-     },
-     {
-      "id": 81,
-      "origin_id": -10,
-      "origin_slot": 8,
       "target_id": 26,
       "target_slot": 0,
       "type": "INT"
      },
      {
-      "id": 82,
+      "id": 81,
       "origin_id": -10,
-      "origin_slot": 8,
+      "origin_slot": 7,
       "target_id": 36,
       "target_slot": 0,
       "type": "INT"

@@ -177,8 +177,80 @@ class ShelfVideoCrop:
         return (frames[:count, :height, :width],)
 
 
+class ShelfResizeVideo:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "frames": ("IMAGE", {"tooltip": "The video's frames."}),
+            "scale_by": ("FLOAT", {"default": 1.0, "min": 0.01, "max": 8.0, "step": 0.01, "tooltip": "Times the video's size. Used when megapixels is 0 and no size is given."}),
+            "megapixels": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 16.0, "step": 0.01, "tooltip": "The pixels each frame is brought to, keeping its shape. 0 uses scale by."}),
+            "size_step": ("INT", {"default": 1, "min": 1, "max": 256, "tooltip": "Both sides rounded to this many pixels."}),
+        }, "optional": {
+            "width": ("INT", {"default": 0, "min": 0, "max": MAX * 4, "forceInput": True, "tooltip": "A width to bring the video to."}),
+            "height": ("INT", {"default": 0, "min": 0, "max": MAX * 4, "forceInput": True, "tooltip": "A height to bring the video to."}),
+        }}
+
+    RETURN_TYPES = ("IMAGE", "INT", "INT")
+    RETURN_NAMES = ("frames", "width", "height")
+    FUNCTION = "go"
+    CATEGORY = "image/video"
+    DESCRIPTION = "A whole video resized on the card, a few frames at a time (ComfyUI's lanczos resizes on the processor, frame by frame)."
+
+    def go(self, frames, scale_by, megapixels, size_step, width=0, height=0):
+        from comfy import model_management
+
+        from .resize import resize, target
+        w, h = target(frames.shape[2], frames.shape[1], scale_by, megapixels, size_step, width, height)
+        return resize(frames, w, h, model_management.get_torch_device(), model_management.intermediate_device()), w, h
+
+
+class ShelfUpscaleVideo:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "upscale_model": ("UPSCALE_MODEL",),
+            "frames": ("IMAGE", {"tooltip": "The video's frames."}),
+            "scale_by": ("FLOAT", {"default": 2.0, "min": 0.1, "max": 8.0, "step": 0.05, "tooltip": "Times the video's size, whatever the model's own scale."}),
+        }}
+
+    RETURN_TYPES = ("IMAGE",)
+    FUNCTION = "go"
+    CATEGORY = "image/upscaling"
+    DESCRIPTION = ("A whole video through an upscale model, a few frames at a time on the card, each piece brought to the size "
+                   "asked at once: the model's full-size result of the whole video is never kept.")
+
+    def go(self, upscale_model, frames, scale_by):
+        import comfy.utils
+        from comfy import model_management
+
+        from .resize import target, upscale
+        device = upscale_model.patcher.load_device
+        model_management.load_models_gpu([upscale_model.patcher], memory_required=(512 * 512 * 3) * 4 * max(upscale_model.scale, 1.0) * 384.0,
+                                         force_full_load=True)
+        w, h = target(frames.shape[2], frames.shape[1], scale_by, 0, 1)
+        pbar = comfy.utils.ProgressBar(frames.shape[0])
+
+        def tiled(part, model, scale):
+            tile = 512
+            while True:
+                try:
+                    out = comfy.utils.tiled_scale(part, lambda a: model(a.float()), tile_x=tile, tile_y=tile, overlap=32, upscale_amount=scale,
+                                                  output_device=device)
+                    pbar.update(part.shape[0])
+                    return out
+                except Exception as e:  # out of the card's memory: smaller tiles, as ComfyUI's own node does
+                    model_management.raise_non_oom(e)
+                    tile //= 2
+                    if tile < 128:
+                        raise
+
+        return (upscale(frames, upscale_model, upscale_model.scale, w, h, device, tiled, model_management.intermediate_device()),)
+
+
 NODE_CLASS_MAPPINGS = {"ShelfWanContinue": ShelfWanContinue, "ShelfJoinVideo": ShelfJoinVideo, "ShelfAppendVideo": ShelfAppendVideo,
-                       "ShelfVideoFit": ShelfVideoFit, "ShelfVideoCrop": ShelfVideoCrop}
+                       "ShelfVideoFit": ShelfVideoFit, "ShelfVideoCrop": ShelfVideoCrop, "ShelfResizeVideo": ShelfResizeVideo,
+                       "ShelfUpscaleVideo": ShelfUpscaleVideo}
 NODE_DISPLAY_NAME_MAPPINGS = {"ShelfWanContinue": "Continue with Wan (long video)", "ShelfJoinVideo": "Join video parts",
                               "ShelfAppendVideo": "Append to video (copies the video)", "ShelfVideoFit": "Fit video to model",
-                              "ShelfVideoCrop": "Crop video to size"}
+                              "ShelfVideoCrop": "Crop video to size", "ShelfResizeVideo": "Resize video (on the card)",
+                              "ShelfUpscaleVideo": "Upscale video with model (on the card)"}

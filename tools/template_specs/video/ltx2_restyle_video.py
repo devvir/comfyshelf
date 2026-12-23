@@ -31,13 +31,12 @@ def build(b):
         frames, _, _ = load_video(b)
         look, _ = load_image(b, "New first frame")
     with b.stage("Outlines"):
-        frames = b.add("ImageScaleToTotalPixels", title="Video size: the video's shape", image=frames, upscale_method="lanczos", megapixels=0.88,
-                       resolution_steps=64)[0]
+        frames = b.add("ShelfResizeVideo", title="Video size: the video's shape", frames=frames, scale_by=1.0, megapixels=0.88, size_step=64)[0]
         size = b.add("GetImageSize", title="Video size", image=frames)
         n = b.add("ComfyMathExpression", title="Length (8 × n + 1)", expression="min(121, a - (a - 1) % 8)", **{"values.a": size[2]})[1]
         frames = b.add("ImageFromBatch", title="Frames used", image=frames, batch_index=0, length=n)[0]
         look = b.add("ImageScale", title="New first frame, at the video's size", image=look, upscale_method="lanczos", width=size[0], height=size[1], crop="center")[0]
-        half = b.add("ImageScaleBy", image=frames, upscale_method="lanczos", scale_by=0.5)[0]
+        half = b.add("ShelfResizeVideo", title="Half size", frames=frames, scale_by=0.5, megapixels=0.0, size_step=1)[0]
         edges = b.add("Canny", title="Outlines", image=half, low_threshold=0.4, high_threshold=0.8)[0]
         small = b.add("GetImageSize", title="Half size", image=edges)
     with b.stage("Generate at half size"):

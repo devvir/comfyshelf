@@ -84,8 +84,8 @@ def build(b, parts: int = 2):
 
     with b.stage("Save"):
         kept = b.add("ImageFromBatch", title="As many frames as the video", image=made, batch_index=0, length=n)[0]
-        back = b.add("ResizeImageMaskNode", title="The video's own size again", input=kept, resize_type="scale dimensions", scale_method="lanczos",
-                     **{"resize_type.width": size[0], "resize_type.height": size[1], "resize_type.crop": "disabled"})[0]
+        back = b.add("ShelfResizeVideo", title="The video's own size again", frames=kept, scale_by=1.0, megapixels=0.0, size_step=1,
+                     width=size[0], height=size[1])[0]
     save_video(b, back, fps, audio)
 
 
