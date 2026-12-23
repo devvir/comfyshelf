@@ -161,20 +161,22 @@ def match_colours(b: Builder, frames: Out, start: Out, title: str) -> Out:
 def in_parts(b: Builder, w: "Wan", prompts: list[Out], start: Out, width: Out | int, height: Out | int) -> Out:
     """A video made a part at a time (Wan 2.2 image to video, 81 frames each): each part starts from the last frame
     of the part before, with its own prompt, its colours brought back to those of the frame it started from; the parts
-    joined into one video."""
-    video = None
+    joined into one video once, at the end: joined part by part, each join copied every frame so far again, and a
+    story of ten parts held about thirty copies of its first part in memory."""
+    pieces = []
     for i, pos in enumerate(prompts, 1):
         with b.stage(f"Part {i}"):
             v = b.add("WanImageToVideo", title=f"Part {i}: size and length", positive=pos, negative=w.neg, vae=w.vae, start_image=start,
                       width=width, height=height, length=81, batch_size=1)
             frames = match_colours(b, w.sample(b, v[0], v[1], v[2]), start, f"Part {i}: colours of its first picture")
             start = b.add("ImageFromBatch", title=f"Part {i}: last frame", image=frames, batch_index=-1, length=1)[0]
-            if video is None:
-                video = frames
-            else:  # its first frame is the last one of the part before: left out
-                rest = b.add("ImageFromBatch", title=f"Part {i}: without its first frame", image=frames, batch_index=1, length=4096)[0]
-                video = b.add("ImageBatch", title=f"Parts 1 to {i}", image1=video, image2=rest)[0]
-    return video
+            # its first frame is the last one of the part before: left out
+            pieces.append(frames if i == 1 else b.add("ImageFromBatch", title=f"Part {i}: without its first frame", image=frames, batch_index=1,
+                                                       length=4096)[0])
+    if len(pieces) == 1:
+        return pieces[0]
+    with b.stage("Save"):
+        return b.add("BatchImagesNode", title="The parts, one after another", **{f"images.image{k}": x for k, x in enumerate(pieces)})[0]
 
 
 def story_video(b: Builder, n: int) -> None:

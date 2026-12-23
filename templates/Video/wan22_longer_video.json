@@ -1,6 +1,6 @@
 {
- "last_node_id": 40,
- "last_link_id": 96,
+ "last_node_id": 39,
+ "last_link_id": 95,
  "config": {},
  "extra": {
   "ds": {
@@ -53,7 +53,7 @@
      "name": "IMAGE",
      "type": "IMAGE",
      "links": [
-      76
+      75
      ],
      "slot_index": 0
     },
@@ -74,7 +74,7 @@
    "title": "First frame"
   },
   {
-   "id": 40,
+   "id": 39,
    "type": "82a0878b-56fb-5880-b106-04ad10c2f068",
    "pos": [
     0,
@@ -92,7 +92,7 @@
     {
      "name": "First frame",
      "type": "IMAGE",
-     "link": 76
+     "link": 75
     },
     {
      "name": "Prompt",
@@ -180,7 +180,7 @@
      "name": "video",
      "type": "VIDEO",
      "links": [
-      78
+      77
      ]
     }
    ],
@@ -199,7 +199,7 @@
    ]
   },
   {
-   "id": 39,
+   "id": 38,
    "type": "SaveVideo",
    "pos": [
     520,
@@ -216,7 +216,7 @@
     {
      "name": "video",
      "type": "VIDEO",
-     "link": 78
+     "link": 77
     }
    ],
    "outputs": [
@@ -240,18 +240,18 @@
  ],
  "links": [
   [
-   76,
+   75,
    13,
    0,
-   40,
+   39,
    0,
    "IMAGE"
   ],
   [
-   78,
-   40,
-   0,
+   77,
    39,
+   0,
+   38,
    0,
    "VIDEO"
   ]
@@ -267,8 +267,8 @@
     "name": "Longer video in parts (Wan 2.2, 4 steps)",
     "state": {
      "lastGroupId": 7,
-     "lastNodeId": 38,
-     "lastLinkId": 96,
+     "lastNodeId": 37,
+     "lastLinkId": 95,
      "lastRerouteId": 0
     },
     "inputNode": {
@@ -283,7 +283,7 @@
     "outputNode": {
      "id": -20,
      "bounding": [
-      11840,
+      11440,
       0,
       120,
       60
@@ -303,7 +303,7 @@
       "name": "Prompt",
       "type": "STRING",
       "linkIds": [
-       79
+       78
       ],
       "label": "Prompt",
       "id": "ab2eb0a5-6d28-57cc-9d23-fcf70da3f5e6"
@@ -312,7 +312,7 @@
       "name": "Part 2 prompt",
       "type": "STRING",
       "linkIds": [
-       80
+       79
       ],
       "label": "Part 2 prompt",
       "id": "d0dd040f-1316-5708-918b-6af965f94557"
@@ -321,7 +321,7 @@
       "name": "Part 3 prompt",
       "type": "STRING",
       "linkIds": [
-       81
+       80
       ],
       "label": "Part 3 prompt",
       "id": "ef67db2a-c930-50b8-a73c-88627592adc3"
@@ -330,7 +330,7 @@
       "name": "Wan high-noise model",
       "type": "COMBO",
       "linkIds": [
-       82
+       81
       ],
       "label": "Wan high-noise model",
       "id": "1028275a-e348-50bf-8c6a-be59803e7833"
@@ -339,7 +339,7 @@
       "name": "Wan low-noise model",
       "type": "COMBO",
       "linkIds": [
-       83
+       82
       ],
       "label": "Wan low-noise model",
       "id": "adbe5cea-f4b2-57e5-92f5-2d0d8fdc18e9"
@@ -348,9 +348,9 @@
       "name": "length",
       "type": "INT",
       "linkIds": [
+       83,
        84,
-       85,
-       86
+       85
       ],
       "label": "length",
       "id": "d4d8361c-abaa-518d-9658-29a1ad372e63"
@@ -359,7 +359,7 @@
       "name": "megapixels",
       "type": "FLOAT",
       "linkIds": [
-       87
+       86
       ],
       "label": "megapixels",
       "id": "b935d62d-5222-5557-ac9e-ccaf0f001db7"
@@ -368,9 +368,9 @@
       "name": "colour method",
       "type": "COMBO",
       "linkIds": [
+       87,
        88,
-       89,
-       90
+       89
       ],
       "label": "colour method",
       "id": "efc4683f-677b-5d49-aebf-404fb4e9edc1"
@@ -379,9 +379,9 @@
       "name": "colour strength",
       "type": "FLOAT",
       "linkIds": [
+       90,
        91,
-       92,
-       93
+       92
       ],
       "label": "colour strength",
       "id": "f51b8a72-ebbd-58f5-9827-97a072f7c07d"
@@ -390,9 +390,9 @@
       "name": "seed",
       "type": "INT",
       "linkIds": [
+       93,
        94,
-       95,
-       96
+       95
       ],
       "label": "seed",
       "id": "bd619f23-9f61-59ed-bf24-cfd4f95bec88"
@@ -403,7 +403,7 @@
       "name": "video",
       "type": "VIDEO",
       "linkIds": [
-       77
+       76
       ],
       "label": "video",
       "id": "1b53f016-5714-5902-98dc-a092c1b053e6"
@@ -479,8 +479,8 @@
          26,
          32,
          45,
-         54,
-         67
+         52,
+         65
         ],
         "slot_index": 0
        }
@@ -520,7 +520,7 @@
         "widget": {
          "name": "unet_name"
         },
-        "link": 82
+        "link": 81
        }
       ],
       "outputs": [
@@ -570,7 +570,7 @@
         "widget": {
          "name": "unet_name"
         },
-        "link": 83
+        "link": 82
        }
       ],
       "outputs": [
@@ -719,7 +719,7 @@
         "widget": {
          "name": "text"
         },
-        "link": 79
+        "link": 78
        }
       ],
       "outputs": [
@@ -768,7 +768,7 @@
         "links": [
          12,
          31,
-         53
+         51
         ],
         "slot_index": 0
        }
@@ -807,7 +807,7 @@
         "widget": {
          "name": "text"
         },
-        "link": 80
+        "link": 79
        }
       ],
       "outputs": [
@@ -854,7 +854,7 @@
         "widget": {
          "name": "text"
         },
-        "link": 81
+        "link": 80
        }
       ],
       "outputs": [
@@ -862,7 +862,7 @@
         "name": "CONDITIONING",
         "type": "CONDITIONING",
         "links": [
-         52
+         50
         ],
         "slot_index": 0
        }
@@ -901,7 +901,7 @@
         "widget": {
          "name": "megapixels"
         },
-        "link": 87
+        "link": 86
        }
       ],
       "outputs": [
@@ -954,7 +954,7 @@
         "links": [
          17,
          36,
-         58
+         56
         ],
         "slot_index": 0
        }
@@ -994,7 +994,7 @@
         "links": [
          21,
          40,
-         62
+         60
         ],
         "slot_index": 0
        }
@@ -1034,7 +1034,7 @@
         "links": [
          14,
          33,
-         55
+         53
         ],
         "slot_index": 0
        },
@@ -1044,7 +1044,7 @@
         "links": [
          15,
          34,
-         56
+         54
         ],
         "slot_index": 1
        },
@@ -1128,7 +1128,7 @@
         "widget": {
          "name": "length"
         },
-        "link": 84
+        "link": 83
        }
       ],
       "outputs": [
@@ -1211,7 +1211,7 @@
         "widget": {
          "name": "noise_seed"
         },
-        "link": 94
+        "link": 93
        }
       ],
       "outputs": [
@@ -1379,7 +1379,7 @@
         "widget": {
          "name": "method"
         },
-        "link": 88
+        "link": 87
        },
        {
         "name": "strength",
@@ -1387,7 +1387,7 @@
         "widget": {
          "name": "strength"
         },
-        "link": 91
+        "link": 90
        }
       ],
       "outputs": [
@@ -1396,7 +1396,7 @@
         "type": "IMAGE",
         "links": [
          29,
-         50
+         70
         ],
         "slot_index": 0
        }
@@ -1520,7 +1520,7 @@
         "widget": {
          "name": "length"
         },
-        "link": 85
+        "link": 84
        }
       ],
       "outputs": [
@@ -1603,7 +1603,7 @@
         "widget": {
          "name": "noise_seed"
         },
-        "link": 95
+        "link": 94
        }
       ],
       "outputs": [
@@ -1771,7 +1771,7 @@
         "widget": {
          "name": "method"
         },
-        "link": 89
+        "link": 88
        },
        {
         "name": "strength",
@@ -1779,7 +1779,7 @@
         "widget": {
          "name": "strength"
         },
-        "link": 92
+        "link": 91
        }
       ],
       "outputs": [
@@ -1830,8 +1830,8 @@
         "name": "IMAGE",
         "type": "IMAGE",
         "links": [
-         57,
-         69
+         55,
+         67
         ],
         "slot_index": 0
        }
@@ -1871,7 +1871,7 @@
         "name": "IMAGE",
         "type": "IMAGE",
         "links": [
-         51
+         71
         ],
         "slot_index": 0
        }
@@ -1887,51 +1887,9 @@
      },
      {
       "id": 29,
-      "type": "ImageBatch",
-      "pos": [
-       8000,
-       0
-      ],
-      "size": [
-       340,
-       118
-      ],
-      "flags": {},
-      "order": 15,
-      "mode": 0,
-      "inputs": [
-       {
-        "name": "image1",
-        "type": "IMAGE",
-        "link": 50
-       },
-       {
-        "name": "image2",
-        "type": "IMAGE",
-        "link": 51
-       }
-      ],
-      "outputs": [
-       {
-        "name": "IMAGE",
-        "type": "IMAGE",
-        "links": [
-         72
-        ],
-        "slot_index": 0
-       }
-      ],
-      "properties": {
-       "Node name for S&R": "ImageBatch"
-      },
-      "widgets_values": [],
-      "title": "Parts 1 to 2"
-     },
-     {
-      "id": 30,
       "type": "WanImageToVideo",
       "pos": [
-       8480,
+       8080,
        0
       ],
       "size": [
@@ -1945,22 +1903,22 @@
        {
         "name": "positive",
         "type": "CONDITIONING",
-        "link": 52
+        "link": 50
        },
        {
         "name": "negative",
         "type": "CONDITIONING",
-        "link": 53
+        "link": 51
        },
        {
         "name": "vae",
         "type": "VAE",
-        "link": 54
+        "link": 52
        },
        {
         "name": "width",
         "type": "INT",
-        "link": 55,
+        "link": 53,
         "widget": {
          "name": "width"
         }
@@ -1968,7 +1926,7 @@
        {
         "name": "height",
         "type": "INT",
-        "link": 56,
+        "link": 54,
         "widget": {
          "name": "height"
         }
@@ -1981,7 +1939,7 @@
        {
         "name": "start_image",
         "type": "IMAGE",
-        "link": 57
+        "link": 55
        },
        {
         "name": "ref_pad_image",
@@ -1994,7 +1952,7 @@
         "widget": {
          "name": "length"
         },
-        "link": 86
+        "link": 85
        }
       ],
       "outputs": [
@@ -2002,8 +1960,8 @@
         "name": "positive",
         "type": "CONDITIONING",
         "links": [
-         59,
-         63
+         57,
+         61
         ],
         "slot_index": 0
        },
@@ -2011,8 +1969,8 @@
         "name": "negative",
         "type": "CONDITIONING",
         "links": [
-         60,
-         64
+         58,
+         62
         ],
         "slot_index": 1
        },
@@ -2020,7 +1978,7 @@
         "name": "latent",
         "type": "LATENT",
         "links": [
-         61
+         59
         ],
         "slot_index": 2
        }
@@ -2037,10 +1995,10 @@
       "title": "Part 3: size and length"
      },
      {
-      "id": 31,
+      "id": 30,
       "type": "KSamplerAdvanced",
       "pos": [
-       8880,
+       8480,
        0
       ],
       "size": [
@@ -2054,22 +2012,22 @@
        {
         "name": "model",
         "type": "MODEL",
-        "link": 58
+        "link": 56
        },
        {
         "name": "positive",
         "type": "CONDITIONING",
-        "link": 59
+        "link": 57
        },
        {
         "name": "negative",
         "type": "CONDITIONING",
-        "link": 60
+        "link": 58
        },
        {
         "name": "latent_image",
         "type": "LATENT",
-        "link": 61
+        "link": 59
        },
        {
         "name": "noise_seed",
@@ -2077,7 +2035,7 @@
         "widget": {
          "name": "noise_seed"
         },
-        "link": 96
+        "link": 95
        }
       ],
       "outputs": [
@@ -2085,7 +2043,7 @@
         "name": "LATENT",
         "type": "LATENT",
         "links": [
-         65
+         63
         ],
         "slot_index": 0
        }
@@ -2107,10 +2065,10 @@
       ]
      },
      {
-      "id": 32,
+      "id": 31,
       "type": "KSamplerAdvanced",
       "pos": [
-       9280,
+       8880,
        0
       ],
       "size": [
@@ -2124,22 +2082,22 @@
        {
         "name": "model",
         "type": "MODEL",
-        "link": 62
+        "link": 60
        },
        {
         "name": "positive",
         "type": "CONDITIONING",
-        "link": 63
+        "link": 61
        },
        {
         "name": "negative",
         "type": "CONDITIONING",
-        "link": 64
+        "link": 62
        },
        {
         "name": "latent_image",
         "type": "LATENT",
-        "link": 65
+        "link": 63
        }
       ],
       "outputs": [
@@ -2147,7 +2105,7 @@
         "name": "LATENT",
         "type": "LATENT",
         "links": [
-         66
+         64
         ],
         "slot_index": 0
        }
@@ -2169,10 +2127,10 @@
       ]
      },
      {
-      "id": 33,
+      "id": 32,
       "type": "VAEDecodeTiled",
       "pos": [
-       9680,
+       9280,
        0
       ],
       "size": [
@@ -2186,12 +2144,12 @@
        {
         "name": "samples",
         "type": "LATENT",
-        "link": 66
+        "link": 64
        },
        {
         "name": "vae",
         "type": "VAE",
-        "link": 67
+        "link": 65
        }
       ],
       "outputs": [
@@ -2199,7 +2157,7 @@
         "name": "IMAGE",
         "type": "IMAGE",
         "links": [
-         68
+         66
         ],
         "slot_index": 0
        }
@@ -2215,10 +2173,10 @@
       ]
      },
      {
-      "id": 34,
+      "id": 33,
       "type": "ColorTransfer",
       "pos": [
-       10080,
+       9680,
        0
       ],
       "size": [
@@ -2232,12 +2190,12 @@
        {
         "name": "image_target",
         "type": "IMAGE",
-        "link": 68
+        "link": 66
        },
        {
         "name": "image_ref",
         "type": "IMAGE",
-        "link": 69
+        "link": 67
        },
        {
         "name": "method",
@@ -2245,7 +2203,7 @@
         "widget": {
          "name": "method"
         },
-        "link": 90
+        "link": 89
        },
        {
         "name": "strength",
@@ -2253,7 +2211,7 @@
         "widget": {
          "name": "strength"
         },
-        "link": 93
+        "link": 92
        }
       ],
       "outputs": [
@@ -2261,8 +2219,8 @@
         "name": "image",
         "type": "IMAGE",
         "links": [
-         70,
-         71
+         68,
+         69
         ],
         "slot_index": 0
        }
@@ -2279,10 +2237,10 @@
       "title": "Part 3: colours of its first picture"
      },
      {
-      "id": 35,
+      "id": 34,
       "type": "ImageFromBatch",
       "pos": [
-       10480,
+       10080,
        0
       ],
       "size": [
@@ -2296,7 +2254,7 @@
        {
         "name": "image",
         "type": "IMAGE",
-        "link": 70
+        "link": 68
        }
       ],
       "outputs": [
@@ -2317,10 +2275,10 @@
       "title": "Part 3: last frame"
      },
      {
-      "id": 36,
+      "id": 35,
       "type": "ImageFromBatch",
       "pos": [
-       10480,
+       10080,
        192
       ],
       "size": [
@@ -2334,7 +2292,7 @@
        {
         "name": "image",
         "type": "IMAGE",
-        "link": 71
+        "link": 69
        }
       ],
       "outputs": [
@@ -2342,7 +2300,7 @@
         "name": "IMAGE",
         "type": "IMAGE",
         "links": [
-         73
+         72
         ],
         "slot_index": 0
        }
@@ -2357,29 +2315,34 @@
       "title": "Part 3: without its first frame"
      },
      {
-      "id": 37,
-      "type": "ImageBatch",
+      "id": 36,
+      "type": "BatchImagesNode",
       "pos": [
-       10880,
+       10560,
        0
       ],
       "size": [
        340,
-       118
+       128
       ],
       "flags": {},
       "order": 21,
       "mode": 0,
       "inputs": [
        {
-        "name": "image1",
+        "name": "images.image0",
         "type": "IMAGE",
-        "link": 72
+        "link": 70
        },
        {
-        "name": "image2",
+        "name": "images.image1",
         "type": "IMAGE",
-        "link": 73
+        "link": 71
+       },
+       {
+        "name": "images.image2",
+        "type": "IMAGE",
+        "link": 72
        }
       ],
       "outputs": [
@@ -2387,22 +2350,22 @@
         "name": "IMAGE",
         "type": "IMAGE",
         "links": [
-         74
+         73
         ],
         "slot_index": 0
        }
       ],
       "properties": {
-       "Node name for S&R": "ImageBatch"
+       "Node name for S&R": "BatchImagesNode"
       },
       "widgets_values": [],
-      "title": "Parts 1 to 3"
+      "title": "The parts, one after another"
      },
      {
-      "id": 38,
+      "id": 37,
       "type": "CreateVideo",
       "pos": [
-       11360,
+       10960,
        0
       ],
       "size": [
@@ -2416,7 +2379,7 @@
        {
         "name": "images",
         "type": "IMAGE",
-        "link": 74
+        "link": 73
        },
        {
         "name": "audio",
@@ -2429,7 +2392,7 @@
         "name": "VIDEO",
         "type": "VIDEO",
         "links": [
-         77
+         76
         ],
         "slot_index": 0
        }
@@ -2500,7 +2463,7 @@
       "bounding": [
        5570,
        -70,
-       2800,
+       2400,
        552
       ],
       "color": "#3f789e",
@@ -2510,9 +2473,9 @@
      {
       "title": "Part 3",
       "bounding": [
-       8450,
+       8050,
        -70,
-       2800,
+       2400,
        552
       ],
       "color": "#3f789e",
@@ -2522,9 +2485,9 @@
      {
       "title": "Save",
       "bounding": [
-       11330,
+       10530,
        -70,
-       800,
+       1200,
        372
       ],
       "color": "#3f789e",
@@ -2927,131 +2890,131 @@
      },
      {
       "id": 50,
-      "origin_id": 20,
+      "origin_id": 12,
       "origin_slot": 0,
       "target_id": 29,
       "target_slot": 0,
-      "type": "IMAGE"
+      "type": "CONDITIONING"
      },
      {
       "id": 51,
-      "origin_id": 28,
+      "origin_id": 10,
       "origin_slot": 0,
       "target_id": 29,
       "target_slot": 1,
-      "type": "IMAGE"
+      "type": "CONDITIONING"
      },
      {
       "id": 52,
-      "origin_id": 12,
-      "origin_slot": 0,
-      "target_id": 30,
-      "target_slot": 0,
-      "type": "CONDITIONING"
-     },
-     {
-      "id": 53,
-      "origin_id": 10,
-      "origin_slot": 0,
-      "target_id": 30,
-      "target_slot": 1,
-      "type": "CONDITIONING"
-     },
-     {
-      "id": 54,
       "origin_id": 2,
       "origin_slot": 0,
-      "target_id": 30,
+      "target_id": 29,
       "target_slot": 2,
       "type": "VAE"
      },
      {
-      "id": 55,
+      "id": 53,
       "origin_id": 15,
       "origin_slot": 0,
-      "target_id": 30,
+      "target_id": 29,
       "target_slot": 3,
       "type": "INT"
      },
      {
-      "id": 56,
+      "id": 54,
       "origin_id": 15,
       "origin_slot": 1,
-      "target_id": 30,
+      "target_id": 29,
       "target_slot": 4,
       "type": "INT"
      },
      {
-      "id": 57,
+      "id": 55,
       "origin_id": 27,
       "origin_slot": 0,
-      "target_id": 30,
+      "target_id": 29,
       "target_slot": 6,
       "type": "IMAGE"
      },
      {
-      "id": 58,
+      "id": 56,
       "origin_id": 5,
+      "origin_slot": 0,
+      "target_id": 30,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 57,
+      "origin_id": 29,
+      "origin_slot": 0,
+      "target_id": 30,
+      "target_slot": 1,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 58,
+      "origin_id": 29,
+      "origin_slot": 1,
+      "target_id": 30,
+      "target_slot": 2,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 59,
+      "origin_id": 29,
+      "origin_slot": 2,
+      "target_id": 30,
+      "target_slot": 3,
+      "type": "LATENT"
+     },
+     {
+      "id": 60,
+      "origin_id": 8,
       "origin_slot": 0,
       "target_id": 31,
       "target_slot": 0,
       "type": "MODEL"
      },
      {
-      "id": 59,
-      "origin_id": 30,
+      "id": 61,
+      "origin_id": 29,
       "origin_slot": 0,
       "target_id": 31,
       "target_slot": 1,
       "type": "CONDITIONING"
      },
      {
-      "id": 60,
-      "origin_id": 30,
+      "id": 62,
+      "origin_id": 29,
       "origin_slot": 1,
       "target_id": 31,
       "target_slot": 2,
       "type": "CONDITIONING"
-     },
-     {
-      "id": 61,
-      "origin_id": 30,
-      "origin_slot": 2,
-      "target_id": 31,
-      "target_slot": 3,
-      "type": "LATENT"
-     },
-     {
-      "id": 62,
-      "origin_id": 8,
-      "origin_slot": 0,
-      "target_id": 32,
-      "target_slot": 0,
-      "type": "MODEL"
      },
      {
       "id": 63,
       "origin_id": 30,
       "origin_slot": 0,
-      "target_id": 32,
-      "target_slot": 1,
-      "type": "CONDITIONING"
+      "target_id": 31,
+      "target_slot": 3,
+      "type": "LATENT"
      },
      {
       "id": 64,
-      "origin_id": 30,
-      "origin_slot": 1,
-      "target_id": 32,
-      "target_slot": 2,
-      "type": "CONDITIONING"
-     },
-     {
-      "id": 65,
       "origin_id": 31,
       "origin_slot": 0,
       "target_id": 32,
-      "target_slot": 3,
+      "target_slot": 0,
       "type": "LATENT"
+     },
+     {
+      "id": 65,
+      "origin_id": 2,
+      "origin_slot": 0,
+      "target_id": 32,
+      "target_slot": 1,
+      "type": "VAE"
      },
      {
       "id": 66,
@@ -3059,15 +3022,15 @@
       "origin_slot": 0,
       "target_id": 33,
       "target_slot": 0,
-      "type": "LATENT"
+      "type": "IMAGE"
      },
      {
       "id": 67,
-      "origin_id": 2,
+      "origin_id": 27,
       "origin_slot": 0,
       "target_id": 33,
       "target_slot": 1,
-      "type": "VAE"
+      "type": "IMAGE"
      },
      {
       "id": 68,
@@ -3079,34 +3042,34 @@
      },
      {
       "id": 69,
-      "origin_id": 27,
-      "origin_slot": 0,
-      "target_id": 34,
-      "target_slot": 1,
-      "type": "IMAGE"
-     },
-     {
-      "id": 70,
-      "origin_id": 34,
+      "origin_id": 33,
       "origin_slot": 0,
       "target_id": 35,
       "target_slot": 0,
       "type": "IMAGE"
      },
      {
-      "id": 71,
-      "origin_id": 34,
+      "id": 70,
+      "origin_id": 20,
       "origin_slot": 0,
       "target_id": 36,
       "target_slot": 0,
       "type": "IMAGE"
      },
      {
-      "id": 72,
-      "origin_id": 29,
+      "id": 71,
+      "origin_id": 28,
       "origin_slot": 0,
-      "target_id": 37,
-      "target_slot": 0,
+      "target_id": 36,
+      "target_slot": 1,
+      "type": "IMAGE"
+     },
+     {
+      "id": 72,
+      "origin_id": 35,
+      "origin_slot": 0,
+      "target_id": 36,
+      "target_slot": 2,
       "type": "IMAGE"
      },
      {
@@ -3114,27 +3077,19 @@
       "origin_id": 36,
       "origin_slot": 0,
       "target_id": 37,
-      "target_slot": 1,
-      "type": "IMAGE"
-     },
-     {
-      "id": 74,
-      "origin_id": 37,
-      "origin_slot": 0,
-      "target_id": 38,
       "target_slot": 0,
       "type": "IMAGE"
      },
      {
-      "id": 77,
-      "origin_id": 38,
+      "id": 76,
+      "origin_id": 37,
       "origin_slot": 0,
       "target_id": -20,
       "target_slot": 0,
       "type": "VIDEO"
      },
      {
-      "id": 79,
+      "id": 78,
       "origin_id": -10,
       "origin_slot": 1,
       "target_id": 9,
@@ -3142,7 +3097,7 @@
       "type": "STRING"
      },
      {
-      "id": 80,
+      "id": 79,
       "origin_id": -10,
       "origin_slot": 2,
       "target_id": 11,
@@ -3150,7 +3105,7 @@
       "type": "STRING"
      },
      {
-      "id": 81,
+      "id": 80,
       "origin_id": -10,
       "origin_slot": 3,
       "target_id": 12,
@@ -3158,7 +3113,7 @@
       "type": "STRING"
      },
      {
-      "id": 82,
+      "id": 81,
       "origin_id": -10,
       "origin_slot": 4,
       "target_id": 3,
@@ -3166,7 +3121,7 @@
       "type": "COMBO"
      },
      {
-      "id": 83,
+      "id": 82,
       "origin_id": -10,
       "origin_slot": 5,
       "target_id": 6,
@@ -3174,7 +3129,7 @@
       "type": "COMBO"
      },
      {
-      "id": 84,
+      "id": 83,
       "origin_id": -10,
       "origin_slot": 6,
       "target_id": 16,
@@ -3182,7 +3137,7 @@
       "type": "INT"
      },
      {
-      "id": 85,
+      "id": 84,
       "origin_id": -10,
       "origin_slot": 6,
       "target_id": 22,
@@ -3190,15 +3145,15 @@
       "type": "INT"
      },
      {
-      "id": 86,
+      "id": 85,
       "origin_id": -10,
       "origin_slot": 6,
-      "target_id": 30,
+      "target_id": 29,
       "target_slot": 8,
       "type": "INT"
      },
      {
-      "id": 87,
+      "id": 86,
       "origin_id": -10,
       "origin_slot": 7,
       "target_id": 14,
@@ -3206,10 +3161,18 @@
       "type": "FLOAT"
      },
      {
-      "id": 88,
+      "id": 87,
       "origin_id": -10,
       "origin_slot": 8,
       "target_id": 20,
+      "target_slot": 2,
+      "type": "COMBO"
+     },
+     {
+      "id": 88,
+      "origin_id": -10,
+      "origin_slot": 8,
+      "target_id": 26,
       "target_slot": 2,
       "type": "COMBO"
      },
@@ -3217,20 +3180,12 @@
       "id": 89,
       "origin_id": -10,
       "origin_slot": 8,
-      "target_id": 26,
+      "target_id": 33,
       "target_slot": 2,
       "type": "COMBO"
      },
      {
       "id": 90,
-      "origin_id": -10,
-      "origin_slot": 8,
-      "target_id": 34,
-      "target_slot": 2,
-      "type": "COMBO"
-     },
-     {
-      "id": 91,
       "origin_id": -10,
       "origin_slot": 9,
       "target_id": 20,
@@ -3238,7 +3193,7 @@
       "type": "FLOAT"
      },
      {
-      "id": 92,
+      "id": 91,
       "origin_id": -10,
       "origin_slot": 9,
       "target_id": 26,
@@ -3246,15 +3201,15 @@
       "type": "FLOAT"
      },
      {
-      "id": 93,
+      "id": 92,
       "origin_id": -10,
       "origin_slot": 9,
-      "target_id": 34,
+      "target_id": 33,
       "target_slot": 3,
       "type": "FLOAT"
      },
      {
-      "id": 94,
+      "id": 93,
       "origin_id": -10,
       "origin_slot": 10,
       "target_id": 17,
@@ -3262,7 +3217,7 @@
       "type": "INT"
      },
      {
-      "id": 95,
+      "id": 94,
       "origin_id": -10,
       "origin_slot": 10,
       "target_id": 23,
@@ -3270,10 +3225,10 @@
       "type": "INT"
      },
      {
-      "id": 96,
+      "id": 95,
       "origin_id": -10,
       "origin_slot": 10,
-      "target_id": 31,
+      "target_id": 30,
       "target_slot": 4,
       "type": "INT"
      }
