@@ -40,12 +40,18 @@ The list shows 100 jobs per page. Selecting, filtering and grouping cover the wh
 
 ### Filtering
 
-Type one or more words in the filter. A job is listed when it has every word, in any order: in its prompt, its
-model, its LoRAs, its settings, its seed or its `#hash`.
+Type one or more words in the filter. A job is listed when it has every word, in any order.
 
-A word needs at least three letters. A shorter word is not looked for, and the filter turns red and names it. The
-exception is a short number, such as `20` or `7`: the filter looks for it in a job's steps, CFG, seed, width and
-height, and nowhere else.
+| A word of | Is looked for in |
+|---|---|
+| Three letters or more | Everything: prompts, collection, model, LoRAs, settings, size, seed and `#hash` |
+| One or two letters | Everything except the text of the prompts |
+| One or two digits, such as `20` or `7` | Steps, CFG, seed, width and height, as the whole number |
+
+Use `/` for the parts of a collection's name: `out/dre` finds "outdoors/dresses", and so does `o/d`.
+
+When a word is too short for the prompts, the Queue says so next to the number of waiting jobs, and names the
+word. Add letters to that word to search the prompts too.
 
 The Prompt column shows a prompt's collection, or its text when it has none. Sorting by Prompt follows what the
 column shows, then the prompt itself, as the gallery sorts prompts. The jobs of one prompt stay together.

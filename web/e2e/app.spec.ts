@@ -955,6 +955,10 @@ test('Ctrl+F goes to the open tab\'s own search; Tools has one that narrows the 
   await page.locator('body').click({ position: { x: 5, y: 300 } });
   await page.keyboard.press('Control+f');
   await expect(page.getByPlaceholder('Filter: text, seed or #hash')).toBeFocused();
+  await page.keyboard.type('zq 20 cats');   // a word too short for the prompts: the Queue names it (a short number is for the numbers)
+  await expect(page.locator('[data-short]')).toHaveText(/Prompts not searched: zq$/);
+  await page.getByPlaceholder('Filter: text, seed or #hash').fill('');
+  await expect(page.locator('[data-short]')).toHaveCount(0);
   await page.getByRole('tab', { name: 'Tools' }).click();
   await page.getByRole('button', { name: 'Models' }).click();
   await page.keyboard.press('Control+f');

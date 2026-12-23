@@ -10955,17 +10955,17 @@
       "title": "Running",
       "type": "array"
      },
-     "shown": {
-      "title": "Shown",
-      "type": "integer"
-     },
-     "skipped": {
+     "short": {
       "default": [],
       "items": {
        "type": "string"
       },
-      "title": "Skipped",
+      "title": "Short",
       "type": "array"
+     },
+     "shown": {
+      "title": "Shown",
+      "type": "integer"
      },
      "total": {
       "title": "Total",

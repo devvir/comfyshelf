@@ -360,6 +360,7 @@ export function QueueView() {
         <Text size="sm" c="dimmed"><b className={s.ink}>{d.total}</b> waiting{d.paused ? <> · <span className="warn">paused</span></>
           : d.done_at ? <> · done ~{at(d.done_at)} <span className="muted">({dur(d.done_at - d.now)})</span></> : ''}
           {d.unknown > 0 && <Tip label="No timing data yet"><span> · {d.unknown} not estimated</span></Tip>}
+          {!!d.short?.length && <Tip label="Prompts need 3 letters"><span className="warn" data-short> · Prompts not searched: {d.short.join(', ')}</span></Tip>}
 </Text>
         {d.dups > 0 && <Button size="compact-sm" tone="danger" title="Remove duplicate jobs"
           onClick={() => removeDups(d)}>Remove {d.dups} duplicate{d.dups > 1 ? 's' : ''}</Button>}
@@ -368,8 +369,7 @@ export function QueueView() {
         <span style={{ flex: 1 }} />
         {pages > 1 && <Pager size={28} label={<>{d.offset + 1}–{Math.min(d.shown, d.offset + d.limit)} of {d.shown}</>} canPrev={!!page} canNext={page < pages - 1}
           onPrev={() => setOffset(Math.max(0, offset - PAGE))} onNext={() => setOffset(offset + PAGE)} />}
-        <TextField w={phone ? '100%' : 200} type="search" data-find="queue" placeholder="Filter: text, seed or #hash" value={q} onChange={v => { setQ(v); applyQ(v); }}
-          error={!!d.skipped?.length} title={d.skipped?.length ? `Too short: ${d.skipped.join(', ')}` : undefined} />
+        <TextField w={phone ? '100%' : 200} type="search" data-find="queue" placeholder="Filter: text, seed or #hash" value={q} onChange={v => { setQ(v); applyQ(v); }} />
         <ToolbarField label="Order" title="List order">
           <SortControl width={phone ? 88 : 100} value={u.qsort} options={SORTS.map(([value, label]) => ({ value, label }))} desc={u.qdesc} directionless={!u.qsort}
             onChange={v => { u.set({ qsort: v, qdesc: false }); setOffset(0); }} onDirection={d => { u.set({ qdesc: d }); setOffset(0); }} /></ToolbarField>

@@ -691,10 +691,15 @@ def test_the_queue_search_finds_words_in_any_case_and_any_order_in_all_a_job_say
         assert queue.found(q, j), q
     for q in ("cafe", "niña playa", "euler"):  # another word (an accent is a letter of its own), or one not there
         assert not queue.found(q, j), q
-    # a word of one or two letters is not looked for, unless it is a number: then in the job's numbers alone
-    assert queue.asked("ni 42 Café a/b out/dre 7") == (["42", "café", "out/dre", "7"], ["ni", "a/b"])
-    assert queue.found("ni café", j) and not queue.found("83", j) and not queue.found("12", j)  # (832 and 1216 hold them, as words)
-    assert queue.found("42 lcm", j | {"steps": 8, "cfg": 1}) and queue.found("8 1", j | {"steps": 8, "cfg": 1.0}) and not queue.found("9", j | {"steps": 8})
+    # a word of one or two letters: a number is one of the job's numbers and nothing else; another is looked for in
+    # all but the prompts (names, files, settings), whose text takes three letters
+    assert not queue.found("83", j) and not queue.found("12", j) and queue.found("42 lcm", j | {"steps": 8, "cfg": 1})
+    assert queue.found("8 1", j | {"steps": 8, "cfg": 1.0}) and not queue.found("9", j | {"steps": 8})
+    named = j | {"prompt_alias": "outdoors/dresses red", "positive": "a/b testing o/d zq"}
+    assert queue.found("o/d", named) and queue.found("ou/dr re", named) and queue.found("lc ×1", named) and queue.found("#a", named)
+    assert not queue.found("a/b", named) and not queue.found("zq", named) and not queue.found("#b", named) and not queue.found("x/", named)
+    assert queue.found("out/d", named) and queue.found("test", named)
+    assert queue.short_words("ZE out/dre p/c 7 #a cat x/") == ["ze", "p/c", "#a", "x/"]  # the Queue names these: not looked for in the prompts
 
 
 # ---------------------------------------------------------------- several engines (notes/multi-gpu.md)
@@ -1888,8 +1893,12 @@ def test_the_database_sorts_groups_and_searches_as_the_rules_say(env):
         jobqueue.add(c, graph(rnd.randint(1, 10**6), model=rnd.choice(models), steps=rnd.choice((8, 20, 30)), size=rnd.choice((512, 768, 1024)),
                               prompt=rnd.choice(("a cat 10", "a cat 9", "Zebra", "apple pie", "outdoors/dresses red"))))
     db.set_alias(c, "model", "zeta", "aardvark")  # a name sorts, groups and is found as the name
+    from app.attributes import storage
+    cats = {j["prompt_hash"] for j in queue.snapshot(c, limit=1000)["pending"] if j["positive"] == "a cat 9"}
+    storage.put(c, "collection", 0, "prompt", list(cats), ["pets/cats"])  # a collection: found by the parts of its name, however short
     every = queue.snapshot(c, limit=1000)["pending"]
     assert len(every) == 60 and len({j["model"] for j in every}) == 3 and "aardvark" in {j["model"] for j in every}
+    assert {j["prompt_alias"] for j in every} == {None, "pets/cats"}
 
     def ids(**kw):
         return [j["id"] for j in queue.snapshot(c, limit=1000, **kw)["pending"]]
@@ -1900,12 +1909,13 @@ def test_the_database_sorts_groups_and_searches_as_the_rules_say(env):
             assert ids(sort=key, desc=desc) == want, (key, desc)
             assert [j["id"] for j in queue.snapshot(c, sort=key, desc=desc, offset=20, limit=7)["pending"]] == want[20:27]
     for q in ("aardvark", "ZETA", "cat 9", "out/dre", "zebra 20", "nothing-has-this", "#" + (every[0]["prompt_hash"] or "x"), "ze", "pi a", 'a"b', "100%",
-              "20", "8 cat", "30 zebra 7", "51", "512", str(every[5]["seed"]), "99"):
+              "20", "8 cat", "30 zebra 7", "51", "512", str(every[5]["seed"]), "99", "p/c", "pe/ca cat", "x/", "aa", "al", "ze mi", "#" + every[0]["prompt_hash"][:2],
+              "sd", "eu 20", "76", "×7"):
         want = [j["id"] for j in every if queue.found(q, j) or q == "ZETA" and j["model"] == "aardvark"]  # a file is found by its own name too
         got = queue.snapshot(c, q=q, limit=1000)
         assert [j["id"] for j in got["pending"]] == want and got["shown"] == len(want) and got["total"] == 60, q
-        assert got["skipped"] == queue.asked(q)[1]
-    assert queue.snapshot(c, q="ze pi")["skipped"] == ["ze", "pi"] and len(queue.snapshot(c, q="20 cat", limit=1000)["pending"]) not in (0, 60)
+        assert got["short"] == queue.short_words(q), q
+        assert len(want) > 0 or q not in ("p/c", "pe/ca cat", "al", "20", "8 cat", "aa", "#" + every[0]["prompt_hash"][:2]), q
     for key, rule in queue.GROUPS.items():
         for sort in ("", "seed", "model"):
             listed = sorted(every, key=queue.SORTS[sort]) if sort else every

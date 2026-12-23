@@ -7417,13 +7417,13 @@ export interface components {
             repeats: number;
             /** Running */
             running: components["schemas"]["QueueJob"][];
-            /** Shown */
-            shown: number;
             /**
-             * Skipped
+             * Short
              * @default []
              */
-            skipped?: string[];
+            short?: string[];
+            /** Shown */
+            shown: number;
             /** Total */
             total: number;
             /** Unknown */

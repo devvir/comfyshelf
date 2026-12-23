@@ -280,21 +280,16 @@ def _text(j: dict) -> str:
     return " ".join(str(x) for x in said if x is not None).casefold()
 
 
-SHORTEST = 3  # the letters a word of a search has, at least: the text index (db.JOB_TEXT) goes by runs of three
-
-
-def asked(q: str) -> tuple[list[str], list[str]]:
-    """The words of a search that are looked for, and those that are not (too short). A word has three letters or
-    more ("out/dre", the parts of a name: one of its parts has). A shorter one is taken only when it is a number,
-    and is then looked for in a job's numbers alone (_numbers), never in its words."""
-    words, skipped = [], []
-    for w in q.casefold().split():
-        (words if any(len(x) >= SHORTEST for x in w.split("/")) or _short_number(w) else skipped).append(w)
-    return words, skipped
+SHORTEST = 3  # the letters a word has, at least, to be looked for in a prompt's text: the text index (db.JOB_TEXT) goes by runs of three
 
 
 def _short_number(w: str) -> bool:
     return len(w) < SHORTEST and w.isascii() and w.isdigit()
+
+
+def _in_text(w: str) -> list[str]:
+    """The parts of a word ("out/dre": the parts of a name) the text index can find: those of three letters or more."""
+    return [x for x in w.split("/") if len(x) >= SHORTEST]
 
 
 def _numbers(j: dict) -> set:
@@ -307,11 +302,37 @@ def _area_sides(j: dict) -> tuple:
     return (int(w), int(h)) if w.isdigit() and h.isdigit() else ()
 
 
+def _fields(j: dict) -> str:
+    """All a job says but its prompts, folded: the names it goes by (its prompt's collection, its model, its LoRAs),
+    its family, sampler, scheduler, size and where it was queued from. Few distinct values each, whatever the queue's
+    length: a word of any length is looked for in them."""
+    said = (j.get("prompt_alias"), j.get("model"), *(l.get("name") for l in j.get("loras") or []), j.get("family_label"), j.get("sampler"),
+            j.get("scheduler"), j.get("size"), j.get("source"))
+    return " ".join(str(x) for x in said if x).casefold()
+
+
+def _has(w: str, j: dict) -> bool:
+    """Whether a job has one word of a search (folded). What the word is looked for in goes by its length:
+    - three letters or more (in one of its parts, for the parts of a name): all the job says, its prompts included;
+    - shorter, a number: the job's numbers alone (_numbers), as the whole number;
+    - shorter, otherwise: all but the prompts (_fields), and the start of the prompt's hash for "#a".
+    A prompt's text is the one thing with no end of distinct values, and its index holds runs of three letters."""
+    if _short_number(w):
+        return int(w) in _numbers(j)
+    if _in_text(w):
+        return matching.matcher(w)(_text(j))
+    return matching.matcher(w)(_fields(j)) or (len(w) > 1 and w[0] == "#" and str(j.get("prompt_hash") or "").startswith(w[1:]))
+
+
+def short_words(q: str) -> list[str]:
+    """The words of a search that were not looked for in the prompts' text: too short for it (the Queue says so)."""
+    return [w for w in q.casefold().split() if not _in_text(w) and not _short_number(w)]
+
+
 def found(q: str, j: dict) -> bool:
-    """Every word looked for (asked) is somewhere in what the job says, in any order, like the Tools search ("out/dre"
-    for the parts of a name: matching.py); a short number is one of the job's numbers. The Queue's list is searched
-    by the database (snapshot), to the same answer."""
-    return all(int(w) in _numbers(j) if _short_number(w) else matching.matcher(w)(_text(j)) for w in asked(q)[0])
+    """Every word typed is in the job (_has), in any order, like the Tools search ("out/dre" for the parts of a name:
+    matching.py). The Queue's list is searched by the database (snapshot), to the same answer."""
+    return all(_has(w, j) for w in q.casefold().split())
 
 
 def _made(c, sigs: list[str]) -> dict[str, int]:
@@ -426,7 +447,7 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
     only = None if (w0 is None or w0.root) else users.profile_id()
     mine_sql = "" if only is None else f" AND q.profile = {int(only)}"
     waiting_sql = f"q.state = '{JOB.WAITING}'{mine_sql}"
-    words, skipped = asked(q)
+    words = q.casefold().split()
     every = bool(words) or sort in SORTS or group in GROUPS
     if ids_of is not None and not every:  # the queue's own order: the ids alone, from the index
         # as one value (a JSON list made by the database): fetched a row at a time, a hundred thousand ids took a minute
@@ -512,7 +533,7 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
     free: list[float | None] = (free_at + [now] * n_engines)[:max(n_engines, len(free_at))]
     base = {"running": runs, "finished": [] if light else [_public(f, nm) for f in finished(c, mine=None if root else P)], "now": now,
             "paused": jobqueue.paused(c) if only is None else False,  # pausing is root's, and root's to know
-            "skipped": skipped}
+            "short": short_words(q)}
 
     mark = (db._path, only, *c.execute(f"""SELECT COUNT(*), TOTAL(rowid), TOTAL(CASE WHEN state = '{JOB.RUNNING}' THEN rowid END), TOTAL(position), MAX(created_at) FROM queue
                                            INDEXED BY ix_queue_waiting WHERE state IN {sql_in(ACTIVE)}""").fetchone(),
@@ -612,32 +633,44 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
     al, pal = nm
     found = 0
     if words:
-        # the jobs found, by their numbers in job_words: every word is in what the job says (the text index, job_text),
-        # or in a name given to its prompt, its model or one of its LoRAs; a short number is one of the job's numbers
+        # the jobs found, by their numbers in job_words. Each word's jobs are a few quick lookups put together, one for
+        # each thing the word is looked for in (_has): the text index for a job's own words, and the index of each
+        # column whose values have the word (names included), these few values matched here
         c.execute("CREATE TEMP TABLE IF NOT EXISTS q_found (r INTEGER PRIMARY KEY)")
         c.execute("DELETE FROM q_found")
         numbered = "SELECT w.n FROM job_info j JOIN job_words w ON w.id = j.id WHERE"
+
+        def having(col: str, test) -> list[str]:
+            """The values of a column that pass a test of the job they stand for."""
+            return [v for v in _distinct(c, col) if test(_as_job(col, v, nm))]
         for n, w in enumerate(words):
             sets, wargs = [], []
-            if _short_number(w):  # by the indexes of the columns that hold numbers
-                named = {"d_seed": [jobdims.SEED.format(int(w))],
-                         "d_settings": [v for v in _distinct(c, "d_settings") if int(w) in _numbers(_as_job("d_settings", v, nm))],
-                         "d_size": [v for v in _distinct(c, "d_size") if int(w) in _numbers(_as_job("d_size", v, nm))]}
-            else:
-                hit = matching.matcher(w)
+            hit = matching.matcher(w)
+            long = _in_text(w)
+            if _short_number(w):
+                named = {"d_seed": [jobdims.SEED.format(int(w))], "d_settings": having("d_settings", lambda j, w=w: int(w) in _numbers(j)),
+                         "d_size": having("d_size", lambda j, w=w: int(w) in _numbers(j))}
+            elif long:  # its own words (the text index), and the names given
                 named = {"d_hash": [h for h, name in pal.items() if h and hit(name.casefold())],
                          "d_model": [f for (kind, f), name in al.items() if kind == "model" and name and hit(name.casefold())],
                          "d_loras": [v for v in _distinct(c, "d_loras") if hit(_names_of("d_loras", v, nm))]}
-                long = [x for x in w.split("/") if len(x) >= SHORTEST]
                 sets, wargs = ["SELECT rowid FROM job_text WHERE job_text MATCH ?"], [" ".join('"' + x.replace('"', '""') + '"' for x in long)]
                 if long != [w]:  # the parts of a name: the jobs with each part, their words then read for the whole of it
                     sets[0] += " AND text LIKE ? ESCAPE '\\'"
                     wargs.append("%" + "%/%".join(x.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") for x in w.split("/")) + "%")
+            else:  # a short word: all but the prompts' text
+                named = {"d_hash": [h for h, name in pal.items() if h and hit(name.casefold())]} | \
+                    {col: having(col, lambda j, hit=hit: hit(_fields(j))) for col in ("d_model", "d_loras", "d_family", "d_settings", "d_size", "d_source")}
+                if len(w) > 1 and w[0] == "#":  # the start of a prompt's hash: a stretch of its index
+                    sets, wargs = [f"{numbered} j.d_hash >= ? AND j.d_hash < ?"], [w[1:], w[1:] + "\uffff"]
             for col, values in named.items():
                 for k in range(0, len(values), 500):
                     part = values[k:k + 500]
                     sets.append(f"{numbered} j.{col} IN ({','.join('?' * len(part))})")
                     wargs += part
+            if not sets:  # the word is in nothing: no job has every word
+                c.execute("DELETE FROM q_found")
+                break
             if n == 0:
                 c.execute(f"INSERT OR IGNORE INTO q_found (r) {' UNION '.join(sets)}", wargs)
             else:

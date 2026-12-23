@@ -137,7 +137,8 @@ export const useJobs = () => useQuery({
 // the running jobs and the page of the list first, alone (light); the queue's sums (time left, duplicates) and the
 // finished jobs beside them, each when it comes and read again less often: the tab shows without waiting for them
 export const useQueue = (params: QueueQuery, enabled: boolean) => useQuery({
-  queryKey: [K.queue, params], queryFn: () => ok(client.GET('/api/queue', { params: { query: { ...params, light: true } } })), enabled, placeholderData: keepPreviousData,
+  // signal: a request for a list no longer shown (the search typed on, another sort) is dropped, and the server stops working it out
+  queryKey: [K.queue, params], queryFn: ({ signal }) => ok(client.GET('/api/queue', { params: { query: { ...params, light: true } }, signal })), enabled, placeholderData: keepPreviousData,
   refetchInterval: SAFETY, staleTime: 0,  // read again when jobs are queued, start, end or are moved (queue/listeners.ts)
 });
 export const QUEUE_TOTALS = 'queue-totals', QUEUE_FINISHED = 'queue-finished';
