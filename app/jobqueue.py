@@ -765,11 +765,15 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             lanes += f" AND NOT ({MAKES_CARD})"
         from . import archive
         held = archive.holding(c)  # waiting for a model to come back from the archive
-        rows = [r for r in c.execute(f"SELECT id, engine, pin, skips FROM queue WHERE state = '{JOB.WAITING}'{lanes} ORDER BY position, created_at LIMIT ?",
-                                     (policy.window + len(_taking) + len(held),)).fetchall() if r["id"] not in _taking and r["id"] not in held][:policy.window]
         # a job kept or held for a card that is stopped or not one of the machine's any more is any card's
         usable = {e.id for e in [*all_, *all_.side]} - (set() if alone else engines.stopped(c))
         ok = lambda v: v if v in usable else None  # noqa: E731
+        # the first jobs in line that this engine may take: those kept or held for another card are not counted in
+        # the window (twenty jobs pinned to the other card first, and this card found nothing to do)
+        theirs = sorted(usable - {eng.id})
+        not_theirs = "".join(f" AND coalesce({col}, '') NOT IN ({','.join('?' * len(theirs))})" for col in ("engine", "pin")) if theirs else ""
+        rows = [r for r in c.execute(f"SELECT id, engine, pin, skips FROM queue WHERE state = '{JOB.WAITING}'{lanes}{not_theirs} ORDER BY position, created_at LIMIT ?",
+                                     (*theirs, *theirs, policy.window + len(_taking) + len(held))).fetchall() if r["id"] not in _taking and r["id"] not in held][:policy.window]
         if alone or lane:  # one engine, or a side engine: the line's order, as ever
             line = [dispatch.Job(r["id"], ok(r["engine"]), pin=ok(r["pin"])) for r in rows]
             took = dispatch.pick(line, eng.id, policy=policy)
@@ -777,7 +781,10 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             where = eng.client.models_dir
             line = [dispatch.Job(r["id"], ok(r["engine"]), _models(c, r["id"]), ok(r["pin"]), r["skips"], _need(c, r["id"], where), _ram(c, r["id"])) for r in rows]
             at_work = {all_.of(r).id for r in running_jobs(c)} | set(_taking.values())
-            others = {e.id: dispatch.Card(_holds(c, e), e.room, e.id in at_work) for e in all_ if e is not eng}
+            keep = _kept_for_inspect(all_, c)
+            away = engines.stopped(c)
+            others = {e.id: dispatch.Card(_holds(c, e), e.room, e.id in at_work, usable=not (e.id in away or e.aside or e.silent_since or e is keep))
+                      for e in all_ if e is not eng}
             sizes = {m: _size(where, m) or 0 for ms in [*(j.models for j in line), *(o.holds for o in others.values())] for m in ms}
             took = dispatch.pick(line, eng.id, _holds(c, eng), others, policy, eng.room, _ram_free(), sizes, eng.ram)
             # nothing taken that would be, were memory not counted: the card says so (it looks idle with jobs waiting)

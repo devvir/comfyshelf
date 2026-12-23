@@ -64,10 +64,17 @@ class Card:
     holds: frozenset[str] = frozenset()
     room: int | None = None
     busy: bool = False
+    usable: bool = True  # it takes jobs like this one: not stopped by root, set aside, silent, or kept for other work
 
 
 def _fits(j: Job, card: Card) -> bool:
     return j.need is None or card.room is None or j.need <= card.room
+
+
+def _will_fit(j: Job, card: Card) -> bool:
+    """Is this other card one the job can be left for: known to have the room, and taking jobs? A card whose room
+    is not known, or that takes no such job now, is not waited for: nothing says the job would ever run there."""
+    return card.usable and card.room is not None and (j.need is None or j.need <= card.room)
 
 
 def short_of_memory(j: Job, engine: str, ram_free: int, ram_held: int | None) -> bool:
@@ -89,8 +96,9 @@ def pick(waiting: list[Job], engine: str, holds: frozenset[str] = frozenset(), o
     bytes a job can have on its card; others: each other engine's card (or just what it has loaded). In order:
 
     1. Only jobs this engine may take: not held for another engine, not pinned to another.
-    2. Not a job too big for this card that fits another engine's card (policy.fit; off: in order). A job that fits no card runs on whichever
-       card is free (ComfyUI makes do with the machine's memory: slower, but it runs).
+    2. Not a job too big for this card that another engine's card is known to have room for and would take
+       (policy.fit; off: in order), until the job was passed over max_skips times. A job that fits no such card runs
+       on whichever card is free (ComfyUI makes do with the machine's memory: slower, but it runs).
     3. While another engine is at work: not a job the machine's memory was seen to have no room for
        (short_of_memory; ram_held: the memory this engine's own process holds). Never a job pinned to this engine.
     4. A job passed over max_skips times is taken, the first such.
@@ -102,7 +110,9 @@ def pick(waiting: list[Job], engine: str, holds: frozenset[str] = frozenset(), o
     cards = {k: v if isinstance(v, Card) else Card(holds=v) for k, v in (others or {}).items()}
     here = Card(holds=holds, room=room)
     may = [j for j in waiting[:policy.window] if j.engine in (None, engine) and j.pin in (None, engine)]
-    mine = [j for j in may if not policy.fit or _fits(j, here) or j.pin == engine or not any(_fits(j, c) for c in cards.values())]
+    # rule 2, a preference like any other: bounded by max_skips, and each time a job is left it is passed over once more
+    mine = [j for j in may if not policy.fit or _fits(j, here) or j.pin == engine or j.skips >= policy.max_skips
+            or not any(_will_fit(j, c) for c in cards.values())]
     short: list[Job] = []  # held back by rule 3
     if ram_free is not None and any(c.busy for c in cards.values()):
         short = [j for j in mine if short_of_memory(j, engine, ram_free, ram_held)]
@@ -113,7 +123,8 @@ def pick(waiting: list[Job], engine: str, holds: frozenset[str] = frozenset(), o
         # models at least half as big): that wait would be long, and the memory is truly taken.
         size = lambda models: sum((sizes or {}).get(m, 0) for m in models)  # noqa: E731
         due = next((j for j in short if j.skips >= policy.max_skips), None)
-        if due and not any(c.busy and 2 * size(c.holds) >= size(due.models) for c in cards.values()):
+        big = size(due.models) if due else 0  # 0: its files' sizes are not known, and nothing can be said of the other card's job
+        if due and not (big and any(c.busy and 2 * size(c.holds) >= big for c in cards.values())):
             return None
     if not mine:
         return None
@@ -122,9 +133,10 @@ def pick(waiting: list[Job], engine: str, holds: frozenset[str] = frozenset(), o
 
     def took(j: Job, why: str) -> Picked:
         at = may.index(j)
-        ahead = tuple(x.id for x in may[:at] if x in mine or x in short)
+        ahead = tuple(x.id for x in may[:at])  # every job ahead that this engine may take, whatever rule kept it back: each is passed over
+        chose = any(x in mine for x in may[:at])  # it was taken ahead of a job this engine could have run now: why says which preference
         waits = any(x in short for x in may[:at])
-        return Picked(j, why if (ahead and not waits) or why == PINNED else MEMORY if waits else FITS if left else "", ahead)
+        return Picked(j, why if (chose and not waits) or why == PINNED else MEMORY if waits else FITS if left else "", ahead)
 
     if first.pin == engine:
         return took(first, PINNED)

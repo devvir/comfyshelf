@@ -1,0 +1,72 @@
+# Handing jobs to cards: what it must do
+
+Status: requirements from the owner (2026-12-23), after videos first in line waited twelve hours behind 70,000
+images and Wan 2.2 jobs began to fail. The review that reproduced the starvation is `notes/dispatch-review.md`; its
+simulations are kept as tests in `tests/test_dispatch.py`. This page is the brief the redesign is built from.
+
+## The owner's requirements, in his words
+
+Queue order is the priority: "a job that's supposed to be high priority stays in the queue until there's nothing left
+to do, which is obviously not correct".
+
+On memory: "with my current ram, I cannot do more than one video at a time, due to RAM not VRAM constraints... The
+solution is to hold both cards when it needs to run a video, but of course that cannot be hardcoded, that has to be a
+calculation on the reality of the box and its resources."
+
+On failures: "we also need to separate 'impossible' from 'needs care'. We cannot simply fail jobs because they failed
+on a certain context, the same we fail a job that needs, say, 34GB VRAM that we don't have." And: "the ones that have
+a solution need to go back to the queue for a retry, learning from the first failure".
+
+The list:
+
+1. We need to know the cards to have an educated guess of what can or cannot run.
+2. We need to know what can run in isolation only (reserving both cards even if it uses one).
+3. We need to learn when something fails how to give it a better chance of success.
+4. We need to analyze failures to try to pin what caused it, and whether it's solvable.
+5. We need to use our educated guesses to tell the user, when queuing, if the job needs special handling.
+6. We need to retry things we think can succeed with more care, and retry them with those cares.
+7. So retrying is not doing the same thing over and over, but doing it with higher chances (e.g. reserving both cards).
+8. Retries are not forever, we just retry when we have something to improve its chances, and when we tried everything
+   we fail for good.
+9. We always let the door open for the user to retry, assuming they may know better and our guess was simply flawed.
+
+And the ground it stands on: "it is a must to understand and properly codify how the cards are loaded from RAM, what
+will end up in the cards at the same time and what is one at a time, and same for RAM: loading 80GB of models for one
+job does not mean 80GB need to be at the same time on the card(s) or in RAM, we need to fully understand the process
+to make the best educated guesses".
+
+And on what else uses the cards: "the user may be loading other stuff outside comfyshelf in those cards. So we need a
+reality check, and we need to be able to tell the user when they need to free the cards if they want a job done, and
+those jobs stay queued until they do. As always, they have the chance to say 'no, send it anyway' at their own risk".
+
+## What follows from them
+
+- Nothing is hardcoded per model or per machine. Every figure is read from this machine or measured on it.
+- An estimate exists before a job has ever run (from its graph and its files), and is replaced by measurement.
+- The first job in line starts within a bounded number of hand-outs, or the job itself says why it waits.
+- A job that cannot start beside what is running reserves the machine: other cards take only what is known to fit
+  beside it, or nothing.
+- A failure is classified: the job's own error, the context it ran in (memory taken by a neighbour, by what the
+  engine still held, by another program on the card), or impossible on this machine.
+- A context failure records what was measured, goes back to the top of the queue, and is retried with a named
+  measure of care (alone on the machine, on the other card, after the engines let go of what they hold). Each measure
+  is tried once. With none left, the job fails for good, and says what was tried.
+- What was learned is stored (it survives a restart) and can be unlearned: a later run corrects a figure that was
+  too high.
+- The user can always queue a failed job again, as it was or with changes.
+- What a card has free is checked against reality at every decision: memory taken by another program (not by
+  ComfyShelf's engines) is seen, not assumed away. A job that would fit the card but for that memory stays queued, and
+  says so ("Card 1 has 9 GB taken by another program. Free it to run this job."), with a "Send it anyway" for the
+  user who knows better. It is not failed and not retried in a loop meanwhile.
+
+## Stages
+
+1. Done: "Wait for a card with room" is bounded and counted, and never waits for a card that is stopped, set aside,
+   silent or whose room is not known. The window of jobs looked at counts only jobs the card may take.
+2. How ComfyUI loads a job's models into RAM and onto the card, written down from its source, and an estimator of a
+   job's peak RAM and peak card memory from its graph. (Being reviewed.)
+3. Measuring in the engine: memory that cannot be had back, a peak per job, the card's peak, reported with each job.
+4. One calculation with a reservation for jobs still loading; the first job in line reserved; the reason on the job.
+5. Failures classified, the lesson stored with the job, retries with care, "impossible" only on evidence.
+6. At queueing: the window says when a job will need the machine to itself, or cannot run on it.
+7. Memory taken on a card by other programs: seen, said on the waiting job, with "Send it anyway".

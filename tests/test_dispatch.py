@@ -75,7 +75,7 @@ GB = 2**30
 def test_a_job_too_big_for_this_card_is_left_for_a_card_it_fits():
     big, small = Job("big", models=A, need=20 * GB), Job("small", models=B, need=6 * GB)
     p = pick([big, small], "gpu0", room=12 * GB, others={"gpu1": Card(room=30 * GB)})
-    assert p.job.id == "small" and p.why == FITS and p.passed == ()  # not passed over by choice: it could not take it
+    assert p.job.id == "small" and p.why == FITS and p.passed == ("big",)  # left for the other card, and counted: it is passed over once more
     p = pick([big, small], "gpu0", room=12 * GB, others={"gpu1": Card(room=30 * GB)}, policy=Policy(fit=False))
     assert p.job.id == "big" and p.why == ""  # Wait for a card with room off: in order
     assert pick([big, small], "gpu1", room=30 * GB, others={"gpu0": Card(room=12 * GB)}).job.id == "big"
@@ -116,3 +116,50 @@ def test_a_job_held_back_for_memory_is_not_passed_over_for_ever():
     assert pick(video(10), "gpu1", holds=B, others={"gpu0": Card(holds=B)}, ram_free=10 * GB, ram_held=8 * GB, sizes=sizes, policy=off).job.id == "v"
     # the other card runs a video itself: waiting would take long and the memory is truly taken, so images go on here
     assert pick(video(10), "gpu1", holds=B, others={"gpu0": Card(holds=A, busy=True)}, ram_free=10 * GB, ram_held=8 * GB, sizes=sizes, policy=off).job.id == "i"
+
+
+def test_a_job_left_for_another_card_is_not_left_for_ever():
+    """Wait for a card with room had no bound: a card that left a job for a card it fits never asked whether that
+    card would take it, and the job was not counted as passed over. Videos first in line waited twelve hours behind
+    seventy thousand images (the cases of the review of 2026-12-23, notes/dispatch-review.md)."""
+    from app.dispatch import MEMORY, Policy
+    sizes = {"a.safetensors": 29 * GB, "b.safetensors": 6 * GB}
+    line = lambda skips: [Job("v", models=A, need=29 * GB, ram=55 * GB, skips=skips), Job("i", models=B, need=7 * GB, ram=8 * GB)]  # noqa: E731
+    # A1: this card is too small for the video, the other has the room but holds it back for the machine's memory
+    other = {"gpu1": Card(holds=B, room=31 * GB, busy=True)}
+    took = pick(line(0), "gpu0", holds=B, others=other, room=26 * GB, ram_free=43 * GB, ram_held=6 * GB, sizes=sizes)
+    assert took.job.id == "i" and took.passed == ("v",)  # an image meanwhile, and the video is passed over once more
+    assert pick(line(10), "gpu0", holds=B, others=other, room=26 * GB, ram_free=43 * GB, ram_held=6 * GB, sizes=sizes) is None  # often enough: this card waits for it too
+    idle = {"gpu1": Card(holds=B, room=31 * GB)}
+    assert pick(line(10), "gpu0", holds=B, others=idle, room=26 * GB, ram_free=43 * GB, ram_held=6 * GB, sizes=sizes).job.id == "v"  # and with no card at work it runs
+    # A2: a card whose room is not known, or that takes no jobs, is not one a job is left for
+    for away in (Card(holds=B, room=None, busy=True), Card(holds=B, room=31 * GB, usable=False)):
+        assert pick(line(0), "gpu0", holds=B, others={"gpu1": away}, room=26 * GB, policy=Policy(affinity=False)).job.id == "v"
+    # A4: the files' sizes not found: the wait for memory still happens (nothing is known of the other card's job)
+    assert pick(line(10), "gpu1", holds=B, others={"gpu0": Card(holds=B, room=31 * GB, busy=True)}, room=31 * GB, ram_free=43 * GB, ram_held=6 * GB, sizes={}) is None
+    assert MEMORY
+
+
+def test_two_cards_never_leave_the_first_job_to_each_other_without_end():
+    """Both cards at work on images, a video first: handed out one after the other for as long as it takes, the
+    video starts within the passes the setting allows (the review's simulation, both cards deciding on their own)."""
+    from app.dispatch import Policy
+    sizes = {"a.safetensors": 29 * GB, "b.safetensors": 6 * GB}
+    for fit in (True, False):
+        for rooms in ((26, 31), (26, 26), (31, 26), (26, None)):
+            skips, started, policy = 0, None, Policy(fit=fit)
+            busy = {"gpu0": True, "gpu1": True}
+            for n in range(60):
+                me = f"gpu{n % 2}"
+                busy[me] = False  # its image is done
+                other = f"gpu{1 - n % 2}"
+                room = lambda k, rooms=rooms: None if rooms[int(k[-1])] is None else rooms[int(k[-1])] * GB  # noqa: E731
+                line = [Job("v", models=A, need=29 * GB, ram=55 * GB, skips=skips), *(Job(f"i{k}", models=B, need=7 * GB, ram=8 * GB) for k in range(5))]
+                took = pick(line, me, holds=B, others={other: Card(holds=B, room=room(other), busy=busy[other])}, room=room(me), ram_free=43 * GB, ram_held=6 * GB, sizes=sizes, policy=policy)
+                if took is None:
+                    continue  # it waits: the other card's job ends next
+                if took.job.id == "v":
+                    started = n
+                    break
+                busy[me], skips = True, skips + ("v" in took.passed)
+            assert started is not None and started <= 2 * policy.max_skips + 4, (fit, rooms, started, skips)
