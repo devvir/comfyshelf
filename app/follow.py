@@ -54,6 +54,10 @@ def choose(wf: dict, defs, source: dict | None) -> dict[str, str]:
             spec = w.get("spec")
             if isinstance(v, str) and v.lower().endswith(MODEL_FILE) and w.get("input") and spec and canvas._spec_type(spec) == "COMBO":
                 have = spec[0] if isinstance(spec[0], list) else canvas._spec_options(spec).get("options") or []
+                gguf = canvas.GGUF_LOADERS.get(n.get("type"))  # its GGUF loader's files too: a .gguf there becomes that loader (canvas.gguf_loaders)
+                more = dict(canvas.input_specs(defs(gguf))).get(w["input"]) if gguf and defs(gguf) else None
+                if more:
+                    have = [*have, *(more[0] if isinstance(more[0], list) else canvas._spec_options(more).get("options") or [])]
                 slots.append((v, [str(x) for x in have], n.get("type")))
     out: dict[str, str] = {}
     unets = [(f, have) for f, have, t in slots if t in UNET]

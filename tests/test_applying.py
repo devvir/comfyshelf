@@ -177,3 +177,29 @@ def test_a_low_noise_slot_offers_only_low_noise_models_and_a_high_noise_slot_onl
     assert redraw["Wan low-noise model"]["options"] == [files[0]]  # text to video, low noise: an image-to-video model takes a picture Redraw has not
     extend = {s["name"]: s for s in applying._settings(json.loads((ROOT / "Video" / "wan22_extend_video.json").read_text()), defs)}
     assert extend["Wan high-noise model"]["options"] == [files[1], files[3]] and extend["Wan low-noise model"]["options"] == [files[2], files[4]]
+
+
+def test_extend_starts_on_the_gguf_model_the_video_was_made_with(monkeypatch):
+    """A video made with a GGUF Wan 2.2 pair: the GGUF loader's files count as the engine's, so the window starts on
+    that pair rather than on the template's base files (the job then loads them with the GGUF loader)."""
+    import copy
+    from types import SimpleNamespace
+    high, low = "Wan/Wan2.2-T2V_I2V-RemixHigh-GGUF-Q8_0.gguf", "Wan/Wan2.2-T2V_I2V-RemixLow-GGUF-Q8_0.gguf"
+    base = ["wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors", "wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors"]
+
+    def defs(t):
+        d = DEFS("UNETLoader" if t == "UnetLoaderGGUF" else t)  # (the GGUF nodes: the same input, the GGUF files)
+        if t in ("UNETLoader", "UnetLoaderGGUF") and d:
+            d = copy.deepcopy(d)
+            d["input"]["required"]["unet_name"] = [base if t == "UNETLoader" else [high, low]]
+        return d
+    monkeypatch.setattr(applying, "_defs", lambda fresh=False: SimpleNamespace(get=defs))
+    monkeypatch.setattr(applying, "_latest_prompt", lambda c, iid, artifact=None: None)
+    monkeypatch.setattr(applying.db, "connect", lambda: None)
+    monkeypatch.setattr(applying.db, "aliases", lambda c: {})
+    monkeypatch.setattr(applying.shelf_mod, "family_overrides", lambda c: {})
+    monkeypatch.setattr(applying.shelf_mod, "known_families", lambda c: {})
+    source = {"1": {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": high}}, "2": {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": low}}}
+    monkeypatch.setattr(applying, "_source_of", lambda c, iid, artifact=None: source)
+    shown = {s["name"]: s["value"] for s in applying.settings(1, "local:shelf/Video/wan22_extend_video.json")["settings"]}
+    assert shown["Wan high-noise model"] == high and shown["Wan low-noise model"] == low
