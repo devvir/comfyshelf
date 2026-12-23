@@ -70,3 +70,10 @@ those jobs stay queued until they do. As always, they have the chance to say 'no
 5. Failures classified, the lesson stored with the job, retries with care, "impossible" only on evidence.
 6. At queueing: the window says when a job will need the machine to itself, or cannot run on it.
 7. Memory taken on a card by other programs: seen, said on the waiting job, with "Send it anyway".
+8. A model file says what it will cost before it is used. The owner (2026-12-23): "if there are already solutions in
+   the community that's a better approach (and it means we could try to automate this same argument and tell users
+   something like 'this model will require more memory because X and it could work better if we find an alternative
+   version Y')". From a file's header ComfyShelf knows its layout: scaled fp8 (read through the system's cache,
+   shared by the engines), plain fp8 or fp16 (copied into each engine's memory, and kept there under a LoRA), GGUF
+   (its own loader). The model's page, the versions list when downloading, and the queueing window say what a file
+   costs on this machine and name the version of the same model that costs less, when one is listed.
