@@ -162,7 +162,7 @@ made by extending another has two more entries in its Extend menu:
 
 | Entry | What it does |
 |---|---|
-| Retry extension | Opens Extend for the video before, with this extension's prompt and settings and a new seed. This extension stays |
+| Retry extension | Opens Extend for the video before, with this extension's prompt and settings and a new seed. With **Keep the current video** off, the default, this extension goes to the trash once the new one is made |
 | Undo extension | Puts the video before back in the gallery and moves this extension to the trash |
 
 Takes of the same video sit side by side in the gallery, each with the earlier versions as its artifacts. Keep the

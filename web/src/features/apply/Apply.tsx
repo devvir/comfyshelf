@@ -100,7 +100,9 @@ function Window({ req, close }: { req: ApplyRequest; close: () => void }) {
             {fields.filter(s => inMore(s.field)).map(row)}</MoreSettings></FormRow>}
           {seeded && <FormRow full><SeedsPicker value={seeds} onChange={v => { setSeeds(v); setSeedsSet(true); }} each={req.ids.length > 1} note=""
             same={data?.seed != null ? `This same seed (${data.seed})` : ''} /></FormRow>}
-          {req.artifact == null && <KeepOriginal value={keep} onChange={setKeep} />}
+          {req.artifact == null ? <KeepOriginal value={keep} onChange={setKeep} />
+            : req.retry && <KeepOriginal value={keep} onChange={setKeep} label="Keep the current video"
+              tip="The video tried again stays in the gallery beside the new one. Off: it goes to the trash once the new video is made." />}
         </FormGrid>
       </DialogLayout></DialogBody>
       <QueueFooter label={n > 1 ? `Queue ${n}` : 'Queue'} disabled={!data} why={whyBlocked({ missing: missing?.length, unpicked: unpicked?.name })}

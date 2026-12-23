@@ -445,7 +445,8 @@ class ApplyIn(BaseModel):
     values: dict[str, Any] = {}  # settings on the box changed, by name (the rest as the window showed them: _starting)
     retry: bool = False  # the image is a try made again from the artifact: the settings start as the try's
     seeds: Seeds = Seeds()  # the seeds each file gets a job for (New task's choice)
-    keep_original: bool = False  # the file it is applied to stays in the gallery too (an artifact of the result either way)
+    keep_original: bool = False  # the file it is applied to stays in the gallery too (an artifact of the result either way);
+    # a retry: the video tried again stays in the gallery (else it goes to the trash once the new one is made)
 
 
 def _followed(c, wf: dict, iid: int, artifact: int | None, defs) -> dict:
@@ -519,7 +520,8 @@ def queue(body: ApplyIn):
             problems = graph_mod.check(job, defs.get)
             if problems:
                 raise HTTPException(422, "; ".join(problems[:5]))
-            sub = (workflow.signature(job), None if body.artifact else iid, body.artifact, time.time(), "extend" if keeps else "apply", profile,
+            # a retry: the try made again is the source too, kept or sent to the trash once the new one is made (keep_source)
+            sub = (workflow.signature(job), iid if body.retry or not body.artifact else None, body.artifact, time.time(), "extend" if keeps else "apply", profile,
                    int(body.keep_original), (template.get("extra") or {}).get("shelf", {}).get("menu") or None)
             # a template with no prompt of its own (Fix colours, Smoother motion): its result is described as its source
             like = made.like_extra(_source_graph(c, iid)) if not body.artifact and not creation.has_prompt(job) else {}

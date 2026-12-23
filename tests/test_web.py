@@ -3112,11 +3112,13 @@ def test_an_extension_keeps_the_video_before_and_can_be_undone_or_tried_again():
         assert got(two) == chain  # the second try: the same, once
         # tried again from the video before (the second try's copy): the way to it
         before = c.get(f"/api/images/{two}/artifacts").json()[1]["id"]
-        con.execute("INSERT INTO submissions (prompt_id, gen_sig, source_artifact, created, kind) VALUES (?, 'x', ?, 0, 'extend')", (e3, before))
+        # (the try made again chosen to stay: Keep the current video)
+        con.execute("INSERT INTO submissions (prompt_id, gen_sig, source_id, source_artifact, created, kind, keep_source) VALUES (?, 'x', ?, ?, 0, 'extend', 1)", (e3, two, before))
         con.commit()
         events.emit("image.arrived", 0, id=three, sha="x", job=e3)
         events.drain()
         assert got(three) == chain
+        assert db.connect().execute("SELECT missing FROM images WHERE id = ?", (two,)).fetchone()[0] == IMG.PRESENT
         cards = {i["id"]: i for i in c.get("/api/images", params={"limit": 4, "sort": "old"}).json()["items"]}
         assert cards[two]["extended_from"] == before and cards[three]["extended_from"] is not None  # its menu knows, without asking
         assert c.get(f"/api/images/{two}").json()["extended_from"] == before  # the side panel's too
@@ -3128,7 +3130,18 @@ def test_an_extension_keeps_the_video_before_and_can_be_undone_or_tried_again():
         assert db.connect().execute("SELECT missing FROM images WHERE id = ?", (one,)).fetchone()[0] == IMG.TRASHED
         assert got(two) == chain and all(Path(p).exists() for (p,) in db.connect().execute("SELECT path FROM artifacts WHERE job = ?", (e2,)))
         assert c.post(f"/api/images/{back}/undo-extension").status_code == 422  # not made by extending
-        c.post("/api/images/restore", json={"ids": [one]})
+        # tried again with the current video not kept (the default): the try made again goes to the trash, once
+        e4 = "abb2c3d4" + "0" * 24
+        _artifact_job(con, e4, {})
+        four = c.get("/api/images", params={"limit": 5, "sort": "old"}).json()["items"][4]["id"]
+        con.execute("UPDATE images SET job = ? WHERE id = ?", (e4, four))
+        con.execute("INSERT INTO submissions (prompt_id, gen_sig, source_id, source_artifact, created, kind) VALUES (?, 'x', ?, ?, 0, 'extend')", (e4, three, before))
+        con.commit()
+        events.emit("image.arrived", 0, id=four, sha="x", job=e4)
+        events.drain()
+        assert got(four) == chain and db.connect().execute("SELECT missing FROM images WHERE id = ?", (three,)).fetchone()[0] == IMG.TRASHED
+        c.post("/api/images/restore", json={"ids": [one, three]})
+        con.execute("UPDATE images SET job = NULL WHERE id = ?", (four,))
         for iid in (back, one, two, three):
             con.execute("UPDATE images SET job = NULL WHERE id = ?", (iid,))
         con.commit()

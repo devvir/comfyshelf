@@ -198,7 +198,8 @@ def keep_original(c: sqlite3.Connection, settings, source_id: int, job: str, kin
     else:
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(src), dest)
-    others = [p for (p,) in c.execute(f"SELECT prompt_id FROM submissions WHERE source_id = ? AND prompt_id IS NOT NULL AND prompt_id != ? AND kind IN {siblings}",
+    # (not a retry of it: made from a video before it, it is no step on that one's way)
+    others = [p for (p,) in c.execute(f"SELECT prompt_id FROM submissions WHERE source_id = ? AND prompt_id IS NOT NULL AND prompt_id != ? AND kind IN {siblings} AND source_artifact IS NULL",
                                        (source_id, job))]
     ids = lambda j: [i for (i,) in c.execute("SELECT id FROM artifacts WHERE job = ? ORDER BY ord, id", (j,))]  # noqa: E731
     before = ids(r["job"]) if r["job"] and r["job"] != job else []  # what was kept on the way to the original

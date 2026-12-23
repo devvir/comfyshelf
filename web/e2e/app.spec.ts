@@ -2471,9 +2471,11 @@ test("a video's Extend and Enhance menus: the templates that work on a video, ea
   await expect(dialog.getByText('From the video before this extension')).toBeVisible();
   expect(settingsAsked).toContain('artifact=77');
   expect(settingsAsked).toContain('retry=true');
+  // the video tried again: to the trash unless kept
+  await expect(dialog.getByRole('switch', { name: 'Keep the current video' })).not.toBeChecked();
   await dialog.getByRole('button', { name: 'Queue', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  expect(sent).toMatchObject({ artifact: 77 });
+  expect(sent).toMatchObject({ artifact: 77, retry: true, keep_original: false });
   await extend();
   await menu(page).getByText('Undo extension', { exact: true }).click();
   await expect(page.getByText('The extension is in the trash. The video before it is back in the gallery.')).toBeVisible();

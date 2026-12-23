@@ -39,6 +39,7 @@ export function ValueField({ s, value, onChange }: { s: Input; value: unknown; o
 }
 
 /** An enhancement's choice: the file it started from also stays in the gallery (it is the result's artifact either way). */
-export function KeepOriginal({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
-  return <FormRow label="Keep the original"><Toggle checked={value} label="Keep the original" onChange={onChange} /></FormRow>;
+/** label and tip: what is kept, where it is not the file the task starts from (a try made again: the try). */
+export function KeepOriginal({ value, onChange, label = 'Keep the original', tip }: { value: boolean; onChange: (v: boolean) => void; label?: string; tip?: string }) {
+  return <FormRow label={label} tip={tip}><Toggle checked={value} label={label} onChange={onChange} /></FormRow>;
 }

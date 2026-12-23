@@ -29,6 +29,8 @@ def original(e: events.Event) -> None:
             artifacts.copy_chain(c, r["source_artifact"], job)
             c.commit()
             kept = True
+            if r["source_id"] and not stay:  # the try made again, unless chosen to stay: to the trash (it can come back)
+                _trash_try(c, r["source_id"])
         elif r["source_id"]:
             kept = artifacts.keep_original(c, context.settings, r["source_id"], job, "extended", "Before extending", artifacts.EXTENDING, stay=stay)
     # the files the job was given (the picture a video starts from): what it was made from
@@ -41,6 +43,14 @@ def original(e: events.Event) -> None:
         kept = artifacts.keep_input(c, context.settings, job, path, e.profile) or kept
     if kept:
         events.emit("artifact.kept", e.profile, jobs=[job])
+
+
+def _trash_try(c, iid: int) -> None:
+    from .. import context, trash
+    from ..states import IMG
+    t = c.execute(f"SELECT id, sha256, profile FROM images WHERE id = ? AND missing = {IMG.PRESENT}", (iid,)).fetchone()
+    if t:
+        trash.delete(c, context.settings, t["profile"], [(t["id"], t["sha256"])])
 
 
 @events.on("image.gone")
