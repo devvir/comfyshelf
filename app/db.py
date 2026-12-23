@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS artifacts (   -- what a job kept along the way, outsi
   source_job  TEXT                -- an original's: the job its image had (its own artifacts go back to it)
 );
 CREATE INDEX IF NOT EXISTS ix_artifacts_job ON artifacts(job, ord);
+CREATE INDEX IF NOT EXISTS ix_artifacts_sha ON artifacts(sha256);
 CREATE TABLE IF NOT EXISTS prompt_rewrites (   -- the prompt helper's rewrites (app/prompting): later ones learn from them
   id        INTEGER PRIMARY KEY AUTOINCREMENT,
   profile   INTEGER NOT NULL DEFAULT 0,

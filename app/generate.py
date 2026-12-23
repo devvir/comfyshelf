@@ -837,13 +837,36 @@ def _send(c, plans: list[tuple[dict, list[dict]]], client: comfy.Client, front: 
     return len(ids), ids, late
 
 
+_UPLOADED = re.compile(r"shelf-([0-9a-f]{16})\.\w+")  # a library file in the engine's input folder (inpaint.upload_name)
+
+
+def library_inputs(c, graph: dict) -> list[tuple[str, str]]:
+    """The library's files a job loads from the engine's input folder, as (path here, name there): a video's earlier
+    version (an artifact), the picture an image-to-image job started from. They go to the engine with the job
+    (jobqueue.hand_in), so a job made again works on an engine whose input folder no longer has them."""
+    out = {}
+    for n in graph.values():
+        for v in (n.get("inputs") or {}).values():
+            m = isinstance(v, str) and _UPLOADED.fullmatch(v)
+            if not m or v in out:
+                continue
+            lo, hi = m[1], m[1] + "g"  # every hash that starts so (an index range, not LIKE)
+            for r in c.execute(f"""SELECT path FROM images WHERE sha256 >= ? AND sha256 < ? AND missing != {IMG.QUEUED} AND profile = ?
+                                   UNION ALL SELECT path FROM artifacts WHERE sha256 >= ? AND sha256 < ? AND profile = ?""",
+                               (lo, hi, users.profile_id(), lo, hi, users.profile_id())):
+                if Path(r["path"]).is_file():
+                    out[v] = r["path"]
+                    break
+    return [(p, name) for name, p in out.items()]
+
+
 def queue(c, worked: dict, req: dict, client: comfy.Client | None = None) -> dict:
     """Queue the jobs worked out for a request (work_out, plan_many): its new ones. req: front, and attributes (what
     New task set for the attributes: Chosen)."""
-    for _, p in worked["plans"]:  # a template's picture goes to the engine with its job (jobqueue.hand_in), not now
-        if p.get("upload"):
-            for j in p["send"]:
-                j["inputs"] = [tuple(p["upload"])]
+    for _, p in worked["plans"]:  # the files a job loads go to the engine with it (jobqueue.hand_in), not now
+        for j in p["send"]:
+            given = [tuple(p["upload"])] if p.get("upload") else []
+            j["inputs"] = given + [x for x in library_inputs(c, j["graph"]) if x[1] not in {g[1] for g in given}] or None
     sent, ids, late = _send(c, [(row, p["send"]) for row, p in worked["plans"]], client, bool(req.get("front")), req.get("attributes"))
     return {"sent": sent, "skipped_existing": worked["exist"] + late["kept"], "skipped_trashed": worked["trashed"] + late["trashed"],
             "skipped_queued": worked["queued"] + late["queued"], "not_sent": worked["send"] - sent - sum(late.values()), "prompt_ids": ids, "error": None,

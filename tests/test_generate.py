@@ -593,3 +593,20 @@ def test_a_text_encoder_and_a_vae_are_settings_of_a_workflow_that_loads_them():
     assert out["3"]["inputs"]["vae_name"] == out["8"]["inputs"]["vae_name"] == "flux_vae.safetensors"
     assert not Anatomy(graph()).files
 
+
+
+def test_a_job_made_again_takes_the_library_files_it_loads(env, tmp_path):
+    """New task from an extended video: its job loads the video before the extension (now an artifact) from the
+    engine's input folder, by its hash. The file goes to the engine with the job, wherever it runs."""
+    from app import generate, users
+    c = db.connect()
+    before = tmp_path / ".artifacts" / "before.mp4"
+    before.parent.mkdir()
+    before.write_bytes(b"video")
+    c.execute("INSERT INTO artifacts (job, kind, label, path, sha256, profile) VALUES ('j1', 'extended', 'Before', ?, ?, ?)",
+              (str(before), "ab" * 32, users.ROOT_PROFILE))
+    pic = c.execute("SELECT path, sha256 FROM images WHERE missing = 0 LIMIT 1").fetchone()
+    graph = {"1": {"class_type": "LoadVideo", "inputs": {"file": f"shelf-{'ab' * 8}.mp4"}},
+             "2": {"class_type": "LoadImage", "inputs": {"image": f"shelf-{pic['sha256'][:16]}.png"}},
+             "3": {"class_type": "LoadImage", "inputs": {"image": f"shelf-{'cd' * 8}.png"}}}  # gone from the library: the engine's own, if it has it
+    assert sorted(generate.library_inputs(c, graph)) == sorted([(str(before), f"shelf-{'ab' * 8}.mp4"), (pic["path"], f"shelf-{pic['sha256'][:16]}.png")])
