@@ -9,7 +9,7 @@ import { longPressIsRightClick } from './lib/press';
 import { Header } from './features/shell/Header';
 import { TabBar } from './features/shell/TabBar';
 import { LogDrawer } from './features/shell/LogDrawer';
-import { ConfirmHost, ContextMenuHost, ErrorBoundary, usePhone } from './ui';
+import { ConfirmHost, ContextMenuHost, ErrorBoundary, HeldBar, usePhone } from './ui';
 import { DetailPanel } from './features/detail/DetailPanel';
 import { LivePreview } from './features/preview/LivePreview';
 import './app/listeners';  // the server's events, and what reacts to them
@@ -33,6 +33,7 @@ export function App() {
       <ErrorBoundary name="The live preview"><LivePreview /></ErrorBoundary>
       <LogDrawer />
       {WINDOWS.map(w => <ErrorBoundary key={w.name} name={w.name} window onClose={w.close}><w.View /></ErrorBoundary>)}
+      <HeldBar />
       <ContextMenuHost />
       <ConfirmHost />
     </div>

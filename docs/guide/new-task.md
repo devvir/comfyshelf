@@ -166,3 +166,15 @@ the job is queued, ComfyShelf puts your past corrections there.
 
 To add a style of your own, put a file in the data folder's `prompt_styles/`, written like the files in
 `app/prompting/styles/`. A file with the same name as one of ComfyShelf's replaces it.
+
+## Putting a task aside
+
+The **–** button at the top right of New task, Enhance or a template's window puts the task aside. The window closes
+and a pill at the bottom left of the page stands for it. Click the pill to open the window again, as you left it.
+The **×** on the pill closes the task, and asks first when your changes would be lost.
+
+You can open other windows while tasks wait aside, and put several aside. Opening a pill while another task's
+window is open puts that task aside in its place.
+
+A prompt the prompt helper is writing goes on while its task is aside. The pill says **Writing the prompt…**, then
+**Prompt ready**. Closing the helper's window before it answers cancels its job.

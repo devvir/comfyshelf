@@ -36,6 +36,7 @@ class PromptRewrite(Out):
     final: str | None = None
     error: str | None = None
     examples: int = 0  # how many past rewrites it was given as examples
+    job: str | None = None  # the engine job that writes it (cancelled when the window is closed before it answers)
 
 
 class RewriteBody(BaseModel):

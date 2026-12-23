@@ -31,6 +31,7 @@ import { useInMore } from '../task/more';
 import { PromptPager } from '../detail/prompt';
 import { keepsOrChanges } from './promptNow';
 import { usePlan } from './usePlan';
+import { OpenedWindows, openedWindows } from '../task/opened';
 
 const wfLabel = (w: { name: string; error: string | null; label?: string | null }) => w.label ? w.label : w.name === 'own' ? "This image's" : w.name.startsWith('file:') ? w.name.slice(5).replace(/^.*\//, '') + ' (file)'
   : w.name + (w.error ? ` (${w.error})` : '');
@@ -41,8 +42,7 @@ type Step = 'face' | 'hands' | 'people' | 'textures' | 'upscale';
 const STEPS: [Step, string][] = [['face', 'Face'], ['hands', 'Hands'], ['people', 'People'], ['textures', 'Textures'], ['upscale', 'Upscale']];
 type Adds = Partial<Record<Field, { before?: string; after?: string }>>;
 
-function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObject<() => void> }) {
-  const set = useSession(x => x.set);
+function Window({ src, closer, onDone }: { src: GenSource; closer: React.MutableRefObject<() => void>; onDone: () => void }) {
   const seedDefaults = useSeedDefaults();
   const total = useGalleryPage(p => p.total), inGallery = ui().tab === 'gallery';
   const sel = src.images || [];
@@ -129,6 +129,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
 
   // anything changed from the image: "this same seed" is for comparing. Unchanged, it would be the image itself: other seeds then.
   const changed = useMemo(() => {
+    const t = tq.data;  // as shown: also while it is read again (a window put aside, its template asked for once more)
     if (!t || !form || !base.current || !baseT.current) return false;
     if (batch) return batchModel || Object.keys((req as any)?.settings || {}).length > 0 || (req as any)?.loras?.length > 0
       || !!(req as any)?.prompt || !!(req as any)?.prompt_add || !!(req as any)?.size;
@@ -137,7 +138,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
       || (t.prompt.editable && p.negative_used && form.prompt.negative !== p.negative);
     return t.workflow !== 'own' || t.model !== bt.model || !!promptChanged || (t.resizable && (form.size[0] !== b.size[0] || form.size[1] !== b.size[1]))
       || bt.settings.some(x => form.settings[x.key] !== x.value) || !sameLoras(form.loras.filter(l => l.name), bt.loras);
-  }, [t, form, batch, batchModel, req]);
+  }, [tq.data, form, batch, batchModel, req]);
   useEffect(() => {
     if (!form || seedPicked.current || !t?.seedable) return;
     const mode = changed ? 'same' : 'random';
@@ -208,7 +209,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   const close = async () => {
     if (changed && sent.current !== JSON.stringify(body)
       && !await ask({ title: 'Discard your changes?', message: 'Your changes to the prompt, model and settings will be lost.', action: 'Discard', danger: true, cancel: 'Keep editing' })) return;
-    set({ gen: null });
+    onDone();
   };
   closer.current = close;
 
@@ -218,7 +219,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   const storedLoras = useStoredOnly(form?.loras.map(l => l.name) ?? []);  // LoRAs picked here that only the archive or backup has
 
   if (!shown || !form) return <>
-    <DialogHeader title="New task" onClose={() => set({ gen: null })} />
+    <DialogHeader title="New task" onClose={onDone} />
     <DialogBody>{tq.error ? <Notice>{errorText(tq.error)}</Notice>
       : shown?.problem && !shown.comfy.ok ? <Notice>{shown.problem} Trying again…</Notice> : <Text c="dimmed">Loading…</Text>}</DialogBody>
   </>;
@@ -436,10 +437,22 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   </>;
 }
 
+const windows = openedWindows<GenSource>('new-task');
+
+/** Closes the New task window shown (a failure inside it: its report's Close). */
+export const closeNewTask = windows.closeShown;
+
 export function NewTask() {
   const src = useSession(x => x.gen), set = useSession(x => x.set);
-  const closer = useRef<() => void>(() => set({ gen: null }));  // closing asks first when changes would be lost
-  return <Dialog opened={!!src} onClose={() => closer.current()} size={980} closeOnEscape={false}>
-    {src && <Window key={JSON.stringify(src)} src={src} closer={closer} />}
+  return <OpenedWindows of={windows} title="New task" req={src} clear={() => set({ gen: null })}>
+    {(it, done, closer) => <NewTaskWindow src={it} done={done} closer={closer} />}
+  </OpenedWindows>;
+}
+
+function NewTaskWindow({ src, done, closer }: { src: GenSource; done: () => void; closer: React.MutableRefObject<(() => void) | null> }) {
+  const own = useRef<() => void>(done);  // closing asks first when changes would be lost
+  closer.current = () => own.current();
+  return <Dialog opened onClose={() => own.current()} size={980} closeOnEscape={false}>
+    <Window src={src} closer={own} onDone={done} />
   </Dialog>;
 }

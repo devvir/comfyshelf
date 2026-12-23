@@ -255,7 +255,7 @@ def get(c: sqlite3.Connection, profile: int, rid: int) -> dict | None:
     if not r:
         return None
     return {"id": r["id"], "style": r["style"], "source": r["source"], "state": r["state"], "result": r["result"],
-            "final": r["final"], "error": r["error"], "examples": r["examples"]}
+            "final": r["final"], "error": r["error"], "examples": r["examples"], "job": r["job"]}
 
 
 def finished(c: sqlite3.Connection, job: str, state: str, outputs: dict, error: str | None) -> int | None:

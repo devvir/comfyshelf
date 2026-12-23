@@ -10827,6 +10827,17 @@
       "title": "Id",
       "type": "integer"
      },
+     "job": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Job"
+     },
      "result": {
       "anyOf": [
        {

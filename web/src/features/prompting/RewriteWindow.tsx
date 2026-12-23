@@ -7,7 +7,7 @@ import { client, ok } from '../../api/client';
 import { SAFETY, queryClient } from '../../api/queries';
 import type { components } from '../../api/schema';
 import { useEvent } from '../../lib/events';
-import { Button, Dialog, Dropdown, Group, Hint, Notice, SectionTitle, TextArea, toastError } from '../../ui';
+import { Button, Dialog, Dropdown, Group, Hint, Notice, SectionTitle, TextArea, toastError, useHeldStatus } from '../../ui';
 import { download } from '../manager/actions';
 
 type Helper = components['schemas']['PromptHelper'];
@@ -55,8 +55,15 @@ export function RewriteWindow({ opened, text, family, picture, onUse, onClose }:
     onUse(result.trim());
     onClose();
   };
+  // put aside with its task: its pill says how far it got
+  useHeldStatus(writing ? (picture ? 'Describing the picture…' : 'Writing the prompt…') : rw?.result ? 'Prompt ready' : null, !writing && !!rw?.result);
+  // closed before the language model answered: its job is cancelled, so it does not hold a card for nothing
+  const close = () => {
+    if (writing && rw?.job) void ok(client.POST('/api/queue/cancel', { body: { ids: [rw.job] } })).catch(() => {});
+    onClose();
+  };
   const m = picture ? helper?.vision : helper?.model;
-  return <Dialog opened={opened} onClose={onClose} title={picture ? 'Describe the picture' : 'Rewrite the prompt'} size={720} onTop>
+  return <Dialog opened={opened} onClose={close} title={picture ? 'Describe the picture' : 'Rewrite the prompt'} size={720} onTop>
     {m && !m.here && <Notice tone="warn" title={picture ? 'No language model that can see is installed' : 'The language model is not installed'}>
       {picture ? `Describing a picture needs ${m.name} in the ${m.folder} folder. LTX-2 uses the same file.`
         : `The prompt helper needs ${m.name} in the ${m.folder} folder. Z-Image uses the same file.`}

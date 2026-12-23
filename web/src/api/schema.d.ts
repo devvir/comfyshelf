@@ -7440,6 +7440,8 @@ export interface components {
             final?: string | null;
             /** Id */
             id: number;
+            /** Job */
+            job?: string | null;
             /** Result */
             result?: string | null;
             /** Source */

@@ -10,6 +10,7 @@ import { client, errorText, ok } from '../../api/client';
 import { K } from '../../api/keys';
 import { queryClient, refresh, useEnhanceInfo } from '../../api/queries';
 import { whyBlocked } from '../task/blocked';
+import { OpenedWindows, openedWindows } from '../task/opened';
 import { TaskNotices } from '../task/TaskNotices';
 import { useInMore } from '../task/more';
 import type { EnhanceInfo, EnhanceStep } from '../../api/types';
@@ -144,15 +145,25 @@ function Form({ req, t, onClose }: { req: EnhanceRequest; t: EnhanceInfo; onClos
   </>;
 }
 
+const windows = openedWindows<EnhanceRequest>('enhance');
+
+/** Closes the Enhance window shown (a failure inside it: its report's Close). */
+export const closeEnhance = windows.closeShown;
+
 export function Enhance() {
   const req = useSession(x => x.enhance), set = useSession(x => x.set);
-  const { data: t, error } = useEnhanceInfo(req?.kind ?? null, req?.it.id ?? null);
-  const close = () => set({ enhance: null });
+  return <OpenedWindows of={windows} title="Enhance" req={req} clear={() => set({ enhance: null })}>
+    {(it, done) => <EnhanceWindow req={it} close={done} />}
+  </OpenedWindows>;
+}
+
+/** One Enhance request: its window, or (Ctrl or Shift+click) queued at once without one. */
+function EnhanceWindow({ req, close }: { req: EnhanceRequest; close: () => void }) {
+  const { data: t, error } = useEnhanceInfo(req.kind, req.it.id);
   // Ctrl or Shift+click in the menu: straight away with the defaults, unless something is missing
   const [direct, setDirect] = useState<boolean | null>(null);
   const handled = useRef<EnhanceRequest | null>(null);
   useEffect(() => {
-    if (!req) { setDirect(null); handled.current = null; return; }
     if (error) { toastError(error); close(); return; }
     if (!t || handled.current === req) return;
     handled.current = req;
@@ -162,7 +173,7 @@ export function Enhance() {
       submit(t, sel, {}, req.now === 'top').catch(toastError).finally(close);
     } else setDirect(false);
   }, [req, t, error]);  // eslint-disable-line react-hooks/exhaustive-deps
-  return <Dialog opened={!!req && !!t && direct === false} onClose={close} size={620} title={t ? `Enhance · ${t.label}` : 'Enhance'} flush>
-    {req && t && direct === false && <Form req={req} t={t} onClose={close} />}
+  return <Dialog opened={!!t && direct === false} onClose={close} size={620} title={t ? `Enhance · ${t.label}` : 'Enhance'} flush>
+    {t && direct === false && <Form req={req} t={t} onClose={close} />}
   </Dialog>;
 }

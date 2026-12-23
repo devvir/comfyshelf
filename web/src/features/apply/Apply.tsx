@@ -11,6 +11,7 @@ import { Dialog, DialogBody, DialogHeader, DialogLayout, FormGrid, FormRow, Ghos
 import { useStoredOnly } from '../archive/stored';
 import { openApplied } from '../canvas/actions';
 import { whyBlocked } from '../task/blocked';
+import { OpenedWindows, openedWindows } from '../task/opened';
 import { TaskNotices } from '../task/TaskNotices';
 import { usePicked } from './picked';
 import { useSeedDefaults } from '../task/seeds';
@@ -27,12 +28,19 @@ function perFile(s: Seeds): number {
   }, 0) || 1;
 }
 
+const windows = openedWindows<ApplyRequest>('apply');
+
+/** Closes the template's window shown (a failure inside it: its report's Close). */
+export const closeApply = windows.closeShown;
+
 export function Apply() {
-  const req = useApply(a => a.req), close = () => useApply.setState({ req: null });
-  // a window opened again (req.opened) is a new one: it starts from the template, not from the last window's choices
-  return <Dialog opened={!!req} onClose={close} size={820}>{/* room for a frame to click on and the files a template needs; a smaller screen: as wide as it is */}
-    {req && <Window key={`${req.opened}`} req={req} close={close} />}
-  </Dialog>;
+  const req = useApply(a => a.req);
+  // each request a window of its own: it starts from the template, not from the last window's choices
+  return <OpenedWindows of={windows} title={r => r.menu} req={req} clear={() => useApply.setState({ req: null })}>
+    {(it, done) => <Dialog opened onClose={done} size={820}>{/* room for a frame to click on and the files a template needs; a smaller screen: as wide as it is */}
+      <Window req={it} close={done} />
+    </Dialog>}
+  </OpenedWindows>;
 }
 
 function Window({ req, close }: { req: ApplyRequest; close: () => void }) {

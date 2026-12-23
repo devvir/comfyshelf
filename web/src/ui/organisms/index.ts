@@ -6,6 +6,7 @@ export { overlayOpen, useOverlay } from './overlay';
 export { useGrown } from './grown';
 export { Drawer } from './Drawer';
 export { SideSheet } from './SideSheet';
+export { HeldBar, HoldScope, useHeldStatus, type HeldWindow } from './Held';
 export { ContextMenuHost, showMenu, showMenuAt, menuOpen, closeMenu, type MenuEntry, type MenuEvent } from './ContextMenu';
 export { SelectionBar, type BarAction } from './SelectionBar';
 export { Zoomable, type ZoomApi, type Beside } from './Zoomable';

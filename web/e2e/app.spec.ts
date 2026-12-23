@@ -3285,4 +3285,64 @@ test('gallery tabs: a new one is a copy, shown arriving; each keeps its own sear
   await expect(tabs).toHaveCount(1);
   await expect(search).toHaveValue('');
   await expect(cards(page)).toHaveCount(all);
+
+test('a New task window put aside comes back from its pill as it was left, beside another one', async ({ page }) => {
+  await page.goto('/#tab=gallery');
+  await cards(page).first().click({ button: 'right' });
+  await menu(page).getByText('New task...').click();
+  const task = page.getByRole('dialog', { name: 'New task' });
+  const field = task.getByLabel('Prompt', { exact: true });
+  await field.fill('a lighthouse at dusk, put aside');
+  await task.getByRole('button', { name: 'Put aside' }).click();
+  await expect(task).toHaveCount(0);
+  const aside = page.getByRole('region', { name: 'Put aside' });
+  await expect(aside.getByRole('button', { name: /^New task/ })).toHaveCount(1);
+  // another New task meanwhile: a window of its own
+  await cards(page).nth(1).click({ button: 'right' });
+  await menu(page).getByText('New task...').click();
+  await expect(field).not.toHaveValue('a lighthouse at dusk, put aside');
+  await field.fill('the second one');
+  // the first one back: the one shown goes aside in its place
+  await aside.getByRole('button', { name: /^New task/ }).click();
+  await expect(task).toHaveCount(1);  // (the one shown before, fading out)
+  await expect(field).toHaveValue('a lighthouse at dusk, put aside');
+  await expect(aside.getByRole('button', { name: /^New task/ })).toHaveCount(1);
+  await page.keyboard.press('Escape');  // changes made: asked first
+  await page.getByRole('dialog', { name: 'Discard your changes?' }).getByRole('button', { name: 'Discard' }).click();
+  await expect(task).toHaveCount(0);
+  // the second one, closed from its pill: asked first too, as its changes would be lost
+  await aside.getByRole('button', { name: 'Close New task' }).click();
+  await page.getByRole('dialog', { name: 'Discard your changes?' }).getByRole('button', { name: 'Discard' }).click();
+  await expect(aside).toHaveCount(0);
+});
+
+test('a prompt being written: its task put aside, the pill says when the prompt is ready, and it comes back with it', async ({ page, request }) => {
+  const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...q.running.map((j: { id: string }) => j.id), ...(await (await request.get('/api/queue/ids')).json()).ids]; };
+  await request.post('/api/queue/cancel', { data: { ids: await all() } });
+  await request.put('/api/queue/paused', { data: { paused: false } });
+  await request.post('/api/test/engine?paused=true');  // the engine busy: the rewrite waits
+  try {
+    await page.goto('/#tab=gallery');
+    await cards(page).first().click({ button: 'right' });
+    await menu(page).getByText('New task...').click();
+    const task = page.getByRole('dialog', { name: 'New task' });
+    await task.getByRole('button', { name: 'Apply', exact: true }).click();  // Start from: Rewrite...
+    const helper = page.getByRole('dialog', { name: 'Rewrite the prompt' });
+    await helper.getByLabel('Your words').fill('un faro al atardecer');
+    await helper.getByRole('button', { name: 'Rewrite', exact: true }).click();
+    await helper.getByRole('button', { name: 'Put aside' }).click();  // the task with it
+    await expect(helper).toHaveCount(0);
+    await expect(task).toHaveCount(0);
+    const pill = page.getByRole('region', { name: 'Put aside' });
+    await expect(pill.getByText('Writing the prompt…')).toBeVisible();
+    await request.post('/api/test/engine?paused=false&seconds=0.2');
+    await expect(pill.getByText('Prompt ready')).toBeVisible({ timeout: 15_000 });
+    await pill.getByRole('button', { name: /^New task/ }).click();
+    await expect(helper.getByLabel('Rewritten prompt')).toHaveValue('Rewritten: un faro al atardecer');
+    await helper.getByRole('button', { name: 'Use' }).click();
+    await expect(task.getByLabel('Prompt', { exact: true })).toHaveValue('Rewritten: un faro al atardecer');
+    await expect(pill).toHaveCount(0);
+  } finally {
+    await request.post('/api/test/engine?paused=true');
+  }
 });

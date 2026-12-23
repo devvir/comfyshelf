@@ -4,7 +4,8 @@
 // useDirty: a window whose form was changed asks before it closes (a click outside, Esc, its X, Close).
 import { createContext, useContext, useEffect, useMemo, useRef } from 'react';
 import { Modal, Text } from '@mantine/core';
-import { Button } from '../atoms';
+import { Button, IconButton } from '../atoms';
+import { HeldContext } from './Held';
 import { QueueButton } from '../molecules';
 import { asking, useOverlay } from './overlay';
 import { ask } from './Confirm';
@@ -80,7 +81,9 @@ function useGuard(): Guard {
 
 const guarded = (g: Guard | null, close: () => void) => g ? g.guard(close) : close;
 
-export function Dialog({ opened, onClose, title, subtitle, size = 620, fullScreen, flush, closeOnEscape = true, onTop, children }: DialogProps) {
+export function Dialog({ opened: asked, onClose, title, subtitle, size = 620, fullScreen, flush, closeOnEscape = true, onTop, children }: DialogProps) {
+  // inside a HoldScope: hidden while its task is put aside, its content kept as it was (Held.tsx)
+  const scope = useContext(HeldContext), opened = asked && !scope.held;
   const g = useGuard(), latest = useRef(onClose);
   latest.current = onClose;
   const tryClose = useMemo(() => g.guard(() => latest.current()), [g]);
@@ -89,7 +92,8 @@ export function Dialog({ opened, onClose, title, subtitle, size = 620, fullScree
   useEscape(opened, closeOnEscape, tryClose);
   const phone = usePhone();  // a phone: every window fills the screen
   fullScreen = fullScreen || phone;
-  return <GuardOf.Provider value={g}><Modal.Root opened={opened} onClose={tryClose} size={size} centered fullScreen={fullScreen} closeOnEscape={false} zIndex={(onTop ? ON_TOP_Z : BASE_Z) + above}>
+  return <GuardOf.Provider value={g}><Modal.Root opened={opened} onClose={tryClose} size={size} centered fullScreen={fullScreen} closeOnEscape={false} zIndex={(onTop ? ON_TOP_Z : BASE_Z) + above}
+    keepMounted={!!scope.hold} keepMountedMode="display-none">  {/* (not React's Activity: a task put aside keeps running, its prompt still being written) */}
     <Modal.Overlay backgroundOpacity={0.55} blur={6} />
     <Modal.Content radius={fullScreen ? 0 : 'lg'}>
       {title != null ? <><DialogHeader title={title} subtitle={subtitle} onClose={onClose} />{flush ? children : <DialogBody>{children}</DialogBody>}</> : children}
@@ -98,10 +102,11 @@ export function Dialog({ opened, onClose, title, subtitle, size = 620, fullScree
 }
 
 export function DialogHeader({ title, subtitle, onClose }: { title: React.ReactNode; subtitle?: React.ReactNode; onClose: () => void }) {
-  const close = guarded(useContext(GuardOf), onClose);
+  const close = guarded(useContext(GuardOf), onClose), { hold } = useContext(HeldContext);
   return <Modal.Header className={s.header}>
     <Modal.Title>{title}{subtitle && <Text span size="xs" c="dimmed" ml={10}>{subtitle}</Text>}</Modal.Title>
-    <Modal.CloseButton onClick={close} />
+    {hold && <span className={s.hold}><IconButton icon="minus" label="Put aside" onClick={hold} /></span>}
+    <Modal.CloseButton onClick={close} ml={hold ? 0 : undefined} />
   </Modal.Header>;
 }
 

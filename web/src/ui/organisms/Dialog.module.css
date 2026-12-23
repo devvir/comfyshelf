@@ -3,3 +3,6 @@
 .status { flex: 1; min-width: 0; font-size: 13px; line-height: 1.4; }
 .status > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 1.4em; }
 .status small { color: var(--cs-muted); }
+
+/* Put aside, beside the window's X */
+.hold { margin-left: auto; margin-right: 4px; display: flex; }
