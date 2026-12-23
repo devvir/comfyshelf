@@ -81,23 +81,31 @@ def drop_own(c: sqlite3.Connection, attr: str, profile: int, shas: list[str]) ->
     c.executemany("DELETE FROM attribute_values WHERE profile = ? AND attr = ? AND kind = 'image' AND target = ?", [(profile, attr, s) for s in shas])
 
 
+FRESH = 3600  # seconds a value given to a prompt is listed with no image and no job yet known to make one (a job just queued, not yet read)
+
+
 def listing(c: sqlite3.Connection, attr: str, on_prompt: bool, profile: int, limit: int | None = None) -> list[dict]:
     """Every value the images of a space have (their own, else their prompt's), with how many have it (n) and when the
     newest was made, the most recent first; values that differ only in case are one. A value given to a prompt that
-    has no image yet (its jobs wait in the queue) is there too, with none, so it can be picked at once. Read from
-    the values' side: each value row finds its images by index."""
+    has no image yet but jobs waiting or running in the queue is there too, with none, so it can be picked at once
+    (a value given in the last hour too: its jobs may not be read yet). A value whose images are all gone, and no
+    job will make one, is not listed: lists never fill up with collections and tags nothing has. Read from the
+    values' side: each value row finds its images by index."""
     theirs = (f"""UNION ALL SELECT i.id, i.made_at, v.value FROM attribute_values v JOIN images i ON i.prompt_hash = v.target AND i.profile = v.profile
                  WHERE v.profile = :p AND v.attr = :a AND v.kind = 'prompt' AND v.value IS NOT NULL AND i.missing = {IMG.PRESENT} AND NOT {own(attr, "i")}
                  UNION ALL SELECT NULL, v.at, v.value FROM attribute_values v
                  WHERE v.profile = :p AND v.attr = :a AND v.kind = 'prompt' AND v.value IS NOT NULL
-                 AND NOT EXISTS (SELECT 1 FROM images i WHERE i.prompt_hash = v.target AND i.profile = v.profile AND i.missing = {IMG.PRESENT})"""
+                 AND NOT EXISTS (SELECT 1 FROM images i WHERE i.prompt_hash = v.target AND i.profile = v.profile AND i.missing = {IMG.PRESENT})
+                 AND (v.at > :fresh OR EXISTS (SELECT 1 FROM job_info j JOIN queue q ON q.id = j.id
+                      WHERE j.d_hash = v.target AND q.profile = v.profile AND q.state IN ('waiting', 'running')))"""
               if on_prompt else "")
     from .. import counts
     work = lambda: [dict(r) for r in c.execute(f"""SELECT value AS name, COUNT(DISTINCT id) AS n, MAX(made_at) AS last FROM (
                                              SELECT i.id, i.made_at, v.value FROM attribute_values v JOIN images i ON i.sha256 = v.target AND i.profile = v.profile
                                              WHERE v.profile = :p AND v.attr = :a AND v.kind = 'image' AND v.value IS NOT NULL AND i.missing = {IMG.PRESENT}
                                              {theirs})
-                                           GROUP BY lower(value) ORDER BY last DESC LIMIT :n""", {"p": profile, "a": attr, "n": -1 if limit is None else limit})]
+                                           GROUP BY lower(value) ORDER BY last DESC LIMIT :n""",
+                                           {"p": profile, "a": attr, "n": -1 if limit is None else limit, "fresh": time.time() - FRESH})]
     # a library of 100,000 images takes most of a second to count: kept until an image or a value changes
     return [dict(r) for r in counts.kept(c, attr, ("listing", on_prompt, profile, limit), work)]
 

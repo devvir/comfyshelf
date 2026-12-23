@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 import sqlite3
+import time
 
 from .attributes import storage
 from .states import IMG
@@ -72,6 +73,18 @@ def prompt_names(c: sqlite3.Connection, profile: int) -> dict[str, str]:
     """Every named prompt of a space: hash -> its collection."""
     return dict(c.execute("SELECT target, value FROM attribute_values WHERE profile = ? AND attr = 'collection' AND kind = 'prompt' AND value IS NOT NULL",
                           (profile,)).fetchall())
+
+
+def live_prompt_names(c: sqlite3.Connection, profile: int) -> list[str]:
+    """The collections of a space's prompts that still have an image, or a job that will make one (or were named in
+    the last hour: its jobs may not be read yet): what lists offer. A name whose prompts are all gone is not."""
+    from .attributes.storage import FRESH
+    return [r[0] for r in c.execute(
+        """SELECT DISTINCT v.value FROM attribute_values v WHERE v.profile = :p AND v.attr = 'collection' AND v.kind = 'prompt' AND v.value IS NOT NULL
+           AND (EXISTS (SELECT 1 FROM counts k WHERE k.profile = v.profile AND k.key = 'prompt' AND k.value = v.target AND k.n > 0)
+                OR v.at > :fresh
+                OR EXISTS (SELECT 1 FROM job_info j JOIN queue q ON q.id = j.id WHERE j.d_hash = v.target AND q.profile = v.profile
+                           AND q.state IN ('waiting', 'running')))""", {"p": profile, "fresh": time.time() - FRESH})]
 
 
 def name_prompts(c: sqlite3.Connection, profile: int, hashes: list[str], name: str | None) -> int:

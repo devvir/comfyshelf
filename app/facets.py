@@ -44,7 +44,7 @@ def totals(c) -> dict:
     return {
         "unnamed": c.execute(f"""SELECT COUNT(*) FROM counts k JOIN prompts p ON p.profile = k.profile AND p.hash = k.value
                                  WHERE k.profile = ? AND k.key = 'prompt' AND {labels.PROMPT_NAME} IS NULL""", (P,)).fetchone()[0],
-        "aliases": sorted(set(labels.prompt_names(c, P).values()), key=str.lower),
+        "aliases": sorted(set(labels.live_prompt_names(c, P)), key=str.lower),  # not those whose prompts are all gone
         "counts": {"total": n.get("all", 0), "with_meta": n.get("meta", 0), "missing": n.get("missing", 0), "trash": n.get("trash", 0),
                    "queued": c.execute(f"SELECT COUNT(*) FROM queue WHERE profile = ? AND state = '{JOB.WAITING}'", (P,)).fetchone()[0]},  # the jobs that wait
         "scores": {"done": counts.of(c, "scored", "done", P), "of": present},
