@@ -91,6 +91,18 @@ def found(c: sqlite3.Connection, P: int) -> dict:
 
 def clean(c: sqlite3.Connection, P: int, kinds: list[str]) -> dict:
     """Delete what is unused of each kind asked; how many of each went."""
+    # the turn to write is taken before anything is read: reading first, then deleting, fails at once ("database is
+    # locked", whatever the wait allowed) when another writer commits in between, and with the queue at work one does
+    c.commit()
+    c.execute("BEGIN IMMEDIATE")
+    try:
+        return _clean(c, P, kinds)
+    except BaseException:
+        c.rollback()
+        raise
+
+
+def _clean(c: sqlite3.Connection, P: int, kinds: list[str]) -> dict:
     _used(c, P)
     gone = {k: 0 for k in kinds}
     for k, attr in (("collections", "collection"), ("tags", "tags")):
