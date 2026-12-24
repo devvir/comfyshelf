@@ -2,6 +2,7 @@
 // on saving), and these are the edits: move, connect, disconnect, set a widget, add, remove, mute, bypass.
 // Node definitions and widget order come from the engine (/api/canvas/nodes; app/canvas.py makes the order).
 import type { components } from '../../api/schema';
+import { SEED_MAX } from '../task/seeds';
 
 export type CanvasWidget = components['schemas']['CanvasWidget'];
 
@@ -313,7 +314,6 @@ export const empty = (): Workflow => ({ last_node_id: 0, last_link_id: 0, nodes:
 
 // ---------------------------------------------------------------- "control after generate", as the page does once a job is queued
 const CONTROL = ['fixed', 'increment', 'decrement', 'randomize'];
-const RANDOM_MAX = 2 ** 50;  // the page's ceiling for random seeds
 
 export function controlled(value: unknown, how: unknown, spec: Spec | null): unknown {
   if (how === 'fixed' || !CONTROL.includes(String(how))) return value;
@@ -323,7 +323,7 @@ export function controlled(value: unknown, how: unknown, spec: Spec | null): unk
     return opts[how === 'randomize' ? Math.floor(Math.random() * opts.length)
       : how === 'increment' ? Math.min(opts.length - 1, i + 1) : Math.max(0, i - 1)];
   }
-  const o = spec ? specOpts(spec) : {}, min = o.min ?? 0, max = Math.min(o.max ?? RANDOM_MAX, RANDOM_MAX), step = o.step ?? 1;
+  const o = spec ? specOpts(spec) : {}, min = o.min ?? 0, max = Math.min(o.max ?? SEED_MAX, SEED_MAX), step = o.step ?? 1;
   const v = Number(value) || 0;
   if (how === 'randomize') return Math.floor(min + Math.random() * (max - min));
   return Math.min(max, Math.max(min, how === 'increment' ? v + step : v - step));

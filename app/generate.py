@@ -36,7 +36,7 @@ from .states import IMG, JOB, sql_in
 MAX_JOBS = 1000     # automatic enhancement queues its images in parts of this many (auto.py)
 MAX_SEEDS = 10_000  # seeds for one image: a guard against a slip (1-1000000), not a limit of the queue
 DONE_GRACE = 30 * 60
-SEED_MAX = 2**50
+SEED_MAX = 2**50  # the ceiling of random seeds, as ComfyUI's page randomizes, within what every engine accepts
 
 
 class GenError(Exception):
@@ -777,7 +777,12 @@ def _more(p: dict) -> list[int]:
     if p["mode"] == "next":
         p["next"] += need
         return list(range(p["next"] - need, p["next"]))
-    return [random.randrange(SEED_MAX) for _ in range(need)]
+    return random_seeds(need)
+
+
+def random_seeds(n: int) -> list[int]:
+    """n random seeds, all different: the one way a new try's seeds are drawn (New task, Apply, a queued again run)."""
+    return random.sample(range(SEED_MAX), n)
 
 
 def _sort(c, plans: list[dict], seen: set) -> None:

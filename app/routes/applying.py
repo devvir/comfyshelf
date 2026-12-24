@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import copy
 import json
-import random
 import re
 import time
 from pathlib import Path
@@ -22,7 +21,7 @@ from .. import graph as graph_mod
 from .. import shelf as shelf_mod
 from .. import schemas as S
 from ..states import IMG
-from ..generate import MAX_JOBS, GenError, parse_seed_spec
+from ..generate import MAX_JOBS, GenError, parse_seed_spec, random_seeds
 from .canvas import _as_workflow, _defs
 
 router = APIRouter(dependencies=[may.anyone, may.adds])
@@ -261,10 +260,7 @@ def _set(wf: dict, values: dict, defs) -> None:
         if i["name"] in values:
             box["widgets_values"][j] = values[i["name"]]
         elif _randomized(sub, i["name"], defs):
-            box["widgets_values"][j] = random.randint(0, SEEDS)
-
-
-SEEDS = 2**50  # the seeds a new try picks from (as ComfyUI's page randomizes, within what every engine accepts)
+            box["widgets_values"][j] = random_seeds(1)[0]
 
 
 def _randomized(sub: dict, name: str, defs) -> bool:
@@ -499,7 +495,7 @@ def queue(body: ApplyIn):
     found = _box(template)
     seeded = [s["name"] for s in _settings(template, defs.get) if found and _randomized(found[1], s["name"], defs.get)]
     try:
-        seeds = (random.sample(range(SEEDS), body.seeds.count) if body.seeds.mode == "random" else
+        seeds = (random_seeds(body.seeds.count) if body.seeds.mode == "random" else
                  parse_seed_spec(body.seeds.spec) if body.seeds.mode == "list" else [None])
     except GenError as e:
         raise HTTPException(422, str(e)) from None

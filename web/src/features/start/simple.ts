@@ -1,6 +1,7 @@
 // "Create an image" on the Start page: ComfyShelf's Simple image template (templates/Basics) with your prompt,
 // model and size, run on the engine; its progress and its image as it goes.
 import { client, ok } from '../../api/client';
+import { randomSeed } from '../task/seeds';
 
 export const SIMPLE = 'local:shelf/Basics/simple_image.json';
 export const SIZES = { square: [1024, 1024], portrait: [832, 1216], landscape: [1216, 832] } as const;
@@ -21,7 +22,7 @@ export async function simpleWorkflow(a: Ask): Promise<Wf> {
   set('CheckpointLoaderSimple', () => [a.model]);
   set('CLIPTextEncode', () => [a.prompt], 'Prompt');
   set('EmptyLatentImage', v => [...SIZES[a.size], v[2] ?? 1]);
-  set('KSampler', v => [Math.floor(Math.random() * 2 ** 50), ...v.slice(1)]);
+  set('KSampler', v => [randomSeed(), ...v.slice(1)]);
   return wf;
 }
 

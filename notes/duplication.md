@@ -82,8 +82,15 @@ Status: done. `app/hashes.py` `of_file` (with an optional progress callback) is 
 in one read, on purpose. `graph.is_link` is the one link test; `workflow._is_link` is it plus "to one of these
 nodes".
 
+## 7. Seeds
+
+- One parser already (`generate.parse_seed_spec`, used by New task, Apply and Settings). But the ceiling of random
+  seeds was set twice (`generate.SEED_MAX`, `applying.SEEDS`), random seeds were drawn three ways (one could repeat
+  a seed), and the page set its ceiling twice (`canvas/doc.ts`, `start/simple.ts`).
+
+Status: done. `generate.random_seeds` and `SEED_MAX` on the server; `features/task/seeds.ts` (`SEED_MAX`,
+`randomSeed`) on the page.
+
 ## Found but not yet looked into
 
 - The "images" a server message counts are worked out in each route; the page's `things()` covers only the page.
-- Seeds: "this same seed / random / range" is parsed on the page and in `generate`, `routes/applying.py` and
-  `enhance` (to check).
