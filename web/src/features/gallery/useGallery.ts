@@ -112,6 +112,9 @@ export function useGallery() {
   const stale = useSession(x => x.stale), left = useRef(stale);
   if (stale.size) left.current = stale;
   useEffect(() => {
+    // the list could not be read (the server refused it): the cards shown stay, and the gallery says why (GalleryView);
+    // published empty, they would read as a library with nothing in it
+    if (images.error && !images.data) return;
     const before = useGalleryPage.getState().items, ss = session(), cur = ss.current;
     if (ss.detail?.kind === 'current' && cur != null && left.current.has(cur) && !read.some(x => x.id === cur)) {
       const still = new Set(read.map(x => x.id)), i = before.findIndex(x => x.id === cur);
@@ -132,7 +135,7 @@ export function useGallery() {
         requestAnimationFrame(() => document.querySelector(`[data-gallery] [data-i="${galleryItems().findIndex(x => x.id === to.id)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
       }
     }
-  }, [read, total, pages, list, images.isPlaceholderData]);  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [read, total, pages, list, images.isPlaceholderData, images.error]);  // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { useGalleryPage.setState({ nav: navList }); }, [navList]);
   const shown = useGalleryPage();
   return { items: shown.items, total: shown.total, pages: shown.pages, rows: !!rows, navList, focus, page, size,

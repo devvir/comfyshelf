@@ -2,7 +2,7 @@
 import { shownIn } from '../attributes/api';
 import { useEffect, useRef, useState } from 'react';
 import { Group, Text } from '../../ui';
-import { client, ok } from '../../api/client';
+import { client, errorText, ok } from '../../api/client';
 import { refresh, useImage, useIsRunning, usePref, useTask } from '../../api/queries';
 import type { Card, ImageDetail } from '../../api/types';
 import { dateTime, isVideo, light } from '../../lib/format';
@@ -161,7 +161,7 @@ export function DetailPanel() {
   useBackCloses(!!target, closeDetail);  // the browser's Back closes the panel
   const dw = useUi(u => u.dw), mw = useUi(u => u.mw), dh = useUi(u => u.dh), setUi = useUi(u => u.set), phone = usePhone();
   const imageId = target?.kind === 'image' ? target.id : null;
-  const { data: d } = useImage(imageId);
+  const { data: d, error: unread } = useImage(imageId);
   const items = useGalleryPage(p => p.items);
   // an image not generated yet (a job's card, or a job opened from the Queue): its job, whose frames are its picture for now
   const job = target?.kind === 'task' ? target.id : (items.find(x => x.id === imageId) ?? d)?.making ?? null;
@@ -223,7 +223,10 @@ export function DetailPanel() {
   // the details as last shown stay while the next ones are read (a job that starts and gets its card, its image arriving,
   // the next image): the text never goes blank and back
   const kept = lastMeta.current?.id === imageId ? lastMeta.current.node : null;  // this image's, as last shown
-  const meta = target.kind === 'task' ? <TaskMeta id={target.id} onClose={close} /> : d && card ? <ImageMeta d={d} card={card} onClose={close} /> : kept ?? <Waiting onClose={close} />;
+  // the details could not be read (the file gone, the server refusing): why, in the place of a Loading that never ends
+  const failed = unread && d?.id !== imageId ? <Waiting onClose={close} error>{errorText(unread)}</Waiting> : null;
+  const meta = target.kind === 'task' ? <TaskMeta id={target.id} onClose={close} /> : d && card && d.id === imageId ? <ImageMeta d={d} card={card} onClose={close} />
+    : failed ?? (d && card ? <ImageMeta d={d} card={card} onClose={close} /> : kept ?? <Waiting onClose={close} />);
   if (target.kind !== 'task' && d && card && d.id === imageId) lastMeta.current = { id: imageId, node: meta };
   if (plain) return (  // no picture yet: what is known of it, and no empty box beside it
     <aside ref={panel} className={s.panel} aria-label="Details" data-plain

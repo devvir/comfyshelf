@@ -151,6 +151,7 @@ missing nodes and models, templates). Open: the mask editor, uploading a picture
 | Start and the tour | start (three tests) | |
 | Help | app "Help shows the documentation" | |
 | Phone layouts | phone (eight tests) | |
+| Errors the server returns: New task refused, restore refused, the gallery's list and an image's details not read | server-errors (five tests) | A refused star or attribute (stars: app "doing things at once") |
 | Server away, restarting | app "the server gone mid-session", "the server away for a few seconds", "a server that is restarting" | |
 
 ## Bugs found, fixed
@@ -172,6 +173,13 @@ missing nodes and models, templates). Open: the mask editor, uploading a picture
   `useLookOnly` in `access/AccessGate.tsx`; stars shown read-only by `StarRating` without `onRate`). Covered by look-only.
 - The stand-in engine saved every job's files in the staging folder itself, ignoring the space's folder its file
   name prefix names, so a user's job landed in root's space in browser tests (`tests/fake_comfy.py`).
+
+- A gallery list the server failed to read was shown as "0 images" and "No images yet", as if the library were
+  empty, and the cards on screen were dropped (`web/src/features/gallery/useGallery.ts`, `GalleryView.tsx`). The
+  cards now stay, the reason is said, and with nothing on screen a Try again button reads it again. Covered by
+  server-errors.
+- An image's details that could not be read left the side panel on "Loading…" for good
+  (`web/src/features/detail/DetailPanel.tsx`). It now says why. Covered by server-errors.
 
 ## Bugs found, not fixed
 

@@ -17,7 +17,7 @@ import { Card } from './Card';
 import { useStackZoom } from './Stack';
 import { StackPanel, ZOOM } from './StackPanel';
 import { Toolbar, Pager } from './Toolbar';
-import { Button, Segmented, SelectionBar, dragGhost, usePhone } from '../../ui';
+import { Button, Segmented, SelectionBar, dragGhost, toast, usePhone } from '../../ui';
 import { cardMenu, clickCard, closeDetail, selectCard, clickOutside, deleteImages, doubleClickCard, inTrash, keepEverything, newTask, onPicked, restoreImages, selectAll, selectEverything, setFilters, trashOnly } from './actions';
 import { galleryItems, useGallery, useGalleryItems, useGalleryPage } from './useGallery';
 import { Clean } from './Clean';
@@ -26,6 +26,8 @@ import { useBackCloses } from '../../lib/back';
 import { heldForMore } from '../../lib/held';
 import { useShownWord } from './shown';
 import { useLookOnly } from '../access/AccessGate';
+import { ApiError, UNREACHABLE, errorText } from '../../api/client';
+import { refresh } from '../../api/queries';
 import s from './GalleryView.module.css';
 
 const cardIndex = (e: React.SyntheticEvent) => {
@@ -105,6 +107,9 @@ export function GalleryView() {
   useFind('gallery', () => session().set({ filters: true }));  // Ctrl+F on a phone: the filters, where the search is
   const mode = useUi(u => u.mode), group = useUi(u => u.group), x = useUi(u => u.x), y = useUi(u => u.y), thumb = useUi(u => u.thumb), across = useUi(u => u.across), trash = useUi(u => trashOnly(u.p)), none = useUi(u => u.p.kept === '0' && u.p.trashed !== '1' && u.p.queued !== '1');
   const filtered = useUi(u => narrowing(u) > 0), shown = useShownWord();
+  // the list could not be read: why (the server away is AccessGate's own notice, not an error of each request)
+  const failed = g.error && !(g.error instanceof ApiError && (g.error.status === 0 || g.error.message === UNREACHABLE)) ? errorText(g.error) : null;
+  useEffect(() => { if (failed && g.items.length) toast(`The gallery could not be read. ${failed}`); }, [failed]);  // eslint-disable-line react-hooks/exhaustive-deps
   const shift = useUi(u => u.shift), setUi = useUi(u => u.set);
   const picked = useSession(s => s.picked), pinned = useSession(s => !!s.stack);
   const slow = useSlow(g.loading), phone = usePhone(), look = useLookOnly();
@@ -151,7 +156,8 @@ export function GalleryView() {
       <div ref={tools} className={s.tools}><Toolbar nav={g.navList} focus={g.focus} total={g.total} size={g.size} rows={g.rows} /></div>
       <div className={s.gal} role={g.items.length ? 'listbox' : undefined} aria-multiselectable={g.items.length ? true : undefined} aria-label="Gallery" data-gallery data-slow={slow || undefined} inert={pinned} {...cardEvents}>
         {g.items.length ? <Body items={g.items} mode={mode} group={group} x={x} y={y} />
-          : !g.loading && <div className={s.empty}>{filtered ? <>No {shown} match these filters<br /><br />
+          : !g.loading && <div className={s.empty}>{failed ? <>The gallery could not be read. {failed}<br /><br />
+            <Button onClick={() => refresh.images()}>Try again</Button></> : filtered ? <>No {shown} match these filters<br /><br />
             <Button onClick={() => setFilters({}, '')}>Clear all filters</Button></> : none ? 'Kept, Queued and Trashed are all off. Turn one on under Files to see those files.' : trash ? 'The trash is empty.' : `No ${shown} yet. New ${shown === 'files' ? 'images and videos' : shown} appear here as soon as they are generated.`}</div>}
       </div>
       {pinned && <Pinned view={view} />}
