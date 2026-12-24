@@ -18,3 +18,4 @@ export { CopyWords } from './CopyWords';
 export { ScrubNumber, type ScrubNumberProps } from './ScrubNumber';
 export { evaluate } from './math';
 export { useChecks } from './Checks';
+export { TextOf } from './TextOf';

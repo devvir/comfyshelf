@@ -1,9 +1,10 @@
 // A task setting's field, for every window that queues work (New task, Enhance, a template's window): one field per
 // kind of value, so a new window composes these instead of drawing its own. Varies: what a batch shows where the
 // chosen items hold different values.
-import { Dropdown, NumberField, TextArea, TextField, Toggle } from '../atoms';
+import { Dropdown, NumberField, Toggle } from '../atoms';
 import { FormRow } from './Form';
 import { ComfySelect } from './Pickers';
+import { TextOf } from './TextOf';
 
 export const VARIES = 'Varies', VARIES_TIP = 'Values differ';
 
@@ -34,8 +35,7 @@ export function ValueField({ s, value, onChange }: { s: Input; value: unknown; o
       value={value as number ?? ''} onChange={v => onChange(v === '' ? undefined : v)} aria-label={s.name} />;
   if (s.kind === 'BOOLEAN') return <Toggle checked={!!value} label={s.name} onChange={onChange} />;
   if (s.kind === 'COMBO') return <ComfySelect value={value == null ? null : String(value)} data={(s.options ?? []).map(String).map(o => s.labels?.[o] ? { value: o, label: s.labels[o] } : o)} onChange={onChange} aria-label={s.name} />;  // a file with a name of the user's: by that name
-  if (s.multiline) return <TextArea value={String(value ?? '')} minRows={3} maxRows={10} onChange={onChange} aria-label={s.name} />;
-  return <TextField value={String(value ?? '')} onChange={onChange} aria-label={s.name} />;
+  return <TextOf name={s.name} value={value} multiline={!!s.multiline} weighs={!!s.multiline} maxRows={10} onChange={onChange} />;  // the browser's own undo, as on the canvas
 }
 
 /** An enhancement's choice: the file it started from also stays in the gallery (it is the result's artifact either way). */

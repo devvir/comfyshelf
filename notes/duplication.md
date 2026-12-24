@@ -113,10 +113,12 @@ Status: open, with the New task redesign.
   `features/canvas/Widget.tsx` `SpecField` (the same from ComfyUI's raw spec, with fields that keep the typing when
   the workflow changes around them), and `features/inspect/Checker.tsx` (a checker's options: toggle, choice, text).
 - Not the same input shape, and the canvas's field keeps what is typed while the workflow updates, which the others
-  lack. To close: one field per kind of value in `ui/molecules/Fields.tsx`, with the canvas's typing-safe text field
-  as the one text field, each caller translating its spec into one shape.
+  lacked.
 
-Status: open.
+Status: mostly done. The canvas's text field is now the shared `TextOf` (ui/molecules/TextOf.tsx: the browser's own
+undo, outside changes only while not typing, Ctrl+Up/Down to weigh), and `ValueField` (template windows) uses it.
+Inspect's options are drawn by `ValueField`. Left: the canvas's numbers and lists (`SpecField`: ScrubNumber, its own
+combo) beside `ValueField`'s; and New task's prompt boxes, which are not `TextOf` yet.
 
 ## 11. New task's "the prompt is not the source's any more"
 
