@@ -301,6 +301,9 @@ def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None 
         gen = s.generation  # an enhanced image: its generation is its own workflow (Then enhance repeats the steps, when asked)
         flows.insert(0, {"name": OWN, "graph": gen or src, "error": None, "anatomy": Anatomy(gen) if gen else sa,
                          "label": f"This {'video' if _is_video_row(row) else 'image'}'s generation" if gen else None})
+        if gen or src:  # the window keeps its source's kind: a video made from a picture is offered no picture workflow
+            made = converting.kind_of(gen or src)
+            flows = [w for w in flows if w["name"] == OWN or not w["graph"] or converting.kind_of(w["graph"]) == made]
 
     warning = None
     if name and name.startswith(FILE) and shelf and shelf.root and users.is_root():  # opened by you (root's own folder): it must be for this family
@@ -318,7 +321,6 @@ def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None 
         if not w["error"] and kind and wk and wk != kind and not (kind == families.CHECKPOINT and wk == families.DIFFUSION):
             w["error"] = f"for {shelf_mod.KIND_LABEL[wk]}"
     usable = [w for w in flows if not w["error"]]
-    usable.sort(key=lambda w: bool(kind and w["anatomy"] and w["anatomy"].loader_kind != kind))  # its own kind's first
     if prefer_shelf and len(usable) > 1 and is_own(usable[0]["name"]):
         usable = [w for w in usable if not is_own(w["name"])] + [w for w in usable if is_own(w["name"])]
     pick = next((w for w in flows if w["name"] == name), None) or (usable[0] if usable else None) or (flows[0] if flows else None)

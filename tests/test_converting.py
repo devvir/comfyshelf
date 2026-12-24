@@ -355,3 +355,31 @@ def test_a_template_in_new_task_starts_on_your_default_model(env, monkeypatch): 
         assert generate.template_info(c, row, client, workflow=name, model=base)["model"] == base  # picked in the window
     finally:
         defaults.choose(c, mine[0], "", [], False)
+
+
+def test_new_task_from_a_video_made_from_a_picture_keeps_to_video_workflows(env, monkeypatch):  # noqa: F811
+    """A video made with MiniMax H3's image to video template, opened in New task with a remix of H3 that loads as a
+    checkpoint: it opened on H3's txt2img with Then enhance, a picture workflow, because the video's own workflow
+    (which loads a diffusion model) was ruled out for that file."""
+    root, fc, client = env
+    monkeypatch.setattr(generate.shelf_mod, "missing", lambda client, graph: [])
+    monkeypatch.setattr(generate.graph_mod, "check", lambda graph, node: [])
+    have = generate.shelf_mod.model_files
+    remix = "FeiHou_MiniMax-H3_Remix_HSA_turbo_v0.8_int8.safetensors"
+    monkeypatch.setattr(generate.shelf_mod, "model_files", lambda client: {**have(client), "minimax_h3_fl2va_pruned_int8_convrot.safetensors":
+                                                                          ("UNETLoader", "unet_name", "diffusion"),
+                                                                          remix: ("CheckpointLoaderSimple", "ckpt_name", "checkpoint")})
+    c, row = db.connect(), _template()
+    made = generate.plan(c, row, {"workflow": converting.TEMPLATE + "local:shelf/Video/h3_image_to_video.json", "seed_mode": "list", "seed_spec": "28"}, client)
+    was = (row["path"], row["graph_json"])
+    c.execute("UPDATE images SET path = ?, graph_json = ? WHERE id = ?", (str(root / "clip.mp4"), json.dumps(made["send"][0]["graph"]), row["id"]))
+    c.commit()
+    try:
+        video = c.execute("SELECT * FROM images WHERE id = ?", (row["id"],)).fetchone()
+        for model in (None, remix):
+            info = generate.template_info(c, video, client, model=model)
+            assert info["workflow"] == generate.OWN and not info["problem"], (model, info["workflow"], info["problem"])
+            assert [w["name"] for w in info["workflows"]] == [generate.OWN] and not info["can_enhance"], info["workflows"]
+    finally:
+        c.execute("UPDATE images SET path = ?, graph_json = ? WHERE id = ?", (*was, row["id"]))
+        c.commit()
