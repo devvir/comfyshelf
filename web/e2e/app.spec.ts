@@ -1289,11 +1289,18 @@ test('inspect: what runs on this hardware is picked, the rest says why; a run se
     await queue.click();
     const q = page.getByRole('dialog', { name: 'Check again with the new settings?' });
     await expect(q.getByText('Counts already checked 1 of these images with other settings.', { exact: false })).toBeVisible();
+    // each answer waited for itself: the same notice from before may still be on screen
+    const answer = (again: boolean) => page.waitForResponse(r => r.url().endsWith('/api/inspect') && r.request().method() === 'POST'
+      && r.request().postDataJSON()?.again === again);
+    const kept = answer(false);
     await q.getByRole('button', { name: 'Keep results' }).click();
+    expect((await (await kept).json()).sent).toBe(0);
     await expect(page.getByText('0 images queued for Inspect. 1 image skipped.').last()).toBeVisible();
     await request.post('/api/test/engine?paused=true');  // (the job stays at work: its side panel is looked at)
     await queue.click();
+    const checked = answer(true);
     await q.getByRole('button', { name: 'Check again' }).click();
+    expect((await (await checked).json()).sent).toBe(1);
     await expect(page.getByText('1 image queued for Inspect.').last()).toBeVisible();
     // the job's side panel, from the Queue: an Inspect job has no model or prompt to show. It says which file it
     // looks at (to open it from there), and each checker with its settings and how far it is

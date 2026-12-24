@@ -18,7 +18,8 @@ def resign(c) -> None:
     their submissions recorded them (while the job's graph is still in the queue)."""
     for r in _in_parts(c, "SELECT id, graph_json FROM images WHERE graph_json IS NOT NULL AND id > ? ORDER BY id LIMIT ?"):
         c.execute("UPDATE images SET gen_sig=? WHERE id=?", (workflow.signature(json.loads(r["graph_json"])), r["id"]))
-    for r in _in_parts(c, "SELECT s.id, q.graph FROM submissions s JOIN queue q ON q.id = s.prompt_id WHERE s.id > ? ORDER BY s.id LIMIT ?"):
+    # (an Inspect job's is its graph and the options its results are read with: inspection/jobs.py, not worked out here)
+    for r in _in_parts(c, "SELECT s.id, q.graph FROM submissions s JOIN queue q ON q.id = s.prompt_id WHERE s.kind != 'inspect' AND s.id > ? ORDER BY s.id LIMIT ?"):
         c.execute("UPDATE submissions SET gen_sig=? WHERE id=?", (workflow.signature(json.loads(r["graph"])), r["id"]))
 
 

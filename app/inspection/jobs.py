@@ -10,7 +10,7 @@ from collections import Counter
 from pathlib import Path
 
 from .. import comfy, db, jobqueue, manager, prefs, users, workflow
-from ..generate import GenError, _taken
+from ..generate import GenError
 from . import ALL, BY_ID, FAILED, Checker, Model, Result
 from .fit import best, fit, hardware
 from ..states import IMG
@@ -331,10 +331,9 @@ def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
             out["failed"] += 1
             reasons[str(e)] += 1
             continue
-        sig = workflow.signature(graph)
-        done, queued = _taken(c, [sig])
-        if sig in done or sig in queued or sig in seen:
-            out["exists" if sig in done else "queued"] += 1
+        sig = _signature(graph, outs)
+        if sig in seen or _waiting(c, sig):  # the same check waiting already (a finished one's results are in: todo above)
+            out["queued"] += 1
             continue
         seen.add(sig)
         jobs.append((r, path, name, graph, outs))
@@ -349,7 +348,7 @@ def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
                 pre = f"{k}." if len(group) > 1 else ""  # each image's nodes apart in the job's graph
                 graph.update(_prefixed(one, pre))
                 items.append([r["sha256"], {pre + key: v for key, v in outs.items()}])
-                subs.append((workflow.signature(one), r["id"], None, time.time(), "inspect", batch, P))  # each image's own: what a later run compares
+                subs.append((_signature(one, outs), r["id"], None, time.time(), "inspect", batch, P))  # each image's own: what a later run compares
                 inputs.append((str(path), name))
             job = (items[0][0], P, json.dumps(items[0][1]), rule, json.dumps(items) if len(items) > 1 else None)
 
@@ -364,6 +363,22 @@ def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
         c.commit()
         jobqueue.queued(c)  # the worker hands them over; queueing asks the engine nothing
     return out
+
+
+def _waiting(c, sig: str) -> bool:
+    """The same check is in the queue, not finished. (A finished one is not counted, unlike a generation's: its
+    results are stored as it ends, and whether they stand is what the checkers' settings decide.)"""
+    return c.execute("""SELECT 1 FROM submissions s JOIN queue j ON j.id = s.prompt_id
+                        WHERE j.profile = ? AND s.gen_sig = ? AND s.status = 'queued' LIMIT 1""", (users.profile_id(), sig)).fetchone() is not None
+
+
+def _signature(graph: dict, outs: dict) -> str:
+    """An Inspect job's fingerprint: its graph, and the options its results are read with. Some options are applied
+    to what a node found, not given to the node (each of Counts' confidences: it detects at the lowest of them), so
+    the same graph with other options is another job."""
+    import hashlib
+    told = json.dumps(sorted((v["checker"], v.get("model"), json.dumps(v.get("options") or {}, sort_keys=True)) for v in outs.values()))
+    return hashlib.sha256(f"{workflow.signature(graph)}|{told}".encode()).hexdigest()
 
 
 SHOWN = 24  # images of a job the side panel lists (the rest are counted)

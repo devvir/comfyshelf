@@ -282,6 +282,11 @@ def test_a_run_sets_checked_flaws_and_what_was_said(app, monkeypatch):
         _done(c)
         ma = c.get(f"/api/images/{it['id']}").json()["inspections"][1]
         assert (ma["verdict"], ma["said"]) == ("skipped", "No people in the image.")
+        # one of Counts' confidences raised: its node is the same (it detects at the lowest confidence), yet it is
+        # another check, queued at once, not taken for the one just done
+        raised = c.post("/api/inspect", json={**run, "again": True, "checkers": [{"id": "counts", "options": {"threshold": 0.6}}]}).json()
+        assert raised["sent"] == 1, raised
+        _done(c)
         assert not any(n.endswith(".png") and "ComfyUI_fake" in n for n in os.listdir(TMP / "images" / ".staging")) if (TMP / "images" / ".staging").exists() else True
     finally:
         _gpu(fc, [])
