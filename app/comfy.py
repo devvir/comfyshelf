@@ -17,7 +17,7 @@ import uuid
 import zlib
 from collections.abc import Callable, Iterable
 from pathlib import Path
-from . import shelf_token
+from . import shelf_token, whole
 
 def _every(keep: Path) -> Path:
     """Where every node's definition is kept between runs, beside the keep file (large: packed, and written only
@@ -120,9 +120,7 @@ class Client:
             self._saving["due"] = False
             said = {**{p: v for p, v in self._before.items() if p != EVERY_NODE}, **{p: v for p, (_, v) in list(self._cache.items()) if p.startswith(NODE)}}
             try:
-                tmp = self._keep.with_suffix(".tmp")
-                tmp.write_text(json.dumps(said))
-                os.replace(tmp, self._keep)
+                whole.write(self._keep, json.dumps(said))
             except OSError:
                 pass  # not kept: the next run asks the engine, as it would have anyway
         threading.Timer(1.0, save).start()
@@ -136,9 +134,7 @@ class Client:
                 return
             self._saving["every"] = mark
             f = _every(self._keep)
-            tmp = f.with_suffix(".tmp")
-            tmp.write_bytes(gzip.compress(raw, 3))
-            os.replace(tmp, f)
+            whole.write(f, gzip.compress(raw, 3))
         except (OSError, TypeError, ValueError):
             pass  # not kept: the next run asks the engine, as it would have anyway
 
@@ -340,9 +336,7 @@ class Client:
         if own:
             p = self._under(own / "default", path)
             p.parent.mkdir(parents=True, exist_ok=True)
-            tmp = p.with_name(p.name + ".part")
-            tmp.write_text(json.dumps(data, indent=1))
-            tmp.replace(p)  # whole or not at all
+            whole.write(p, json.dumps(data, indent=1))
             return
         req = urllib.request.Request(self.url + "/userdata/" + urllib.parse.quote(path, safe="") + "?overwrite=true&full_info=true",
                                      data=json.dumps(data, indent=1).encode(), method="POST", headers={"content-type": "application/json", **shelf_token.headers()})
@@ -468,9 +462,7 @@ class Client:
             p, n = self._under(own, Path(name).name), 1
             while p.exists() and not overwrite:  # as ComfyUI names a second one: "name (1).png"
                 p, n = own / f"{Path(name).stem} ({n}){Path(name).suffix}", n + 1
-            tmp = p.with_name(p.name + ".part")
-            tmp.write_bytes(data)
-            tmp.replace(p)
+            whole.write(p, data)  # (two engines can be handed the same picture at the same moment)
             self._cache = {k: v for k, v in self._cache.items() if not k.startswith("/object_info")}  # as below
             return p.name
         boundary = uuid.uuid4().hex

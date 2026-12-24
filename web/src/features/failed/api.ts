@@ -52,4 +52,5 @@ export async function dismiss(which: Which): Promise<number> {
   finally { reread(); }
 }
 
-export const idsOf = async (which: Which) => (await ok(client.POST('/api/queue/failed/ids', { body: { ...which } }))).ids;
+/** tasks: only the jobs New task can open. */
+export const idsOf = async (which: Which, tasks = false) => (await ok(client.POST('/api/queue/failed/ids', { body: { ...which, tasks } }))).ids;

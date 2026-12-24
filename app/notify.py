@@ -266,11 +266,11 @@ def _what(row: dict) -> str:
         from . import live
         s = live.parse(json.loads(row["graph"]))
     except Exception:  # noqa: BLE001 - not a workflow we understand
-        return "A job"
+        return row.get("task") or "A job"
     from . import labels
     name = labels.prompt_collection(db.connect(), row.get("profile") or 0, s.get("prompt_hash"))
     text = name or (s.get("positive") or "").strip()
-    return (text[:80] + "...") if len(text) > 80 else text or "A job"
+    return (text[:80] + "...") if len(text) > 80 else text or row.get("task") or "A job"  # (a job with no prompt: what it does, Inspect)
 
 
 def job_ended(c: sqlite3.Connection, pid: str, state: str, error: str | None) -> None:

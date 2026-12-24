@@ -33,11 +33,25 @@ def count(c, only: int | None) -> int:
     return c.execute(f"SELECT COUNT(*) FROM queue WHERE {w}", args).fetchone()[0]
 
 
+# a job New task can open: one that makes an image or a video (it has a sampler). An Inspect job, or any other that
+# only looks at a picture, has nothing New task could show: it is queued again, or opened on the canvas
+MAKES = "EXISTS (SELECT 1 FROM job_info i WHERE i.id = queue.id AND json_extract(i.d_settings, '$[2]') IS NOT NULL)"
+
+
+def _described(c, w: str, args: list) -> None:
+    """What each of these failed jobs is (queue.describe: its summary, kept with it), for those not said yet: MAKES reads it."""
+    new = [r[0] for r in c.execute(f"SELECT id FROM queue WHERE {w} AND id NOT IN (SELECT id FROM job_info)", args)]
+    for ch in _chunks(new):
+        queue.describe(c, None, ch)
+
+
 def groups(c, only: int | None) -> list[dict]:
-    """Each way jobs failed: its error's first line, how many jobs, when the last one failed. Newest first."""
+    """Each way jobs failed: its error's first line, how many jobs (tasks: how many of them New task can open), when
+    the last one failed. Newest first."""
     w, args = _where(only)
-    return [{"error": r[0] or "The engine reported an error.", "key": r[0], "n": r[1], "last": r[2]} for r in c.execute(
-        f"SELECT {FIRST} AS e, COUNT(*), MAX(finished_at) AS last FROM queue WHERE {w} GROUP BY e ORDER BY last DESC", args)]
+    _described(c, w, args)
+    return [{"error": r[0] or "The engine reported an error.", "key": r[0], "n": r[1], "last": r[2], "tasks": r[3] or 0} for r in c.execute(
+        f"SELECT {FIRST} AS e, COUNT(*), MAX(finished_at) AS last, SUM({MAKES}) FROM queue WHERE {w} GROUP BY e ORDER BY last DESC", args)]
 
 
 def jobs(c, only: int | None, error: str | None, offset: int = 0, limit: int = 50) -> list[dict]:
@@ -47,12 +61,16 @@ def jobs(c, only: int | None, error: str | None, offset: int = 0, limit: int = 5
     queue.describe(c, None, [r["id"] for r in rows])
     names = live.names(c)
     return [{"id": r["id"], "state": JOB.FAILED, "status": "error", "error": r["error"], "finished": r["finished_at"], "engine": r["engine"],
-             "source": r["source"] or "ComfyShelf", **queue._public(queue._what(c, r["id"]), names)} for r in rows]
+             "source": r["source"] or "ComfyShelf", **(what := queue._public(queue._what(c, r["id"]), names)), "remake": bool(what.get("sampler"))}
+            for r in rows]
 
 
-def ids(c, only: int | None, error: str | None = None) -> list[str]:
+def ids(c, only: int | None, error: str | None = None, tasks: bool = False) -> list[str]:
+    """The failed jobs' ids (of one group). tasks: only those New task can open."""
     w, args = _where(only, error)
-    return [r[0] for r in c.execute(f"SELECT id FROM queue WHERE {w} ORDER BY finished_at, id", args)]
+    if tasks:
+        _described(c, w, args)
+    return [r[0] for r in c.execute(f"SELECT id FROM queue WHERE {w}{' AND ' + MAKES if tasks else ''} ORDER BY finished_at, id", args)]
 
 
 def _chunks(ids_: list[str]):

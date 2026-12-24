@@ -40,6 +40,27 @@ def weights(kind: str) -> str:
     return os.path.join(os.environ.get("MODELS", "/models"), "hadm", WEIGHTS[kind])
 
 
+class whole_checkpoints:
+    """HADM's weights are checkpoints as its authors' training saved them: the tensors, and the plain Python objects
+    around them. PyTorch reads only tensors unless told otherwise, and refused these files ("Weights only load
+    failed"). While this is open, a checkpoint is read whole. They come from HADM's authors' own links, as the code
+    this container runs does."""
+    def __enter__(self):
+        self.read = torch.load
+        torch.load = lambda *a, **k: self.read(*a, **{**k, "weights_only": False})
+
+    def __exit__(self, *exc):
+        torch.load = self.read
+
+
+def brief(e: BaseException) -> str:
+    """An error in a sentence, for the person who started the job: its first line, without the terminal's colour
+    codes, and no essay (PyTorch's errors run to paragraphs)."""
+    import re
+    line = next((x.strip() for x in re.sub(r"\x1b\[[0-9;]*m", "", str(e)).splitlines() if x.strip()), type(e).__name__)
+    return line if len(line) <= 200 else line[:197].rstrip() + "..."
+
+
 def load(kind: str):
     """(inferencer, class names) for HADM-L (local) or HADM-G (global), as its README's demo builds them."""
     from detectron2.config import LazyConfig, instantiate
@@ -57,7 +78,8 @@ def load(kind: str):
     model.to(cfg.train.device)
     if not RANDOM:
         ema.may_build_model_ema(cfg, model)
-        DetectionCheckpointer(model, **ema.may_get_ema_checkpointer(cfg, model)).load(weights(kind))
+        with whole_checkpoints():
+            DetectionCheckpointer(model, **ema.may_get_ema_checkpointer(cfg, model)).load(weights(kind))
         ema.apply_model_ema(model)
     model.eval()
     names = [c["class_name"] for c in sorted(LOCAL_HUMAN_ARTIFACT_CATEGORIES if kind == "local" else GLOBAL_HUMAN_ARTIFACT_CATEGORIES, key=lambda c: c["id"])]
@@ -124,7 +146,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self._json(200, {"boxes": detect(kind, data, float(q.get("threshold", 0.5)))})
         except Exception as e:  # noqa: BLE001 - said to the engine, which says it to the user
-            self._json(500, {"error": f"HADM failed: {e}"})
+            print(f"HADM failed ({kind}): {e}", flush=True)  # the whole of it, in the container's log
+            self._json(500, {"error": f"HADM failed: {brief(e)}"})
 
     def log_message(self, *a):
         pass
@@ -137,5 +160,20 @@ if __name__ == "__main__":
         for kind in WEIGHTS:
             boxes = detect(kind, buf.getvalue(), 0.0)
             print(f"{kind}: {len(boxes)} boxes", boxes[:2])
+        # a checkpoint as training saves it (tensors among plain objects) is read: the real weights are such files,
+        # and no check here downloads them
+        import argparse
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            f = os.path.join(d, "check.pth")
+            torch.save({"model": {"w": torch.zeros(2)}, "args": argparse.Namespace(lr=0.1), "at": np.float64(1.5)}, f)
+            with whole_checkpoints():
+                assert torch.load(f, map_location="cpu")["args"].lr == 0.1
+            try:
+                torch.load(f, map_location="cpu")
+                print("(this PyTorch reads whole checkpoints by itself)")
+            except Exception as e:  # noqa: BLE001 - what the weights met before
+                assert brief(e) and "\x1b" not in brief(e) and len(brief(e)) <= 200
+        print("checkpoint: read")
         sys.exit(0)
     ThreadingHTTPServer(("127.0.0.1", int(os.environ.get("PORT", "8290"))), Handler).serve_forever()

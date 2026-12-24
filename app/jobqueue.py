@@ -217,8 +217,11 @@ def hand_in(c, job, client: comfy.Client) -> None:
         try:
             engine_files.record(c, "input", [client.upload_image(p, name)], job["profile"])
             c.commit()  # never held while the next picture is sent: other engines' hand-overs write too
-        except OSError:  # gone from the library (deleted, moved, its drive not there)
-            raise comfy.ComfyError(f"The picture {p.name} is gone from the library. Rescan it, then queue the job again.") from None
+        except OSError as e:
+            if not p.is_file():  # gone from the library (deleted, moved, its drive not there)
+                raise comfy.ComfyError(f"The picture {p.name} is gone from the library. Rescan it, then queue the job again.") from None
+            # the picture is there: it is the engine's input folder that could not be written (full, not allowed)
+            raise comfy.ComfyError(f"The picture {p.name} could not be copied into the engine's input folder. {e.strerror or e}.") from None
 
 
 def _rows(c, states: tuple[str, ...]) -> list[dict]:

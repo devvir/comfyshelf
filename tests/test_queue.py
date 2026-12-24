@@ -2238,3 +2238,41 @@ def test_what_the_nodes_are_is_asked_of_another_engine_when_the_first_does_not_a
         first.node("NeverSaid", cache_s=0)
     with pytest.raises(comfy.ComfyError, match="not reachable"):  # the engine's state now is never an old answer
         first.queue()
+
+
+def test_two_engines_handed_the_same_picture_at_once_both_get_it(tmp_path):
+    """Inspect with several checkers makes several jobs of one picture, and several engines take them at the same
+    moment. Written under one shared name before the rename, the second writer lost its file to the first and its job
+    failed: "The picture ... is gone from the library", of a picture that was there."""
+    import threading
+
+    from app import whole
+    target = tmp_path / "shelf-abc.png"
+    data = b"x" * 200_000
+    failed: list = []
+    go = threading.Barrier(16)
+
+    def write():
+        go.wait()
+        try:
+            for _ in range(20):
+                whole.write(target, data)
+        except OSError as e:
+            failed.append(e)
+    ts = [threading.Thread(target=write) for _ in range(16)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert not failed and target.read_bytes() == data
+    assert [f.name for f in tmp_path.iterdir()] == ["shelf-abc.png"]  # nothing left behind
+
+
+def test_a_picture_that_cannot_be_copied_is_not_said_to_be_gone(env, tmp_path, monkeypatch):
+    c, _fc, client = env
+    pic = tmp_path / "there.png"
+    pic.write_bytes(b"png")
+    job = {"inputs": json.dumps([[str(pic), "shelf-there.png"]]), "profile": 1}
+    monkeypatch.setattr(comfy.Client, "upload", lambda self, data, name: (_ for _ in ()).throw(OSError(28, "No space left on device")))
+    with pytest.raises(comfy.ComfyError, match=r"there\.png could not be copied into the engine's input folder\. No space left on device\."):
+        jobqueue.hand_in(c, job, client)
+    with pytest.raises(comfy.ComfyError, match="none.png is gone from the library"):
+        jobqueue.hand_in(c, {"inputs": json.dumps([[str(tmp_path / "none.png"), "shelf-none.png"]]), "profile": 1}, client)

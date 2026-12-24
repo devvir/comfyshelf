@@ -10,6 +10,7 @@ class FailedGroup(Out):
     key: str            # what names the group to the server
     n: int
     last: float | None  # when the last of them failed
+    tasks: int = 0      # how many of them New task can open (jobs that make an image or a video)
 
 
 class FailedJobs(Out):

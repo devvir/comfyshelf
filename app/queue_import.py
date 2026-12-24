@@ -16,7 +16,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from . import comfy, events, jobqueue
+from . import comfy, events, jobqueue, whole
 
 QM = "/queue_manager"  # the Queue Manager extension (github.com/QuietNoise/comfyui_queue_manager) in the other ComfyUI
 
@@ -43,9 +43,7 @@ def brought() -> set[str]:
 def _keep() -> None:
     f = _file()
     f.parent.mkdir(parents=True, exist_ok=True)
-    tmp = f.with_suffix(".tmp")
-    tmp.write_text(json.dumps(sorted(brought())))
-    tmp.replace(f)
+    whole.write(f, json.dumps(sorted(brought())))
 
 
 def _source(url: str) -> comfy.Client:

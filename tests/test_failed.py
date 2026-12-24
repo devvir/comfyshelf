@@ -35,6 +35,15 @@ def test_failed_jobs_stay_when_the_finished_ones_are_trimmed_and_are_listed_by_h
     assert listed[0]["error"] == codec and listed[0]["seed"] == 3 and listed[0]["model"] == "juggernautXL"  # the error whole, the job as the Queue shows one
     assert failed.count(c, 99) == 0  # another space's: none
     assert jobqueue.graph_of(c, ids[0])["3"] == graph(0)["3"]  # still a job: New task and the canvas open it by its id
+    # New task opens a job that makes an image; one that only looks at a picture (Inspect) has nothing to show there,
+    # and its window loaded for ever: such a job says so, and is left out of what New task is given
+    looks = jobqueue.add(c, {"1": {"class_type": "LoadImage", "inputs": {"image": "a.png"}}, "2": {"class_type": "ShelfHADM", "inputs": {"image": ["1", 0]}}}, task="Inspect")
+    _fail(c, looks, "Allocation on device", at=60)
+    by = {g["error"]: g for g in failed.groups(c, None)}
+    assert (by["Allocation on device"]["n"], by["Allocation on device"]["tasks"]) == (2, 1) and by["[Errno 22] Invalid argument: '<none>'"]["tasks"] == 4
+    remake = {j["id"]: j["remake"] for j in failed.jobs(c, None, "Allocation on device")}
+    assert remake == {looks: False, ids[4]: True}
+    assert failed.ids(c, None, "Allocation on device", tasks=True) == [ids[4]] and looks in failed.ids(c, None, "Allocation on device")
 
 
 def test_a_failed_job_queued_again_is_the_job_it_was(env):  # noqa: F811

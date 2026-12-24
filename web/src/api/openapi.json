@@ -4570,6 +4570,11 @@
      "n": {
       "title": "N",
       "type": "integer"
+     },
+     "tasks": {
+      "default": 0,
+      "title": "Tasks",
+      "type": "integer"
      }
     },
     "required": [
@@ -11657,6 +11662,17 @@
       ],
       "title": "Prompt Hash"
      },
+     "remake": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Remake"
+     },
      "sampler": {
       "anyOf": [
        {
@@ -13851,6 +13867,11 @@
        }
       ],
       "title": "Ids"
+     },
+     "tasks": {
+      "default": false,
+      "title": "Tasks",
+      "type": "boolean"
      }
     },
     "title": "Which",

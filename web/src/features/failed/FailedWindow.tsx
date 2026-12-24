@@ -14,8 +14,9 @@ type Job = ReturnType<typeof useFailedList>['data'] extends infer D ? D extends 
 const PAGE = 50;
 const jobs = (n: number) => `${n} job${n === 1 ? '' : 's'}`;
 
-/** Queue again, Queue first, New task, Dismiss: for one job, a group or all. */
-function Actions({ which, n, small }: { which: Which; n: number; small?: boolean }) {
+/** Queue again, Queue first, New task, Dismiss: for one job, a group or all. tasks: how many of the jobs New task can
+ *  open (those that make an image or a video): none, and New task is not offered (an Inspect job has nothing to show there). */
+function Actions({ which, n, tasks, small }: { which: Which; n: number; tasks: number; small?: boolean }) {
   const [busy, setBusy] = useState<string | null>(null);
   const size = small ? 'compact-xs' : 'compact-sm';
   const run = (name: string, fn: () => Promise<unknown>) => async () => {
@@ -28,7 +29,7 @@ function Actions({ which, n, small }: { which: Which; n: number; small?: boolean
     toast(`${jobs(done)} queued again${front ? ' at the top' : ''}.`);
   });
   const task = run('task', async () => {
-    const ids = 'ids' in which ? which.ids : await idsOf(which);
+    const ids = 'ids' in which ? which.ids : await idsOf(which, true);
     if (!ids.length) return;
     useFailed.setState({ open: false });
     session().set({ gen: ids.length > 1 ? { task: ids[0], tasks: ids } : { task: ids[0] } });
@@ -40,7 +41,7 @@ function Actions({ which, n, small }: { which: Which; n: number; small?: boolean
   return <Group gap={6} wrap="nowrap">
     <Button size={size} loading={busy === 'again'} disabled={!!busy && busy !== 'again'} title="At the end of the queue" onClick={again(false)}>Queue again</Button>
     <Button size={size} loading={busy === 'first'} disabled={!!busy && busy !== 'first'} title="At the top of the queue" onClick={again(true)}>Queue first</Button>
-    <Button size={size} loading={busy === 'task'} disabled={!!busy && busy !== 'task'} title="Change it, then queue" onClick={task}>New task...</Button>
+    {tasks > 0 && <Button size={size} loading={busy === 'task'} disabled={!!busy && busy !== 'task'} title="Change it, then queue" onClick={task}>New task...</Button>}
     <Button size={size} tone="danger" loading={busy === 'dismiss'} disabled={!!busy && busy !== 'dismiss'} onClick={drop}>Dismiss</Button>
   </Group>;
 }
@@ -54,7 +55,7 @@ function JobRow({ j }: { j: Job }) {
       <td className={s.prompt} title={j.positive || ''}>{j.prompt_alias ? <AliasText alias={j.prompt_alias} /> : j.positive || j.id.slice(0, 8)}</td>
       <td className="mono">{j.model || ''}</td><td className="mono">{j.size || ''}</td><td className="mono">{j.seed ?? ''}</td>
       <td className="mono">{j.finished ? at(j.finished) : ''}</td>
-      <td><Group gap={6} wrap="nowrap" justify="flex-end"><Actions which={{ ids: [j.id] }} n={1} small />
+      <td><Group gap={6} wrap="nowrap" justify="flex-end"><Actions which={{ ids: [j.id] }} n={1} tasks={j.remake ? 1 : 0} small />
         <Button size="compact-xs" onClick={() => { useFailed.setState({ open: false }); void openJob(j.id); }}>Open in canvas</Button></Group></td>
     </tr>
     {open && <tr><td /><td colSpan={7}><pre className={s.error}>{j.error}</pre></td></tr>}
@@ -88,12 +89,12 @@ export function FailedWindow() {
             <ExpandButton open={shown} label="Jobs" onToggle={() => useFailed.setState({ group: shown ? null : g.key })} />
             <div className={s.what}><div className={s.first}>{g.error}</div>
               <Text size="xs" c="dimmed">{jobs(g.n)}{g.last ? ` · last at ${at(g.last)}` : ''}</Text></div>
-            <Actions which={{ error: g.key }} n={g.n} />
+            <Actions which={{ error: g.key }} n={g.n} tasks={g.tasks ?? 0} />
           </div>
           {shown && <div className={s.body}><GroupJobs group={g} /></div>}
         </div>;
       })}
-      {data.groups.length > 1 && <Group justify="flex-end" gap={8}><Text size="sm" c="dimmed">All {jobs(data.total)}</Text><Actions which={{ all: true }} n={data.total} /></Group>}
+      {data.groups.length > 1 && <Group justify="flex-end" gap={8}><Text size="sm" c="dimmed">All {jobs(data.total)}</Text><Actions which={{ all: true }} n={data.total} tasks={data.groups.reduce((a, g) => a + (g.tasks ?? 0), 0)} /></Group>}
     </Stack>}
   </Dialog>;
 }

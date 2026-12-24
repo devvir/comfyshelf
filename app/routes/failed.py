@@ -36,13 +36,14 @@ class Which(BaseModel):
     error: str | None = None       # or every job that failed this way (a group's key)
     all: bool = False              # or every failed job
     front: bool = False            # queued again at the top of the line
+    tasks: bool = False            # only the jobs New task can open (those that make an image or a video)
 
 
 def _ids(body: Which, change: bool = True) -> list[str]:
     """The jobs meant, as far as the request may touch them (change: to queue them; root only looks and removes in
     another user's own space)."""
     c = db.connect()
-    ids = body.ids if body.ids is not None else failed.ids(c, _only(), None if body.all else body.error or "")
+    ids = body.ids if body.ids is not None else failed.ids(c, _only(), None if body.all else body.error or "", tasks=body.tasks)
     return users.own_jobs(c, ids, change)
 
 

@@ -9,12 +9,11 @@ which of your files to use instead (written into the file).
 from __future__ import annotations
 
 import json
-import os
 import re
 import time
 from pathlib import Path
 
-from . import comfy, db, families
+from . import comfy, db, families, whole
 from .anatomy import Anatomy
 from .families import FAMILIES
 from .graph import Graph
@@ -69,9 +68,7 @@ class Shelf:
         if p.resolve().parent != self.folder(family).resolve():
             raise ValueError(f'"{name}" is not a workflow name.')
         p.parent.mkdir(parents=True, exist_ok=True)
-        tmp = p.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(graph, indent=2))
-        os.replace(tmp, p)
+        whole.write(p, json.dumps(graph, indent=2))
         return p
 
 

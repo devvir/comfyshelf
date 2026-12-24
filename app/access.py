@@ -16,7 +16,7 @@ import os
 import threading
 from pathlib import Path
 
-from . import db, users
+from . import db, users, whole
 
 COOKIE = users.COOKIE
 DAYS = users.DAYS
@@ -40,10 +40,7 @@ def _read() -> dict:
 def _write(d: dict) -> None:
     f = _file()
     f.parent.mkdir(parents=True, exist_ok=True)
-    tmp = f.with_suffix(".tmp")
-    tmp.write_text(json.dumps(d))
-    os.chmod(tmp, 0o600)
-    tmp.replace(f)
+    whole.write(f, json.dumps(d), mode=0o600)
 
 
 def setup() -> None:

@@ -5505,6 +5505,11 @@ export interface components {
             last: number | null;
             /** N */
             n: number;
+            /**
+             * Tasks
+             * @default 0
+             */
+            tasks?: number;
         };
         /** FailedJobs */
         FailedJobs: {
@@ -7718,6 +7723,8 @@ export interface components {
             prompt_alias?: string | null;
             /** Prompt Hash */
             prompt_hash?: string | null;
+            /** Remake */
+            remake?: boolean | null;
             /** Sampler */
             sampler?: string | null;
             /** Scheduler */
@@ -8468,6 +8475,11 @@ export interface components {
             front?: boolean;
             /** Ids */
             ids?: string[] | null;
+            /**
+             * Tasks
+             * @default false
+             */
+            tasks?: boolean;
         };
         /** WorkerState */
         WorkerState: {

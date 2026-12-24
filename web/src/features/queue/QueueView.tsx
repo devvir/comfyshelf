@@ -262,9 +262,15 @@ export function QueueView() {
   for (const [k, jobs] of fresh) byCard.current.set(k, { jobs, seen: clock });
   const bars = [...byCard.current].map(([k, v]) => [k, v.jobs] as const).sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
   const [openCards, setOpenCards] = useState<Set<string>>(new Set());
-  // the room the running jobs take is kept once taken: a job that ends does not pull the list up under the pointer
-  const runBox = useRef<HTMLDivElement>(null), [runRoom, setRunRoom] = useState(0);
-  useLayoutEffect(() => { const h = runBox.current?.scrollHeight ?? 0; if (running.length && h > runRoom) setRunRoom(h); }, [running.length, runRoom]);
+  // the room the running jobs take is kept while the pointer is over the Queue: a job that ends does not pull the
+  // list up under it. With the pointer elsewhere nothing can be clicked by mistake, and the room is given back (kept
+  // for good, a card that had shown its many jobs left the list far below an empty space)
+  const runBox = useRef<HTMLDivElement>(null), [runRoom, setRunRoom] = useState(0), over = useRef(false);
+  useLayoutEffect(() => {
+    if (!over.current) { if (runRoom) setRunRoom(0); return; }
+    const h = runBox.current?.scrollHeight ?? 0;
+    if (running.length && h > runRoom) setRunRoom(h);
+  }, [d, running.length, runRoom, openCards]);
   const cards = useCards(runsQueue()), cardsComing = useCardsComing(runsQueue());
   qState.data = d || null;  // what the keys, the menus and this very render's selection bar act on: the list as shown
   useEffect(() => () => { qState.data = null; }, []);
@@ -357,8 +363,9 @@ export function QueueView() {
     showMenu(x, y, [
       ...(runsQueue() ? [{ label: 'Move to top', run: () => moveSelected('top') }, { label: 'Move to bottom', run: () => moveSelected('bottom') }, ...runOnEntries(selected()), '-' as const] : []),
       // one entry, for what is selected (as in the gallery): the job alone, or every job picked
-      n > 1 ? { label: `New task for ${n} jobs...`, run: () => session().set({ gen: { task: j.id, tasks: selected() } }) }
-        : { label: 'New task...', run: () => session().set({ gen: { task: j.id } }) },
+      // (a job that makes nothing, an Inspect job, has nothing New task could show)
+      ...(!j.sampler ? [] : n > 1 ? [{ label: `New task for ${n} jobs...`, run: () => session().set({ gen: { task: j.id, tasks: selected() } }) }]
+        : [{ label: 'New task...', run: () => session().set({ gen: { task: j.id } }) }]),
       ...jobEntries(selected()),
       { label: 'Open in canvas', run: () => openJob(j.id) },
       { label: `Cancel ${n > 1 ? `${n} jobs` : 'this job'}`, danger: true, run: () => cancel(selected()) }]);
@@ -388,7 +395,7 @@ export function QueueView() {
         <ToolbarField label="Group by">
           <Dropdown size="xs" w={phone ? 88 : 100} value={u.qgroup} data={GROUPS.map(([value, label]) => ({ value, label }))} onChange={v => { u.set({ qgroup: v }); setOffset(0); }} /></ToolbarField>
       </>}>
-      <div ref={table}>
+      <div ref={table} onMouseEnter={() => { over.current = true; }} onMouseLeave={() => { over.current = false; setRunRoom(0); }}>
         <CardStrip cards={cards} coming={cardsComing} />
         <div ref={runBox} style={{ minHeight: runRoom || undefined, display: 'flow-root' }}>{/* flow-root: the last job's margin is inside the room kept */}
           {bars.length ? bars.map(([k, js]) => <CardRunning key={k} jobs={js} open={openCards.has(k)}
