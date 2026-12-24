@@ -22,7 +22,7 @@ function Alias({ kind, r }: { kind: string; r: ModelFile }) {
 }
 
 function FamilyPick({ r, fams }: { r: ModelFile; fams: Record<string, string> }) {
-  const how: Record<string, string> = { folder: 'from its folder', name: 'from its name', images: 'from its images' };  // how the family was told
+  const how: Record<string, string> = { folder: 'from its folder', name: 'from its name', images: 'from what it made' };  // how the family was told
   const auto = r.source && r.source !== 'set' ? `${r.family ? fams[r.family] || r.family : '?'}, ${how[r.source] ?? r.source}` : 'unknown';
   const data = [{ value: '', label: `auto: ${r.source === 'set' ? 'reset' : auto}` }, ...Object.entries(fams).map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base', numeric: true })),
     { value: 'none', label: 'Not a model' }];  // A to Z; Not a model last
@@ -62,7 +62,7 @@ async function remove(kind: string, r: ModelFile, store: string) {
     await refresh.models();
     return;
   }
-  const made = r.images ? ` ${r.images} image${r.images === 1 ? ' was' : 's were'} made with this file. The images stay.` : '';
+  const made = r.images ? ` ${r.images === 1 ? 'One image or video was' : `${r.images} images and videos were`} made with this model. ${r.images === 1 ? 'That file stays' : 'Those files stay'} in the gallery.` : '';
   if (!await ask({ title: `Delete ${baseName(r.file)}?`, message: `The file is deleted from its model folder and cannot be restored.${made}`, action: 'Delete', danger: true })) return;
   try { await ok(client.POST('/api/models/delete', { body: { kind, file: r.file } })); toast(`${baseName(r.file)} deleted.`); } catch (e) { toastError(e); }
   await refresh.models();  // the button is busy until the list no longer has the file
@@ -85,7 +85,7 @@ export function ModelsView() {
   // searched: the files that match, their groups open
   const groups = q ? all.map(g => ({ ...g, files: g.files.filter(r => matches(q, r.file, r.alias, r.note, r.words?.join(' '), g.label)) })).filter(g => g.files.length) : all;
   const head = sub === 'others' ? ['File', 'Used by', 'Size', 'Short name', 'Note']
-    : ['File', ...(den ? ['Kind'] : []), 'Family', 'Images', 'Size', 'Last used', ...(den ? [] : ['Trigger words']), 'Short name', 'Note'];
+    : ['File', ...(den ? ['Kind'] : []), 'Family', 'Made', 'Size', 'Last used', ...(den ? [] : ['Trigger words']), 'Short name', 'Note'];
   return <TabView tools={<>
     <Segmented size="sm" value={sub} onChange={v => set({ modelsTab: v })} data={[['denoisers', 'Denoisers'], ['loras', 'LoRAs'], ['others', 'Others'], ...(root ? [['folders', 'Folders'] as ['folders', string]] : [])]} />
     <Text size="sm">Short name</Text></>}>
@@ -117,7 +117,7 @@ export function ModelsView() {
                 {den && <td className="mono">{r.kind}</td>}<td data-label="Family"><Stack gap={4}><FamilyPick r={r} fams={fams} />
                   {den && r.family && m?.makes?.[r.family] && (root
                     ? <MakesPick r={r} kinds={m.makes[r.family]} labels={m.kind_labels ?? {}} />
-                    : <Text size="xs" c="dimmed">{(r.makes ?? []).map(k => m.kind_labels?.[k] ?? k).join(', ')}</Text>)}</Stack></td><td className="mono" data-label="Images">{r.images}</td>
+                    : <Text size="xs" c="dimmed">{(r.makes ?? []).map(k => m.kind_labels?.[k] ?? k).join(', ')}</Text>)}</Stack></td><td className="mono" data-label="Made">{r.images}</td>
                 <td className="mono" data-label="Size"><Size bytes={r.size} whole={r.complete} /></td>
                 <td data-label="Last used">{r.last_used ? day(r.last_used) : <span className="muted">—</span>}</td>
                 {!den && <td data-label="Trigger words">{r.words?.length ? <CopyWords words={r.words} what="Trigger word" /> : <span className="muted">—</span>}</td>}</>}

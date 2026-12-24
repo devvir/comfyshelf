@@ -15,11 +15,11 @@ export async function keepsOrChanges(body: object, mine: Values): Promise<boolea
   const diff = Object.entries(now.attrs).map(([id, was]) => ({ a: all.find(a => a.id === id), was, will: mine[id] }))
     .filter((d): d is { a: NonNullable<typeof d.a>; was: unknown; will: unknown } => !!d.a && !same(d.was, Array.isArray(d.was) && d.will == null ? [] : d.will));
   if (!diff.length) return true;
-  const images = `${now.images} image${now.images === 1 ? '' : 's'}`;
+  const files = `${now.images === 1 ? 'the file' : `the ${now.images} files`} made with this prompt`;
   const lines = diff.map(({ a, was, will }) => {
     const name = a.label.toLowerCase(), to = textOf(a, will);
     return `This prompt already has the ${name} ${textOf(a, was)}. ${will == null || (Array.isArray(will) && !will.length)
-      ? `Queueing removes the ${name} from its ${images}.` : `Queueing gives its ${images} the ${name} ${to} instead.`}`;
+      ? `Queueing removes the ${name} from ${files}.` : `Queueing gives ${files} the ${name} ${to} instead.`}`;
   });
   return ask({ title: `Change the prompt's ${diff.map(d => d.a.label.toLowerCase()).join(' and ')}?`, message: lines.join(' '), action: 'Queue', cancel: 'Back' });
 }

@@ -37,7 +37,7 @@ The window sets everything for that run:
 - **Each step**: denoise, words added to the prompt, and the detector when there are several.
 - **Upscale**: off unless you turn it on. Face, Hands, People, Textures and Everything can upscale the result, with
   the scale and the upscale model you pick.
-- **Images**: this one, the selection, or everything shown, up to 1000. A batch keeps each image's seed. Finished
+- **Apply to**: this one, the selection, or everything shown, up to 1000. A batch keeps each image's seed. Finished
   images are skipped.
 
 Tools > **Enhance** holds the defaults the window starts with. Ctrl+click in the menu queues at once with those

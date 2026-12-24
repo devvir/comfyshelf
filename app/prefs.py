@@ -263,8 +263,8 @@ class Scores(Section):
 
 class Pages(Section):
     # in rows (a grouped Grid, the Matrix): a page is whole rows, added until it has both
-    min_rows: int = S(10, "Rows per page, at least", "int", "grouped or in a Matrix", ge=1, le=500, tip='When images are grouped or in a Matrix, a page holds at least this many rows.')
-    min_images: int = S(200, "Images per page, at least", "int", "grouped or in a Matrix", ge=1, le=5000, tip='When images are grouped or in a Matrix, a page holds at least this many images, adding rows until it does.')
+    min_rows: int = S(10, "Rows per page, at least", "int", "grouped or in a Matrix", ge=1, le=500, tip='When the gallery is grouped or in a Matrix, a page holds at least this many rows.')
+    min_images: int = S(200, "Cards per page, at least", "int", "grouped or in a Matrix", ge=1, le=5000, tip='When the gallery is grouped or in a Matrix, a page holds at least this many cards, adding rows until it does.')
 
 
 class Prompts(Section):

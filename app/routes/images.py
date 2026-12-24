@@ -298,9 +298,9 @@ def destroy_images(body: TrashIn):
 def _file(iid: int, v: str = "") -> tuple[Path, str]:
     r = db.connect().execute(f"SELECT path, sha256 FROM images WHERE id=? AND {in_space()}", (iid,)).fetchone()
     if r and v and not r["sha256"].startswith(v.split("-")[0]):  # (after the content: how a thumbnail is made)
-        raise HTTPException(404, "The image file has changed. Reload the page.")
+        raise HTTPException(404, "The file has changed. Reload the page.")
     if not r or not Path(r["path"]).exists():
-        raise HTTPException(404, "The image file was not found. Rescan the library.")
+        raise HTTPException(404, "The file was not found. Rescan the library.")
     return Path(r["path"]), r["sha256"]
 
 

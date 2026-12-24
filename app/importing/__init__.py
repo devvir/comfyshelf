@@ -221,7 +221,7 @@ def choose(choices: dict[str, bool], answers: dict[str, str], into: int | None =
                 raise ValueError(f"The answer {a} is not one of the answers to the question {q['id']}.")
             qs.append({**q, "answer": a})
         if into is not None and not db.connect().execute("SELECT 1 FROM profiles WHERE id = ?", (into,)).fetchone():
-            raise ValueError("The space chosen for the images does not exist.")
+            raise ValueError("The space chosen for the images and videos does not exist.")
         s = {**s, "choices": picked, "questions": qs, "into": into if into is not None else s.get("into")}
         return save({**s, "room": _fetch.room_needed(_fetch.wanted(s), staging)})
 

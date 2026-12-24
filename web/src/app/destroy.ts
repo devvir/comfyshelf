@@ -9,14 +9,15 @@ import { moveOn, nextAfter } from './leave';
 import { galleryItems } from '../features/gallery/useGallery';
 import { session } from '../store/session';
 import { ask, toast, toastError } from '../ui';
+import { noun, plural, things } from '../lib/format';
 
 /** These images deleted (not kept in the trash, wherever they are now), or everything in the trash (all). */
 export async function destroyImages(its: Card[], all = false) {
-  const n = all ? 'everything in the trash' : `${its.length} image${its.length > 1 ? 's' : ''}`;
+  const n = all ? 'everything in the trash' : things(its);
   if (!all && !its.length) return;
-  if (!await ask({ title: `Delete ${n}?`, message: `${all ? 'Everything in the trash' : its.length > 1 ? `The ${its.length} images` : 'The image'} will be deleted. This cannot be undone.`, action: 'Delete', danger: true })) return;
+  if (!await ask({ title: `Delete ${n}?`, message: `${all ? 'Everything in the trash' : its.length > 1 ? `The ${n}` : `The ${noun(its)}`} will be deleted. This cannot be undone.`, action: 'Delete', danger: true })) return;
   // shown at once, then made (api/hopeful.ts): refused, the images are back and the reason is said
-  const ids = all ? galleryItems().filter(x => x.trashed).map(x => x.id) : its.map(x => x.id);
+  const gone = all ? galleryItems().filter(x => x.trashed) : its, ids = gone.map(x => x.id);
   const was = { picked: session().picked, current: session().current, detail: session().detail };
   moveOn(nextAfter(ids));
   try {
@@ -24,7 +25,7 @@ export async function destroyImages(its: Card[], all = false) {
     const r = await hopeful(cardsGone(ids), async () => all
       ? { ...await ok(client.POST('/api/images/destroy', { body: { all: true } })), changed: 0, read_only: 0 }
       : ok(client.POST('/api/images/delete', { body: { items: its.map(x => ({ id: x.id, v: x.v })), for_good: true } })));
-    toast(`${r.destroyed} image${r.destroyed === 1 ? '' : 's'} deleted.${r.changed ? ` ${r.changed} kept because the file changed.` : ''}${r.read_only ? ` ${r.read_only} kept because the file is read-only.` : ''}`);
+    toast(`${all && !gone.length ? plural(r.destroyed ?? 0, 'file') : things(gone, r.destroyed ?? 0)} deleted.${r.changed ? ` ${r.changed} kept because the file changed.` : ''}${r.read_only ? ` ${r.read_only} kept because the file is read-only.` : ''}`);
     refresh.images();
     await offerForgetting(r.unused_collections ?? []);
   } catch (e) { session().set(was); refresh.images(); return toastError(e); }
@@ -35,7 +36,7 @@ async function offerForgetting(names: string[]) {
   const one = names.length === 1;
   const listed = one ? `The collection ${names[0]}` : `These collections: ${names.join(', ')}.`;
   if (!await ask({ title: one ? `Delete the collection ${names[0]}?` : `Delete ${names.length} collections?`,
-    message: one ? `${listed} has no images and no queued jobs any more.` : `${listed} They have no images and no queued jobs any more.`,
+    message: one ? `${listed} has no images, videos or queued jobs any more.` : `${listed} They have no images, videos or queued jobs any more.`,
     action: one ? 'Delete collection' : 'Delete collections', cancel: 'Keep' })) return;
   const r = await ok(client.POST('/api/labels/collections/forget', { body: { names } }));
   toast(`${r.forgotten.length} collection${r.forgotten.length === 1 ? '' : 's'} deleted.`);

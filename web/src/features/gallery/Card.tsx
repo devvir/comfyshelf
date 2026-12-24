@@ -13,7 +13,7 @@ import s from './Card.module.css';
 
 /** Where the image is: its own collection when it has one (marked, as in the side panel), else its prompt's name. */
 export const PromptTag = ({ it }: { it: CardT }) => it.own_collection && it.collection
-  ? <span className="alias" title="Image override"><AliasText alias={it.collection} /> *</span>
+  ? <span className="alias" title="Override"><AliasText alias={it.collection} /> *</span>
   : it.prompt_alias ? <AliasText alias={it.prompt_alias} className="alias" /> : <span className="hash">#{(it.prompt_hash || '').slice(0, 8)}</span>;
 
 /** A job waiting in line: its image's place, marked Queued. */
@@ -25,7 +25,7 @@ function Making({ id }: { id: string }) {
   return <>{frame ? <img src={frame} alt="" draggable={false} data-ok /> : <div className={s.blank} />}<span className={s.making}>In progress</span></>;
 }
 
-const labelOf = (it: CardT) => `Image ${it.prompt_alias || '#' + (it.prompt_hash || '').slice(0, 8)}, ${it.model_alias || it.model || 'no metadata'}, seed ${num(it.seed)}`;
+const labelOf = (it: CardT) => `${isVideo(it.path) ? 'Video' : 'Image'} ${it.prompt_alias || '#' + (it.prompt_hash || '').slice(0, 8)}, ${it.model_alias || it.model || 'no metadata'}, seed ${num(it.seed)}`;
 const ratio = (it: CardT) => it.width && it.height ? { '--ar': `${it.width}/${it.height}` } as React.CSSProperties : undefined;
 
 /** A card far from view (ui/Near): its place and size only, as light as can be. Named and numbered as the card is,

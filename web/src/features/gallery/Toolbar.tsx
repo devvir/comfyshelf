@@ -15,6 +15,7 @@ import { useSession } from '../../store/session';
 import { useGalleryPage, CUSTOM } from './useGallery';
 import { setFilters } from './actions';
 import { SelectMode } from '../shell/SelectMode';
+import { useShownWord } from './shown';
 import s from './Toolbar.module.css';
 
 
@@ -65,11 +66,11 @@ function LayerBar() {
 
 /** ‹ abcd1234 (4/18) ›: steps through the exact prompts in the filters ("All" first; wraps around). */
 function PromptNav({ nav, focus }: { nav: NavPrompt[]; focus: string | null }) {
-  const cmp = useUi(u => u.mode === 'compare'), x = useUi(u => u.x);
+  const cmp = useUi(u => u.mode === 'compare'), x = useUi(u => u.x), shown = useShownWord();
   const stops = ['', ...nav.map(p => p.hash)], p = nav.find(q => q.hash === focus);
   const step = (d: number) => { const i = Math.max(0, stops.indexOf(focus || '')); go(stops[(i + d + stops.length) % stops.length] ?? ''); };
   const go = (h: string) => { focusOn({ focus: h }); document.querySelector('[data-scroll]')?.scrollTo({ top: 0 }); };
-  const tip = p ? `${p.alias ? p.alias + ' · ' : ''}${p.count} images${cmp ? ` · ${p.span} ${axisLabel(x)}` : ''}` : 'All prompts';
+  const tip = p ? `${p.alias ? p.alias + ' · ' : ''}${short(p.count)} ${shown}${cmp ? ` · ${p.span} ${axisLabel(x)}` : ''}` : 'All prompts';
   const LISTED = 300;  // a menu is for picking by eye: past this, the arrows and the search do the rest
   const near = nav.length > LISTED && p ? nav.slice(Math.max(0, Math.min(nav.indexOf(p) - LISTED / 2, nav.length - LISTED))).slice(0, LISTED) : nav.slice(0, LISTED);
   const list = (el: Element) => showMenuAt(el, [{ label: `All (${nav.length})`, on: !focus, run: () => go('') },

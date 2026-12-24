@@ -79,7 +79,7 @@ def set_values(id: str, body: ValuesIn):
     if not a or not a.hooks.set:
         raise HTTPException(404, "That attribute cannot be set.")
     if not body.prompts and not body.images and not body.jobs:
-        raise HTTPException(400, "Say which prompts, jobs or images get the value.")
+        raise HTTPException(400, "Say which prompts, jobs or files get the value.")
     try:
         giving.give(db.connect(), a, users.profile_id(), prompts=body.prompts, images=body.images,
                     jobs=_jobs_here(body.jobs, change=True) if body.jobs else [], value=body.value, inherit=body.inherit)

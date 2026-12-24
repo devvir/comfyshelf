@@ -12,7 +12,7 @@ const how = (mode: string, free?: string | null) => mode === 'link' ? 'linked, n
 export function ImportRows({ c }: { c: Check }) {
   return <KeyValues rows={[
     ['Models', c.models === 'none' ? 'none' : `${files(c.models_files, c.models_size)} · ${how(c.models, c.free)}`],
-    ['Images', c.images === 'none' ? 'none' : `${files(c.images_files, c.images_size)} · ${how(c.images, c.free)}`],
+    ['Images and videos', c.images === 'none' ? 'none' : `${files(c.images_files, c.images_size)} · ${how(c.images, c.free)}`],
     ['Workflows', String(c.workflows)],
     ['Node packs', String(c.packs)],
   ]} />;

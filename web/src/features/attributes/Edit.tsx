@@ -4,6 +4,7 @@
 // with "Use the prompt's" to remove it. Other attributes belong to each image (or go with a job to its images).
 // One field for each attribute the user shows in the side panel; one the user put in the menu is there instead.
 // Only the fields changed are saved, so a field where the selection differs ("Mixed") stays as each has it.
+import { noun } from '../../lib/format';
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Group, Loader } from '../../ui';
@@ -44,7 +45,7 @@ export const imageEntries = (images: Card[]): Entry[] => images.length ? entries
 async function openForJobs(jobs: string[], attr?: string) {
   try {
     const { items } = await ok(client.POST('/api/queue/images', { body: { ids: jobs } }));
-    if (items.length) open({ attr, images: items }); else toast('These jobs have no image.');
+    if (items.length) open({ attr, images: items }); else toast('These jobs have made no image or video yet.');
   } catch (e) { toastError(e); }
 }
 /** A menu's entries for queued jobs: their images'. */
@@ -137,7 +138,7 @@ export function EditAttribute() {
         : startOf(a, images);
     return { value: s.value, placeholder: s.mixed ? 'Mixed' : undefined };
   };
-  const hint = (a: Attribute) => !a.on_prompt ? hintOf(a) : isOverride(a) ? (n === 1 ? 'This image only' : 'These images only') : promptWord;
+  const hint = (a: Attribute) => !a.on_prompt ? hintOf(a) : isOverride(a) ? (n === 1 ? `This ${noun(images)} only` : `These ${noun(images)}s only`) : promptWord;
   const toOverride = (a: Attribute) => { setOverride(o => ({ ...o, [a.id]: true })); setChanges(c => { const x = { ...c }; delete x[a.id]; return x; }); };
   const toPrompt = (a: Attribute) => {
     setOverride(o => ({ ...o, [a.id]: false }));
@@ -182,7 +183,7 @@ export function EditAttribute() {
         const { value, placeholder } = shown(a), over = isOverride(a);
         const switcher = soon || !a.on_prompt ? null : over
           ? (prompts.length > 0 && <Button size="compact-sm" onClick={() => toPrompt(a)}>Use prompt value</Button>)
-          : <Button size="compact-sm" title="Set for these images only" onClick={() => toOverride(a)}>Override</Button>;
+          : <Button size="compact-sm" title={`Set for these ${noun(images)}s only`} onClick={() => toOverride(a)}>Override</Button>;
         return <FormRow key={a.id} label={over ? <Group gap={6} wrap="nowrap">{a.label}<Tag tone="warn">Override</Tag></Group> : a.label} hint={hint(a)} action={switcher || undefined}>
           <Field a={a} value={value} placeholder={placeholder} onChange={v => setChanges(c => ({ ...c, [a.id]: { ...c[a.id], value: v } }))} />
         </FormRow>;

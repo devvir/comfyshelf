@@ -19,7 +19,7 @@ def give(c: sqlite3.Connection, a: Attribute, profile: int, *, prompts: list[str
     """ValueError: the value cannot be, or the attribute is not one given to prompts. jobs: ids the caller may change."""
     from .. import jobqueue, jobvalues
     if prompts and not a.on_prompt:
-        raise ValueError(f"{a.label} is given to images, not to prompts.")
+        raise ValueError(f"{a.label} is given to images and videos, not to prompts.")
     prompts, images, jobs = list(prompts), list(images), list(jobs)
     if any(i < 0 for i in images):  # waiting jobs, given a value from their cards (waiting.py): as jobs
         from .. import waiting

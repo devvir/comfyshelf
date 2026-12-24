@@ -187,8 +187,8 @@ In Settings, Gallery.
 
 | Setting | Default | What it does |
 |---|---|---|
-| Rows per page, at least | 10 | When images are grouped or in a Matrix, a page holds at least this many rows. |
-| Images per page, at least | 200 | When images are grouped or in a Matrix, a page holds at least this many images, adding rows until it does. |
+| Rows per page, at least | 10 | When the gallery is grouped or in a Matrix, a page holds at least this many rows. |
+| Cards per page, at least | 200 | When the gallery is grouped or in a Matrix, a page holds at least this many cards, adding rows until it does. |
 
 **Prompts**
 

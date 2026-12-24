@@ -157,7 +157,7 @@ const save = async (a: Attribute, show: Show) => {
 // each place attributes can show, and what it means
 const PLACES = [
   ['sidebar', 'Gallery filters', 'A filter beside the gallery'],
-  ['menu', 'Menu entry', 'An entry in the image menu'],
+  ['menu', 'Menu entry', 'An entry in the menu of an image or video'],
   ['create', 'New task, canvas', 'A field in New task and on the canvas'],
   ['axis', 'Matrix, group', 'A Matrix row or column, and a grouping field'],
   ['card', 'Cards', 'Shown on the gallery\'s cards'],
@@ -185,7 +185,7 @@ function Shown() {
       <thead><tr><th /><th>Attribute</th>{PLACES.map(([id, label, tip]) => <th key={id}><Tip label={tip}><span className={s.place}>{label}</span></Tip></th>)}</tr></thead>
       <tbody>{sort.ids.map(id => rows.find(a => a.id === id)).filter((a): a is Attribute => !!a).map(a => <tr key={a.id} {...sort.row(a.id)}>
         <td className={s.grip}><SortHandle {...sort.handle(a.id, `Move ${a.label}`)} /></td>
-        <td>{a.label}{a.origin === 'generation' && <Tag title="From the image file">from the file</Tag>}</td>
+        <td>{a.label}{a.origin === 'generation' && <Tag title="From the file">from the file</Tag>}</td>
         {PLACES.map(([id, label]) => <td key={id}>{can(a, id) && <Check aria-label={`${a.label}: ${label}`} checked={isOn(a, id)} onChange={v => set(a, id, v)} />}</td>)}
       </tr>)}</tbody>
     </Table>

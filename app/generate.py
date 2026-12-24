@@ -59,7 +59,7 @@ def template_row(c, image_id: int | None = None, prompt: str | None = None):
     else:
         r = None
     if not r:
-        raise GenError("No image with a ComfyUI workflow was found.")
+        raise GenError("No image or video with a ComfyUI workflow was found.")
     return r
 
 
@@ -300,7 +300,7 @@ def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None 
     if family == sa.family:
         gen = s.generation  # an enhanced image: its generation is its own workflow (Then enhance repeats the steps, when asked)
         flows.insert(0, {"name": OWN, "graph": gen or src, "error": None, "anatomy": Anatomy(gen) if gen else sa,
-                         "label": "This image's generation" if gen else None})
+                         "label": f"This {'video' if _is_video_row(row) else 'image'}'s generation" if gen else None})
 
     warning = None
     if name and name.startswith(FILE) and shelf and shelf.root and users.is_root():  # opened by you (root's own folder): it must be for this family
@@ -605,7 +605,7 @@ def parse_seed_spec(spec: str) -> list[int]:
         if b < a:
             a, b = b, a
         if b - a + 1 + len(out) > MAX_SEEDS:
-            raise GenError(f"At most {MAX_SEEDS:,} seeds can be used for one image.")
+            raise GenError(f"At most {MAX_SEEDS:,} seeds can be used for one image or video.")
         for s in range(a, b + 1):
             if s not in seen:
                 seen.add(s)
@@ -755,7 +755,7 @@ def _prepare(c, row, req: dict, client: comfy.Client | None, o: Offer) -> dict:
         if not out["seeds"]:
             raise GenError("Enter at least one seed.")
         if len(out["seeds"]) > MAX_SEEDS:
-            raise GenError(f"At most {MAX_SEEDS:,} seeds can be used for one image.")
+            raise GenError(f"At most {MAX_SEEDS:,} seeds can be used for one image or video.")
     elif mode in ("next", "random"):
         out["seeds"] = _more(out)
     else:
@@ -1082,7 +1082,7 @@ def _batch_rows(c, req: dict, client: comfy.Client | None = None):
                                              f"AND profile = {users.profile_id()}", ids)}  # a queued one: its job is the source
         for iid in ids:
             r = got.get(iid)
-            yield r if r and r["graph_json"] else GenError("This image has no ComfyUI workflow.")
+            yield r if r and r["graph_json"] else GenError("This file has no ComfyUI workflow.")
 
 
 def plan_many(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
@@ -1091,7 +1091,7 @@ def plan_many(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
     at once for all their jobs (_sort)."""
     n = len(req.get("image_ids") or []) + len(req.get("task_ids") or [])
     if not n:
-        raise GenError("No images are selected.")
+        raise GenError("No files are selected.")
     o, ready, reasons = Offer(c, client, shelf), [], {}
     for r in _batch_rows(c, req, client):
         try:
@@ -1115,7 +1115,7 @@ def common(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
     else None (it varies). With a model (and workflow) for all, as they would be with it."""
     rows = [r for r in _batch_rows(c, req, client) if not isinstance(r, GenError)]
     if not rows:
-        raise GenError("No images are selected.")
+        raise GenError("No files are selected.")
     vals: dict[str, list] = {}
     keys: dict[str, set] = {"settings": set()}
     creatable_ids = [a.id for a in creation.creatable()]
@@ -1147,7 +1147,7 @@ def common(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
         vals.setdefault("loras", []).append(t["loras"])
     n = len(vals.get("model", []))
     if not n:
-        raise GenError("None of these images can be generated again.")
+        raise GenError("None of these files can be generated again.")
 
     def same(k: str):
         v = vals.get(k, [])

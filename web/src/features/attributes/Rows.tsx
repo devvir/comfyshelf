@@ -38,8 +38,8 @@ export function AttributeRows({ d, onPrompt }: { d: Card; onPrompt: boolean }) {
     const v = d.attrs![a.id];
     const over = a.on_prompt && v.own;
     return [a.label.toLowerCase(), <span key={a.id}><Clickable link onClick={() => edit(a)}>{textOf(a, v.value)}</Clickable>
-      {over && <IconButton icon="override" iconSize={13} size={20} label="Image override" data-override
-        tip={under ? `Overrides prompt: ${textOf(a, under[a.id]?.value ?? a.options.default)}` : 'Image override'} onClick={() => edit(a)} />}
+      {over && <IconButton icon="override" iconSize={13} size={20} label="Override" data-override
+        tip={under ? `Overrides prompt: ${textOf(a, under[a.id]?.value ?? a.options.default)}` : 'Override'} onClick={() => edit(a)} />}
       <ToFilters a={a} value={v.value} /></span>];
   })} />;
 }

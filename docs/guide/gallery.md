@@ -275,7 +275,7 @@ panel shows the score and how well the image matches its prompt.
 ## Deleting and the trash
 
 **Move to trash** (or the Delete key) moves the files to the trash. Each image keeps its stars, tags and settings
-there. To see the trash, turn on **Trashed** and turn off **Kept** in the Images filter. A right click on an image
+there. To see the trash, turn on **Trashed** and turn off **Kept** in the Files filter. A right click on an image
 there offers **Restore** and **Delete**. **Empty trash** deletes everything in the trash.
 
 **Delete** removes the files for good, and it cannot be undone. To delete an image without sending it to the trash
@@ -315,7 +315,7 @@ The image being generated is in the gallery while **Kept** is on, with its live 
 takes the card's place. **Open in canvas** on its card opens its workflow and follows the job as it runs: the node
 at work is outlined, the sampler shows its preview, and each output node shows what it made.
 
-**Queued** in the Images filter also shows the jobs waiting in the queue, as the images they will generate. It is
+**Queued** in the Files filter also shows the jobs waiting in the queue, as the images they will generate. It is
 off by default. These cards have their settings and their prompt's collection and tags, so the filters apply to
 them, and each card sits where its image will: in its row and column, and in its place in the order. A right click
 on one opens its job's menu, or the menu for every selected job when several queued cards are selected. Its

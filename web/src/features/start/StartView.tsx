@@ -21,7 +21,7 @@ const FIRST = { name: 'sd_xl_base_1.0.safetensors', label: 'SDXL', size: '6.9 GB
   url: 'https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/resolve/main/sd_xl_base_1.0.safetensors' };
 
 const TOUR: TourStep[] = [
-  { target: '[data-tab="gallery"]', title: 'Gallery', text: 'Your images, searchable by prompt, model, seed...' },
+  { target: '[data-tab="gallery"]', title: 'Gallery', text: 'Your images and videos, searchable by prompt, model, seed...' },
   { target: '[data-tab="canvas"]', title: 'Canvas', text: "ComfyUI's full workflow editor, when you want it." },
   { target: '[data-tab="queue"]', title: 'Queue', text: "What's running and what's waiting." },
   { target: '[data-tab="tools"]', title: 'Tools', text: 'Models, workflows, node packs and the engine.' },

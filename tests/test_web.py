@@ -275,7 +275,7 @@ def _batch(c, fc):
     assert same["images"] == 3 and same["send"] + same["queued"] == 0 and same["exist"] == 3  # each one's own seed: they exist
     body = {"image_ids": ids + [999999], "seed_mode": "random", "count": 2, "settings": {"steps": 5}}
     p = c.post("/api/gen/plan", json=body).json()
-    assert p["send"] == 6 and p["failed"] == 1 and p["reasons"] == ["This image has no ComfyUI workflow."]
+    assert p["send"] == 6 and p["failed"] == 1 and p["reasons"] == ["This file has no ComfyUI workflow."]
     n = len(fc.received)
     r = c.post("/api/gen/submit", json=body).json()
     assert r["sent"] == 6 and len(fc.received) <= n + 1  # queued here; the engine is handed one at a time

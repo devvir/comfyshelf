@@ -9,7 +9,7 @@ import { client, ok } from '../../api/client';
 import { lookOnly, refresh } from '../../api/queries';
 import type { Card } from '../../api/types';
 import { ask, copy, type MenuEntry, type MenuEvent, showMenu, toast, toastError, working } from '../../ui';
-import { count, isVideo, num, shortHash, stars } from '../../lib/format';
+import { count, isVideo, noun, num, shortHash, stars, things } from '../../lib/format';
 import { convertMenu } from '../convert/menu';
 import { mergeEntry } from '../merge/menu';
 import { editEntry } from '../editor/menu';
@@ -78,7 +78,7 @@ export async function pickedCards(page: Card[]): Promise<Card[]> {
 }
 
 async function readEvery(query: Record<string, unknown>, total: number): Promise<Card[]> {
-  const done = working(`Reading the ${count(total)} selected images…`);
+  const done = working(`Reading the ${count(total)} selected files…`);
   try {
     const out: Card[] = [];
     for (let at = 0; at < total; at += BATCH) {
@@ -228,7 +228,7 @@ export function newTask(it: Card, all: Card[] = [it], workflow?: string) {
 export async function rateItems(all: Card[], n: number) {
   if (!all.length) return;
   const to = all.every(x => x.stars === n) ? 0 : n, ids = all.map(x => x.id);  // a job's card is rated like any image: it is one, not generated yet
-  if (ids.length > 1) toast(to ? `${stars(to)} · ${ids.length} images` : `Stars off · ${ids.length} images`);
+  if (ids.length > 1) toast(to ? `${stars(to)} · ${things(all)}` : `Stars off · ${things(all)}`);
   try { await hopeful(cardsChanged(ids, { stars: to }), () => ok(client.POST('/api/images/rate', { body: { ids, stars: to } }))); } catch (e) { return toastError(e); }
   await settle(ids);
 }
@@ -249,15 +249,15 @@ export async function deleteImages(all: Card[], forGood = false) {
   if (!made.length) return;
   if (forGood || inTrash(made)) return destroyImages(made);
   const its = made.filter(x => !x.trashed);  // with others: those in the trash already stay there
-  const n = `${its.length} image${its.length > 1 ? 's' : ''}`;
-  if (!its.length || !await ask({ title: `Move ${n} to the trash?`, message: its.length > 1 ? `The ${its.length} images will be moved to the trash.` : 'The image will be moved to the trash.', action: 'Move to trash', danger: true })) return;
+  const n = things(its);
+  if (!its.length || !await ask({ title: `Move ${n} to the trash?`, message: `The ${its.length > 1 ? n : noun(its)} will be moved to the trash.`, action: 'Move to trash', danger: true })) return;
   const ids = its.map(x => x.id), was = { picked: session().picked, current: session().current, detail: session().detail };
   moveOn(nextAfter(ids));
   try {
     // the server checks each file is still the version shown here
     const r = await hopeful(trashShown() ? cardsChanged(ids, { trashed: Date.now() / 1000 }) : cardsGone(ids),
       () => ok(client.POST('/api/images/delete', { body: { items: its.map(x => ({ id: x.id, v: x.v })) } })));
-    toast(`${r.trashed} image${r.trashed === 1 ? '' : 's'} moved to the trash.${r.changed ? ` ${r.changed} kept because the file changed.` : ''}${r.read_only ? ` ${r.read_only} kept because the file is read-only.` : ''}`);
+    toast(`${things(its, r.trashed)} moved to the trash.${r.changed ? ` ${r.changed} kept because the file changed.` : ''}${r.read_only ? ` ${r.read_only} kept because the file is read-only.` : ''}`);
   } catch (e) { session().set(was); toastError(e); }
   refresh.images();
 }
@@ -282,7 +282,7 @@ export async function restoreImages(its: Card[]) {
   moveOn(only ? nextAfter(ids) : undefined);  // shown with the others: it stays where it is
   try {
     const r = await hopeful(only ? cardsGone(ids) : cardsChanged(ids, { trashed: null }), () => ok(client.POST('/api/images/restore', { body: { ids } })));
-    toast(`${r.restored} image${r.restored === 1 ? '' : 's'} restored.${r.gone ? ` ${r.gone} no longer in the trash.` : ''}`);
+    toast(`${things(its, r.restored)} restored.${r.gone ? ` ${r.gone} no longer in the trash.` : ''}`);
   } catch (e) { session().set(was); toastError(e); }
   refresh.images();
 }
@@ -330,7 +330,7 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number, more =
       run: (ev: MenuEvent) => session().set({ enhance: { kind, it, sel, now: ev.shiftKey ? 'top' : ev.ctrlKey || ev.metaKey ? 'end' : null } }),
     });
     const forAll = all.length > 1 && all.includes(it);
-    if (!look) E.push({ label: forAll ? `New task for ${all.length} images...` : 'New task...', run: () => newTask(it, forAll ? all : [it]) },
+    if (!look) E.push({ label: forAll ? `New task for ${things(all)}...` : 'New task...', run: () => newTask(it, forAll ? all : [it]) },
       ...(video ? [] : [{ label: many ? `Enhance ${n} images` : 'Enhance', sub: [
         enhance('face', 'Face...'), enhance('hands', 'Hands...'), enhance('people', 'People...'), enhance('textures', 'Textures...'), enhance('upscale', 'Upscale...'), '-',
         enhance('all', 'Everything...'),
@@ -356,7 +356,7 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number, more =
       '-');
   }
   const other = n === 2 && ids.includes(it.id) ? sel.find(x => x.id !== it.id)! : null;
-  if (!look) E.push({ label: many ? `Inspect ${n} images...` : 'Inspect...', title: 'Look for flaws', run: () => session().set({ inspect: { it, sel } }) });
+  if (!look) E.push({ label: many ? `Inspect ${things(sel)}...` : 'Inspect...', title: 'Look for flaws', run: () => session().set({ inspect: { it, sel } }) });
   const merging = mergeEntry(it, sel);
   if (merging) E.push(merging);
   const editing = look ? null : editEntry(it, sel);
@@ -374,9 +374,9 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number, more =
     { label: 'Open full size', run: () => window.open(it.file, '_blank', 'noopener') },
     { label: 'Copy file path', run: async () => copy((await ok(client.GET('/api/images/{iid}', { params: { path: { iid: it.id } } }))).full_path, 'Path') },
     '-',
-    ...(inTrash(sel) ? [{ label: n > 1 ? `Restore ${n} images` : 'Restore image', run: () => restoreImages(sel) }]
-      : [{ label: n > 1 ? `Move ${n} images to trash...` : 'Move to trash...', title: 'Delete', danger: true, run: (e: MenuEvent) => deleteImages(sel, e.shiftKey) }]),  // Shift held on it: deleted, as in a file manager
-    ...(more || inTrash(sel) ? [{ label: n > 1 ? `Delete ${n} images...` : 'Delete...', title: 'Shift+Delete', danger: true, run: () => deleteImages(sel, true) }] : []));
+    ...(inTrash(sel) ? [{ label: n > 1 ? `Restore ${things(sel)}` : `Restore ${noun(sel)}`, run: () => restoreImages(sel) }]
+      : [{ label: n > 1 ? `Move ${things(sel)} to trash...` : 'Move to trash...', title: 'Delete', danger: true, run: (e: MenuEvent) => deleteImages(sel, e.shiftKey) }]),  // Shift held on it: deleted, as in a file manager
+    ...(more || inTrash(sel) ? [{ label: n > 1 ? `Delete ${things(sel)}...` : 'Delete...', title: 'Shift+Delete', danger: true, run: () => deleteImages(sel, true) }] : []));
   showMenu(x, y, E);
 }
 

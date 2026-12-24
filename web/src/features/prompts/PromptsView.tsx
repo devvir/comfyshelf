@@ -19,10 +19,10 @@ const setAlias = (hashes: string[], alias: string) => ok(client.PUT('/api/prompt
 function PromptTable({ rows, picked, setPicked, list }: { rows: PromptRow[]; picked: Set<string>; setPicked: (s: Set<string>) => void; list: string[] }) {
   const { shown, more } = useGrown(rows.length);  // thousands of prompts: the first hundred, then more as they are reached
   const c = useChecks(rows.map(p => p.hash), picked, setPicked);
-  return <Table stacked><thead><tr><th><Check size="xs" checked={c.all} aria-label="Select all in this list" onChange={c.toggleAll} /></th><th>Hash</th><th>Images</th><th>Prompt</th><th>Name</th><th>Note</th></tr></thead>
+  return <Table stacked><thead><tr><th><Check size="xs" checked={c.all} aria-label="Select all in this list" onChange={c.toggleAll} /></th><th>Hash</th><th>Made</th><th>Prompt</th><th>Name</th><th>Note</th></tr></thead>
     <tbody>{rows.slice(0, shown).map(p => <tr key={p.hash}>
       <td><Check size="xs" aria-label={`Select #${p.short}`} {...c.check(p.hash)} /></td>
-      <td className="mono">#{p.short}</td><td className="mono" data-label="Images">{p.count}</td>
+      <td className="mono">#{p.short}</td><td className="mono" data-label="Made">{p.count}</td>
       <td className={tableText.prompt} data-row>{p.text}{p.negative && <div className={tableText.negative}>− {p.negative}</div>}</td>
       <td style={{ minWidth: 180 }} data-label="Name"><InlineEdit value={p.alias || ''} placeholder="unnamed" suggestions={list} save={a => ok(client.PUT('/api/prompts/{h}', { params: { path: { h: p.hash } }, body: { alias: a } })).then(refresh.names)} /></td>
       <td style={{ minWidth: 160 }} data-label="Note"><NoteInput kind="prompt" name={p.hash} note={p.note} /></td>

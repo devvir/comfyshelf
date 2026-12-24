@@ -60,3 +60,11 @@ export const light = (file: string) => file.replace(/^\/file\//, '/preview/');
 export const bytes = (n: number | null | undefined) => n == null ? '' : n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`;
 /** A video, by its file's name: shown playing where an image is shown still. */
 export const isVideo = (path: string | null | undefined) => !!path && /\.(mp4|webm|mov|mkv)$/i.test(path);
+/** What gallery files are called in a sentence, by what they are: "image", "video", or "file" for some of each. */
+export const noun = (files: { path?: string | null }[]) => {
+  const videos = files.filter(f => isVideo(f.path)).length;
+  return !videos ? 'image' : videos === files.length ? 'video' : 'file';
+};
+/** Gallery files counted by what they are: "1 image", "3 videos", "5 files". n: a count other than the list's (a
+ *  server's answer for them). */
+export const things = (files: { path?: string | null }[], n = files.length) => plural(n, noun(files));

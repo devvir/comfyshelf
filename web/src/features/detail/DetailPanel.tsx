@@ -42,7 +42,7 @@ const AUTO_LABELS: Record<string, string> = {
 function AutoLine({ d }: { d: ImageDetail }) {
   if (!d.auto_state) return null;
   const run = async () => {
-    try { const r = await ok(client.POST('/api/auto/run', { body: { image_ids: [d.id] } })); toast(r.sent ? 'Enhancement queued.' : 'This image is already enhanced.'); refresh.queue(); refresh.images(); }
+    try { const r = await ok(client.POST('/api/auto/run', { body: { image_ids: [d.id] } })); toast(r.sent ? 'Enhancement queued.' : `This ${isVideo(d.path) ? 'video' : 'image'} is already enhanced.`); refresh.queue(); refresh.images(); }
     catch (e) { toastError(e); }
   };
   return <Group gap={6} mb="xs" wrap="nowrap">
@@ -96,7 +96,7 @@ function ImageMeta({ d, card, onClose }: { d: ImageDetail; card: Card; onClose?:
 }
 
 // a job that has no image (it ended without one): how it ended
-const TASK_STATE: Record<string, string> = { done: 'Done. No image was saved.', failed: 'Failed', cancelled: 'Cancelled' };
+const TASK_STATE: Record<string, string> = { done: 'Done. No file was saved.', failed: 'Failed', cancelled: 'Cancelled' };
 
 /** An image not generated yet: where its job is. */
 function JobState({ job }: { job: string }) {
@@ -213,14 +213,14 @@ export function DetailPanel() {
   const meta = target.kind === 'task' ? <TaskMeta id={target.id} onClose={close} /> : d && card ? <ImageMeta d={d} card={card} onClose={close} /> : kept ?? <Waiting onClose={close} />;
   if (target.kind !== 'task' && d && card && d.id === imageId) lastMeta.current = { id: imageId, node: meta };
   if (plain) return (  // no picture yet: what is known of it, and no empty box beside it
-    <aside ref={panel} className={s.panel} aria-label="Image details" data-plain
+    <aside ref={panel} className={s.panel} aria-label="Details" data-plain
       style={phone ? { gridTemplateRows: 'minmax(0, 1fr)' } : { width: metaW, gridTemplateColumns: 'minmax(0, 1fr)' }}
       onContextMenu={e => { e.preventDefault(); taskMenu(job, e.clientX, e.clientY, true); }}>
       <div className={s.meta}>{meta}</div>
     </aside>
   );
   return (
-    <aside ref={panel} className={s.panel} aria-label="Image details" data-bare={phone && bare ? true : undefined} data-full={full || undefined}
+    <aside ref={panel} className={s.panel} aria-label="Details" data-bare={phone && bare ? true : undefined} data-full={full || undefined}
       style={phone ? { gridTemplateRows: bare ? '100dvh 0 0' : `${dh}dvh auto minmax(0, 1fr)` } : { width, gridTemplateColumns: `minmax(0,1fr) 6px ${metaW}px` }}>
       <Resizer className={s.edge} label="Resize panel" get={() => panel.current?.offsetWidth || dw} set={w => setUi({ dw: clamp(w, 560, innerWidth) })} reset={980} sign={-1} />
       <Zoomable ref={zoom} data-viewer src={src} video={video} play={viewer} full={phone && !video ? file : undefined} className={s.img} data-trashed={trashed || undefined} imgStyle={{ maxHeight: phone ? `${dh}dvh` : '100vh' }}

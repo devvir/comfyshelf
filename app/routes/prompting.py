@@ -55,7 +55,7 @@ def describe(body: S.DescribeBody):
     c = db.connect()
     row = c.execute("SELECT id, path, sha256 FROM images WHERE id = ?", (body.image_id,)).fetchone() if own_ids(c, [body.image_id]) else None
     if not row or not row["path"] or not Path(row["path"]).is_file():
-        raise HTTPException(404, "That image is no longer in the library.")
+        raise HTTPException(404, "That file is no longer in the library.")
     if media.is_video(Path(row["path"])):
         raise HTTPException(422, "Only a picture can be described, not a video.")
     picture = (row["path"], upload_name(row["sha256"], Path(row["path"])))

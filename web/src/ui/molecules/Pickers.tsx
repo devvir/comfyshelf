@@ -94,10 +94,10 @@ export function SeedsPicker({ value, onChange, onPick, same, each, note = 'Finis
   </RadioGroup>;
 }
 
-/** Which images a window acts on: [value, label] options; shown only with a choice to make. */
+/** Which files a window acts on: [value, label] options; shown only with a choice to make. */
 export function ScopePicker<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: [T, string, number][] }) {
   if (options.length < 2) return null;
-  return <RadioGroup value={value} onChange={v => onChange(v as T)} label="Images" labelProps={{ c: 'dimmed', fw: 400, fz: 13 }}>
+  return <RadioGroup value={value} onChange={v => onChange(v as T)} label="Apply to" labelProps={{ c: 'dimmed', fw: 400, fz: 13 }}>
     <Group gap="md" mt={4}>{options.map(([v, label]) => <Radio key={v} value={v} label={label} />)}</Group>
   </RadioGroup>;
 }

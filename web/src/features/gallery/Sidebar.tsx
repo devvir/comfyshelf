@@ -7,6 +7,7 @@ import { filterQuery, useUi } from '../../store/ui';
 import { TextField, toast } from '../../ui';
 import { inSidebar, labelOf, useAttributes } from '../attributes/api';
 import { FilterOf } from '../attributes/ui';
+import { shownWord } from './shown';
 import s from './Sidebar.module.css';
 
 function Search() {
@@ -35,7 +36,7 @@ export function Sidebar() {
       const keep = vals.filter(v => have.has(String(v).toLowerCase()));
       if (keep.length < vals.length) { pruned.push(labelOf(k)); if (keep.length) f[k] = keep; else delete f[k]; }
     }
-    if (pruned.length) { u.set({ f }); toast(`The ${pruned.join(', ')} filter was cleared because no images match.`); }
+    if (pruned.length) { u.set({ f }); toast(`The ${pruned.join(', ')} filter was cleared because no ${shownWord(u.p.kind)} match.`); }
   }, [F]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!F || !attrs) return <aside className={s.side} />;

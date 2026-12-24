@@ -199,7 +199,7 @@ async function cancel(ids: string[]) {
 }
 async function removeDups(d: QueueData) {
   const made = d.dups - d.repeats;
-  const why = [d.repeats && `${d.repeats} job${d.repeats === 1 ? ' repeats' : 's repeat'} a job ahead in the queue`, made && `the image${made === 1 ? '' : 's'} of ${made} job${made === 1 ? ' is' : 's are'} already in the gallery`].filter(Boolean).join('. ');
+  const why = [d.repeats && `${d.repeats} job${d.repeats === 1 ? ' repeats' : 's repeat'} a job ahead in the queue`, made && `${made} job${made === 1 ? ' already has its' : 's already have their'} result in the gallery`].filter(Boolean).join('. ');
   const n = `${d.dups} duplicate job${d.dups > 1 ? 's' : ''}`;
   if (!await ask({ title: `Remove ${n}?`, message: why.charAt(0).toUpperCase() + why.slice(1) + '.', action: 'Remove', danger: true })) return;
   act([], () => ok(client.POST('/api/queue/cancel_duplicates')), r => `${r.cancelled} duplicate job${r.cancelled === 1 ? '' : 's'} removed.`);
@@ -425,7 +425,7 @@ export function QueueView() {
                 onDragEnd={() => { setDragging(false); setDrop(null); }}>
                 <td><ExpandButton open={open} label="Details" onToggle={() => { const o = new Set(st.open); if (open) o.delete(j.id); else o.add(j.id); useSel.setState({ open: o }); }} /></td>
                 <td className={`mono ${s.pos}`}>{j.pos}</td>
-                <Cells j={j} tags={<>{j.dup_of && <Tag title="Duplicate of an earlier job">repeat</Tag>}{j.made && <Tag title="Image already generated">generated</Tag>}{j.card && <Tag title="Runs on this card">{j.card}</Tag>}{j.waits && <Tag tone="warn" title={j.waits}>Waiting</Tag>}</>} />
+                <Cells j={j} tags={<>{j.dup_of && <Tag title="Duplicate of an earlier job">repeat</Tag>}{j.made && <Tag title="Already in the gallery">generated</Tag>}{j.card && <Tag title="Runs on this card">{j.card}</Tag>}{j.waits && <Tag tone="warn" title={j.waits}>Waiting</Tag>}</>} />
                 <td className="mono">{dur(j.estimate)}</td><td className="mono">{d.paused || !runsQueue() ? '' : j.starts ? at(j.starts) : '?'}</td>
                 <td className={s.side}><Panel id={j.id} /></td>
               </tr>

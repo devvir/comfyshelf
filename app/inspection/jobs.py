@@ -288,7 +288,7 @@ def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
     counted as checked; one whose same job is queued, as queued.
     {sent, exists, queued, checked, failed, reasons, error, not_sent, ask}"""
     if not ids:
-        raise GenError("No images are selected.")
+        raise GenError("No files are selected.")
     p, rule = plan(req, client)
     _save_last(p, rule)  # the window starts from this run next time, whatever happens to its jobs
     out = {"sent": 0, "jobs": 0, "exists": 0, "queued": 0, "checked": 0, "failed": 0, "reasons": [], "error": None, "not_sent": 0, "ask": None}
@@ -318,10 +318,10 @@ def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
         r = c.execute(f"SELECT * FROM images WHERE id=? AND missing != {IMG.QUEUED} AND profile = {P}", (iid,)).fetchone()  # a queued one has no file
         try:
             if not r:
-                raise GenError("The image was not found.")
+                raise GenError("The file was not found.")
             path = Path(r["path"])
             if not path.exists():
-                raise GenError("The image file was not found. Rescan the library.")
+                raise GenError("The file was not found. Rescan the library.")
             name = f"shelf-{r['sha256'][:16]}{path.suffix.lower() or '.png'}"
             if not todo.get(iid):  # every checker asked for has looked at it: its results stand
                 out["checked"] += 1

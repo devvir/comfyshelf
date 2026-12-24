@@ -49,7 +49,7 @@ async def _root() -> None:
 async def _adds() -> None:
     w = _someone()
     if not w.can_add:
-        raise HTTPException(403, f"This space belongs to {w.profile['name']}. Root can look at its images and delete them, and change nothing else in it.")
+        raise HTTPException(403, f"This space belongs to {w.profile['name']}. Root can look at its images and videos and delete them, and change nothing else in it.")
 
 
 anyone, member, root = Depends(_anyone), Depends(_member), Depends(_root)

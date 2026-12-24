@@ -59,7 +59,7 @@ export function ArchiveStatus() {
     {a.folders.filter(f => f.kept_over).map(f => <Notice key={f.slot} tone="warn" title={`⚠ ${Named(f.slot)} cannot stay under its max size`}>
       {`The models marked Always keep take ${bytes(f.kept)} in ${named(f.slot)}, more than its ${bytes(f.limit)} max size.`}</Notice>)}
     {a.folders.filter(f => !f.kept_over && f.reading_use).map(f => <Notice key={f.slot} tone="info" title={`${Named(f.slot)} is over its max size`}>
-      {`ComfyShelf is still reading from the images which models were used last. Models move out of ${named(f.slot)} once that is done.`}</Notice>)}
+      {`ComfyShelf is still reading from the gallery's files which models were used last. Models move out of ${named(f.slot)} once that is done.`}</Notice>)}
     {a.folders.filter(f => !f.kept_over && f.stays_over != null).map(f => <Notice key={f.slot} tone="warn" title={`⚠ ${Named(f.slot)} cannot get under its max size`}>
       {[`After the models that may move, ${named(f.slot)} still holds ${bytes(f.stays_over!)}, more than its ${bytes(f.limit)} max size.`,
         f.held_kept ? `${plural(f.held_kept, 'model')} ${f.held_kept === 1 ? 'is' : 'are'} marked Always keep.` : '',

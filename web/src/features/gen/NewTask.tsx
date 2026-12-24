@@ -23,8 +23,8 @@ import { scopeIds, scopes, type Scope } from '../../lib/scope';
 import {
   ask, askText, Button, ChipGroup, ComfySelect, Dialog, DialogBody, DialogHeader, DialogLayout, Dropdown, FormGrid, FormRow, GhostButton, Hint, IconButton, LoraList, MoreSettings, Segmented, Notice, NumberField, QueueFooter, ScopePicker, SectionTitle, SeedsPicker, SettingField, TextArea, TextBlock, toast, toastError,
 } from '../../ui';
-import { useGalleryPage } from '../gallery/useGallery';
-import { shortName } from '../../lib/format';
+import { galleryItems, useGalleryPage } from '../gallery/useGallery';
+import { isVideo, shortName } from '../../lib/format';
 import { carry, filled, formFrom, lorasOut, promptChanged, sameLoras, type Form } from './form';
 import { OpenWorkflow, PassSettings, PlanLine, ThumbOrPreview } from './parts';
 import { useInMore } from '../task/more';
@@ -33,10 +33,10 @@ import { keepsOrChanges } from './promptNow';
 import { usePlan } from './usePlan';
 import { OpenedWindows, openedWindows } from '../task/opened';
 
-const wfLabel = (w: { name: string; error: string | null; label?: string | null }) => w.label ? w.label : w.name === 'own' ? "This image's" : w.name.startsWith('file:') ? w.name.slice(5).replace(/^.*\//, '') + ' (file)'
+const wfLabel = (w: { name: string; error: string | null; label?: string | null }, word = 'image') => w.label ? w.label : w.name === 'own' ? `This ${word}'s` : w.name.startsWith('file:') ? w.name.slice(5).replace(/^.*\//, '') + ' (file)'
   : w.name + (w.error ? ` (${w.error})` : '');
 
-const OWN = "Each image's own";
+const ownOf = (word: string) => `Each ${word}'s own`;
 type Field = 'positive' | 'g' | 'l' | 'negative';
 type Step = 'face' | 'hands' | 'people' | 'textures' | 'upscale';
 const STEPS: [Step, string][] = [['face', 'Face'], ['hands', 'Hands'], ['people', 'People'], ['textures', 'Textures'], ['upscale', 'Upscale']];
@@ -47,7 +47,7 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
   const total = useGalleryPage(p => p.total), inGallery = ui().tab === 'gallery';
   const sel = src.images || [];
   const withJobs = sel.length && src.tasks?.length ? src.tasks : [];  // images being made, picked with the images: their jobs
-  const options = src.image != null && !src.task ? scopes(sel.length + withJobs.length, total, inGallery) : [];
+  const options = src.image != null && !src.task ? scopes(sel.length + withJobs.length, total, inGallery, isVideo(galleryItems().find(c => c.id === src.image)?.path) ? 'video' : 'image') : [];
   const [scope, setScope] = useState<Scope>(sel.length > 1 || withJobs.length ? 'sel' : 'one');
   // what its images get (the attributes given at creation: collection, tags...): each takes its source's (an image's,
   // a job's); only what is changed here goes to all. From nothing: the gallery's, when its filters pick some
@@ -224,10 +224,10 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
       : shown?.problem && !shown.comfy.ok ? <Notice>{shown.problem} Trying again…</Notice> : <Text c="dimmed">Loading…</Text>}</DialogBody>
   </>;
 
-  const tt = shown, p = tt.prompt;
+  const tt = shown, p = tt.prompt, word = tt.source_video ? 'video' : 'image', OWN = ownOf(word);
 
   const n = batch ? (ids?.length ?? 0) + (scope === 'sel' ? withJobs.length : 0) : 1;
-  const sub = jobs ? `${jobs.length} jobs` : tt.task_id ? 'from a ComfyUI job' : blank ? 'a new image' : batch ? `${n} images` : `From image #${tt.image_id}`;
+  const sub = jobs ? `${jobs.length} jobs` : tt.task_id ? 'from a ComfyUI job' : blank ? 'a new image' : batch ? `${n} ${word}s` : `From ${word} #${tt.image_id}`;
   const setPrompt = (k: 'positive' | 'g' | 'l' | 'negative', v: string, gl = false) => {
     if (gl) touch('prompt:gl');
     setF(f => ({ ...f, prompt: k === 'positive' ? { ...f.prompt, positive: v, g: v, l: v } : { ...f.prompt, [k]: v } }));
@@ -237,7 +237,7 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
   const fromImage = p.from_image ?? '', picture = !!tt.image_id && !tt.source_video;
   const inParts = tt.parts?.written ? tt.parts.value : 0;
   const starts = [
-    ...(fromImage ? [{ value: 'image', label: "The image's prompt" }] : []),
+    ...(fromImage ? [{ value: 'image', label: `The ${word}'s prompt` }] : []),
     { value: 'empty', label: 'Empty' },
     // a prompt written in parts (a long video made a part at a time): the helper splits a story into them
     ...(inParts ? [{ value: 'split', label: `Split a story into ${inParts} parts...` }] : [{ value: 'rewrite', label: 'Rewrite...' }]),
@@ -265,7 +265,7 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
     const add = adds[k] ?? {};
     const addText = async (where: 'before' | 'after') => {
       const text = await askText({ title: `${where === 'before' ? 'Prepend to' : 'Append to'} ${label.toLowerCase()}`, action: where === 'before' ? 'Prepend' : 'Append',
-        message: `The text is added ${where === 'before' ? 'before' : 'after'} each image's own ${label.toLowerCase()}.`,
+        message: `The text is added ${where === 'before' ? 'before' : 'after'} each ${word}'s own ${label.toLowerCase()}.`,
         input: { label: 'Text', value: add[where] ?? '', multiline: true } });
       if (text == null) return;
       setAdds(a => ({ ...a, [k]: { ...a[k], [where]: text } }));
@@ -341,8 +341,8 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
         {p.negative_used ? prompt('negative', 'Negative', [2, 6]) : <SectionTitle as="h4" aside={`Not used by ${tt.family_label}`}>Negative</SectionTitle>}
       </>}
     <SectionTitle as="h4" aside={!tt.lora_clip && form.loras.length > 0 ? 'This workflow has no CLIP strength' : undefined}>LoRAs</SectionTitle>
-    {batch && !forAll(tt) && <Segmented size="xs" aria-label="LoRAs for these images" value={form.lorasMode}
-      data={[{ value: 'own', label: `Each ${jobs ? "job's" : "image's"} own` }, { value: 'add', label: 'Add to each' }, { value: 'set', label: 'Same for all' }]}
+    {batch && !forAll(tt) && <Segmented size="xs" aria-label={`LoRAs for these ${word}s`} value={form.lorasMode}
+      data={[{ value: 'own', label: jobs ? "Each job's own" : OWN }, { value: 'add', label: 'Add to each' }, { value: 'set', label: 'Same for all' }]}
       onChange={m => {
         touch('loras');
         setF(f => ({ ...f, lorasMode: m as Form['lorasMode'], loras: m === 'set' ? (common?.loras ?? tt.loras).map(l => ({ ...l })) : [] }));  // the same for all: starts from what they share, else from this image's
@@ -376,7 +376,7 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
           <FormRow label="Workflow">
             <Group gap={4} wrap="nowrap">
               <Dropdown style={{ flex: 1 }} disabled={own || tt.workflows.length < 2} value={own ? 'own' : tt.workflow}
-                data={tt.workflows.map(w => ({ value: w.name, label: own && w.name === 'own' ? OWN : blank && w.name === 'own' ? 'Plain' : wfLabel(w), disabled: !!w.error && w.name !== tt.workflow }))}
+                data={tt.workflows.map(w => ({ value: w.name, label: own && w.name === 'own' ? OWN : blank && w.name === 'own' ? 'Plain' : wfLabel(w, word), disabled: !!w.error && w.name !== tt.workflow }))}
                 onChange={v => reload({ model: pick.model || tt.model, workflow: v, shelfFirst: false, by: 'workflow' })} />
               {!batch && <OpenWorkflow onPick={path => reload({ model: pick.model || tt.model, workflow: 'file:' + path, by: 'workflow' })} />}
               {tt.workflow.startsWith('file:') && !tt.problem && <GhostButton
@@ -422,7 +422,7 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
           {fields(numbers.filter(x => !inMore(x.key)))}
           <FormRow full><MoreSettings changed={changedMore}>{fields(numbers.filter(x => inMore(x.key)))}</MoreSettings></FormRow>
           <FormRow full>{tt.seedable
-            ? <SeedsPicker value={form.seeds} each={batch} same={batch ? `This same seed (${common?.seed ?? 'various'})` : blank ? '' : `This same seed (${tt.seed})`}
+            ? <SeedsPicker value={form.seeds} each={batch} note={`Finished ${word}s are skipped`} same={batch ? `This same seed (${common?.seed ?? 'various'})` : blank ? '' : `This same seed (${tt.seed})`}
                 onPick={() => { seedPicked.current = true; }} onChange={v => setF(f => ({ ...f, seeds: v }))} />
             : <Text size="sm" c="dimmed">This workflow has no seed. One job will be queued.</Text>}</FormRow>
         </FormGrid>

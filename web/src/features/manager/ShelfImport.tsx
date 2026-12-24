@@ -45,7 +45,7 @@ function asked(q: Question): [string, string[]] {
   const items = q.items ?? [], n = items.length || q.n || 0;
   switch (q.id) {
     case 'users': return [`${plural(n, 'user is', 'users are')} on both installs: ${names(items)}. Are they the same people?`, ['Same people', 'Different people']];
-    case 'details': return [`${plural(n, 'image or prompt has', 'images or prompts have')} a different value on each install.`, ['Keep this install\'s', 'Take the imported ones']];
+    case 'details': return [`${plural(n, 'file or prompt has', 'files or prompts have')} a different value on each install.`, ['Keep this install\'s', 'Take the imported ones']];
     case 'attributes': return [`${plural(n, 'attribute is', 'attributes are')} defined differently on each install: ${names(items)}.`, ['Keep this install\'s', 'Import theirs as a second one']];
     case 'packs': return [`${plural(n, 'node pack is', 'node packs are')} at another version there: ${names(items.map(u => u.split('/').pop() ?? u))}.`, ['Keep this install\'s', 'Take theirs']];
     default: return [`${plural(n, `${q.id.replace(/s$/, '')} has`, `${q.id} have`)} the same name here and another content there: ${names(items)}.`, ['Keep both', 'Skip theirs']];
@@ -107,7 +107,7 @@ export function ShelfImport() {
         <td style={{ textAlign: 'right' }}><Hint>{brings(k, v)}</Hint></td>
       </tr>)}</tbody></Table>
       {!choices.users && choices.images && <Group gap="sm" mt="sm">
-        <Dropdown label="Images go into" w={260} value={s.into != null ? String(s.into) : String(spaces?.find(x => x.own)?.id ?? '')}
+        <Dropdown label="Files go into" w={260} value={s.into != null ? String(s.into) : String(spaces?.find(x => x.own)?.id ?? '')}
           data={(spaces ?? []).map(x => ({ value: String(x.id), label: x.name }))} onChange={v => v && choose({ into: Number(v) })} />
       </Group>}
       {questions.filter(q => choices[q.about]).map(q => {

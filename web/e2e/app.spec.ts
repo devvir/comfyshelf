@@ -1,6 +1,6 @@
 // The page in a real browser against a real server (tests/e2e_server.py: 28 demo images with metadata, a
 // stand-in ComfyUI whose queue holds still). Each test leaves the server as it found it.
-import { expect, reaches, settledBox, test, type Locator, type Page } from './fixtures';
+import { answered, expect, reaches, settledBox, test, type Locator, type Page } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   page.on('dialog', d => { throw new Error(`native ${d.type()} dialog: ${d.message()}`); });  // confirmations are the app's own
@@ -25,7 +25,7 @@ const shown = (page: Page, n: number) => page.getByText(`${n} ${n === 1 ? "image
 
 test("the side panel's picture, zoomed: a press outside the menu closes it; a submenu's entries still work", async ({ page }) => {
   await details(cards(page).first());
-  const pic = page.getByRole('complementary', { name: 'Image details' }).locator('img[data-main]');
+  const pic = page.getByRole('complementary', { name: 'Details' }).locator('img[data-main]');
   await expect(pic).toBeVisible();
   const box = (await pic.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -52,7 +52,7 @@ test('the live preview takes Esc while it is the last thing used: just opened, o
   await pill.click();
   await details(cards(page).first());  // something else: the side panel's now
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('complementary', { name: 'Image details' })).toHaveCount(0);
+  await expect(page.getByRole('complementary', { name: 'Details' })).toHaveCount(0);
   await expect(pv).toBeVisible();
   await pv.locator('header').click();  // clicked: its again
   await page.keyboard.press('Escape');
@@ -70,7 +70,7 @@ test('the live preview takes Esc while it is the last thing used: just opened, o
 test("the side panel: a value's filter icon adds it to the filters (said so); the full graph is copied whole", async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await details(cards(page).first());
-  const panel = page.getByRole('complementary', { name: 'Image details' });
+  const panel = page.getByRole('complementary', { name: 'Details' });
   await panel.getByRole('button', { name: 'Add to filters' }).first().click();
   await expect(page.getByText(/added to the .+ filter\./)).toBeVisible();
   await panel.getByRole('button', { name: 'Add to filters' }).first().click();  // again: nothing to add, and said so
@@ -82,7 +82,7 @@ test("the side panel: a value's filter icon adds it to the filters (said so); th
 });
 
 test('deleting the side panel\'s image moves it on to the next one; the last one: to the one before', async ({ page, request }) => {
-  const panel = page.getByRole('complementary', { name: 'Image details' });
+  const panel = page.getByRole('complementary', { name: 'Details' });
   const idOf = (src: string | null) => (src ?? '').match(/\/(?:thumb|file)\/(\d+)/)?.[1];
   const inPanel = async () => idOf(await panel.locator('img[data-main]').getAttribute('src'));
   const card = async (i: number) => idOf(await cards(page).nth(i).locator('img').getAttribute('src'));
@@ -113,7 +113,7 @@ test('a card opens in the side panel', async ({ page }) => {
 });
 
 test('the cards are reached with the keyboard alone: focus on one, the arrows move it, Enter opens it', async ({ page }) => {
-  const list = page.getByRole('listbox', { name: 'Images' });
+  const list = page.getByRole('listbox', { name: 'Gallery' });
   await expect(list.getByRole('option')).toHaveCount(28);
   await cards(page).first().focus();
   await page.keyboard.press('Shift+Tab');
@@ -125,7 +125,7 @@ test('the cards are reached with the keyboard alone: focus on one, the arrows mo
   await page.keyboard.press('Shift+ArrowRight');
   await expect(list.locator('[aria-selected=true]')).not.toHaveCount(0);
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('complementary', { name: 'Image details' })).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Details' })).toBeVisible();
 });
 
 test('the Size slider follows the card size however it is changed (Ctrl+wheel too)', async ({ page }) => {
@@ -341,10 +341,10 @@ test('queued jobs are in the gallery as the images they will be; trashed images 
   await expect(shown(page, 28)).toBeVisible();  // (they are not images: the count is the images')
   await expect(page.locator('[data-queued]').getByText('Queued', { exact: true })).toHaveCount(2);
   await details(page.locator('[data-i][data-queued]').first());  // its side panel: its settings, and no other job's picture
-  await expect(page.getByRole('complementary', { name: 'Image details' }).getByText('Queued', { exact: true })).toBeVisible();
-  await expect(page.getByRole('complementary', { name: 'Image details' }).locator('img[data-main]')).toHaveCount(0);
-  await page.getByRole('complementary', { name: 'Image details' }).getByText('Full graph').click();  // its whole workflow, as for an image
-  await expect(page.getByRole('complementary', { name: 'Image details' }).getByText(/"class_type"/).first()).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Details' }).getByText('Queued', { exact: true })).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Details' }).locator('img[data-main]')).toHaveCount(0);
+  await page.getByRole('complementary', { name: 'Details' }).getByText('Full graph').click();  // its whole workflow, as for an image
+  await expect(page.getByRole('complementary', { name: 'Details' }).getByText(/"class_type"/).first()).toBeVisible();
   await page.keyboard.press('Escape');
   // its place in the queue, from its card: run first, then last
   const line = async () => (await (await request.get('/api/queue/ids')).json()).ids as string[];
@@ -383,7 +383,7 @@ test('queued jobs are in the gallery as the images they will be; trashed images 
   const gone = page.locator('[data-i][data-trashed]');
   await expect(gone).toHaveCount(1);
   await details(gone);  // its side panel: greyed too
-  await expect(page.getByRole('complementary', { name: 'Image details' }).locator('[data-trashed] img[data-main]')).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Details' }).locator('[data-trashed] img[data-main]')).toBeVisible();
   await page.keyboard.press('Escape');
   await gone.click({ button: 'right' });
   await menu(page).getByText('Restore image').click();
@@ -437,7 +437,7 @@ test('a waiting job\'s side panel follows it when it starts: it stays open, on t
   const it = (await (await request.get('/api/images', { params: { limit: 1 } })).json()).items[0];
   const r = await (await request.post('/api/gen/submit', { data: { image_id: it.id, seed_mode: 'list', seed_spec: '9101' } })).json();
   try {
-    const side = page.getByRole('complementary').first(), panel = page.getByRole('complementary', { name: 'Image details' });
+    const side = page.getByRole('complementary').first(), panel = page.getByRole('complementary', { name: 'Details' });
     await side.getByRole('button', { name: /^Queued/ }).click();
     await details(page.locator('[data-i][data-queued]').first());
     await expect(panel.getByText('Queued', { exact: true })).toBeVisible();
@@ -678,9 +678,9 @@ test('an override: only from an image, marked as one, and removed with "Use the 
   await expect(win).toHaveCount(0);
   // the side panel: its groups in order, the override marked with what the prompt has, and the picture's own controls
   await details(cards(page).first());
-  const panel = page.getByRole('complementary', { name: 'Image details' });
+  const panel = page.getByRole('complementary', { name: 'Details' });
   await expect(panel.locator('h4 button')).toHaveText([/Attributes/, /Model/, /Sampling/, /Prompt/, /Similar/, /File/]);
-  await panel.getByRole('button', { name: 'Image override' }).hover();
+  await panel.getByRole('button', { name: 'Override' }).hover();
   await expect(page.getByRole('tooltip')).toHaveText(/^Overrides prompt: (?!solo\/one).+/);
   await expect(panel.getByRole('button', { name: 'New task...' })).toBeVisible();
   await expect(panel.getByRole('link', { name: 'Open in a new tab' })).toHaveAttribute('target', '_blank');
@@ -728,7 +728,7 @@ test('an image being made: in the gallery, marked; stars given in the side panel
     await expect(making.getByText('In progress')).toBeVisible();
     await expect(cards(page).first()).toHaveAttribute('data-making', /./);
     await details(making);  // the side panel shows the image being made
-    const panel = page.getByRole('complementary', { name: 'Image details' });
+    const panel = page.getByRole('complementary', { name: 'Details' });
     await expect(panel.getByText('Generating')).toBeVisible();
     await page.keyboard.press('ArrowRight');  // a card like the others: the arrows go on from it, and back to it
     await expect(panel.getByRole('link', { name: 'Open in a new tab' })).toBeVisible();
@@ -1335,7 +1335,7 @@ test('enhance: people, with the sampling and the upscaling set in the window; ha
 test('selecting: a click opens the side panel; Select or Ctrl adds, Shift takes the rectangle of the grid, a click outside or Esc clears', async ({ page }) => {
   await page.setViewportSize({ width: 1500, height: 900 });
   await page.goto('/#tab=gallery');
-  const picked = page.locator('[data-gallery] [data-picked]'), panel = page.getByRole('complementary', { name: 'Image details' });
+  const picked = page.locator('[data-gallery] [data-picked]'), panel = page.getByRole('complementary', { name: 'Details' });
   await expect(cards(page).nth(8)).toBeVisible();
   const at = async (i: number) => { const b = (await cards(page).nth(i).boundingBox())!; return { x: Math.round(b.x), y: Math.round(b.y) }; };
   const first = await at(0);
@@ -1395,7 +1395,7 @@ test('the side panel is its tab\'s own: a queued job\'s has no picture box, open
   const made = await (await request.post('/api/gen/submit', { data: { image_id: items[0].id, seed_mode: 'list', seed_spec: '987001' } })).json();
   try {
     await page.goto('/#tab=gallery');
-    const panel = page.getByRole('complementary', { name: 'Image details' });
+    const panel = page.getByRole('complementary', { name: 'Details' });
     await details(page.locator('[data-i]:not([data-making])').first());
     await expect(panel.locator('img[data-main]')).toBeVisible();
     await page.getByRole('tab', { name: 'Queue' }).click();
@@ -1493,7 +1493,7 @@ test('a stack: a click opens it, Select or Ctrl+click picks it whole; the arrows
   await expect(panel).toHaveCount(0);
   await expect(stack).toBeVisible();
   // walked into with the side panel open: one Back closes the side panel and the stack together, and the gallery stays
-  const details = page.getByRole('complementary', { name: 'Image details' });
+  const details = page.getByRole('complementary', { name: 'Details' });
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Enter');
   await expect(details).toBeVisible();
@@ -1668,7 +1668,7 @@ test('similar images: a view of its own over the gallery, whatever its filters; 
   // the side panel says how many images are like this one, by each measure; a click opens them
   await cards.first().hover();
   await cards.first().click({ position: { x: 24, y: 24 } });
-  const panel = page.getByRole('complementary', { name: 'Image details' });
+  const panel = page.getByRole('complementary', { name: 'Details' });
   const same = panel.getByRole('button', { name: /^Same picture \d+$/ });
   await expect(same).toBeVisible();
   await expect(panel.getByRole('button', { name: /^Content/ })).toBeDisabled();
@@ -1755,7 +1755,7 @@ test('doing things at once: a cancelled job and a deleted image are gone before 
   await win.getByRole('button', { name: 'Save' }).click();
   await expect(win).toBeHidden({ timeout: 800 });
   await details(made.nth(1));
-  await expect(page.getByRole('complementary', { name: 'Image details' }).getByText('at-once')).toBeVisible({ timeout: 5000 });
+  await expect(page.getByRole('complementary', { name: 'Details' }).getByText('at-once')).toBeVisible({ timeout: 5000 });
   await page.keyboard.press('Escape');
   await expect(page.getByText('Saved')).toBeVisible({ timeout: 12_000 });
   slow = 3000;
@@ -2059,7 +2059,7 @@ test("an enhanced image's original leaves the gallery and is its first artifact,
     // the side panel open on it while it is enhanced: the panel moves to the enhanced image when it arrives
     await page.goto('/#tab=gallery');
     await details(cards(page).first());
-    const panel = page.getByRole('complementary', { name: 'Image details' });
+    const panel = page.getByRole('complementary', { name: 'Details' });
     await expect(panel.getByRole('button', { name: 'Restore' })).toHaveCount(0);  // no earlier version yet
     const sent = await (await request.post('/api/enhance', { data: { image_ids: [original.id], kind: 'textures', seed: 7 } })).json();
     expect(sent.sent, JSON.stringify(sent)).toBe(1);
@@ -2131,6 +2131,10 @@ test.describe(() => {
     const colNames = () => table.locator('thead th').evaluateAll(ths => ths.slice(1).map(t => (t as HTMLElement).innerText.trim()));
     await pickSort('Custom');
     await expect(page.getByRole('button', { name: /^Sort direction/ })).toBeDisabled();  // an order of its own: no direction
+    // the rows as the Custom order places them, not the previous sort's still on screen: the same for a whole second
+    let seen = '';
+    await expect.poll(async () => { const now = JSON.stringify([await rowNames(), await colNames()]), same = now === seen; seen = now; return same; },
+      { intervals: [1000], timeout: 20_000 }).toBe(true);
     const rows0 = await rowNames(), cols0 = await colNames();
     expect(rows0.length).toBeGreaterThan(1);
     // a row's name: each part on a line of its own, never wrapped
@@ -2256,7 +2260,7 @@ test("an image's artifacts: what its job kept on the way, in the side panel, eac
     await expect.poll(async () => (await (await request.get(`/api/images/${made.id}`)).json()).artifacts, { timeout: 15_000 }).toBe(1);
     await page.reload();
     await details(cards(page).first());
-    const panel = page.getByRole('complementary', { name: 'Image details' });
+    const panel = page.getByRole('complementary', { name: 'Details' });
     const kept = panel.getByRole('button', { name: /Before hires pass/ });
     await expect(kept.locator('img')).toHaveAttribute('src', /\/api\/artifacts\/\d+\/thumb/);
     await kept.click();
@@ -2413,13 +2417,13 @@ test('Fix face: the face is clicked on the first frame before it can be queued; 
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   await page.route(/\/api\/images\?/, async r => {  // the first card is a video (this library has none)
-    const res = await r.fetch(), body = await res.json();
+    const got = await answered(r); if (!got) return; const { res, body } = got;
     if (body.items?.[0]) body.items[0] = { ...body.items[0], path: 'videos/default/clip.webm', file: '/clip.webm' };
     await r.fulfill({ response: res, json: body });
   });
   await page.route(/\/api\/apply\/\d+\/settings\?.*fix_face/, async r => {  // an engine with VACE and SAM3 (this one has none)
-    const res = await r.fetch();
-    await r.fulfill({ response: res, json: { ...await res.json(), missing: [] } });
+    const got = await answered(r); if (!got) return; const { res, body } = got;
+    await r.fulfill({ response: res, json: { ...body, missing: [] } });
   });
   await page.route(/\/api\/apply\/\d+\/first-frame/, r => r.fulfill({ contentType: 'image/svg+xml',  // 400 x 800, a tall video's first frame
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="800"><rect width="400" height="800" fill="#345"/></svg>' }));
@@ -2483,7 +2487,7 @@ test("a video's Extend and Enhance menus: the templates that work on a video, ea
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });  // the page's requests, seen by the test
   const page = await ctx.newPage();
   await page.route(/\/api\/images\?/, async r => {  // the first card is a video (this library has none)
-    const res = await r.fetch(), body = await res.json();
+    const got = await answered(r); if (!got) return; const { res, body } = got;
     if (body.items?.[0]) body.items[0] = { ...body.items[0], path: 'videos/default/clip.webm', file: '/clip.webm', extended_from: 77 };  // made by extending another
     await r.fulfill({ response: res, json: body });
   });
@@ -2493,8 +2497,8 @@ test("a video's Extend and Enhance menus: the templates that work on a video, ea
     await r.fulfill({ response: await r.fetch({ url: `/api/canvas/template?path=${encodeURIComponent(asked)}` }) });
   });
   await page.route(/\/api\/apply\/\d+\/settings\?.*extend/, async r => {  // an engine with Wan 2.2 (this one has none)
-    const res = await r.fetch();  // a try made again: the seed it was made with
-    await r.fulfill({ response: res, json: { ...await res.json(), missing: [], ...(r.request().url().includes('retry=true') ? { seed: 1234 } : {}) } });
+    const got = await answered(r); if (!got) return; const { res, body } = got;  // a try made again: the seed it was made with
+    await r.fulfill({ response: res, json: { ...body, missing: [], ...(r.request().url().includes('retry=true') ? { seed: 1234 } : {}) } });
   });
   await page.route(/\/api\/apply$/, async r => {
     if (r.request().method() !== 'POST') return r.fallback();
@@ -2586,7 +2590,7 @@ test("a video's menu has Enhance every time, also after the page has been open a
   const page = await ctx.newPage();
   await page.clock.install();
   await page.route(/\/api\/images\?/, async r => {  // the first card is a video (this library has none)
-    const res = await r.fetch(), body = await res.json();
+    const got = await answered(r); if (!got) return; const { res, body } = got;
     if (body.items?.[0]) body.items[0] = { ...body.items[0], path: 'videos/default/clip.webm', file: '/clip.webm' };
     await r.fulfill({ response: res, json: body });
   });
@@ -2606,12 +2610,12 @@ test('a template window: a missing model drops away when another is picked for i
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   await page.route(/\/api\/images\?/, async r => {  // the first card is a video (this library has none)
-    const res = await r.fetch(), body = await res.json();
+    const got = await answered(r); if (!got) return; const { res, body } = got;
     if (body.items?.[0]) body.items[0] = { ...body.items[0], path: 'videos/default/clip.webm', file: '/clip.webm' };
     await r.fulfill({ response: res, json: body });
   });
   await page.route(/\/api\/apply\/\d+\/settings\?.*extend/, async r => {  // the base model missing, a remix offered in its setting
-    const res = await r.fetch(), body = await res.json();
+    const got = await answered(r); if (!got) return; const { res, body } = got;
     const high = body.settings.find((s: { name: string }) => s.name === 'Wan high-noise model');
     high.options = [high.value, 'Wan/remix_i2v_high.safetensors'];
     await r.fulfill({ response: res, json: { ...body, archived: [{ name: 'wan_vae.safetensors' }, { name: high.value, setting: high.name }],
@@ -2653,12 +2657,12 @@ test('a video plays in the side panel, fits it, and zooms as a picture does', as
       headers: { 'Accept-Ranges': 'bytes', ...(m ? { 'Content-Range': `bytes ${from}-${to}/${clip.length}` } : {}) } });
   });
   await page.route(/\/api\/images\?/, async r => {  // the first card is a video (this library has none)
-    const res = await r.fetch(), body = await res.json();
+    const got = await answered(r); if (!got) return; const { res, body } = got;
     if (body.items?.[0]) body.items[0] = { ...body.items[0], path: 'videos/default/clip.webm', file: '/clip.webm', width: 640, height: 360 };
     await r.fulfill({ response: res, json: body });
   });
   await page.route(/\/api\/images\/\d+(\?|$)/, async r => {  // its frames, as the server lists them for a video
-    const res = await r.fetch(), body = await res.json();
+    const got = await answered(r); if (!got) return; const { res, body } = got;
     await r.fulfill({ response: res, json: { ...body, fps: 8, frame_count: 16, frames: [0, 1, 2, 3, 4, 5, 6, 7].map(i => `/test-frame/${i}.png`) } });
   });
   await page.route('**/test-frame/*', r => r.fulfill({ contentType: 'image/png',
@@ -2666,7 +2670,7 @@ test('a video plays in the side panel, fits it, and zooms as a picture does', as
   await page.goto('/#tab=gallery');
   await expect(cards(page).first().getByLabel('Video')).toBeVisible();
   await cards(page).first().click();
-  const panel = page.getByRole('complementary', { name: 'Image details' }), video = panel.locator('video');
+  const panel = page.getByRole('complementary', { name: 'Details' }), video = panel.locator('video');
   await expect(video).toBeVisible();
   await expect.poll(() => video.evaluate(v => (v as HTMLVideoElement).videoWidth)).toBe(640);
   const box = (await panel.locator('[data-main]').boundingBox())!, area = (await video.evaluate(v => v.parentElement!.getBoundingClientRect().width));
@@ -2763,13 +2767,13 @@ test('Trim: a video cut to the frames between a start and an end, chosen frame b
       headers: { 'Accept-Ranges': 'bytes', ...(m ? { 'Content-Range': `bytes ${from}-${to}/${clip.length}` } : {}) } });
   });
   await page.route(/\/api\/images\?/, async r => {
-    const res = await r.fetch(), body = await res.json();
+    const got = await answered(r); if (!got) return; const { res, body } = got;
     if (body.items?.[0]) body.items[0] = { ...body.items[0], path: 'videos/default/clip.webm', file: '/clip.webm', width: 640, height: 360 };
     await r.fulfill({ response: res, json: body });
   });
   await page.route(/\/api\/images\/\d+(\?|$)/, async r => {
-    const res = await r.fetch().catch(() => null), body = await res?.json().catch(() => null);  // asked as the test ends: nothing to answer
-    if (!res || !body) return;
+    const got = await answered(r); if (!got) return; const { res, body } = got;  // asked as the test ends: nothing to answer
+    if (!body) return;
     const frames = [0, 1, 2, 3, 4, 5, 6, 7].map(i => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"><rect width="16" height="9" fill="hsl(${i * 40} 50% 45%)"/></svg>`)}`);
     await r.fulfill({ response: res, json: { ...body, fps: 8, frame_count: 16, frames } });
   });
@@ -2777,7 +2781,7 @@ test('Trim: a video cut to the frames between a start and an end, chosen frame b
   await page.route(/\/api\/images\/\d+\/trim$/, r => { cut = r.request().postDataJSON(); return r.fulfill({ json: { id: 1 } }); });
   await page.goto('/#tab=gallery');
   await cards(page).first().click();
-  const panel = page.getByRole('complementary', { name: 'Image details' }), video = panel.locator('video');
+  const panel = page.getByRole('complementary', { name: 'Details' }), video = panel.locator('video');
   const trim = panel.getByRole('button', { name: 'Trim', exact: true }), start = panel.getByRole('slider', { name: 'Keep start' }), end = panel.getByRole('slider', { name: 'Keep end' });
   await expect(start).toHaveAttribute('aria-valuenow', '0');
   await expect(end).toHaveAttribute('aria-valuenow', '15');  // the whole video, until a handle moves
@@ -2809,19 +2813,19 @@ test('Trim: a video cut to the frames between a start and an end, chosen frame b
 
 test('a workflow with more than one prompt: one at a time, by name, in the side panel and in New task', async ({ page }) => {
   await page.route(/\/api\/images\/\d+(\?|$)/, async r => {  // the image's workflow has two passes, each with its prompt
-    const res = await r.fetch(), body = await res.json();
+    const got = await answered(r); if (!got) return; const { res, body } = got;
     await r.fulfill({ response: res, json: { ...body, prompts: [{ label: 'First pass', positive: body.positive, negative: body.negative },
       { label: 'Second pass', positive: 'golden hour, film grain', negative: 'dull' }] } });
   });
   await page.route(/\/api\/gen\/template\?/, async r => {
-    const res = await r.fetch(), body = await res.json();
+    const got = await answered(r); if (!got) return; const { res, body } = got;
     await r.fulfill({ response: res, json: { ...body, prompt_names: ['First pass', 'Second pass'], settings: [...body.settings,
       { key: 'text:12.text', label: 'Prompt', type: 'text', value: 'golden hour, film grain', prompt: 'Second pass', role: 'positive' },
       { key: 'text:13.text', label: 'Negative', type: 'text', value: 'dull', prompt: 'Second pass', role: 'negative' }] } });
   });
   await page.goto('/#tab=gallery');
   await cards(page).first().click();
-  const panel = page.getByRole('complementary', { name: 'Image details' });
+  const panel = page.getByRole('complementary', { name: 'Details' });
   await expect(panel.getByText('1 of 2 ·')).toBeVisible();
   await expect(panel.getByText('First pass')).toBeVisible();
   await panel.getByRole('button', { name: 'Next prompt' }).click();
@@ -2843,7 +2847,7 @@ test('New task with a template the busy engine could not read yet: it says so, t
   await page.route(/\/api\/gen\/template\?/, async r => {
     if (first) {  // the engine did not answer in time
       first = false;
-      const res = await r.fetch(), body = await res.json();
+      const got = await answered(r); if (!got) return; const { body } = got;
       return r.fulfill({ json: { ...body, problem: 'ComfyUI did not answer in time, so this workflow could not be read.', comfy: { ...body.comfy, ok: false, error: 'ComfyUI is not reachable.' } } });
     }
     return r.fallback();
@@ -3000,7 +3004,7 @@ test('Delete acts on the card shown in the side panel, not on a selection made b
   await pick(cards(page).nth(0));  // selected
   await expect(page.getByText('1 selected')).toBeVisible();
   await details(cards(page).nth(1));  // another card opened: looked at
-  await expect(page.getByRole('complementary', { name: 'Image details' })).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Details' })).toBeVisible();
   await page.keyboard.press('Delete');
   await page.getByRole('dialog').getByRole('button', { name: 'Move to trash' }).click();
   await expect(page.getByText('27 images')).toBeVisible();
@@ -3035,7 +3039,7 @@ test('the Queue opens on the list as last shown while a slow server reads it aga
 test('a click under the last row of the gallery closes the side panel', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 2600 });  // tall: the rows end well before the bottom
   await details(cards(page).first());
-  const panel = page.getByRole('complementary', { name: 'Image details' });
+  const panel = page.getByRole('complementary', { name: 'Details' });
   await expect(panel).toBeVisible();
   const view = (await page.locator('[data-gallery]').first().locator('xpath=..').boundingBox())!;
   const last = await settledBox(cards(page).last());
@@ -3056,7 +3060,7 @@ test('the gallery opens on the page as last shown while a slow server reads it a
   await expect(page.locator('[data-confirming]')).toBeVisible();  // and said to be read again
   await asked;
   await cards(page).first().click({ position: { x: 24, y: 24 } });  // usable meanwhile
-  await expect(page.getByRole('complementary', { name: 'Image details' })).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Details' })).toBeVisible();
   await expect(page.locator('[data-confirming]')).toHaveCount(0, { timeout: 8000 });  // read: as it is now
   await expect(cards(page)).toHaveCount(28);
 });
@@ -3112,7 +3116,7 @@ test("a video's card shows its length at the top left, above its stars", async (
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });  // the page's own requests, routed below
   const page = await ctx.newPage();
   await page.route(/\/api\/images\?/, async r => {  // the first card is a video of 65 seconds, the second one of 5 (this library has none)
-    const res = await r.fetch(), body = await res.json();
+    const got = await answered(r); if (!got) return; const { res, body } = got;
     if (body.items?.[1]) {
       body.items[0] = { ...body.items[0], path: 'videos/default/long.webm', file: '/long.webm', duration: 65.2 };
       body.items[1] = { ...body.items[1], path: 'videos/default/clip.webm', file: '/clip.webm', duration: 5.06 };
@@ -3174,13 +3178,13 @@ test('failed jobs are kept and listed by how they failed: queued again, opened a
 test('videos selected are merged from a window: their order by drag or arrows, each shown and trimmed, then one request', async ({ page }) => {
   let ids: number[] = [];
   await page.route(/\/api\/images\?/, async r => {  // the first three cards are videos (this library has none)
-    const res = await r.fetch(), body = await res.json();
+    const got = await answered(r); if (!got) return; const { res, body } = got;
     for (const i of [0, 1, 2]) if (body.items?.[i]) body.items[i] = { ...body.items[i], path: `videos/clip ${i}.webm`, file: `/clip${i}.webm`, duration: 2, prompt_alias: null };
     if (body.items?.length >= 3) ids = body.items.slice(0, 3).map((x: { id: number }) => x.id);
     await r.fulfill({ response: res, json: body });
   });
   await page.route(/\/api\/images\/\d+$/, async r => {  // a video's frames, as the server says them
-    const res = await r.fetch(), d = await res.json();
+    const got = await answered(r); if (!got) return; const { res, body: d } = got;
     await r.fulfill({ response: res, json: { ...d, fps: 8, frame_count: 16, frames: [] } });
   });
   let sent: { parts: { id: number; start?: number; end?: number }[]; fit: string } | null = null;
@@ -3217,7 +3221,7 @@ test('videos selected are merged from a window: their order by drag or arrows, e
 
 test('a window that breaks is reported in a window where it was, saying what broke, with Close and Try again', async ({ page }) => {
   page.removeAllListeners('pageerror');  // the break is the point here
-  await page.route(/\/api\/gen\/template\?/, async r => { const res = await r.fetch(), body = await res.json(); await r.fulfill({ response: res, json: { ...body, settings: null } }); });
+  await page.route(/\/api\/gen\/template\?/, async r => { const got = await answered(r); if (!got) return; const { res, body } = got; await r.fulfill({ response: res, json: { ...body, settings: null } }); });
   await cards(page).first().click({ button: 'right' });
   await menu(page).getByText('New task...').click();
   const report = page.getByRole('dialog', { name: 'New task stopped working' });
@@ -3231,12 +3235,12 @@ test("a template whose nodes the engine lacks: Update the engine for ComfyShelf'
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   await page.route(/\/api\/images\?/, async r => {  // the first card is a video (this library has none)
-    const res = await r.fetch(), body = await res.json();
+    const got = await answered(r); if (!got) return; const { res, body } = got;
     if (body.items?.[0]) body.items[0] = { ...body.items[0], path: 'videos/default/clip.webm', file: '/clip.webm' };
     await r.fulfill({ response: res, json: body });
   });
   await page.route(/\/api\/apply\/\d+\/settings\?.*extend/, async r => {  // an engine built before Append to video
-    const res = await r.fetch(), body = await res.json();
+    const got = await answered(r); if (!got) return; const { res, body } = got;
     await r.fulfill({ response: res, json: { ...body, missing: [{ name: "ComfyShelf's engine nodes: ShelfAppendVideo", url: '', where: 'engine' }] } });
   });
   let applied = 0;
@@ -3355,7 +3359,7 @@ test('a New task window put aside comes back from its pill as it was left, besid
   await expect(aside.getByRole('button', { name: /^New task/ })).toHaveCount(1);
   // put aside, the window takes no keys: Esc is the page's (it closes the side panel, asking nothing about the task),
   // and Ctrl+Enter queues nothing
-  const panel = page.getByRole('complementary', { name: 'Image details' });
+  const panel = page.getByRole('complementary', { name: 'Details' });
   await details(cards(page).first());
   await expect(panel).toBeVisible();
   await page.keyboard.press('Escape');

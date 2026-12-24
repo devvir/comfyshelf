@@ -16,14 +16,14 @@ export function summary(j: JobState): string {
   const scan = !r ? null : 'scan' in r ? r.scan : 'files' in r ? r : null, move = !r ? null : 'move' in r ? r.move : 'planned' in r ? r : null;
   const n = (k: number, word: string) => k ? `${k} ${word}` : '';
   const found = scan ? [n(scan.new, 'new'), n(scan.moved, 'moved'), n(scan.missing, 'missing'), n(scan.changed, 'changed'), n(scan.errors, 'unreadable')].filter(Boolean) : [];
-  const said = found.length ? [`The scan found ${list(found)} images.`] : [];
+  const said = found.length ? [`The scan found ${list(found)} files.`] : [];
   if (move?.dry_run) said.push(`${move.planned} files would be moved. The log lists the files.`);
   else if (move) { if (move.moved) said.push(`${move.moved} filed.`); if (move.failed) said.push(`${move.failed} could not be filed.`); }
   return said.join(' ');
 }
 
 /** What to say when a job changed nothing. */
-export const nothing = (j: JobState) => j.name === 'move' ? 'No image needed filing.' : 'The scan found nothing new.';
+export const nothing = (j: JobState) => j.name === 'move' ? 'No file needed filing.' : 'The scan found nothing new.';
 
 /** True while the progress should show: while the job runs, and a moment after it ends. */
 export function useJobToasts(j: JobState | undefined): boolean {

@@ -24,6 +24,7 @@ import { Clean } from './Clean';
 import { onPinch } from '../../lib/pinch';
 import { useBackCloses } from '../../lib/back';
 import { heldForMore } from '../../lib/held';
+import { useShownWord } from './shown';
 import s from './GalleryView.module.css';
 
 const cardIndex = (e: React.SyntheticEvent) => {
@@ -102,7 +103,7 @@ export function GalleryView() {
   const g = useGallery();
   useFind('gallery', () => session().set({ filters: true }));  // Ctrl+F on a phone: the filters, where the search is
   const mode = useUi(u => u.mode), group = useUi(u => u.group), x = useUi(u => u.x), y = useUi(u => u.y), thumb = useUi(u => u.thumb), across = useUi(u => u.across), trash = useUi(u => trashOnly(u.p)), none = useUi(u => u.p.kept === '0' && u.p.trashed !== '1' && u.p.queued !== '1');
-  const filtered = useUi(u => narrowing(u) > 0);
+  const filtered = useUi(u => narrowing(u) > 0), shown = useShownWord();
   const shift = useUi(u => u.shift), setUi = useUi(u => u.set);
   const picked = useSession(s => s.picked), pinned = useSession(s => !!s.stack);
   const slow = useSlow(g.loading), phone = usePhone();
@@ -137,7 +138,7 @@ export function GalleryView() {
   const all = useSession(x => x.pickedAll), left = useSession(x => x.except);
   // everything selected: this page's cards are, whatever comes to it (another page, an image just made), but the ones taken out
   useEffect(() => { if (all) keepEverything(g.items); }, [all, left, g.items]);
-  const offer = all ? { text: left.size ? `${count(Math.max(0, g.total - left.size))} of ${count(g.total)} images are selected.` : `All ${count(g.total)} images are selected.`,
+  const offer = all ? { text: left.size ? `${count(Math.max(0, g.total - left.size))} of ${count(g.total)} ${shown} are selected.` : `All ${count(g.total)} ${shown} are selected.`,
     action: 'Select this page only', run: selectAll }
     : sel.length === g.items.length && g.total > g.items.length
       ? { text: `All ${sel.length} on this page are selected.`, action: `Select all ${count(g.total)}`, run: selectEverything } : null;
@@ -147,10 +148,10 @@ export function GalleryView() {
     <section ref={view} className={s.view} data-scroll data-gallery-view data-loading={g.loading || undefined} data-confirming={g.confirming || undefined} style={{ '--thumb': thumb + 'px', '--across': across } as React.CSSProperties}>
       <div className={s.bar} />
       <div ref={tools} className={s.tools}><Toolbar nav={g.navList} focus={g.focus} total={g.total} size={g.size} rows={g.rows} /></div>
-      <div className={s.gal} role={g.items.length ? 'listbox' : undefined} aria-multiselectable={g.items.length ? true : undefined} aria-label="Images" data-gallery data-slow={slow || undefined} inert={pinned} {...cardEvents}>
+      <div className={s.gal} role={g.items.length ? 'listbox' : undefined} aria-multiselectable={g.items.length ? true : undefined} aria-label="Gallery" data-gallery data-slow={slow || undefined} inert={pinned} {...cardEvents}>
         {g.items.length ? <Body items={g.items} mode={mode} group={group} x={x} y={y} />
-          : !g.loading && <div className={s.empty}>{filtered ? <>No images match these filters<br /><br />
-            <Button onClick={() => setFilters({}, '')}>Clear all filters</Button></> : none ? 'Kept, Queued and Trashed are all off. Turn one on under Images to see its images.' : trash ? 'The trash is empty.' : 'No images yet. New images appear here as soon as they are generated.'}</div>}
+          : !g.loading && <div className={s.empty}>{filtered ? <>No {shown} match these filters<br /><br />
+            <Button onClick={() => setFilters({}, '')}>Clear all filters</Button></> : none ? 'Kept, Queued and Trashed are all off. Turn one on under Files to see those files.' : trash ? 'The trash is empty.' : `No ${shown} yet. New ${shown === 'files' ? 'images and videos' : shown} appear here as soon as they are generated.`}</div>}
       </div>
       {pinned && <Pinned view={view} />}
       <Clean items={g.items} more={g.page + 1 < g.pages} />
@@ -165,7 +166,7 @@ export function GalleryView() {
           : [{ label: 'Move to trash...', danger: true, run: onPicked(sel, c => deleteImages(c)) }])] : []),
         ...(sel.length < g.items.length ? [{ label: 'Select all', run: selectAll }] : []),
         { label: 'Clear selection', run: () => useSession.getState().set({ picked: new Set() }) }]}>
-        {!phone && <label className={s.shift} title="What Shift+click selects between two images">Multi-select:
+        {!phone && <label className={s.shift} title="What Shift+click selects">Multi-select:
           <Segmented size="xs" aria-label="Multi-select" value={shift} onChange={v => setUi({ shift: v })} data={[['block', 'Block'], ['line', 'Rows']]} /></label>}
       </SelectionBar>}
     </section>

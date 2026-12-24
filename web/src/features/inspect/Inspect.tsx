@@ -11,6 +11,7 @@ import { autoOpenPreview, useSession } from '../../store/session';
 import { ui } from '../../store/ui';
 import { Check, choose, Dialog, DialogBody, FormRow, Hint, Notice, QueueFooter, ScopePicker, Segmented, toast } from '../../ui';
 import { useGalleryPage } from '../gallery/useGallery';
+import { noun, plural } from '../../lib/format';
 import { useInspect } from './api';
 import { Checker, fitOf, type Values } from './Checker';
 import s from './Inspect.module.css';
@@ -21,9 +22,9 @@ export const RULES: [string, string][] = [['any', 'Any checker flags it'], ['all
 export const hardwareText = (t: InspectInfo) => t.hardware.kind == null ? 'Engine not answering'
   : t.hardware.kind === 'cpu' ? 'Engine on the processor, no GPU' : `Engine on ${t.hardware.name}, ${t.hardware.gb} GB`;
 
-function Form({ t, it, sel, onClose }: { t: InspectInfo; it: number; sel: number[]; onClose: () => void }) {
+function Form({ t, it, sel, word, onClose }: { t: InspectInfo; it: number; sel: number[]; word: string; onClose: () => void }) {
   const total = useGalleryPage(p => p.total);
-  const options = scopes(sel.length, total, ui().tab === 'gallery');
+  const options = scopes(sel.length, total, ui().tab === 'gallery', word);
   const [scope, setScope] = useState<Scope>(sel.length ? 'sel' : 'one');
   // the last run's choices, else the defaults (Tools > Inspect)
   const last = t.last, was = (id: string) => last?.checkers[id];
@@ -54,15 +55,15 @@ function Form({ t, it, sel, onClose }: { t: InspectInfo; it: number; sel: number
       let r = await run();
       if (r.ask) {  // some checkers looked at some images with other settings: one question for the whole run
         const who = r.ask.checkers.join(', '), old = r.ask.unknown, other = r.ask.images - old;
-        const a = await choose({ title: other ? 'Check again with the new settings?' : 'Check these images again?', action: 'Check again', other: 'Keep results',
-          message: (other ? `${who} already checked ${other} of these images with other settings. ` : '')
-            + (old ? `${who} checked ${old} of these images with an earlier version of ComfyShelf, which did not record the settings used. ` : '')
-            + 'Checking again replaces those results. Keeping them skips those checks on those images.' });
+        const a = await choose({ title: other ? 'Check again with the new settings?' : `Check these ${word}s again?`, action: 'Check again', other: 'Keep results',
+          message: (other ? `${who} already checked ${other} of these ${word}s with other settings. ` : '')
+            + (old ? `${who} checked ${old} of these ${word}s with an earlier version of ComfyShelf, which did not record the settings used. ` : '')
+            + `Checking again replaces those results. Keeping them skips those checks on those ${word}s.` });
         if (!a) return;
         r = await run(a === 'action');
       }
       const skipped = r.exists + r.queued + r.failed + r.checked;
-      toast(`${r.sent} image${r.sent === 1 ? '' : 's'} queued for Inspect${front ? ' at the top' : ''}.${skipped ? ` ${skipped} image${skipped === 1 ? '' : 's'} skipped.` : ''}`);
+      toast(`${plural(r.sent, word)} queued for Inspect${front ? ' at the top' : ''}.${skipped ? ` ${plural(skipped, word)} skipped.` : ''}`);
       if (r.error) toast(`Queueing stopped: ${r.error}`);
       if (r.sent) { autoOpenPreview(); refresh.queue(); onClose(); }
     } catch (e) { setError(errorText(e)); }
@@ -93,6 +94,6 @@ export function Inspect() {
   const close = () => set({ inspect: null });
   const sel = req && req.sel.length > 1 && req.sel.some(x => x.id === req.it.id) ? req.sel.map(x => x.id) : [];
   return <Dialog opened={!!req && !!t} onClose={close} size={640} title="Inspect" flush>
-    {req && t && <Form key={`${req.it.id}:${sel.join(',')}`} t={t} it={req.it.id} sel={sel} onClose={close} />}
+    {req && t && <Form key={`${req.it.id}:${sel.join(',')}`} t={t} it={req.it.id} sel={sel} word={noun(sel.length ? req.sel : [req.it])} onClose={close} />}
   </Dialog>;
 }

@@ -73,7 +73,7 @@ def question(q: dict) -> str:
     items, n = q.get("items") or [], len(q.get("items") or []) or q.get("n") or 0
     listed = ", ".join(items[:5]) + (f" and {len(items) - 5} more" if len(items) > 5 else "")
     return {"users": f"Users on both installs: {listed}. Are they the same people?",
-            "details": f"{n} images or prompts have a different value on each install. Which value is kept?",
+            "details": f"{n} files or prompts have a different value on each install. Which value is kept?",
             "attributes": f"Attributes defined differently on each install: {listed}. Which definition is kept?",
             "packs": f"Node packs at another version there: {listed}. Which version is kept?",
             }.get(q["id"], f"{q['id'].capitalize()} with the same name here and another content there: {listed}. Keep both, or skip theirs?")

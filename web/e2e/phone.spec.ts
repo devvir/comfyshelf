@@ -34,7 +34,7 @@ test('the gallery on a phone: tab bar, filters sheet, Select mode, a long press,
   await expect(page.getByRole('menuitem', { name: 'New task...' })).toBeVisible();
   await page.keyboard.press('Escape');
   await page.locator('[data-i]').first().tap();  // the side panel fills the screen
-  const panel = page.getByRole('complementary', { name: 'Image details' });
+  const panel = page.getByRole('complementary', { name: 'Details' });
   await expect(panel).toBeVisible();
   expect((await panel.boundingBox())!.width).toBe(390);
   // the picture's zoom bar and the panel's own buttons do not cover each other
@@ -233,7 +233,7 @@ test('Back undoes what was opened, in order: a window, the side panel, then the 
   await expect(page.getByRole('tab', { name: 'Queue' })).toHaveAttribute('aria-selected', 'true');  // the address names the tab
   await page.getByRole('tab', { name: 'Gallery' }).click();
   await expect(page).toHaveURL(/#tab=gallery/);
-  const cards = page.locator('[data-gallery] [data-i]'), panel = page.getByRole('complementary', { name: 'Image details' });
+  const cards = page.locator('[data-gallery] [data-i]'), panel = page.getByRole('complementary', { name: 'Details' });
   await cards.first().click();  // a tap: its side panel
   await expect(panel).toBeVisible();
   await panel.getByRole('button', { name: 'New task...' }).click();
@@ -275,7 +275,7 @@ test('a list of suggestions opening never widens the page (the screen jumped up 
   try {
     await page.goto('/#tab=gallery');
     await page.locator('[data-gallery] [data-i]').first().click();
-    await page.getByRole('complementary', { name: 'Image details' }).getByRole('button', { name: 'New task...' }).click();
+    await page.getByRole('complementary', { name: 'Details' }).getByRole('button', { name: 'New task...' }).click();
     const task = page.getByRole('dialog', { name: 'New task' });
     await task.locator('textarea').first().fill('another prompt: the collection is then free to set');
     const field = task.getByRole('combobox', { name: 'Collection' });
@@ -312,7 +312,7 @@ test('a phone: the tools and their lists fit the screen; the side panel has its 
   expect((await page.getByPlaceholder(/Search/).first().boundingBox())!.width).toBeGreaterThan(100);  // the tools' search: wide enough to type in
   await page.goto('/#tab=gallery');
   await page.locator('[data-gallery] [data-i]').first().click();
-  await page.getByRole('complementary', { name: 'Image details' }).getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('complementary', { name: 'Details' }).getByRole('button', { name: 'More actions' }).click();
   await expect(page.getByRole('menuitem', { name: /Move to trash/ })).toBeVisible();
 });
 
@@ -328,7 +328,7 @@ test('the Matrix on a phone: the side panel swiped across walks the row, up and 
   // where the arrows would go from the first card: a card is "current" (data-current) after a step
   const first = table.locator('[data-i]').first(), id = async () => (await page.locator('[data-gallery] [data-current]').getAttribute('data-i'));
   await first.tap();
-  const panel = page.getByRole('complementary', { name: 'Image details' });
+  const panel = page.getByRole('complementary', { name: 'Details' });
   await expect(panel).toBeVisible();
   const cdp = await page.context().newCDPSession(page);
   const drag = async (x0: number, y0: number, x1: number, y1: number) => {

@@ -147,5 +147,5 @@ export function tabLabel(t: Pick<GalleryTab, 'name' | 'look'>): string {
   if (l.q) return l.q;
   if (picked.length) return picked.length > 1 ? `${picked[0]} +${picked.length - 1}` : picked[0];
   if (l.p.trashed === '1' && l.p.kept === '0') return 'Trash';
-  return l.mode === 'compare' ? 'Matrix' : 'All images';
+  return l.mode === 'compare' ? 'Matrix' : l.p.kind === 'videos' ? 'All videos' : l.p.kind === 'all' ? 'Everything' : 'All images';
 }

@@ -145,7 +145,7 @@ def from_image(iid: int):
     r = db.connect().execute(f"SELECT path, graph_json FROM images"
                              f" WHERE id=? AND profile = {users.profile_id()}", (iid,)).fetchone()
     if not r:
-        raise HTTPException(404, "That image no longer exists.")
+        raise HTTPException(404, "That file is no longer in the library.")
     try:
         _, raw, _, _ = comfymeta.read_png(r["path"])
     except (OSError, comfymeta.ParseError):
@@ -158,7 +158,7 @@ def from_image(iid: int):
     if isinstance(saved, dict) and saved.get("nodes"):  # an empty canvas says nothing: the job does
         return _as_workflow(saved, mine)
     if not r["graph_json"]:
-        raise HTTPException(422, "This image has no workflow.")
+        raise HTTPException(422, "This file has no workflow.")
     return _as_workflow(json.loads(r["graph_json"]), mine)
 
 
