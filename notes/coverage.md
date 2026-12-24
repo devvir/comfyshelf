@@ -20,14 +20,14 @@ Keep this updated as tests are added.
 | Space: New task; Delete; Shift+Delete | app "a new task: LoRAs added"; app "Delete is offered under Move to trash" | |
 | F: full screen from the gallery | side-panel "Full screen" | |
 | Card size slider, Ctrl+wheel | app "the Size slider follows" | |
-| Empty states: no match (Clear all filters), all switches off, empty trash | app "an image moved to the trash"; gallery-menus "several selected" | No images yet (empty library) |
+| Empty states: no match (Clear all filters), all switches off, empty trash, no images yet | app "an image moved to the trash"; gallery-menus "several selected"; security (a new user's empty space) | |
 | Images, Videos, All | app "the gallery shows one kind of file at a time" | |
 | Files: with metadata, without, all | gallery-menus "an image without metadata" | |
 | Virtualised list, scroll keeps place | app "the gallery draws only the cards near the view" | |
 | Gallery tabs: new, close, Back, kept | app "gallery tabs" | |
 | Tab menu: Rename, Name by what it shows, New tab, Close, Close the other tabs; middle click; named by a filter | gallery-tabs (three tests) | |
 | Grid and Matrix, Group by, sort | app "the gallery sorts by any attribute", "grouped, the rows follow the sort", Matrix tests | |
-| Stacks: Stack by, hold preview, pin, Layer | app stack tests; gallery-keys "PageUp and PageDown" | |
+| Stacks: Stack by, hold preview, pin, Layer | app stack tests; gallery-keys "PageUp and PageDown"; unit `src/lib/__tests__/stack.test.ts` (folding, order, layers, pinned) | |
 | Delete on the current card; Esc clears the selection; Space for the selection | gallery-keys (two tests) | |
 | Similar images view | app "similar images" | |
 | Drag a card onto the canvas | canvas "a job opened from its forming card" | Alt+drop: a Load Image node |
