@@ -154,8 +154,9 @@ def test_projects_keep_their_history_and_save_only_what_changed(tmp_path, m, pro
     assert again == d and again.can_redo == "Insert" and len(again.past) == 2
     rows = store.db.execute("SELECT side, count(*) FROM steps GROUP BY side ORDER BY side").fetchall()
     assert rows == [("future", 1), ("past", 2)]
+    assert store.space_of(empty.id) == "" and [x.project.id for x in store.all("")] == [empty.id] and store.all("alice") == []
     store.delete(empty.id)
-    assert store.load(empty.id) is None and store.all() == []
+    assert store.load(empty.id) is None and store.all("") == [] and store.space_of(empty.id) is None
 
 
 def test_the_cache_drops_the_oldest_past_its_size(tmp_path):

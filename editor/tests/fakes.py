@@ -77,18 +77,24 @@ class Shots:
 class Projects:
     def __init__(self):
         self.docs: dict[str, Document] = {}
+        self.spaces: dict[str, str] = {}
 
     def load(self, project_id):
         return self.docs.get(project_id)
 
-    def save(self, doc):
+    def space_of(self, project_id):
+        return self.spaces.get(project_id)
+
+    def save(self, doc, space=None):
+        self.spaces.setdefault(doc.project.id, space or "")
         self.docs[doc.project.id] = doc
 
     def delete(self, project_id):
         self.docs.pop(project_id, None)
+        self.spaces.pop(project_id, None)
 
-    def all(self):
-        return list(self.docs.values())
+    def all(self, space):
+        return [d for k, d in self.docs.items() if self.spaces[k] == space]
 
 
 class Cache:

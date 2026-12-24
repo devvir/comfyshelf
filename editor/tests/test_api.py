@@ -77,3 +77,13 @@ def test_shots_media_and_missing_things(setup):
     assert client.post("/v1/projects", json={"sources": ["lib:missing.mp4"]}).status_code == 404
     caps = client.get("/v1/capabilities").json()
     assert {e["name"] for e in caps["effects"]} == {"color", "color_balance", "fade", "lut", "volume"}
+
+
+def test_the_space_header_keeps_spaces_apart_over_http(setup):
+    client, media, _ = setup
+    alice = {"X-Reel-Space": "alice"}
+    pid = client.post("/v1/projects", json={"name": "Hers", "sources": [media["ramp"]]}, headers=alice).json()["project"]["id"]
+    assert [p["id"] for p in client.get("/v1/projects", headers=alice).json()] == [pid]
+    assert pid not in [p["id"] for p in client.get("/v1/projects").json()]
+    assert client.get(f"/v1/projects/{pid}").status_code == 404
+    assert client.get(f"/v1/projects/{pid}", headers={"X-Reel-Space": "bob"}).status_code == 404

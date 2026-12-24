@@ -39,6 +39,7 @@ class Job:
     kind: Literal["export", "shots"]
     project: str
     label: str
+    space: str = ""
     state: Literal["waiting", "running", "done", "failed", "cancelled"] = "waiting"
     progress: float = 0.0
     result: Any = None
@@ -59,6 +60,9 @@ class _Never:
 
 
 class Editor:
+    """Projects belong to spaces (a name the host gives each of its users, or ""): every call names the space it is
+    made for, and a project, job or event of another space is not there for it."""
+
     def __init__(self, *, projects: Projects, media: MediaStore, prober: Prober, renderer: Renderer, stills: Stills,
                  shots: ShotDetector, cache: Cache, ids: Ids, events: Events, workers: Workers,
                  clock: Callable[[], float] = time.time):
@@ -90,7 +94,7 @@ class Editor:
     # --- projects ----------------------------------------------------------------------------------------------------
 
     def create(self, name: str, *, width: int | None = None, height: int | None = None, rate: str | None = None,
-               sources: list[str] = ()) -> dict:
+               sources: list[str] = (), space: str = "") -> dict:
         """A new project. Its format comes from the first source when not given; the sources are placed one after the
         other on its first video track (a merge), sound alone on an audio track."""
         facts = [self.facts(m) for m in sources]
@@ -106,32 +110,33 @@ class Editor:
             edits = [codec.edit_from_data({"edit": "insert", "track": v if f.has_video else a, "media": m, "facts": codec.encode(f)})
                      for m, f in zip(sources, facts)]
             doc = Document(doc.apply(edits, self.ids).project)  # the starting point is not a step to undo
-        self.projects.save(doc)
+        self.projects.save(doc, space)
         return self._view(doc)
 
-    def get(self, project_id: str) -> dict:
-        return self._view(self._load(project_id))
+    def get(self, project_id: str, *, space: str = "") -> dict:
+        return self._view(self._load(project_id, space))
 
-    def all(self) -> list[dict]:
+    def all(self, *, space: str = "") -> list[dict]:
         return [{"id": d.project.id, "name": d.project.name, "duration": d.project.duration, "rate": codec.encode(d.project.rate),
-                 "revision": d.revision} for d in self.projects.all()]
+                 "revision": d.revision} for d in self.projects.all(space)]
 
-    def delete(self, project_id: str) -> None:
-        self._load(project_id)
+    def delete(self, project_id: str, *, space: str = "") -> None:
+        self._load(project_id, space)
         self.projects.delete(project_id)
-        self.events.publish("project", {"id": project_id, "deleted": True})
+        self.events.publish("project", {"id": project_id, "deleted": True, "space": space})
 
-    def edit(self, project_id: str, edits: list[dict], *, revision: int | None = None, label: str | None = None) -> dict:
+    def edit(self, project_id: str, edits: list[dict], *, revision: int | None = None, label: str | None = None, space: str = "") -> dict:
         """Applies edits (in their plain form) as one step. With `revision`, refuses if the project changed since then.
         A source's facts are looked up when an edit names media without them."""
+        self._load(project_id, space)
         parsed = [codec.edit_from_data(self._with_facts(e)) for e in edits]
-        return self._change(project_id, revision, lambda d: d.apply(parsed, self.ids, label))
+        return self._change(project_id, space, revision, lambda d: d.apply(parsed, self.ids, label))
 
-    def undo(self, project_id: str, *, revision: int | None = None) -> dict:
-        return self._change(project_id, revision, Document.undo)
+    def undo(self, project_id: str, *, revision: int | None = None, space: str = "") -> dict:
+        return self._change(project_id, space, revision, Document.undo)
 
-    def redo(self, project_id: str, *, revision: int | None = None) -> dict:
-        return self._change(project_id, revision, Document.redo)
+    def redo(self, project_id: str, *, revision: int | None = None, space: str = "") -> dict:
+        return self._change(project_id, space, revision, Document.redo)
 
     def facts(self, media: str) -> SourceFacts:
         """What a piece of media is (probed once, then remembered)."""
@@ -163,10 +168,10 @@ class Editor:
 
     # --- preview -----------------------------------------------------------------------------------------------------
 
-    def playlist(self, project_id: str, width: int = 640) -> str:
+    def playlist(self, project_id: str, width: int = 640, *, space: str = "") -> str:
         """The project's preview as an HLS playlist of sections. A section is named by its key, so one an edit did
         not touch is not rendered again, and players can keep it."""
-        p = self._load(project_id).project
+        p = self._load(project_id, space).project
         lines = ["#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-PLAYLIST-TYPE:VOD", "#EXT-X-MEDIA-SEQUENCE:0",
                  f"#EXT-X-TARGETDURATION:{preview.SECTION_SECONDS + 1}"]
         for s, e in preview.sections(p):
@@ -206,9 +211,9 @@ class Editor:
                 self._rendering.pop(key, None)
             pending.set()
 
-    def frame(self, project_id: str, at: int, width: int = 640) -> str:
+    def frame(self, project_id: str, at: int, width: int = 640, *, space: str = "") -> str:
         """One frame of the project, for scrubbing; kept by what it shows."""
-        p = self._load(project_id).project
+        p = self._load(project_id, space).project
         if not 0 <= at < max(p.duration, 1):
             raise EditError("That frame is outside the timeline.")
         k = "frame:" + preview.key(p, at, at + 1, f"{width}")
@@ -221,13 +226,13 @@ class Editor:
 
     # --- long work ---------------------------------------------------------------------------------------------------
 
-    def export(self, project_id: str, name: str | None = None, folder: str = "") -> dict:
+    def export(self, project_id: str, name: str | None = None, folder: str = "", *, space: str = "") -> dict:
         """Renders the whole project and hands the file to the host (into `folder`, if named). Returns the job; its
         result is the new media id."""
-        p = self._load(project_id).project
+        p = self._load(project_id, space).project
         if p.duration == 0:
             raise EditError("The timeline is empty.")
-        job = self._job("export", p.id, f"Export {p.name}")
+        job = self._job("export", p.id, f"Export {p.name}", space)
 
         def work():
             out = self.media.scratch(".mp4")
@@ -236,14 +241,14 @@ class Editor:
         self._start(job, "render", work)
         return job.view()
 
-    def find_shots(self, project_id: str, clip_id: str, sensitivity: float = 0.5) -> dict:
+    def find_shots(self, project_id: str, clip_id: str, sensitivity: float = 0.5, *, space: str = "") -> dict:
         """Finds where shots change inside a clip. The job's result is the timeline frames to split it at (as a
         `split_many` edit would take them); nothing is changed until that edit is applied."""
-        p = self._load(project_id).project
+        p = self._load(project_id, space).project
         _, c = p.find(clip_id)
         if not c.facts.has_video or c.facts.duration is None:
             raise EditError("Shots can only be found in a video clip.")
-        job = self._job("shots", p.id, "Find shots")
+        job = self._job("shots", p.id, "Find shots", space)
 
         def work():
             found = self.shot_detector.shots(self._locate(c.media), c.source_in, c.source_out(p.rate), sensitivity,
@@ -254,19 +259,14 @@ class Editor:
         self._start(job, "analyse", work)
         return job.view()
 
-    def jobs(self) -> list[dict]:
-        return [j.view() for j in reversed(self._jobs.values())]
+    def jobs(self, *, space: str = "") -> list[dict]:
+        return [j.view() for j in reversed(self._jobs.values()) if j.space == space]
 
-    def job(self, job_id: str) -> dict:
-        j = self._jobs.get(job_id)
-        if not j:
-            raise NotFound(job_id)
-        return j.view()
+    def job(self, job_id: str, *, space: str = "") -> dict:
+        return self._job_of(job_id, space).view()
 
-    def cancel(self, job_id: str) -> dict:
-        j = self._jobs.get(job_id)
-        if not j:
-            raise NotFound(job_id)
+    def cancel(self, job_id: str, *, space: str = "") -> dict:
+        j = self._job_of(job_id, space)
         j._stop.set()
         if j.state == "waiting":
             j.state = "cancelled"
@@ -275,25 +275,31 @@ class Editor:
 
     # --- inside ------------------------------------------------------------------------------------------------------
 
-    def _load(self, project_id: str) -> Document:
-        d = self.projects.load(project_id)
+    def _load(self, project_id: str, space: str) -> Document:
+        d = self.projects.load(project_id) if self.projects.space_of(project_id) == space else None
         if d is None:
             raise NotFound(project_id)
         return d
+
+    def _job_of(self, job_id: str, space: str) -> Job:
+        j = self._jobs.get(job_id)
+        if not j or j.space != space:
+            raise NotFound(job_id)
+        return j
 
     def _lock(self, project_id: str) -> threading.Lock:
         with self._guard:
             return self._locks.setdefault(project_id, threading.Lock())
 
-    def _change(self, project_id: str, revision: int | None, how: Callable[[Document], Document]) -> dict:
+    def _change(self, project_id: str, space: str, revision: int | None, how: Callable[[Document], Document]) -> dict:
         with self._lock(project_id):
-            d = self._load(project_id)
+            d = self._load(project_id, space)
             if revision is not None and revision != d.revision:
                 raise Conflict(self._view(d))
             d = how(d)
             self.projects.save(d)
         view = self._view(d)
-        self.events.publish("project", {"id": project_id, "revision": d.revision})
+        self.events.publish("project", {"id": project_id, "revision": d.revision, "space": space})
         return view
 
     def _view(self, d: Document) -> dict:
@@ -335,8 +341,8 @@ class Editor:
         if failure:
             raise failure[0]
 
-    def _job(self, kind, project_id: str, label: str) -> Job:
-        job = Job(id=self.ids.new("job"), kind=kind, project=project_id, label=label, created=self.clock())
+    def _job(self, kind, project_id: str, label: str, space: str) -> Job:
+        job = Job(id=self.ids.new("job"), kind=kind, project=project_id, label=label, space=space, created=self.clock())
         with self._guard:
             self._jobs[job.id] = job
             while len(self._jobs) > 200:
@@ -373,5 +379,5 @@ class Editor:
             self._announce(job)
 
     def _announce(self, job: Job) -> None:
-        self.events.publish("job", job.view())
+        self.events.publish("job", {**job.view(), "space": job.space})
 

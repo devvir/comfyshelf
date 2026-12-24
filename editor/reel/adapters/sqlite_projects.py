@@ -11,10 +11,10 @@ from ..domain.history import Document, Step
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY, revision INTEGER NOT NULL, project TEXT NOT NULL,
-                                     name TEXT NOT NULL, changed REAL NOT NULL);
+                                     name TEXT NOT NULL, changed REAL NOT NULL, space TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS steps (project TEXT NOT NULL, n INTEGER NOT NULL, side TEXT NOT NULL, label TEXT NOT NULL,
                                   data TEXT NOT NULL, PRIMARY KEY (project, side, n));
-CREATE INDEX IF NOT EXISTS projects_changed ON projects (changed DESC);
+CREATE INDEX IF NOT EXISTS projects_changed ON projects (space, changed DESC);
 """
 
 
@@ -43,17 +43,21 @@ class SqliteProjects:
             self._keep(doc)
             return doc
 
-    def save(self, doc: Document) -> None:
+    def space_of(self, project_id: str) -> str | None:
+        row = self.db.execute("SELECT space FROM projects WHERE id = ?", (project_id,)).fetchone()
+        return row[0] if row else None
+
+    def save(self, doc: Document, space: str | None = None) -> None:
         pid = doc.project.id
         want = {(s.n, "past"): s for s in doc.past} | {(s.n, "future"): s for s in doc.future}
         with self.lock:
             have = {(n, side) for n, side in self.db.execute("SELECT n, side FROM steps WHERE project = ?", (pid,))}
             self.db.execute("BEGIN")
             try:
-                self.db.execute("INSERT INTO projects (id, revision, project, name, changed) VALUES (?, ?, ?, ?, ?) "
+                self.db.execute("INSERT INTO projects (id, revision, project, name, changed, space) VALUES (?, ?, ?, ?, ?, ?) "
                                 "ON CONFLICT (id) DO UPDATE SET revision = excluded.revision, project = excluded.project, "
-                                "name = excluded.name, changed = excluded.changed",
-                                (pid, doc.revision, json.dumps(codec.project_to_data(doc.project)), doc.project.name, time.time()))
+                                "name = excluded.name, changed = excluded.changed",  # a project keeps its space
+                                (pid, doc.revision, json.dumps(codec.project_to_data(doc.project)), doc.project.name, time.time(), space or ""))
                 self.db.executemany("DELETE FROM steps WHERE project = ? AND n = ? AND side = ?", [(pid, n, side) for n, side in have - want.keys()])
                 self.db.executemany("INSERT INTO steps (project, n, side, label, data) VALUES (?, ?, ?, ?, ?)",
                                     [(pid, n, side, want[n, side].label, json.dumps(codec.project_to_data(want[n, side].project)))
@@ -70,8 +74,8 @@ class SqliteProjects:
             self.db.execute("DELETE FROM projects WHERE id = ?", (project_id,))
             self.docs.pop(project_id, None)
 
-    def all(self) -> list[Document]:
-        ids = [r[0] for r in self.db.execute("SELECT id FROM projects ORDER BY changed DESC")]
+    def all(self, space: str) -> list[Document]:
+        ids = [r[0] for r in self.db.execute("SELECT id FROM projects WHERE space = ? ORDER BY changed DESC", (space,))]
         return [d for d in (self.load(i) for i in ids) if d]
 
     def _keep(self, doc: Document) -> None:

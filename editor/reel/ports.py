@@ -92,18 +92,22 @@ class ShotDetector(Protocol):
 
 
 class Projects(Protocol):
-    """Where documents are kept."""
+    """Where documents are kept. Each belongs to a space: a name the host gives (a user, a team), opaque here."""
 
     def load(self, project_id: str) -> Document | None: ...
 
-    def save(self, doc: Document) -> None:
-        """Stores a document, replacing the one with its id."""
+    def space_of(self, project_id: str) -> str | None:
+        """The space a project belongs to; None if there is no such project."""
+        ...
+
+    def save(self, doc: Document, space: str | None = None) -> None:
+        """Stores a document, replacing the one with its id. A new one goes in `space`; an existing one keeps its own."""
         ...
 
     def delete(self, project_id: str) -> None: ...
 
-    def all(self) -> list[Document]:
-        """Every document, most recently changed first."""
+    def all(self, space: str) -> list[Document]:
+        """Every document of a space, most recently changed first."""
         ...
 
 

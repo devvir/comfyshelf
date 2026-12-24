@@ -35,7 +35,7 @@ def test_edits_look_up_facts_once_and_undo_and_redo_with_a_revision_check():
     v = ed.edit(pid, [{"edit": "split", "clip": "A", "at": 10}], revision=1)
     assert ed.undo(pid, revision=2)["redo"] == "Split"
     assert ed.redo(pid)["revision"] == 4
-    assert ("project", {"id": pid, "revision": 4}) in parts["events"].sent
+    assert ("project", {"id": pid, "revision": 4, "space": ""}) in parts["events"].sent
 
 
 def test_a_refused_edit_says_why_and_changes_nothing():
@@ -126,3 +126,21 @@ def test_shots_come_back_as_frames_on_the_timeline_for_a_split():
     assert ed.job(job["id"])["result"] == [60, 90]  # the clip shows source 2 s to 6 s from frame 30; 9 s is past it
     ed.edit(pid, [{"edit": "reverse", "clip": "A"}])  # now 6 s down to 2 s: 4 s is 2 s in, 3 s is 3 s in
     assert ed.job(ed.find_shots(pid, "A")["id"])["result"] == [90, 120]
+
+
+def test_a_space_sees_only_its_own_projects_and_jobs():
+    ed, parts = editor(KNOWN)
+    mine = ed.create("Mine", sources=["a"], space="alice")["project"]["id"]
+    theirs = ed.create("Theirs", sources=["a"], space="bob")["project"]["id"]
+    assert [p["id"] for p in ed.all(space="alice")] == [mine] and ed.all() == []
+    for call in (lambda: ed.get(theirs, space="alice"), lambda: ed.edit(theirs, [{"edit": "rename", "to": "x"}], space="alice"),
+                 lambda: ed.undo(theirs, space="alice"), lambda: ed.playlist(theirs, space="alice"), lambda: ed.export(theirs, space="alice"),
+                 lambda: ed.delete(theirs, space="alice")):
+        with pytest.raises(NotFound):
+            call()
+    job = ed.export(mine, space="alice")
+    assert ed.jobs(space="bob") == [] and ed.jobs(space="alice")[0]["id"] == job["id"]
+    with pytest.raises(NotFound):
+        ed.cancel(job["id"], space="bob")
+    assert all(d.get("space") == "alice" for t, d in parts["events"].sent if t == "job")
+    assert ed.get(theirs, space="bob")["project"]["name"] == "Theirs"
