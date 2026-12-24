@@ -109,7 +109,7 @@ test("the panel's New task button and a double click on the picture open New tas
   await open(page, 0);
   await panel(page).getByRole('button', { name: 'New task...' }).click();
   const task = page.getByRole('dialog', { name: /New task/ });
-  await expect(task.getByRole('button', { name: 'Queue', exact: true })).toBeVisible();
+  await expect(task.getByRole('radiogroup', { name: 'Seeds' })).toBeVisible();  // the window read and drawn (its Queue button's name follows the plan)
   await task.getByRole('button', { name: 'Close' }).click();
   await expect(task).toBeHidden();
   await pic(page).dblclick();

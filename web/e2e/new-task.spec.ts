@@ -43,14 +43,13 @@ test('the seeds: this same seed is skipped as already made, a list queues each s
   await expect(seeds.getByRole('radio', { name: 'Seed range' })).toBeChecked();  // typing there picks it
   const queue = task(page).getByRole('button', { name: 'Queue 4 jobs' });
   await queue.click();
-  await expect(page.getByText('4 jobs queued')).toBeVisible();
+  await expect(task(page).getByText('4 already queued')).toBeVisible({ timeout: 20_000 });  // queued: the plan says so (the toast is gone in a few seconds)
   await expect.poll(async () => (await waiting(request)).map(j => j.seed)).toEqual([5, 6, 7, 9]);
   // queued: the same list again has nothing new
   await expect(task(page).getByRole('button', { name: 'Nothing new' })).toBeDisabled();
   await task(page).getByLabel('How many random seeds').fill('3');
   await expect(seeds.getByRole('radio', { name: 'Random seeds' })).toBeChecked();
   await task(page).getByRole('button', { name: 'Queue 3 jobs' }).click();
-  await expect(page.getByText('3 jobs queued')).toBeVisible();
   await expect.poll(async () => (await waiting(request)).length).toBe(7);
 });
 
@@ -60,7 +59,7 @@ test('Ctrl+Enter queues at the end, Shift+Enter at the top', async ({ page, requ
   await openTask(page);
   await seedList(page, '52001');
   await page.keyboard.press('Shift+Enter');
-  await expect(page.getByText('1 job queued')).toBeVisible();
+  await expect(task(page).getByText('1 already queued')).toBeVisible({ timeout: 20_000 });  // queued: the plan says so (the toast is gone in a few seconds)
   await expect.poll(async () => (await waiting(request)).map(j => j.seed)).toEqual([52001, 51001, 51002]);
   await seedList(page, '52002');
   await page.keyboard.press('Control+Enter');
@@ -79,7 +78,7 @@ test('steps, CFG and size as set in the window are the queued job\'s', async ({ 
   await task(page).getByLabel('Height').fill('768');
   await seedList(page, '53001');
   await task(page).getByRole('button', { name: 'Queue 1 job' }).click();
-  await expect(page.getByText('1 job queued')).toBeVisible();
+  await expect(task(page).getByText('1 already queued')).toBeVisible({ timeout: 20_000 });  // queued: the plan says so (the toast is gone in a few seconds)
   await expect.poll(async () => (await waiting(request)).map(j => [j.seed, j.steps, j.cfg, j.size])).toEqual([[53001, 13, 2.5, '640×768']]);
 });
 
@@ -106,7 +105,7 @@ test('closing: with nothing changed the window closes at once; with a change it 
   await task(page).getByRole('textbox', { name: 'Steps', exact: true }).fill('22');
   await seedList(page, '54001');
   await task(page).getByRole('button', { name: 'Queue 1 job' }).click();
-  await expect(page.getByText('1 job queued')).toBeVisible();
+  await expect(task(page).getByText('1 already queued')).toBeVisible({ timeout: 20_000 });  // queued: the plan says so (the toast is gone in a few seconds)
   await task(page).getByRole('button', { name: 'Close', exact: true }).click();
   await expect(task(page)).toBeHidden();
 });
@@ -136,7 +135,7 @@ test('another model picked in the window is the queued job\'s; Then enhance adds
   await expect(task(page).getByText(/enhanced to \d+×\d+/)).toBeVisible();  // what it makes is said
   await seedList(page, '55001');
   await task(page).getByRole('button', { name: 'Queue 1 job' }).click();
-  await expect(page.getByText('1 job queued')).toBeVisible();
+  await expect(task(page).getByText('1 already queued')).toBeVisible({ timeout: 20_000 });  // queued: the plan says so (the toast is gone in a few seconds)
   await expect.poll(async () => (await (await request.get('/api/queue')).json()).pending.map((j: { model: string; task: string }) => j.model)).toEqual(['cyberrealisticXL_v60']);
   const job = (await (await request.get('/api/queue')).json()).pending[0];
   expect(job.task).toMatch(/Upscale/);

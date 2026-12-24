@@ -142,7 +142,7 @@ test("a job's details open under its row; a double click opens New task for that
   await rows(page).nth(1).dblclick();
   const task = page.getByRole('dialog', { name: /New task/ });
   await expect(task).toBeVisible();
-  await expect(task.getByRole('button', { name: 'Queue', exact: true })).toBeVisible();
+  await expect(task.getByRole('radiogroup', { name: 'Seeds' })).toBeVisible();  // the window read and drawn (its Queue button's name follows the plan)
 });
 
 test('duplicates: jobs that repeat one ahead are counted, explained and removed together', async ({ page, request }) => {

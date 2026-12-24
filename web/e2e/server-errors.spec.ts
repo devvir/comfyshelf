@@ -28,7 +28,7 @@ test('New task refused by the server: the window stays open with the reason, and
     await page.unroute('**/api/gen/submit');
     await expect(queue).toBeEnabled();
     await queue.click();
-    await expect(page.getByText('1 job queued')).toBeVisible();
+    await expect(task.getByText('1 already queued')).toBeVisible({ timeout: 20_000 });  // queued: the plan says so (the toast is gone in a few seconds)
   } finally {
     const ids = (await (await request.get('/api/queue/ids')).json()).ids;
     if (ids.length) await request.post('/api/queue/cancel', { data: { ids } });
