@@ -80,7 +80,7 @@ class Renderer(Protocol):
         ...
 
     def frame(self, project: Project, locate: Callable[[str], str], at: int, width: int, out: str) -> None:
-        """Writes one frame of the project as a JPEG, scaled to a width."""
+        """Writes one frame of the project as a picture scaled to a width: a PNG if `out` ends in .png, else a JPEG."""
         ...
 
 

@@ -42,6 +42,11 @@ class Export(BaseModel):
     folder: str = ""   # where in the delivery folder the file goes; the host may decide it for the person
 
 
+class SaveFrame(BaseModel):
+    at: int
+    folder: str = ""   # where in the delivery folder the picture goes; the host may decide it for the person
+
+
 class Shots(BaseModel):
     clip: str
     sensitivity: float = 0.5
@@ -124,6 +129,10 @@ def build(editor: Editor, listen: Callable[[], queue.Queue], stop: Callable[[que
     @app.post("/v1/projects/{pid}/export")
     def export(pid: str, body: Export, sp: str = Depends(space)):
         return editor.export(pid, body.name, body.folder, space=sp)
+
+    @app.post("/v1/projects/{pid}/frames")
+    def save_frame(pid: str, body: SaveFrame, sp: str = Depends(space)):
+        return editor.save_frame(pid, body.at, body.folder, space=sp)
 
     @app.post("/v1/projects/{pid}/shots")
     def shots(pid: str, body: Shots, sp: str = Depends(space)):

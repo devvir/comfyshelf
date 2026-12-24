@@ -69,6 +69,13 @@ test('the video editor: a project from two videos, cut, sped up, coloured, undon
   // a refused edit says why and changes nothing: a transition needs two clips that touch, selected
   await expect(page.getByRole('button', { name: 'Transition between the two clips (T)' })).toBeDisabled();
 
+  // the frame under the playhead, kept as a picture in the gallery
+  const pictures = async () => (await (await request.get('/api/images?kind=images&limit=200')).json()).items.length;
+  const before = await pictures();
+  await page.getByRole('button', { name: 'Save this frame as a picture' }).click();
+  await expect(page.getByText('The frame was saved. It is in the gallery.')).toBeVisible();
+  await expect.poll(pictures, { timeout: 20_000 }).toBe(before + 1);
+
   // exported: the video goes to the gallery
   await page.getByRole('button', { name: 'Render the video to the library' }).click();
   await expect(page.getByText('The video was exported. It is in the gallery.')).toBeVisible({ timeout: 60_000 });

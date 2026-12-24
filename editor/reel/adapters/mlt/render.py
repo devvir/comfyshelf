@@ -48,7 +48,8 @@ class MeltRenderer:
         self._run(project, locate, target.start, end - 1, target.location, settings, progress, cancel)
 
     def frame(self, project: Project, locate: Callable[[str], str], at: int, width: int, out: str) -> None:
-        settings = {"vcodec": "mjpeg", "progressive": "1", "pix_fmt": "yuvj420p", "an": "1", **self._size(project, width)}
+        picture = {"vcodec": "png", "pix_fmt": "rgb24"} if out.lower().endswith(".png") else {"vcodec": "mjpeg", "pix_fmt": "yuvj420p"}
+        settings = {**picture, "progressive": "1", "an": "1", **self._size(project, width)}
         self._run(project, locate, at, at, out, settings, lambda _: None, _Never())
 
     @staticmethod

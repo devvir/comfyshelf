@@ -98,8 +98,30 @@ export function Viewer() {
         <Button icon={playing ? 'pause' : 'play'} tip={playing ? 'Pause (Space)' : 'Play (Space)'} disabled={!doc?.duration} onClick={() => playPause(e)} />
         <Button icon="forward" tip="One frame on (→)" onClick={() => step(e, 1)} />
         <Button icon="last" tip="To the end" onClick={() => seek(e, end)} />
+        <SaveFrame />
         <span className="reel-time">{timecode(playhead, rate)} <span className="reel-dim">/ {timecode(doc?.duration ?? 0, rate)}</span></span>
       </div>
     </section>
   );
+}
+
+/** The frame under the playhead, at the project's full size, as a picture of its own in the host's library. */
+function SaveFrame() {
+  const e = useEditor();
+  const doc = useEditorState((s) => s.doc);
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
+    if (!doc) return;
+    setSaving(true);
+    try {
+      const { media } = await e.client.saveFrame(doc.project.id, e.store.get().playhead);
+      if (e.host.onFrameSaved) e.host.onFrameSaved(media);  // a host that says so itself: said once
+      else e.actions.say('The frame was saved as a picture.');
+    } catch (err) {
+      e.actions.say(err instanceof Error ? err.message : String(err), 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+  return <Button icon="camera" tip="Save this frame as a picture" disabled={!doc?.duration} busy={saving} onClick={() => void save()} />;
 }

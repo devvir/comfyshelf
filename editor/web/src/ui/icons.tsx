@@ -25,6 +25,7 @@ const PATHS: Record<string, string> = {
   ripple: 'M3 12h4l2-4 2 8 2-4h8',
   join: 'M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4',
   transition: 'M4 18L20 6M4 6h7M13 18h7',
+  camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 100 7 3.5 3.5 0 000-7z',
   scissors: 'M6 7a2 2 0 100-.1M6 17a2 2 0 100-.1M8 8l12 9M8 16l12-9',
 };
 

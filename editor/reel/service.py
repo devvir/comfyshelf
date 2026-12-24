@@ -224,6 +224,18 @@ class Editor:
         self.renderer.frame(p, self._locate, at, width, out)
         return self.cache.put(k, out)
 
+    def save_frame(self, project_id: str, at: int, folder: str = "", *, space: str = "") -> dict:
+        """One frame of the project at its full size, as a PNG handed to the host (into `folder`, if named), as a
+        picture to keep or to start something new from. Returns the new media id."""
+        p = self._load(project_id, space).project
+        if not 0 <= at < p.duration:
+            raise EditError("That frame is outside the timeline.")
+        out = self.media.scratch(".png")
+        self._wait_for(lambda: self.renderer.frame(p, self._locate, at, p.width, out), "preview")
+        seconds = at / p.rate
+        name = f"{p.name} {int(seconds // 60)}m{float(seconds % 60):05.2f}s.png"
+        return {"media": self.media.deliver(out, name, folder)}
+
     # --- long work ---------------------------------------------------------------------------------------------------
 
     def export(self, project_id: str, name: str | None = None, folder: str = "", *, space: str = "") -> dict:

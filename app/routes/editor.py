@@ -4,7 +4,8 @@ here: ComfyShelf's sign-in guards it, and the editor itself answers on this mach
 ComfyShelf's rules are kept here, the editor knowing nothing of them:
 - each space edits its own projects: the editor is told the request's space, and shows it nothing of another's;
 - a project uses only media of its own space: a request naming another space's file is refused;
-- an export is filed into the space of whoever asked for it (its staging folder, which the watcher files from).
+- an export or a saved frame is filed into the space of whoever asked for it (its staging folder, which the watcher
+  files from).
 
 The editor names media "<folder>:<path in it>"; its folder "output" is ComfyShelf's output folder.
 """
@@ -26,6 +27,7 @@ router = APIRouter(dependencies=[may.member])
 OUTPUT = "output"   # the editor's name for the output folder (REEL_FOLDERS in docker-compose.yml)
 PASSED = {"content-type", "cache-control", "content-length"}
 TIMEOUT_S = 300     # a frame or a preview section can take a few seconds to render
+DELIVERS = {"export", "frames"}  # the editor's requests that hand a file over (POST .../export, POST .../frames)
 
 
 def _root() -> Path:
@@ -85,7 +87,7 @@ async def editor(path: str, request: Request):
     named |= _named(list(urllib.parse.parse_qs(request.url.query).get("id", [])))
     if any(not _own(c, profile, m) for m in named):
         raise HTTPException(404, "That file is not in your gallery.")
-    if request.method == "POST" and PurePosixPath(path).name == "export":  # filed into the space of whoever asked
+    if request.method == "POST" and PurePosixPath(path).name in DELIVERS:  # filed into the space of whoever asked
         slug = c.execute("SELECT slug FROM profiles WHERE id = ?", (profile,)).fetchone()["slug"]
         body = json.dumps({**json.loads(body or b"{}"), "folder": f"{config.STAGING}/{slug}"}).encode()
     url = urllib.parse.urlsplit(os.environ.get("EDITOR_URL", "http://127.0.0.1:8867"))

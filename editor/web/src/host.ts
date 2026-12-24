@@ -19,6 +19,8 @@ export interface EditorHost {
   mediaName?: (media: string) => string;
   /** Told when an export has finished, with the new media's id. */
   onExported?: (media: string) => void;
+  /** Told when a frame has been saved as a picture, with the new media's id. */
+  onFrameSaved?: (media: string) => void;
 }
 
 /** Colours and type the page draws with; any left out keep the editor's own dark look. */

@@ -48,6 +48,7 @@ export class Client {
   undo = (id: string, revision: number) => this.call<DocView>('POST', `/projects/${id}/undo`, { revision });
   redo = (id: string, revision: number) => this.call<DocView>('POST', `/projects/${id}/redo`, { revision });
   exportVideo = (id: string, name?: string) => this.call<Job>('POST', `/projects/${id}/export`, { name });
+  saveFrame = (id: string, at: number) => this.call<{ media: string }>('POST', `/projects/${id}/frames`, { at });
   findShots = (id: string, clip: string, sensitivity: number) => this.call<Job>('POST', `/projects/${id}/shots`, { clip, sensitivity });
   job = (id: string) => this.call<Job>('GET', `/jobs/${id}`);
   cancel = (id: string) => this.call<Job>('POST', `/jobs/${id}/cancel`);

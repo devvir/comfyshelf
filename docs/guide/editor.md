@@ -87,6 +87,11 @@ Effects are applied in the order listed; use the arrows to change the order.
 Press **Export**. The video is rendered at the project's size and frame rate, and appears in your gallery when it
 is done. You can keep editing meanwhile; the export renders the project as it was when you pressed it.
 
+## Saving a frame
+
+Press the camera under the viewer to keep the frame under the playhead as a picture in your gallery, at the
+project's full size. Use it to start a new video from the last frame of this one, or to keep a still you like.
+
 ## Undo and history
 
 **Undo** (Ctrl+Z) and **Redo** (Ctrl+Shift+Z) step through everything you did. Each project keeps its own history,

@@ -31,6 +31,7 @@ export default function EditorPage() {
     pickMedia,
     picks: ['video', 'picture'],
     onExported: () => toast('The video was exported. It is in the gallery.'),
+    onFrameSaved: () => toast('The frame was saved. It is in the gallery.'),
   }), []);
   return <div className={s.page}>
     <VideoEditor host={host} project={project} onProject={id => ui().set({ edit: id ?? '' })} theme={THEME} />

@@ -72,8 +72,8 @@ function ExportButton() {
       if (told.current.has(j.id)) continue;
       told.current.add(j.id);
       if (j.state === 'done') {
-        e.actions.say('The video was exported.');
-        if (typeof j.result === 'string') e.host.onExported?.(j.result);
+        if (e.host.onExported && typeof j.result === 'string') e.host.onExported(j.result);  // a host that says so itself: said once
+        else e.actions.say('The video was exported.');
       } else if (j.state === 'failed') {
         e.actions.say(j.error ?? 'The export failed.', 'error');
       }

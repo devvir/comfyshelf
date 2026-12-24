@@ -144,3 +144,15 @@ def test_a_space_sees_only_its_own_projects_and_jobs():
         ed.cancel(job["id"], space="bob")
     assert all(d.get("space") == "alice" for t, d in parts["events"].sent if t == "job")
     assert ed.get(theirs, space="bob")["project"]["name"] == "Theirs"
+
+
+def test_a_frame_is_saved_at_full_size_into_the_host():
+    ed, parts = editor(KNOWN)
+    pid = ed.create("Trip", sources=["a"])["project"]["id"]
+    assert ed.save_frame(pid, 95, folder="mine") == {"media": "media:mine/Trip 0m03.17s.png"}
+    target, _ = parts["renderer"].renders[-1]
+    assert (target.start, target.width, target.location.endswith(".png")) == (95, 640, True)
+    with pytest.raises(EditError, match="outside"):
+        ed.save_frame(pid, 300)
+    with pytest.raises(NotFound):
+        ed.save_frame(pid, 1, space="bob")

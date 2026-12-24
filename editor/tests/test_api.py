@@ -56,6 +56,10 @@ def test_a_merge_edited_previewed_and_exported(setup):
     assert seg.status_code == 200 and seg.headers["content-type"] == "video/mp2t" and seg.content[:1] == b"G"
     frame = client.get(f"/v1/projects/{pid}/frames/100.jpg?width=32")
     assert frame.content[:2] == b"\xff\xd8"
+    saved = client.post(f"/v1/projects/{pid}/frames", json={"at": 100}).json()["media"]
+    assert saved.startswith("lib:edits/Trip") and saved.endswith(".png")
+    png = library / "edits" / saved.split("/", 1)[1]
+    assert png.read_bytes()[:4] == b"\x89PNG" and client.get("/v1/media/facts", params={"id": saved}).json()["width"] == 64
 
     done = wait(client, client.post(f"/v1/projects/{pid}/export", json={"name": "Trip cut"}).json())
     assert done["state"] == "done" and done["result"] == "lib:edits/Trip cut.mp4" and (library / "edits" / "Trip cut.mp4").stat().st_size > 0

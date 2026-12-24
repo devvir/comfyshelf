@@ -67,6 +67,8 @@ def test_each_space_edits_its_own_projects_with_its_own_media(editor):
             client.post("/api/editor/v1/projects/p/export", json={"name": "Cut", "folder": "elsewhere"})
             slug = c.execute("SELECT slug FROM profiles WHERE id = 0").fetchone()["slug"]
             assert editor[-1]["body"] == {"name": "Cut", "folder": f".staging/{slug}"}  # whatever the page asked
+            client.post("/api/editor/v1/projects/p/frames", json={"at": 12})
+            assert editor[-1]["body"] == {"at": 12, "folder": f".staging/{slug}"}
 
             assert client.get("/api/editor/v1/projects/missing").status_code == 404
             assert client.get("/api/editor/v1/events").text == "event: job\ndata: {}\n\n"
