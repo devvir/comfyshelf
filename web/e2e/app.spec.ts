@@ -3087,17 +3087,18 @@ test('a click under the last row of the gallery closes the side panel', async ({
 
 test('the gallery opens on the page as last shown while a slow server reads it again; the images are not asked for after the prompts', async ({ page }) => {
   await expect(cards(page)).toHaveCount(28);
-  // a server just restarted: slow to list the images, slower still to list the prompts
-  await page.route(/\/api\/images\?/, async r => { await new Promise(f => setTimeout(f, 4000)); await r.fallback(); });
-  await page.route(/\/api\/prompt-nav/, async r => { await new Promise(f => setTimeout(f, 9000)); await r.fallback(); });
-  const asked = page.waitForRequest(/\/api\/images\?/, { timeout: 3000 });  // beside the prompts, not once they are listed
+  // a server just restarted: slow to list the images, slower still to list the prompts. The windows below leave room
+  // for a page still being built for the browser (a run's first test), and each ends well before the server answers.
+  await page.route(/\/api\/images\?/, async r => { await new Promise(f => setTimeout(f, 15_000)); await r.fallback(); });
+  await page.route(/\/api\/prompt-nav/, async r => { await new Promise(f => setTimeout(f, 25_000)); await r.fallback(); });
+  const asked = page.waitForRequest(/\/api\/images\?/, { timeout: 10_000 });  // beside the prompts, not once they are listed
   await page.reload();
-  await expect(cards(page)).toHaveCount(28, { timeout: 3000 });  // at once: as last shown
+  await expect(cards(page)).toHaveCount(28, { timeout: 10_000 });  // before the server answers: as last shown
   await expect(page.locator('[data-confirming]')).toBeVisible();  // and said to be read again
   await asked;
   await cards(page).first().click({ position: { x: 24, y: 24 } });  // usable meanwhile
   await expect(page.getByRole('complementary', { name: 'Details' })).toBeVisible();
-  await expect(page.locator('[data-confirming]')).toHaveCount(0, { timeout: 8000 });  // read: as it is now
+  await expect(page.locator('[data-confirming]')).toHaveCount(0, { timeout: 30_000 });  // read: as it is now
   await expect(cards(page)).toHaveCount(28);
 });
 

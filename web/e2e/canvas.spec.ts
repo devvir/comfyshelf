@@ -43,7 +43,9 @@ test('Ctrl+F on the canvas opens the node search', async ({ page }) => {
 test('an image opens in the canvas; a node is added and the workflow saved', async ({ page }) => {
   await page.locator('[data-i]').first().click({ button: 'right' });
   await page.getByRole('menu').getByText('Open in canvas').click();
-  await expect(page.getByRole('tab', { name: 'Canvas' })).toHaveAttribute('aria-selected', 'true');
+  // the first workflow opened after a reset reads the engine's node definitions first ("Opening the workflow"):
+  // a while on a loaded machine
+  await expect(page.getByRole('tab', { name: 'Canvas' })).toHaveAttribute('aria-selected', 'true', { timeout: 20_000 });
   await expect(nodes(page).filter({ hasText: 'KSampler' }).first()).toBeVisible();
   const before = await nodes(page).count();
 
