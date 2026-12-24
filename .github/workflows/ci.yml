@@ -119,6 +119,9 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
         env: { PW_BUNDLE: 1, E2E_PART: "${{ matrix.part }}/${{ strategy.job-total }}" }
+      - name: What each failed test saw (the page's elements when it failed)
+        if: failure()
+        run: for f in test-results*/*/error-context.md; do [ -f "$f" ] && { echo "::group::$f"; cat "$f"; echo "::endgroup::"; }; done; true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         if: failure()
         with: { name: "browser-test-results-${{ matrix.part }}", path: "web/test-results*", retention-days: 7 }
