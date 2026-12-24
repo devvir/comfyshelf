@@ -1280,7 +1280,7 @@ test('inspect: what runs on this hardware is picked, the rest says why; a run se
     // other settings: one question; keeping the results queues nothing, checking again queues the image
     const counts = win.locator('[data-checker="counts"]');
     await counts.getByText('Options').click();
-    await counts.getByRole('textbox', { name: 'Detector confidence' }).fill('0.6');
+    await counts.getByRole('textbox', { name: 'People confidence' }).fill('0.6');
     await queue.click();
     const q = page.getByRole('dialog', { name: 'Check again with the new settings?' });
     await expect(q.getByText('Counts already checked 1 of these images with other settings.', { exact: false })).toBeVisible();

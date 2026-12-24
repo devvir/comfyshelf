@@ -90,7 +90,7 @@ test('import: another ComfyShelf checked, what it would bring counted per kind, 
   await expect(page.getByRole('checkbox', { name: 'Users and their spaces' })).toBeChecked();
   await expect(all).toBeChecked();
   await page.getByRole('checkbox', { name: 'Users and their spaces' }).click();  // without users: one space for every image
-  await expect(page.getByRole('combobox', { name: 'Images go into' })).toHaveValue('root');
+  await expect(page.getByRole('combobox', { name: 'Files go into' })).toHaveValue('root');
   await page.getByRole('button', { name: 'Import', exact: true }).last().click();  // the first: the Sections entry
   await expect(page.getByText('Everything was here already.')).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: 'Done', exact: true }).click();
