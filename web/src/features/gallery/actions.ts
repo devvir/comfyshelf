@@ -12,6 +12,7 @@ import { ask, copy, type MenuEntry, type MenuEvent, showMenu, toast, toastError,
 import { count, isVideo, num, shortHash, stars } from '../../lib/format';
 import { convertMenu } from '../convert/menu';
 import { mergeEntry } from '../merge/menu';
+import { editEntry } from '../editor/menu';
 import { applicableNow, applyEntries } from '../apply/applying';
 import { known } from '../attributes/api';
 import { imageEntries, jobEntries } from '../attributes/Edit';
@@ -340,6 +341,8 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number, more =
   if (!look) E.push({ label: many ? `Inspect ${n} images...` : 'Inspect...', title: 'Look for flaws', run: () => session().set({ inspect: { it, sel } }) });
   const merging = mergeEntry(it, sel);
   if (merging) E.push(merging);
+  const editing = look ? null : editEntry(it, sel);
+  if (editing) E.push(editing);
   // comparing is of pictures (a slider between two, their differences): a video has no one picture to lay over another
   if (!isVideo(it.path) && !(other && isVideo(other.path))) E.push(other ? { label: 'Compare these 2', run: () => compareWith(it, other) }
     : { label: 'Compare with...', title: 'Choose the second image', run: () => compareWith(it) });

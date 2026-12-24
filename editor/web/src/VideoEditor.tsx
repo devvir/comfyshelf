@@ -39,6 +39,12 @@ export function VideoEditor({ host, project, onProject, theme }: VideoEditorProp
     editor.actions.open(project).catch((e) => editor.actions.say(e instanceof Error ? e.message : String(e), 'error'));
   }, [editor, project]);
 
+  useEffect(() => {  // the editor's keys, wherever the focus is (keys.ts says which are left alone)
+    const onKey = keyHandler(editor);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [editor]);
+
   useEffect(() => {  // what changes elsewhere: another tab's edits, jobs' progress
     if (typeof EventSource === 'undefined') return;
     const source = new EventSource(editor.client.events());
@@ -52,7 +58,7 @@ export function VideoEditor({ host, project, onProject, theme }: VideoEditorProp
 
   return (
     <EditorContext.Provider value={editor}>
-      <div className="reel" style={style} tabIndex={-1} onKeyDown={keyHandler(editor)}>
+      <div className="reel" style={style}>
         {project ? <Workspace onProject={onProject} /> : <ProjectList onProject={onProject} />}
       </div>
     </EditorContext.Provider>

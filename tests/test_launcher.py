@@ -832,13 +832,13 @@ def test_a_new_install_uses_a_data_folder_from_before_and_never_mixes_two(projec
 
 
 def test_every_mount_of_your_data_follows_the_data_folder():
-    """docker-compose.yml: the output, input, user and the app's data come from DATA_FOLDER (this folder when it is
+    """docker-compose.yml: the output, input, user, the app's and the editor's data come from DATA_FOLDER (this folder when it is
     empty); the models and the checkers' weights always from the install."""
     import re
     mounts = re.findall(r"^\s+- (\$\{DATA_FOLDER:-\.\}|\.)(/[^:\s]*):(/(?:comfy|comfyui|data)\b[^\s:]*)", (ROOT / "docker-compose.yml").read_text(), re.M)
     assert len(mounts) >= 10
     for base, src, _ in mounts:
-        mine = re.fullmatch(r"/(output|input|user|user/templates|\.shelf/app)", src) is not None
+        mine = re.fullmatch(r"/(output|input|user|user/templates|\.shelf/app|\.shelf/editor)", src) is not None
         assert (base == "${DATA_FOLDER:-.}") == mine, (base, src)
 
 

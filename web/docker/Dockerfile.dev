@@ -2,8 +2,11 @@
 # reload. The packages are installed here, in a volume of their own, so the host's node_modules stay out.
 FROM node:22.24.0-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498
 WORKDIR /web
+# the video editor's page (editor/web): mounted at /editor/web too, its own packages in a volume of their own
+COPY --from=editor . /editor/web
+RUN cd /editor/web && npm ci --omit=dev --no-audit --no-fund && sha256sum package-lock.json | cut -d' ' -f1 > node_modules/.lock-sha
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund && sha256sum package-lock.json | cut -d' ' -f1 > node_modules/.lock-sha
 # The volume keeps the packages from one start to the next, so a package-lock.json changed since (a package added
 # by an update) is installed at the start: node_modules/.lock-sha says which lock they were installed from.
-CMD ["sh", "-c", "lock=$(sha256sum package-lock.json | cut -d' ' -f1); [ \"$(cat node_modules/.lock-sha 2>/dev/null)\" = \"$lock\" ] || { echo 'Installing the page packages that changed...'; npm ci --no-audit --no-fund && echo \"$lock\" > node_modules/.lock-sha; }; exec npm run dev"]
+CMD ["sh", "-c", "for d in /editor/web /web; do cd $d; lock=$(sha256sum package-lock.json | cut -d' ' -f1); [ \"$(cat node_modules/.lock-sha 2>/dev/null)\" = \"$lock\" ] || { echo \"Installing the packages that changed in $d...\"; if [ $d = /web ]; then npm ci --no-audit --no-fund; else npm ci --omit=dev --no-audit --no-fund; fi && echo \"$lock\" > node_modules/.lock-sha; }; done; cd /web; exec npm run dev"]

@@ -1,0 +1,112 @@
+---
+title: Video editor
+group: Making
+order: 13
+---
+
+# Video editor
+
+The Editor tab cuts and assembles videos from your gallery. Use it to join clips into one video and to trim, split,
+speed up, slow down or reverse them. You can also blend one clip into the next and change their colour and sound.
+When the video is ready, export it and it appears in your gallery.
+
+Your videos are never changed. A project only records what to do with them, and every step can be undone.
+
+## Starting a project
+
+There are two ways to start:
+
+- In the gallery, select the videos, right-click one of them and choose **Edit these 2...** (with the number you
+  selected), or **Edit...** for a single video. The editor opens with the videos one after another.
+- In the Editor tab, choose **New project** and pick the videos from your gallery. They are placed in the order you
+  pick them.
+
+The project takes its picture size and frame rate from the first video. You can change both later. Projects are
+saved as you work and are listed in the Editor tab, newest first.
+
+## The editor
+
+- **Viewer**, at the top: the frame under the playhead. Press Play to watch the project. The first time a part is
+  played it is prepared, which takes a moment.
+- **Settings**, on the right: the settings of what you selected. With nothing selected, it shows the project's size
+  and frame rate.
+- **Timeline**, at the bottom: one row per track, with pictures of each clip along it. Click the ruler to move the
+  playhead. Drag a clip to move it, or drag its edges to trim it.
+
+Video tracks higher in the list are drawn over the ones below. A video clip plays its own sound; audio tracks hold
+sound alone.
+
+## Cutting and arranging
+
+| To | Do |
+|---|---|
+| Split a clip in two | Put the playhead where it should be cut and press **Split** (S) |
+| Remove a clip | Select it and press **Delete** (Del) |
+| Shorten or lengthen a clip | Drag its left or right edge |
+| Move a clip | Drag it along its track, or to another track of the same kind |
+| Join two parts back together | Select both and press **Join** |
+| Add more videos or pictures | **Add**: they are placed at the playhead |
+| Split a clip at every change of shot | Select it and press **Split at shots**. Raise **Shot sensitivity** to find subtler changes |
+
+With **Ripple** on, trimming or deleting a clip moves everything after it on the track, so no gap opens. With it off,
+nothing else moves. With **Snap** on, a dragged clip or edge lines up with nearby clip edges and the playhead.
+
+## Speed and direction
+
+Select a clip and set its **Speed**: 2 plays it twice as fast and makes it half as long, and 0.5 is slow motion.
+Voices keep their pitch. **Reverse** plays the clip backwards.
+
+## Transitions
+
+Select two clips that touch on a track and press **Transition** (T). The second clip moves back to overlap the
+first by half a second, and everything after it moves with it. Select the transition on the timeline to change its
+kind or length:
+
+| Kind | What it does |
+|---|---|
+| Dissolve | The first clip fades into the second |
+| Wipe | The second clip is revealed from left to right |
+| Dip to black | The first clip fades to black, then the second fades in |
+
+The sound always crossfades.
+
+## Effects
+
+Select a clip and choose an effect under **Add effect**. Each setting shows what it does when you point at it.
+Effects are applied in the order listed; use the arrows to change the order.
+
+| Effect | What it changes |
+|---|---|
+| Colour | Brightness, contrast, saturation, gamma and hue |
+| Colour balance | The tint of shadows, mid tones and highlights |
+| Fade | A fade in from black and silence at the start, or out to them at the end |
+| Volume | How loud the clip's sound is |
+
+## Exporting
+
+Press **Export**. The video is rendered at the project's size and frame rate, and appears in your gallery when it
+is done. You can keep editing meanwhile; the export renders the project as it was when you pressed it.
+
+## Undo and history
+
+**Undo** (Ctrl+Z) and **Redo** (Ctrl+Shift+Z) step through everything you did. Each project keeps its own history,
+so you can undo after reopening it.
+
+## Keys
+
+| Key | Does |
+|---|---|
+| Space | Play or pause |
+| S | Split at the playhead |
+| Delete | Delete the selected clips or transition |
+| T | Put a transition between the two selected clips |
+| ← → | One frame back or on (with Shift: ten) |
+| + − | Zoom the timeline in or out |
+| Ctrl+Z, Ctrl+Shift+Z | Undo, redo |
+
+Every key has a button too.
+
+## Who sees what
+
+Each user's projects are their own, as their gallery is. A project uses videos of your gallery only, and your exports
+go to your gallery.

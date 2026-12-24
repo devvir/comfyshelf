@@ -39,7 +39,7 @@ useUi.subscribe((s, was) => {
   history.pushState(here(), '', address());
 });
 window.addEventListener('popstate', e => {
-  const st = e.state as ({ cs?: boolean; step?: number; tab?: string } & Partial<Record<'tool' | 'doc' | 'gtab', string>>) | null;
+  const st = e.state as ({ cs?: boolean; step?: number; tab?: string } & Partial<Record<'tool' | 'doc' | 'gtab' | 'edit', string>>) | null;
   if (!st?.cs) {  // not a step of ours: an address typed in, or a link to one. It opens, and is a step from now on
     step += 1; from = true; openAddress(); from = false;
     history.replaceState(here(), '', address());

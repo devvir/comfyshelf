@@ -13,6 +13,7 @@ The same pages are in the app, under Help.
 - [New task](guide/new-task.md)
 - [Enhancing images](guide/enhance.md)
 - [Video](guide/video.md)
+- [Video editor](guide/editor.md)
 
 ## Library
 
@@ -39,3 +40,4 @@ The same pages are in the app, under Help.
 
 - [Developing ComfyShelf](dev/development.md)
 - [Writing a module of image attributes](dev/modules.md)
+- [The video editor module](dev/video-editor.md)

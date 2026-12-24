@@ -76,7 +76,7 @@ MODEL_FOLDERS="checkpoints loras vae embeddings text_encoders diffusion_models c
 # your users' (DATA) can live in another folder instead: DATA_FOLDER in .env (./shelf data FOLDER moves it there).
 # The rest (the code, the engine, the models and the checkers' weights, in .shelf/app/models) always stays here.
 FOLDERS="models custom_nodes .shelf/engine .shelf/app/models"
-DATA="output input user user/templates .shelf/app"
+DATA="output input user user/templates .shelf/app .shelf/editor"
 MARK=.comfyshelf-data   # in a data folder elsewhere: there is no data without it (a locked or missing folder)
 MOVING=.comfyshelf-moving  # in the folder data is being moved to, until the move ends: the folder it comes from
 
@@ -692,7 +692,7 @@ card_env() {  # HW CARD: what holds an engine to its own card besides its device
 }
 
 engine_ports() {  # N: a port for each engine, from ENGINE_PORT up, passing those ComfyShelf's other parts answer on
-  n=$1 p=$(port ENGINE_PORT); p=${p:-8288}; taken=" $(port PORT) $(port API_PORT) $(port BUILDER_PORT) $(port HADM_PORT) 8290 "
+  n=$1 p=$(port ENGINE_PORT); p=${p:-8288}; taken=" $(port PORT) $(port API_PORT) $(port BUILDER_PORT) $(port HADM_PORT) 8290 $(port EDITOR_PORT) 8867 "
   out=
   while [ "$n" -gt 0 ]; do
     case $taken in *" $p "*) ;; *) out="${out:+$out,}$p"; n=$((n - 1)) ;; esac

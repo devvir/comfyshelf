@@ -16934,6 +16934,44 @@
     "summary": "Candidates"
    }
   },
+  "/api/editor-media": {
+   "get": {
+    "description": "The editor's ids for images of the gallery (ids: comma separated), those of the request's space that it can\nread: {image id: media id}.",
+    "operationId": "editor_media_api_editor_media_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "ids",
+      "required": true,
+      "schema": {
+       "title": "Ids",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Editor Media"
+   }
+  },
   "/api/engines": {
    "get": {
     "description": "Each engine: running a job, idle, set aside after failures of its own, or not answering. Its memory as last\nknown: the engines are asked again beside the request, for the next one (the page asks every few seconds).",

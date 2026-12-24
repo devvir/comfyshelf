@@ -17,6 +17,9 @@ const api = {
 
 export default defineConfig({
   plugins: [react()],
+  // the video editor's page (editor/web) is a package of its own, with its own dependencies; React is this app's, one
+  // copy for both (tsconfig.json says the same for the types)
+  resolve: { dedupe: ['react', 'react-dom'] },
   cacheDir: process.env.VITE_CACHE || undefined,  // the browser tests run side by side: each run prepares its own (tools/e2e)
   server: {
     host: process.env.WEB_HOST || '127.0.0.1',
@@ -25,7 +28,7 @@ export default defineConfig({
     // a tunnel's host name (ngrok, Tailscale) is let through like the machine's own; who gets in is the API's to decide (app/access.py)
     allowedHosts: ['.ngrok-free.app', '.ngrok-free.dev', '.ngrok.app', '.ngrok.dev', '.ngrok.io', '.ts.net', ...(process.env.ALLOWED_HOSTS || '').split(',').filter(Boolean)],
     proxy: { '/api': api, '/file': api, '/thumb': api, '/preview': api, '/frame': api },
-    fs: { allow: ['.', '../docs'] },  // the documentation (Help) is beside the page's folder, at the top of the repository
+    fs: { allow: ['.', '../docs', '../editor/web'] },  // Help's pages and the video editor's page are beside the page's folder
   },
   // the built page, served as nginx serves it in Docker (PW_BUNDLE=1 npx playwright test: the browser tests on what ships)
   preview: { host: '127.0.0.1', strictPort: true, proxy: { '/api': api, '/file': api, '/thumb': api, '/preview': api, '/frame': api } },

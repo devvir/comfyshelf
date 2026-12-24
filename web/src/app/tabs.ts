@@ -15,7 +15,7 @@ export interface TabDef {
   Badge?: ComponentType;
   /** The field of the ui store that says where in the tab you are (the Tools tab's tool, Help's page, the gallery's
    * open tab): it goes into the address and the browser's history with the tab, so Back returns to it. */
-  place?: 'tool' | 'doc' | 'gtab';
+  place?: 'tool' | 'doc' | 'gtab' | 'edit';
 }
 
 const found = import.meta.glob<{ tab: TabDef }>('../features/*/tab.tsx', { eager: true });

@@ -1,12 +1,12 @@
-import type { KeyboardEvent } from 'react';
 import { addTransition, playPause, remove, split, step, zoom } from './commands';
 import type { Editor } from './context';
 
-/** Keys are shortcuts for what the toolbar's buttons do; typing in a field is never taken. */
+/** Keys are shortcuts for what the toolbar's buttons do, while the editor is on the page: wherever the focus is, except
+ * in a field (typing is never taken) or a dialog over the page (its keys are its own). */
 export function keyHandler(e: Editor) {
   return (ev: KeyboardEvent) => {
-    const t = ev.target as HTMLElement;
-    if (t.closest('input, select, textarea, [contenteditable="true"]')) return;
+    const t = ev.target instanceof Element ? ev.target : null;
+    if (ev.defaultPrevented || t?.closest('input, select, textarea, [contenteditable="true"], [role="dialog"]')) return;
     const mod = ev.ctrlKey || ev.metaKey;
     const run = (f: () => void) => { ev.preventDefault(); f(); };
     if (mod && ev.key.toLowerCase() === 'z') return run(() => (ev.shiftKey ? e.actions.redo() : e.actions.undo()));

@@ -276,10 +276,30 @@ def offline() -> None:
     urllib.request.urlopen = here_only
 
 
+def editor_world() -> None:
+    """The video editor (editor/) beside the API, as ./shelf runs it, when this machine can render with it (melt and
+    ffmpeg installed): its folder is the demo library's. The Editor tab's tests skip themselves without it."""
+    import shutil
+    import socket
+    import threading
+    if not (shutil.which("melt") and shutil.which("ffmpeg")):
+        return
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "editor"))
+    import uvicorn
+    from reel.main import app_from_env
+    app = app_from_env({"REEL_DATA": str(TMP / "editor"), "REEL_FOLDERS": f"output={TMP / 'images'}", "REEL_DELIVER": "output"})
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    threading.Thread(target=uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")).run, daemon=True).start()
+    os.environ["EDITOR_URL"] = f"http://127.0.0.1:{port}"
+
+
 def main(port: int) -> None:
     import uvicorn
 
     offline()
+    editor_world()
 
     from tests.fake_comfy import FakeComfy
     from tests.samples import make_demo
@@ -401,14 +421,14 @@ def main(port: int) -> None:
         return {"gone": len(made)}
     web_app.app.add_api_route("/api/test/unmake", unmake, methods=["POST"])
 
-    def drop_video(name: str = "cs-9~feedbeef_00001_.mp4", steps: int = 2):
+    def drop_video(name: str = "cs-9~feedbeef_00001_.mp4", steps: int = 2, seed: int = 5):
         """A video the engine writes into the staging folder, as it does: in parts, over a second or two, the
-        workflow's prompt in its metadata at the end."""
+        workflow's prompt in its metadata at the end. Another seed: another video (the same twice is kept once)."""
         import threading
 
         from app import users
         from tests.samples import write_mp4
-        g = {"3": {"class_type": "KSampler", "inputs": {"seed": 5, "steps": 4, "cfg": 1, "sampler_name": "euler", "scheduler": "simple",
+        g = {"3": {"class_type": "KSampler", "inputs": {"seed": seed, "steps": 4, "cfg": 1, "sampler_name": "euler", "scheduler": "simple",
                                                         "denoise": 1, "model": ["4", 0], "positive": ["6", 0], "negative": ["7", 0], "latent_image": ["5", 0]}},
              "4": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "juggernautXL_ragnarok.safetensors"}},
              "5": {"class_type": "EmptyLatentImage", "inputs": {"width": 64, "height": 48, "batch_size": 1}},

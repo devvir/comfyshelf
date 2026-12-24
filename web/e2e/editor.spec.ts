@@ -1,0 +1,97 @@
+// The video editor (editor/, its own service; the Editor tab) in a real browser, against the real editor rendering
+// real frames (tests/e2e_server.py starts it when melt and ffmpeg are installed; without them these tests skip).
+import { expect, test, type APIRequestContext, type Page } from './fixtures';
+
+const editorUp = async (request: APIRequestContext) => (await request.get('/api/editor/v1/capabilities')).ok();
+const videoCount = async (request: APIRequestContext) => (await (await request.get('/api/images?kind=videos&limit=100')).json()).items.length;
+
+/** Two videos of five seconds (8 frames a second), arrived in the gallery as the engine's do. */
+async function twoVideos(request: APIRequestContext) {
+  const before = await videoCount(request);
+  await request.post('/api/test/drop-video?name=cs-91~aaaaaaaa_00001_.mp4&steps=1&seed=91');
+  await request.post('/api/test/drop-video?name=cs-92~bbbbbbbb_00001_.mp4&steps=1&seed=92');
+  await expect.poll(() => videoCount(request), { timeout: 20_000 }).toBe(before + 2);
+  return before + 2;
+}
+
+const clips = (page: Page) => page.locator('.reel-clip');
+
+test.beforeEach(async ({ page, request }) => {
+  test.skip(!(await editorUp(request)), 'the editor renders with melt and ffmpeg, which this machine does not have');
+  page.on('pageerror', e => { throw e; });
+});
+
+test.afterEach(async ({ request }) => { await request.post('/api/test/unmake'); });
+
+test('the video editor: a project from two videos, cut, sped up, coloured, undone, and exported to the gallery', async ({ page, request }) => {
+  const videos = await twoVideos(request);
+  await page.goto('/#tab=editor');
+  await page.getByRole('button', { name: 'New project' }).click();
+  const picker = page.getByRole('dialog', { name: 'Add media' });
+  await expect(picker.getByText('Choose one or more')).toBeVisible();
+  const items = picker.locator('[aria-pressed]');
+  await expect(items).toHaveCount(2);
+  await items.nth(0).click();
+  await items.nth(1).click();
+  await expect(picker.getByText('2 chosen, placed in this order')).toBeVisible();
+  await picker.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page).toHaveURL(/#tab=editor&edit=project_/);  // the project is in the address: Back and links reach it
+  await expect(clips(page)).toHaveCount(2);
+  await expect(page.locator('img.reel-frame')).toBeVisible();  // the frame under the playhead, rendered
+
+  // the playhead in the middle of the first clip (60 pixels a second: 2.5 s in), then a split there
+  const ruler = page.locator('.reel-ruler');
+  const box = (await ruler.boundingBox())!;
+  await ruler.click({ position: { x: 132 + 150, y: box.height / 2 } });
+  await expect(page.locator('.reel-time')).toContainText('0:02.04');
+  await page.getByRole('button', { name: 'Split at the playhead (S)' }).click();
+  await expect(clips(page)).toHaveCount(3);
+  await page.getByRole('button', { name: 'Undo Split' }).click();
+  await expect(clips(page)).toHaveCount(2);
+  await page.keyboard.press('s');  // the key does what the button does
+  await expect(clips(page)).toHaveCount(3);
+
+  // the first part twice as fast: it lasts half as long, and what follows moves up
+  const first = clips(page).first();
+  const wide = (await first.boundingBox())!.width;
+  await first.click();
+  const settings = page.getByRole('complementary', { name: 'Settings' });
+  await settings.getByRole('button', { name: '2× speed' }).click();
+  await expect.poll(async () => Math.round((await first.boundingBox())!.width)).toBe(Math.round(wide / 2));
+  await expect(first).toContainText('2×');
+
+  // a colour effect, its settings drawn from the editor's own description of it
+  await settings.getByLabel('Add effect').selectOption('color');
+  await expect(settings.locator('legend', { hasText: 'Colour' })).toBeVisible();
+  await expect(settings.getByText('Saturation')).toBeVisible();
+  await expect(first).toContainText('fx 1');
+
+  // a refused edit says why and changes nothing: a transition needs two clips that touch, selected
+  await expect(page.getByRole('button', { name: 'Transition between the two clips (T)' })).toBeDisabled();
+
+  // exported: the video goes to the gallery
+  await page.getByRole('button', { name: 'Render the video to the library' }).click();
+  await expect(page.getByText('The video was exported. It is in the gallery.')).toBeVisible({ timeout: 60_000 });
+  await expect.poll(() => videoCount(request), { timeout: 20_000 }).toBe(videos + 1);
+
+  // Back: the list of projects, this one in it
+  await page.goBack();
+  await expect(page).toHaveURL(/#tab=editor$/);
+  await expect(page.getByRole('button', { name: /2 videos|Untitled/ }).first()).toBeVisible();
+});
+
+test("a video's menu opens it, or the videos selected with it, in the editor", async ({ page, request }) => {
+  await twoVideos(request);
+  await page.goto('/#tab=gallery');
+  await page.getByRole('radio', { name: 'Videos' }).or(page.getByText('Videos', { exact: true })).first().click();
+  const video = page.locator('[data-i]').filter({ has: page.locator('[aria-label="Video"]') });
+  await expect(video).toHaveCount(2);
+  for (const i of [0, 1]) {
+    await video.nth(i).hover();
+    await video.nth(i).locator('[data-select]').click();
+  }
+  await video.nth(0).click({ button: 'right' });
+  await page.getByRole('menu').getByText('Edit these 2...').click();
+  await expect(page).toHaveURL(/#tab=editor&edit=project_/);
+  await expect(clips(page)).toHaveCount(2);
+});

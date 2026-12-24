@@ -15,6 +15,7 @@
     "@mantine/core": "9.8.3",
     "@mantine/hooks": "9.8.3",
     "@mantine/notifications": "9.8.3",
+    "@reel/editor": "file:../editor/web",
     "@tabler/icons-react": "3.55.0",
     "@tanstack/react-query": "5.108.4",
     "@xyflow/react": "12.12.1",
