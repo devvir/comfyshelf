@@ -1,8 +1,8 @@
-# A push runs only what the changed files call for, and only the quick checks: the Python tests when the server
-# changed, the page's type-check, lint, unit tests and build when the page changed. Nothing for docs alone.
-# The slow ones (the browser tests, three jobs side by side; the Docker images built and used, ~6 min) run before a push on the
-# developer's machine (tools/check) and here every night, on a pull request, when started by hand
-# (gh workflow run CI), and on a push that touches what the images are built from.
+# A push runs what the changed files call for: the Python tests when the server changed; the page's type-check, lint,
+# unit tests and build when the page changed; the browser tests when either did. Nothing for docs alone. The browser
+# tests run as many jobs side by side as their number calls for (one for every 16), so a full run takes about as long
+# however many tests there are. The Docker images (built and used, ~6 min) run every night, on a pull request, when
+# started by hand (gh workflow run CI), and on a push that touches what they are built from.
 name: CI
 
 on:
@@ -23,6 +23,7 @@ jobs:
       server: ${{ steps.what.outputs.server }}
       page: ${{ steps.what.outputs.page }}
       browser: ${{ steps.what.outputs.browser }}
+      browser_parts: ${{ steps.parts.outputs.parts }}
       images: ${{ steps.what.outputs.images }}
       locks: ${{ steps.what.outputs.locks }}
       checkers: ${{ steps.what.outputs.checkers }}
@@ -42,11 +43,19 @@ jobs:
           has() { echo "$files" | grep -qE "$1" && echo true || echo false; }
           echo "server=$(has '^(app|tests|tools|templates|builder|engine)/|^shelf$|^requirements|^ruff|^\.env\.example$|^docker-compose|^web/src/api/openapi\.json$|^\.github/')" >> "$GITHUB_OUTPUT"
           echo "page=$(has '^web/|^docs/|^editor/web/|^\.github/')" >> "$GITHUB_OUTPUT"
-          echo "browser=$(has '^\.github/')" >> "$GITHUB_OUTPUT"
+          echo "browser=$(has '^(web|app|templates)/|^tests/(e2e_server|fake_comfy|samples)\.py$|^tests/fixtures/|^\.github/')" >> "$GITHUB_OUTPUT"
           echo "images=$(has '(^|/)Dockerfile|(^|/)\.dockerignore$|^docker-compose|^compose\.|^shelf$|^engine/|^tools/(inspect_)?engine_check\.py$|^builder/|^web/docker/|^requirements|^editor/|^\.env\.example|^\.github/')" >> "$GITHUB_OUTPUT"
           echo "editor=$(has '^editor/|^\.github/')" >> "$GITHUB_OUTPUT"
           echo "checkers=$(has '^checkers/|^\.github/')" >> "$GITHUB_OUTPUT"
           echo "locks=$(has '^engine/locks/|^engine/Dockerfile$|^engine/pinned\.sh$|^engine/(comfyui|custom_nodes)\.txt$')" >> "$GITHUB_OUTPUT"
+      - id: parts
+        # the browser tests' jobs: one for every PER tests, so more tests make more jobs side by side, not a longer run
+        env: { PER: 16, MOST: 40 }
+        run: |
+          n=$(cat web/e2e/*.spec.ts | grep -cE '^\s*test(\.(only|fixme))?\(' || true)
+          k=$(( (n + PER - 1) / PER )); [ "$k" -lt 1 ] && k=1; [ "$k" -gt "$MOST" ] && k=$MOST
+          echo "$n browser tests: $k jobs"
+          echo "parts=[$(seq -s, 1 "$k")]" >> "$GITHUB_OUTPUT"
 
   server:
     needs: changes
@@ -91,8 +100,9 @@ jobs:
   browser:
     needs: changes
     if: needs.changes.outputs.browser == 'true'
-    # three jobs side by side, each a third of the tests split into runs of its own (tools/e2e)
-    strategy: { fail-fast: false, matrix: { part: [1, 2, 3] } }
+    # jobs side by side (as many as the changes job counted), each its share of the tests split into runs of its own
+    # (tools/e2e), against the page as it ships: built once per job, then served
+    strategy: { fail-fast: false, matrix: { part: "${{ fromJSON(needs.changes.outputs.browser_parts) }}" } }
     concurrency: { group: "ci-browser-${{ matrix.part }}-${{ github.ref }}-${{ needs.changes.outputs.browser == 'true' && github.event_name == 'push' && 'push' || github.run_id }}", cancel-in-progress: true }
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: web } }
@@ -107,10 +117,8 @@ jobs:
       - run: cd ../editor/web && npm ci --omit=dev
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: E2E_PART=${{ matrix.part }}/3 npm run e2e
-      - name: The page as it ships (built), opened in a browser
-        if: matrix.part == 1
-        run: PW_BUNDLE=1 npx playwright test e2e/start.spec.ts e2e/phone.spec.ts
+      - run: npm run e2e
+        env: { PW_BUNDLE: 1, E2E_PART: "${{ matrix.part }}/${{ strategy.job-total }}" }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         if: failure()
         with: { name: "browser-test-results-${{ matrix.part }}", path: "web/test-results*", retention-days: 7 }

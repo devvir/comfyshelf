@@ -292,8 +292,10 @@ The browser tests run side by side, one run for every two processors (four at mo
 server, demo library and ports, and takes its share of the tests. `E2E_RUNS=3 npm run e2e` sets the number of
 runs. Every test starts from a reset library, so a test never depends on the one before it.
 
-CI runs the browser tests as three jobs side by side. `E2E_PART=2/3 npm run e2e` runs the second third, as the second
-job does.
+CI runs the browser tests against the page as it ships, in as many jobs side by side as there are tests to share
+out, one job for every 16 tests. Adding tests adds jobs, so a full run takes about as long however many there are.
+`PW_BUNDLE=1 E2E_PART=2/3 npm run e2e` runs the second third against the built page, as the second of three jobs
+does.
 
 ### Stress tests
 

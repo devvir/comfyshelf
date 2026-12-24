@@ -27,8 +27,9 @@ export default defineConfig({
   },
   webServer: [
     { command: `cd .. && python3 -m tests.e2e_server ${API}`, url: `http://127.0.0.1:${API}/api/jobs`, timeout: 60_000, reuseExistingServer: false },
-    // PW_BUNDLE=1: the page as it ships (built, then served), not the development server
-    { command: process.env.PW_BUNDLE ? `npx vite build && npx vite preview --port ${WEB}` : `npx vite --port ${WEB} --strictPort`, url: `http://127.0.0.1:${WEB}`, env: { API_URL: `http://127.0.0.1:${API}`, VITE_CACHE: `node_modules/.vite-e2e-${slot}` },
+    // PW_BUNDLE=1: the page as it ships (built, then served), not the development server; PW_BUILT=1: built already
+    // (tools/e2e builds once for all its runs)
+    { command: process.env.PW_BUNDLE ? `${process.env.PW_BUILT ? '' : 'npx vite build && '}npx vite preview --port ${WEB}` : `npx vite --port ${WEB} --strictPort`, url: `http://127.0.0.1:${WEB}`, env: { API_URL: `http://127.0.0.1:${API}`, VITE_CACHE: `node_modules/.vite-e2e-${slot}` },
       timeout: 180_000, reuseExistingServer: false },
   ],
 });

@@ -3,6 +3,7 @@
 # web/playwright.config.ts) and takes its share of the tests.
 #   tools/e2e [SPEC...]     as many runs as E2E_RUNS says (default: half the processors, at least 1, at most 4)
 #   E2E_PART=2/3 tools/e2e  only the second third of the tests, itself split into runs (CI's parallel jobs)
+#   PW_BUNDLE=1 tools/e2e   against the page as it ships, built once for every run
 # The output of each run is shown when it ends.
 set -uo pipefail
 cd "$(dirname "$0")/../web"
@@ -11,6 +12,8 @@ runs=${E2E_RUNS:-$(( cores / 2 ))}; [ "$runs" -lt 1 ] && runs=1; [ "$runs" -gt 4
 part=${E2E_PART:-1/1}; at=${part%/*}; parts=${part#*/}
 tests=$(npx playwright test --list "$@" 2>/dev/null | grep -oE 'Total: [0-9]+' | grep -oE '[0-9]+' || echo 1)
 [ "$runs" -gt $(( tests / parts )) ] && runs=$(( tests / parts )); [ "$runs" -lt 1 ] && runs=1
+# the page as it ships (PW_BUNDLE): built once here, then each run serves it
+if [ -n "${PW_BUNDLE:-}" ] && [ -z "${PW_BUILT:-}" ]; then npx vite build >/dev/null || exit 1; export PW_BUILT=1; fi
 if [ "$runs" = 1 ] && [ "$parts" = 1 ]; then exec npx playwright test "$@"; fi
 # this part's runs take shards of the whole: part 2 of 3 with 2 runs is shards 3 and 4 of 6
 out=$(mktemp -d); pids=()
