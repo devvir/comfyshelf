@@ -1234,6 +1234,7 @@ def test_manager_routes_and_applying_through_the_builder(monkeypatch):
     from app.monitor import Monitor
     live = Monitor(url, "shelf-test", ws_url=f"ws://127.0.0.1:{ws.socket.getsockname()[1]}/ws")
     monkeypatch.setattr(engines_mod.machine.first, "monitor", live)
+    monkeypatch.setattr(engines_mod.machine.first, "silent_since", 0.0)  # answering, whatever a test before left it as
     live.start()
     try:
         with TestClient(web.app) as c:
@@ -1242,7 +1243,8 @@ def test_manager_routes_and_applying_through_the_builder(monkeypatch):
                     break
                 time.sleep(0.05)
             e = c.get("/api/manager/engine").json()
-            assert e["comfyui"] == "v0.47.2" and e["running"]["up"]
+            first = engines_mod.machine.first
+            assert e["comfyui"] == "v0.47.2" and e["running"]["up"], (e["running"], first.silent_since, first.monitor is live, live.connected)
             assert [(p["dir"], p["notes"], p["loaded"]) for p in e["packs"]] == [("ComfyUI-Impact-Pack", ["FaceDetailer"], True)]
             assert e["pending"] == {"known": True, "comfyui": None, "added": [], "removed": [], "changed": []}
             assert c.post("/api/manager/packs", json={"url": "https://github.com/someone/Math", "commit": sha}).status_code == 200
