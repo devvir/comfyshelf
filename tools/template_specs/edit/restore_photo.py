@@ -9,13 +9,13 @@ COLOURS = "Colourise the photograph with natural, realistic colours and natural 
 SPEC = {
     "title": "Restore an old photograph (Qwen-Image-Edit)",
     "purpose": "Repair a scanned photograph: scratches, stains, fading.",
-    "description": "Qwen-Image-Edit removes scratches, dust, stains and creases and fixes faded contrast, and is told to "
-                   "keep the photograph's own softness and its faces as they are. Turn Colourise on to colour a black "
-                   "and white photograph, and Enlarge 2× on for a larger file (the upscale model sharpens edges, which "
-                   "suits a sharp original and not a soft one). The model draws the whole picture again at about one "
-                   "megapixel, so compare the faces with the original before keeping the result. For more natural "
-                   "faces, remove the 4-step LoRA and set 40 steps and CFG 4. A photograph that is only faded needs "
-                   "no model: correct its colours in a photo editor.",
+    "description": "Qwen-Image-Edit restores the photograph: scratches, dust, stains and creases removed, faded contrast "
+                   "and colours fixed. With Colours only on, the photograph itself is kept, every pixel its own, and "
+                   "takes just the restored colours and contrast: nothing is redrawn, so faces stay the photograph's. "
+                   "Turn it off to keep the model's picture, which also repairs damage but draws everything again: on a "
+                   "soft or blurred photograph it invents the faces. Colourise colours a black and white photograph. "
+                   "Enlarge 2× makes a larger file with an upscale model, which sharpens edges. For more natural "
+                   "results with Colours only off, remove the 4-step LoRA and set 40 steps and CFG 4.",
     "tags": ["Image", "Image Edit", "Qwen-Image", "Upscale"],
     "vram": 24,
 }
@@ -29,8 +29,8 @@ def build(b):
     model = b.add("CFGNorm", model=model[0], strength=1.0)
     model = b.add("LoraLoaderModelOnly", title="4-step LoRA", model=model[0], lora_name="Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors", strength_model=1.0)
     with b.stage("Photograph"):
-        img, _ = load_image(b, "Photograph to restore")
-        img = b.add("FluxKontextImageScale", title="A size the model knows", image=img)[0]
+        photo, _ = load_image(b, "Photograph to restore")
+        img = b.add("FluxKontextImageScale", title="A size the model knows", image=photo)[0]
     with b.stage("What to do"):
         restore = b.add("PrimitiveStringMultiline", title="What to restore", value=RESTORE)[0]
         both = b.add("StringConcatenate", title="Restore and colourise", string_a=restore, string_b=COLOURS, delimiter=" ")[0]
@@ -44,6 +44,12 @@ def build(b):
         s = b.add("KSampler", model=model[0], positive=pos, negative=neg, latent_image=lat[0], seed=0, steps=4, cfg=1.0,
                   sampler_name="euler", scheduler="simple", denoise=1.0)
         out = b.add("VAEDecode", samples=s[0], vae=vae)[0]
+    with b.stage("Colours only"):
+        # the photograph itself, every pixel its own, given the colours of the restored picture: nothing is redrawn,
+        # so no face is invented where the photograph holds none to restore
+        own = b.add("ColorTransfer", title="The photograph in the restored colours", image_target=photo, image_ref=out,
+                    method="mkl_lab", source_stats="per_frame", strength=1.0)[0]
+        out = b.add("ComfySwitchNode", title="Colours only", switch=True, on_false=out, on_true=own)[0]
     with b.stage("Enlarge"):
         out = b.add("ComfySwitchNode", title="Enlarge 2×", switch=False, on_false=out, on_true=model_upscale(b, out, 2))[0]
     save(b, out)
