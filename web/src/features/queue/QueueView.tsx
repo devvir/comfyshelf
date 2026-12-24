@@ -386,8 +386,9 @@ export function QueueView() {
         <FailedButton />
         {phone && <SelectMode hint="A tap picks a job" onLeave={() => useSel.setState({ sel: new Set() })} />}
         <span style={{ flex: 1 }} />
-        {pages > 1 && <Pager size={28} label={<>{d.offset + 1}–{Math.min(d.shown, d.offset + d.limit)} of {d.shown}</>} canPrev={!!page} canNext={page < pages - 1}
-          onPrev={() => setOffset(Math.max(0, offset - PAGE))} onNext={() => setOffset(offset + PAGE)} />}
+        {/* always there: how many rows match is read here, with one page too (its arrows then have nowhere to go) */}
+        <Pager size={28} label={<span data-count>{d.shown ? <>{d.offset + 1}–{Math.min(d.shown, d.offset + d.limit)} of {d.shown}</> : '0 of 0'}</span>} canPrev={!!page} canNext={page < pages - 1}
+          onPrev={() => setOffset(Math.max(0, offset - PAGE))} onNext={() => setOffset(offset + PAGE)} />
         <TextField w={phone ? '100%' : 200} type="search" data-find="queue" placeholder="Filter: text, seed or #hash" value={q} onChange={v => { setQ(v); applyQ(v); }} />
         <ToolbarField label="Order" title="List order">
           <SortControl width={phone ? 88 : 100} value={u.qsort} options={SORTS.map(([value, label]) => ({ value, label }))} desc={u.qdesc} directionless={!u.qsort}
