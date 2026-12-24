@@ -39,7 +39,7 @@ Keep this updated as tests are added.
 | Flow or control | Covered by | Edge cases still open |
 |---|---|---|
 | Submenus open beside the menu | app "the card menu, and its submenus" | |
-| Show only: Model, Seed, CFG and steps, Sampler, LoRA, No LoRA, Prompt, Clear all filters | gallery-menus "Show only" | Category and Prompt group (images with a named prompt) |
+| Show only: Model, Seed, CFG and steps, Sampler, LoRA, No LoRA, Prompt, Clear all filters; Category, Prompt group, Exact prompt | gallery-menus "Show only", "Show only for a named prompt" | |
 | Prompt: Copy hash, Copy positive prompt, Copy seed | gallery-menus "Prompt copies" | |
 | Copy file path, Open full size | gallery-menus "Prompt copies", "Open full size" | |
 | An image without metadata: no New task, Show only, Prompt, Open in canvas | gallery-menus "an image without metadata" | |

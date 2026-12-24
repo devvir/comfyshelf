@@ -238,3 +238,25 @@ test('Delete for good from the trash: the image asks first and is gone; Esc on t
   await expect(card(page, id)).toHaveCount(0);
   await expect(cards(page)).toHaveCount(28);
 });
+
+test('Show only for a named prompt: its category, its prompt group, and the exact prompt', async ({ page, request }) => {
+  const first = (await images(request)).find(x => x.path === FIRST)!;
+  const other = (await images(request)).find(x => x.has_meta && x.prompt_hash && x.prompt_hash !== first.prompt_hash)!;
+  // two prompts in one category, each its own group
+  expect((await request.put(`/api/prompts/${first.prompt_hash}`, { data: { alias: 'menu-test/cafe' } })).ok()).toBe(true);
+  expect((await request.put(`/api/prompts/${other.prompt_hash}`, { data: { alias: 'menu-test/street' } })).ok()).toBe(true);
+  await page.reload();
+  await expect(shown(page, 28)).toBeVisible();
+  const showOnly = async (entry: string | RegExp) => {
+    await card(page, first.id).click({ button: 'right' });
+    await menu(page).getByText('Show only').hover();
+    await sub(page, 'Show only').getByRole('menuitem', { name: entry }).click();
+  };
+  await showOnly('Category “menu-test”');
+  await expect(shown(page, await total(request, { prompt: 'cat:menu-test' }))).toBeVisible();
+  await expect(page.getByRole('tablist', { name: 'Gallery tabs' }).getByRole('tab').first()).toHaveText(/menu-test/);  // the filter in use
+  await showOnly('Prompt group “menu-test/cafe”');
+  await expect(shown(page, await total(request, { prompt: 'alias:menu-test/cafe' }))).toBeVisible();
+  await showOnly(/^Exact prompt #/);
+  await expect(shown(page, await total(request, { prompt: first.prompt_hash! }))).toBeVisible();
+});
