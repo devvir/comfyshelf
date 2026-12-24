@@ -32,7 +32,7 @@ there, in any language. The prompt helper splits it into parts and writes a prom
 | Long video, a prompt per part (Wan 2.2) | No | Best | One per part | About 5 seconds |
 | Long story from your words (Wan 2.2) | No | Best | Your story, split for you | About 5 seconds |
 | Long video with sound (LTX-2.5) | Yes | Less well over many parts | One per part | 8 seconds |
-| Long video with sound (MiniMax H3) | Yes, stereo | Well | One for the whole video | Blended, no seams |
+| Long video with sound (MiniMax H3) | Yes, stereo | Well | Your story, split for you | Blended, no seams |
 
 **Long video, a prompt per part** and **Long story from your words** make a video of any length from a picture. The
 video is made in parts of about five seconds. Each part continues the motion of the part before and keeps to the
@@ -49,8 +49,11 @@ own prompt. A face that leaves the frame for long may come back a little differe
 throughout, use the Wan 2.2 long video.
 
 **Long video with sound (MiniMax H3)** makes the whole video and its stereo sound as one, about five seconds at a
-time, each stretch blended into the next, so there are no seams. Describe the whole video in order in one prompt.
-Eight parts make about 30 seconds, and seventeen about a minute.
+time, each stretch blended into the next, so there are no seams. Write the whole story once, in order. The prompt
+helper splits it into one part for each stretch, and each stretch is made from its own part.
+
+Eight parts make about 30 seconds, and seventeen about a minute. Each part is about three and a half seconds of the
+story, so choose enough parts for what happens in it. A story with less action than parts is slowed down.
 
 The templates that make a few seconds with sound, **LTX-2.5, with sound** and **MiniMax H3, with sound**, show
 **Seconds** in New task.

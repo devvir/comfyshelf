@@ -130,6 +130,13 @@ def test_a_long_h3_video_is_one_video_made_a_window_at_a_time(env, monkeypatch):
     assert info["parts"]["value"] == 17 and info["model"] == "minimax_h3_fl2va_pruned_int8_convrot.safetensors" and not info["problem"]
     g = generate.plan(c, row, {"workflow": f"{base}?parts=17", "seed_mode": "list", "seed_spec": "1", "prompt": {"positive": "She waves."}}, client)["send"][0]["graph"]
     assert [n["inputs"]["value"] for n in g.values() if n.get("_meta", {}).get("title") == "Frames"] == [124 + 16 * 85]  # about a minute
+    # the story typed is split into a part for each window, and each window is made from its own part: given the
+    # whole story, every window acted out its opening (one clip and sixteen variations of it)
+    assert [n["inputs"]["value"] for n in g.values() if n.get("_meta", {}).get("title") == "Prompt"] == ["She waves."]
+    assert [n["inputs"]["split_conds_to_windows"] for n in g.values() if n["class_type"] == "MiniMaxH3ContextWindows"] == [True]
+    told = [n for n in g.values() if n["class_type"] == "MiniMaxH3ImageToVideo"]
+    assert len(told) == 17 and len({json.dumps(n["inputs"]["prompt"]) for n in told}) == 17
+    assert all(g[n["inputs"]["prompt"][0]]["class_type"] == "RegexExtract" for n in told)
 
 
 def test_the_shipped_entries_name_templates_that_exist():
