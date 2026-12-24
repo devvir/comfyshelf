@@ -19,7 +19,14 @@ function score(d: NodeDef, words: string[]): number {
   return (disp === q || name === q ? 100 : 0) + (disp.startsWith(q) || name.startsWith(q) ? 50 : 0) - disp.length / 100;
 }
 
+/** The search for a node to add. Closed, it is nothing: the list of every node is read and sorted only while it is
+ * open (it used to be sorted again at every keystroke anywhere on the canvas). */
 export function NodeSearch() {
+  const open = useCanvas(c => !!c.search);
+  return open ? <Search /> : null;
+}
+
+function Search() {
   const at = useCanvas(c => c.search);
   const { data } = useCanvasNodes();
   const [q, setQ] = useState(''), [i, setI] = useState(0);

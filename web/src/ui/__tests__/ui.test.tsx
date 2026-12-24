@@ -40,6 +40,20 @@ describe('Dropdown', () => {
     const gone = render(<Dropdown value="gone.safetensors" onChange={() => {}} data={['a']} aria-label="g" />);
     expect((gone.querySelector('input[aria-label="g"]') as HTMLInputElement).value).toBe('gone.safetensors');
   });
+
+  it('builds its entries as it opens, not while closed, and of a very long list the first few hundred', async () => {
+    const files = Array.from({ length: 1500 }, (_, i) => `model_${String(i).padStart(4, '0')}.safetensors`);
+    const el = render(<Dropdown value={files[900]} onChange={() => {}} data={files} aria-label="big" />);
+    const input = el.querySelector('input[aria-label="big"]') as HTMLInputElement;
+    expect(input.value).toBe(files[900]);                              // the chosen one shows, of a closed list
+    const mine = () => [...document.querySelectorAll('[role="option"]')].map(o => o.textContent ?? '').filter(t => /^model_|more:/.test(t));
+    expect(mine().length).toBeLessThanOrEqual(1);                      // closed: at most the chosen one
+    act(() => { input.focus(); input.click(); });
+    await frame();
+    const shown = mine();
+    expect(shown.length).toBe(301);                                    // 300 of them, and the line that says the rest
+    expect(shown.at(-1)).toBe('1,200 more: type to narrow');
+  });
 });
 
 describe('FormRow', () => {
