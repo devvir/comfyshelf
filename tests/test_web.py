@@ -1226,10 +1226,21 @@ def test_manager_routes_and_applying_through_the_builder(monkeypatch):
     threading.Thread(target=b.serve_forever, daemon=True).start()
     monkeypatch.setenv("BUILDER_URL", f"http://127.0.0.1:{b.server_address[1]}")
     fc = FakeComfy(TMP / "images" / ".staging")
-    srv = fc.serve()
-    context.comfy_client = comfy.Client(f"http://127.0.0.1:{srv.server_address[1]}")
+    srv, ws = fc.serve(), fc.serve_ws()
+    url = f"http://127.0.0.1:{srv.server_address[1]}"
+    context.comfy_client = comfy.Client(url)
+    # the engine's own connection to ComfyShelf, which says whether it is there (routes/manager.py _up)
+    from app import engines as engines_mod
+    from app.monitor import Monitor
+    live = Monitor(url, "shelf-test", ws_url=f"ws://127.0.0.1:{ws.socket.getsockname()[1]}/ws")
+    monkeypatch.setattr(engines_mod.machine.first, "monitor", live)
+    live.start()
     try:
         with TestClient(web.app) as c:
+            for _ in range(100):
+                if live.connected:
+                    break
+                time.sleep(0.05)
             e = c.get("/api/manager/engine").json()
             assert e["comfyui"] == "v0.47.2" and e["running"]["up"]
             assert [(p["dir"], p["notes"], p["loaded"]) for p in e["packs"]] == [("ComfyUI-Impact-Pack", ["FaceDetailer"], True)]
@@ -1250,7 +1261,7 @@ def test_manager_routes_and_applying_through_the_builder(monkeypatch):
             assert c.post("/api/manager/free").json() == {"ok": True} and fc.freed
             assert c.post("/api/manager/downloads", json={"url": "https://example.com/x.safetensors", "folder": "../up"}).status_code == 400
     finally:
-        srv.shutdown(); b.shutdown()
+        srv.shutdown(); b.shutdown(); ws.shutdown(); live.stop()
 
 
 def test_importing_a_comfyui_asks_the_builder(monkeypatch):

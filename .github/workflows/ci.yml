@@ -296,6 +296,9 @@ jobs:
       - name: The Manager adds a node pack, the builder rebuilds the engine with it
         run: |
           web=http://127.0.0.1:8865 engine=http://127.0.0.1:8288 key="X-Shelf-Token: $(sed -n 's/^SHELF_TOKEN=//p' .env)"
+          # the Manager goes by the engine's own connection to ComfyShelf, back within seconds of the engine: asked until it is
+          loaded="import json, sys; d = json.load(sys.stdin); assert d['running']['up'] and all(p['loaded'] for p in d['packs']), d"
+          for i in $(seq 30); do curl -sf $web/api/manager/engine | python3 -c "$loaded" 2>/dev/null && break; sleep 2; done
           curl -sf $web/api/manager/engine | python3 -c "import json, sys; d = json.load(sys.stdin); assert d['pending']['known'] and not d['pending']['added'], d; assert all(p['loaded'] for p in d['packs']), d"
           curl -sf -X POST $web/api/manager/packs -H 'content-type: application/json' -d '{"url": "https://github.com/evanspearman/ComfyMath"}'
           curl -sf $web/api/manager/engine | python3 -c "import json, sys; d = json.load(sys.stdin); assert d['pending']['added'] == ['https://github.com/evanspearman/ComfyMath'], d"
@@ -304,6 +307,7 @@ jobs:
           python3 -c "import json; d = json.load(open('/tmp/build.json')); print('\n'.join(d['log'][-30:])); assert d['ok'], d['step']"
           for i in $(seq 120); do curl -sf -H "$key" $engine/object_info/CM_BoolToInt | grep -q CM_BoolToInt && break; sleep 2; done
           curl -sf -H "$key" $engine/object_info/CM_BoolToInt | grep -q CM_BoolToInt
+          for i in $(seq 30); do curl -sf $web/api/manager/engine | python3 -c "$loaded" 2>/dev/null && break; sleep 2; done
           curl -sf $web/api/manager/engine | python3 -c "import json, sys; d = json.load(sys.stdin); assert not d['pending']['added'] and all(p['loaded'] for p in d['packs']), d"
       - name: The Manager's Import brings in a ComfyUI install (the builder runs ./shelf import here)
         run: |
