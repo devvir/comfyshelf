@@ -1,6 +1,6 @@
 // The page in a real browser against a real server (tests/e2e_server.py: 28 demo images with metadata, a
 // stand-in ComfyUI whose queue holds still). Each test leaves the server as it found it.
-import { expect, settledBox, test, type Locator, type Page } from './fixtures';
+import { expect, reaches, settledBox, test, type Locator, type Page } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   page.on('dialog', d => { throw new Error(`native ${d.type()} dialog: ${d.message()}`); });  // confirmations are the app's own
@@ -2121,13 +2121,12 @@ test('the Matrix sorted Custom: rows and columns dragged into place, kept when a
   // a row's name: each part on a line of its own, never wrapped
   await expect(table.locator('tbody th').first()).toHaveCSS('white-space', 'nowrap');
   // the first row one place down, with its handle and the keys (a drag does the same)
-  await table.locator('tbody th').first().getByRole('button', { name: /^Move / }).focus();
-  await page.keyboard.press('ArrowDown');
+  // focused and pressed in one step: a row drawn again as its pictures arrive would lose a focus given before
+  await table.locator('tbody th').first().getByRole('button', { name: /^Move / }).press('ArrowDown');
   const rows1 = [rows0[1], rows0[0], ...rows0.slice(2)];
   await expect.poll(rowNames).toEqual(rows1);
   if (cols0.length > 1) {
-    await table.locator('thead th').nth(1).getByRole('button', { name: /^Move / }).focus();
-    await page.keyboard.press('ArrowRight');
+    await table.locator('thead th').nth(1).getByRole('button', { name: /^Move / }).press('ArrowRight');
     await expect.poll(colNames).toEqual([cols0[1], cols0[0], ...cols0.slice(2)]);
   }
   // another sort, then Custom again: as it was left
@@ -2159,7 +2158,8 @@ test('a row dragged past the bottom of the gallery scrolls it, and goes in a row
   await expect(table.locator('tbody tr[data-sorting]')).toHaveCount(1);  // the drag is under way
   await page.mouse.move(grip.x + grip.width / 2, box.y + box.height + 30, { steps: 4 });  // past the bottom, held there
   await expect.poll(() => view.evaluate(el => el.scrollTop + el.clientHeight >= el.scrollHeight - 1), { timeout: 10_000 }).toBe(true);
-  await page.mouse.move(grip.x + grip.width / 2, box.y + box.height - 40, { steps: 3 });  // on the last row, below its middle
+  const lastRow = await settledBox(table.locator('tbody tr').last());  // where the last row is, once scrolled into view
+  await page.mouse.move(grip.x + grip.width / 2, lastRow.y + lastRow.height * 0.75, { steps: 3 });  // on the last row, below its middle
   await page.mouse.up();
   await expect.poll(rowNames).toEqual([...rows0.slice(1), rows0[0]]);
   // and back up: held on the toolbar above the rows, the gallery scrolls up to the first
@@ -2673,7 +2673,8 @@ test('a video plays in the side panel, fits it, and zooms as a picture does', as
   await expect(menu(page)).toHaveCount(0);
   // its frames along a strip: a press near the end takes the video there, paused
   await expect(panel.locator('img[src^="/test-frame/"]')).toHaveCount(8);
-  const lastFrame = await settledBox(panel.locator('img[src^="/test-frame/7"]'));  // the strip's last picture, clear of its handles
+  const last = panel.locator('img[src^="/test-frame/7"]'), lastFrame = await settledBox(last);  // the strip's last picture, clear of its handles
+  await reaches(last.locator('xpath=../..'), lastFrame.x + lastFrame.width / 2, lastFrame.y + lastFrame.height / 2);  // the strip, under its pictures
   await page.mouse.click(lastFrame.x + lastFrame.width / 2, lastFrame.y + lastFrame.height / 2);
   // there, and paused: playing on its own would pass 1.6 seconds too, but never stop
   await expect.poll(() => video.evaluate(e => { const v = e as HTMLVideoElement; return v.paused && v.currentTime > 1.6; })).toBe(true);

@@ -1,6 +1,6 @@
 // The canvas: workflows opened (from an image, from a file), edited, saved, run on the stand-in engine.
 import { readFileSync } from 'fs';
-import { expect, settledBox, test, type Locator, type Page, type Route } from './fixtures';
+import { expect, reaches, settledBox, test, type Locator, type Page, type Route } from './fixtures';
 
 /** A click on a number on a node, where it shows: the layer over it (for dragging) takes the click, as in ComfyUI. */
 async function tap(field: Locator) {
@@ -378,7 +378,9 @@ test('a node resizes from any side or corner, selected or not', async ({ page })
   await expect(node).not.toHaveClass(/selected/);
   const drag = async (from: (b: { x: number; y: number; width: number; height: number }) => [number, number], dx: number, dy: number) => {
     const b = await settledBox(node), [x, y] = from(b);  // the canvas fits itself into view as it opens
-    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx / 2, y + dy / 2); await page.mouse.move(x + dx, y + dy); await page.mouse.up();
+    await reaches(node, x, y);
+    // at a person's pace: moves in steps, as a hand makes them, each after the page has taken the one before
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 6 }); await page.mouse.up();
     return [b, (await node.boundingBox())!] as const;
   };
   let [was, now] = await drag(b => [b.x + b.width - 1, b.y + b.height - 1], 40, 40);   // a corner: both ways

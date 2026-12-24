@@ -22,3 +22,14 @@ export async function settledBox(target: import('@playwright/test').Locator) {
   }, { intervals: [100, 100, 200, 300, 500] }).toBe(true);
   return box!;
 }
+
+/** That a press at (x, y) reaches target: the element on top there is target or inside it. Otherwise the test stops
+ * and says what is on top, instead of failing later for a press that went to something else. */
+export async function reaches(target: import('@playwright/test').Locator, x: number, y: number) {
+  const top = await target.evaluate((el, [px, py]) => {
+    const at = document.elementFromPoint(px, py);
+    if (at && (at === el || el.contains(at))) return '';
+    return at ? `${at.tagName.toLowerCase()}.${String(at.className).split(' ')[0]} "${(at.textContent ?? '').trim().slice(0, 40)}"` : 'nothing';
+  }, [x, y]);
+  expect(top, `a press at (${Math.round(x)}, ${Math.round(y)}) would reach ${top} instead`).toBe('');
+}
