@@ -977,7 +977,9 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                 assert ff.status_code == 200 and ff.headers["content-type"] == "image/webp"
                 r = c.post("/api/apply", json={"path": "local:shelf/Video/wan22_fix_identity.json", "image_ids": [vid["id"]]})
                 assert r.status_code == 422 and r.json()["detail"] == "Click where the person is on the first frame."
-                # Extend twice from the same video: two tries, neither a repeat of the other (a new seed each)
+                # Extend twice from the same video: two tries, neither a repeat of the other (a new seed each). The queue
+                # held meanwhile: the jobs counted below are all still in it, however slow the machine
+                c.put("/api/queue/paused", json={"paused": True})
                 from unittest import mock
                 with mock.patch("app.routes.applying.graph_mod.check", lambda job, defs: []):  # an engine with Wan 2.2
                     extend = "local:shelf/Video/wan22_extend_video.json"
@@ -1031,6 +1033,7 @@ def test_canvas_opens_saves_and_runs_a_workflow():
             finally:
                 q = c.get("/api/queue").json()  # what these checks queued: cancelled, so the runs below do not wait behind it
                 c.post("/api/queue/cancel", json={"ids": [j["id"] for j in q["running"] + q["pending"] if j.get("id") != "other"]})
+                c.put("/api/queue/paused", json={"paused": False})
                 video.unlink(missing_ok=True)
                 jobs_mod.run_now("scan", context.settings)
             from tests import samples
