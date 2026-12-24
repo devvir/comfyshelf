@@ -5,11 +5,12 @@ import { useWorkflowFiles } from '../../api/queries';
 import type { GenPlan, GenTemplate } from '../../api/types';
 import { FormRow, IconButton, Segmented, SettingField, showMenuAt, Thumb } from '../../ui';
 import { usePreviewUrl } from '../preview/LivePreview';
+import { plural } from '../../lib/format';
 
 export function PlanLine({ plan, error, checking }: { plan: GenPlan | null; error: string | null; checking: boolean }) {
   if (error) return <div className="bad" title={error}>{error}</div>;
   if (checking || !plan) return <div>{checking ? 'checking…' : ''}</div>;
-  const parts = [`${plan.send} new job${plan.send === 1 ? '' : 's'}`];
+  const parts = [`${plural(plan.send, 'new job')}`];
   if (plan.exist) parts.push(`${plan.exist} already exist${plan.exist === 1 ? 's' : ''}`);
   if (plan.trashed) parts.push(`${plan.trashed} in the trash`);
   if (plan.queued) parts.push(`${plan.queued} already queued`);

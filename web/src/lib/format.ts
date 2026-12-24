@@ -35,7 +35,9 @@ export const stars = (n: number | null | undefined) => n ? '★'.repeat(n) : '';
 const COMPACT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
 export const count = (n: number | null | undefined) => n == null ? '' : COMPACT.format(n);
 export const exact = (n: number | null | undefined) => n != null && Math.abs(n) >= 1000 ? n.toLocaleString() : undefined;
-export const plural = (n: number, word: string, many = word + 's') => `${n} ${n === 1 ? word : many}`;
+/** A word as a count calls it: "job" for 1, "jobs" for any other (0 too). plural: with the count, "3 jobs". */
+export const counted = (n: number, word: string, many = word + 's') => n === 1 ? word : many;
+export const plural = (n: number, word: string, many = word + 's') => `${n} ${counted(n, word, many)}`;
 
 /** "category/name" -> ["category/", "name"]; no category: ["", alias]. */
 export function aliasParts(a: string | null | undefined): [string, string] {

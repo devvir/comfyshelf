@@ -9,7 +9,7 @@ import { client, ok } from '../../api/client';
 import { lookOnly, refresh } from '../../api/queries';
 import type { Card } from '../../api/types';
 import { ask, copy, type MenuEntry, type MenuEvent, showMenu, toast, toastError, working } from '../../ui';
-import { count, isVideo, noun, num, shortHash, stars, things } from '../../lib/format';
+import { count, isVideo, noun, num, plural, shortHash, stars, things } from '../../lib/format';
 import { convertMenu } from '../convert/menu';
 import { mergeEntry } from '../merge/menu';
 import { editEntry } from '../editor/menu';
@@ -281,14 +281,14 @@ export async function deleteImages(all: Card[], forGood = false) {
 
 /** The jobs of cards not generated yet cancelled (Delete on queued cards): taken out of the queue, or stopped. */
 async function cancelJobs(cards: Card[]) {
-  const n = `${cards.length} job${cards.length > 1 ? 's' : ''}`;
+  const n = `${plural(cards.length, 'job')}`;
   if (!await ask({ title: `Cancel ${n}?`, message: cards.length === 1 ? 'The job will be cancelled.' : `The ${cards.length} jobs will be cancelled.`,
     action: `Cancel ${n}`, danger: true, cancel: 'Keep' })) return;
   const ids = cards.map(x => x.id), was = { picked: session().picked, current: session().current, detail: session().detail };
   moveOn(nextAfter(ids));
   try {
     const r = await hopeful(cardsGone(ids), () => ok(client.POST('/api/queue/cancel', { body: { ids: cards.map(x => x.making!) } })));
-    toast(`${r.cancelled} job${r.cancelled === 1 ? '' : 's'} cancelled.`);
+    toast(`${plural(r.cancelled, 'job')} cancelled.`);
   } catch (e) { session().set(was); toastError(e); }
   refresh.queue(); refresh.images();
 }

@@ -65,7 +65,8 @@ Status: open. Owner: `shelf.family_source` (it is the one that knows the correct
 - `lib/format.ts` has `plural` and `things` (images, videos, files), yet 37 sentences in 19 files count by hand
   (`n === 1 ? '' : 's'`).
 
-Status: open. Owner: `plural` and `things`; every hand-made plural goes through them.
+Status: done. Owner: `lib/format.ts` (`plural`, `counted` for a count shown apart, `things` for files); none made by
+hand is left. (Several said "0 job", from `n > 1 ? 's' : ''`.)
 
 ## Found but not yet looked into
 

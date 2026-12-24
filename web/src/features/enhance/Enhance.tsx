@@ -3,7 +3,7 @@
 // shown. Whatever the settings (Tools > Enhance) say is only what the window starts with: the model, the sampling, each
 // step and the upscaling on top are all set here. Ctrl+click in the menu queues at once (Shift+click: at
 // the top), unless ComfyUI lacks something: then the window opens to say what, with a Download or Install beside each.
-import { num } from '../../lib/format';
+import { num, plural } from '../../lib/format';
 import { useEffect, useRef, useState } from 'react';
 import { Text } from '../../ui';
 import { client, errorText, ok } from '../../api/client';
@@ -30,7 +30,7 @@ async function submit(t: EnhanceInfo, ids: number[], body: Record<string, unknow
   const r = await ok(client.POST('/api/enhance', { body: { image_ids: ids, kind: t.kind, front, ...body } }));
   if (r.error && !r.sent) throw new Error(r.error);
   const skipped = r.exists + r.queued + r.failed;
-  toast(`${r.sent} ${t.label} job${r.sent === 1 ? '' : 's'} queued${front ? ' at the top' : ''}.${skipped ? ` ${skipped} image${skipped === 1 ? '' : 's'} skipped.` : ''}`);
+  toast(`${plural(r.sent, `${t.label} job`)} queued${front ? ' at the top' : ''}.${skipped ? ` ${plural(skipped, 'image')} skipped.` : ''}`);
   if (r.error) toast(`Queueing stopped: ${r.error}`);
   if (r.sent) { autoOpenPreview(); refresh.queue(); }
   return r.sent > 0;

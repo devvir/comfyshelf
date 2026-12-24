@@ -13,6 +13,7 @@ import { Button, FormRow, FormSection, Hint, Table, Tag, toast, Toggle } from '.
 import { useAccess } from '../access/AccessGate';
 import { canInstall, canPush, install, installed, ios, myEndpoint, onOffer, secure, turnOff, turnOn } from './device';
 import { useUi } from '../../store/ui';
+import { plural } from '../../lib/format';
 
 const KEY = ['notify'];
 const read = () => ok(client.GET('/api/notify'));
@@ -64,7 +65,7 @@ function ThisDevice() {
       {blocked ? <Hint>{blocked}</Hint> : <Group gap="sm">
         <Toggle label="Notifications on this device" checked={!!here} disabled={!data || busy} onChange={flip} />
         {!!data?.devices.length && <Button size="compact-sm" onClick={async () => {
-          try { const r = await ok(client.POST('/api/notify/test')); toast(`Sent to ${r.devices} device${r.devices === 1 ? '' : 's'}`); } catch (e) { toast(errorText(e)); }
+          try { const r = await ok(client.POST('/api/notify/test')); toast(`Sent to ${plural(r.devices, 'device')}`); } catch (e) { toast(errorText(e)); }
         }}>Send a test</Button>}
       </Group>}
     </FormRow>

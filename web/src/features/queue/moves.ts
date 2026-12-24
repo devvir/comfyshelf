@@ -5,12 +5,13 @@ import { refresh } from '../../api/queries';
 import { isRoot } from '../../app/who';
 import { toast, toastError, type MenuEntry } from '../../ui';
 import { runOnEntries } from './Cards';
+import { plural } from '../../lib/format';
 
 /** These jobs moved as one block, in this order, to the top or the bottom of the queue. */
 export async function moveJobs(ids: string[], to: 'top' | 'bottom') {
   try {
     const r = await ok(client.POST('/api/queue/move', { body: { ids, to } }));
-    const n = (k: number) => `${k} job${k === 1 ? '' : 's'}`;
+    const n = (k: number) => `${plural(k, 'job')}`;
     const where = to === 'top' ? 'to the top of the queue' : 'to the bottom of the queue';
     toast(r.moved ? `${n(r.moved)} moved ${where}.${r.skipped ? ` ${n(r.skipped)} had already started.` : ''}`
       : r.skipped ? `${ids.length === 1 ? 'This job has' : `The ${n(ids.length)} have`} already started.` : `Already ${to === 'top' ? 'at the top' : 'at the bottom'} of the queue.`);

@@ -1,6 +1,6 @@
 // Naming prompts: an alias for one or several prompts ("category/name" puts it in a category), renaming
 // a category, and keeping the sidebar's selection on what was renamed.
-import { things } from '../../lib/format';
+import { plural, things } from '../../lib/format';
 import { client, ok } from '../../api/client';
 import { refresh } from '../../api/queries';
 import { hopeful, over } from '../../api/hopeful';
@@ -43,7 +43,7 @@ export function nameImages(items: Card[]) {
   const oldValues = [...new Set(sel.map(x => x.prompt_alias ? 'alias:' + x.prompt_alias : x.prompt_hash!))];
   session().set({ alias: {
     hashes, current: aliases.length === 1 ? aliases[0] : '',
-    text: `${things(items)}, ${hashes.length} prompt${hashes.length > 1 ? 's' : ''}`,
+    text: `${things(items)}, ${plural(hashes.length, 'prompt')}`,
     save: a => saveAlias(hashes, a, oldValues),
   } });
 }

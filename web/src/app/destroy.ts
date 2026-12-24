@@ -39,6 +39,6 @@ async function offerForgetting(names: string[]) {
     message: one ? `${listed} has no images, videos or queued jobs any more.` : `${listed} They have no images, videos or queued jobs any more.`,
     action: one ? 'Delete collection' : 'Delete collections', cancel: 'Keep' })) return;
   const r = await ok(client.POST('/api/labels/collections/forget', { body: { names } }));
-  toast(`${r.forgotten.length} collection${r.forgotten.length === 1 ? '' : 's'} deleted.`);
+  toast(`${plural(r.forgotten.length, 'collection')} deleted.`);
   refresh.images();
 }

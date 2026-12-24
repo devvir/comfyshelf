@@ -6,7 +6,7 @@ import { Group, Text } from '../../ui';
 import { client, ok } from '../../api/client';
 import { refresh, usePrompts } from '../../api/queries';
 import type { PromptRow } from '../../api/types';
-import { natural } from '../../lib/format';
+import { natural, plural } from '../../lib/format';
 import { useUi } from '../../store/ui';
 import { BatchRewrite } from '../prompting/BatchRewrite';
 import { Accordion, Button, Check, InlineEdit, SectionTitle, Suggest, TabView, Table, tableText, toastError, useChecks, useGrown } from '../../ui';
@@ -47,7 +47,7 @@ export function PromptsView() {
   for (const [alias, members] of groups) { const c = alias.split('/')[0]; const l = cats.get(c); if (l) l.push([alias, members]); else cats.set(c, [[alias, members]]); }
   const top = [...cats.keys()].sort(natural);
   const group = (alias: string, members: PromptRow[], name = alias) => <Accordion.Item key={alias} value={alias}>
-    <Accordion.Control><b>{name}</b> <Text span size="sm" c="dimmed">{members.length} prompt{members.length > 1 ? 's' : ''} · {imgs(members)} images</Text></Accordion.Control>
+    <Accordion.Control><b>{name}</b> <Text span size="sm" c="dimmed">{plural(members.length, 'prompt')} · {plural(imgs(members), 'file')}</Text></Accordion.Control>
     <Accordion.Panel>
       <Group mb={6}><InlineEdit label="Name" value={alias} suggestions={list} save={a => setAlias(members.map(p => p.hash), a)} /></Group>
       <PromptTable rows={members} picked={picked} setPicked={setPicked} list={list} />
@@ -72,7 +72,7 @@ export function PromptsView() {
       gs.sort(([a], [b]) => Number(a !== c) - Number(b !== c) || natural(a, b));
       const all = gs.flatMap(([, ms]) => ms);
       return <Accordion.Item key={'cat:' + c} value={'cat:' + c}>
-        <Accordion.Control><b>{c}</b> <Text span size="sm" c="dimmed">{gs.length} names · {all.length} prompt{all.length > 1 ? 's' : ''} · {imgs(all)} images</Text></Accordion.Control>
+        <Accordion.Control><b>{c}</b> <Text span size="sm" c="dimmed">{gs.length} names · {plural(all.length, 'prompt')} · {plural(imgs(all), 'file')}</Text></Accordion.Control>
         <Accordion.Panel>
           <Group mb={6}><InlineEdit label="Category" value={c} save={async n => {
             const r = await saveCategory(c, n);

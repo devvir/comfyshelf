@@ -24,7 +24,7 @@ import {
   ask, askText, Button, ChipGroup, ComfySelect, Dialog, DialogBody, DialogHeader, DialogLayout, Dropdown, FormGrid, FormRow, GhostButton, Hint, IconButton, LoraList, MoreSettings, Segmented, Notice, NumberField, QueueFooter, ScopePicker, SectionTitle, SeedsPicker, SettingField, TextArea, TextBlock, toast, toastError,
 } from '../../ui';
 import { galleryItems, useGalleryPage } from '../gallery/useGallery';
-import { isVideo, shortName } from '../../lib/format';
+import { isVideo, plural, shortName } from '../../lib/format';
 import { carry, filled, formFrom, lorasOut, promptChanged, sameLoras, type Form } from './form';
 import { OpenWorkflow, PassSettings, PlanLine, ThumbOrPreview } from './parts';
 import { useInMore } from '../task/more';
@@ -194,7 +194,7 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
       sent.current = key;
       if (!r.error && !r.failed) setSentKey(key);  // all of it is queued: done, until the form changes
       const skipped = r.skipped_existing + r.skipped_trashed + r.skipped_queued;
-      toast(`${r.sent} job${r.sent === 1 ? '' : 's'} queued${front ? ' at the top' : ''}.${skipped ? ` ${skipped} skipped as duplicates.` : ''}${r.failed ? ` ${r.failed} could not be queued.` : ''}`);
+      toast(`${plural(r.sent, 'job')} queued${front ? ' at the top' : ''}.${skipped ? ` ${skipped} skipped as duplicates.` : ''}${r.failed ? ` ${r.failed} could not be queued.` : ''}`);
       if (r.error) toast(`Queueing stopped: ${r.error}`);
       autoOpenPreview(); refresh.queue();
       again();  // what's new now
@@ -432,7 +432,7 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
       status={<PlanLine plan={plan} error={planError} checking={checking} />}
       why={t ? whyBlocked({ engine: t.comfy.ok, problem: t.problem, missing: t.missing.length + (t.nodes?.length ?? 0) + stepNeeds.filter(m => !m.optional).length }) : null}
       busy={sending} disabled={blocked || done || (!!plan && !plan.send) || (!plan && !checking)}
-      label={done ? 'Nothing new' : plan && !checking ? plan.send ? `Queue ${plan.send} job${plan.send === 1 ? '' : 's'}` : 'Nothing new' : 'Queue'} />
+      label={done ? 'Nothing new' : plan && !checking ? plan.send ? `Queue ${plural(plan.send, 'job')}` : 'Nothing new' : 'Queue'} />
     {rewrite && <RewriteWindow opened text={form.prompt[rewrite] || fromImage} family={tt.family} parts={inParts || undefined} onUse={v => setPrompt(rewrite, v, rewrite === 'g')} onClose={() => setRewrite(null)} />}
     {describe && tt.image_id && <RewriteWindow opened text="" family={tt.family} picture={{ id: tt.image_id, video: (tt.kind ?? '').endsWith('v') }}
       onUse={v => setPrompt(describe, v, describe === 'g')} onClose={() => setDescribe(null)} />}

@@ -4,7 +4,7 @@
 import { client, ok } from '../../api/client';
 import { queryClient, refresh } from '../../api/queries';
 import type { Applicable, Card } from '../../api/types';
-import { isVideo } from '../../lib/format';
+import { isVideo, plural } from '../../lib/format';
 import { autoOpenPreview } from '../../store/session';
 import { create } from 'zustand';
 import { toast, toastError, type MenuEntry, type MenuEvent, type Seeds } from '../../ui';
@@ -54,7 +54,7 @@ export async function queue(req: ApplyRequest, front: boolean, values: Record<st
   keep = false) {
   const { path, menu, ids, artifact, retry } = req;
   const r = await ok(client.POST('/api/apply', { body: { path, image_ids: ids, artifact, retry: !!retry, front, values, seeds, keep_original: keep } }));
-  toast(`${r.sent} ${menu} job${r.sent === 1 ? '' : 's'} queued${front ? ' at the top' : ''}.${r.skipped ? ` ${r.skipped} file${r.skipped === 1 ? ' was' : 's were'} skipped.` : ''}`);
+  toast(`${plural(r.sent, `${menu} job`)} queued${front ? ' at the top' : ''}.${r.skipped ? ` ${plural(r.skipped, 'file was', 'files were')} skipped.` : ''}`);
   if (r.sent) { autoOpenPreview(); refresh.queue(); }
 }
 

@@ -3,7 +3,7 @@
 // dismissed. Opened from the Queue tab.
 import { Fragment, useState } from 'react';
 import { errorText } from '../../api/client';
-import { at } from '../../lib/format';
+import { at, plural } from '../../lib/format';
 import { session } from '../../store/session';
 import { openJob } from '../canvas/actions';
 import { AliasText, ask, Button, Dialog, ExpandButton, Group, Stack, Table, Text, toast, toastError } from '../../ui';
@@ -12,7 +12,7 @@ import s from './Failed.module.css';
 
 type Job = ReturnType<typeof useFailedList>['data'] extends infer D ? D extends { jobs: (infer J)[] } ? J : never : never;
 const PAGE = 50;
-const jobs = (n: number) => `${n} job${n === 1 ? '' : 's'}`;
+const jobs = (n: number) => `${plural(n, 'job')}`;
 
 /** Queue again, Queue first, New task, Dismiss: for one job, a group or all. tasks: how many of the jobs New task can
  *  open (those that make an image or a video): none, and New task is not offered (an Inspect job has nothing to show there). */

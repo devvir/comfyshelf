@@ -4,7 +4,7 @@
 // with "Use the prompt's" to remove it. Other attributes belong to each image (or go with a job to its images).
 // One field for each attribute the user shows in the side panel; one the user put in the menu is there instead.
 // Only the fields changed are saved, so a field where the selection differs ("Mixed") stays as each has it.
-import { noun } from '../../lib/format';
+import { noun, plural } from '../../lib/format';
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Group, Loader } from '../../ui';
@@ -120,7 +120,7 @@ export function EditAttribute() {
   }, [target]);  // eslint-disable-line react-hooks/exhaustive-deps
   if (!target || !all || !attrs.length || !images.length) return null;
   const n = images.length, what = images.every(i => i.making) ? 'job' : 'image';
-  const sub = `${n} ${what}${n === 1 ? '' : 's'}`;
+  const sub = plural(n, what);
   const title = target.attr ? attrs[0].label : 'Attributes';
   const waiting = shared.isPending && shared.fetchStatus !== 'idle';
   if (waiting || shared.isError) return <Dialog opened onClose={close} title={title} subtitle={sub} size={560}>

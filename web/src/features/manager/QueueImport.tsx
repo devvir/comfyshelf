@@ -9,6 +9,7 @@ import { useEvent } from '../../lib/events';
 import type { components } from '../../api/schema';
 import { Button, Dialog, EngineNotice, Hint, KeyValues, Notice, ProgressBar, SectionTitle, TextField, toastError } from '../../ui';
 import { PacksFor } from './PacksFor';
+import { plural } from '../../lib/format';
 
 type Check = components['schemas']['QueueCheck'];
 
@@ -59,9 +60,9 @@ export function QueueImport() {
       <Hint>{st.added} queued{st.skipped ? ` · ${st.skipped} already queued` : ''}{st.lacking ? ` · ${st.lacking} need missing nodes` : ''}{st.failed ? ` · ${st.failed} rejected` : ''} · {st.done} of {st.total}</Hint>
     </Group>}
     {st && !st.running && Object.keys(st.missing).length > 0 && <Notice tone="warn" title="Missing nodes">
-      {Object.entries(st.missing).map(([t, n]) => <div key={t}>{t}: {n} job{n === 1 ? '' : 's'}</div>)}
+      {Object.entries(st.missing).map(([t, n]) => <div key={t}>{t}: {plural(n, 'job')}</div>)}
       <Group gap="sm" mt={6}><Button size="xs" tone="primary" onClick={() => setPacks(true)}>Install...</Button>
-        {st.source && <Button size="xs" onClick={() => { if (st.url) setUrl(st.url); bring(st.source as 'comfyui' | 'manager', st.url ?? url); }}>Import the {st.lacking} remaining job{st.lacking === 1 ? '' : 's'}</Button>}</Group>
+        {st.source && <Button size="xs" onClick={() => { if (st.url) setUrl(st.url); bring(st.source as 'comfyui' | 'manager', st.url ?? url); }}>Import the {plural(st.lacking, 'remaining job')}</Button>}</Group>
     </Notice>}
     {st && Object.keys(st.reasons).length > 0 && <Notice tone="warn" title="Rejected by the engine">{Object.entries(st.reasons).map(([r, n]) => <div key={r}>{n} × {r}</div>)}</Notice>}
     <Dialog opened={packs} onClose={() => setPacks(false)} title="Missing nodes" subtitle={Object.keys(st?.missing ?? {}).join(', ')} size={760}>

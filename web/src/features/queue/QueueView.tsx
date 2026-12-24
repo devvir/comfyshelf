@@ -8,7 +8,7 @@ import { client, ok } from '../../api/client';
 import { queryClient, refresh, refreshQueueSums, useQueue, useQueueFinished, useQueueTotals, useStatus } from '../../api/queries';
 import { lastQueue, useLastQueue } from './last';
 import type { QueueData, QueueJob } from '../../api/types';
-import { at, dur } from '../../lib/format';
+import { at, dur, plural } from '../../lib/format';
 import { dragToComfy, jobWorkflowUrl } from '../../lib/comfy';
 import { openJob } from '../canvas/actions';
 import { FailedButton } from '../failed/FailedButton';
@@ -187,22 +187,22 @@ function move(ids: string[], to: string, ref?: string) {
   if (!ids.length) return;
   // said only when it did not go as shown: the list itself is the answer
   return act(jobsMoved(ids, to, ref, inQueueOrder()), () => ok(client.POST('/api/queue/move', { body: { ids, to, ref } })),
-    r => r.skipped ? `${r.moved} job${r.moved === 1 ? '' : 's'} moved. ${r.skipped} had already started.` : inQueueOrder() ? null : `${r.moved} job${r.moved === 1 ? '' : 's'} moved.`);
+    r => r.skipped ? `${plural(r.moved, 'job')} moved. ${r.skipped} had already started.` : inQueueOrder() ? null : `${plural(r.moved, 'job')} moved.`);
 }
 /** The selection moved as one block, in the order listed. */
 const moveSelected = (to: string, ref?: string) => inListOrder().then(ids => move(ids, to, ref), toastError);
 async function cancel(ids: string[]) {
-  const n = `${ids.length} job${ids.length > 1 ? 's' : ''}`;
+  const n = `${plural(ids.length, 'job')}`;
   if (!ids.length || !await ask({ title: `Cancel ${n}?`, message: ids.length === 1 ? 'The job will be removed from the queue.' : `The ${ids.length} jobs will be removed from the queue.`, action: `Cancel ${n}`, danger: true, cancel: 'Keep' })) return;
   const sel = new Set(useSel.getState().sel); ids.forEach(i => sel.delete(i)); useSel.setState({ sel });
-  return act(jobsGone(ids), () => ok(client.POST('/api/queue/cancel', { body: { ids } })), r => `${r.cancelled} job${r.cancelled === 1 ? '' : 's'} cancelled.`);
+  return act(jobsGone(ids), () => ok(client.POST('/api/queue/cancel', { body: { ids } })), r => `${plural(r.cancelled, 'job')} cancelled.`);
 }
 async function removeDups(d: QueueData) {
   const made = d.dups - d.repeats;
   const why = [d.repeats && `${d.repeats} job${d.repeats === 1 ? ' repeats' : 's repeat'} a job ahead in the queue`, made && `${made} job${made === 1 ? ' already has its' : 's already have their'} result in the gallery`].filter(Boolean).join('. ');
-  const n = `${d.dups} duplicate job${d.dups > 1 ? 's' : ''}`;
+  const n = `${plural(d.dups, 'duplicate job')}`;
   if (!await ask({ title: `Remove ${n}?`, message: why.charAt(0).toUpperCase() + why.slice(1) + '.', action: 'Remove', danger: true })) return;
-  act([], () => ok(client.POST('/api/queue/cancel_duplicates')), r => `${r.cancelled} duplicate job${r.cancelled === 1 ? '' : 's'} removed.`);
+  act([], () => ok(client.POST('/api/queue/cancel_duplicates')), r => `${plural(r.cancelled, 'duplicate job')} removed.`);
 }
 let clicks: [string | null, string | null] = [null, null];  // the rows of the last two clicks: a double click is two on one row
 /** A double click on a job, not two quick clicks (or taps) on neighbours, nor two taps that pick in Select mode. */
@@ -382,7 +382,7 @@ export function QueueView() {
           {!!d.short?.length && <Tip label="Prompts need 3 letters"><span className="warn" data-short> · Prompts not searched: {d.short.join(', ')}</span></Tip>}
 </Text>
         {d.dups > 0 && <Button size="compact-sm" tone="danger" title="Remove duplicate jobs"
-          onClick={() => removeDups(d)}>Remove {d.dups} duplicate{d.dups > 1 ? 's' : ''}</Button>}
+          onClick={() => removeDups(d)}>Remove {plural(d.dups, 'duplicate')}</Button>}
         <FailedButton />
         {phone && <SelectMode hint="A tap picks a job" onLeave={() => useSel.setState({ sel: new Set() })} />}
         <span style={{ flex: 1 }} />
@@ -415,7 +415,7 @@ export function QueueView() {
             return <Fragment key={j.id}>
               {head && <tr className={s.group} onClick={e => {  // a group header selects its jobs, on every page (Ctrl: adds them)
                 void selectAll(e.ctrlKey || e.metaKey, head.key);
-              }}><td colSpan={phone ? 5 : 15}><b>{head.key}</b> <small className="muted">{head.count} job{head.count > 1 ? 's' : ''}{head.seconds != null ? ` · ${dur(head.seconds)}` : ''}</small></td></tr>}
+              }}><td colSpan={phone ? 5 : 15}><b>{head.key}</b> <small className="muted">{plural(head.count, 'job')}{head.seconds != null ? ` · ${dur(head.seconds)}` : ''}</small></td></tr>}
               <tr data-job data-id={j.id} className={s.job} aria-selected={st.sel.has(j.id)} data-sel={st.sel.has(j.id) || undefined} data-moving={(dragging && st.sel.has(j.id)) || undefined}
                 data-drop={drop?.id === j.id ? drop.to : undefined} draggable={!phone}
                 onClick={e => pick(j.id, e)} onDoubleClick={() => { if (twice(j.id)) session().set({ gen: { task: j.id } }); }}
@@ -428,7 +428,7 @@ export function QueueView() {
                   e.dataTransfer.setData('text/plain', j.id);
                   dragToComfy(e, jobWorkflowUrl(j.id, nameOf(d, j.id)));
                   const n = useSel.getState().sel.size;
-                  dragGhost(e, { label: `${n} job${n > 1 ? 's' : ''}` });
+                  dragGhost(e, { label: `${plural(n, 'job')}` });
                 }}
                 onDragEnd={() => { setDragging(false); setDrop(null); }}>
                 <td><ExpandButton open={open} label="Details" onToggle={() => { const o = new Set(st.open); if (open) o.delete(j.id); else o.add(j.id); useSel.setState({ open: o }); }} /></td>

@@ -5,7 +5,7 @@ import { Group, Paper, Text, Title } from '../../ui';
 import { client, ok } from '../../api/client';
 import { refresh, useWorkflows } from '../../api/queries';
 import type { FamilyWorkflows, ShelfWorkflow } from '../../api/types';
-import { natural } from '../../lib/format';
+import { natural, plural } from '../../lib/format';
 import { Button, Code, Notice, SectionTitle, ComfySelect, TabView, Table, toastError } from '../../ui';
 import { GetFile } from '../downloads/GetFile';
 import s from './WorkflowsView.module.css';
@@ -20,7 +20,7 @@ const save = (fn: () => Promise<unknown>) => fn().then(() => refresh.workflows()
 
 function WorkflowRow({ f, w }: { f: FamilyWorkflows; w: ShelfWorkflow }) {
   return <div className={s.row}>
-    <b>{w.name}</b> <Text span size="xs" c="dimmed">{w.kind}{w.kind ? ` · ${w.models} model${w.models === 1 ? '' : 's'}` : ''}</Text>{' '}
+    <b>{w.name}</b> <Text span size="xs" c="dimmed">{w.kind}{w.kind ? ` · ${plural(w.models, 'model')}` : ''}</Text>{' '}
     {w.error ? <><Warn /> {w.error}</> : !w.missing.length && w.models ? <Ok /> : null}
     {w.missing.map(m => <Group key={m.node + m.key} gap={8} mt={4} className={s.miss}><Warn /> {m.kind} <Code>{m.file}</Code> missing · <GetFile url={m.url} folder={m.folder} file={m.file} />
       <UseMine have={m.have} onPick={use => save(() => ok(client.PUT('/api/workflows/file', { body: { family: f.family, name: w.name, node: m.node, key: m.key, use } })))} /></Group>)}
@@ -40,7 +40,7 @@ export function WorkflowsView() {
     {error && <Notice>{String((error as Error).message)}</Notice>}
     {used.map(f => <Paper key={f.family} className={s.family} withBorder>
       <Title order={4} className={s.h}>{f.attention ? <Warn /> : <Ok />} {f.label}{f.note && <Text span size="sm" c="dimmed"> {f.note}</Text>}
-        <Text span size="sm" c="dimmed"> {f.models} model{f.models === 1 ? '' : 's'}</Text></Title>
+        <Text span size="sm" c="dimmed"> {plural(f.models, 'model')}</Text></Title>
       {f.workflows?.length ? f.workflows.map(w => <WorkflowRow key={w.name} f={f} w={w} />) : <div className={s.row}><Warn /> no workflow</div>}
       {!!f.loras?.length && <div className={s.row}>LoRAs: {f.loras.map(l => l.file ? <span key={l.key}><Ok /> {l.label} </span>
         : <Group key={l.key} gap={8} mt={4} className={s.miss}><Warn /> {l.label} <Code>{l.wanted}</Code> missing · <GetFile url={l.url} folder="loras" file={l.wanted} />

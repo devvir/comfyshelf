@@ -10,6 +10,7 @@ import { ask, Button, Check, ExpandButton, Hint, Link, Notice, ProgressBar, Tabl
 import { installPacks, short } from './actions';
 import { BuildLog } from './BuildLog';
 import s from './ManagerView.module.css';
+import { plural } from '../../lib/format';
 
 type Ref = { url: string; title: string; stars?: number };
 type Packs = Record<string, Ref[]>;
@@ -68,7 +69,7 @@ export function PacksFor({ types, onClose }: { types: string[]; onClose: () => v
   </tr>;
   const none = types.filter(t => found && !found[t]?.length);
   const install = async () => {
-    if (!await ask({ title: `Install ${picked.size} pack${picked.size === 1 ? '' : 's'}?`, message: 'Installing restarts the engine. Any running job will be cancelled.', action: 'Install' })) return;
+    if (!await ask({ title: `Install ${plural(picked.size, 'pack')}?`, message: 'Installing restarts the engine. Any running job will be cancelled.', action: 'Install' })) return;
     try { setPhase('building'); await installPacks([...picked]); } catch (e) { setPhase('pick'); toastError(e); }
   };
   return <>
@@ -84,7 +85,7 @@ export function PacksFor({ types, onClose }: { types: string[]; onClose: () => v
     <Group justify="flex-end" mt="md">
       {busy && <span className={s.installing}>{phase === 'starting' ? 'Starting the engine' : `Installing: ${build?.step ?? 'starting'}`}...<ProgressBar w={80} value={100} animated /></span>}
       {(busy || phase === 'failed') && <Button onClick={() => setLog(true)}>Log</Button>}
-      <Button tone="primary" disabled={!picked.size || busy} onClick={install}>{picked.size ? `Install ${picked.size} pack${picked.size === 1 ? '' : 's'}` : 'Install'}</Button>
+      <Button tone="primary" disabled={!picked.size || busy} onClick={install}>{picked.size ? `Install ${plural(picked.size, 'pack')}` : 'Install'}</Button>
     </Group>
     <BuildLog opened={log} onClose={() => setLog(false)} />
   </>;

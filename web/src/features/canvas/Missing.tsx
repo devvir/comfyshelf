@@ -1,7 +1,7 @@
 // What a workflow needs that the engine lacks: node types (the packs that have them, from ComfyUI-Manager's map,
 // installed from here) and model files (one you have instead, the workflow's own link, one found in the model
 // sources, or a link you give; nothing is downloaded without a click).
-import { MODEL_FILE } from '../../lib/format';
+import { counted, MODEL_FILE } from '../../lib/format';
 import { useEffect, useMemo, useState } from 'react';
 import { useCanvasNodes, useDownloads } from '../../api/queries';
 import { askText, Button, Code, Dialog, ComfySelect, Group, Hint, ProgressBar, Table } from '../../ui';
@@ -122,10 +122,10 @@ export function MissingBar() {
   }, [offer, data]);  // eslint-disable-line react-hooks/exhaustive-deps
   if (!need.types.length && !need.files.length) return null;
   return <div className={s.missing}>
-    {need.types.length > 0 && <span><b>{need.types.length}</b> node type{need.types.length === 1 ? '' : 's'} missing <Button size="compact-xs" onClick={() => setOpen('nodes')}>Install...</Button></span>}
+    {need.types.length > 0 && <span><b>{need.types.length}</b> {counted(need.types.length, 'node type')} missing <Button size="compact-xs" onClick={() => setOpen('nodes')}>Install...</Button></span>}
     {need.files.length > 0 && <span>{downloading === need.files.length
-      ? <><b>{need.files.length}</b> model{need.files.length === 1 ? '' : 's'} downloading</>
-      : <><b>{need.files.length}</b> model{need.files.length === 1 ? '' : 's'} missing{downloading > 0 && `, ${downloading} downloading`}</>} <Button size="compact-xs" onClick={() => setOpen('files')}>{downloading === need.files.length ? 'Show' : 'Get...'}</Button></span>}
+      ? <><b>{need.files.length}</b> {counted(need.files.length, 'model')} downloading</>
+      : <><b>{need.files.length}</b> {counted(need.files.length, 'model')} missing{downloading > 0 && `, ${downloading} downloading`}</>} <Button size="compact-xs" onClick={() => setOpen('files')}>{downloading === need.files.length ? 'Show' : 'Get...'}</Button></span>}
     <Dialog opened={open === 'nodes'} onClose={() => setOpen(null)} title="Missing nodes" subtitle={need.types.join(', ')} size={760}>
       {open === 'nodes' && <PacksFor types={need.types} onClose={() => setOpen(null)} />}
     </Dialog>

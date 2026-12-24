@@ -8,6 +8,7 @@ import type { components } from '../../api/schema';
 import { useEvent } from '../../lib/events';
 import { Button, copy, Dialog, Dropdown, Group, Hint, Notice, Table, tableText, TextArea, toast, toastError } from '../../ui';
 import { useHelper } from './RewriteWindow';
+import { plural } from '../../lib/format';
 
 type Rewrite = components['schemas']['PromptRewrite'];
 
@@ -37,12 +38,12 @@ export function BatchRewrite({ texts, onClose }: { texts: string[]; onClose: () 
     try {
       for (const r of done) await ok(client.POST('/api/prompting/rewrite/{rid}/use', { params: { path: { rid: r.id } }, body: { final: text(r) } }));
       setKept(true);
-      toast(`${done.length} prompt${done.length === 1 ? '' : 's'} kept. The next rewrites learn from them.`);
+      toast(`${plural(done.length, 'prompt')} kept. The next rewrites learn from them.`);
       void queryClient.invalidateQueries({ queryKey: ['prompting'] });
     } catch (e) { toastError(e); }
   };
   const m = helper?.model;
-  return <Dialog opened onClose={onClose} title="Rewrite prompts" subtitle={`${texts.length} prompt${texts.length === 1 ? '' : 's'}`} size={1100}>
+  return <Dialog opened onClose={onClose} title="Rewrite prompts" subtitle={`${plural(texts.length, 'prompt')}`} size={1100}>
     {m && !m.here && <Notice tone="warn">The prompt helper needs {m.name} in the {m.folder} folder. New task's prompt helper offers the download.</Notice>}
     <Group justify="space-between" mb="sm">
       <Dropdown w={220} data={options} value={chosen} onChange={setStyle} aria-label="Style" />

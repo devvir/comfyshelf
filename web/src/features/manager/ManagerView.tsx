@@ -21,6 +21,7 @@ import { addPack, addPackByUrl, apply, bringIn, download, engineDo, freeMemory, 
 import { useQuery } from '@tanstack/react-query';
 import { client, ok } from '../../api/client';
 import s from './ManagerView.module.css';
+import { plural } from '../../lib/format';
 
 type Check = components['schemas']['ImportCheck'];
 type Pending = components['schemas']['Pending'];
@@ -199,7 +200,7 @@ export function EngineView({ children }: { children: React.ReactNode }) {
       : build?.ok && build.task === 'import' ? <span className="ok">Import finished</span> : null}
     {(build?.log.length ?? 0) > 0 && <Button onClick={() => setLog(true)}>{build?.task === 'import' ? 'Import log' : 'Build log'}</Button>}
     <Button tone="primary" disabled={!n || !!build?.running} onClick={() => e && apply(<Changes p={e.pending} />)}
-      title={n ? 'Rebuilds the engine' : undefined}>{n ? `Apply ${n} change${n === 1 ? '' : 's'}` : 'Apply'}</Button>
+      title={n ? 'Rebuilds the engine' : undefined}>{n ? `Apply ${plural(n, 'change')}` : 'Apply'}</Button>
   </>}>
     {children}
     <BuildLog opened={log} onClose={() => setLog(false)} />
