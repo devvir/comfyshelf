@@ -101,3 +101,21 @@ def test_every_node_is_kept_between_runs_so_a_window_opens_with_the_engine_down(
         second.node("BrandNew", cache_s=0)
     _settled(second)
     assert "/object_info" not in __import__("json").loads((tmp_path / "nodes.json").read_text() or "{}") if (tmp_path / "nodes.json").exists() else True
+
+
+def test_saved_workflows_are_read_from_their_folder_not_asked_of_the_engine(tmp_path):
+    """The canvas's saved workflows are files in ComfyUI's user folder, which ComfyShelf has (Docker). They were
+    written there directly and read back through the engine, so listing or opening one waited on an engine at work."""
+    import json
+    (tmp_path / "models").mkdir()
+    folder = tmp_path / "user" / "default" / "workflows" / "shelf" / "sub"
+    folder.mkdir(parents=True)
+    (folder / "one.json").write_text(json.dumps({"nodes": []}))
+    (folder.parent / "two.json").write_text(json.dumps({"nodes": [1]}))
+    (folder.parent / "notes.txt").write_text("x")
+    c = comfy.Client("http://127.0.0.1:9", models_dir=tmp_path / "models")  # nothing answers there
+    assert c.user_files("workflows/shelf") == ["sub/one.json", "two.json"]
+    assert c.user_file("workflows/shelf/two.json") == {"nodes": [1]} and c.user_file("workflows/shelf/none.json") is None
+    assert c.user_files("workflows/other") == []
+    with pytest.raises(comfy.ComfyError):
+        c.user_files("../..")

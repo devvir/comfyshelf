@@ -43,11 +43,15 @@ def _running() -> dict:
 
 
 def _first() -> dict:
-    try:
+    from .. import engines
+    try:  # as the engine last said (never waited for: an engine at work, or restarting, takes its time)
         info = context.comfy_client.object_info(cache_s=30)
-        stats = context.comfy_client.get("/system_stats", cache_s=30) or {}
-    except Exception:  # noqa: BLE001 — the engine may be restarting
+        stats = context.comfy_client.known().get("/system_stats", cache_s=30) or {}
+    except Exception:  # noqa: BLE001 — never said, and not answering
         return {"up": False, "version": None, "dirs": []}
+    first = engines.machine.first if engines.machine else None
+    if first is not None and first.silent_since:  # the queue's worker found it silent: restarting, or stopped
+        return {"up": False, "version": (stats.get("system") or {}).get("comfyui_version"), "dirs": []}
     mods = {str(d.get("python_module") or "") for d in info.values()}
     dirs = sorted({m.split(".", 1)[1].split(".")[0] for m in mods if m.startswith("custom_nodes.")})
     return {"up": True, "version": (stats.get("system") or {}).get("comfyui_version"), "dirs": dirs}

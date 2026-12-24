@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 import urllib.parse
 from typing import Any
 
@@ -306,13 +308,38 @@ def templates():
     """The templates' index: groups of templates (name, title, description, media...), as the engine serves it,
     with the packs' own (by pack: names), and ours (local: ComfyShelf's and yours, app/templates.py)."""
     from .. import templates as local
-    try:
-        code, body, _ = context.comfy_client.get_raw("/templates/index.json")
-        index = json.loads(body) if code == 200 else []
-        packs = context.comfy_client.get("/api/workflow_templates") or {}
-    except (comfy.ComfyError, ValueError):
-        index, packs = [], {}  # the engine down: ours still
-    return {"core": index if isinstance(index, list) else [], "packs": packs if isinstance(packs, dict) else {}, "local": local.index()}
+    index, packs = _engine_templates()
+    return {"core": index, "packs": packs, "local": local.index()}
+
+
+_TEMPLATES: dict = {"at": 0.0, "index": [], "packs": {}, "asking": False}
+_TEMPLATES_FOR = 300  # seconds the engine's own list is good for
+
+
+def _engine_templates() -> tuple[list, dict]:
+    """ComfyUI's own templates and its packs', as the engine last said them. Never waited for once said: the list
+    changes with a build, and an engine at work can take longer to answer than a request may wait. Asked again
+    behind the scenes when it is old. Never said (ComfyShelf just started): waited for briefly, then ours alone."""
+    def ask(timeout: float | None = None) -> None:
+        try:
+            code, body, _ = context.comfy_client.get_raw("/templates/index.json", timeout=timeout)
+            index = json.loads(body) if code == 200 else []
+            packs = context.comfy_client._req("GET", "/api/workflow_templates", timeout=timeout) or {}
+            _TEMPLATES.update(at=time.time(), index=index if isinstance(index, list) else [], packs=packs if isinstance(packs, dict) else {})
+        except (comfy.ComfyError, ValueError):
+            pass  # the engine down: what it said before, or ours alone
+        finally:
+            _TEMPLATES["asking"] = False
+    if not _TEMPLATES["at"] and not _TEMPLATES["asking"]:
+        _TEMPLATES["asking"] = True
+        ask(timeout=2)
+        if not _TEMPLATES["at"]:  # not in the time a request may wait: with patience, for the next one
+            _TEMPLATES["asking"] = True
+            threading.Thread(target=ask, args=(comfy.PATIENT_S,), daemon=True, name="engine-templates").start()
+    elif time.time() - _TEMPLATES["at"] > _TEMPLATES_FOR and not _TEMPLATES["asking"]:
+        _TEMPLATES["asking"] = True
+        threading.Thread(target=ask, args=(comfy.PATIENT_S,), daemon=True, name="engine-templates").start()
+    return _TEMPLATES["index"], _TEMPLATES["packs"]
 
 
 def _template_path(path: str) -> str:

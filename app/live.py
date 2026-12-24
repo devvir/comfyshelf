@@ -142,7 +142,7 @@ def preview(client: comfy.Client, monitor: Monitor, running_id: str | None = Non
         return 200, f["data"], f["mime"], f'"ws-{f["n"]}"', 1000, running_id or last
     if running_id and ours_running or not bleh:
         return 204, b"", None, None, 1000, None  # ours, before its first step: nothing to show yet
-    code, body, headers = client.get_raw("/bleh/last_preview")
+    code, body, headers = client.get_raw("/bleh/last_preview", timeout=2)  # a picture asked for every second or two: never eight seconds of an engine at work
     if code == 404:
         return 204, b"", None, None, 2000, None  # no bleh: nothing to show until the websocket has a frame
     if code != 200:

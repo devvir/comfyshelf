@@ -186,10 +186,10 @@ class Client:
             raise _unreachable(self.url, e) from None
         return json.loads(raw) if raw else None
 
-    def get_raw(self, path: str) -> tuple[int, bytes, dict]:
+    def get_raw(self, path: str, timeout: float | None = None) -> tuple[int, bytes, dict]:
         """(status, body, headers) without raising on HTTP errors; raises ComfyError when unreachable."""
         try:
-            with urllib.request.urlopen(urllib.request.Request(self.url + path, headers=shelf_token.headers()), timeout=self.timeout) as r:
+            with urllib.request.urlopen(urllib.request.Request(self.url + path, headers=shelf_token.headers()), timeout=timeout or self.timeout) as r:
                 return r.status, r.read(), dict(r.headers)
         except urllib.error.HTTPError as e:
             return e.code, e.read(), dict(e.headers)
@@ -288,7 +288,12 @@ class Client:
 
     # ---- files in ComfyUI's user folder (user/default/...)
     def user_files(self, folder: str) -> list[str]:
-        """File names in a folder of ComfyUI's user data (e.g. workflows/shelf); [] if there's none."""
+        """File names in a folder of ComfyUI's user data (e.g. workflows/shelf); [] if there's none. Read from the
+        folder itself where this process has it (as they are written there): never waiting for an engine at work."""
+        own = self._own("user")
+        if own:
+            base = self._under(own / "default", folder)
+            return sorted(f.relative_to(base).as_posix() for f in base.rglob("*") if f.is_file() and f.name.lower().endswith(".json")) if base.is_dir() else []
         code, body, _ = self.get_raw("/userdata?" + urllib.parse.urlencode({"dir": folder, "recurse": "true", "split": "false"}))
         if code != 200:
             return []
@@ -299,7 +304,13 @@ class Client:
         return sorted(n for n in names if isinstance(n, str) and n.lower().endswith(".json"))
 
     def user_file(self, path: str):
-        """A JSON file from ComfyUI's user data, or None."""
+        """A JSON file from ComfyUI's user data, or None. Read from the folder itself where this process has it."""
+        own = self._own("user")
+        if own:
+            try:
+                return json.loads(self._under(own / "default", path).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                return None
         code, body, _ = self.get_raw("/userdata/" + urllib.parse.quote(path, safe=""))
         if code != 200:
             return None
