@@ -321,7 +321,8 @@ test('in a text field of a node, Shift+click selects text up to there (it is not
   const node = page.locator('.react-flow__node').filter({ hasText: 'Concatenate' }).first();
   const area = node.locator('textarea').first();
   await area.click({ position: { x: 10, y: 8 } });
-  const box = (await area.boundingBox())!;
+  await expect(area).toBeFocused();  // the click taken (its node selected, the field focused) before the next lands
+  const box = await settledBox(area);
   await page.keyboard.down('Shift');
   await page.mouse.click(box.x + box.width - 20, box.y + 8);
   await page.keyboard.up('Shift');
