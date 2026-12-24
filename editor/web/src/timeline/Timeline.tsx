@@ -206,7 +206,7 @@ function ClipBox({ clip, track, ppf, rate, selected, ghost, onPress, onMove, onR
       {track.kind === 'video' ? <Thumbs clip={clip} width={width} rate={rate} /> : <Wave clip={clip} width={width} rate={rate} />}
       <span className="reel-clip-label">
         {name}
-        {speed !== 1 && <em>{Number(speed.toFixed(2))}×</em>}
+        {speed === 0 ? <em>held</em> : speed !== 1 && <em>{Number(speed.toFixed(2))}×</em>}
         {clip.reversed && <em>reversed</em>}
         {clip.effects.length > 0 && <em>fx {clip.effects.length}</em>}
       </span>

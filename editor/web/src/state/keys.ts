@@ -1,4 +1,4 @@
-import { addTransition, playPause, remove, split, step, zoom } from './commands';
+import { addTransition, freeze, playPause, remove, split, step, zoom } from './commands';
 import type { Editor } from './context';
 
 /** Keys are shortcuts for what the toolbar's buttons do, while the editor is on the page: wherever the focus is, except
@@ -17,6 +17,7 @@ export function keyHandler(e: Editor) {
       case 's': case 'S': return run(() => split(e));
       case 'Delete': case 'Backspace': return run(() => remove(e));
       case 't': case 'T': return run(() => addTransition(e));
+      case 'f': case 'F': return run(() => freeze(e));
       case 'ArrowLeft': return run(() => step(e, ev.shiftKey ? -10 : -1));
       case 'ArrowRight': return run(() => step(e, ev.shiftKey ? 10 : 1));
       case '+': case '=': return run(() => zoom(e, 1.5));

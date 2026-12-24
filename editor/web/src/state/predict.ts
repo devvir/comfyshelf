@@ -48,6 +48,19 @@ const PREDICT: Record<string, (e: EditData) => Change | null> = {
     const right = { ...c, id: (e.id as string) ?? `${c.id}~`, start: at, length: c.start + c.length - at };
     return onTrack(p, t.id, (tr) => ({ ...tr, clips: sorted([...tr.clips.map((x) => (x.id === c.id ? { ...c, length: at - c.start } : x)), right]) }));
   },
+  freeze: (e) => (p) => {
+    const t = trackOf(p, e.clip as string);
+    const c = t?.clips.find((x) => x.id === e.clip);
+    const at = e.at as number;
+    const n = e.length as number;
+    if (!t || !c || !n || at < c.start || at >= c.start + c.length) return p;
+    const end = c.start + c.length;
+    const hold = { ...c, id: (e.id as string) ?? `${c.id}~held`, start: at, length: n, speed: '0', reversed: false };
+    const rest = { ...c, id: at > c.start ? `${c.id}~` : c.id, start: at + n, length: end - at };
+    return onTrack(p, t.id, (tr) => ({ ...tr, clips: sorted([
+      ...tr.clips.flatMap((x) => (x.id !== c.id ? [x.start >= end ? { ...x, start: x.start + n } : x] : at > c.start ? [{ ...c, length: at - c.start }] : [])),
+      hold, rest]) }));
+  },
   delete: (e) => (p) => {
     const gone = new Set(e.clips as string[]);
     return {

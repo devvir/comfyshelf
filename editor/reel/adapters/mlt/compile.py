@@ -65,7 +65,12 @@ def _producer(root: ET.Element, c: Clip, rate: Fraction, location: str, audio_on
         _prop(el, "length", 2_000_000_000)
         _prop(el, "ttl", 1)
         return 0
-    if c.speed == 1 and not c.reversed:
+    if c.held:  # one frame, frozen; the producer is made long enough for an entry of any length to start at it
+        _prop(el, "mlt_service", "avformat")
+        _prop(el, "resource", location)
+        base = round(c.source_in * rate)
+        _prop(el, "length", base + c.length + 1)
+    elif c.speed == 1 and not c.reversed:
         _prop(el, "mlt_service", "avformat")
         _prop(el, "resource", location)
         base = round(c.source_in * rate)
@@ -82,8 +87,13 @@ def _producer(root: ET.Element, c: Clip, rate: Fraction, location: str, audio_on
 
 
 def _entry(parent: ET.Element, c: Clip, base: int, piece: Piece) -> None:
-    first, last = base + piece.start, base + piece.end - 1
+    # A held frame's every piece starts at the frame and freezes it there, silent; the rest read their own frames.
+    first = base if c.held else base + piece.start
+    last = first + piece.frames - 1
     el = ET.SubElement(parent, "entry", producer=f"p_{c.id}", **{"in": str(first), "out": str(last)})
+    if c.held:
+        _service(el, "filter", Service("freeze", {"frame": 0}), **{"in": first, "out": last})  # counted from the entry
+        _service(el, "filter", Service("volume", {"gain": 0}), **{"in": first, "out": last})
     for e in c.effects:
         make = FILTERS.get(e.kind)
         if make is None:

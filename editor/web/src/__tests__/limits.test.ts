@@ -13,6 +13,13 @@ describe('how far an edge can go', () => {
     expect(edgeRange(t, a, 'end', 30, true)).toEqual({ min: 1, max: 270 });     // ripple: up to the source's end (7 s more)
   });
 
+  it('lets a held frame last as long as wanted, even at the end of its source', () => {
+    const h = clip('h', 100, 30, { source_in: '10/1', speed: '0' });
+    const only = project([h]).tracks[0];
+    expect(edgeRange(only, h, 'end', 30, true).max).toBeGreaterThan(1e6);
+    expect(edgeRange(only, h, 'start', 30, false).min).toBe(0);
+  });
+
   it('counts the source the other way round for a reversed clip, and in its own time for a fast one', () => {
     const r = clip('r', 100, 60, { source_in: '1/1', reversed: true });
     const only = project([r]).tracks[0];

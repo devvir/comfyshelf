@@ -9,7 +9,8 @@ export function edgeRange(track: Track, c: Clip, edge: 'start' | 'end', rate: nu
   const last = first + c.length * step;
   const before = c.reversed ? dur - last : first;  // source left before what the clip's start shows
   const after = c.reversed ? first : dur - last;   // and after what its end shows
-  const room = (seconds: number) => (seconds === Infinity ? 1e9 : Math.floor(seconds / step + 1e-9));
+  // a held frame (speed 0) shows one moment for as long as it lasts: nothing limits it
+  const room = (seconds: number) => (seconds === Infinity || step === 0 ? 1e9 : Math.floor(seconds / step + 1e-9));
   const end = c.start + c.length;
   const others = track.clips.filter((x) => x.id !== c.id);
   if (edge === 'start') {

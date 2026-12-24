@@ -47,6 +47,10 @@ sound alone.
 | Join two parts back together | Select both and press **Join** |
 | Add more videos or pictures | **Add**: they are placed at the playhead |
 | Split a clip at every change of shot | Select it and press **Split at shots**. Raise **Shot sensitivity** to find subtler changes |
+| Hold a frame | Put the playhead on it and press **Freeze frame** (F). The frame is held for two seconds, then the video plays on |
+
+A held frame is a clip of its own, and is silent. Drag its end to hold it for longer. Later clips on the same track
+move along when a frame is held; clips on other tracks stay where they are.
 
 With **Ripple** on, trimming or deleting a clip moves everything after it on the track, so no gap opens. With it off,
 nothing else moves. With **Snap** on, a dragged clip or edge lines up with nearby clip edges and the playhead.
@@ -126,6 +130,7 @@ so you can undo after reopening it.
 | S | Split at the playhead |
 | Delete | Delete the selected clips or transition |
 | T | Put a transition between the two selected clips |
+| F | Hold the frame under the playhead |
 | ← → | One frame back or on (with Shift: ten) |
 | + − | Zoom the timeline in or out |
 | Ctrl+Z, Ctrl+Shift+Z | Undo, redo |

@@ -24,6 +24,8 @@ class SetSpeed(Edit):
         if self.speed <= 0:
             raise EditError("The speed must be above zero. Reverse the clip to play it backwards.")
         track, c = project.find(self.clip)
+        if c.held:
+            raise EditError("A held frame has no speed. Make it longer or shorter by dragging its edges.")
         length = floor(c.span(project.rate) * project.rate / self.speed)
         if length < 1:
             raise EditError("At that speed the clip would last less than a frame.")

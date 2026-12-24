@@ -40,13 +40,18 @@ class Clip:
     start: Frames               # where the clip begins on its track
     length: Frames              # how long it lasts on the track
     source_in: Seconds          # the earliest moment of the source it shows
-    speed: Fraction = Fraction(1)  # 2 plays twice as fast, 1/2 at half speed
+    speed: Fraction = Fraction(1)  # 2 plays twice as fast, 1/2 at half speed, 0 holds the frame at source_in
     reversed: bool = False      # plays its part of the source backwards
     effects: tuple[Effect, ...] = ()
 
     @property
     def end(self) -> Frames:
         return self.start + self.length
+
+    @property
+    def held(self) -> bool:
+        """A held frame: one moment of a video, shown for the clip's whole length."""
+        return self.speed == 0
 
     def span(self, rate: Fraction) -> Seconds:
         """How much of the source the clip shows."""
@@ -220,8 +225,15 @@ def _check_clip(c: Clip, track: Track, rate: Fraction) -> None:
         raise EditError("A clip must last at least one frame.")
     if c.start < 0:
         raise EditError("A clip cannot start before the beginning of the timeline.")
-    if c.speed <= 0:
+    if c.speed < 0:
         raise EditError("The speed must be above zero. Reverse the clip to play it backwards.")
+    if c.held:
+        if not c.facts.duration or not c.facts.has_video:
+            raise EditError("Only a frame of a video can be held.")
+        if c.reversed:
+            raise EditError("A held frame cannot be played backwards.")
+        if c.source_in >= c.facts.duration:
+            raise EditError("A held frame must be a moment inside its video.")
     if c.source_in < 0:
         raise EditError("A clip cannot start before the beginning of its source.")
     if c.facts.duration is not None and c.source_out(rate) > c.facts.duration:

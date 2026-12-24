@@ -27,6 +27,24 @@ export function split(e: Editor): void {
   e.actions.edit(under.map((c) => ({ edit: 'split', clip: c!.id, at: s.playhead })), 'Split');
 }
 
+/** The video clip whose frame Freeze would hold: a selected one under the playhead, else the topmost one there. */
+export function freezable(e: Editor) {
+  const s = e.store.get();
+  if (!s.shown) return null;
+  const chosen = new Set(s.selection.clips);
+  const under = s.shown.tracks.filter((t) => t.kind === 'video').map((t) => clipAt(t, s.playhead))
+    .filter((c) => c && c.facts.kind === 'video' && num(c.speed) !== 0);
+  return under.find((c) => chosen.has(c!.id)) ?? under[under.length - 1] ?? null;
+}
+
+/** Holds the frame under the playhead for two seconds, then plays on. Later clips on that track move along. */
+export function freeze(e: Editor): void {
+  const c = freezable(e);
+  if (!c) return e.actions.say('There is no video clip under the playhead to freeze.');
+  const s = e.store.get();
+  e.actions.edit([{ edit: 'freeze', clip: c.id, at: s.playhead, length: Math.round(2 * rateOf(s.shown)), id: newId('clip') }]);
+}
+
 export function remove(e: Editor): void {
   const s = e.store.get();
   const chosen = selectedClips(s).map((x) => x.clip.id);

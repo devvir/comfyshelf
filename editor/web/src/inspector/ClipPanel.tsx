@@ -59,8 +59,11 @@ export function ClipPanel({ id }: { id: string }) {
     <div className="reel-panel">
       <h3 title={clip.media}>{name}</h3>
       <p className="reel-dim">
-        {timecode(clip.length, rate)} on the timeline · source {timecode(Math.round(from * rate), rate)} to {timecode(Math.round((from + span) * rate), rate)}
+        {timecode(clip.length, rate)} on the timeline · {speed === 0
+          ? `held frame at ${timecode(Math.round(from * rate), rate)}`
+          : `source ${timecode(Math.round(from * rate), rate)} to ${timecode(Math.round((from + span) * rate), rate)}`}
       </p>
+      {speed !== 0 && <>
       <div className="reel-speeds" role="group" aria-label="Speed">
         <NumberField label="Speed" tip="How fast the clip plays. 2 is twice as fast and half as long; 0.5 is slow motion."
           value={Number(speed.toFixed(3))} min={0.05} max={20} step={0.05} suffix="×"
@@ -74,6 +77,7 @@ export function ClipPanel({ id }: { id: string }) {
         <Toggle label="Reverse" tip="Plays the clip backwards. It shows the same part of its source for as long." value={clip.reversed}
           onChange={() => e.actions.edit([{ edit: 'reverse', clip: clip.id }])} />
       )}
+      </>}
       <div className="reel-row-buttons">
         {e.host.pickMedia && <Button tip="Show other media in this clip's place" onClick={() => void replace()}>Replace…</Button>}
       </div>

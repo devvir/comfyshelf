@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { addMedia, addTrack, addTransition, canSplit, join, remove, split, touchingPair } from './state/commands';
+import { addMedia, addTrack, addTransition, canSplit, freezable, freeze, join, remove, split, touchingPair } from './state/commands';
 import { useEditor, useEditorState } from './state/context';
 import { selectedClips } from './state/selectors';
 import { Button } from './ui/Button';
@@ -15,6 +15,7 @@ export function Toolbar({ onProject }: { onProject: (id: string | null) => void 
   const ripple = useEditorState((s) => s.ripple);
   const snap = useEditorState((s) => s.snap);
   const splittable = useEditorState(() => canSplit(e));
+  const frozen = useEditorState(() => freezable(e)?.id ?? null);
   const anything = useEditorState((s) => selectedClips(s).length > 0 || !!s.selection.transition);
   const pair = useEditorState(() => !!touchingPair(e));
   return (
@@ -28,6 +29,7 @@ export function Toolbar({ onProject }: { onProject: (id: string | null) => void 
       {e.host.pickMedia && <Button icon="plus" tip="Add media at the playhead" onClick={() => void addMedia(e)}>Add</Button>}
       <TrackMenu />
       <Button icon="split" tip="Split at the playhead (S)" disabled={!splittable} onClick={() => split(e)} />
+      <Button icon="freeze" tip="Hold the frame under the playhead for two seconds (F)" disabled={!frozen} onClick={() => freeze(e)} />
       <Button icon="trash" tip="Delete (Del)" disabled={!anything} onClick={() => remove(e)} />
       <Button icon="transition" tip="Transition between the two clips (T)" disabled={!pair} onClick={() => addTransition(e)} />
       <Button icon="join" tip="Join the two parts" disabled={!pair} onClick={() => join(e)} />

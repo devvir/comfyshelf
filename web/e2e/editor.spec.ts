@@ -79,6 +79,14 @@ test('the video editor: a project from two videos, cut, sped up, coloured, undon
   await expect(text).toHaveValue('Day one\nThe coast');  // kept by the editor, not only typed
   await expect(settings.getByLabel('Colour', { exact: true })).toHaveValue('#ffaa00');
 
+  // the frame under the playhead held for two seconds: a clip of its own, then undone
+  const count = await clips(page).count();
+  await page.getByRole('button', { name: 'Hold the frame under the playhead for two seconds (F)' }).click();
+  await expect(clips(page).filter({ hasText: 'held' })).toHaveCount(1);
+  await page.keyboard.press('Control+z');
+  await expect(clips(page).filter({ hasText: 'held' })).toHaveCount(0);
+  await expect(clips(page)).toHaveCount(count);
+
   // a refused edit says why and changes nothing: a transition needs two clips that touch, selected
   await expect(page.getByRole('button', { name: 'Transition between the two clips (T)' })).toBeDisabled();
 
