@@ -72,3 +72,18 @@ def test_bass_and_treble_raise_the_low_and_the_high_sounds(tmp_path, m, probe):
     low3, high3 = bands(rendered(tmp_path, m, probe, "hum", "bass_treble", {"treble": -15.0}))
     assert low2 > low * 2 and abs(high2 - high) < high * 0.5
     assert high3 < high * 0.4 and abs(low3 - low) < low * 0.5
+
+
+
+def test_a_preview_blurs_as_much_as_the_export(tmp_path, m, probe):
+    from reel.adapters.mlt.render import MeltRenderer
+    edits = [{"edit": "insert", "track": "v1", "media": "edges_big", "id": "C", "length": 24},
+             {"edit": "add_effect", "clip": "C", "kind": "blur", "params": {"radius": 12.0}}]
+    p = project(m, probe, edits, size=(256, 192))
+    export = frames(render(tmp_path, m, p), 32, 24)[12]  # the export, seen at the preview's size
+    out = tmp_path / "small.png"
+    MeltRenderer(str(tmp_path / "w")).frame(p, lambda k: m[k], 12, 32, str(out))
+    preview = frames(str(out), 32, 24)[0]
+    inside = (slice(2, -2), slice(2, -2))  # melt's own scaling darkens the outermost column of a tiny preview
+    # an eighth of the size: a blur of 12 pixels of the export is 1.5 of the preview's (12 of them would leave a smear)
+    assert abs(detail(preview[inside]) - detail(export[inside])) < detail(export[inside]) * 0.25

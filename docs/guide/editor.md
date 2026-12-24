@@ -88,6 +88,7 @@ Effects are applied in the order listed; use the arrows to change the order.
 | Vignette | Darker corners, drawing the eye to the middle |
 | Mirror and flip | The picture turned left to right, or upside down |
 | Transform | The picture's size, place, turn and opacity, and a crop. With **Move** on, it moves from one setting to another over the clip |
+| Text | A title or a caption over the picture, with an outline, a background and fades |
 
 ### Picture in picture
 
@@ -95,6 +96,12 @@ Put the main video on one track and the smaller one on a track above it. Add **T
 lower its **Size**. Then set **Across** and **Up and down** to place it. The video underneath shows around it.
 
 To zoom slowly into a still picture, add **Transform**, switch on **Move**, and set **End size** above 100.
+
+### Titles and captions
+
+Add **Text** to a clip and type what it should say. The text is shown for the whole clip. To show it over part of
+a clip only, split the clip first and add the text to one part. Choose where it sits with **Place** and **Align**.
+Switch on **Background** when the text is hard to read over the picture.
 
 ## Exporting
 

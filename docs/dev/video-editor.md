@@ -71,7 +71,11 @@ By default an effect goes whole to both parts of a split clip, and two parts joi
 effect that changes over the clip's time says otherwise with `split(params, at)` and `join(left, right, at)`, where
 `at` is where the cut falls as a share of the clip's length. Fade and Transform are examples.
 
-The renderer runs MLT's Qt filters (Transform) on Qt's offscreen platform, so the service needs no display.
+The renderer runs MLT's Qt filters (Transform, Text) on Qt's offscreen platform, so the service needs no display.
+
+A preview is rendered at its own size: the MLT profile is written at that size, because melt works every frame at the
+profile's size. A filter therefore gets frames at the rendered size. A size measured in the project's pixels (a blur
+radius, a text's height, a crop) is multiplied by the piece's `scale`, so a preview looks like the export.
 
 ## Previews
 

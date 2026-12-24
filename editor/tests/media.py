@@ -26,6 +26,7 @@ def make(folder: Path) -> dict[str, str]:
         # for the effects: a gradient dark at the left, sharp edges, noise, a deep hum
         "grad": ff("grad.mp4", "-f", "lavfi", "-i", "nullsrc=s=64x48:r=30:d=1,geq=lum='X*255/W':cb=128:cr=128", "-c:v", "libx264", "-qp", "0",
                    "-pix_fmt", "yuv420p"),
+        "edges_big": ff("edges_big.mp4", "-f", "lavfi", "-i", "testsrc2=s=256x192:r=30:d=1", "-c:v", "libx264", "-qp", "0", "-pix_fmt", "yuv420p"),
         "edges": ff("edges.mp4", "-f", "lavfi", "-i", "testsrc2=s=64x48:r=30:d=1", "-c:v", "libx264", "-qp", "0", "-pix_fmt", "yuv420p"),
         "noisy": ff("noisy.mp4", "-f", "lavfi", "-i", "color=c=0x808080:s=64x48:r=30:d=1,noise=alls=12:allf=t", "-c:v", "libx264", "-qp", "0",
                     "-pix_fmt", "yuv420p"),

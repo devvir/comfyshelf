@@ -4,6 +4,7 @@ A kind is described here (its settings, their ranges and defaults); a renderer m
 file in this package that defines `KIND`: it is found by file name, and nothing else changes here. A renderer that
 cannot make a kind does not offer it (`ports.Renderer.effects`).
 """
+import re
 from dataclasses import dataclass, field
 from importlib import import_module
 from pkgutil import iter_modules
@@ -11,7 +12,9 @@ from typing import Callable, Literal
 
 from ..errors import EditError
 
-ParamType = Literal["number", "bool", "choice", "media"]
+ParamType = Literal["number", "bool", "choice", "media", "text", "color"]
+TEXT_LIMIT = 2000   # characters in a text setting
+COLOR = re.compile(r"#[0-9a-fA-F]{6}")
 Value = float | bool | str
 
 
@@ -42,6 +45,16 @@ class Param:
             if (self.min is not None and v < self.min) or (self.max is not None and v > self.max):
                 raise EditError(f"{self.label} must be between {self.min:g} and {self.max:g}.")
             return v
+        if self.type == "text":
+            if not isinstance(value, str):
+                raise EditError(f"{self.label} must be text.")
+            if len(value) > TEXT_LIMIT:
+                raise EditError(f"{self.label} can be at most {TEXT_LIMIT} characters long.")
+            return value
+        if self.type == "color":
+            if not isinstance(value, str) or not COLOR.fullmatch(value):
+                raise EditError(f"{self.label} must be a colour written as #rrggbb.")
+            return value.lower()
         if not isinstance(value, str) or not value:
             raise EditError(f"{self.label} must be chosen.")
         if self.type == "choice" and value not in self.choices:

@@ -6,6 +6,6 @@ KIND = EffectKind(
     tip="Softens the whole picture.",
     applies_to="video",
     params=(
-        Param("radius", "number", "Radius", "How far each point spreads, in pixels of the picture.", 5.0, 0.0, 100.0, 0.5),
+        Param("radius", "number", "Radius", "How far each point spreads, in pixels of the exported video.", 5.0, 0.0, 100.0, 0.5),
     ),
 )

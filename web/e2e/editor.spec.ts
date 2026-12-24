@@ -66,6 +66,19 @@ test('the video editor: a project from two videos, cut, sped up, coloured, undon
   await expect(settings.getByText('Saturation')).toBeVisible();
   await expect(first).toContainText('fx 1');
 
+  // a text effect: lines of text, a colour, and settings shown only with their switch on
+  await settings.getByLabel('Add effect').selectOption('text');
+  await expect(first).toContainText('fx 2');
+  const text = settings.getByRole('textbox', { name: 'Text' });
+  await text.fill('Day one\nThe coast');
+  await text.blur();
+  await settings.getByLabel('Colour', { exact: true }).fill('#ffaa00');
+  await expect(settings.getByText('Background colour')).toHaveCount(0);
+  await settings.getByText('Background', { exact: true }).click();
+  await expect(settings.getByText('Background colour')).toBeVisible();
+  await expect(text).toHaveValue('Day one\nThe coast');  // kept by the editor, not only typed
+  await expect(settings.getByLabel('Colour', { exact: true })).toHaveValue('#ffaa00');
+
   // a refused edit says why and changes nothing: a transition needs two clips that touch, selected
   await expect(page.getByRole('button', { name: 'Transition between the two clips (T)' })).toBeDisabled();
 

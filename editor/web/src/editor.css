@@ -45,6 +45,10 @@
   background: var(--reel-surface); color: inherit; font: inherit;
 }
 .reel-text { width: 220px; }
+textarea.reel-text { height: auto; padding: 4px 8px; resize: vertical; }
+.reel-field-tall { align-items: flex-start; }
+.reel-field-tall > span:first-child { padding-top: 4px; }
+.reel-color { width: 44px; height: 28px; padding: 2px; border: 1px solid var(--reel-border); border-radius: var(--reel-radius); background: var(--reel-surface); cursor: pointer; }
 .reel-slider input[type=range] { flex: 1; min-width: 80px; accent-color: var(--reel-accent); }
 .reel-slider output { width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
 .reel-progress { width: 120px; height: 6px; border-radius: 3px; background: var(--reel-border); overflow: hidden; }

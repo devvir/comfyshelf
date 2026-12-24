@@ -1,8 +1,10 @@
 import type { Effect, EffectKind } from '../model';
 import { useEditor } from '../state/context';
 import { Button } from '../ui/Button';
+import { ColorField } from '../ui/ColorField';
 import { Select } from '../ui/Select';
 import { Slider } from '../ui/Slider';
+import { TextArea } from '../ui/TextArea';
 import { Toggle } from '../ui/Toggle';
 
 /** One effect on a clip: each of its settings, drawn from the kind's own description, with its tip. */
@@ -27,6 +29,8 @@ export function EffectForm({ clip, effect, kind, index, first, last }: { clip: s
         if (p.type === 'number') {
           return <Slider key={p.name} label={p.label} tip={p.tip} value={Number(v)} min={p.min ?? 0} max={p.max ?? 1} step={p.step ?? 0.01} onChange={(x) => set(p.name, x)} />;
         }
+        if (p.type === 'text') return <TextArea key={p.name} label={p.label} tip={p.tip} value={String(v)} onChange={(x) => set(p.name, x)} />;
+        if (p.type === 'color') return <ColorField key={p.name} label={p.label} tip={p.tip} value={String(v)} onChange={(x) => set(p.name, x)} />;
         if (p.type === 'bool') return <Toggle key={p.name} label={p.label} tip={p.tip} value={!!v} onChange={(x) => set(p.name, x)} />;
         if (p.type === 'choice') {
           return <Select key={p.name} label={p.label} tip={p.tip} value={String(v)} options={p.choices.map((c) => ({ value: c, label: c }))} onChange={(x) => set(p.name, x)} />;

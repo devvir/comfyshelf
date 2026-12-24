@@ -1,6 +1,5 @@
 """Transform through Qt's filters: qtcrop makes the cut edges see-through, keeping the frame's size, and qtblend
-scales, places, turns and fades the picture on a see-through frame. Sizes are in the project's pixels; both filters
-scale them to the size being rendered (a small preview)."""
+scales, places, turns and fades the picture on a see-through frame. Sizes are in pixels of the size being rendered."""
 from ..parts import Piece, Service
 
 KIND = "transform"
@@ -8,7 +7,7 @@ STILL = {"scale": 100.0, "x": 0.0, "y": 0.0, "rotation": 0.0, "opacity": 100.0}
 
 
 def filters(p: dict, piece: Piece) -> list[Service]:
-    W, H = piece.width, piece.height
+    W, H = piece.width * piece.scale, piece.height * piece.scale
     out = []
     l, r, t, b = (p[k] / 100 for k in ("crop_left", "crop_right", "crop_top", "crop_bottom"))
     if l or r or t or b:

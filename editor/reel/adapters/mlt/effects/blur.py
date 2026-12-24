@@ -4,4 +4,4 @@ KIND = "blur"
 
 
 def filters(p: dict, piece: Piece) -> list[Service]:
-    return [Service("avfilter.gblur", {"av.sigma": p["radius"]})] if p["radius"] else []
+    return [Service("avfilter.gblur", {"av.sigma": p["radius"] * piece.scale})] if p["radius"] else []

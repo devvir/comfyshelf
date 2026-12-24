@@ -66,7 +66,8 @@ class MeltRenderer:
     def _run(self, project, locate, first: int, last: int, out: str, settings: dict, progress: Progress, cancel: Cancel) -> None:
         fd, xml = tempfile.mkstemp(suffix=".mlt", dir=self.work)
         with os.fdopen(fd, "w") as f:
-            f.write(to_xml(project, locate, self.lumas, self.blend))
+            size = (int(settings["width"]), int(settings["height"])) if "width" in settings else None
+            f.write(to_xml(project, locate, self.lumas, self.blend, size))
         args = [self.melt, "-progress", xml, f"in={first}", f"out={last}", "-consumer", f"avformat:{out}",
                 f"real_time=-{self.threads}", *(f"{k}={v}" for k, v in settings.items())]
         err = bytearray()

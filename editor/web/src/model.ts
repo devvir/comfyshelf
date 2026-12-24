@@ -66,7 +66,7 @@ export interface DocView {
 
 export interface Param {
   name: string;
-  type: 'number' | 'bool' | 'choice' | 'media';
+  type: 'number' | 'bool' | 'choice' | 'media' | 'text' | 'color';
   label: string;
   tip: string;
   default: number | boolean | string;

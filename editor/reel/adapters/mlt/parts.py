@@ -20,6 +20,8 @@ class Piece:
     locate: object  # media id -> location, for effects that read a file (a LUT)
     width: int = 0  # the project's frame, in its own pixels
     height: int = 0
+    scale: float = 1.0  # the size being rendered over the project's: below 1 for a preview. Filters get frames at the
+                        # rendered size, so a size in the project's pixels is multiplied by it.
 
     @property
     def frames(self) -> int:

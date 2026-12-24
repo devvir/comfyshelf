@@ -14,6 +14,7 @@ RUN rm -f /etc/apt/sources.list.d/* /etc/apt/sources.list \
     done \
  && apt-get -o Acquire::Retries=5 update \
  && apt-get install -y --no-install-recommends melt libmlt-data frei0r-plugins ffmpeg libgl1 libglib2.0-0 \
+      fontconfig fonts-dejavu-core fonts-dejavu-extra \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /srv
 COPY requirements.lock .

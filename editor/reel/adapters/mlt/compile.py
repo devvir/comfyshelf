@@ -92,7 +92,8 @@ def _entry(parent: ET.Element, c: Clip, base: int, piece: Piece) -> None:
             _service(el, "filter", f, **{"in": first, "out": last})
 
 
-def _track(root: ET.Element, t: Track, rate: Fraction, locate: Callable[[str], str], lumas: Lumas, size: tuple[int, int]) -> str:
+def _track(root: ET.Element, t: Track, rate: Fraction, locate: Callable[[str], str], lumas: Lumas, size: tuple[int, int],
+           scale: float) -> str:
     bases = {c.id: _producer(root, c, rate, locate(c.media), t.kind == "audio") for c in t.clips}
     clips = {c.id: c for c in t.clips}
     incoming = {x.right: x for x in t.transitions}
@@ -102,15 +103,15 @@ def _track(root: ET.Element, t: Track, rate: Fraction, locate: Callable[[str], s
         lead = incoming[c.id].length if c.id in incoming else 0
         tail = outgoing[c.id].length if c.id in outgoing else 0
         if c.length - lead - tail > 0:
-            piece = Piece(lead, c.length - tail, c.length, rate, locate, *size)
+            piece = Piece(lead, c.length - tail, c.length, rate, locate, *size, scale)
             items.append((c.start + lead, piece.frames, lambda pl, c=c, piece=piece: _entry(pl, c, bases[c.id], piece)))
     for x in t.transitions:
         a, b = clips[x.left], clips[x.right]
         tid = f"t_{x.id}"
         tractor = ET.SubElement(root, "tractor", id=tid, **{"in": "0", "out": str(x.length - 1)})
         multi = ET.SubElement(tractor, "multitrack")
-        for side, c, piece in (("a", a, Piece(a.length - x.length, a.length, a.length, rate, locate, *size)),
-                               ("b", b, Piece(0, x.length, b.length, rate, locate, *size))):
+        for side, c, piece in (("a", a, Piece(a.length - x.length, a.length, a.length, rate, locate, *size, scale)),
+                               ("b", b, Piece(0, x.length, b.length, rate, locate, *size, scale))):
             pl = ET.SubElement(multi, "playlist", id=f"{tid}_{side}")
             _entry(pl, c, bases[c.id], piece)
         video, filters = BUILDERS[x.kind](x.length, lumas)
@@ -131,12 +132,18 @@ def _track(root: ET.Element, t: Track, rate: Fraction, locate: Callable[[str], s
     return pl.get("id")
 
 
-def to_xml(project: Project, locate: Callable[[str], str], lumas: Lumas, blend: str = "frei0r.cairoblend") -> str:
-    """The project as an MLT document, `melt` ready. `blend` draws one video track over another."""
+def to_xml(project: Project, locate: Callable[[str], str], lumas: Lumas, blend: str = "frei0r.cairoblend",
+           size: tuple[int, int] | None = None) -> str:
+    """The project as an MLT document, `melt` ready. `blend` draws one video track over another. `size` is the size
+    to render at when it is smaller than the project's (a preview). The profile is written at that size, since melt
+    works every frame at the profile's size: a preview is then made small, not made large and shrunk at the end.
+    Filters get the scale to the project's size in their piece."""
+    width, height = size if size and size[0] < project.width else (project.width, project.height)
+    scale = width / project.width
     rate = project.rate
     total = max(project.duration, 1)
     root = ET.Element("mlt", LC_NUMERIC="C", producer="main")
-    ET.SubElement(root, "profile", description=f"{project.width}x{project.height}", width=str(project.width), height=str(project.height),
+    ET.SubElement(root, "profile", description=f"{width}x{height}", width=str(width), height=str(height),
                   progressive="1", sample_aspect_num="1", sample_aspect_den="1", display_aspect_num=str(project.width),
                   display_aspect_den=str(project.height), frame_rate_num=str(rate.numerator), frame_rate_den=str(rate.denominator),
                   colorspace="709")
@@ -145,7 +152,7 @@ def to_xml(project: Project, locate: Callable[[str], str], lumas: Lumas, blend: 
         _prop(black, k, v)
     bg = ET.SubElement(root, "playlist", id="background")
     ET.SubElement(bg, "entry", producer="black", **{"in": "0", "out": str(total - 1)})
-    playlists = [_track(root, t, rate, locate, lumas, (project.width, project.height)) for t in project.tracks]
+    playlists = [_track(root, t, rate, locate, lumas, (project.width, project.height), scale) for t in project.tracks]
     main = ET.SubElement(root, "tractor", id="main", **{"in": "0", "out": str(total - 1)})
     multi = ET.SubElement(main, "multitrack")
     ET.SubElement(multi, "track", producer="background")
