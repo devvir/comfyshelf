@@ -3,5 +3,5 @@
  * project from media (for a host's "edit these videos"). Everything else in this package is its own business.
  */
 export { VideoEditor, type VideoEditorProps } from './VideoEditor';
-export type { EditorHost, EditorTheme } from './host';
+export type { EditorHost, EditorTheme, MediaKind } from './host';
 export { startProject } from './start';

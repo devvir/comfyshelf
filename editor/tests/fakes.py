@@ -20,9 +20,9 @@ class Media:
     def scratch(self, suffix):
         return f"scratch{len(self.files)}{suffix}"
 
-    def deliver(self, location, name):
-        self.delivered.append((location, name))
-        return f"media:{name}"
+    def deliver(self, location, name, folder=""):
+        self.delivered.append((location, name, folder))
+        return f"media:{folder + '/' if folder else ''}{name}"
 
 
 class Prober:

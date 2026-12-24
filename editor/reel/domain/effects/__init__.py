@@ -26,6 +26,7 @@ class Param:
     max: float | None = None
     step: float | None = None
     choices: tuple[str, ...] = ()
+    accepts: str = ""   # for a media setting: the kind of file it takes ("look": a .cube colour look), for the host's picker
 
     def check(self, value: object) -> Value:
         """The value as this setting takes it, or an EditError saying what is wrong with it."""

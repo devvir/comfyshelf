@@ -2,13 +2,19 @@
  * What the editor's page needs from the application around it. Nothing else crosses the boundary: the page knows
  * no routes, stores or components of its host.
  */
+/** Kinds of media a host may be asked for: a "look" is a colour look file (.cube). */
+export type MediaKind = 'video' | 'audio' | 'picture' | 'look';
+
 export interface EditorHost {
   /** Where the editor's HTTP API answers, without a trailing slash (for example "/api/editor"). */
   api: string;
   /** How to make a request with the host's credentials. The browser's fetch by default. */
   fetch?: typeof fetch;
   /** Lets the person choose media from the host's library. Resolves to media ids; empty when they cancel. */
-  pickMedia?: (kind: 'video' | 'audio' | 'picture' | 'any', many: boolean) => Promise<string[]>;
+  pickMedia?: (kind: MediaKind | 'any', many: boolean) => Promise<string[]>;
+  /** The kinds of media `pickMedia` can offer; an effect that needs another kind is not offered. Video, sound and
+   * pictures by default. */
+  picks?: MediaKind[];
   /** The name a piece of media goes by in the host (its file name by default). */
   mediaName?: (media: string) => string;
   /** Told when an export has finished, with the new media's id. */

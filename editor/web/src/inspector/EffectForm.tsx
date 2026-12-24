@@ -34,7 +34,7 @@ export function EffectForm({ clip, effect, kind, index, first, last }: { clip: s
           <div key={p.name} className="reel-field" data-tip={p.tip}>
             <span>{p.label}</span>
             <Button tip={`Choose the ${p.label.toLowerCase()}`} onClick={async () => {
-              const [media] = (await e.host.pickMedia?.('any', false)) ?? [];
+              const [media] = (await e.host.pickMedia?.((p.accepts || 'any') as 'look' | 'any', false)) ?? [];
               if (media) set(p.name, media);
             }}>{v ? (e.host.mediaName?.(String(v)) ?? String(v).split('/').pop()) : 'Choose…'}</Button>
           </div>

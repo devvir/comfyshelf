@@ -6,6 +6,6 @@ KIND = EffectKind(
     tip="Applies a colour look from a .cube file, as colourists and cameras share them.",
     applies_to="video",
     params=(
-        Param("file", "media", "Look file", "The .cube file with the look.", ""),
+        Param("file", "media", "Look file", "The .cube file with the look.", "", accepts="look"),
     ),
 )

@@ -39,6 +39,7 @@ class Revision(BaseModel):
 
 class Export(BaseModel):
     name: str | None = None
+    folder: str = ""   # where in the delivery folder the file goes; the host may decide it for the person
 
 
 class Shots(BaseModel):
@@ -115,7 +116,7 @@ def build(editor: Editor, listen: Callable[[], queue.Queue], stop: Callable[[que
 
     @app.post("/v1/projects/{pid}/export")
     def export(pid: str, body: Export):
-        return editor.export(pid, body.name)
+        return editor.export(pid, body.name, body.folder)
 
     @app.post("/v1/projects/{pid}/shots")
     def shots(pid: str, body: Shots):

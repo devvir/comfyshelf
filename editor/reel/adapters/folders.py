@@ -25,9 +25,13 @@ class FolderMedia:
     def scratch(self, suffix: str) -> str:
         return os.path.join(self.partial, uuid.uuid4().hex + suffix)
 
-    def deliver(self, location: str, name: str) -> str:
-        safe = "".join(ch for ch in os.path.basename(name) if ch.isalnum() or ch in " ._-").strip() or "edit.mp4"
-        folder = os.path.join(self.folders[self.deliver_to], self.subfolder)
+    def deliver(self, location: str, name: str, folder: str = "") -> str:
+        safe = "".join(ch for ch in os.path.basename(name) if ch.isalnum() or ch in " ._-").strip(" .") or "edit.mp4"
+        parts = [p for p in folder.replace("\\", "/").split("/") if p]
+        if any(p in (".", "..") for p in parts):
+            raise ValueError("A delivery folder must stay inside the delivery folder.")
+        folder = os.path.join(self.folders[self.deliver_to], self.subfolder, *parts)
+        os.makedirs(folder, exist_ok=True)
         stem, ext = os.path.splitext(safe)
         path, n = os.path.join(folder, safe), 1
         while os.path.exists(path):

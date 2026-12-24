@@ -35,8 +35,9 @@ class MediaStore(Protocol):
         """A fresh place to write a file that is not delivered yet (a render in progress)."""
         ...
 
-    def deliver(self, location: str, name: str) -> str:
-        """Hands a finished file over to the host under a name it may adjust; returns its media id there."""
+    def deliver(self, location: str, name: str, folder: str = "") -> str:
+        """Hands a finished file over to the host under a name it may adjust, in a folder of its own if one is named
+        (as the host names it); returns its media id there."""
         ...
 
 

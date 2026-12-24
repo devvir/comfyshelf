@@ -98,6 +98,7 @@ def test_export_reports_progress_and_hands_the_file_over():
     pid = ed.create("Holiday", sources=["a"])["project"]["id"]
     job = ed.export(pid)
     assert ed.job(job["id"])["state"] == "done" and ed.job(job["id"])["result"] == "media:Holiday.mp4"
+    assert ed.job(ed.export(pid, "Cut", folder="mine")["id"])["result"] == "media:mine/Cut.mp4"
     progress = [d["progress"] for t, d in parts["events"].sent if t == "job" and d["id"] == job["id"]]
     assert progress[-1] == 1.0 and 0.5 in progress
     parts["renderer"].fail = "The encoder stopped."

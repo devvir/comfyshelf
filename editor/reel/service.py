@@ -221,8 +221,9 @@ class Editor:
 
     # --- long work ---------------------------------------------------------------------------------------------------
 
-    def export(self, project_id: str, name: str | None = None) -> dict:
-        """Renders the whole project and hands the file to the host. Returns the job; its result is the new media id."""
+    def export(self, project_id: str, name: str | None = None, folder: str = "") -> dict:
+        """Renders the whole project and hands the file to the host (into `folder`, if named). Returns the job; its
+        result is the new media id."""
         p = self._load(project_id).project
         if p.duration == 0:
             raise EditError("The timeline is empty.")
@@ -231,7 +232,7 @@ class Editor:
         def work():
             out = self.media.scratch(".mp4")
             self.renderer.render(p, self._locate, Target(out), lambda f: self._progress(job, f), job)
-            return self.media.deliver(out, f"{name or p.name}.mp4")
+            return self.media.deliver(out, f"{name or p.name}.mp4", folder)
         self._start(job, "render", work)
         return job.view()
 

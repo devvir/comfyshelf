@@ -36,7 +36,10 @@ export function ClipPanel({ id }: { id: string }) {
   const speed = num(clip.speed);
   const name = e.host.mediaName?.(clip.media) ?? mediaName(clip.media);
   const fits = (applies: string) => applies === 'any' || (applies === 'video' ? track.kind === 'video' && clip.facts.kind !== 'audio' : clip.facts.has_audio);
-  const kinds = (caps?.effects ?? []).filter((k) => fits(k.applies_to));
+  const picks: string[] = e.host.picks ?? ['video', 'audio', 'picture'];
+  const suppliable = (k: { params: { type: string; accepts: string }[] }) =>
+    k.params.every((p) => p.type !== 'media' || (!!e.host.pickMedia && picks.includes(p.accepts || 'video')));
+  const kinds = (caps?.effects ?? []).filter((k) => fits(k.applies_to) && suppliable(k));
   const from = num(clip.source_in);
   const span = (clip.length * speed) / rate;
   const replace = async () => {

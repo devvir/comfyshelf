@@ -183,6 +183,11 @@ def test_media_folders_refuse_paths_outside_them_and_never_overwrite(tmp_path):
         open(s, "wb").close()
         ids.append(f.deliver(s, "My edit.mp4"))
     assert ids == ["lib:edits/My edit.mp4", "lib:edits/My edit 2.mp4"]
+    s = f.scratch(".mp4")
+    open(s, "wb").close()
+    assert f.deliver(s, "../../x.mp4", ".staging/alice") == "lib:edits/.staging/alice/x.mp4"  # a name is only a name
+    with pytest.raises(ValueError):
+        f.deliver(f.scratch(".mp4"), "x.mp4", "../elsewhere")
 
 
 def test_a_still_picture_lasts_as_long_as_it_is_placed(tmp_path, m, probe):
