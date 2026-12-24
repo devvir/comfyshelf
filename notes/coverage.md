@@ -71,7 +71,7 @@ Keep this updated as tests are added.
 | Hash: show the prompt's images; Copy hash | side-panel "the prompt's hash" | A prompt hidden by the filters says so |
 | Add to filters; full graph copied | app "the side panel: a value's filter icon" | |
 | Deleting the shown image moves on | app "deleting the side panel's image" | |
-| A queued job's panel, a running job's | app "a waiting job's side panel follows it" | Cancel job button |
+| A queued job's panel, a running job's | app "a waiting job's side panel follows it"; job-panel (two tests: Cancel job, New task, from a Queue row) | |
 | Artifacts group | app "an image's artifacts" | |
 | Video: plays, Frames strip, keys | app "a video plays in the side panel" | |
 | Resize panel and details | none | |
