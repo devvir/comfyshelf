@@ -27,7 +27,8 @@ Keep this updated as tests are added.
 | Gallery tabs: new, close, Back, kept | app "gallery tabs" | |
 | Tab menu: Rename, Name by what it shows, New tab, Close, Close the other tabs; middle click; named by a filter | gallery-tabs (three tests) | |
 | Grid and Matrix, Group by, sort | app "the gallery sorts by any attribute", "grouped, the rows follow the sort", Matrix tests | |
-| Stacks: Stack by, hold preview, pin, Layer | app stack tests | PageUp and PageDown layers |
+| Stacks: Stack by, hold preview, pin, Layer | app stack tests; gallery-keys "PageUp and PageDown" | |
+| Delete on the current card; Esc clears the selection; Space for the selection | gallery-keys (two tests) | |
 | Similar images view | app "similar images" | |
 | Drag a card onto the canvas | canvas "a job opened from its forming card" | Alt+drop: a Load Image node |
 | Changes from elsewhere shown live | app "a change made elsewhere" | |
