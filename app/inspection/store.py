@@ -13,7 +13,7 @@ TABLE = """CREATE TABLE IF NOT EXISTS inspections (   -- what each checker found
   sha256  TEXT NOT NULL,
   profile INTEGER NOT NULL,
   checker TEXT NOT NULL,
-  verdict TEXT NOT NULL,     -- clean | flagged | skipped
+  verdict TEXT NOT NULL,     -- clean | flagged | skipped | failed (it could not look: said says why; it runs again)
   flaws   TEXT,              -- JSON list of flaws.py ids
   said    TEXT,              -- what it said (its reasoning)
   model   TEXT,

@@ -83,7 +83,7 @@ class Inspection(Out):
     """What one checker found in the image (Inspect)."""
     checker: str
     label: str
-    verdict: str          # clean | flagged | skipped
+    verdict: str          # clean | flagged | skipped | failed (it could not look: said says why)
     flaws: list[str]
     said: str
     model: str | None

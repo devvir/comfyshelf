@@ -83,6 +83,18 @@ With several checkers, **Flag when** decides. **Any checker flags it** catches t
 Vision checkers have **Only images with people**. Counts' people detector decides, and images without people are
 not looked at.
 
+## When a checker fails
+
+A checker that cannot look at an image says so, and the others carry on. The side panel shows it as **Could not
+look**, with the reason, beside what the other checkers found. The image's Checked and Flaws come from the checkers
+that did look.
+
+A checker that could not look has not checked the image. The next run with that checker tries it again, without
+asking.
+
+A job that stops part of the way, because its engine stopped or its card ran out of memory, keeps what its checkers
+had found by then. Run Inspect on the same images again to finish it: only what is missing runs.
+
 ## Running again
 
 Each checker remembers which images it has checked, and with which settings. A new run leaves out the checks already

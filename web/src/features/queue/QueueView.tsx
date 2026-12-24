@@ -65,7 +65,7 @@ function Details({ j }: { j: QueueJob }) {
       j.estimate != null && `takes ${dur(j.estimate)}`].filter(Boolean).join(' · ')}</div>
     <div className="muted">{[j.family_label, j.denoise != null && j.denoise !== 1 && `denoise ${j.denoise}`, j.guidance != null && `guidance ${j.guidance}`,
       j.shift != null && `shift ${j.shift}`, j.source, j.id].filter(Boolean).join(' · ')}</div>
-    <Group gap={6} mt={4}><Button size="compact-sm" onClick={() => session().set({ gen: { task: j.id } })}>New task...</Button>
+    <Group gap={6} mt={4}>{j.sampler && <Button size="compact-sm" onClick={() => session().set({ gen: { task: j.id } })}>New task...</Button>}
       <JobButtons id={j.id} />
       <Button size="compact-sm" onClick={() => openJob(j.id)}>Open in canvas</Button></Group>
     <FullGraph job={j.id} />

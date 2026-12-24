@@ -8,7 +8,7 @@ const flawName = (id: string) => ((known().find(a => a.id === 'flaws')?.options 
 
 function verdict(r: Inspection) {
   if (r.verdict === 'flagged') return `Flawed: ${r.flaws.map(flawName).join(', ') || 'other'}`;
-  return r.verdict === 'clean' ? 'No flaws found' : 'Did not look';
+  return r.verdict === 'clean' ? 'No flaws found' : r.verdict === 'failed' ? 'Could not look' : 'Did not look';  // failed: why, below; it runs again next time
 }
 
 export function Found({ found }: { found: Inspection[] }) {

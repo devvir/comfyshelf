@@ -25,6 +25,11 @@ import folder_paths
 
 NODES = ("ShelfAsk", "ShelfCount", "ShelfHADM")
 _lock = threading.Lock()
+from .failing import its_own  # noqa: E402
+
+# a checker's own failure is its answer (failing.py); out of memory still ends the job: the queue's to handle
+_own = its_own(lambda e: bool(getattr(mm, "is_oom", lambda _e: isinstance(_e, getattr(mm, "OOM_EXCEPTION", ())))(e)))
+
 _loaded: dict = {}  # the vision model in memory: {key: (model, processor)}
 _detectors: dict = {}
 
@@ -102,8 +107,10 @@ class ShelfAsk:
             "max_pixels": ("INT", {"default": 1280 * 28 * 28, "min": 0, "max": 16777216}),
         }, "optional": {"only_with_people": ("SHELF_INSPECTION",)}}
 
+    @_own
     def ask(self, image, model, prompt, system, checker, device, max_tokens, short_side, max_pixels, only_with_people=None):
-        if only_with_people is not None and not only_with_people.get("people"):
+        # (Counts could not look: this checker looks anyway, sooner than skip an image that may have people)
+        if only_with_people is not None and not only_with_people.get("error") and not only_with_people.get("people"):
             out = {"checker": checker, "skipped": "No people in the image."}
             return {"ui": {"inspection": [out]}, "result": (out,)}
         from transformers import AutoModelForImageTextToText, AutoProcessor, StoppingCriteriaList
@@ -175,6 +182,7 @@ class ShelfCount:
             "checker": ("STRING", {"default": "counts"}),
         }}
 
+    @_own
     def count(self, image, people, hands, faces, threshold, checker):
         from ultralytics import YOLO
         img = _pil(image)
@@ -203,6 +211,7 @@ class ShelfHADM:
             "checker": ("STRING", {"default": "hadm"}),
         }}
 
+    @_own
     def detect(self, image, parts, limbs, threshold, checker):
         import io
         import json

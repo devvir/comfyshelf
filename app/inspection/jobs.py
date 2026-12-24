@@ -11,7 +11,7 @@ from pathlib import Path
 
 from .. import comfy, db, jobqueue, manager, prefs, users, workflow
 from ..generate import GenError, _taken
-from . import ALL, BY_ID, Checker, Model
+from . import ALL, BY_ID, FAILED, Checker, Model, Result
 from .fit import best, fit, hardware
 from ..states import IMG
 
@@ -303,8 +303,8 @@ def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
     for iid in ids:
         r = c.execute(f"SELECT sha256 FROM images WHERE id=? AND profile = {P}", (iid,)).fetchone()
         had = {row["checker"]: row["settings"] for row in c.execute(
-            f"SELECT checker, settings FROM inspections WHERE sha256 = ? AND profile = ? AND checker IN ({','.join('?' * len(wanted))})",
-            (r["sha256"], P, *wanted))} if r else {}
+            f"SELECT checker, settings FROM inspections WHERE sha256 = ? AND profile = ? AND verdict != '{FAILED}' AND checker IN ({','.join('?' * len(wanted))})",
+            (r["sha256"], P, *wanted))} if r else {}  # (one that could not look has not looked: it runs)
         other = [x for x in p if x["checker"].id in had and had[x["checker"].id] != wanted[x["checker"].id]]
         if other:
             changed += 1
@@ -391,9 +391,11 @@ def _prefixed(graph: dict, pre: str) -> dict:
     return {pre + nid: {**node, "inputs": {k: link(v) for k, v in (node.get("inputs") or {}).items()}} for nid, node in graph.items()}
 
 
-def finished(c, pid: str, outputs: dict) -> list[int] | None:
+def finished(c, pid: str, outputs: dict, keep: bool = False) -> list[int] | None:
     """A job ended with these outputs: what each checker found, kept, and shown on the image. The ids of the
-    space's images with that content, or None when the job was not Inspect's."""
+    space's images with that content, or None when the job was not Inspect's.
+    keep: the job failed part of the way (what its checkers did find is kept all the same) and may be queued again:
+    what it is for stays known, so that run's answers are read too."""
     j = c.execute("SELECT * FROM inspect_jobs WHERE prompt_id = ?", (pid,)).fetchone()
     if not j:
         return None
@@ -405,8 +407,12 @@ def finished(c, pid: str, outputs: dict) -> list[int] | None:
             answers = (outputs.get(node) or {}).get("inspection") or []
             if not checker or not answers:
                 continue
+            if answers[0].get("error"):  # it could not look (the engine's failing.py): said with the image, and run again next time
+                save(c, sha, j["profile"], checker.id, what.get("model"), Result(FAILED, text=str(answers[0]["error"])[:500]), what.get("options") or {})
+                continue
             save(c, sha, j["profile"], checker.id, what.get("model"), checker.read(answers[0], what.get("options") or {}), what.get("options") or {})
         show(c, sha, j["profile"], j["rule"])
-    c.execute("DELETE FROM inspect_jobs WHERE prompt_id = ?", (pid,))
+    if not keep:
+        c.execute("DELETE FROM inspect_jobs WHERE prompt_id = ?", (pid,))
     shas = [sha for sha, _ in items]
     return [r[0] for r in c.execute(f"SELECT id FROM images WHERE profile = ? AND sha256 IN ({','.join('?' * len(shas))})", (j["profile"], *shas))]

@@ -113,6 +113,7 @@ def dismiss(c, ids_: list[str]) -> int:
         if not gone:
             continue
         c.execute(f"DELETE FROM job_info WHERE id IN ({marks}) AND id NOT IN (SELECT id FROM queue WHERE state IN {sql_in(ACTIVE)})", ch)
+        c.execute(f"DELETE FROM inspect_jobs WHERE prompt_id IN ({','.join('?' * len(gone))})", gone)  # (an Inspect job's: what it was for, kept for Queue again)
         n += c.execute(f"DELETE FROM queue WHERE state = '{JOB.FAILED}' AND id IN ({marks})", ch).rowcount
     c.commit()
     if n:
@@ -129,6 +130,7 @@ def trim(c) -> None:
     for ch in _chunks(over):
         marks = ",".join("?" * len(ch))
         c.execute(f"DELETE FROM job_info WHERE id IN ({marks})", ch)
+        c.execute(f"DELETE FROM inspect_jobs WHERE prompt_id IN ({marks})", ch)
         c.execute(f"DELETE FROM queue WHERE id IN ({marks})", ch)
 
 

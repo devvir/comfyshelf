@@ -396,3 +396,46 @@ def test_inspect_jobs_queued_before_lanes_get_theirs():
                                                             ("c", json.dumps({"counts": {"checker": "counts"}}))])
     m.up(c)
     assert dict(c.execute("SELECT id, lane FROM queue")) == {"a": "side", "b": "inspect", "c": None, "d": None}  # d: not Inspect's
+
+
+def test_a_checker_that_could_not_look_says_so_and_keeps_what_the_others_found(app, monkeypatch):
+    """HADM failing ended the whole job: Counts' and the vision model's answers for that image, and everything about
+    the job's other images, went with it. A checker's failure is now its own answer: kept as "could not look", with
+    why, beside what the others found, and that checker runs again next time."""
+    c, fc = app
+    from app.inspection import jobs
+    from app.inspection.store import of
+    con = db.connect()
+    it = c.get("/api/images", params={"meta": "with", "limit": 1}).json()["items"][0]
+    sha, P = con.execute("SELECT sha256, profile FROM images WHERE id = ?", (it["id"],)).fetchone()
+    con.execute("DELETE FROM inspections WHERE sha256 = ?", (sha,))
+    what = {"counts": {"checker": "counts", "model": "adetailer", "options": {}}, "check-hadm": {"checker": "hadm", "model": None, "options": {}}}
+    con.execute("INSERT OR REPLACE INTO inspect_jobs (prompt_id, sha256, profile, checkers, rule, items) VALUES ('job-1', ?, ?, ?, 'any', NULL)", (sha, P, json.dumps(what)))
+    answered = {"counts": {"inspection": [{"checker": "counts", "people": 1, "hands": 3, "faces": 1}]},
+                "check-hadm": {"inspection": [{"checker": "hadm", "error": "HADM failed: Weights only load failed."}]}}
+    assert jobs.finished(con, "job-1", answered) == [it["id"]]
+    got = {r["checker"]: r for r in of(con, sha, P)}
+    assert (got["counts"]["verdict"], got["counts"]["flaws"]) == ("flagged", ["hands"])       # what Counts found stands
+    assert (got["hadm"]["verdict"], got["hadm"]["said"]) == ("failed", "HADM failed: Weights only load failed.")
+    con.commit()
+    shown = c.get(f"/api/images/{it['id']}").json()
+    assert shown["attrs"]["checked"]["value"] == "flagged"                                   # the image is checked, by the one that looked
+    # the next run: Counts looked already; HADM, which could not, has not
+    monkeypatch.setattr(jobs, "installed", lambda m: True)
+    had = [r["checker"] for r in con.execute("SELECT checker FROM inspections WHERE sha256 = ? AND verdict != 'failed'", (sha,))]
+    assert had == ["counts"]
+
+    # a job that failed part of the way (its engine stopped): what was found by then is kept, and while the failed job
+    # can be queued again, what it is for stays known, so that run is read too
+    con.execute("DELETE FROM inspections WHERE sha256 = ?", (sha,))
+    con.execute("INSERT OR REPLACE INTO inspect_jobs (prompt_id, sha256, profile, checkers, rule, items) VALUES ('job-2', ?, ?, ?, 'any', NULL)", (sha, P, json.dumps(what)))
+    part = {"counts": {"inspection": [{"checker": "counts", "people": 1, "hands": 2, "faces": 1}]}}
+    assert jobs.finished(con, "job-2", part, keep=True) == [it["id"]]
+    assert [r["checker"] for r in of(con, sha, P)] == ["counts"]
+    assert con.execute("SELECT COUNT(*) FROM inspect_jobs WHERE prompt_id = 'job-2'").fetchone()[0] == 1
+    whole = {**part, "check-hadm": {"inspection": [{"checker": "hadm", "boxes": {"local": [], "global": []}}]}}
+    jobs.finished(con, "job-2", whole)                                                       # queued again, and done
+    assert {r["checker"]: r["verdict"] for r in of(con, sha, P)} == {"counts": "clean", "hadm": "clean"}
+    assert con.execute("SELECT COUNT(*) FROM inspect_jobs WHERE prompt_id = 'job-2'").fetchone()[0] == 0
+    con.execute("DELETE FROM inspections WHERE sha256 = ?", (sha,))
+    con.commit()

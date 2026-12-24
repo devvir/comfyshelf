@@ -65,11 +65,14 @@ class Option:
     tip: str = ""                # what it does, in a sentence or two: on its label
 
 
+FAILED = "failed"  # a checker's verdict when it could not look at an image: not a result, and run again next time
+
+
 @dataclass(frozen=True)
 class Result:
     """What a checker found in one image: flagged or clean (or skipped: it did not look), the flaws (flaws.py ids),
     and what it said, for the side panel."""
-    verdict: str                 # clean, flagged, skipped
+    verdict: str                 # clean, flagged, skipped, failed (FAILED: it could not look, and says why in text)
     flaws: tuple[str, ...] = ()
     text: str = ""
 
