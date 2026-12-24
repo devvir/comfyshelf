@@ -151,6 +151,7 @@ missing nodes and models, templates). Open: the mask editor, uploading a picture
 | Start and the tour | start (three tests) | |
 | Help | app "Help shows the documentation" | |
 | Phone layouts | phone (eight tests) | |
+| Phone selection bar: Attributes, Move to trash, Restore, Delete offered in the trash | phone-selection (two tests) | Delete for good from the phone's bar |
 | Errors the server returns: New task refused, restore refused, the gallery's list and an image's details not read | server-errors (five tests) | A refused star or attribute (stars: app "doing things at once") |
 | Server away, restarting | app "the server gone mid-session", "the server away for a few seconds", "a server that is restarting" | |
 
