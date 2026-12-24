@@ -29,7 +29,12 @@ export async function reaches(target: import('@playwright/test').Locator, x: num
   const top = await target.evaluate((el, [px, py]) => {
     const at = document.elementFromPoint(px, py);
     if (at && (at === el || el.contains(at))) return '';
-    return at ? `${at.tagName.toLowerCase()}.${String(at.className).split(' ')[0]} "${(at.textContent ?? '').trim().slice(0, 40)}"` : 'nothing';
+    const name = (e: Element) => `${e.tagName.toLowerCase()}.${String(e.className).split(' ')[0]} "${(e.textContent ?? '').trim().slice(0, 30)}"`;
+    if (at) return name(at);
+    // outside the window: what makes the page wider than it, the elements reaching furthest right
+    const far = [...document.querySelectorAll('#root *')].map(e => [e, e.getBoundingClientRect().right] as const)
+      .filter(([, r]) => r > innerWidth + 1).sort((a, b) => a[1] - b[1]).slice(0, 4).map(([e, r]) => `${name(e)} to ${Math.round(r)}`);
+    return `nothing: the window is ${innerWidth} wide, the page ${document.documentElement.scrollWidth}; past its edge: ${far.join('; ') || 'nothing'}`;
   }, [x, y]);
   expect(top, `a press at (${Math.round(x)}, ${Math.round(y)}) would reach ${top} instead`).toBe('');
 }
