@@ -92,7 +92,7 @@ Keep this updated as tests are added.
 | Remove duplicates | queue-actions "duplicates" | Jobs whose result is already in the gallery |
 | Finished list; Clear | queue-actions "a finished job is listed" | A failed job's error line |
 | Pause, Resume, Stop | queue-actions "Pause and Resume"; app "doing things at once" | |
-| Drag rows to reorder | app "a drag that never ends" | A real drop between two rows |
+| Drag rows to reorder | queue-actions "a row dragged onto another"; app "a drag that never ends" | |
 | Several cards | app "a machine with two cards" (two tests) | |
 | Failed jobs window | app "failed jobs are kept" | |
 | Slow server: last list first | app "the Queue opens on the list as last shown" | |

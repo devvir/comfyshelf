@@ -193,3 +193,18 @@ test('Pause and Resume: the queue says it is paused, and jobs wait until it is r
   await expect(page.getByText('No job is running.')).toBeVisible();
   await expect(rows(page)).toHaveCount(1);  // put back in line, not lost
 });
+
+test('a row dragged onto another goes before it or after it, by the half it is let go on', async ({ page, request }) => {
+  await queue(request, '40101-40103');
+  await open(page);
+  await expect.poll(() => seeds(page)).toEqual(['40101', '40102', '40103']);
+  const r = rows(page);
+  const box = async (i: number) => (await r.nth(i).boundingBox())!;
+  await r.nth(2).dragTo(r.nth(0), { targetPosition: { x: 40, y: 3 } });  // the top half of the first: before it
+  await expect.poll(() => seeds(page)).toEqual(['40103', '40101', '40102']);
+  const last = await box(2);
+  await r.nth(0).dragTo(r.nth(2), { targetPosition: { x: 40, y: last.height - 3 } });  // the bottom half of the last: after it
+  await expect.poll(() => seeds(page)).toEqual(['40101', '40102', '40103']);
+  await page.reload();
+  await expect.poll(() => seeds(page)).toEqual(['40101', '40102', '40103']);
+});
