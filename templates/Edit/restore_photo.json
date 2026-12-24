@@ -1,6 +1,6 @@
 {
- "last_node_id": 23,
- "last_link_id": 36,
+ "last_node_id": 24,
+ "last_link_id": 39,
  "config": {},
  "extra": {
   "ds": {
@@ -13,7 +13,7 @@
   "shelf": {
    "title": "Restore an old photograph (Qwen-Image-Edit)",
    "purpose": "Repair a scanned photograph: scratches, stains, fading.",
-   "description": "Qwen-Image-Edit removes scratches, dust, stains and creases and fixes faded contrast, keeping the faces and everything else as they are. Turn Colourise on to colour a black and white photograph. An upscale model then enlarges the result 2× without drawing anything again. The restore text can be changed, for example to name a damaged corner. The model draws the whole picture again at about one megapixel, so compare the faces with the original before keeping the result.",
+   "description": "Qwen-Image-Edit removes scratches, dust, stains and creases and fixes faded contrast, and is told to keep the photograph's own softness and its faces as they are. Turn Colourise on to colour a black and white photograph, and Enlarge 2× on for a larger file (the upscale model sharpens edges, which suits a sharp original and not a soft one). The model draws the whole picture again at about one megapixel, so compare the faces with the original before keeping the result. For more natural faces, remove the 4-step LoRA and set 40 steps and CFG 4. A photograph that is only faded needs no model: correct its colours in a photo editor.",
    "tags": [
     "Image",
     "Image Edit",
@@ -53,7 +53,7 @@
      "name": "IMAGE",
      "type": "IMAGE",
      "links": [
-      29
+      31
      ],
      "slot_index": 0
     },
@@ -74,7 +74,7 @@
    "title": "Photograph to restore"
   },
   {
-   "id": 23,
+   "id": 24,
    "type": "dc3fa6dc-27e6-5799-99fd-e49a7a0b0e09",
    "pos": [
     0,
@@ -82,7 +82,7 @@
    ],
    "size": [
     440,
-    456
+    488
    ],
    "flags": {},
    "order": 1,
@@ -92,7 +92,7 @@
     {
      "name": "Photograph to restore",
      "type": "IMAGE",
-     "link": 29
+     "link": 31
     },
     {
      "name": "What to restore",
@@ -107,6 +107,14 @@
      "type": "BOOLEAN",
      "widget": {
       "name": "Colourise"
+     },
+     "link": null
+    },
+    {
+     "name": "Enlarge 2×",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "Enlarge 2×"
      },
      "link": null
     },
@@ -137,16 +145,17 @@
    ],
    "outputs": [
     {
-     "name": "image",
-     "type": "IMAGE",
+     "name": "output",
+     "type": "COMFY_MATCHTYPE_V3",
      "links": [
-      31
+      33
      ]
     }
    ],
    "properties": {},
    "widgets_values": [
-    "Restore this old photograph. Remove the scratches, dust, stains, creases and tears. Fix the faded contrast and the yellowed tones. Keep every face, the clothes and the background exactly as they are, and keep the photograph's own framing.",
+    "Restore this old photograph. Remove the scratches, dust, stains, creases and tears. Fix the faded contrast and the yellowed tones. Keep the photograph's own softness, focus and grain: do not sharpen it and do not add detail. Keep every face exactly as it is, as soft as the rest of the picture. Keep the clothes, the background and the framing as they are.",
+    false,
     false,
     "",
     "qwen_image_edit_2511_fp8mixed.safetensors",
@@ -154,7 +163,7 @@
    ]
   },
   {
-   "id": 22,
+   "id": 23,
    "type": "SaveImage",
    "pos": [
     520,
@@ -171,7 +180,7 @@
     {
      "name": "images",
      "type": "IMAGE",
-     "link": 31
+     "link": 33
     }
    ],
    "outputs": [
@@ -192,20 +201,20 @@
  ],
  "links": [
   [
-   29,
+   31,
    7,
    0,
-   23,
+   24,
    0,
    "IMAGE"
   ],
   [
-   31,
+   33,
+   24,
+   0,
    23,
    0,
-   22,
-   0,
-   "IMAGE"
+   "COMFY_MATCHTYPE_V3"
   ]
  ],
  "groups": [],
@@ -219,8 +228,8 @@
     "name": "Restore an old photograph (Qwen-Image-Edit)",
     "state": {
      "lastGroupId": 6,
-     "lastNodeId": 21,
-     "lastLinkId": 36,
+     "lastNodeId": 22,
+     "lastLinkId": 39,
      "lastRerouteId": 0
     },
     "inputNode": {
@@ -229,13 +238,13 @@
       -260,
       0,
       120,
-      160
+      180
      ]
     },
     "outputNode": {
      "id": -20,
      "bounding": [
-      7200,
+      7600,
       0,
       120,
       60
@@ -255,7 +264,7 @@
       "name": "What to restore",
       "type": "STRING",
       "linkIds": [
-       32
+       34
       ],
       "label": "What to restore",
       "id": "857d44e9-7aab-5792-835f-0259585a1ae1"
@@ -264,16 +273,25 @@
       "name": "Colourise",
       "type": "BOOLEAN",
       "linkIds": [
-       33
+       35
       ],
       "label": "Colourise",
       "id": "6b2f5ee5-4565-5091-aba5-f59ead5fe714"
      },
      {
+      "name": "Enlarge 2×",
+      "type": "BOOLEAN",
+      "linkIds": [
+       36
+      ],
+      "label": "Enlarge 2×",
+      "id": "d13b7a22-e74e-5bfc-9d55-e8f5054bb853"
+     },
+     {
       "name": "Negative prompt",
       "type": "STRING",
       "linkIds": [
-       34
+       37
       ],
       "label": "Negative prompt",
       "id": "aed29f85-04c6-59cd-8595-4a6bacb7b13a"
@@ -282,7 +300,7 @@
       "name": "Qwen-Image-Edit model",
       "type": "COMBO",
       "linkIds": [
-       35
+       38
       ],
       "label": "Qwen-Image-Edit model",
       "id": "a149bf11-8a3b-564e-8afb-c50fd4d032c0"
@@ -291,7 +309,7 @@
       "name": "seed",
       "type": "INT",
       "linkIds": [
-       36
+       39
       ],
       "label": "seed",
       "id": "77593b34-f55d-5c77-9461-2b71ccba5622"
@@ -299,13 +317,13 @@
     ],
     "outputs": [
      {
-      "name": "image",
-      "type": "IMAGE",
+      "name": "output",
+      "type": "COMFY_MATCHTYPE_V3",
       "linkIds": [
-       30
+       32
       ],
-      "label": "image",
-      "id": "cff038e6-dd55-5cab-abbc-ff9278df2257"
+      "label": "output",
+      "id": "eeb30ee6-f53a-5eab-a593-19983fe1e444"
      }
     ],
     "widgets": [],
@@ -331,7 +349,7 @@
         "widget": {
          "name": "unet_name"
         },
-        "link": 35
+        "link": 38
        }
       ],
       "outputs": [
@@ -465,7 +483,7 @@
         "widget": {
          "name": "value"
         },
-        "link": 32
+        "link": 34
        }
       ],
       "outputs": [
@@ -483,7 +501,7 @@
        "Node name for S&R": "PrimitiveStringMultiline"
       },
       "widgets_values": [
-       "Restore this old photograph. Remove the scratches, dust, stains, creases and tears. Fix the faded contrast and the yellowed tones. Keep every face, the clothes and the background exactly as they are, and keep the photograph's own framing."
+       "Restore this old photograph. Remove the scratches, dust, stains, creases and tears. Fix the faded contrast and the yellowed tones. Keep the photograph's own softness, focus and grain: do not sharpen it and do not add detail. Keep every face exactly as it is, as soft as the rest of the picture. Keep the clothes, the background and the framing as they are."
       ],
       "title": "What to restore"
      },
@@ -719,7 +737,7 @@
         "widget": {
          "name": "switch"
         },
-        "link": 33
+        "link": 35
        }
       ],
       "outputs": [
@@ -786,7 +804,7 @@
         "widget": {
          "name": "prompt"
         },
-        "link": 34
+        "link": 37
        }
       ],
       "outputs": [
@@ -1079,7 +1097,7 @@
         "widget": {
          "name": "seed"
         },
-        "link": 36
+        "link": 39
        }
       ],
       "outputs": [
@@ -1136,7 +1154,8 @@
         "name": "IMAGE",
         "type": "IMAGE",
         "links": [
-         26
+         26,
+         28
         ],
         "slot_index": 0
        }
@@ -1213,7 +1232,7 @@
         "name": "IMAGE",
         "type": "IMAGE",
         "links": [
-         30
+         29
         ],
         "slot_index": 0
        }
@@ -1225,6 +1244,58 @@
        "lanczos",
        0.5
       ]
+     },
+     {
+      "id": 22,
+      "type": "ComfySwitchNode",
+      "pos": [
+       7120,
+       0
+      ],
+      "size": [
+       340,
+       142
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "on_false",
+        "type": "COMFY_MATCHTYPE_V3",
+        "link": 28
+       },
+       {
+        "name": "on_true",
+        "type": "COMFY_MATCHTYPE_V3",
+        "link": 29
+       },
+       {
+        "name": "switch",
+        "type": "BOOLEAN",
+        "widget": {
+         "name": "switch"
+        },
+        "link": 36
+       }
+      ],
+      "outputs": [
+       {
+        "name": "output",
+        "type": "COMFY_MATCHTYPE_V3",
+        "links": [
+         32
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "ComfySwitchNode"
+      },
+      "widgets_values": [
+       false
+      ],
+      "title": "Enlarge 2×"
      }
     ],
     "groups": [
@@ -1281,7 +1352,7 @@
       "bounding": [
        5890,
        -70,
-       1200,
+       1600,
        252
       ],
       "color": "#3f789e",
@@ -1507,15 +1578,31 @@
       "type": "IMAGE"
      },
      {
-      "id": 30,
-      "origin_id": 21,
+      "id": 28,
+      "origin_id": 18,
       "origin_slot": 0,
-      "target_id": -20,
+      "target_id": 22,
       "target_slot": 0,
       "type": "IMAGE"
      },
      {
+      "id": 29,
+      "origin_id": 21,
+      "origin_slot": 0,
+      "target_id": 22,
+      "target_slot": 1,
+      "type": "IMAGE"
+     },
+     {
       "id": 32,
+      "origin_id": 22,
+      "origin_slot": 0,
+      "target_id": -20,
+      "target_slot": 0,
+      "type": "COMFY_MATCHTYPE_V3"
+     },
+     {
+      "id": 34,
       "origin_id": -10,
       "origin_slot": 1,
       "target_id": 9,
@@ -1523,7 +1610,7 @@
       "type": "STRING"
      },
      {
-      "id": 33,
+      "id": 35,
       "origin_id": -10,
       "origin_slot": 2,
       "target_id": 11,
@@ -1531,25 +1618,33 @@
       "type": "BOOLEAN"
      },
      {
-      "id": 34,
+      "id": 36,
       "origin_id": -10,
       "origin_slot": 3,
+      "target_id": 22,
+      "target_slot": 2,
+      "type": "BOOLEAN"
+     },
+     {
+      "id": 37,
+      "origin_id": -10,
+      "origin_slot": 4,
       "target_id": 13,
       "target_slot": 5,
       "type": "STRING"
      },
      {
-      "id": 35,
+      "id": 38,
       "origin_id": -10,
-      "origin_slot": 4,
+      "origin_slot": 5,
       "target_id": 1,
       "target_slot": 0,
       "type": "COMBO"
      },
      {
-      "id": 36,
+      "id": 39,
       "origin_id": -10,
-      "origin_slot": 5,
+      "origin_slot": 6,
       "target_id": 17,
       "target_slot": 4,
       "type": "INT"
