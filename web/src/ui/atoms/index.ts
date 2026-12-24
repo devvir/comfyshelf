@@ -3,6 +3,7 @@ export { Icon, type IconName } from './Icon';
 export { Button, GhostButton, type ButtonProps, type ButtonTone } from './Button';
 export { IconButton, type IconButtonProps } from './IconButton';
 export { Dropdown, type DropdownProps } from './Dropdown';
+export { Choices, type ChoicesProps } from './Choices';
 export { NumberField, type NumberFieldProps, type NumberKind } from './NumberField';
 export { TextField, type TextFieldProps } from './TextField';
 export { TextArea } from './TextArea';

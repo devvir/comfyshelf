@@ -77,6 +77,10 @@ Each image gets two attributes, which work as gallery filters like any other:
 The side panel's Inspection group shows what each checker said. A wrong flag can be corrected by hand, like any
 attribute.
 
+In the Attributes window, **Flaws** takes several values. Pick more from its list, remove one with the × on it, or
+clear them all with the × at the end of the field. **Checked** can be emptied the same way, which leaves the image
+as if it had never been inspected.
+
 With several checkers, **Flag when** decides. **Any checker flags it** catches the most, with more false alarms.
 **All checkers flag it** flags fewer images, and misses more. A checker that did not look does not count.
 

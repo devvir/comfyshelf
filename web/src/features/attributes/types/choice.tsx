@@ -4,7 +4,7 @@ import { setParam, useParam } from '../../../store/ui';
 import { Chip } from '../FilterItems';
 import { clearSel } from '../selection';
 import s from '../Filters.module.css';
-import { Dropdown, FilterHead } from '../../../ui';
+import { Choices, Dropdown, FilterHead } from '../../../ui';
 import { useUi } from '../../../store/ui';
 import { useMatch } from './text';
 import type { EditorProps, FilterProps, TypeUI } from '../ui';
@@ -34,9 +34,21 @@ function Choice(p: FilterProps) {
   return p.facet.items.length ? <Chips {...p} /> : null;  // until something has one of its values
 }
 
+const namesOf = (a: FilterProps['a']) => (a.options.choices ?? {}) as Record<string, string>;
+
+// One of its choices, or, for an attribute an image has several of (Flaws), any of them. Either can be emptied.
 function Pick({ a, value, onChange, size, placeholder, className }: EditorProps) {
-  const choices = Object.entries((a.options.choices ?? {}) as Record<string, string>);
-  return <Dropdown size={size} className={className} placeholder={placeholder} aria-label={a.label} value={value == null ? null : String(value)} onChange={onChange} data={choices.map(([v, l]) => ({ value: v, label: l }))} />;
+  const data = Object.entries(namesOf(a)).map(([v, l]) => ({ value: v, label: l }));
+  if (a.many) {
+    const list = Array.isArray(value) ? value.map(String) : value == null || value === '' ? [] : String(value).split(',').filter(Boolean);
+    return <Choices size={size} className={className} placeholder={placeholder} aria-label={a.label} value={list} onChange={onChange} data={data} />;
+  }
+  return <Dropdown clearable size={size} className={className} placeholder={placeholder} aria-label={a.label} value={value == null || value === '' ? null : String(value)} onChange={onChange} data={data} />;
 }
 
-export const ui: TypeUI = { type: 'choice', Filter: Choice, Editor: Pick, text: (v, a) => ((a.options.choices ?? {}) as Record<string, string>)[String(v)] ?? String(v ?? 'none') };
+const text = (v: unknown, a: FilterProps['a']) => {
+  const names = namesOf(a), list = (Array.isArray(v) ? v : v == null || v === '' ? [] : [v]).map(x => names[String(x)] ?? String(x));
+  return list.join(', ') || 'none';
+};
+
+export const ui: TypeUI = { type: 'choice', Filter: Choice, Editor: Pick, text };

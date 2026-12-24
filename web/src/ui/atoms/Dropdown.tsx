@@ -4,6 +4,7 @@
 // always listed, even when it isn't among the options (a file ComfyUI no longer has).
 // The list opens at least as wide as the field, and wider when an entry is longer (up to most of the window): a
 // name is read whole. An entry too long even for that, and the chosen one in the field, say their full name on hover.
+// clearable: an × empties it (the value is then ''), for a field that may have no value.
 // onChange may return a promise: the new value shows at once, with a spinner, until it is done (pending.ts).
 import { Loader, Select, type ComboboxData, type SelectProps } from '@mantine/core';
 import { usePending } from './pending';
@@ -51,7 +52,7 @@ export function Dropdown({ value: given, onChange, data, auto, searchable, busy:
     comboboxProps={{ position: 'bottom-start', ...p.comboboxProps }}
     renderOption={p.renderOption ?? (({ option, checked }) => <span className={s.name} data-on={checked || undefined} title={option.label}>{option.label}</span>)}
     selectFirstOptionOnChange={searchable}
-    onChange={v => { if (v != null) change(v === AUTO ? '' : v); }}
+    onChange={v => { if (v != null) change(v === AUTO ? '' : v); else if (p.clearable) change(''); }}
     onFocus={e => { if (searchable) selectAll(e.currentTarget); p.onFocus?.(e); }}
     onClick={e => { if (searchable) selectAll(e.currentTarget as HTMLInputElement); p.onClick?.(e); }} />;
 }

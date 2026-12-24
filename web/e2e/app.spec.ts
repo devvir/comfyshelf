@@ -1318,6 +1318,39 @@ test('inspect: what runs on this hardware is picked, the rest says why; a run se
   }
 });
 
+test('Flaws: several can be picked, each taken out on its own, and all cleared; Checked can be emptied too', async ({ page, request }) => {
+  const flawsOf = async () => (await (await request.get('/api/images', { params: { limit: 1 } })).json()).items[0].attrs?.flaws?.value ?? [];
+  const open = async () => {
+    await cards(page).first().click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Attributes...' }).click();
+    return page.getByRole('dialog', { name: 'Attributes' });
+  };
+  let win = await open();
+  await win.locator('.mantine-MultiSelect-input').click();
+  await page.getByRole('option', { name: 'hands', exact: true }).click();
+  await page.getByRole('option', { name: 'face', exact: true }).click();   // the list stays open: one more
+  await page.keyboard.press('Escape');   // closes the list, not the window
+  await expect(page.getByRole('option', { name: 'face', exact: true })).toHaveCount(0);
+  await win.getByLabel('Checked', { exact: true }).click();
+  await page.getByRole('option', { name: 'flagged', exact: true }).click();
+  await win.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(flawsOf).toEqual(['hands', 'face']);
+  // one of them out, by its own ×
+  win = await open();
+  const field = win.locator('.mantine-MultiSelect-root');
+  await expect(field.locator('.mantine-Pill-label')).toHaveText(['hands', 'face']);
+  await field.locator('.mantine-Pill-root').filter({ hasText: 'hands' }).locator('button').click({ force: true });
+  await win.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(flawsOf).toEqual(['face']);
+  // all of them, and Checked with them: the image is as if never inspected
+  win = await open();
+  await win.locator('.mantine-MultiSelect-section button').click({ force: true });
+  await win.locator('.mantine-Select-section button').click({ force: true });
+  await win.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(flawsOf).toEqual([]);
+  expect((await (await request.get('/api/images', { params: { limit: 1 } })).json()).items[0].attrs?.checked?.value ?? null).toBeNull();
+});
+
 test('Tools > Inspect: each checker by default, its options kept per user', async ({ page }) => {
   await page.getByRole('tab', { name: 'Tools' }).click();
   await page.getByRole('navigation', { name: 'Sections' }).getByText('Inspect', { exact: true }).click();
