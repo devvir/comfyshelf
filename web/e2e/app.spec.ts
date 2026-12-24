@@ -3476,9 +3476,9 @@ test('a New task window put aside comes back from its pill as it was left, besid
   await field.fill('the second one');
   // the first one back: the one shown goes aside in its place
   await aside.getByRole('button', { name: /^New task/ }).click();
-  await expect(task).toHaveCount(1);  // (the one shown before, fading out)
-  await expect(field).toHaveCount(1);  // the one going aside gone: one window left
-  await expect(field).toHaveValue('a lighthouse at dusk, put aside');
+  // one window left, and it is the first one (the second fades out on its way aside)
+  await expect.poll(() => field.evaluateAll(els => els.map(e => (e as HTMLTextAreaElement).value))).toEqual(['a lighthouse at dusk, put aside']);
+  await expect(task).toHaveCount(1);
   await expect(aside.getByRole('button', { name: /^New task/ })).toHaveCount(1);
   await page.keyboard.press('Escape');  // changes made: asked first
   await page.getByRole('dialog', { name: 'Discard your changes?' }).getByRole('button', { name: 'Discard' }).click();

@@ -225,6 +225,7 @@ function PlainNode({ n, missing, defs, selected, reading }: { n: WfNode; missing
         : <PlainField name={`value ${i + 1}`} value={v} onChange={set(n.id, i)} />}
     </div>)}
     </fieldset>
+    <Progress id={n.id} />
     <Outputs id={n.id} />
   </Frame>;
 }
