@@ -22,6 +22,14 @@ files the template needs are offered for download. A hundred pictures of one col
 one prompt, queued at once. The template decides the model: every picture uses the template's, whatever model made
 the picture.
 
+### Templates that need a sound file
+
+Some templates take a sound you give as well as the picture: a voice to speak in, a recording to lip-sync, a song.
+Convert to video does not list them, because New task has no place for the sound file. Open one from the Canvas
+tab's templates and choose the file in its **Load Audio** node.
+
+The other LTX and MiniMax H3 templates make the sound themselves from the prompt, and need no file.
+
 Some templates write their prompts for you. A story in 3 parts has one box, **Your words**: write the whole story
 there, in any language. The prompt helper splits it into parts and writes a prompt for each part.
 

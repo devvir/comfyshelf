@@ -15,6 +15,15 @@ def test_the_templates_that_make_a_video_from_one_picture_are_found_by_their_nod
     assert "local:shelf/Video/wan22_image_to_video.json" in found and "local:shelf/Video/wan22_story_3_parts.json" in found
     assert not any("extend" in p or "fix_identity" in p or "slower" in p for p in found)  # a video in: not from a picture
     assert not any("/Basics/" in p for p in found)  # pictures out
+    # one that needs a sound file too is not offered: New task has no place for the file, and its job failed on the
+    # engine with the template's example name ("Invalid audio file: example.mp3")
+    assert not any(x in p for p in found for x in ("ltx23_voice", "ltx23_image_and_sound", "wan22_sound_to_video", "wan21_talking_picture"))
+    assert "local:shelf/Video/ltx23_image_to_video.json" in found  # LTX makes the sound itself: no file asked for
+    try:
+        converting.read("local:shelf/Video/ltx23_voice.json")
+        raise AssertionError("read a template that needs a sound")
+    except ValueError as e:
+        assert str(e).startswith("This template needs a sound file as well as the picture.")
     first = found["local:shelf/Video/wan22_image_to_video.json"]
     assert first["title"] and first["description"]
     for e in prefs.default("convert.menu.entries"):  # every entry shipped is one of them

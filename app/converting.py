@@ -73,10 +73,21 @@ def made_for(model: str, among: list[dict]) -> str | None:
     return None
 
 
+SOUND_IN = {"LoadAudio", "VHS_LoadAudio", "VHS_LoadAudioUpload"}  # a sound file the user gives (a voice, a song)
+
+
+def needs_a_sound(wf: dict) -> bool:
+    """Whether the workflow loads a sound file. New task has a place for the picture and none for a sound, so such a
+    template is used on the canvas, where its Load Audio node takes the file."""
+    return any(t in SOUND_IN for t in _types(wf))
+
+
 def makes_video_from_a_picture(wf: dict) -> bool:
-    """One picture in, a video out, no video in."""
+    """One picture in, a video out, and no other file in: no video, no sound. (A job queued with the template's
+    example sound in place of one failed on the engine: "Invalid audio file: example.mp3".)"""
     types = _types(wf)
-    return sum(t in IMAGE_IN for t in types) == 1 and any(t in VIDEO_OUT for t in types) and not any(t in VIDEO_IN for t in types)
+    return (sum(t in IMAGE_IN for t in types) == 1 and any(t in VIDEO_OUT for t in types) and not any(t in VIDEO_IN for t in types)
+            and not needs_a_sound(wf))
 
 
 def candidates() -> list[dict]:
@@ -131,6 +142,8 @@ def read(path: str) -> dict:
     if f is None:
         raise ValueError("That template no longer exists.")
     wf = json.loads(f.read_text())
+    if needs_a_sound(wf):  # an entry kept in a menu from before
+        raise ValueError("This template needs a sound file as well as the picture. Open the template on the Canvas and choose the file in its Load Audio node.")
     if not makes_video_from_a_picture(wf):
         raise ValueError("That template does not make a video from a picture.")
     return wf
