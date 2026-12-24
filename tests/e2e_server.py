@@ -481,6 +481,7 @@ def main(port: int) -> None:
             time.sleep(0.05)
         c = db.connect()
         with jobqueue._lock:
+            c.execute("DELETE FROM job_info")  # with the queue, as the app removes them: a job's words left behind would be found by a search
             c.execute("DELETE FROM queue")
             c.execute("DELETE FROM submissions")
             for t, rows in kept.items():
@@ -489,6 +490,7 @@ def main(port: int) -> None:
                     c.executemany(f"INSERT INTO {t} VALUES ({','.join('?' * len(rows[0]))})", rows)
             c.commit()
         queue_view._info.clear()
+        queue_view._sums.clear()  # the sums of a queue that is gone (its rows' numbers are used again)
         prefs.forget()
         for f in [p for p in (TMP / "models").rglob("*") if p.is_file() and p not in models_at_start]:
             f.unlink()  # a model a test downloaded: not there for the next one
