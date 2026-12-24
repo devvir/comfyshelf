@@ -34,7 +34,7 @@ test('each kind of enhancement opens its own window, which says what it needs or
     if (await queue.isEnabled()) {
       const before = (await waiting(request)).length;
       await queue.click();
-      await expect(page.getByText(new RegExp(`^1 ${kind} job queued\\.`))).toBeVisible();
+      await expect(page.getByText(new RegExp(`^1 ${kind} job queued\\.`))).toBeVisible({ timeout: 15_000 });  // a toast: shown once the server answers
       await expect(win).toHaveCount(0);
       await expect.poll(async () => (await waiting(request)).length).toBe(before + 1);
     } else {

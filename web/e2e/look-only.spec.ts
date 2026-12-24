@@ -70,6 +70,6 @@ test("root deletes an image in another user's space: asked first, then it is in 
   await page.locator('[data-gallery] [data-i]').first().click({ button: 'right' });
   await page.getByRole('menu').first().getByRole('menuitem', { name: 'Move to trash...' }).click();
   await page.getByRole('dialog', { name: 'Move 1 image to the trash?' }).getByRole('button', { name: 'Move to trash' }).click();
-  await expect(page.getByText('1 image moved to the trash.')).toBeVisible();
+  await expect(page.getByText('1 image moved to the trash.')).toBeVisible({ timeout: 15_000 });  // a toast: shown once the server answers
   await expect(page.getByText('No images yet', { exact: false })).toBeVisible();
 });

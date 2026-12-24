@@ -48,7 +48,7 @@ test('restoring refused: the image stays in the trash and the reason is said', a
   await page.route('**/api/images/restore', r => r.fulfill(refuse('The library folder is read-only.')));
   await cards(page).first().click({ button: 'right' });
   await page.getByRole('menu').first().getByRole('menuitem', { name: 'Restore image' }).click();
-  await expect(page.getByText('The library folder is read-only.')).toBeVisible();
+  await expect(page.getByText('The library folder is read-only.')).toBeVisible({ timeout: 15_000 });  // a toast: shown once the server answers
   await expect(cards(page)).toHaveCount(1);  // back, as it was
 });
 

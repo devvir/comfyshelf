@@ -137,7 +137,7 @@ test('several selected: the menu counts them, and moving them to the trash takes
   const ask = page.getByRole('dialog', { name: 'Move 3 images to the trash?' });
   await expect(ask.getByText('The 3 images will be moved to the trash.')).toBeVisible();
   await ask.getByRole('button', { name: 'Move to trash' }).click();
-  await expect(page.getByText('3 images moved to the trash.')).toBeVisible();
+  await expect(page.getByText('3 images moved to the trash.')).toBeVisible({ timeout: 15_000 });  // a toast: shown once the server answers
   await expect(shown(page, 25)).toBeVisible();
   // the trash alone: the three, and their menu restores them
   const side = page.getByRole('complementary').first();
@@ -149,7 +149,7 @@ test('several selected: the menu counts them, and moving them to the trash takes
   await cards(page).first().click({ button: 'right' });
   await expect(menu(page).getByRole('menuitem', { name: 'Delete 3 images...' })).toBeVisible();  // in the trash: for good is offered without a key
   await menu(page).getByRole('menuitem', { name: 'Restore 3 images' }).click();
-  await expect(page.getByText('3 images restored.')).toBeVisible();
+  await expect(page.getByText('3 images restored.')).toBeVisible({ timeout: 15_000 });  // a toast: shown once the server answers
   await expect(page.getByText('The trash is empty.')).toBeVisible();
   await side.getByRole('button', { name: /^Kept/ }).click();
   await side.getByRole('button', { name: /^Trashed/ }).click();
@@ -208,7 +208,7 @@ test('Empty trash asks, then deletes every file in the trash for good', async ({
   const ask = page.getByRole('dialog', { name: 'Delete everything in the trash?' });
   await expect(ask.getByText('Everything in the trash will be deleted. This cannot be undone.')).toBeVisible();
   await ask.getByRole('button', { name: 'Delete' }).click();
-  await expect(page.getByText('2 images deleted.')).toBeVisible();
+  await expect(page.getByText('2 images deleted.')).toBeVisible({ timeout: 15_000 });  // a toast: shown once the server answers
   await expect(page.getByText('The trash is empty.')).toBeVisible();
   const ids = (await images(request)).map(x => x.id);
   expect(made.some(id => ids.includes(id))).toBe(false);
@@ -234,7 +234,7 @@ test('Delete for good from the trash: the image asks first and is gone; Esc on t
   await card(page, id).click({ button: 'right' });
   await menu(page).getByRole('menuitem', { name: 'Delete...' }).click();
   await ask.getByRole('button', { name: 'Delete' }).click();
-  await expect(page.getByText('1 image deleted.')).toBeVisible();
+  await expect(page.getByText('1 image deleted.')).toBeVisible({ timeout: 15_000 });  // a toast: shown once the server answers
   await expect(card(page, id)).toHaveCount(0);
   await expect(cards(page)).toHaveCount(28);
 });

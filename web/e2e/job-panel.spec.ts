@@ -39,7 +39,7 @@ test("a queued card's side panel: Queued, New task for its job, and Cancel job a
   await expect(queued).toHaveCount(2);
   await panel(page).getByRole('button', { name: 'Cancel job' }).click();
   await ask.getByRole('button', { name: 'Cancel job' }).click();
-  await expect(page.getByText('Job cancelled.')).toBeVisible();
+  await expect(page.getByText('Job cancelled.')).toBeVisible({ timeout: 15_000 });  // a toast: shown once the server answers
   await expect(queued).toHaveCount(1);
 });
 

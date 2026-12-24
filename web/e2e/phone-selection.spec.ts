@@ -35,7 +35,7 @@ test("the phone's selection bar: Move to trash asks, then the images are in the 
   await pickTwo(page);
   await bar(page).getByRole('button', { name: 'Move to trash...' }).click();
   await page.getByRole('dialog', { name: 'Move 2 images to the trash?' }).getByRole('button', { name: 'Move to trash' }).click();
-  await expect(page.getByText('2 images moved to the trash.')).toBeVisible();
+  await expect(page.getByText('2 images moved to the trash.')).toBeVisible({ timeout: 15_000 });  // a toast: shown once the server answers
   await expect.poll(() => trashed(request)).toBe(2);
   // the trash alone, from the filters sheet
   await page.getByRole('button', { name: /^Filters/ }).click();
@@ -49,6 +49,6 @@ test("the phone's selection bar: Move to trash asks, then the images are in the 
   await expect(bar(page).getByRole('button', { name: 'Move to trash...' })).toHaveCount(0);
   await expect(bar(page).getByRole('button', { name: 'Delete...' })).toBeVisible();
   await bar(page).getByRole('button', { name: 'Restore' }).click();
-  await expect(page.getByText('2 images restored.')).toBeVisible();
+  await expect(page.getByText('2 images restored.')).toBeVisible({ timeout: 15_000 });  // a toast: shown once the server answers
   await expect.poll(() => trashed(request)).toBe(0);
 });

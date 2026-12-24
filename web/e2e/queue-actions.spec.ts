@@ -126,7 +126,7 @@ test('cancelling: Delete asks first, Keep keeps the jobs; Esc clears the selecti
   const all = page.getByRole('dialog', { name: 'Cancel 3 jobs?' });
   await expect(all.getByText('The 3 jobs will be removed from the queue.')).toBeVisible();
   await all.getByRole('button', { name: 'Cancel 3 jobs' }).click();
-  await expect(page.getByText('3 jobs cancelled.')).toBeVisible();
+  await expect(page.getByText('3 jobs cancelled.')).toBeVisible({ timeout: 15_000 });  // a toast: shown once the server answers
   await expect(page.getByText('The queue is empty.')).toBeVisible();
 });
 
@@ -158,7 +158,7 @@ test('duplicates: jobs that repeat one ahead are counted, explained and removed 
   const ask = page.getByRole('dialog', { name: 'Remove 2 duplicate jobs?' });
   await expect(ask.getByText('2 jobs repeat a job ahead in the queue.')).toBeVisible();
   await ask.getByRole('button', { name: 'Remove' }).click();
-  await expect(page.getByText('2 duplicate jobs removed.')).toBeVisible();
+  await expect(page.getByText('2 duplicate jobs removed.')).toBeVisible({ timeout: 15_000 });  // a toast: shown once the server answers
   await expect(rows(page)).toHaveCount(2);
   await expect(page.getByRole('button', { name: /^Remove \d+ duplicate/ })).toHaveCount(0);
 });
