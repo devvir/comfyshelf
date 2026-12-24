@@ -553,6 +553,7 @@ test('a run shows the node at work and the sampler\'s preview, for every run of 
 });
 
 test('a job opened from its forming card (its menu, or dropped on the canvas) shows the node at work and the sampler\'s preview', async ({ page, request }) => {
+  test.setTimeout(90_000);  // a whole job run, its own waits up to a minute together
   await request.post('/api/queue/cancel', { data: { ids: (await (await request.get('/api/queue')).json()).pending.map((j: { id: string }) => j.id) } });
   const total = async () => (await (await request.get('/api/images?limit=1')).json()).total as number, before = await total();
   const items = (await (await request.get('/api/images', { params: { limit: 1, meta: 'with' } })).json()).items;
@@ -593,7 +594,8 @@ test('Enhance > Inpaint opens the image on the canvas, ready for a mask, with it
   await card.click({ button: 'right' });
   await page.getByRole('menu').getByText('Enhance', { exact: true }).hover();
   await page.getByRole('menuitem', { name: 'Inpaint...' }).click();
-  await expect(page.getByRole('tab', { name: 'Canvas' })).toHaveAttribute('aria-selected', 'true');
+  // the server uploads the picture to the engine and builds the workflow first
+  await expect(page.getByRole('tab', { name: 'Canvas' })).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
   const load = nodes(page).filter({ hasText: 'Image to inpaint' });
   await expect(load).toHaveCount(1);
   await expect(load.locator('img').first()).toBeVisible();   // the image itself, uploaded to the engine

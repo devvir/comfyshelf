@@ -8,7 +8,9 @@ const slot = Number(process.env.PW_SLOT || 0), API = 8774 + 2 * slot, WEB = 8775
 
 export default defineConfig({
   testDir: 'e2e',
-  timeout: 30_000,
+  // a test of many steps takes 20 seconds on a quiet machine and two or three times that on a busy CI runner: a
+  // budget that only fits a quiet machine makes a test fail by where it happens to run, not by what it finds
+  timeout: 60_000,
   forbidOnly: !!process.env.CI,  // a test.only left in a spec must not turn the nightly run into one test
   fullyParallel: false,
   workers: 1,
