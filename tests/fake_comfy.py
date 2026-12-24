@@ -190,24 +190,27 @@ class FakeComfy:
             save = next((k for k, n in graph.items() if n.get("class_type") == "SaveImage"), None)
             prefix = str(graph[save]["inputs"].get("filename_prefix") or "") if save else ""
             base = prefix.rsplit("/", 1)[-1] if prefix.rsplit("/", 1)[-1].startswith("cs-") else "ComfyUI_fake"  # named by its prefix, as ComfyUI
+            sub = prefix.rsplit("/", 1)[0] if "/" in prefix else ""  # in the folder its prefix names, as ComfyUI: a space's own
             name = f"{base}_{self.counter:05d}_.png"
             saved = {}  # what the history says each saving node saved, as ComfyUI's does
             if not self.saves_nothing:
-                im.save(self.out / name, pnginfo=info)
+                (self.out / sub).mkdir(parents=True, exist_ok=True)
+                im.save(self.out / sub / name, pnginfo=info)
             for k, n in graph.items():  # Keep as artifact: as Save Image, where its prefix says (ComfyShelf's .artifacts/)
                 if n.get("class_type") == "ShelfArtifact":
                     pre = str((n.get("inputs") or {}).get("filename_prefix") or "artifact")
-                    to = self.out / ".artifacts" if "/.artifacts/" in f"/{pre}" else self.out
+                    where = pre.rsplit("/", 1)[0] if "/" in pre else ""  # the folder its prefix names (the space's .artifacts/)
+                    to = self.out / where
                     to.mkdir(parents=True, exist_ok=True)
                     kept = f"{pre.rsplit('/', 1)[-1]}_{self.counter:05d}_.png"
                     im.point(lambda v: v // 2).save(to / kept)  # a darker picture: an earlier step
-                    saved[k] = {"images": [{"filename": kept, "subfolder": "", "type": "output"}]}
+                    saved[k] = {"images": [{"filename": kept, "subfolder": where, "type": "output"}]}
                     self._emit(cid, {"type": "executed", "data": {"node": k, "prompt_id": pid, "output": saved[k]}})
             for k, n in graph.items():  # every other node that saves (a video's, a sound's): said saved, as ComfyUI says it
                 if k != save and n.get("class_type") != "ShelfArtifact" and "filename_prefix" in (n.get("inputs") or {}) and not self.saves_nothing:
-                    saved[k] = {"images": [{"filename": f"{base}_{self.counter:05d}_.mp4", "subfolder": "", "type": "output"}]}
+                    saved[k] = {"images": [{"filename": f"{base}_{self.counter:05d}_.mp4", "subfolder": sub, "type": "output"}]}
             if save and not self.saves_nothing:
-                saved[save] = {"images": [{"filename": name, "subfolder": "", "type": "output"}]}
+                saved[save] = {"images": [{"filename": name, "subfolder": sub, "type": "output"}]}
                 self._emit(cid, {"type": "executed", "data": {"node": save, "prompt_id": pid, "output": saved[save]}})
             with self.lock:
                 self.history[pid] = {"prompt": [0, pid, graph, self.extra_of.get(pid, {}), []], "outputs": saved, "status": {"status_str": "success", "completed": True, "messages": [

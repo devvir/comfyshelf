@@ -1062,7 +1062,7 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                 time.sleep(0.05)
             assert st["finished"] and not st["error"], (st, context.monitor.connected, context.monitor.error)
             out = next(iter(st["outputs"].values()))["images"][0]
-            v = c.get("/api/canvas/view", params={"filename": out["filename"], "type": "output"})
+            v = c.get("/api/canvas/view", params={"filename": out["filename"], "subfolder": out.get("subfolder", ""), "type": "output"})  # as the page asks: where the history says
             assert v.status_code == 200 and v.content[:4] == b"\x89PNG"
             jobs_mod.run_now("watch", context.settings)  # as the app does every second: the staging folder
             time.sleep(1.1); jobs_mod.run_now("watch", context.settings)  # old enough: filed away from the staging folder
