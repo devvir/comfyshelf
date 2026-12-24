@@ -43,7 +43,6 @@ again.
 | Folder 2, Folder 3: Folder | empty (off) |
 | Folder 2, Folder 3: Role | Main |
 | Folder 2, Folder 3: Max size (mains only) | 0 GB (no limit) |
-| Archive models unused for | 7 days |
 | Downloads go to | First main with room |
 | Verify stored files in the background | off |
 
@@ -57,17 +56,17 @@ go to**. When the chosen folder cannot be reached, they go to the first main wit
 has is not downloaded again.
 
 **Max size.** When a main grows past its max size, the models unused for longest move to the archive or backup
-until the main is under it again. Every kind whose use the images tell can move: checkpoints, diffusion models,
+until the main is under it again. The size alone decides: however recently a model was used, the least recently used
+ones go first until the main fits. Every kind whose use the images tell can move: checkpoints, diffusion models,
 LoRAs, text encoders, VAEs, upscalers, CLIP vision models, ControlNets and model patches. Of two models unused as
 long, the larger moves first.
 
 - A model's last use is the last image made with any workflow that loaded it.
-- A model never used counts from when ComfyShelf first found it. A model you just downloaded is never moved out
-  before you had the chance to use it, whatever the date on its file. The models that were already there when
-  ComfyShelf first looked, on an install or an import, count as there long before.
-- When a main cannot get under its max size, Tools > Models says why: the models used lately, those marked
-  **Always keep**, and those a job in the queue needs.
-- Models used within **Archive models unused for** always stay.
+- A model never used counts as used when ComfyShelf first found it, whatever the date on its file. A model you just
+  downloaded is therefore among the last to move. The models that were already there when ComfyShelf first looked,
+  on an install or an import, count as there long before.
+- Two kinds of model stay: those marked **Always keep**, and those a job in the queue needs, which move once the job
+  has run. When these alone keep a main over its max size, Tools > Models says so.
 - With no archive or backup folder, Tools > Models only warns that the main is full.
 
 **With a backup.** Every model in the mains gets a copy in the backup, made in the background. A model taken out of

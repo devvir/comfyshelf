@@ -255,15 +255,6 @@ def use_read(c) -> bool:
     return int(db.get_setting(c, USE_KEY, "0") or 0) >= newest
 
 
-def unused_for() -> float:
-    """Seconds a model must have been unused before the size limit archives it."""
-    from . import prefs
-    try:
-        return float(prefs.now().models.archiving.unused_days) * 86400
-    except Exception:  # noqa: BLE001
-        return 7 * 86400
-
-
 def last_used(c) -> dict[str, float]:
     """When each model last made an image, by its file name without folders or extension (a file moved into
     another folder is the same model): every file the images' workflows loaded (model_use, read in the background),
@@ -313,7 +304,7 @@ def space(c) -> list[dict]:
                     "total": sum(v["size"] for v in disk.values()), "limit": lim, "kept": keep_size,
                     "kept_over": bool(lim) and keep_size > lim,
                     "reading_use": bool(lim) and reading and sum(v["size"] for v in disk.values()) > lim,
-                    **({"stays_over": over[f.slot]["after"], "held_recent": over[f.slot]["held"]["recent"], "held_kept": over[f.slot]["held"]["kept"],
+                    **({"stays_over": over[f.slot]["after"], "held_kept": over[f.slot]["held"]["kept"],
                         "held_queued": over[f.slot]["held"]["queued"]} if f.slot in over and not reading else {})})
     return out
 
@@ -321,15 +312,14 @@ def space(c) -> list[dict]:
 def _limit_plan(c) -> tuple[list[str], dict[int, dict]]:
     """What the size limit moves, and for each main over its max size what keeps it over: (the models to move, {slot:
     {after, held}}): after, what the main still holds once they are moved; held, how many models stay and why (kept,
-    used or added within the days the setting says, needed by a job in line). Only models whose use the images tell
-    move; never one kept, one asked for already, one a queued job needs, or one used (or arrived) within those days.
-    A model never used counts from when it arrived, so a fresh download is not pushed out at once; a model that was
-    there when the first models were noted (an install, an import) arrived long before and gets no such grace."""
+    needed by a job in line). The size alone decides: the models unused longest move until the main is under its max
+    size. Only models whose use the images tell move; never one kept, one asked for already, or one a queued job needs.
+    A model never used counts as used when it arrived, so a fresh download is among the last to go; a model that was
+    there when the first models were noted (an install, an import) arrived long before."""
     k, used = kept(c), last_used(c)
     arrived = _seen(c)
     first = min(arrived.values(), default=0.0)
     asked = {r[0] for r in c.execute("SELECT rel FROM model_moves")}
-    recent = time.time() - unused_for()  # used or arrived since: never pushed out
     pick: list[str] = []
     why: dict[int, dict] = {}
     for f in folders.mains():
@@ -340,7 +330,7 @@ def _limit_plan(c) -> tuple[list[str], dict[int, dict]]:
         size = sum(v["size"] for v in disk.values())
         if size <= lim:
             continue
-        held = {"kept": 0, "recent": 0, "queued": 0, "other": 0}
+        held = {"kept": 0, "queued": 0, "other": 0}
         cands = []
         for rel, v in disk.items():
             came = arrived.get(_stem(rel), 0.0)
@@ -349,8 +339,6 @@ def _limit_plan(c) -> tuple[list[str], dict[int, dict]]:
                 held["other"] += 1
             elif rel.rsplit("/", 1)[-1] in k:
                 held["kept"] += 1
-            elif rel not in asked and t >= recent:
-                held["recent"] += 1
             elif rel not in asked:
                 cands.append((t, rel, v["size"]))
         for _t, rel, n in sorted(cands, key=lambda x: (x[0], -x[2], x[1])):  # unused longest first; as long unused, the larger first

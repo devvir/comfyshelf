@@ -142,7 +142,6 @@ In Tools, Models.
 
 | Setting | Default | What it does |
 |---|---|---|
-| Archive models unused for | 7 days | A model used or added within this many days is never pushed out of a full main folder. |
 | Verify stored files in the background | Off | Reads every file in the archive or backup folder in full once, to check it. This takes hours for a large folder, and is not needed to keep models safe. |
 | Downloads go to | First main with room | The main folder new downloads go to. First main with room picks the first main folder under its max size. |
 

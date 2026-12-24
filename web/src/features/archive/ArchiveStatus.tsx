@@ -62,7 +62,6 @@ export function ArchiveStatus() {
       {`ComfyShelf is still reading from the images which models were used last. Models move out of ${named(f.slot)} once that is done.`}</Notice>)}
     {a.folders.filter(f => !f.kept_over && f.stays_over != null).map(f => <Notice key={f.slot} tone="warn" title={`⚠ ${Named(f.slot)} cannot get under its max size`}>
       {[`After the models that may move, ${named(f.slot)} still holds ${bytes(f.stays_over!)}, more than its ${bytes(f.limit)} max size.`,
-        f.held_recent ? `${plural(f.held_recent, 'model')} ${f.held_recent === 1 ? 'was' : 'were'} used or added within the days set in Archive models unused for. Lower that setting to let ${f.held_recent === 1 ? 'it' : 'them'} move.` : '',
         f.held_kept ? `${plural(f.held_kept, 'model')} ${f.held_kept === 1 ? 'is' : 'are'} marked Always keep.` : '',
         f.held_queued ? `${plural(f.held_queued, 'model')} ${f.held_queued === 1 ? 'is' : 'are'} needed by jobs in the queue and will move after them.` : ''].filter(Boolean).join(' ')}</Notice>)}
     {broken.map(m => <Group key={m.rel} gap={8} mt={4} wrap="nowrap" data-broken>

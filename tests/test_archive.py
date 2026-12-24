@@ -136,7 +136,7 @@ def test_files_put_in_the_archive_by_hand_are_listed(arch):
 
 
 
-def test_over_the_limit_the_models_unused_longest_are_archived_but_never_kept_ones(arch, monkeypatch):
+def test_over_the_limit_the_models_unused_longest_are_archived_however_recent_but_never_kept_ones(arch, monkeypatch):
     c, models, where, told = arch
     import time
     real = archive._seen  # each there long ago, but fresh: downloaded just now, never used yet
@@ -158,9 +158,15 @@ def test_over_the_limit_the_models_unused_longest_are_archived_but_never_kept_on
     sp = archive.state(c)["folders"][0]
     assert (sp["slot"], sp["role"], sp["total"], sp["limit"], sp["kept"], sp["kept_over"]) == (1, "main", 3 * one, 3 * one, one, False)
     monkeypatch.setattr(folders.Folder, "max_bytes", lambda f: 500 if f.slot == 1 else 0)
-    assert archive.state(c)["folders"][0]["kept_over"] is True  # the kept models alone take more than the max size: the page warns
-    sp = archive.state(c)["folders"][0]  # and says what keeps it over: the fresh one and the upscaler, used or added lately
-    assert (sp["held_recent"], sp["held_kept"], sp["stays_over"]) == (2, 1, 3 * one)
+    sp = archive.state(c)["folders"][0]
+    assert sp["kept_over"] is True  # the kept models alone take more than the max size: the page warns
+    # the size alone decides: the fresh one and the upscaler, added or used today, would go too; only the kept one stays
+    assert (sp["held_kept"], sp["stays_over"]) == (1, one) and "held_recent" not in sp
+    monkeypatch.setattr(folders.Folder, "max_bytes", lambda f: one if f.slot == 1 else 0)
+    monkeypatch.setattr(archive, "_limit_checked", 0.0)
+    archive.work()
+    assert sorted(p.name for p in models.rglob("*.safetensors")) == ["kept.safetensors"]
+    assert "checkpoints/SDXL/fresh.safetensors" in archive.archived(c) and "upscale_models/big.safetensors" in archive.archived(c)
 
 
 def test_a_folder_that_could_not_be_set_is_shown_said_once_and_tried_again_every_minute(arch, monkeypatch):
@@ -276,9 +282,10 @@ def test_every_model_a_job_loaded_counts_as_used_the_second_model_and_loras_too(
     assert "euler" not in used
 
 
-def test_the_size_limit_never_archives_a_model_used_lately_nor_before_every_use_is_read(arch, monkeypatch):
-    """A model used yesterday stays, however far over the limit; and the limit waits until every image's use has
-    been read (else a model used yesterday by a job not read yet looks unused)."""
+def test_the_size_limit_moves_the_least_recently_used_first_however_recent_but_only_once_every_use_is_read(arch, monkeypatch):
+    """The size alone decides: the model unused longest goes first, and one used yesterday goes too when the size
+    needs it. The limit waits until every image's use has been read (else a model used yesterday by a job not read
+    yet looks unused)."""
     import os
     import time
     c, models, where, told = arch
@@ -287,7 +294,8 @@ def test_the_size_limit_never_archives_a_model_used_lately_nor_before_every_use_
     for name in ("yesterday", "long_ago"):
         p = _put(models / "checkpoints" / "SDXL" / f"{name}.safetensors", b"m" * 1000)
         os.utime(p, (1000, 1000))
-    monkeypatch.setattr(folders.Folder, "max_bytes", lambda f: 1 if f.slot == 1 else 0)
+    one = len(_st(b"m" * 1000))
+    monkeypatch.setattr(folders.Folder, "max_bytes", lambda f: one if f.slot == 1 else 0)  # room for one of the two
     monkeypatch.setattr(archive, "last_used", lambda c: {"yesterday": time.time() - 86400, "long_ago": 2000})
     monkeypatch.setattr(archive, "use_read", lambda c: False)
     archive.work()
@@ -295,7 +303,11 @@ def test_the_size_limit_never_archives_a_model_used_lately_nor_before_every_use_
     monkeypatch.setattr(archive, "use_read", lambda c: True)
     monkeypatch.setattr(archive, "_limit_checked", 0.0)
     archive.work()
-    assert sorted(archive.archived(c)) == ["checkpoints/SDXL/long_ago.safetensors"]
+    assert sorted(archive.archived(c)) == ["checkpoints/SDXL/long_ago.safetensors"]  # enough: the other stays
+    monkeypatch.setattr(folders.Folder, "max_bytes", lambda f: 1 if f.slot == 1 else 0)  # room for none
+    monkeypatch.setattr(archive, "_limit_checked", 0.0)
+    archive.work()
+    assert sorted(archive.archived(c)) == ["checkpoints/SDXL/long_ago.safetensors", "checkpoints/SDXL/yesterday.safetensors"]
 
 
 def test_a_model_loaded_from_the_archive_is_restored_after_without_holding_the_job(arch):
@@ -585,24 +597,23 @@ def test_the_new_task_note_is_about_the_model_chosen_not_the_workflow_s_own():
     assert generate._as_chosen({"graph": graph, "anatomy": a, "model": None}) is graph
 
 
-def test_a_model_copied_in_with_an_old_date_counts_as_new_from_when_it_was_first_seen(arch, monkeypatch):
-    """A model copied in keeping its file's date (rsync -a, cp -p) is not pushed out before it can be used: it counts
-    from when ComfyShelf first found it, for the days the setting says. Once those days are over, it can go. The
-    models there when ComfyShelf first looked (an install, an import) were there long before: they get no such days."""
+def test_a_model_copied_in_with_an_old_date_counts_as_used_when_it_was_first_seen(arch, monkeypatch):
+    """A model copied in keeping its file's date (rsync -a, cp -p) counts as used when ComfyShelf first found it, so it
+    is among the last to go. The models there when ComfyShelf first looked (an install, an import) were there long
+    before: they go first."""
     import os
     c, models, where, told = arch
     _mount(where)
-    c.execute("INSERT INTO model_seen (name, first) VALUES ('there-before', 1000)")  # the first models noted, long ago
-    os.utime(_put(models / "checkpoints" / "SDXL" / "old.safetensors", b"m" * 1000), (1000, 1000))
-    monkeypatch.setattr(folders.Folder, "max_bytes", lambda f: 10 if f.slot == 1 else 0)
+    os.utime(_put(models / "checkpoints" / "SDXL" / "there_before.safetensors", b"m" * 1000), (1000, 1000))
+    c.execute("INSERT INTO model_seen (name, first) VALUES ('there_before', 1000)")  # the first models noted, long ago
+    os.utime(_put(models / "checkpoints" / "SDXL" / "copied_in.safetensors", b"m" * 1000), (1000, 1000))  # an old date, found now
+    one = len(_st(b"m" * 1000))
+    monkeypatch.setattr(folders.Folder, "max_bytes", lambda f: one if f.slot == 1 else 0)  # room for one of the two
     monkeypatch.setattr(archive, "use_read", lambda c: True)
     archive.work()
-    assert archive.archived(c) == {} and (models / "checkpoints" / "SDXL" / "old.safetensors").exists()
-    c.execute("UPDATE model_seen SET first = 1000")  # those days over
-    monkeypatch.setattr(archive, "_limit_checked", 0.0)
     archive.work()
-    archive.work()
-    assert list(archive.archived(c)) == ["checkpoints/SDXL/old.safetensors"]
+    assert list(archive.archived(c)) == ["checkpoints/SDXL/there_before.safetensors"]
+    assert (models / "checkpoints" / "SDXL" / "copied_in.safetensors").exists()
 
 
 def test_always_keep_takes_back_a_move_out_asked_for_the_model(arch):

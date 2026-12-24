@@ -6907,11 +6907,6 @@ export interface components {
              * @default 0
              */
             held_queued?: number;
-            /**
-             * Held Recent
-             * @default 0
-             */
-            held_recent?: number;
             /** Kept */
             kept: number;
             /** Kept Over */

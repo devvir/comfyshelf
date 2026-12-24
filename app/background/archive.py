@@ -20,4 +20,4 @@ def _max_set(_) -> None:
 
 
 prefs.on(("models.folder2.folder", "models.folder2.role", "models.folder3.folder", "models.folder3.role"), _folder_set)
-prefs.on(("models.builtin.max_gb", "models.folder2.max_gb", "models.folder3.max_gb", "models.archiving.unused_days"), _max_set)
+prefs.on(("models.builtin.max_gb", "models.folder2.max_gb", "models.folder3.max_gb"), _max_set)
