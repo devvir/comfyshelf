@@ -114,6 +114,11 @@ run in the order shown:
   aside when a card takes the job. When the first job in line has no room yet, the cards take only jobs that leave
   room for it, or wait. The waiting job is marked *Waiting*, and its tooltip says how much memory it needs and how
   much is free. **Memory kept free** sets the reserve.
+- Memory is set aside for a job on another card only while that job may still be loading its models, up to three
+  minutes. After that, the machine's free memory already shows what the job took.
+- A card with nothing of its own to run takes Inspect jobs, even when another card is kept for Inspect. This happens
+  when no other job waits, or when the first job waits for memory and no job behind it fits. The waiting job still
+  comes first: the card takes it as soon as there is room.
 - A job that runs out of memory on one card is tried once on a card with more room.
 - A job passed over many times is taken next.
 

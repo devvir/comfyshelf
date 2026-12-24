@@ -686,6 +686,9 @@ def _again(c, run: dict, eng: engines.Engine, all_: engines.Engines) -> bool:
     return True
 
 
+INSPECT_LANE = "inspect"  # side.INSPECT (side.py imports this module)
+LOADING = 180  # seconds a job handed to an engine may take to read models it did not hold: its memory is kept for it that long
+
 MEMORY_WAIT = "Waiting for memory."  # how the line's first job that waits for the machine's memory says so (queue.why)
 
 
@@ -933,8 +936,12 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             jobs_of = {all_.of(r).id: r["id"] for r in running_jobs(c)} | {e: p for p, e in _taking.items()}
             keep = _kept_for_inspect(all_, c)
             away = engines.stopped(c)
+            # (what its job will take is kept for it only while it may still be reading models in: once they are in,
+            # the machine's free memory shows them. Kept for good, a card running job after job with the same models,
+            # as Inspect does, held back memory it never took, and the line's first job waited for nothing)
+            now = time.time()
             others = {e.id: dispatch.Card(_holds(c, e), e.room, e.id in jobs_of, usable=not (e.id in away or e.aside or e.silent_since or e is keep),
-                                          ram_now=e.ram, ram_job=_ram(c, jobs_of[e.id], where) if e.id in jobs_of else None)
+                                          ram_now=e.ram, ram_job=_ram(c, jobs_of[e.id], where) if e.id in jobs_of and e.loading_until > now else None)
                       for e in all_ if e is not eng}
             mem = _memory(policy_margin=_margin())
             took = dispatch.pick(line, eng.id, _holds(c, eng), others, policy, eng.room, mem, eng.ram)
@@ -946,13 +953,26 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
                 say = f"{MEMORY_WAIT} It needs {_gb(wait[1])} GB and {_gb(wait[2])} GB are free."
                 c.execute("UPDATE queue SET why = ? WHERE id = ? AND coalesce(why, '') != ?", (say, wait[0].id, say))
                 c.commit()
+            if not took and keep is not None and eng is not keep:
+                # nothing of its own to run (none waits, or the first waits for memory and none fits beside it): a card
+                # with nothing to do takes Inspect jobs too, rather than leave them all to the card kept for them. The
+                # first jobs of their line, as far as the window goes; the job waited for still comes first, so one is
+                # taken only if the machine keeps room for that job
+                more = [r for r in c.execute(f"""SELECT id, engine, pin, skips, source FROM queue WHERE state = '{JOB.WAITING}' AND lane = ?{not_theirs}
+                                                 ORDER BY position, created_at LIMIT ?""", (INSPECT_LANE, *theirs, *theirs, policy.window + len(_taking) + len(held)))
+                        if r["id"] not in _taking and r["id"] not in held][:policy.window]
+                if more and not paused(c):
+                    spare = [dispatch.Job(r["id"], ok(r["engine"]), _models(c, r["id"]), ok(r["pin"]), r["skips"], _need(c, r["id"], where), _ram(c, r["id"], where)) for r in more]
+                    took = dispatch.pick(([wait[0]] if wait else []) + spare, eng.id, _holds(c, eng), others, policy, eng.room, mem, eng.ram)
         nxt = took and c.execute(f"SELECT * FROM queue WHERE id = ? AND state = '{JOB.WAITING}'", (took.job.id,)).fetchone()
         nxt = dict(nxt) if nxt else None
         if nxt:
             _taking[nxt["id"]] = eng.id  # being handed to this engine: the others, handed out at the same time, pick past it
-            eng.waits, eng.waits_for = False, None
+            # (it runs a job; the job it waits for, if it took another meanwhile, still says so)
+            eng.waits, eng.waits_for = False, (eng.waits_for if eng.waits and nxt["id"] != eng.waits_for else None)
             held, eng.models = eng.models, _models(c, nxt["id"])  # and know what it will hold
             eng.job_ram, eng.job_ram_at = 0, None
+            eng.loading_until = 0.0 if eng.models and eng.models <= (held or frozenset()) else time.time() + LOADING  # models it holds already: nothing to read in
     if not nxt:
         return None
 

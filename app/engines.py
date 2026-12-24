@@ -55,6 +55,7 @@ class Engine:
     waits: bool = False           # idle with jobs it may take, none of which the machine's memory has room for now
     waits_for: str | None = None  # then, the job it waits for (that job's words say so: jobqueue._waits_said)
     job_ram: int = 0              # the most of the machine's memory its process was seen to hold while running its job (jobqueue learns it)
+    loading_until: float = 0.0    # until when the job it was handed may still be reading its models into memory (jobqueue: what it will take is kept for it till then)
     job_ram_at: str | None = None # the job's node that ran when its process held the most (the engine says, comfyshelf_live/state.py)
     short: str | None = None      # the models of the last job that ran out of memory on it (no card had more room)
     probe_at: float = 0.0         # while not answering: when it is asked again, beside the queue (probe)

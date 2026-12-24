@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from app import comfy, db, engines, events, families, jobqueue, queue
+from app import comfy, db, dispatch, engines, events, families, jobqueue, queue
 from app.anatomy import Anatomy
 from tests.fake_comfy import FakeComfy
 
@@ -2070,3 +2070,93 @@ def test_a_video_job_asks_its_engine_to_free_memory_as_it_runs_when_root_turned_
     monkeypatch.setattr(jobqueue, "_video_release", lambda: 40)
     assert jobqueue._handed(c, row(a))["comfyshelf_ram_headroom"] == 0.4
     assert "comfyshelf_ram_headroom" not in jobqueue._handed(c, row(b))  # a picture's job: as ComfyUI does it
+
+
+def _known(c, monkeypatch, all_, pid, ram_gb, free_gb, total_gb=64):
+    """The machine's memory and what a job takes of it, as the queue knows them: this job's models were seen to take
+    ram_gb, free_gb of total_gb are free, and each engine's own process holds nothing to speak of."""
+    GIB = 2 ** 30
+    c.execute("INSERT INTO needs (models, peak, at, ram) VALUES (?, 1, 0, ?) ON CONFLICT(models) DO UPDATE SET ram = excluded.ram",
+              (jobqueue._key(jobqueue._models(c, pid)), ram_gb * GIB))
+    c.commit()
+    monkeypatch.setattr(jobqueue, "_memory", lambda policy_margin=0.0: dispatch.Memory(free=free_gb * GIB, total=total_gb * GIB, margin=0))
+    monkeypatch.setattr(engines, "look", lambda e, *a, **k: None)
+    for e in all_:
+        e.ram = 0
+
+
+def test_a_card_with_nothing_of_its_own_to_run_takes_inspect_jobs_beside_the_card_kept_for_them(two, monkeypatch):
+    """Card 2 is kept for Inspect. Card 1 has no job of its own, or its first job waits for memory and none fits
+    beside it: it takes Inspect jobs rather than sit idle with thousands of them waiting. Its own job comes first as
+    soon as it can run."""
+    from app import side
+    assert jobqueue.INSPECT_LANE == side.INSPECT
+    c, fcs, all_ = two
+    fcs[0].run_seconds, fcs[1].run_seconds = 30, 30
+    monkeypatch.setattr(side, "reserved", lambda: 2)
+    insp = [jobqueue.add(c, graph(s), lane=side.INSPECT) for s in range(10, 16)]
+    jobqueue.set_paused(c, False)
+    jobqueue.tick(c, all_)
+    assert {on(c, insp[0]), on(c, insp[1])} == {"gpu0", "gpu1"}  # no job of its own: card 1 takes one too
+    jobqueue.stop(c, all_)
+
+
+def test_a_card_whose_first_job_waits_for_memory_takes_an_inspect_job_meanwhile_and_its_own_job_when_it_fits(two, monkeypatch):
+    from app import side
+    c, fcs, all_ = two
+    fcs[0].run_seconds, fcs[1].run_seconds = 0.3, 30
+    monkeypatch.setattr(side, "reserved", lambda: 2)
+    insp = [jobqueue.add(c, graph(10, model="SDXL/heavy.safetensors"), lane=side.INSPECT)] + [jobqueue.add(c, graph(s), lane=side.INSPECT) for s in range(11, 15)]
+    c.execute("UPDATE queue SET pin = 'gpu1' WHERE id = ?", (insp[0],))  # (so that card 2 is the one at work for the half minute)
+    c.commit()
+    jobqueue.set_paused(c, False)
+    jobqueue.tick(c, all_)
+    assert on(c, insp[0]) == "gpu1" and on(c, insp[1]) == "gpu0"
+    done = lambda p: c.execute("SELECT state FROM queue WHERE id = ?", (p,)).fetchone()[0] == "done"  # noqa: E731
+    deadline = time.time() + 10
+    while not done(insp[1]) and time.time() < deadline:
+        jobqueue.set_paused(c, True)  # (nothing more handed out while card 1 finishes)
+        jobqueue.tick(c, all_)
+        time.sleep(0.05)
+    # a video first in line, for card 1: it needs 50 GB. 60 of 64 are free, and 30 of those are kept for the job card 2
+    # is still reading in
+    video = jobqueue.add(c, graph(1, model="SDXL/big.safetensors"), front=True)
+    _known(c, monkeypatch, all_, insp[0], ram_gb=30, free_gb=60)
+    _known(c, monkeypatch, all_, video, ram_gb=50, free_gb=60)
+    all_.all[1].loading_until = time.time() + 600
+    jobqueue.set_paused(c, False)
+    jobqueue.tick(c, all_)
+    assert on(c, video) is None
+    assert c.execute("SELECT why FROM queue WHERE id = ?", (video,)).fetchone()[0].startswith(jobqueue.MEMORY_WAIT)  # it waits, and says so
+    assert on(c, insp[2]) == "gpu0"  # and card 1 runs an Inspect job meanwhile, rather than nothing
+    # there is room now: the video is card 1's next job, before any more Inspect
+    all_.all[1].loading_until = 0  # card 2's models are in: nothing more is kept for its job
+    deadline = time.time() + 10
+    while on(c, video) is None and time.time() < deadline:
+        jobqueue.tick(c, all_)
+        time.sleep(0.05)
+    assert on(c, video) == "gpu0" and on(c, insp[3]) is None  # the video before any more Inspect
+    jobqueue.stop(c, all_)
+
+
+def test_memory_is_kept_for_another_cards_job_only_while_it_reads_its_models_in(two, monkeypatch):
+    """What the other card's job will take is kept back while that job may still be loading. Once its models are in,
+    the machine's free memory shows them: kept back for good, a card running job after job with the same models held
+    memory it never took, and the line's first job waited for nothing."""
+    c, fcs, all_ = two
+    fcs[0].run_seconds, fcs[1].run_seconds = 30, 30
+    first, second = jobqueue.add(c, graph(1, model="SDXL/a.safetensors")), jobqueue.add(c, graph(2, model="SDXL/b.safetensors"))
+    _known(c, monkeypatch, all_, first, ram_gb=30, free_gb=40)
+    _known(c, monkeypatch, all_, second, ram_gb=30, free_gb=40)
+    jobqueue.set_paused(c, False)
+    jobqueue.tick(c, all_)
+    took = next(e for e in all_ if e.id == on(c, first))
+    assert on(c, second) is None  # 40 free, 30 kept for the first while it loads: the second (30) waits
+    assert took.loading_until > time.time()
+    took.loading_until = 0  # its models are in (the free memory, 40 GB, is what is left with them loaded)
+    jobqueue.tick(c, all_)
+    assert on(c, second) not in (None, took.id)
+    # a job whose models the card holds already reads nothing in: nothing is kept for it
+    other = next(e for e in all_ if e is not took)
+    assert other.loading_until > time.time()
+    jobqueue.stop(c, all_)

@@ -95,7 +95,7 @@ In Settings, ComfyUI.
 | Setting | Default | What it does |
 |---|---|---|
 | Side engines per card | Auto | Small extra engines on each card for quick jobs, such as Inspect's counts, so they never wait behind a long job. Auto starts them only while such jobs wait, and only while the card has memory to spare. |
-| Card for Inspect | None | Keeps one card for Inspect while Inspect jobs wait. The card takes other jobs again when none waits. 0 keeps no card. |
+| Card for Inspect | None | Keeps one card for Inspect while Inspect jobs wait. The card takes other jobs again when none waits. Another card with nothing of its own to run takes Inspect jobs too. 0 keeps no card. |
 | Images per Inspect job | 1 image | How many images one Inspect job checks. More images per job means fewer jobs and less waiting between them, but each job takes longer. |
 
 **Downloads**

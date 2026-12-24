@@ -186,7 +186,7 @@ SIDE_COUNTS = ("auto", *(str(n) for n in range(17)))  # Auto, or a number for ev
 class Side(Section):  # small engines beside each card's, for quick jobs that must not wait in line (app/side.py)
     per_card: Literal[SIDE_COUNTS] = S("auto", "Side engines per card", "choice", "for Counts",
                                        options=(("auto", "Auto"), ("0", "Off"), *((str(n), str(n)) for n in range(1, 17))), tip="Small extra engines on each card for quick jobs, such as Inspect's counts, so they never wait behind a long job. Auto starts them only while such jobs wait, and only while the card has memory to spare.")
-    reserve: int = S(0, "Card for Inspect", "int", "card number, 0 = none", ge=0, le=16, tip='Keeps one card for Inspect while Inspect jobs wait. The card takes other jobs again when none waits. 0 keeps no card.')
+    reserve: int = S(0, "Card for Inspect", "int", "card number, 0 = none", ge=0, le=16, tip='Keeps one card for Inspect while Inspect jobs wait. The card takes other jobs again when none waits. Another card with nothing of its own to run takes Inspect jobs too. 0 keeps no card.')
     per_job: int = S(1, "Images per Inspect job", "int", "images", ge=1, le=64, tip='How many images one Inspect job checks. More images per job means fewer jobs and less waiting between them, but each job takes longer.')
 
 
