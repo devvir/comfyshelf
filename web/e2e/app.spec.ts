@@ -3299,6 +3299,22 @@ test('a New task window put aside comes back from its pill as it was left, besid
   await expect(task).toHaveCount(0);
   const aside = page.getByRole('region', { name: 'Put aside' });
   await expect(aside.getByRole('button', { name: /^New task/ })).toHaveCount(1);
+  // put aside, the window takes no keys: Esc is the page's (it closes the side panel, asking nothing about the task),
+  // and Ctrl+Enter queues nothing
+  const panel = page.getByRole('complementary', { name: 'Image details' });
+  await details(cards(page).first());
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Discard your changes?' })).toHaveCount(0);
+  const queued = async () => (await (await page.request.get('/api/queue')).json()).total as number;
+  const before = await queued();
+  await page.keyboard.press('Control+Enter');
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Discard your changes?' })).toHaveCount(0);
+  expect(await queued()).toBe(before);
+  await expect(aside.getByRole('button', { name: /^New task/ })).toHaveCount(1);
   // another New task meanwhile: a window of its own
   await cards(page).nth(1).click({ button: 'right' });
   await menu(page).getByText('New task...').click();

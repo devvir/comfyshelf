@@ -121,7 +121,9 @@ export function QueueFooter({ status, why, action, onClose, label, disabled, bus
   status: React.ReactNode; why?: string | null; action?: React.ReactNode; onClose: () => void; label: string; disabled?: boolean; busy?: boolean /* queueing now */; onQueue: (front: boolean) => void;
   onEscape?: () => void; minWidth?: number }) {
   const keys = useRef<(e: KeyboardEvent) => void>(() => {}), mine = useRef(0), close = guarded(useContext(GuardOf), onClose);
+  const { held } = useContext(HeldContext);
   keys.current = e => {
+    if (held) return;      // put aside (Held.tsx): the window is not there to take keys. Esc is the page's, Ctrl+Enter queues nothing
     if (asking()) return;  // a question over the window: its keys
     if (e.key === 'Escape' && stack.length > mine.current) return;  // a window opened over this one: its Esc
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || e.shiftKey)) { e.preventDefault(); onQueue(e.shiftKey); }  // the window decides (it may queue once a model loads)
