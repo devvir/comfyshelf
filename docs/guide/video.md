@@ -88,6 +88,14 @@ Each user has their own list. It starts with Wan 2.2 entries (4 steps, more vari
 long videos), two entries each for LTX-2.5 and MiniMax H3, with sound, and **MiniMax H3 fast, with sound**, which
 uses FastH3 in 8 steps.
 
+## The preview while a video is made
+
+The preview of a running video job shows frames from across the whole video, side by side: four for a clip, nine
+for a long video, in order from the start to the end. It is rough and small, and gets clearer with each step.
+
+Use it to stop a job early. A few steps in, the preview shows whether every stretch of a long video goes where the
+prompt says. A long video that takes an hour can be cancelled after a few minutes when it does not.
+
 ## GGUF models
 
 A template's model setting also lists GGUF files of the same family, when the GGUF nodes are installed. Pick one like

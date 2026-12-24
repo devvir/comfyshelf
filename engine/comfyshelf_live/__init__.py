@@ -101,6 +101,13 @@ try:  # LTX's latent upsampler gets the card cleared too (video_decode.py)
 except Exception as e:  # noqa: BLE001 - a ComfyUI release that names these otherwise: the engine runs as before
     print(f"comfyshelf_live: not freeing the card before latent upscales ({e})")
 
+try:  # a video's preview shows frames from across its whole length (preview.py)
+    from .preview import frames_across_a_video
+    frames_across_a_video()
+except Exception as e:  # noqa: BLE001 - a ComfyUI release that names these otherwise: its own preview, the first frame
+    print(f"comfyshelf_live: a video's preview shows its first frame only ({e})")
+
+
 
 try:
     from .precision import keep_the_files_precision
