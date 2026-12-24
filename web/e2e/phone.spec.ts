@@ -241,6 +241,8 @@ test('a phone: the missing models of a workflow fit the screen, each name over i
     properties: { models: [{ name: v, url: `https://example.com/${v}`, directory: 'checkpoints' }] }, widgets_values: [v] });
   const wf = { last_node_id: 2, last_link_id: 0, links: [], groups: [], version: 0.4, nodes: [loader(1, long), loader(2, 'gone.safetensors')] };
   await (await chooser).setFiles({ name: 'models.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(wf)) });
+  await expect(page.locator('.react-flow__minimap')).toHaveCount(0);  // no minimap on a phone: it covered the nodes
+  await expect(page.getByRole('button', { name: /minimap/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Download...' }).or(page.getByRole('button', { name: 'Get...' })).first().click().catch(() => {});
   const win = page.getByRole('dialog').filter({ has: page.getByText('Missing models', { exact: true }) });
   await expect(win).toBeVisible();

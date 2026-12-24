@@ -820,6 +820,7 @@ export interface paths {
         /**
          * Nodes
          * @description Every node the engine has, with the widgets ComfyUI's page would make for each (in workflow files' order).
+         *     Megabytes that seldom change: the browser keeps them, and is told in a few bytes when they still hold.
          */
         get: operations["nodes_api_canvas_nodes_get"];
         put?: never;

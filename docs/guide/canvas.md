@@ -115,7 +115,8 @@ worked out.
 | Delete | Delete |
 
 **View.** The buttons at the bottom left zoom, fit the view, switch between select and hand, and show or hide the
-minimap and the links. Hidden links still work; they are only not drawn.
+minimap and the links. Hidden links still work; they are only not drawn. A phone has no minimap: the screen is too
+small for it.
 
 **Resizing.** Drag any side or corner of a node, selected or not. A node is never shorter than what it shows.
 

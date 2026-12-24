@@ -16392,7 +16392,7 @@
   },
   "/api/canvas/nodes": {
    "get": {
-    "description": "Every node the engine has, with the widgets ComfyUI's page would make for each (in workflow files' order).",
+    "description": "Every node the engine has, with the widgets ComfyUI's page would make for each (in workflow files' order).\nMegabytes that seldom change: the browser keeps them, and is told in a few bytes when they still hold.",
     "operationId": "nodes_api_canvas_nodes_get",
     "parameters": [
      {

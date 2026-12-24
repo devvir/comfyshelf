@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
-from .. import canvas, canvas_template, comfy, comfymeta, context, db, engine_files, jobqueue, may, users, workflow
+from .. import canvas, canvas_template, comfy, comfymeta, context, db, engine_files, jobqueue, may, squeeze, users, workflow
 from .. import graph as graph_mod
 from ..attributes import creation
 from .. import schemas as S
@@ -41,8 +41,10 @@ def _defs(fresh: bool = False) -> dict:
 
 
 @router.get("/api/canvas/nodes", response_model=S.CanvasNodes)
-def nodes(fresh: bool = False):
-    """Every node the engine has, with the widgets ComfyUI's page would make for each (in workflow files' order)."""
+def nodes(response: Response, fresh: bool = False):
+    """Every node the engine has, with the widgets ComfyUI's page would make for each (in workflow files' order).
+    Megabytes that seldom change: the browser keeps them, and is told in a few bytes when they still hold."""
+    response.headers["Cache-Control"] = squeeze.KEPT
     defs = _own_files(_defs(fresh))
     return {"nodes": defs, "widgets": {k: [{x: w[x] for x in ("name", "input", "prompt", "control_of", "default", "page") if x in w}
                                             for w in canvas.widgets(d)] for k, d in defs.items()}}

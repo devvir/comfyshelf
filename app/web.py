@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from . import background, cancellable, db, events, routes, unexpected, workers
+from . import background, cancellable, db, events, routes, squeeze, unexpected, workers
 
 
 @asynccontextmanager
@@ -110,6 +110,7 @@ def create_app() -> FastAPI:
                 work._owned = True
                 route.endpoint = work
         app.include_router(r)
+    app.add_middleware(squeeze.Squeeze)  # large JSON answers sent small, and not sent again to a page that holds them
     app.add_middleware(cancellable.StopsWithClient)  # added last: it is the one that hears the client
     return app
 

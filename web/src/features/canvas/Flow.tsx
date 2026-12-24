@@ -5,7 +5,7 @@ import {
   type Connection, type Edge, type EdgeChange, type FinalConnectionState, type Node, type NodeChange, type OnConnectEnd } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { useCanvasNodes } from '../../api/queries';
-import { Button, Icon, showMenu } from '../../ui';
+import { Button, Icon, showMenu, usePhone } from '../../ui';
 import { BYPASSED, SUB_IN, SUB_OUT, type CanvasWidget, connect, copyOf, disconnect, fits, inputSpecs, linkOf, move, MUTED, paste, specType, wh, xy, type NodeDef, type Workflow } from './doc';
 import { BATCH, LARGE, bounds, nearest } from './opening';
 import { JOB_DRAG, openFile, openImage, openJob } from './actions';
@@ -318,6 +318,7 @@ export function Flow() {
   };
 
   const look = useCanvas(c => c.view), hand = look.hand;
+  const phone = usePhone();  // no minimap there: it covered a third of the canvas, nodes and their fields under it
   return <div ref={wrap} className={`${s.flow} ${linking ? s.linking : ''} ${look.links ? '' : s.noLinks} ${fitting ? s.fitting : ''}`} onDragOver={e => e.preventDefault()} onDrop={onDrop} onAuxClick={onAuxClick}
     onFocus={e => setTyping(inField(e.target))} onBlur={e => setTyping(inField(e.relatedTarget))}
     onMouseMove={e => { const p = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }); live.pointer = [p.x, p.y]; }}
@@ -351,12 +352,12 @@ export function Flow() {
       <Controls showInteractive={false}>  {/* and ComfyUI's canvas toolbar: select or hand, the minimap, the links */}
         <ControlButton onClick={() => setView({ hand: !hand })} title={hand ? 'Select (V)' : 'Hand (H)'} aria-label={hand ? 'Select' : 'Hand'}>
           <Icon name={hand ? 'pointer' : 'hand'} size={14} /></ControlButton>
-        <ControlButton onClick={() => setView({ minimap: !look.minimap })} title={`${look.minimap ? 'Hide' : 'Show'} minimap (Alt+Shift+M)`} aria-label={`${look.minimap ? 'Hide' : 'Show'} minimap`}>
-          <Icon name="map" size={14} /></ControlButton>
+        {!phone && <ControlButton onClick={() => setView({ minimap: !look.minimap })} title={`${look.minimap ? 'Hide' : 'Show'} minimap (Alt+Shift+M)`} aria-label={`${look.minimap ? 'Hide' : 'Show'} minimap`}>
+          <Icon name="map" size={14} /></ControlButton>}
         <ControlButton onClick={() => setView({ links: !look.links })} title={look.links ? 'Hide links' : 'Show links'} aria-label={look.links ? 'Hide links' : 'Show links'}>
           <Icon name={look.links ? 'link' : 'linkOff'} size={14} /></ControlButton>
       </Controls>
-      {look.minimap && <MiniMap position="bottom-right" style={{ marginBottom: 56 }} pannable zoomable nodeColor="#3a4250" maskColor="rgba(10,12,16,.7)" />}  {/* as ComfyUI's, clear of the Preview button */}
+      {look.minimap && !phone && <MiniMap position="bottom-right" style={{ marginBottom: 56 }} pannable zoomable nodeColor="#3a4250" maskColor="rgba(10,12,16,.7)" />}  {/* as ComfyUI's, clear of the Preview button */}
     </ReactFlow>
     <MissingBar />
     {filling && <div className={s.drawing} role="status">Drawing nodes: {wf.nodes.filter(n => shown.has(String(n.id))).length} of {wf.nodes.length}</div>}
