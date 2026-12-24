@@ -50,7 +50,9 @@ export const keys: KeysDef = {
       walk(dir, e.shiftKey);
       return true;
     }
-    if (e.target instanceof Element && e.target.closest('button, a, summary, [role=button]')) return false;  // Enter and Space press a focused control
+    // Enter and Space press a focused control; the other keys (stars, Delete, F) stay the gallery's, also just after a
+    // button was clicked (a star in the side panel keeps the focus)
+    if ((e.key === 'Enter' || e.key === ' ') && e.target instanceof Element && e.target.closest('button, a, summary, [role=button]')) return false;
     const items = galleryItems(), i = items.findIndex(x => x.id === s.current), it = items[i];
     if (e.key === 'Enter' && it && !s.detail) { e.preventDefault(); openDetail(i); return true; }
     if (e.key.toLowerCase() === 'f' && !e.shiftKey && it && !s.detail) { e.preventDefault(); toggleFull(); return true; }  // the panel, full screen
