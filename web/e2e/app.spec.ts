@@ -2105,48 +2105,57 @@ test('Tools > Models: root can delete a model file, after being told what goes',
   await expect(del).not.toHaveAttribute('data-loading', 'true');
 });
 
-test('the Matrix sorted Custom: rows and columns dragged into place, kept when another sort is picked and Custom again', async ({ page }) => {
-  await page.setViewportSize({ width: 1500, height: 900 });
-  await page.getByText('Matrix', { exact: true }).click();
-  const table = page.locator('[data-gallery] table');
-  await expect(table.locator('[data-i]').first()).toBeVisible();
-  const sortBy = page.getByRole('button', { name: 'Sort by' });
-  const pickSort = async (name: string) => {
-    await sortBy.click();
-    const item = menu(page).getByRole('menuitem', { name, exact: true }).first();
-    // where it is not there: what the menu holds, or that it is not open
-    await item.waitFor({ timeout: 10_000 }).catch(async () => {
-      throw new Error(`No ${name} in the sort menu. Open menus: ${await menu(page).count()}; their items: ${JSON.stringify(await menu(page).getByRole('menuitem').allInnerTexts())}`);
-    });
-    await item.click();
-    await expect(sortBy).toHaveText(name);
-  };
-  const rowNames = () => table.locator('tbody th').evaluateAll(ths => ths.map(t => (t as HTMLElement).innerText.trim()));
-  const colNames = () => table.locator('thead th').evaluateAll(ths => ths.slice(1).map(t => (t as HTMLElement).innerText.trim()));
-  await pickSort('Custom');
-  await expect(page.getByRole('button', { name: /^Sort direction/ })).toBeDisabled();  // an order of its own: no direction
-  const rows0 = await rowNames(), cols0 = await colNames();
-  expect(rows0.length).toBeGreaterThan(1);
-  // a row's name: each part on a line of its own, never wrapped
-  await expect(table.locator('tbody th').first()).toHaveCSS('white-space', 'nowrap');
-  // the first row one place down, with its handle and the keys (a drag does the same)
-  // focused and pressed in one step: a row drawn again as its pictures arrive would lose a focus given before
-  await table.locator('tbody th').first().getByRole('button', { name: /^Move / }).press('ArrowDown');
-  const rows1 = [rows0[1], rows0[0], ...rows0.slice(2)];
-  await expect.poll(rowNames).toEqual(rows1);
-  if (cols0.length > 1) {
-    await table.locator('thead th').nth(1).getByRole('button', { name: /^Move / }).press('ArrowRight');
-    await expect.poll(colNames).toEqual([cols0[1], cols0[0], ...cols0.slice(2)]);
-  }
-  // another sort, then Custom again: as it was left
-  await pickSort('Generated');
-  await expect(table.locator('tbody th').first().getByRole('button', { name: /^Move / })).toHaveCount(0);
-  await pickSort('Custom');
-  await expect.poll(rowNames).toEqual(rows1);
-  if (cols0.length > 1) await expect.poll(colNames).toEqual([cols0[1], cols0[0], ...cols0.slice(2)]);
-  await page.reload();  // kept on this device
-  await expect.poll(rowNames).toEqual(rows1);
-  await pickSort('Generated');
+test.describe(() => {
+  test.use({ serviceWorkers: 'block' });  // the page's requests seen by the test, which slows some (not by the app's worker)
+  test('the Matrix sorted Custom: rows and columns dragged into place, kept when another sort is picked and Custom again', async ({ page }) => {
+    await page.setViewportSize({ width: 1500, height: 900 });
+    await page.getByText('Matrix', { exact: true }).click();
+    const table = page.locator('[data-gallery] table');
+    await expect(table.locator('[data-i]').first()).toBeVisible();
+    const sortBy = page.getByRole('button', { name: 'Sort by' });
+    const pickSort = async (name: string) => {
+      await sortBy.click();
+      const item = menu(page).getByRole('menuitem', { name, exact: true }).first();
+      // where it is not there: what the menu holds, or that it is not open
+      await item.waitFor({ timeout: 10_000 }).catch(async () => {
+        throw new Error(`No ${name} in the sort menu. Open menus: ${await menu(page).count()}; their items: ${JSON.stringify(await menu(page).getByRole('menuitem').allInnerTexts())}`);
+      });
+      await item.click();
+      await expect(sortBy).toHaveText(name);
+    };
+    const rowNames = () => table.locator('tbody th').evaluateAll(ths => ths.map(t => (t as HTMLElement).innerText.trim()));
+    const colNames = () => table.locator('thead th').evaluateAll(ths => ths.slice(1).map(t => (t as HTMLElement).innerText.trim()));
+    await pickSort('Custom');
+    await expect(page.getByRole('button', { name: /^Sort direction/ })).toBeDisabled();  // an order of its own: no direction
+    const rows0 = await rowNames(), cols0 = await colNames();
+    expect(rows0.length).toBeGreaterThan(1);
+    // a row's name: each part on a line of its own, never wrapped
+    await expect(table.locator('tbody th').first()).toHaveCSS('white-space', 'nowrap');
+    // from here the pages of a custom order come slowly, the others at once: the page shows the order as moved
+    // without waiting for the server, whatever page it answered with last
+    const slow = async (r: import("@playwright/test").Route) => { await new Promise(f => setTimeout(f, 10_000)); await r.continue().catch(() => {}); };
+    await page.route(/\/api\/images\?.*custom=/, slow);
+    // the first row one place down, with its handle and the keys (a drag does the same)
+    // focused and pressed in one step: a row drawn again as its pictures arrive would lose a focus given before
+    await table.locator('tbody th').first().getByRole('button', { name: /^Move / }).press('ArrowDown');
+    const rows1 = [rows0[1], rows0[0], ...rows0.slice(2)];
+    await expect.poll(rowNames).toEqual(rows1);
+    if (cols0.length > 1) {
+      await table.locator('thead th').nth(1).getByRole('button', { name: /^Move / }).press('ArrowRight');
+      await expect.poll(colNames).toEqual([cols0[1], cols0[0], ...cols0.slice(2)]);
+    }
+    // another sort, then Custom again: as it was left, shown at once, before the server has answered the move
+    await pickSort('Generated');
+    await expect(table.locator('tbody th').first().getByRole('button', { name: /^Move / })).toHaveCount(0);
+    await pickSort('Custom');
+    await expect.poll(rowNames, { timeout: 2000 }).toEqual(rows1);
+    await page.unroute(/\/api\/images\?.*custom=/, slow);
+    await expect.poll(rowNames, { timeout: 15_000 }).toEqual(rows1);  // and once the server has answered
+    if (cols0.length > 1) await expect.poll(colNames).toEqual([cols0[1], cols0[0], ...cols0.slice(2)]);
+    await page.reload();  // kept on this device
+    await expect.poll(rowNames).toEqual(rows1);
+    await pickSort('Generated');
+  });
 });
 
 test('a row dragged past the bottom of the gallery scrolls it, and goes in a row that was out of view', async ({ page }) => {

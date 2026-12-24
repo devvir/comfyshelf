@@ -112,6 +112,14 @@ function useRowOrder(key: string, rowIds: string[]) {
   });
 }
 
+/** Custom: the rows as kept (the store's order, the one source of truth for it), shown at once whatever page the
+ * server last answered with: the rows placed so far first, in their order, then the rest as the server ranked them. */
+const placedFirst = (ids: string[], placed: string[] | undefined) => {
+  if (!placed?.length) return ids;
+  const at = new Map(placed.map((id, i) => [id, i]));
+  return [...ids].sort((p, q) => (at.get(p) ?? Infinity) - (at.get(q) ?? Infinity));
+};
+
 /** The rows' values: in the server's order when it ranked them (each card says its row), else by value. */
 const rowsOf = (items: CardT[], a: string | string[]) => items.length && items[0].row != null ? [...new Set(items.map(i => valueOf(i, a)))] : distinct(items, a);
 
@@ -121,7 +129,8 @@ function Groups({ items, a, index }: { items: CardT[]; a: string | string[]; ind
   useFlip(box);  // a group that changes place (a new image puts it first) slides there
   const vs = rowsOf(items, a), idOf = (v: string) => by.get(v)![0].row_id ?? v;
   const custom = useUi(sorted) && vs.every(v => by.get(v)![0].row_id);
-  const order = useRowOrder([a].flat().join(','), vs.map(idOf));
+  const placed = useUi(u => u.rowOrder[[a].flat().join(',')]);
+  const order = useRowOrder([a].flat().join(','), custom ? placedFirst(vs.map(idOf), placed) : vs.map(idOf));
   const at = new Map(order.ids.map((id, i) => [id, i]));
   const shown = custom ? [...vs].sort((p, q) => (at.get(idOf(p)) ?? 0) - (at.get(idOf(q)) ?? 0)) : vs;
   return <div ref={box}>{shown.map(v => <section key={v} data-flip={v} {...(custom ? order.row(idOf(v)) : {})}>
@@ -135,7 +144,8 @@ function Matrix({ items, x, y, index }: { items: CardT[]; x: string[]; y: string
   const first = useMemo(() => { const m = new Map<string, CardT>(); for (const it of items) { const v = valueOf(it, x); if (!m.has(v)) m.set(v, it); } return m; }, [items, x]);
   const idOf = (r: string) => first.get(r)?.row_id ?? r;
   const custom = useUi(sorted) && R0.every(r => first.get(r)?.row_id);
-  const rowOrder = useRowOrder(x.join(','), R0.map(idOf));
+  const placed = useUi(u => u.rowOrder[x.join(',')]);
+  const rowOrder = useRowOrder(x.join(','), custom ? placedFirst(R0.map(idOf), placed) : R0.map(idOf));
   // the columns: all of them are on the page, so their order is the page's own (kept by their values)
   const ckey = y.join(','), kept = useUi(u => u.colOrder[ckey]);
   const C1 = custom && kept ? [...C0].sort((p, q) => (kept.indexOf(p) + 1 || 1e9) - (kept.indexOf(q) + 1 || 1e9)) : C0;
