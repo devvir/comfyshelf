@@ -21,8 +21,10 @@ def node(monkeypatch):
                       ("comfy.utils", comfy.utils), ("folder_paths", types.ModuleType("folder_paths"))):
         monkeypatch.setitem(sys.modules, name, mod)
     path = Path(__file__).resolve().parent.parent / "engine" / "comfyshelf_inspect" / "__init__.py"
-    spec = importlib.util.spec_from_file_location("inspect_nodes", path)
+    # loaded as the package it is (its own files beside it: failing.py), as ComfyUI loads a node pack
+    spec = importlib.util.spec_from_file_location("inspect_nodes", path, submodule_search_locations=[str(path.parent)])
     m = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, "inspect_nodes", m)
     spec.loader.exec_module(m)
     return m, dev
 
