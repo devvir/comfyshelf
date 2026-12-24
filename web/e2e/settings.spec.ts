@@ -62,8 +62,7 @@ test('a switch shows its new state before the server answers; refused, it goes b
 test('the pages of Settings: each opens its own settings; the window closes with Esc and with its close button', async ({ page }) => {
   await page.getByRole('button', { name: 'Settings' }).click();
   const tabs = settings(page).getByRole('tab');
-  const names = await tabs.allTextContents();
-  for (const want of ['Library', 'Gallery', 'New task']) expect(names.join('|')).toContain(want);
+  for (const want of ['Library', 'Gallery', 'New task']) await expect(tabs.filter({ hasText: want }).first()).toBeVisible();  // (drawn as the window opens)
   await settings(page).getByRole('tab', { name: 'Gallery' }).click();
   await expect(settings(page).getByText('Full screen fills the monitor', { exact: true })).toBeVisible();
   await settings(page).getByRole('tab', { name: 'New task' }).click();
