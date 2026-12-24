@@ -77,6 +77,9 @@ Each image gets two attributes, which work as gallery filters like any other:
 The side panel's Inspection group shows what each checker said. A wrong flag can be corrected by hand, like any
 attribute.
 
+In the side panel, the **flaws** row names the checkers that raised each flaw, such as "hands (Counts), face (Counts,
+Vision)". A flaw you set by hand is named alone. The Inspection group below has what each checker said.
+
 In the Attributes window, **Flaws** takes several values. Pick more from its list, remove one with the × on it, or
 clear them all with the × at the end of the field. **Checked** can be emptied the same way, which leaves the image
 as if it had never been inspected.

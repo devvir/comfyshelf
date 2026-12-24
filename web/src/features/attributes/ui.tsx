@@ -2,7 +2,7 @@
 // module may give an attribute of its own a look of its own (modules/<module>.tsx): both found by file name,
 // so a type or a module is one new file here and one on the server (app/attributes).
 import type { ComponentType } from 'react';
-import type { Facet, Facets } from '../../api/types';
+import type { Card, Facet, Facets } from '../../api/types';
 import type { Attribute } from './api';
 
 export interface FilterProps {
@@ -38,6 +38,8 @@ export interface ModuleUI {
   module: string;
   /** Filters of its own, by attribute id. */
   filters?: Record<string, ComponentType<FilterProps>>;
+  /** A value as text where the image is at hand (side panel), by attribute id: what the module knows of it added. */
+  texts?: Record<string, (v: unknown, a: Attribute, of: Card) => string>;
 }
 
 const types: Record<string, TypeUI> = Object.fromEntries(Object.values(import.meta.glob<{ ui: TypeUI }>('./types/*.tsx', { eager: true })).map(m => [m.ui.type, m.ui]));
@@ -46,7 +48,7 @@ const modules: Record<string, ModuleUI> = Object.fromEntries(Object.values(impor
 /** An installed module's page code adds its types' and attributes' look (plugins.ts); the app's own stay. */
 export function register(x: TypeUI | ModuleUI) {
   if ('type' in x && x.type && !types[x.type]) types[x.type] = x;
-  else if ('module' in x && x.module) modules[x.module] = { ...modules[x.module], ...x, filters: { ...modules[x.module]?.filters, ...x.filters } };
+  else if ('module' in x && x.module) modules[x.module] = { ...modules[x.module], ...x, filters: { ...modules[x.module]?.filters, ...x.filters }, texts: { ...modules[x.module]?.texts, ...x.texts } };
 }
 
 const NONE = { items: [], total: 0 };
@@ -65,8 +67,10 @@ export function EditorOf(p: EditorProps) {
 
 export const hintOf = (a: Attribute) => types[a.type]?.hint;
 
-/** A value as text: its type's way, else plain (a list joined; nothing: none). */
-export function textOf(a: Attribute, v: unknown): string {
+/** A value as text: its module's way where the image is given, else its type's, else plain (a list joined; nothing: none). */
+export function textOf(a: Attribute, v: unknown, of?: Card): string {
+  const m = of && modules[a.module]?.texts?.[a.id];
+  if (m) return m(v, a, of);
   const t = types[a.type]?.text;
   if (t) return t(v, a);
   if (Array.isArray(v)) return v.join(', ') || 'none';
