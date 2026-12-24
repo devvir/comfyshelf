@@ -45,9 +45,25 @@ def nodes(response: Response, fresh: bool = False):
     """Every node the engine has, with the widgets ComfyUI's page would make for each (in workflow files' order).
     Megabytes that seldom change: the browser keeps them, and is told in a few bytes when they still hold."""
     response.headers["Cache-Control"] = squeeze.KEPT
-    defs = _own_files(_defs(fresh))
+    return _shown(_own_files(_defs(fresh)))
+
+
+def _shown(defs: dict) -> dict:
+    """Node definitions with the widgets ComfyUI's page would make for each."""
     return {"nodes": defs, "widgets": {k: [{x: w[x] for x in ("name", "input", "prompt", "control_of", "default", "page") if x in w}
                                             for w in canvas.widgets(d)] for k, d in defs.items()}}
+
+
+class TypesIn(BaseModel):
+    types: list[str]
+
+
+@router.post("/api/canvas/nodes/of", response_model=S.CanvasNodes)
+def nodes_of(body: TypesIn):
+    """The node types a workflow uses, of those the engine has: what the canvas needs to show the workflow, a few
+    kilobytes, before the list of every node (GET /api/canvas/nodes) is in."""
+    every = _defs()
+    return _shown(_own_files({t: every[t] for t in dict.fromkeys(body.types[:2000]) if t in every}))
 
 
 def _own_files(defs: dict) -> dict:

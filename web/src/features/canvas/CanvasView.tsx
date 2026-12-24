@@ -8,9 +8,11 @@ import { NodeSearch } from './NodeSearch';
 import { PhoneGate } from './PhoneGate';
 import { Strip, TemplatesHost, Tools, useKeys } from './CanvasBar';
 import { Flow } from './Flow';
+import { useNodesFirst } from './first';
 
 export function CanvasView() {
   useKeys();
+  useNodesFirst();
   return <PhoneGate><ReactFlowProvider>
     <TabView flush tools={<Tools />} strip={<Strip />}><Flow /></TabView>
     <NodeSearch />

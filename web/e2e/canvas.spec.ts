@@ -614,6 +614,29 @@ test('Enhance > Inpaint opens the image on the canvas, ready for a mask, with it
   await expect(nodes(page).filter({ hasText: 'Empty Latent Image' })).toHaveCount(0);
 });
 
+test('a workflow is usable with its own node types alone: the list of every node arrives behind', async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>(f => { release = f; });
+  await page.route(/\/api\/canvas\/nodes(\?|$)/, async r => { await held; await r.fallback(); });  // the whole list: megabytes, held back
+  await page.locator('[data-i]').first().click({ button: 'right' });
+  await page.getByRole('menu').getByText('Open in canvas').click();
+  const node = nodes(page).filter({ hasText: 'Concatenate' }).first();
+  const area = node.locator('textarea').first();
+  await expect(area).toBeEnabled({ timeout: 20_000 });  // its real fields, from the workflow's own node types
+  await expect(node.locator('fieldset[disabled]')).toHaveCount(0);
+  await area.click();
+  await page.keyboard.press('ControlOrMeta+End');
+  const before = await area.inputValue();
+  await page.keyboard.type(' at dusk');
+  await expect(area).toHaveValue(before + ' at dusk');
+  release();  // the whole list comes in: what was typed stays, and every node can be added
+  await expect(area).toHaveValue(before + ' at dusk');
+  await page.locator('.react-flow__pane').dblclick({ position: { x: 30, y: 300 } });
+  const search = page.getByRole('dialog', { name: 'Add a node' });
+  await search.getByPlaceholder('Search nodes').fill('ksampler');
+  await expect(search.getByRole('option').first()).toBeVisible();
+});
+
 test('while the engine\'s node types arrive, a node\'s fields take no typing: nothing typed is lost when the real ones come', async ({ page }) => {
   let release = () => {};
   const held = new Promise<void>(f => { release = f; });
