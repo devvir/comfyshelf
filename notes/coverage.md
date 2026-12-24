@@ -24,7 +24,8 @@ Keep this updated as tests are added.
 | Images, Videos, All | app "the gallery shows one kind of file at a time" | |
 | Files: with metadata, without, all | gallery-menus "an image without metadata" | |
 | Virtualised list, scroll keeps place | app "the gallery draws only the cards near the view" | |
-| Gallery tabs: new, close, rename, Back | app "gallery tabs" | Close the other tabs; Name by what it shows; middle click |
+| Gallery tabs: new, close, Back, kept | app "gallery tabs" | |
+| Tab menu: Rename, Name by what it shows, New tab, Close, Close the other tabs; middle click; named by a filter | gallery-tabs (three tests) | |
 | Grid and Matrix, Group by, sort | app "the gallery sorts by any attribute", "grouped, the rows follow the sort", Matrix tests | |
 | Stacks: Stack by, hold preview, pin, Layer | app stack tests | PageUp and PageDown layers |
 | Similar images view | app "similar images" | |
@@ -99,15 +100,18 @@ Keep this updated as tests are added.
 
 | Flow or control | Covered by | Edge cases still open |
 |---|---|---|
-| Queue N jobs, Close, done state | app "a new task queues its jobs", "Queue in New task" | Ctrl+Enter, Shift+Enter (top) |
+| Queue N jobs, Close, done state | app "a new task queues its jobs", "Queue in New task" | |
+| Ctrl+Enter, Shift+Enter, Queue at the top | new-task "Ctrl+Enter queues at the end" | |
+| Closing: at once, asks with changes, Keep editing, Discard | new-task "closing" | |
+| Start from: Empty, the image's prompt | new-task "where the prompt starts" | Rewrite and Describe the picture (prompt helper) |
 | Collection and tags of the prompt | app "new task: the collection and tags" | |
 | LoRAs | app "a new task: LoRAs added and removed" | |
 | Many images: Varies | app "a new task for many images" | |
 | Put aside and back from the pill | app "a New task window put aside", "a prompt being written" | |
 | Prompt helper | app "the prompt helper" | |
 | Templates, Convert to video | app "Convert to video", "New task with a template the busy engine could not read yet" | |
-| Seeds: same, N random, list | none in the browser | |
-| Model, size, steps, CFG fields | none in the browser | |
+| Seeds: same (already exists), N random, list | new-task "the seeds" | |
+| Steps, CFG, size | new-task "steps, CFG and size" | Model and Workflow dropdowns, Then enhance, More settings |
 
 ## Canvas
 
@@ -151,6 +155,12 @@ missing nodes and models, templates). Open: the mask editor, uploading a picture
   just clicked in the side panel (`web/src/features/gallery/keys.ts`). Covered by side-panel "stars".
 - The test server's reset left the deleted jobs' search words behind, so a Queue search after a reset counted jobs
   that were gone (`tests/e2e_server.py`). Covered by queue-actions "an empty queue" run more than once.
+
+- New task lost what was typed into the seed fields right after one was focused: typing a count of random seeds
+  just after a list had been queued put the window back on the list, or kept the old count
+  (`web/src/ui/molecules/Pickers.tsx`, SeedsPicker; it serves the template windows too). Covered by new-task "the seeds".
+- Radio groups named with an aria-label had no name for a screen reader: Mantine put the label on the wrapper
+  (`web/src/ui/atoms/Choice.tsx`). Covered by new-task, which finds the Seeds group by its name.
 
 ## Bugs found, not fixed
 
