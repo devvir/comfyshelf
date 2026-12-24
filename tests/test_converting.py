@@ -144,6 +144,11 @@ def test_a_long_h3_video_is_one_video_made_a_window_at_a_time(env, monkeypatch):
     assert len(told) == 17 and all(r["class_type"] == "RegexExtract" for r in read) and not any(n["class_type"] == "TextGenerateV2" for n in g.values())
     import re
     assert [re.search(r["inputs"]["regex_pattern"], story, re.S).group(1).strip() for r in read] == [f"She waves, {k} times." for k in range(1, 18)]
+    # the job opens on the canvas as the template (a box for each part), with what was typed, not as every node
+    from app import canvas_template
+    as_made = canvas_template.of_job(g, client.object_info().get)
+    assert as_made is not None and len(as_made["nodes"]) < len(g)
+    assert json.dumps(story)[1:-1] in json.dumps(as_made)
     # the template's own prompt is an example in as many parts as chosen
     assert generate.plan(c, row, {"workflow": f"{base}?parts=3", "seed_mode": "list", "seed_spec": "1"}, client)["send"]
     assert info["parts"]["written"]

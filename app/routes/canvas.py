@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
-from .. import canvas, comfy, comfymeta, context, db, engine_files, jobqueue, may, users, workflow
+from .. import canvas, canvas_template, comfy, comfymeta, context, db, engine_files, jobqueue, may, users, workflow
 from .. import graph as graph_mod
 from ..attributes import creation
 from .. import schemas as S
@@ -131,7 +131,10 @@ def _as_workflow(data: dict, values: dict | None = None) -> dict:
     nothing of where ComfyShelf filed things; given values (an image's), they have its attributes given at creation."""
     defs = _defs().get
     try:
-        return canvas.file_outputs(data if isinstance(data.get("nodes"), list) else canvas.to_workflow(data, defs), defs, values)
+        if isinstance(data.get("nodes"), list):
+            return canvas.file_outputs(data, defs, values)
+        # a job: as the template it was made from, with its values (a few boxes), when one makes it; else every node laid out
+        return canvas.file_outputs(canvas_template.of_job(data, defs) or canvas.to_workflow(data, defs), defs, values)
     except canvas.CanvasError as e:
         raise HTTPException(422, str(e)) from None
 
