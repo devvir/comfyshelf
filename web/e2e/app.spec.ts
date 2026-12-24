@@ -1224,6 +1224,29 @@ test('a card changed out of the filters stays where it is, dimmed, until the gal
   }
 });
 
+test('the side panel\'s image changed out of the filters: when the list is read again the panel is on the image after it, not the first', async ({ page, request }) => {
+  const all = (await (await request.get('/api/images', { params: { sort: 'old', limit: 4 } })).json()).items.map((x: { id: number }) => x.id);
+  const ids = all.slice(0, 3), other = all[3];
+  await request.post('/api/images/rate', { data: { ids, stars: 4 } });
+  try {
+    await page.reload();
+    await page.getByRole('button', { name: /^★★★★ \d+$/ }).click();  // only the 4-star ones
+    await expect(cards(page)).toHaveCount(3);
+    const third = await cards(page).nth(2).getAttribute('data-id');
+    await details(cards(page).nth(1));
+    await page.keyboard.press('1');  // the second one: out of this view (as marking a flagged image clean, in a view of flagged ones)
+    await expect(cards(page).nth(1).getByText('Filtered out')).toBeVisible();
+    await expect(cards(page).nth(1)).toHaveAttribute('data-current', 'true');  // it stays, with the panel on it, until the list is read again
+    await request.post('/api/images/rate', { data: { ids: [other], stars: 2 } });  // something changes elsewhere: the gallery reads its list again
+    await expect(cards(page)).toHaveCount(2);
+    await expect(cards(page).nth(1)).toHaveAttribute('data-current', 'true');  // the one that came after it
+    expect(await cards(page).nth(1).getAttribute('data-id')).toBe(third);
+    await expect(cards(page).first()).not.toHaveAttribute('data-current', 'true');
+  } finally {
+    await request.post('/api/images/rate', { data: { ids: all, stars: 0 } });
+  }
+});
+
 test('inspect: what runs on this hardware is picked, the rest says why; a run sets Checked and shows what was found', async ({ page, request }) => {
   test.setTimeout(60_000);
   await cards(page).first().click({ button: 'right' });

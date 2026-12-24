@@ -104,7 +104,23 @@ export function useGallery() {
   // two of them can show different lists
   const newest = (list.sort === 'made' && list.desc !== false) || list.sort === CUSTOM;  // Generated, newest first (also within a custom row)
   const read: Card[] = useMemo(() => newest ? makingFirst(images.data?.items ?? []) : images.data?.items ?? [], [images.data, newest]);
-  useEffect(() => { useGalleryPage.setState({ items: read, total, pages, query: list }); }, [read, total, pages, list]);
+  // the side panel's image changed out of the filters (marked clean in a view of flagged ones, a star taken in a
+  // view of rated ones) and the list read again without it: the panel moves on to the image after it, as it does
+  // when its image is deleted, or to the one before when it was the last. (Left as it was, the panel's keys found
+  // no such card and went to the first of the page.)
+  const stale = useSession(x => x.stale), left = useRef(stale);
+  if (stale.size) left.current = stale;
+  useEffect(() => {
+    const before = useGalleryPage.getState().items, ss = session(), cur = ss.current;
+    if (ss.detail?.kind === 'current' && cur != null && left.current.has(cur) && !read.some(x => x.id === cur)) {
+      const still = new Set(read.map(x => x.id)), i = before.findIndex(x => x.id === cur);
+      const fits = (x: Card) => still.has(x.id) && !x.making;
+      const to = i < 0 ? undefined : before.slice(i + 1).find(fits) ?? before.slice(0, i).reverse().find(fits);
+      ss.set(to ? { current: to.id } : { detail: null });
+    }
+    left.current = session().stale;  // (used: what leaves from now on is told anew)
+    useGalleryPage.setState({ items: read, total, pages, query: list });
+  }, [read, total, pages, list]);  // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { useGalleryPage.setState({ nav: navList }); }, [navList]);
   const shown = useGalleryPage();
   return { items: shown.items, total: shown.total, pages: shown.pages, rows: !!rows, navList, focus, page, size,
