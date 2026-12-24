@@ -1742,7 +1742,10 @@ test('doing things at once: a cancelled job and a deleted image are gone before 
   await pick(made.nth(1));
   await page.keyboard.press('4');
   await expect(made.nth(1)).toContainText('★★★★', { timeout: 800 });
-  // attributes: the window closes at once, and the side panel shows the value before the server has answered
+  // attributes: the window closes at once, and the side panel shows the value before the server has answered. The
+  // server takes 8 seconds here: the panel opening asks the server for the picture's details (not held), which on a
+  // busy machine takes a few seconds by itself
+  slow = 8000;
   await page.route('**/api/attributes/*/values', held);
   await made.nth(1).click({ button: 'right' });
   await menu(page).getByText('Attributes...').click();
@@ -1752,9 +1755,10 @@ test('doing things at once: a cancelled job and a deleted image are gone before 
   await win.getByRole('button', { name: 'Save' }).click();
   await expect(win).toBeHidden({ timeout: 800 });
   await details(made.nth(1));
-  await expect(page.getByRole('complementary', { name: 'Image details' }).getByText('at-once')).toBeVisible({ timeout: 1500 });
+  await expect(page.getByRole('complementary', { name: 'Image details' }).getByText('at-once')).toBeVisible({ timeout: 5000 });
   await page.keyboard.press('Escape');
-  await expect(page.getByText('Saved')).toBeVisible({ timeout: 6000 });
+  await expect(page.getByText('Saved')).toBeVisible({ timeout: 12_000 });
+  slow = 3000;
   // the override given up: opened again before the server has answered, the window already shows the prompt's value
   await expect(page.getByText('Saved')).toHaveCount(0, { timeout: 8000 });
   await made.nth(1).click({ button: 'right' });
@@ -2123,7 +2127,7 @@ test.describe(() => {
       await item.click();
       await expect(sortBy).toHaveText(name);
     };
-    const rowNames = () => table.locator('tbody th').evaluateAll(ths => ths.map(t => (t as HTMLElement).innerText.trim()));
+    const rowNames = () => table.locator('tbody tr[data-flip]').evaluateAll(trs => trs.map(t => (t as HTMLElement).dataset.flip!).filter(v => !v.endsWith('\u0000name')));  // each row by its value: its text also holds counts that change as pictures arrive
     const colNames = () => table.locator('thead th').evaluateAll(ths => ths.slice(1).map(t => (t as HTMLElement).innerText.trim()));
     await pickSort('Custom');
     await expect(page.getByRole('button', { name: /^Sort direction/ })).toBeDisabled();  // an order of its own: no direction
@@ -2165,7 +2169,7 @@ test('a row dragged past the bottom of the gallery scrolls it, and goes in a row
   await expect(table.locator('[data-i]').first()).toBeVisible();
   const sortBy = page.getByRole('button', { name: 'Sort by' });
   await sortBy.click(); await menu(page).getByRole('menuitem', { name: 'Custom', exact: true }).first().click();
-  const rowNames = () => table.locator('tbody th').evaluateAll(ths => ths.map(t => (t as HTMLElement).innerText.trim()));
+  const rowNames = () => table.locator('tbody tr[data-flip]').evaluateAll(trs => trs.map(t => (t as HTMLElement).dataset.flip!).filter(v => !v.endsWith('\u0000name')));  // each row by its value: its text also holds counts that change as pictures arrive
   const rows0 = await rowNames(), last = table.locator('tbody th').last();
   expect(await view.evaluate(el => el.scrollHeight > el.clientHeight + 100)).toBe(true);  // the last row out of view
   await expect(last).not.toBeInViewport();
