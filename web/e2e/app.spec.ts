@@ -2111,7 +2111,16 @@ test('the Matrix sorted Custom: rows and columns dragged into place, kept when a
   const table = page.locator('[data-gallery] table');
   await expect(table.locator('[data-i]').first()).toBeVisible();
   const sortBy = page.getByRole('button', { name: 'Sort by' });
-  const pickSort = async (name: string) => { await sortBy.click(); await menu(page).getByRole('menuitem', { name, exact: true }).first().click(); await expect(sortBy).toHaveText(name); };
+  const pickSort = async (name: string) => {
+    await sortBy.click();
+    const item = menu(page).getByRole('menuitem', { name, exact: true }).first();
+    // where it is not there: what the menu holds, or that it is not open
+    await item.waitFor({ timeout: 10_000 }).catch(async () => {
+      throw new Error(`No ${name} in the sort menu. Open menus: ${await menu(page).count()}; their items: ${JSON.stringify(await menu(page).getByRole('menuitem').allInnerTexts())}`);
+    });
+    await item.click();
+    await expect(sortBy).toHaveText(name);
+  };
   const rowNames = () => table.locator('tbody th').evaluateAll(ths => ths.map(t => (t as HTMLElement).innerText.trim()));
   const colNames = () => table.locator('thead th').evaluateAll(ths => ths.slice(1).map(t => (t as HTMLElement).innerText.trim()));
   await pickSort('Custom');
