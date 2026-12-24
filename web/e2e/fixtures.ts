@@ -11,6 +11,13 @@ export const test = base.extend<{ fresh: void }>({
 export { expect };
 export type { Page, APIRequestContext, Locator, BrowserContext, Route } from '@playwright/test';
 
+/** A routed request sent on to the server, with its JSON answer, for a test to change before the page sees it. null
+ *  when the page cancelled the request meanwhile (a newer one replaced it): there is nobody left to answer. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- whatever the route answers, changed by the test
+export async function answered(r: import('@playwright/test').Route): Promise<{ res: import('@playwright/test').APIResponse; body: any } | null> {
+  try { const res = await r.fetch(); return { res, body: await res.json() }; } catch { await r.abort().catch(() => {}); return null; }
+}
+
 /** Where an element is once it has stopped moving (a scroll, a canvas fitting itself into view, a picture loading):
  * a press aimed at it lands on it, however slow the machine. */
 export async function settledBox(target: import('@playwright/test').Locator) {
