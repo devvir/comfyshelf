@@ -560,18 +560,23 @@ test('a new task for many images: what they share or Varies; a change goes to al
   }
 });
 
-test('the server gone mid-session (an update): the page waits for it, with no error for each request that failed', async ({ browser }) => {
+test('the server gone mid-session (an update): the page stays as it is and says so, with no error for each request that failed', async ({ browser }) => {
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });  // every request the page makes, seen by the test
   const page = await ctx.newPage();
   await page.goto('/');
   await expect(cards(page).first()).toBeVisible();
+  const shown = await cards(page).count();
   await page.route('**/api/**', r => r.fulfill({ status: 502, contentType: 'text/html', body: '<html><body>502 Bad Gateway</body></html>' }));  // the web proxy's own answer
-  await page.getByRole('tab', { name: 'Tools' }).click();  // anything that asks the server
-  await expect(page.getByText('Connecting to ComfyShelf')).toBeVisible();
+  await page.getByRole('tab', { name: 'Queue' }).click();  // anything that asks the server
+  await expect(page.getByRole('status').filter({ hasText: 'The server is restarting' })).toBeVisible();
+  await expect(page.getByText('Connecting to ComfyShelf')).toHaveCount(0);  // the page is not taken away
   await expect(page.getByText(/^502/)).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Gallery' }).click();  // what was loaded is still there, and the tabs still work
+  await expect(cards(page).first()).toBeVisible();
+  expect(await cards(page).count()).toBe(shown);
   await page.unroute('**/api/**');  // back
-  await expect(page.getByRole('tab', { name: 'Tools' })).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText('Connecting to ComfyShelf')).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: 'The server is restarting' })).toHaveCount(0, { timeout: 15_000 });
+  await expect(cards(page).first()).toBeVisible();
   await ctx.close();
 });
 

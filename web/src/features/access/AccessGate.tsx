@@ -103,6 +103,17 @@ function Unreachable({ error }: { error: unknown }) {
   return <Card title="Can't reach ComfyShelf"><Hint>{errorText(error)}</Hint><Button onClick={() => setTries(0)}>Try again</Button></Card>;
 }
 
+/** The server stopped answering in the middle of a session (an update restarts it). The page stays as it is: what
+ * is loaded, open and typed is the page's own. A small notice floats over it, pushing nothing, and the server is
+ * asked again until it answers; then everything shown is read again. */
+function Away() {
+  useEffect(() => {
+    const t = setInterval(() => void again(), RETRY_MS);
+    return () => { clearInterval(t); void queryClient.invalidateQueries(); };  // back: what is shown may be old
+  }, []);
+  return <div className={s.away} role="status">The server is restarting. Reconnecting…</div>;
+}
+
 export function AccessGate({ children }: { children: ReactNode }) {
   const { data, error } = useAccess();
   useEffect(() => { const f = () => void again(); signedOut.add(f); return () => { signedOut.delete(f); }; }, []);
@@ -117,10 +128,11 @@ export function AccessGate({ children }: { children: ReactNode }) {
   // try, and its count of tries started over), until the server answers
   const failed = useRef<unknown>(null);
   if (error) failed.current = error; else if (data) failed.current = null;
-  if (error || (!data && failed.current)) return <Unreachable error={error ?? failed.current} />;
+  // never answered yet: there is no page to show. Answered before: the page stays, and says the server is away
+  if (!data && (error || failed.current)) return <Unreachable error={error ?? failed.current} />;
   if (!data) return null;
   if (!data.signed_in) return <SignIn guest={data.guest} open={!data.protected} />;
   if (!data.protected && !data.asked) return <FirstVisit />;
   if (data.user?.must_set) return <OwnPassword name={data.user.name} />;
-  return <>{children}</>;
+  return <>{children}{error ? <Away /> : null}</>;
 }
