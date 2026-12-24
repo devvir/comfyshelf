@@ -297,6 +297,8 @@ done_count = 0  # jobs that ended well since the server started: whoever looks f
 
 
 stopping: dict[str, float] = {}  # running jobs that were cancelled, and when: their engines have been told
+_told: dict[str, float] = {}  # those jobs -> when their engine was last told to stop (told again while they run: tick)
+TELL_AGAIN = 10  # seconds
 
 LOST_AT_MOST = 2  # times a job goes back in line after its engine restarted under it; once more, and it has failed
 _lost: dict[str, int] = {}  # job -> how often its engine restarted while running it (since this server started)
@@ -840,6 +842,14 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             eng.silent()
             return  # the engine isn't answering: nothing to settle, nothing to hand it
         eng.answered()
+        if queued and not ended and run["id"] in stopping and time.time() - _told.get(run["id"], 0) > TELL_AGAIN:
+            # cancelled, and still at work: told again. The first telling can be lost (the engine did not answer in
+            # time, busy as it was), and the job then ran to its end with its Cancel already pressed
+            _told[run["id"]] = time.time()
+            try:
+                client.interrupt(run["id"])
+            except comfy.ComfyError:
+                pass  # the next round tells it again
         if queued and not ended:  # at work: how much of the machine's memory its process holds, the most seen kept (_learn, _seen)
             st = client.state() or {}  # (not engines.look: an engine still loading holds nothing yet, which look takes for models let go)
             ram, most = st.get("ram"), st.get("ram_most") or {}
@@ -883,6 +893,14 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
                 if settle_only:  # the cards are their own engines' again
                     from . import speed
                     speed.free(eng)
+            elif not queued and stopping.pop(run["id"], None) is not None:
+                # cancelled, and its engine forgot it (restarted before, or while, being told to stop): it is
+                # cancelled. Put back in line as a lost job is, it ran again, every time it was cancelled
+                eng.models = frozenset()
+                _lost.pop(run["id"], None)
+                _lost_ram.pop(run["id"], None)
+                _finish(c, run["id"], JOB.CANCELLED, "cancelled")
+                c.commit()
             elif not queued:  # the engine forgot it: restarted. Back first in line, for any engine
                 eng.fault("The engine restarted while a job was running.", alone)
                 eng.models = frozenset()  # restarted: it holds nothing
@@ -1187,9 +1205,11 @@ def cancel(c, client, ids: list[str], wait: bool = True) -> dict:
         from . import placeholders
         placeholders.sync(c)  # a running job's row leaves the gallery now, not at the next tick
     for r in runs:  # told to stop: the Queue says so until its engine has let go (in the middle of a step, that can take a while)
-        stopping[r["id"]] = time.time()
+        stopping[r["id"]] = _told[r["id"]] = time.time()
     for k in [k for k, t in stopping.items() if time.time() - t > 3600]:
         stopping.pop(k, None)
+    for k in [k for k in _told if k not in stopping]:
+        _told.pop(k, None)
     def interrupt():  # the engines are asked with the queue free for others
         for r in runs:
             all_.of(r).client.interrupt(r["id"])

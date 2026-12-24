@@ -304,6 +304,56 @@ def test_the_queue_survives_an_engine_restart(env):
     assert jobqueue.running(c) and jobqueue.running(c)["id"] == a and order(c, client) == [2]  # a again, first; b after it
 
 
+def test_a_cancelled_job_whose_engine_restarted_is_cancelled_not_run_again(env):
+    """Cancelled while its engine was going down (out of memory): the engine comes back with no trace of the job. A
+    lost job goes back first in line; a lost job that was cancelled must not (it ran again at every cancel)."""
+    c, fc, client = env
+    fc.run_seconds = 30
+    a, _b = jobqueue.add(c, graph(1)), jobqueue.add(c, graph(2))
+    jobqueue.set_paused(c, False)
+    tick(c, client)
+    assert jobqueue.running(c)["id"] == a
+    t0 = time.time()
+    while not fc.running:  # the engine has started it
+        assert time.time() - t0 < 5; time.sleep(0.02)
+    jobqueue.cancel(c, client, [a])
+    while fc.running:
+        assert time.time() - t0 < 5; time.sleep(0.02)
+    with fc.lock:  # the engine restarted: it forgot everything, the interruption too
+        fc.history.clear()
+    tick(c, client)
+    assert c.execute("SELECT state FROM queue WHERE id = ?", (a,)).fetchone()[0] == "cancelled"
+    assert a not in jobqueue.stopping and a not in jobqueue._lost
+    tick(c, client)
+    assert jobqueue.running(c)["id"] == _b  # the next job, not the cancelled one again
+
+
+def test_a_cancelled_job_still_at_work_is_told_to_stop_again(env, monkeypatch):
+    """The engine did not hear the first telling (it did not answer in time): the job ran to its end with Cancel
+    already pressed. The queue's worker tells it again while it is still at work."""
+    c, fc, client = env
+    fc.run_seconds = 30
+    a = jobqueue.add(c, graph(1))
+    jobqueue.set_paused(c, False)
+    tick(c, client)
+    t0 = time.time()
+    while not fc.running:
+        assert time.time() - t0 < 5; time.sleep(0.02)
+    real = comfy.Client.interrupt
+    monkeypatch.setattr(comfy.Client, "interrupt", lambda self, pid: (_ for _ in ()).throw(comfy.ComfyError("ComfyUI is not reachable")))
+    with pytest.raises(comfy.ComfyError):
+        jobqueue.cancel(c, client, [a])
+    monkeypatch.setattr(comfy.Client, "interrupt", real)
+    tick(c, client)
+    assert fc.running  # told a moment ago: not at every round
+    jobqueue._told[a] -= jobqueue.TELL_AGAIN + 1
+    tick(c, client)
+    while fc.running:
+        assert time.time() - t0 < 5; time.sleep(0.02)
+    tick(c, client)
+    assert c.execute("SELECT state FROM queue WHERE id = ?", (a,)).fetchone()[0] == "cancelled"
+
+
 def test_a_job_whose_engine_keeps_restarting_under_it_fails_after_a_few_times(env):
     """An engine killed for lack of memory restarts, and its job went back first in line: the same job took it down
     again, for good. After LOST_AT_MOST returns the job has failed, saying why, and the next job runs."""
