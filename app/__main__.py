@@ -50,7 +50,9 @@ def main(argv=None):
         import uvicorn
         # RELOAD=1 (development): starts again when a file under app/ changes
         reload = os.environ.get("RELOAD") == "1"
-        uvicorn.run("app.web:app", host=s.host, port=s.port, log_level="info",
+        # stopped (an update): the pages' event streams never end by themselves, and the server waited for them until
+        # Docker killed it ten seconds later, answering nothing meanwhile. A second is enough for a request under way
+        uvicorn.run("app.web:app", host=s.host, port=s.port, log_level="info", timeout_graceful_shutdown=1,
                     reload=reload, reload_dirs=[str(Path(__file__).parent)] if reload else None)
     elif cmd == "import":
         from .importing import cli
