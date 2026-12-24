@@ -5,6 +5,7 @@ Endpoints used: GET /object_info/<Node>, POST /prompt, GET /queue, GET /history/
 from __future__ import annotations
 
 import copy
+import gzip
 import json
 import os
 import threading
@@ -13,16 +14,32 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+import zlib
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from . import shelf_token
 
+def _every(keep: Path) -> Path:
+    """Where every node's definition is kept between runs, beside the keep file (large: packed, and written only
+    when it changed)."""
+    return keep.with_name(keep.stem + "-all.json.gz")
+
+
 def _load(keep: Path | None) -> dict:
+    """What the engine said before this run: each node asked for, and every node's definition. With them a window
+    that reads a workflow opens whatever the engine is doing, from the first request after ComfyShelf starts."""
     try:
         said = json.loads(keep.read_text()) if keep else {}
-        return said if isinstance(said, dict) else {}
+        said = said if isinstance(said, dict) else {}
     except (OSError, ValueError):
-        return {}
+        said = {}
+    try:
+        every = json.loads(gzip.decompress(_every(keep).read_bytes())) if keep else None
+        if isinstance(every, dict) and every:
+            said[EVERY_NODE] = every
+    except (OSError, ValueError, EOFError):
+        pass
+    return said
 
 
 class ComfyError(Exception):
@@ -47,7 +64,7 @@ MODEL_FOLDERS = {"ckpt_name": ("checkpoints",), "unet_name": ("diffusion_models"
 
 
 NODE = "/object_info/"  # a node's own definition (its lists of models, samplers...): what is kept across restarts
-EVERY_NODE = "/object_info"  # every node's: kept across an engine's restart too (not in the keep file: it is large)
+EVERY_NODE = "/object_info"  # every node's: kept across restarts too, in a file of its own (_every: it is large)
 STALE_S = 1800  # how old a kept answer may be and still be given while a new one is fetched
 SILENT_S = 30  # how long an engine that did not answer what it offers is not waited for again: the kept answer is given
 
@@ -92,13 +109,15 @@ class Client:
     def _store(self, path: str, v) -> None:
         """An answer kept; a node's definition also written to the keep file (a second later, once for a burst)."""
         self._cache[path] = (time.time(), v)
+        if self._keep and path == EVERY_NODE and v:
+            threading.Thread(target=self._save_every, args=(v,), daemon=True, name="keep-nodes").start()
         if not self._keep or not path.startswith(NODE) or self._saving["due"]:
             return
         self._saving["due"] = True
 
         def save():
             self._saving["due"] = False
-            said = {**self._before, **{p: v for p, (_, v) in list(self._cache.items()) if p.startswith(NODE)}}
+            said = {**{p: v for p, v in self._before.items() if p != EVERY_NODE}, **{p: v for p, (_, v) in list(self._cache.items()) if p.startswith(NODE)}}
             try:
                 tmp = self._keep.with_suffix(".tmp")
                 tmp.write_text(json.dumps(said))
@@ -106,6 +125,21 @@ class Client:
             except OSError:
                 pass  # not kept: the next run asks the engine, as it would have anyway
         threading.Timer(1.0, save).start()
+
+    def _save_every(self, v: dict) -> None:
+        """Every node's definition written to its file, when it is not what the file already holds."""
+        try:
+            raw = json.dumps(v, sort_keys=True).encode()
+            mark = (len(raw), zlib.crc32(raw))
+            if self._saving.get("every") == mark:
+                return
+            self._saving["every"] = mark
+            f = _every(self._keep)
+            tmp = f.with_suffix(".tmp")
+            tmp.write_bytes(gzip.compress(raw, 3))
+            os.replace(tmp, f)
+        except (OSError, TypeError, ValueError):
+            pass  # not kept: the next run asks the engine, as it would have anyway
 
     # the machine's other engines (engines.Engines says which): the same ComfyUI, nodes and model folders
     others: Callable[[], Iterable["Client"]] = staticmethod(lambda: ())
@@ -186,6 +220,12 @@ class Client:
             return self._kept(path, cache_s)
         offered = path.startswith("/object_info")
         hit = self._cache.get(path)
+        if hit is None and path.startswith(NODE) and path not in self._before:
+            # a node never asked for by itself: as every node's definition has it, when that was said
+            every = self._cache.get(EVERY_NODE, (0.0, self._before.get(EVERY_NODE)))
+            name = path[len(NODE):]
+            if isinstance(every[1], dict) and name in every[1]:  # (one not among them may be new: asked for)
+                hit = (every[0], {name: every[1][name]})
         if cache_s:
             age = time.time() - hit[0] if hit else None
             if hit and age < cache_s:

@@ -78,3 +78,26 @@ def test_every_nodes_definitions_are_kept_across_an_engine_restart_and_asked_for
     assert c.known().object_info(cache_s=300) == every  # the one from before, at once
     c.drop()  # nothing kept
     assert c.known().object_info(cache_s=300) == every and "/object_info" in asked
+
+
+def test_every_node_is_kept_between_runs_so_a_window_opens_with_the_engine_down(tmp_path):
+    """Extend, New task and Convert to video read a workflow against every node's definition. Kept only in memory, a
+    restart of ComfyShelf (every update) left them asking the engine, and failing while it was down or busy."""
+    every = {**SAID, "SaveImage": {"input": {"required": {}}}}
+    first = _client(tmp_path, {"/object_info": every}, [])
+    assert first.object_info(cache_s=300) == every
+    end = time.time() + 3
+    while not comfy._every(tmp_path / "nodes.json").exists() and time.time() < end:
+        time.sleep(0.02)
+    # the next run: no engine answers, at any moment
+    asked: list = []
+    second = _client(tmp_path, {}, asked)
+    t = time.time()
+    assert second.object_info(cache_s=300) == every and second.object_info(cache_s=0) == every
+    assert second.node("SaveImage") == every["SaveImage"]             # one never asked for by itself: as every node's has it
+    assert second.combo("KSampler", "sampler_name", cache_s=0) == ["euler", "dpmpp_2m"]
+    assert time.time() - t < 0.5
+    with pytest.raises(comfy.ComfyError):  # one that is not among them may be new: asked for, never said to be missing
+        second.node("BrandNew", cache_s=0)
+    _settled(second)
+    assert "/object_info" not in __import__("json").loads((tmp_path / "nodes.json").read_text() or "{}") if (tmp_path / "nodes.json").exists() else True
