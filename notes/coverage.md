@@ -50,7 +50,8 @@ Keep this updated as tests are added.
 | Delete for good (key held, Shift, Shift+Delete) | app "Delete is offered under Move to trash" | |
 | Empty trash | gallery-menus "Empty trash" | |
 | Collection with nothing left offered for deleting | none | Only offered for prompts whose values survive; see the server's `labels.unused` |
-| Enhance submenu: Face, Hands, People, Textures, Upscale, Everything, Inpaint | app "enhance: people"; canvas "Enhance > Inpaint" | Face, Textures, Upscale, Everything windows |
+| Enhance submenu: Face, Hands, People, Textures, Upscale, Everything, Inpaint | app "enhance: people"; canvas "Enhance > Inpaint"; enhance "each kind of enhancement" | |
+| Enhance: Ctrl+click at once, Shift+click at the top; several images together | enhance (two tests) | |
 | Inspect... | app "inspect" | |
 | Attributes... | app "an attribute of your own"; app "a new task queues its jobs" | |
 | Open in canvas | canvas tests | |
