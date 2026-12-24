@@ -191,15 +191,28 @@ def refine(folder_family: str, file: str) -> str:
     return by_name if line and by_name and FAMILIES[by_name].line == line else folder_family
 
 
-def of_file(name: str | None) -> str | None:
-    """A model or LoRA file's family: from its folder when it names one (Chroma/, SDXL/, Pony/,
-    SD1.5/...), else from the file name when that says so."""
+def guess(name: str | None) -> tuple[str | None, str | None]:
+    """A model or LoRA file's family as its path tells it, and how: (family, "folder" or "name"), (None, None) when
+    it does not. A folder that names one first (Chroma/, SDXL/, Pony/...), then the file name; then the families
+    without picture recipes (Wan), by folder or name. The one guess by name: shelf.family_source adds what the user
+    set and what the images say."""
     parts = (name or "").replace("\\", "/").split("/")
     for folder in parts[:-1]:
         fam = match(folder)
         if fam:
-            return refine(fam, parts[-1])
-    return match(parts[-1])
+            return refine(fam, parts[-1]), "folder"
+    fam = match(parts[-1])
+    if fam:
+        return fam, "name"
+    for i, part in enumerate(parts):
+        if (fam := other_match(part)):
+            return fam, "folder" if i < len(parts) - 1 else "name"
+    return None, None
+
+
+def of_file(name: str | None) -> str | None:
+    """A model or LoRA file's family as its path tells it (guess)."""
+    return guess(name)[0]
 
 
 def kin(family: str, file: str) -> str:

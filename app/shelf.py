@@ -170,20 +170,18 @@ def family_source(file: str, overrides: dict, known: dict) -> tuple[str, str | N
     """(family or "", how it was told: set / folder / name / images)."""
     if file in overrides:
         return overrides[file], "set"
-    parts = file.replace("\\", "/").split("/")
-    for folder in parts[:-1]:
-        f = families.match(folder)
-        if f:
-            return families.refine(f, parts[-1]), "folder"
-    f = families.match(parts[-1])
+    f, how = families.guess(file)
     if f:
-        return f, "name"
-    for i, part in enumerate(parts):  # Wan: its folder, else its name
-        if (f := families.other_match(part)):
-            return f, "folder" if i < len(parts) - 1 else "name"
+        return f, how
     if file in known:
         return known[file], "images"
     return "", None
+
+
+def family_of(c, file: str) -> str:
+    """A model file's family, as the Library says it (what the user set, else its path, else its images): "" when
+    nobody can tell."""
+    return family_source(file, family_overrides(c), known_families(c))[0]
 
 
 def model_files(client: comfy.Client) -> dict[str, tuple[str, str, str]]:

@@ -48,7 +48,8 @@ def for_slot(c, file: str, have: list[str], picks: dict[tuple[str, str], str] | 
     picks = chosen(c) if picks is None else picks
     if not picks:
         return None
-    fam = families.of_file(file) or families.other_match(file)
+    from . import shelf
+    fam = shelf.family_of(c, file)  # what the user set counts (Tools > Models)
     if not fam:
         return None
     kinds, _how = makes.of(file, fam, makes.overrides(c))

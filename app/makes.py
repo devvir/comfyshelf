@@ -44,7 +44,7 @@ def _read() -> tuple[dict[str, set[str]], list[tuple[str, set[str]]]]:
             if not isinstance(wf, dict):
                 continue
             model = converting.own_model(wf)
-            fam = families.of_file(model) or (families.other_match(model) if model else None)
+            fam = families.of_file(model)
             if not model or not fam:
                 continue
             kind = converting.kind_of(wf)

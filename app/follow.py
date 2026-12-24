@@ -37,7 +37,7 @@ def _pair(files: list[str]) -> tuple[str, str] | None:
 
 
 def _family(f: str) -> str | None:
-    return families.of_file(f) or families.other_match(f)
+    return families.of_file(f)
 
 
 def _same_kind(a: str, b: str) -> bool:

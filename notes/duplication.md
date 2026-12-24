@@ -58,7 +58,10 @@ image, whatever guides it" (`made.from_text`) beside `kind_of`, a second answer 
   `pipeline.py`, `model_folders.py`, `routes/applying.py`. Some read the user's corrections in Tools > Models and
   some do not.
 
-Status: open. Owner: `shelf.family_source` (it is the one that knows the corrections); the others ask it.
+Status: done. `families.guess` is the one guess by path (folder, name, then Wan's patterns, which three callers
+added by hand and two forgot); `shelf.family_source` adds what the user set and what the images say, and
+`shelf.family_of(c, file)` asks it. Callers with the database use the second (New task's defaults now follow a
+family the user set); the rest use the guess. `tests/test_family_guess.py` pins it.
 
 ## 5. Counting and naming things in sentences, on the page
 
