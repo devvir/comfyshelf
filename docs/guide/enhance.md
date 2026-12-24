@@ -35,8 +35,9 @@ The window sets everything for that run:
   The sampler and scheduler are under **More settings**, unless you choose to show them in the window (see
   [New task](new-task.md)).
 - **Each step**: denoise, words added to the prompt, and the detector when there are several.
-- **Upscale**: off unless you turn it on. Face, Hands, People, Textures and Everything can upscale the result, with
-  the scale and the upscale model you pick.
+- **Upscale**: off until you turn it on. Face, Hands, People, Textures and Everything can upscale the result, with
+  the scale and the upscale model you pick. The window opens with Upscale, and with **Keep the original**, as you
+  last left them.
 - **Apply to**: this one, the selection, or everything shown, up to 1000. A batch keeps each image's seed. Finished
   images are skipped.
 

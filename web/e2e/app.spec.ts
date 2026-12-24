@@ -1338,6 +1338,14 @@ test('enhance: people, with the sampling and the upscaling set in the window; ha
   await expect(discard).toHaveCount(0);  // queued: it closes without asking
   const q = await (await request.get('/api/queue')).json();
   expect(q.running.length + q.pending.length).toBe(1);
+  // opened again: Upscale is as last chosen (a person has their way, and is not asked each time), and that is no change to lose
+  await cards(page).nth(3).click({ button: 'right' });
+  await menu(page).getByText('Enhance', { exact: true }).hover();
+  await page.getByRole('menuitem', { name: 'People...' }).click();
+  await expect(win.getByLabel('Scale')).toBeVisible();
+  await win.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(discard).toHaveCount(0);
+  await expect(win).toHaveCount(0);
   await cards(page).nth(3).click({ button: 'right' });
   await menu(page).getByText('Enhance', { exact: true }).hover();
   await page.getByRole('menuitem', { name: 'Hands...' }).click();

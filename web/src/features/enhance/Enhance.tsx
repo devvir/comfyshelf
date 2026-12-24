@@ -80,9 +80,11 @@ function Form({ req, t, onClose }: { req: EnhanceRequest; t: EnhanceInfo; onClos
   // the sampling: each one set, or left empty for each image's own
   const [sampling, setSampling] = useState({ sampler_name: t.sampling.sampler_name ?? '', scheduler: t.sampling.scheduler ?? '',
     steps: (t.sampling.steps ?? '') as number | string, cfg: (t.sampling.cfg ?? '') as number | string });
-  const [upscale, setUpscale] = useState(false), [up, setUp] = useState<StepOpts | null>(() => t.upscale ? stepOpts(t.upscale) : null);
+  // Upscale and Keep the originals open as last chosen: a person has their way, and is not asked each time
+  const [upscale, setUpscaleNow] = useState(() => ui().enhUpscale), [up, setUp] = useState<StepOpts | null>(() => t.upscale ? stepOpts(t.upscale) : null);
   const [seed, setSeed] = useState<number | string>(t.seed ?? ''), [sending, setSending] = useState(false), [error, setError] = useState<string | null>(null);
-  const [keep, setKeep] = useState(false);  // the original stays in the gallery too (the result's artifact either way)
+  const [keep, setKeepNow] = useState(() => ui().enhKeep);  // the original stays in the gallery too (the result's artifact either way)
+  const setUpscale = (v: boolean) => { setUpscaleNow(v); ui().set({ enhUpscale: v }); }, setKeep = (v: boolean) => { setKeepNow(v); ui().set({ enhKeep: v }); };
   const n = options.find(o => o[0] === scope)?.[2] ?? 1;
   // changed here and not queued: closing the window asks first
   const now = JSON.stringify([opts, model, sampling, upscale, up, seed, keep]), first = useRef(now);

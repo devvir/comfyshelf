@@ -46,6 +46,7 @@ export interface UiState {
   qq: string; qgroup: string; qsort: string; qdesc: boolean;
   toolq: string;                                  // the Tools tab's search: the open tool's list narrowed to it
   stay: boolean;                                  // keys and the mouse stay in ComfyShelf (features/shell/stay.ts)
+  enhUpscale: boolean; enhKeep: boolean;          // Enhance's window: Upscale and Keep the originals, as last chosen
   shift: 'block' | 'line';                        // what Shift+click selects in the gallery: the rectangle of cells between the two, or every cell from one to the other in reading order
   set: (p: Partial<UiState>) => void;
 }
@@ -62,7 +63,7 @@ const axList = (v: unknown): string[] => [...new Set(Array.isArray(v) ? v : v ? 
   .filter(a => typeof a === 'string' && (AXES.some(([x]) => x === a) || FIELD.test(a))).slice(0, MAX_AXES) as string[];
 
 export const useUi = create<UiState>()(persist(set => ({
-  tab: 'start', gtab: '1',
+  tab: 'start', gtab: '1', enhUpscale: false, enhKeep: false,
   f: {}, p: { meta: 'with' }, q: '',
   mode: 'gallery', x: ['model'], y: ['seed'], z: [], layer: null, axes: {}, group: '', focus: { gallery: '', compare: null },
   sort: 'made', desc: true, thumb: 200, across: 2, arranging: false, like: null, preview: '', rowOrder: {}, colOrder: {},
