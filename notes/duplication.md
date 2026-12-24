@@ -118,7 +118,7 @@ Status: open, with the New task redesign.
 Status: mostly done. The canvas's text field is now the shared `TextOf` (ui/molecules/TextOf.tsx: the browser's own
 undo, outside changes only while not typing, Ctrl+Up/Down to weigh), and `ValueField` (template windows) uses it.
 Inspect's options are drawn by `ValueField`. Left: the canvas's numbers and lists (`SpecField`: ScrubNumber, its own
-combo) beside `ValueField`'s; and New task's prompt boxes, which are not `TextOf` yet.
+combo) beside `ValueField`'s. New task's prompt boxes are `TextOf` now too.
 
 ## 11. New task's "the prompt is not the source's any more"
 

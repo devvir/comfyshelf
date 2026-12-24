@@ -2414,7 +2414,7 @@ test('the prompt helper: your words rewritten for the model family, your correct
     await helper.getByLabel('Your words').fill('un zorro rojo en la nieve');
     await helper.getByRole('button', { name: 'Rewrite', exact: true }).click();
     const result = helper.getByLabel('Rewritten prompt');
-    await expect(result).toHaveValue('Rewritten: un zorro rojo en la nieve', { timeout: 15_000 });
+    await expect(result).toHaveValue('Rewritten: un zorro rojo en la nieve', { timeout: 30_000 });  // (a job, as below)
     await result.fill('photo, red fox, fresh snow, morning light');  // corrected
     await helper.getByRole('button', { name: 'Use' }).click();
     await expect(helper).toHaveCount(0);
@@ -2423,7 +2423,7 @@ test('the prompt helper: your words rewritten for the model family, your correct
     await task.getByRole('button', { name: 'Apply', exact: true }).click();  // (Start from is still Rewrite)
     await helper.getByLabel('Your words').fill('un zorro rojo en la nieve, de noche');
     await helper.getByRole('button', { name: 'Rewrite', exact: true }).click();
-    await expect(helper.getByText('1 past corrections used')).toBeVisible({ timeout: 15_000 });
+    await expect(helper.getByText('1 past corrections used')).toBeVisible({ timeout: 30_000 });  // a rewrite is a job: seconds, more on a busy machine
     await page.keyboard.press('Escape');
     await expect(helper).toHaveCount(0);
     await expect(task).toBeVisible();  // Esc closed the helper only

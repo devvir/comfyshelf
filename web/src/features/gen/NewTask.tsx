@@ -21,7 +21,7 @@ import { neededModel, TaskNotices } from '../task/TaskNotices';
 import { useSeedDefaults } from '../task/seeds';
 import { scopeIds, scopes, type Scope } from '../../lib/scope';
 import {
-  ask, askText, Button, ChipGroup, ComfySelect, Dialog, DialogBody, DialogHeader, DialogLayout, Dropdown, FormGrid, FormRow, GhostButton, Hint, IconButton, LoraList, MoreSettings, Segmented, Notice, NumberField, QueueFooter, ScopePicker, SectionTitle, SeedsPicker, SettingField, TextArea, TextBlock, toast, toastError,
+  ask, askText, Button, ChipGroup, ComfySelect, Dialog, DialogBody, DialogHeader, DialogLayout, Dropdown, FormGrid, FormRow, GhostButton, Hint, IconButton, LoraList, MoreSettings, Segmented, Notice, NumberField, QueueFooter, ScopePicker, SectionTitle, SeedsPicker, SettingField, TextBlock, TextOf, toast, toastError,
 } from '../../ui';
 import { galleryItems, useGalleryPage } from '../gallery/useGallery';
 import { isVideo, plural, shortName } from '../../lib/format';
@@ -254,8 +254,8 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
         <Dropdown size="xs" w={190} data={starts} value={startWith} onChange={v => setStart(v)} aria-label="Start from" title="Start from" />
         <GhostButton size="compact-xs" onClick={() => applyStart(k, gl)}>Apply</GhostButton>
       </Group> : undefined}>{label}</SectionTitle>
-    <TextArea minRows={k === 'positive' && inParts ? 8 : rows[0]} maxRows={k === 'positive' && inParts ? 24 : rows[1]} value={form.prompt[k]} aria-label={label} onChange={v => setPrompt(k, v, gl)}
-      placeholder={(k === 'positive' || k === 'g') && p.starts_empty ? fromImage : undefined} />
+    <TextOf multiline weighs size="sm" minRows={k === 'positive' && inParts ? 8 : rows[0]} maxRows={k === 'positive' && inParts ? 24 : rows[1]} value={form.prompt[k]} name={label}
+      onChange={v => setPrompt(k, v, gl)} placeholder={(k === 'positive' || k === 'g') && p.starts_empty ? fromImage : undefined} />
   </>;
   // a batch's prompt field: what all have, editable for all; or "Varies", with text to add before or after each one's own
   const batchPrompt = (k: Field, label: string, rows: [number, number]) => {
@@ -276,10 +276,10 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
     return <>
       <SectionTitle as="h4">{label}</SectionTitle>
       {cv != null
-        ? <TextArea minRows={rows[0]} maxRows={rows[1]} value={mine ? form.prompt[k] : cv} aria-label={label}
+        ? <TextOf multiline weighs size="sm" minRows={rows[0]} maxRows={rows[1]} value={mine ? form.prompt[k] : cv} name={label}
             onChange={v => { touch('prompt:' + k); setF(f => ({ ...f, prompt: { ...f.prompt, [k]: v } })); }} />
         : <>
-          <div title={VARIES_TIP}><TextArea minRows={mine ? rows[0] : 1} maxRows={rows[1]} value={mine ? form.prompt[k] : ''} placeholder={VARIES} aria-label={label}
+          <div title={VARIES_TIP}><TextOf multiline weighs size="sm" minRows={mine ? rows[0] : 1} maxRows={rows[1]} value={mine ? form.prompt[k] : ''} placeholder={VARIES} name={label}
             onChange={v => {  // typed: one prompt for all, in place of each one's own; emptied: each one's own again
               if (v) { touch('prompt:' + k); setAdds(a => { const out = { ...a }; delete out[k]; return out; }); } else touched.current.delete('prompt:' + k);
               setF(f => ({ ...f, prompt: { ...f.prompt, [k]: v } }));
@@ -312,8 +312,8 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
   const otherPrompt = (name: string) => tt.settings.filter(x => x.type === 'text' && x.prompt === name).map(x => {
     const v = shownSetting(x.key);
     return <Fragment key={x.key}><SectionTitle as="h4">{x.label}</SectionTitle>
-      <TextArea minRows={x.role === 'negative' ? 2 : 4} maxRows={x.role === 'negative' ? 6 : 10} value={v ?? ''} placeholder={v == null ? 'Varies' : undefined}
-        aria-label={`${name}: ${x.label}`} onChange={t => { touch('set:' + x.key); setF(f => ({ ...f, settings: { ...f.settings, [x.key]: t } })); }} /></Fragment>;
+      <TextOf multiline weighs size="sm" minRows={x.role === 'negative' ? 2 : 4} maxRows={x.role === 'negative' ? 6 : 10} value={v ?? ''} placeholder={v == null ? 'Varies' : undefined}
+        name={`${name}: ${x.label}`} onChange={t => { touch('set:' + x.key); setF(f => ({ ...f, settings: { ...f.settings, [x.key]: t } })); }} /></Fragment>;
   });
   const aside = <Stack gap={6}>
     <Group align="flex-start" gap="sm" wrap="nowrap" display={blank ? 'none' : undefined}>
