@@ -18,6 +18,14 @@ test.beforeEach(async ({ page }) => {
 });
 
 const nodes = (page: Page) => page.locator('.react-flow__node-comfy');
+/** Open in canvas, from the menu open on a gallery card, and the workflow once the canvas has laid it out and fitted
+ *  the view: its nodes stay where they are, so what a test does next lands on what it aims at. */
+async function openInCanvas(page: Page) {
+  await page.getByRole('menu').getByText('Open in canvas').click();
+  await expect(page.getByRole('tab', { name: 'Canvas' })).toHaveAttribute('aria-selected', 'true', { timeout: 20_000 });  // the first after a reset reads the engine's nodes first
+  await expect(nodes(page).first()).toBeVisible();
+  await settledBox(nodes(page).first());
+}
 // a 1×1 PNG
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
@@ -42,10 +50,7 @@ test('Ctrl+F on the canvas opens the node search', async ({ page }) => {
 
 test('an image opens in the canvas; a node is added and the workflow saved', async ({ page }) => {
   await page.locator('[data-i]').first().click({ button: 'right' });
-  await page.getByRole('menu').getByText('Open in canvas').click();
-  // the first workflow opened after a reset reads the engine's node definitions first ("Opening the workflow"):
-  // a while on a loaded machine
-  await expect(page.getByRole('tab', { name: 'Canvas' })).toHaveAttribute('aria-selected', 'true', { timeout: 20_000 });
+  await openInCanvas(page);
   await expect(nodes(page).filter({ hasText: 'KSampler' }).first()).toBeVisible();
   const before = await nodes(page).count();
 
@@ -281,7 +286,7 @@ test('each workflow opens in its own tab; closing one with changes asks', async 
   await expect(tabs).toHaveCount(1);
   await page.getByRole('tab', { name: /Gallery/ }).click();
   await page.locator('[data-i]').first().click({ button: 'right' });
-  await page.getByRole('menu').getByText('Open in canvas').click();
+  await openInCanvas(page);
   await expect(tabs).toHaveCount(1);  // the empty tab took it
   await page.getByRole('button', { name: 'New workflow' }).click();
   await expect(tabs).toHaveCount(2);
@@ -312,7 +317,7 @@ test('each workflow opens in its own tab; closing one with changes asks', async 
 
 test('in a text field of a node, Shift+click selects text up to there (it is not the canvas\'s)', async ({ page }) => {
   await page.locator('[data-i]').first().click({ button: 'right' });
-  await page.getByRole('menu').getByText('Open in canvas').click();
+  await openInCanvas(page);
   const node = page.locator('.react-flow__node').filter({ hasText: 'Concatenate' }).first();
   const area = node.locator('textarea').first();
   await area.click({ position: { x: 10, y: 8 } });
@@ -328,7 +333,7 @@ test('in a text field of a node, Shift+click selects text up to there (it is not
 
 test('a number on a node, as ComfyUI\'s: drag it, − and +, click to type (a sum is worked out), what is typed stays as typed', async ({ page }) => {
   await page.locator('[data-i]').first().click({ button: 'right' });
-  await page.getByRole('menu').getByText('Open in canvas').click();
+  await openInCanvas(page);
   const lora = nodes(page).filter({ hasText: 'Load LoRA' }).first();
   const field = lora.getByRole('textbox', { name: 'strength_model' });
   await expect(field).toHaveValue('1');
@@ -375,7 +380,7 @@ test('a number on a node, as ComfyUI\'s: drag it, − and +, click to type (a su
 
 test('a node resizes from any side or corner, selected or not', async ({ page }) => {
   await page.locator('[data-i]').first().click({ button: 'right' });
-  await page.getByRole('menu').getByText('Open in canvas').click();
+  await openInCanvas(page);
     let node = nodes(page).filter({ hasText: 'Save Image' }).first();  // the last one: room to its right and below
   await expect(node).not.toHaveClass(/selected/);
   const drag = async (from: (b: { x: number; y: number; width: number; height: number }) => [number, number], dx: number, dy: number) => {
@@ -408,7 +413,7 @@ test('a node resizes from any side or corner, selected or not', async ({ page })
 
 test('Ctrl and a drag over the canvas selects the nodes the box touches', async ({ page }) => {
   await page.locator('[data-i]').first().click({ button: 'right' });
-  await page.getByRole('menu').getByText('Open in canvas').click();
+  await openInCanvas(page);
   const a = (await nodes(page).filter({ hasText: 'VAE Decode' }).first().boundingBox())!, b = (await nodes(page).filter({ hasText: 'Save Image' }).first().boundingBox())!;
   await expect(page.locator('.react-flow__node.selected')).toHaveCount(0);
   for (const key of ['Control', 'Shift'] as const) {
@@ -428,7 +433,7 @@ test('Ctrl and a drag over the canvas selects the nodes the box touches', async 
 
 test("ComfyUI's canvas keys and gestures: collapse, pin, Alt+drag copies, a prompt's weights", async ({ page }) => {
   await page.locator('[data-i]').first().click({ button: 'right' });
-  await page.getByRole('menu').getByText('Open in canvas').click();
+  await openInCanvas(page);
   const saveId = await nodes(page).filter({ hasText: 'Save Image' }).first().getAttribute('data-id');
   const save = page.locator(`.react-flow__node[data-id="${saveId}"]`);   // the node itself, whatever its title
   await expect(save).toBeVisible();
@@ -573,7 +578,7 @@ test('a job opened from its forming card (its menu, or dropped on the canvas) sh
     const card = page.locator(`[data-i][data-making="${pid}"]`);
     await expect(card.getByText('In progress')).toBeVisible({ timeout: 15_000 });
     await card.click({ button: 'right' });
-    await page.getByRole('menu').getByText('Open in canvas').click();
+    await page.getByRole('menu').getByText('Open in canvas').click();  // watched at once: the job is running
     const sampler = nodes(page).filter({ hasText: 'KSampler' }).first().locator('> div').first();
     await expect(sampler).toHaveClass(/running/, { timeout: 15_000 });
     await expect(sampler.getByAltText('Preview')).toBeVisible({ timeout: 10_000 });
@@ -610,7 +615,7 @@ test('Enhance > Inpaint opens the image on the canvas, ready for a mask, with it
 
 test('Ctrl+Z in a field of a node undoes the typing, as in any field; on the canvas it undoes the last change', async ({ page }) => {
   await page.locator('[data-i]').first().click({ button: 'right' });
-  await page.getByRole('menu').getByText('Open in canvas').click();
+  await openInCanvas(page);
   const area = nodes(page).filter({ hasText: 'Concatenate' }).first().locator('textarea').first();
   await area.click();
   await page.keyboard.press('ControlOrMeta+End');
@@ -636,7 +641,7 @@ test('Ctrl+Z in a field of a node undoes the typing, as in any field; on the can
 
 test("a widget's socket shows on hover, while a link is drawn, or when linked, as in ComfyUI", async ({ page }) => {
   await page.locator('[data-i]').first().click({ button: 'right' });
-  await page.getByRole('menu').getByText('Open in canvas').click();
+  await openInCanvas(page);
   const ks = nodes(page).filter({ hasText: 'KSampler' }).first(), row = ks.locator('[class*="widget"]').filter({ has: page.getByRole('textbox', { name: 'steps' }) });
   const dot = row.locator('.react-flow__handle');
   await page.mouse.move(5, 300);
@@ -647,7 +652,7 @@ test("a widget's socket shows on hover, while a link is drawn, or when linked, a
 
 test("a tab's menu, as ComfyUI's: rename, duplicate, close the others", async ({ page }) => {
   await page.locator('[data-i]').first().click({ button: 'right' });
-  await page.getByRole('menu').getByText('Open in canvas').click();
+  await openInCanvas(page);
   await page.getByRole('button', { name: 'Save as...' }).click();
   await expect(page.getByRole('dialog').getByRole('textbox')).toHaveValue('Untitled');
   await page.getByRole('dialog').getByRole('textbox').fill('e2e/tabbed');
@@ -670,7 +675,7 @@ test("a tab's menu, as ComfyUI's: rename, duplicate, close the others", async ({
 
 test('a right click, as in ComfyUI: a node\'s menu, the canvas\'s menu (add a node by category, a group), a group\'s menu', async ({ page }) => {
   await page.locator('[data-i]').first().click({ button: 'right' });
-  await page.getByRole('menu').getByText('Open in canvas').click();
+  await openInCanvas(page);
   const ks = nodes(page).filter({ hasText: 'KSampler' }).first();
   await ks.locator('header').click({ button: 'right' });
   const menu = page.getByRole('menu');
@@ -697,7 +702,7 @@ test('a right click, as in ComfyUI: a node\'s menu, the canvas\'s menu (add a no
 
 test('links as in ComfyUI: the dot in the middle, letting go on a node or on empty canvas, a deleted node bridged', async ({ page }) => {
   await page.locator('[data-i]').first().click({ button: 'right' });
-  await page.getByRole('menu').getByText('Open in canvas').click();
+  await openInCanvas(page);
   const edges = page.locator('.react-flow__edge'), menu = page.getByRole('menu');
   await expect(nodes(page).filter({ hasText: 'Load LoRA' }).first()).toBeVisible();
   const e0 = await edges.count(), n0 = await nodes(page).count();
@@ -760,7 +765,7 @@ test('links as in ComfyUI: the dot in the middle, letting go on a node or on emp
 
 test('a bar over the selected nodes, as ComfyUI\'s: delete, color, group, convert, bypass, run the selected outputs, more', async ({ page }) => {
   await page.locator('[data-i]').first().click({ button: 'right' });
-  await page.getByRole('menu').getByText('Open in canvas').click();
+  await openInCanvas(page);
   const bar = page.getByRole('toolbar', { name: 'Selected nodes' });
   await expect(bar).toHaveCount(0);
   const ks = nodes(page).filter({ hasText: 'KSampler' }).first();
@@ -801,7 +806,7 @@ test('a bar over the selected nodes, as ComfyUI\'s: delete, color, group, conver
 
 test('Tab moves through a node\'s fields in order before leaving the node', async ({ page }) => {
   await page.locator('[data-i]').first().click({ button: 'right' });
-  await page.getByRole('menu').getByText('Open in canvas').click();
+  await openInCanvas(page);
   const ks = nodes(page).filter({ hasText: 'KSampler' }).first();
   const seed = ks.getByRole('textbox', { name: 'seed' });
   const b = (await seed.boundingBox())!;
@@ -819,7 +824,7 @@ test('Tab moves through a node\'s fields in order before leaving the node', asyn
 
 test("ComfyUI's canvas toolbar: select or hand, the minimap, the links", async ({ page }) => {
   await page.locator('[data-i]').first().click({ button: 'right' });
-  await page.getByRole('menu').getByText('Open in canvas').click();
+  await openInCanvas(page);
   const node = nodes(page).filter({ hasText: 'KSampler' }).first();
   await expect(node).toBeVisible();
 
@@ -848,7 +853,7 @@ test("ComfyUI's canvas toolbar: select or hand, the minimap, the links", async (
 
 test('a node is dragged by its title like the rest of its bar; the toolbox is away while it moves', async ({ page }) => {
   await page.locator('[data-i]').first().click({ button: 'right' });
-  await page.getByRole('menu').getByText('Open in canvas').click();
+  await openInCanvas(page);
   const node = nodes(page).filter({ hasText: 'Save Image' }).first(), title = node.locator('[data-title]'), box = page.getByRole('toolbar', { name: 'Selected nodes' });
   await node.locator('header').click({ position: { x: 60, y: 6 } });
   await expect(box).toBeVisible();
