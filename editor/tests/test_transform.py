@@ -1,5 +1,4 @@
 """Transform: what it does to the picture, measured on renders, and how a movement survives a split and a join."""
-import subprocess
 
 import numpy as np
 import pytest
