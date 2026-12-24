@@ -94,12 +94,12 @@ def system_prompt(style: Style, shown: list[tuple[str, str]]) -> str:
     return f"{style.instructions}\n\n{_shown(shown)}".strip()
 
 
-def graph(text: str, system: str, seed: int = 0) -> dict:
+def graph(text: str, system: str, seed: int = 0, max_tokens: int = MAX_TOKENS) -> dict:
     """The engine job of a rewrite: the language model loaded, the text generated, and the answer reported."""
     return {
         "1": {"class_type": "CLIPLoader", "inputs": {"clip_name": MODEL, "type": CLIP_TYPE, "device": "default"}},
         "2": {"class_type": "TextGenerateV2", "inputs": {
-            "clip": ["1", 0], "prompt": text, "max_length": MAX_TOKENS, "sampling_mode": "on", "sampling_mode.temperature": 0.4,
+            "clip": ["1", 0], "prompt": text, "max_length": max_tokens, "sampling_mode": "on", "sampling_mode.temperature": 0.4,
             "sampling_mode.top_k": 40, "sampling_mode.top_p": 0.9, "sampling_mode.min_p": 0.05, "sampling_mode.repetition_penalty": 1.05,
             "sampling_mode.presence_penalty": 0.0, "sampling_mode.seed": seed, "thinking": False, "use_default_template": True,
             "mtp": "auto", "system_prompt": ["4", 0]}, "_meta": {"title": "Rewrite the prompt"}},
@@ -220,13 +220,36 @@ def _shown(ex: list[tuple[str, str]]) -> str:
 
 
 # ---------------------------------------------------------------- the rewrites
-def submit(c: sqlite3.Connection, profile: int, text: str, style: Style) -> dict:
+PARTS = "parts"  # the style id a story split into parts is kept under
+SPLIT = """You split a story into {n} parts for a video model that makes one long video, about four seconds for each part.
+Each part is the prompt for its stretch of the video, and the stretches follow each other with no cut.
+
+Rules:
+- Exactly {n} parts, in the order things happen, each with about the same amount of action.
+- Write in English, whatever language the user wrote in.
+- Each part is one continuous action that fits in four seconds: no cuts, no jumps in time or place.
+- A story with fewer moments than parts is slowed down: one action spreads over several parts. A story with more
+  moments than parts joins the small steps.
+- Each part says who does what, how, and what the camera does. When the story says what is heard, the part where it
+  happens ends with "Audio:" and those sounds.
+- Each part is read alone: name who acts in every part ("the woman", not "she").
+- Keep everything the story asks for. Add nothing new.
+
+Answer with the parts only, each on its own line starting with its number: "#1", "#2" and so on up to "#{n}"."""
+
+
+def split_style(n: int) -> Style:
+    """The style that splits a story into n numbered parts (app/prompt_parts), for a video made a part at a time."""
+    return Style(PARTS, "Parts", (), "a long video made in parts", SPLIT.format(n=n))
+
+
+def submit(c: sqlite3.Connection, profile: int, text: str, style: Style, max_tokens: int = MAX_TOKENS) -> dict:
     """A rewrite queued at the front (a person is waiting for it): its row, with the job that makes it."""
     from .. import jobqueue
-    shown = examples(c, profile, style.id, text)
+    shown = [] if style.id == PARTS else examples(c, profile, style.id, text)  # a split of another length is no example
     rid = c.execute("INSERT INTO prompt_rewrites (profile, style, source, examples, at) VALUES (?, ?, ?, ?, ?)",
                     (profile, style.id, text, len(shown), time.time())).lastrowid
-    job = jobqueue.add(c, graph(text, system_prompt(style, shown), seed=rid), front=True, source=jobqueue.TEXT_ONLY)
+    job = jobqueue.add(c, graph(text, system_prompt(style, shown), seed=rid, max_tokens=max_tokens), front=True, source=jobqueue.TEXT_ONLY)
     c.execute("UPDATE prompt_rewrites SET job = ? WHERE id = ?", (job, rid))
     c.commit()
     jobqueue.queued(c)

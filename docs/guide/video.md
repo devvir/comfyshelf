@@ -32,7 +32,7 @@ there, in any language. The prompt helper splits it into parts and writes a prom
 | Long video, a prompt per part (Wan 2.2) | No | Best | One per part | About 5 seconds |
 | Long story from your words (Wan 2.2) | No | Best | Your story, split for you | About 5 seconds |
 | Long video with sound (LTX-2.5) | Yes | Less well over many parts | One per part | 8 seconds |
-| Long video with sound (MiniMax H3) | Yes, stereo | Well | Your story, split for you | Blended, no seams |
+| Long video with sound (MiniMax H3) | Yes, stereo | Well | One, written in numbered parts | Blended, no seams |
 
 **Long video, a prompt per part** and **Long story from your words** make a video of any length from a picture. The
 video is made in parts of about five seconds. Each part continues the motion of the part before and keeps to the
@@ -49,11 +49,28 @@ own prompt. A face that leaves the frame for long may come back a little differe
 throughout, use the Wan 2.2 long video.
 
 **Long video with sound (MiniMax H3)** makes the whole video and its stereo sound as one, about five seconds at a
-time, each stretch blended into the next, so there are no seams. Write the whole story once, in order. The prompt
-helper splits it into one part for each stretch, and each stretch is made from its own part.
+time, each stretch blended into the next, so there are no seams. Each stretch is made from its own part of the prompt.
 
-Eight parts make about 30 seconds, and seventeen about a minute. Each part is about three and a half seconds of the
-story, so choose enough parts for what happens in it. A story with less action than parts is slowed down.
+Write the prompt in parts, one for each stretch, all in the same box. Each part starts on its own line with its
+number:
+
+```
+#1 The woman looks up and smiles. Audio: a quiet room.
+
+#2 The woman stands and walks to the window. The camera follows her.
+
+#3 The woman opens the window. Audio: the street.
+```
+
+A part says what happens in about three and a half seconds. Name who acts in every part, because each part is read
+alone. Eight parts make about 30 seconds, and seventeen about a minute.
+
+To have the parts written for you, choose **Split a story into parts...** above the prompt and press **Apply**. Write
+the story once, in any language, and the prompt helper answers it in as many parts as **Parts** says. Read the parts
+and change what you like before using them.
+
+New task checks the prompt before a job is made. When the parts written and **Parts** do not match, or a part is
+missing or empty, New task says which and queues nothing.
 
 The templates that make a few seconds with sound, **LTX-2.5, with sound** and **MiniMax H3, with sound**, show
 **Seconds** in New task.

@@ -67,6 +67,9 @@ def rewrite(body: S.RewriteBody):
     """A rewrite queued at the front of the queue: read it back with GET (prompt.rewritten says when it is there)."""
     if not _here():
         raise HTTPException(422, f"The prompt helper needs the model {prompting.MODEL}. Download it from the prompt helper.")
+    if body.parts:  # a story split into numbered parts, for a video made a part at a time
+        return prompting.submit(db.connect(), users.profile_id(), body.text.strip(), prompting.split_style(body.parts),
+                                max_tokens=min(4096, 150 + 90 * body.parts))
     all_ = prompting.styles()
     style = all_.get(body.style or "") or prompting.style_for(body.family)
     return prompting.submit(db.connect(), users.profile_id(), body.text.strip(), style)

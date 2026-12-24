@@ -43,6 +43,7 @@ class RewriteBody(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
     style: str | None = None     # a style's id; else the family's
     family: str | None = None
+    parts: int | None = Field(default=None, ge=1, le=50)  # split the text into this many numbered parts instead (app/prompt_parts)
 
 
 class DescribeBody(BaseModel):

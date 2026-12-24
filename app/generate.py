@@ -24,7 +24,7 @@ from concurrent.futures import Future
 
 from pathlib import Path
 
-from . import archive, canvas, comfy, comfymeta, converting, db, encoders, families, jobqueue, jobvalues, media, nodes_needed, workflow, users
+from . import archive, canvas, comfy, comfymeta, converting, db, encoders, families, jobqueue, jobvalues, media, prompt_parts, nodes_needed, workflow, users
 from . import made as made_mod
 from . import graph as graph_mod
 from . import shelf as shelf_mod
@@ -706,6 +706,11 @@ def _prepare(c, row, req: dict, client: comfy.Client | None, o: Offer) -> dict:
                 edits["prompt"]["negative"] = {"g": neg, "l": neg} if "g" in a.text["negative"] else {"text": neg}
     elif p and not ch["own"]:
         raise GenError("The prompt of this workflow cannot be changed.")
+    if (ch.get("parts") or {}).get("written"):  # a prompt in parts: every part there before a job is made of it
+        words = (p or {}).get("positive") if p and a.text["positive"] else _typed(a, "positive").get("text", "")
+        wrong = prompt_parts.problem(words or "", ch["parts"]["value"])
+        if wrong:
+            raise GenError(wrong)
     if req.get("size") and a.size:
         w, h = (int(x) for x in req["size"])
         if (w, h) != (a.value_of(a.size["width"]), a.value_of(a.size["height"])):

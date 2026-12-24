@@ -1,5 +1,7 @@
 """Convert to video: the templates that make a video from one picture, and New task with one of them."""
 import json
+
+import pytest
 from pathlib import Path
 
 from app import converting, db, generate, jobqueue, prefs
@@ -128,16 +130,27 @@ def test_a_long_h3_video_is_one_video_made_a_window_at_a_time(env, monkeypatch):
     base = converting.TEMPLATE + "local:shelf/Video/h3_long_video.json"
     info = generate.template_info(c, row, client, workflow=f"{base}?parts=17")
     assert info["parts"]["value"] == 17 and info["model"] == "minimax_h3_fl2va_pruned_int8_convrot.safetensors" and not info["problem"]
-    g = generate.plan(c, row, {"workflow": f"{base}?parts=17", "seed_mode": "list", "seed_spec": "1", "prompt": {"positive": "She waves."}}, client)["send"][0]["graph"]
+    from app import prompt_parts
+    story = prompt_parts.write([f"She waves, {k} times." for k in range(1, 18)])
+    ask = {"workflow": f"{base}?parts=17", "seed_mode": "list", "seed_spec": "1"}
+    g = generate.plan(c, row, ask | {"prompt": {"positive": story}}, client)["send"][0]["graph"]
     assert [n["inputs"]["value"] for n in g.values() if n.get("_meta", {}).get("title") == "Frames"] == [124 + 16 * 85]  # about a minute
-    # the story typed is split into a part for each window, and each window is made from its own part: given the
-    # whole story, every window acted out its opening (one clip and sixteen variations of it)
-    assert [n["inputs"]["value"] for n in g.values() if n.get("_meta", {}).get("title") == "Prompt"] == ["She waves."]
+    # the prompt is written in parts, and each window is made from its own: given the whole story, every window acted
+    # out its opening (one clip and sixteen variations of it). No language model runs in the job: the parts are read
+    assert [n["inputs"]["value"] for n in g.values() if n.get("_meta", {}).get("title") == "Prompt"] == [story]
     assert [n["inputs"]["split_conds_to_windows"] for n in g.values() if n["class_type"] == "MiniMaxH3ContextWindows"] == [True]
     told = [n for n in g.values() if n["class_type"] == "MiniMaxH3ImageToVideo"]
-    assert len(told) == 17 and len({json.dumps(n["inputs"]["prompt"]) for n in told}) == 17
-    assert all(g[n["inputs"]["prompt"][0]]["class_type"] == "RegexExtract" for n in told)
-
+    read = [g[n["inputs"]["prompt"][0]] for n in told]
+    assert len(told) == 17 and all(r["class_type"] == "RegexExtract" for r in read) and not any(n["class_type"] == "TextGenerateV2" for n in g.values())
+    import re
+    assert [re.search(r["inputs"]["regex_pattern"], story, re.S).group(1).strip() for r in read] == [f"She waves, {k} times." for k in range(1, 18)]
+    # the template's own prompt is an example in as many parts as chosen
+    assert generate.plan(c, row, {"workflow": f"{base}?parts=3", "seed_mode": "list", "seed_spec": "1"}, client)["send"]
+    assert info["parts"]["written"]
+    # a prompt that is not in the parts chosen makes no job, and says what to change
+    for words, why in (("She waves.", "not written in parts"), (prompt_parts.write(["a", "b"]), "has 2 parts and the video has 17")):
+        with pytest.raises(generate.GenError, match=why):
+            generate.plan(c, row, ask | {"prompt": {"positive": words}}, client)
 
 def test_the_shipped_entries_name_templates_that_exist():
     for e in prefs.default("convert.menu.entries"):

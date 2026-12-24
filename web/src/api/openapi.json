@@ -10025,6 +10025,11 @@
      "value": {
       "title": "Value",
       "type": "integer"
+     },
+     "written": {
+      "default": false,
+      "title": "Written",
+      "type": "boolean"
      }
     },
     "required": [
@@ -12062,6 +12067,19 @@
        }
       ],
       "title": "Family"
+     },
+     "parts": {
+      "anyOf": [
+       {
+        "maximum": 50.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parts"
      },
      "style": {
       "anyOf": [

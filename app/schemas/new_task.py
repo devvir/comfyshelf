@@ -80,6 +80,7 @@ class PartsChoice(Out):  # a template made in as many parts as chosen (a long vi
     first: int   # frames of the first part
     step: int    # frames each further part adds
     fps: int
+    written: bool = False  # the prompt is written in parts, a numbered one for each (app/prompt_parts)
 
 
 class GenTemplate(Out):

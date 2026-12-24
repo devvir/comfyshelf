@@ -7237,6 +7237,11 @@ export interface components {
             step: number;
             /** Value */
             value: number;
+            /**
+             * Written
+             * @default false
+             */
+            written?: boolean;
         };
         /** PasswordIn */
         PasswordIn: {
@@ -7826,6 +7831,8 @@ export interface components {
         RewriteBody: {
             /** Family */
             family?: string | null;
+            /** Parts */
+            parts?: number | null;
             /** Style */
             style?: string | null;
             /** Text */

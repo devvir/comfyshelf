@@ -71,6 +71,34 @@ def test_a_rewrite_runs_in_the_engine_and_corrections_teach_the_next_ones(app):
     assert c.get("/api/prompting").json()["learned"] == 1
 
 
+def test_a_story_is_split_into_numbered_parts_for_a_video_made_in_parts(app):
+    """New task's "Split a story into N parts": the same helper, told to answer one numbered part for each stretch of
+    the video (app/prompt_parts). A split of another length is no example for this one, so none is shown."""
+    c, fc = app
+    r = c.post("/api/prompting/rewrite", json={"text": "Ella abre la ventana y saluda.", "parts": 5}).json()
+    assert r["style"] == "parts" and r["examples"] == 0
+    assert _answered(c, r["id"])["state"] == "done"
+    assert "Exactly 5 parts" in fc.last_system and '"#5"' in fc.last_system
+    c.post(f"/api/prompting/rewrite/{r['id']}/use", json={"final": "#1 a\n#2 b\n#3 c\n#4 d\n#5 e"})
+    again = c.post("/api/prompting/rewrite", json={"text": "Ella abre la ventana y saluda.", "parts": 8}).json()
+    assert again["examples"] == 0
+    _answered(c, again["id"])
+    assert "Exactly 8 parts" in fc.last_system and "corrected" not in fc.last_system
+    assert "parts" not in {s["id"] for s in c.get("/api/prompting").json()["styles"]}  # not a style to choose for a rewrite
+
+
+def test_a_prompt_in_parts_says_what_is_wrong_with_it():
+    from app import prompt_parts as pp
+    good = "#1 She looks up.\n\n#2: She stands.\nShe walks.\n#3 She waves."
+    assert pp.parts(good) == [(1, "She looks up."), (2, "She stands.\nShe walks."), (3, "She waves.")]
+    assert pp.problem(good, 3) is None and pp.problem(pp.write(["a", "b"]), 2) is None
+    assert "has 3 parts and the video has 8" in pp.problem(good, 8)
+    assert "not written in parts" in pp.problem("She looks up. Price #1 in town.", 2)  # a # inside a line is no mark
+    assert "before #1" in pp.problem("A story.\n#1 a\n#2 b", 2)
+    assert "#2 twice" in pp.problem("#1 a\n#2 b\n#2 c", 3) and "no part #2" in pp.problem("#1 a\n#3 c", 2)
+    assert "#2 of the prompt is empty" in pp.problem("#1 a\n#2\n#3 c", 3) and "not in order" in pp.problem("#2 a\n#1 b", 2)
+
+
 def test_a_workflows_language_model_is_told_what_was_learned_when_it_asks():
     """A {learned:STYLE} in a text generator's system prompt becomes the closest corrections of that style, for the
     words it is given (also through a primitive); without any, it becomes nothing."""

@@ -235,13 +235,15 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
   // Start from: where the prompt comes from, chosen, then applied (the image's own words, nothing, a rewrite of them,
   // or a description of its picture); the last two open the prompt helper's window
   const fromImage = p.from_image ?? '', picture = !!tt.image_id && !tt.source_video;
+  const inParts = tt.parts?.written ? tt.parts.value : 0;
   const starts = [
     ...(fromImage ? [{ value: 'image', label: "The image's prompt" }] : []),
     { value: 'empty', label: 'Empty' },
-    { value: 'rewrite', label: 'Rewrite...' },
+    // a prompt written in parts (a long video made a part at a time): the helper splits a story into them
+    ...(inParts ? [{ value: 'split', label: `Split a story into ${inParts} parts...` }] : [{ value: 'rewrite', label: 'Rewrite...' }]),
     ...(picture ? [{ value: 'describe', label: 'Describe the picture...' }] : []),
   ];
-  const startWith = start ?? 'rewrite';
+  const startWith = starts.some(o => o.value === start) ? start! : inParts ? 'split' : 'rewrite';
   const applyStart = (k: 'positive' | 'g', gl: boolean) => {
     if (startWith === 'image') setPrompt(k, fromImage, gl);
     else if (startWith === 'empty') setPrompt(k, '', gl);
@@ -254,7 +256,7 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
         <Dropdown size="xs" w={190} data={starts} value={startWith} onChange={v => setStart(v)} aria-label="Start from" title="Start from" />
         <GhostButton size="compact-xs" onClick={() => applyStart(k, gl)}>Apply</GhostButton>
       </Group> : undefined}>{label}</SectionTitle>
-    <TextArea minRows={rows[0]} maxRows={rows[1]} value={form.prompt[k]} aria-label={label} onChange={v => setPrompt(k, v, gl)}
+    <TextArea minRows={k === 'positive' && inParts ? 8 : rows[0]} maxRows={k === 'positive' && inParts ? 24 : rows[1]} value={form.prompt[k]} aria-label={label} onChange={v => setPrompt(k, v, gl)}
       placeholder={(k === 'positive' || k === 'g') && p.starts_empty ? fromImage : undefined} />
   </>;
   // a batch's prompt field: what all have, editable for all; or "Varies", with text to add before or after each one's own
@@ -431,7 +433,7 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
       why={t ? whyBlocked({ engine: t.comfy.ok, problem: t.problem, missing: t.missing.length + (t.nodes?.length ?? 0) + stepNeeds.filter(m => !m.optional).length }) : null}
       busy={sending} disabled={blocked || done || (!!plan && !plan.send) || (!plan && !checking)}
       label={done ? 'Nothing new' : plan && !checking ? plan.send ? `Queue ${plan.send} job${plan.send === 1 ? '' : 's'}` : 'Nothing new' : 'Queue'} />
-    {rewrite && <RewriteWindow opened text={form.prompt[rewrite] || fromImage} family={tt.family} onUse={v => setPrompt(rewrite, v, rewrite === 'g')} onClose={() => setRewrite(null)} />}
+    {rewrite && <RewriteWindow opened text={form.prompt[rewrite] || fromImage} family={tt.family} parts={inParts || undefined} onUse={v => setPrompt(rewrite, v, rewrite === 'g')} onClose={() => setRewrite(null)} />}
     {describe && tt.image_id && <RewriteWindow opened text="" family={tt.family} picture={{ id: tt.image_id, video: (tt.kind ?? '').endsWith('v') }}
       onUse={v => setPrompt(describe, v, describe === 'g')} onClose={() => setDescribe(null)} />}
   </>;

@@ -29,9 +29,10 @@ function useRewrite(id: number | null) {
 }
 
 /** picture: describe this image's picture instead (a language model that sees writes the prompt from it); video:
- *  the prompt is for a model that makes videos. */
-export function RewriteWindow({ opened, text, family, picture, onUse, onClose }: {
-  opened: boolean; text: string; family: string | null; picture?: { id: number; video: boolean }; onUse: (prompt: string) => void; onClose: () => void;
+ *  the prompt is for a model that makes videos. parts: split the words into this many numbered parts instead (a
+ *  long video made a part at a time: #1, #2 and so on, each part's own prompt). */
+export function RewriteWindow({ opened, text, family, picture, parts, onUse, onClose }: {
+  opened: boolean; text: string; family: string | null; picture?: { id: number; video: boolean }; parts?: number; onUse: (prompt: string) => void; onClose: () => void;
 }) {
   const { data: helper } = useHelper(opened);
   const [words, setWords] = useState(text), [style, setStyle] = useState<string | null>(null);
@@ -44,7 +45,7 @@ export function RewriteWindow({ opened, text, family, picture, onUse, onClose }:
   const ask = async () => {
     try {
       const r = picture ? await ok(client.POST('/api/prompting/describe', { body: { image_id: picture.id, video: picture.video } }))
-        : await ok(client.POST('/api/prompting/rewrite', { body: { text: words, style: chosen } }));
+        : await ok(client.POST('/api/prompting/rewrite', { body: parts ? { text: words, parts } : { text: words, style: chosen } }));
       setEdited(null); setId(r.id);
     } catch (e) { toastError(e); }
   };
@@ -56,14 +57,14 @@ export function RewriteWindow({ opened, text, family, picture, onUse, onClose }:
     onClose();
   };
   // put aside with its task: its pill says how far it got
-  useHeldStatus(writing ? (picture ? 'Describing the picture…' : 'Writing the prompt…') : rw?.result ? 'Prompt ready' : null, !writing && !!rw?.result);
+  useHeldStatus(writing ? (picture ? 'Describing the picture…' : parts ? 'Splitting the story…' : 'Writing the prompt…') : rw?.result ? 'Prompt ready' : null, !writing && !!rw?.result);
   // closed before the language model answered: its job is cancelled, so it does not hold a card for nothing
   const close = () => {
     if (writing && rw?.job) void ok(client.POST('/api/queue/cancel', { body: { ids: [rw.job] } })).catch(() => {});
     onClose();
   };
   const m = picture ? helper?.vision : helper?.model;
-  return <Dialog opened={opened} onClose={close} title={picture ? 'Describe the picture' : 'Rewrite the prompt'} size={720} onTop>
+  return <Dialog opened={opened} onClose={close} title={picture ? 'Describe the picture' : parts ? `Split the story into ${parts} parts` : 'Rewrite the prompt'} size={720} onTop>
     {m && !m.here && <Notice tone="warn" title={picture ? 'No language model that can see is installed' : 'The language model is not installed'}>
       {picture ? `Describing a picture needs ${m.name} in the ${m.folder} folder. LTX-2 uses the same file.`
         : `The prompt helper needs ${m.name} in the ${m.folder} folder. Z-Image uses the same file.`}
@@ -74,18 +75,19 @@ export function RewriteWindow({ opened, text, family, picture, onUse, onClose }:
       <Button tone={rw?.result ? 'default' : 'primary'} loading={writing} disabled={!m?.here} onClick={ask} data-autofocus>
         {rw?.result ? 'Describe again' : 'Describe'}</Button>
     </Group> : <>
-      <SectionTitle as="h4" aside="Any language">Your words</SectionTitle>
+      <SectionTitle as="h4" aside="Any language">{parts ? 'Your story' : 'Your words'}</SectionTitle>
       <TextArea minRows={3} maxRows={8} value={words} onChange={setWords} aria-label="Your words" data-autofocus />
       <Group mt="sm" justify="space-between">
-        <Dropdown w={220} data={styles} value={chosen} onChange={v => setStyle(v)} aria-label="Style" />
+        {parts ? <Hint>One part for each stretch of the video</Hint>
+          : <Dropdown w={220} data={styles} value={chosen} onChange={v => setStyle(v)} aria-label="Style" />}
         <Button tone={rw?.result ? 'default' : 'primary'} loading={writing} disabled={!words.trim() || !m?.here} onClick={ask}>
-          {rw?.result ? 'Rewrite again' : 'Rewrite'}</Button>
+          {parts ? (rw?.result ? 'Split again' : 'Split') : rw?.result ? 'Rewrite again' : 'Rewrite'}</Button>
       </Group>
     </>}
     {rw?.state === 'failed' && <Notice>{rw.error}</Notice>}
     {rw?.result != null && <>
       <SectionTitle as="h4" aside={rw.examples ? `${rw.examples} past corrections used` : undefined}>Prompt</SectionTitle>
-      <TextArea minRows={4} maxRows={12} value={result} onChange={setEdited} aria-label="Rewritten prompt" />
+      <TextArea minRows={parts ? 8 : 4} maxRows={parts ? 20 : 12} value={result} onChange={setEdited} aria-label="Rewritten prompt" />
       <Group mt="sm" justify="space-between">
         <Hint>{edited != null && edited !== rw.result ? 'Your changes are kept for the next rewrites.' : ''}</Hint>
         <Button tone="primary" disabled={!result.trim()} onClick={use}>Use</Button>
