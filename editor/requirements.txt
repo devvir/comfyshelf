@@ -1,0 +1,11 @@
+# What the editor service needs, each at a version. requirements.lock holds these and everything they need in turn,
+# at exact versions (written with: uv pip compile requirements.txt --python-version 3.12 -o requirements.lock); the
+# image is built from that file.
+fastapi==0.115.6
+uvicorn==0.34.0
+# shot detection, reading video with PyAV (its wheels carry FFmpeg). PySceneDetect asks for OpenCV's full build (the
+# image adds the two system libraries it loads)
+scenedetect[pyav]==0.7.4
+av==19.1.0
+opencv-python==5.1.0.95
+numpy==2.5.5

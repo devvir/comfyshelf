@@ -183,3 +183,9 @@ def test_media_folders_refuse_paths_outside_them_and_never_overwrite(tmp_path):
         open(s, "wb").close()
         ids.append(f.deliver(s, "My edit.mp4"))
     assert ids == ["lib:edits/My edit.mp4", "lib:edits/My edit 2.mp4"]
+
+
+def test_a_still_picture_lasts_as_long_as_it_is_placed(tmp_path, m, probe):
+    out = render(tmp_path, m, project(m, probe, [{"edit": "insert", "track": "v1", "media": "picture", "length": 12}]))
+    b = brightness(out)
+    assert len(b) == 12 and all(abs(x - b[0]) < 1 for x in b) and b[0] > 5  # blue: dark but not black
