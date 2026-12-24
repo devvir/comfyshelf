@@ -141,7 +141,8 @@ missing nodes and models, templates). Open: the mask editor, uploading a picture
 | Tools > Workflows | none in the browser | |
 | Manager: packs, downloads, import | manager (seven tests) | |
 | Explore | explore (twelve tests) | |
-| Settings: tips, kinds, Auto enhance presets | app "settings are taste", "a setting says what it does" | Reset to default |
+| Settings: tips, kinds, Auto enhance presets | app "settings are taste", "a setting says what it does" | |
+| Settings: pages, a number saved and used, Auto back to the default, a switch shown at once and put back when refused, the Tools search over settings | settings (four tests) | |
 | Notifications | notify (six tests) | |
 | Users, spaces, passwords | security | Another user's space looked at by root (look only) |
 | Start and the tour | start (three tests) | |
