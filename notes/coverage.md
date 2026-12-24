@@ -1,0 +1,157 @@
+# Test coverage map
+
+A note between agents: every user flow and visible control, the test that covers it, and the edge cases still
+open. Browser tests are `web/e2e/*.spec.ts` (Playwright), server tests `tests/*.py` (pytest), unit tests
+`web/src/**/__tests__` (vitest). "app" below is `web/e2e/app.spec.ts`; a test is named by the start of its title.
+Keep this updated as tests are added.
+
+## Gallery: cards, selection, keys
+
+| Flow or control | Covered by | Edge cases still open |
+|---|---|---|
+| Click a card: side panel | app "a card opens in the side panel" | |
+| Select button, Ctrl, Shift rectangle, click outside, Esc | app "selecting: a click opens the side panel" | |
+| Multi-select switch: Block or Rows | app "the Matrix: Shift+click down a column" | |
+| Select all (bar, Ctrl+A, menu), Select all N on every page, Select this page only | app "Select all takes the page"; gallery-menus "Select all in the menu" | |
+| Clear selection (bar) | gallery-menus "Select all in the menu"; phone | |
+| Keyboard: Tab onto cards, arrows, Shift+arrows, Enter | app "the cards are reached with the keyboard alone" | |
+| Arrows across pages | app "the arrows cross pages" | |
+| Keys 1 to 5 (stars), same again removes | side-panel "stars"; app "a card changed out of the filters" | |
+| Space: New task; Delete; Shift+Delete | app "a new task: LoRAs added"; app "Delete is offered under Move to trash" | |
+| F: full screen from the gallery | side-panel "Full screen" | |
+| Card size slider, Ctrl+wheel | app "the Size slider follows" | |
+| Empty states: no match (Clear all filters), all switches off, empty trash | app "an image moved to the trash"; gallery-menus "several selected" | No images yet (empty library) |
+| Images, Videos, All | app "the gallery shows one kind of file at a time" | |
+| Files: with metadata, without, all | gallery-menus "an image without metadata" | |
+| Virtualised list, scroll keeps place | app "the gallery draws only the cards near the view" | |
+| Gallery tabs: new, close, rename, Back | app "gallery tabs" | Close the other tabs; Name by what it shows; middle click |
+| Grid and Matrix, Group by, sort | app "the gallery sorts by any attribute", "grouped, the rows follow the sort", Matrix tests | |
+| Stacks: Stack by, hold preview, pin, Layer | app stack tests | PageUp and PageDown layers |
+| Similar images view | app "similar images" | |
+| Drag a card onto the canvas | canvas "a job opened from its forming card" | Alt+drop: a Load Image node |
+| Changes from elsewhere shown live | app "a change made elsewhere" | |
+| A slow server: last page shown first | app "the gallery opens on the page as last shown" | |
+
+## Gallery: the image menu and the selection bar
+
+| Flow or control | Covered by | Edge cases still open |
+|---|---|---|
+| Submenus open beside the menu | app "the card menu, and its submenus" | |
+| Show only: Model, Seed, CFG and steps, Sampler, LoRA, No LoRA, Prompt, Clear all filters | gallery-menus "Show only" | Category and Prompt group (images with a named prompt) |
+| Prompt: Copy hash, Copy positive prompt, Copy seed | gallery-menus "Prompt copies" | |
+| Copy file path, Open full size | gallery-menus "Prompt copies", "Open full size" | |
+| An image without metadata: no New task, Show only, Prompt, Open in canvas | gallery-menus "an image without metadata" | |
+| Several selected: counted entries, Move N to trash, Restore N | gallery-menus "several selected" | |
+| Compare (bar), Compare these 2, Compare with... | gallery-menus "two selected"; app "two images compared" | |
+| New task from the bar for several | gallery-menus "the selection bar" | |
+| Move to trash asks, Esc keeps | app "delete asks in the app" | |
+| Trash: listed, Restore, greyed among kept | app "an image moved to the trash"; gallery-menus "Delete for good from the trash" | |
+| Delete for good (key held, Shift, Shift+Delete) | app "Delete is offered under Move to trash" | |
+| Empty trash | gallery-menus "Empty trash" | |
+| Collection with nothing left offered for deleting | none | Only offered for prompts whose values survive; see the server's `labels.unused` |
+| Enhance submenu: Face, Hands, People, Textures, Upscale, Everything, Inpaint | app "enhance: people"; canvas "Enhance > Inpaint" | Face, Textures, Upscale, Everything windows |
+| Inspect... | app "inspect" | |
+| Attributes... | app "an attribute of your own"; app "a new task queues its jobs" | |
+| Open in canvas | canvas tests | |
+| Queued cards: menu, Cancel N jobs, Queue submenu | app "queued cards selected together" | Queue > Top and Bottom from the gallery |
+
+## Side panel
+
+| Flow or control | Covered by | Edge cases still open |
+|---|---|---|
+| Previous, Next, arrows; Close, Esc | side-panel "Previous and Next" | |
+| Full screen button, F, Exit full screen, Esc steps back | side-panel "Full screen" | Full screen fills the monitor setting |
+| Stars in the panel, keys, same again | side-panel "stars" | Predicted stars (Confirm) |
+| Zoom: +, −, 0, wheel, pan | side-panel "the zoom buttons"; app "the side panel's picture, zoomed" | − + Reset buttons on screen |
+| New task button, double click, disabled without metadata | side-panel "the panel's New task button", "an image without metadata" | |
+| More actions menu; Open in a new tab | side-panel "the panel's New task button" | |
+| Groups fold, kept for the next image and a reload | side-panel "a group of the details folds" | |
+| Hash: show the prompt's images; Copy hash | side-panel "the prompt's hash" | A prompt hidden by the filters says so |
+| Add to filters; full graph copied | app "the side panel: a value's filter icon" | |
+| Deleting the shown image moves on | app "deleting the side panel's image" | |
+| A queued job's panel, a running job's | app "a waiting job's side panel follows it" | Cancel job button |
+| Artifacts group | app "an image's artifacts" | |
+| Video: plays, Frames strip, keys | app "a video plays in the side panel" | |
+| Resize panel and details | none | |
+
+## Queue tab
+
+| Flow or control | Covered by | Edge cases still open |
+|---|---|---|
+| Empty queue, No job is running, 0 of 0 | queue-actions "an empty queue" | |
+| Filter: text, seed; hidden count; no match | queue-actions "an empty queue"; app "Ctrl+F goes to the open tab's own search" | |
+| Top, Up, Down, Bottom (bar); Alt+arrows | queue-actions "jobs moved" | |
+| Menu: Move to top, Move to bottom; menu for several | queue-actions "a job's menu" | Run on (several cards): app "a machine with two cards" |
+| Column header sort: up, down, queue order | queue-actions "a column header sorts" | |
+| Order and Group by dropdowns; group header selects | app "the Queue sends one page" | |
+| Cancel: Delete asks, Keep; bar Cancel for several | queue-actions "cancelling"; app "a new task queues its jobs" | |
+| Details row; double click: New task | queue-actions "a job's details" | |
+| Remove duplicates | queue-actions "duplicates" | Jobs whose result is already in the gallery |
+| Finished list; Clear | queue-actions "a finished job is listed" | A failed job's error line |
+| Pause, Resume, Stop | queue-actions "Pause and Resume"; app "doing things at once" | |
+| Drag rows to reorder | app "a drag that never ends" | A real drop between two rows |
+| Several cards | app "a machine with two cards" (two tests) | |
+| Failed jobs window | app "failed jobs are kept" | |
+| Slow server: last list first | app "the Queue opens on the list as last shown" | |
+| Phone | phone "the queue on a phone" (two tests) | |
+
+## New task
+
+| Flow or control | Covered by | Edge cases still open |
+|---|---|---|
+| Queue N jobs, Close, done state | app "a new task queues its jobs", "Queue in New task" | Ctrl+Enter, Shift+Enter (top) |
+| Collection and tags of the prompt | app "new task: the collection and tags" | |
+| LoRAs | app "a new task: LoRAs added and removed" | |
+| Many images: Varies | app "a new task for many images" | |
+| Put aside and back from the pill | app "a New task window put aside", "a prompt being written" | |
+| Prompt helper | app "the prompt helper" | |
+| Templates, Convert to video | app "Convert to video", "New task with a template the busy engine could not read yet" | |
+| Seeds: same, N random, list | none in the browser | |
+| Model, size, steps, CFG fields | none in the browser | |
+
+## Canvas
+
+Covered widely by `web/e2e/canvas.spec.ts` (27 tests: opening, nodes, widgets, links, groups, menus, tabs, runs,
+missing nodes and models, templates). Open: the mask editor, uploading a picture into a Load Image node.
+
+## Video
+
+| Flow or control | Covered by | Edge cases still open |
+|---|---|---|
+| Convert to video | app "Convert to video" | |
+| Extend, Enhance menus and windows | app "a video's Extend and Enhance menus", "a video's menu has Enhance every time" | |
+| Fix face, Replace person | app "Fix face" | |
+| Trim | app "Trim" | |
+| Merge | app "videos selected are merged" | |
+| Editor from a video | editor (three tests) | |
+| A video arriving in parts | app "a video the engine is still writing" | |
+
+## Tools, settings, users, import, phone
+
+| Area | Covered by | Edge cases still open |
+|---|---|---|
+| Tools > Models (delete, archive) | app "Tools > Models" (two tests); manager "models: the list" | |
+| Tools > Inspect | app "Tools > Inspect" | |
+| Tools > Clean up | cleanup | |
+| Tools > Prompts | prompts (two tests) | |
+| Tools > Workflows | none in the browser | |
+| Manager: packs, downloads, import | manager (seven tests) | |
+| Explore | explore (twelve tests) | |
+| Settings: tips, kinds, Auto enhance presets | app "settings are taste", "a setting says what it does" | Reset to default |
+| Notifications | notify (six tests) | |
+| Users, spaces, passwords | security | Another user's space looked at by root (look only) |
+| Start and the tour | start (three tests) | |
+| Help | app "Help shows the documentation" | |
+| Phone layouts | phone (eight tests) | |
+| Server away, restarting | app "the server gone mid-session", "the server away for a few seconds", "a server that is restarting" | |
+
+## Bugs found, fixed
+
+- The gallery ignored the keys 1 to 5 (stars), Delete and F while a button had the focus, such as a star
+  just clicked in the side panel (`web/src/features/gallery/keys.ts`). Covered by side-panel "stars".
+- The test server's reset left the deleted jobs' search words behind, so a Queue search after a reset counted jobs
+  that were gone (`tests/e2e_server.py`). Covered by queue-actions "an empty queue" run more than once.
+
+## Bugs found, not fixed
+
+None yet.
