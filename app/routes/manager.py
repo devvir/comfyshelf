@@ -20,6 +20,14 @@ def _m(fn):
         raise HTTPException(400, str(e)) from None
 
 
+def _up(e) -> bool:
+    """Whether an engine is there, as its own connection to ComfyShelf says (the monitor's, always open): not asked
+    of the engine by the request, which an engine at work would keep waiting."""
+    m = e.monitor
+    watching = m is not None and getattr(m, "_thread", None) is not None and m._thread.is_alive()
+    return not e.silent_since and (not watching or bool(m.snapshot().get("connected")))  # no monitor running: as the queue's worker found it
+
+
 def _cards() -> list[dict]:
     """A machine with several cards: whether each card's engine answers (one engine: nothing to list)."""
     from .. import engines
@@ -28,12 +36,7 @@ def _cards() -> list[dict]:
         return []
     out = []
     for i, e in enumerate(all_):
-        try:
-            e.client.get("/system_stats", cache_s=5)
-            up = True
-        except Exception:  # noqa: BLE001 - not answering
-            up = False
-        out.append({"id": e.id, "label": engines.name(e, i), "up": up})
+        out.append({"id": e.id, "label": engines.name(e, i), "up": _up(e)})
     return out
 
 
@@ -50,7 +53,7 @@ def _first() -> dict:
     except Exception:  # noqa: BLE001 — never said, and not answering
         return {"up": False, "version": None, "dirs": []}
     first = engines.machine.first if engines.machine else None
-    if first is not None and first.silent_since:  # the queue's worker found it silent: restarting, or stopped
+    if first is not None and not _up(first):  # restarting, or stopped
         return {"up": False, "version": (stats.get("system") or {}).get("comfyui_version"), "dirs": []}
     mods = {str(d.get("python_module") or "") for d in info.values()}
     dirs = sorted({m.split(".", 1)[1].split(".")[0] for m in mods if m.startswith("custom_nodes.")})
