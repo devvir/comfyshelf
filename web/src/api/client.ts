@@ -23,7 +23,28 @@ const reason = (e: unknown, r: Response): string => {
   return typeof d === 'string' ? d : d !== undefined ? JSON.stringify(d) : typeof e === 'string' && e ? e : `${r.status} ${r.statusText}`;
 };
 
-export const client = createClient<paths>({ querySerializer: { array: { style: 'form', explode: true } }, fetch: request => globalThis.fetch(request) });
+// The server away for a moment (an update restarts it, a few seconds): what only reads is asked again by itself until
+// the server is back, so a list being loaded then arrives a little late instead of failing. The page says the server
+// is away at the first try that found it so. Never what changes something (it may have arrived), and not the gate's
+// own question, which is what watches for the server.
+const AGAIN_MS = [300, 600, 1000, 1500, 2000, 2500];
+async function patient(request: Request): Promise<Response> {
+  if (request.method !== 'GET' || new URL(request.url).pathname.startsWith('/api/access')) return globalThis.fetch(request);
+  for (let i = 0; ; i++) {
+    let answer: Response | undefined, failed: unknown;
+    try { answer = await globalThis.fetch(request.clone()); }
+    catch (e) { if (!(e instanceof TypeError) || request.signal.aborted) throw e; failed = e; }
+    if (answer && !proxyDown(answer)) return answer;
+    if (i === 0) serverDown.forEach(f => f());
+    if (i >= AGAIN_MS.length) { if (answer) return answer; throw failed; }
+    await new Promise<void>((done, stop) => {
+      const t = setTimeout(done, AGAIN_MS[i]);
+      request.signal.addEventListener('abort', () => { clearTimeout(t); stop(request.signal.reason ?? new DOMException('Aborted', 'AbortError')); }, { once: true });
+    });
+  }
+}
+
+export const client = createClient<paths>({ querySerializer: { array: { style: 'form', explode: true } }, fetch: patient });
 
 // A request made while a query is being read is that query's: dropped with it. A page asks again as its user types,
 // sorts or moves on, and only the last answer matters: the query library aborts the read it no longer wants

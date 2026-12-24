@@ -580,6 +580,28 @@ test('the server gone mid-session (an update): the page stays as it is and says 
   await ctx.close();
 });
 
+test('the server away for a few seconds (an update): a list being loaded arrives a little late, with no error', async ({ browser }) => {
+  const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  await page.goto('/');
+  await expect(cards(page).first()).toBeVisible();
+  const back = Date.now() + 3000;
+  let refused = 0;
+  await page.route('**/api/**', r => {  // the web proxy's own answer, for three seconds
+    if (Date.now() >= back) return r.continue();
+    refused++;
+    return r.fulfill({ status: 502, contentType: 'text/html', body: '<html><body>502 Bad Gateway</body></html>' });
+  });
+  await page.getByRole('tab', { name: 'Tools' }).click();  // a view not loaded yet: what it reads is asked for while the server is away
+  await expect(page.getByRole('status').filter({ hasText: 'The server is restarting' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'The server is restarting' })).toHaveCount(0, { timeout: 15_000 });
+  expect(refused).toBeGreaterThan(0);
+  await expect(page.getByText(/not answering|^502/)).toHaveCount(0);  // nothing failed: it was asked again
+  await page.getByRole('tab', { name: 'Gallery' }).click();
+  await expect(cards(page).first()).toBeVisible();
+  await ctx.close();
+});
+
 test('two images compared: side by side, slider, difference; the other picked from the same prompt', async ({ page }) => {
   await cards(page).nth(0).click({ modifiers: ['Control'] });
   await cards(page).nth(1).click({ modifiers: ['Control'] });

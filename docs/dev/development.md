@@ -252,6 +252,21 @@ Three rules follow:
 - A read that an action waits for (`queryClient.fetchQuery`) is not aborted: no view owns it.
 - A search box waits for a pause in the typing before it asks (`useDebouncedCallback`).
 
+### Each part answers for itself
+
+The page, the server and the engines are three parts. None of them stops working because another is away.
+
+- **A request never waits on an engine.** What ComfyUI offers (its nodes and their lists) is kept in memory and on
+  disk (`comfy.Client`, `engine-*-nodes*.json` in the data folder), given at any age, and refreshed behind the
+  scenes. Files in ComfyUI's folders are read and written directly. What an engine must be told is told beside the
+  request (`jobqueue.tell`) or by the queue's worker. Before adding a call to an engine inside a request, ask what
+  the request would wait on if the engine took a minute to answer.
+- **The page keeps what it has when the server is away.** `AccessGate` leaves the page as it is and shows a small
+  notice. Requests that only read are tried again for a few seconds (`api/client.ts`, `patient`), so a short restart
+  is a pause and not an error. When the server is back, what is shown is read again.
+- **The server stops within a second** (`timeout_graceful_shutdown`), so an update is a restart of two or three
+  seconds.
+
 ## Tests
 
 ```bash
