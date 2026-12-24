@@ -252,6 +252,18 @@ Three rules follow:
 - A read that an action waits for (`queryClient.fetchQuery`) is not aborted: no view owns it.
 - A search box waits for a pause in the typing before it asks (`useDebouncedCallback`).
 
+### When a request fails
+
+No request answers a bare "Internal Server Error" (`app/unexpected.py`).
+
+- The database busy with another change answers 503 and "Try again in a moment". Nothing was done.
+- Anything else answers 500 with a sentence. Run as `./shelf dev`, the answer also says what failed and where in
+  ComfyShelf's code (`detail`, and `debug.where`), so the browser's network tab is enough. Without dev, that stays
+  in the server's log (`docker logs comfyshelf-api`).
+
+A request that reads and then writes takes its turn to write first (`BEGIN IMMEDIATE`). Reading first fails at
+once with "database is locked" when another writer commits in between, whatever the wait allowed.
+
 ### Each part answers for itself
 
 The page, the server and the engines are three parts. None of them stops working because another is away.

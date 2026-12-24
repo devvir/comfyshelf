@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from . import background, cancellable, db, events, routes, workers
+from . import background, cancellable, db, events, routes, unexpected, workers
 
 
 @asynccontextmanager
@@ -101,6 +101,7 @@ def create_app() -> FastAPI:
         app.middleware("http")(check)
     app.exception_handler(PermissionError)(not_allowed)
     app.exception_handler(cancellable.Gone)(cancellable.gone)
+    app.exception_handler(Exception)(unexpected.unexpected)  # what nobody foresaw: a sentence, and in dev what failed and where
     for r in routes.all_routers():
         for route in r.routes:  # each route is one piece of work on the database: kept whole, or undone (db.owned)
             if hasattr(route, "endpoint") and not inspect.iscoroutinefunction(route.endpoint) and not getattr(route.endpoint, "_owned", False):
