@@ -91,6 +91,22 @@ nodes".
 Status: done. `generate.random_seeds` and `SEED_MAX` on the server; `features/task/seeds.ts` (`SEED_MAX`,
 `randomSeed`) on the page.
 
+## 8. Copied code (a copy-paste detector, jscpd 4.0.5, over app/ and web/src/)
+
+Copied code is low: 24 clones, about 2% of the lines, and all but one are recipes (below). The one in code was the
+canvas's rename-in-place, written twice (node titles, group titles) beside the shared `InlineEdit`.
+
+Status: done for the code: `TitleEdit` (ui/molecules/Actions.tsx) is the one; nodes and groups use it.
+
+## 9. Recipes copied whole to change a few settings
+
+`app/recipes/<family>/*.json`: a turbo or distilled variant is the base recipe copied whole with other steps, CFG or a
+LoRA (flux2 klein 4b and 9b, lens, mage_flow, qwen_image2, ernie, hidream, zimage nf1, nf2 and nf2-lora). A fix to
+the shared part has to be made in each copy. They should be one graph plus the settings each variant changes, which is
+what the New task redesign's single template contract is for (one configuration shape, ours and the user's).
+
+Status: open, with the New task redesign.
+
 ## Found but not yet looked into
 
 - The "images" a server message counts are worked out in each route; the page's `things()` covers only the page.

@@ -7,7 +7,7 @@ export { FilterHead, type MatchMode } from './FilterHead';
 export { TabStrip, type StripTab } from './TabStrip';
 export { ComfySelect, LoraList, SeedsPicker, ScopePicker, StarRating, OrderedPicker, MultiPicker,
   type LoraValue, type LoraQuick, type Seeds } from './Pickers';
-export { QueueButton, AutoButton, Pager, ToolbarField, InlineEdit, DownloadLink, MissingNotice, KeyValues,
+export { QueueButton, AutoButton, Pager, ToolbarField, InlineEdit, TitleEdit, DownloadLink, MissingNotice, KeyValues,
   type Needed, type KeyValue } from './Actions';
 export { KeepOriginal, SettingField, ValueField, VARIES, VARIES_TIP, type Setting, type Input } from './Fields';
 export { RangeStrip, type RangeEnd } from './RangeStrip';

@@ -5,7 +5,7 @@ import { AUDIO_FILE, VIDEO_FILE } from '../../lib/format';
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Handle, NodeResizeControl, NodeResizer, Position, ResizeControlVariant, useUpdateNodeInternals, type NodeProps } from '@xyflow/react';
 import { useCanvasNodes } from '../../api/queries';
-import { Button, IconButton, showMenuAt, TextArea, toastError } from '../../ui';
+import { Button, IconButton, showMenuAt, TextArea, TitleEdit, toastError } from '../../ui';
 import { BYPASSED, DYNAMIC_COMBO, inputSpecs, layoutOf, linkOf, MUTED, setNode, setValue, setWidget, specOpts, specType, wh, type CanvasWidget, type NodeDef, type Slot, type Spec, type SubIO, type WfNode, type Workflow } from './doc';
 import { edit, useCanvas, type CanvasState } from './store';
 import { enter, groupMenu, ioMenu, nodeMenu, toggleFlag } from './menus';
@@ -68,20 +68,11 @@ function Progress({ id }: { id: number }) {
  * expands the node (so does the dot at its start). */
 function Head({ n, title, missing }: { n: WfNode; title: string; missing?: boolean }) {
   const shut = !!n.flags?.collapsed;
-  const [naming, setNaming] = useState(false);
-  const named = (t: string) => {
-    setNaming(false);
-    const v = t.trim();
-    if (v && v !== title) edit(w => setNode(w, n.id, { title: v }));
-  };
   return <header className={s.head} onDoubleClick={e => { if (!(e.target as Element).closest('button, input, [data-title]')) toggleFlag([n.id], 'collapsed'); }}>
     <button type="button" className={`nodrag ${s.fold}`} data-shut={shut || undefined} aria-label={shut ? 'Expand' : 'Collapse'} title={shut ? 'Expand' : 'Collapse'}
       onClick={() => toggleFlag([n.id], 'collapsed')} />
-    {naming
-      ? <input className={`nodrag ${s.titleEdit}`} aria-label="Title" defaultValue={title} autoFocus onFocus={e => e.currentTarget.select()}
-          onBlur={e => named(e.currentTarget.value)}
-          onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') named(e.currentTarget.value); if (e.key === 'Escape') setNaming(false); }} />
-      : <span className={s.title} data-title title={n.type} onDoubleClick={() => setNaming(true)}>{title}</span>}
+    <TitleEdit value={title} label="Title" className={s.title} fieldClassName={`nodrag ${s.titleEdit}`} title={n.type} data-title
+      rename={v => edit(w => setNode(w, n.id, { title: v }))} />
     <span className={s.spring} />
     {missing && <span className="warn" title="This node is not installed">⚠</span>}
     {n.mode === MUTED && <span className={s.badge}>muted</span>}
@@ -332,17 +323,8 @@ const hex6 = (c: string) => /^#[0-9a-f]{3}$/i.test(c) ? '#' + [...c.slice(1)].ma
 
 /** A group's title: a double click renames it there, as in ComfyUI. */
 function GroupTitle({ i, title }: { i: number; title: string }) {
-  const [naming, setNaming] = useState(false);
-  const named = (t: string) => {
-    setNaming(false);
-    const v = t.trim();
-    if (v && v !== title) edit(wf => ({ ...wf, groups: wf.groups!.map((g, k) => k === i ? { ...g, title: v } : g) }));
-  };
-  return naming
-    ? <input className={`nodrag ${s.titleEdit}`} aria-label="Group title" defaultValue={title} autoFocus onFocus={e => e.currentTarget.select()}
-        onBlur={e => named(e.currentTarget.value)}
-        onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') named(e.currentTarget.value); if (e.key === 'Escape') setNaming(false); }} />
-    : <span onDoubleClick={() => setNaming(true)}>{title}</span>;
+  return <TitleEdit value={title} label="Group title" fieldClassName={`nodrag ${s.titleEdit}`}
+    rename={v => edit(wf => ({ ...wf, groups: wf.groups!.map((g, k) => k === i ? { ...g, title: v } : g) }))} />;
 }
 
 export const GroupNode = memo(function GroupNode({ data }: NodeProps) {

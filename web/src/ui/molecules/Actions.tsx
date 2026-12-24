@@ -60,6 +60,21 @@ export function InlineEdit({ value, save, placeholder, label, named, suggestions
     : <TextField {...p} onChange={x => { setV(x); setSaved(false); }} onBlur={() => commit()} onKeyDown={blurOnEnter} />;
 }
 
+/** A title as text that a double click turns into a field to rename it, as ComfyUI's canvas does: Enter or leaving
+ *  the field renames, Escape leaves it as it was; an empty or unchanged name changes nothing. The keys typed stay in
+ *  the field (the canvas around it does not see them). */
+export function TitleEdit({ value, rename, label, className, fieldClassName, title, ...rest }: {
+  value: string; rename: (v: string) => void; label: string; className?: string; fieldClassName?: string; title?: string;
+  [data: `data-${string}`]: unknown }) {
+  const [naming, setNaming] = useState(false);
+  const done = (t: string) => { setNaming(false); const v = t.trim(); if (v && v !== value) rename(v); };
+  return naming
+    ? <input className={fieldClassName} aria-label={label} defaultValue={value} autoFocus onFocus={e => e.currentTarget.select()}
+        onBlur={e => done(e.currentTarget.value)}
+        onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') done(e.currentTarget.value); if (e.key === 'Escape') setNaming(false); }} />
+    : <span className={className} title={title} {...rest} onDoubleClick={() => setNaming(true)}>{value}</span>;
+}
+
 /** A download link; when its file name says nothing (diffusion_pytorch_model.safetensors), what to save it as, and where. */
 export function DownloadLink({ url, file, folder, label = 'download' }: { url: string | null; file?: string; folder?: string | null; label?: string }) {
   if (!url) return null;
