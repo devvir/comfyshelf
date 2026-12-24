@@ -1,12 +1,13 @@
 // The canvas itself: the workflow as nodes and links, and everything done to them with the mouse.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Background, ControlButton, Controls, MiniMap, ReactFlow, SelectionMode, applyNodeChanges, useNodesInitialized, useReactFlow, useStore, useStoreApi,
+  Background, ControlButton, Controls, MiniMap, ReactFlow, SelectionMode, ViewportPortal, applyNodeChanges, getViewportForBounds, useNodesInitialized, useReactFlow, useStore, useStoreApi,
   type Connection, type Edge, type EdgeChange, type FinalConnectionState, type Node, type NodeChange, type OnConnectEnd } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { useCanvasNodes } from '../../api/queries';
 import { Button, Icon, showMenu } from '../../ui';
-import { BYPASSED, SUB_IN, SUB_OUT, type CanvasWidget, connect, copyOf, disconnect, fits, inputSpecs, linkOf, move, MUTED, paste, specType, xy, type NodeDef, type Workflow } from './doc';
+import { BYPASSED, SUB_IN, SUB_OUT, type CanvasWidget, connect, copyOf, disconnect, fits, inputSpecs, linkOf, move, MUTED, paste, specType, wh, xy, type NodeDef, type Workflow } from './doc';
+import { BATCH, LARGE, bounds, nearest } from './opening';
 import { JOB_DRAG, openFile, openImage, openJob } from './actions';
 import { deleteNodes, groupMenu, nodeMenu } from './menus';
 import { addNode, VIRTUAL, type From, type To } from './adding';
@@ -26,7 +27,8 @@ const edgeTypes = { link: LinkEdge };
 type Defs = Record<string, NodeDef>;
 
 // ---------------------------------------------------------------- the workflow as React Flow's nodes and edges
-function build(wf: Workflow, picked: number[], prev: Node[]): Node[] {
+/** toCome: the nodes of a large workflow not drawn yet (opening.ts): left out here, and shown as plain boxes (ToCome). */
+function build(wf: Workflow, picked: number[], prev: Node[], toCome?: ReadonlySet<number>): Node[] {
   const before = new Map(prev.map(n => [n.id, n]));
   const groups: Node[] = (wf.groups ?? []).map((g, i) => {
     const id = `g:${i}`, [x, y, w, h] = g.bounding, p = before.get(id);
@@ -34,7 +36,7 @@ function build(wf: Workflow, picked: number[], prev: Node[]): Node[] {
     return p && p.position.x === x && p.position.y === y && JSON.stringify(p.data) === JSON.stringify(data) ? p
       : { ...p, id, type: 'group', position: { x, y }, width: w, height: h, data, zIndex: -1 };
   });
-  const nodes = wf.nodes.map(n => {
+  const nodes = (toCome?.size ? wf.nodes.filter(n => !toCome.has(n.id)) : wf.nodes).map(n => {
     const id = String(n.id), p = before.get(id), sel = picked.includes(n.id), [x, y] = xy(n.pos);
     if (p && (p.data as NodeData).n === n && !!p.selected === sel) return p;
     return { ...p, id, type: n.type === 'Reroute' ? 'reroute' : 'comfy', position: { x, y: y - TITLE }, data: { n }, selected: sel, draggable: n.flags?.pinned ? false : undefined, className: n.flags?.pinned ? 'nopan' : undefined };
@@ -103,13 +105,42 @@ export function Flow() {
   // were and then jump
   const opening = useRef(-1);
   const [fitting, setFitting] = useState(false);
+  // a large workflow (opening.ts): shown at once where the file places it, its nodes drawn in batches
+  const [toCome, setToCome] = useState<ReadonlySet<number> | null>(null);
+  const queue = useRef<number[]>([]);
   useEffect(() => {
-    if (opening.current === opened) { setNodes(prev => build(wf, picked, prev)); return; }
+    if (opening.current === opened) { setNodes(prev => build(wf, picked, prev, toCome ?? undefined)); return; }
     opening.current = opened;
+    const all = wf.nodes.length > LARGE ? bounds(wf) : null, box = wrap.current?.getBoundingClientRect();
+    if (all && box?.width) {
+      const view = canvas().views?.[viewKey(canvas().path)] ?? getViewportForBounds(all, box.width, box.height, 0.05, 3, 0.1);
+      void rf.setViewport(view);
+      queue.current = nearest(wf, [(box.width / 2 - view.x) / view.zoom, (box.height / 2 - view.y) / view.zoom]);
+      const later = new Set(queue.current.slice(BATCH));
+      setToCome(later);
+      setNodes(build(wf, picked, [], later));
+      setFitting(false);
+      return;
+    }
+    queue.current = [];
+    setToCome(null);
+    setFilling(false);
     const fresh = build(wf, picked, []);
     setNodes(fresh);
     setFitting(fresh.length > 0);
-  }, [wf, picked, opened]);
+  }, [wf, picked, opened, toCome, rf]);
+  useEffect(() => {  // the next batch, once the last one is painted
+    if (!toCome?.size) return;
+    let timer = 0;
+    const frame = requestAnimationFrame(() => { timer = window.setTimeout(() => setToCome(now => {
+      if (!now?.size) return now;
+      const left = new Set(now);
+      for (const id of [...left].sort((a, b) => queueAt(a) - queueAt(b)).slice(0, BATCH)) left.delete(id);
+      return left;
+    }), 0); });
+    const order = new Map(queue.current.map((id, i) => [id, i])), queueAt = (id: number) => order.get(id) ?? 0;
+    return () => { cancelAnimationFrame(frame); clearTimeout(timer); };
+  }, [toCome]);
   const flowStore = useStoreApi(), measured = useNodesInitialized();
   useEffect(() => {
     if (!fitting || !flowStore.getState().nodesInitialized) return;  // the store's own: the nodes it holds now, all measured
@@ -124,12 +155,17 @@ export function Flow() {
     return () => { live.view = null; };
   }, [rf]);
 
-  const edges: Edge[] = useMemo(() => wf.links.map(linkOf).map(l => {
+  // a node's box stays until the node itself is seen (React Flow shows a node once it has measured it): never a
+  // moment with neither. filling: until the last one is
+  const shown = useMemo(() => new Set(nodes.filter(n => n.measured?.width).map(n => n.id)), [nodes]);
+  const [filling, setFilling] = useState(false);
+  useEffect(() => { if (toCome?.size) setFilling(true); else if (filling && wf.nodes.every(n => shown.has(String(n.id)))) setFilling(false); }, [toCome, filling, wf, shown]);
+  const edges: Edge[] = useMemo(() => wf.links.map(linkOf).filter(l => !toCome?.has(l[1]) && !toCome?.has(l[3])).map(l => {
     const to = wf.nodes.find(n => n.id === l[3]), name = l[3] === SUB_OUT ? String(l[4]) : to?.inputs?.[l[4]]?.name ?? '';
     const off = to?.mode === MUTED || to?.mode === BYPASSED;
     return { id: String(l[0]), type: 'link', source: String(l[1]), sourceHandle: `out:${l[2]}`, target: String(l[3]), targetHandle: `in:${name}`,
       selected: edgeSel.includes(String(l[0])), style: { stroke: typeColor(l[5]), strokeWidth: 2, opacity: off ? 0.35 : 1 } };
-  }), [wf, edgeSel]);
+  }), [wf, edgeSel, toCome]);
 
   // ---- moving, selecting, deleting
   const onNodesChange = useCallback((all: NodeChange[]) => {
@@ -310,6 +346,7 @@ export function Flow() {
       selectionKeyCode={typing || hand ? null : ['Control', 'Meta', 'Shift']} selectionMode={SelectionMode.Partial}
       nodesDraggable={!hand} nodesConnectable={!hand} elementsSelectable={!hand}>
       <Background gap={20} size={1} color="#2a303a" />
+      {filling && <ViewportPortal><ToCome wf={wf} shown={shown} /></ViewportPortal>}
       <Toolbox />
       <Controls showInteractive={false}>  {/* and ComfyUI's canvas toolbar: select or hand, the minimap, the links */}
         <ControlButton onClick={() => setView({ hand: !hand })} title={hand ? 'Select (V)' : 'Hand (H)'} aria-label={hand ? 'Select' : 'Hand'}>
@@ -322,9 +359,21 @@ export function Flow() {
       {look.minimap && <MiniMap position="bottom-right" style={{ marginBottom: 56 }} pannable zoomable nodeColor="#3a4250" maskColor="rgba(10,12,16,.7)" />}  {/* as ComfyUI's, clear of the Preview button */}
     </ReactFlow>
     <MissingBar />
+    {filling && <div className={s.drawing} role="status">Drawing nodes: {wf.nodes.filter(n => shown.has(String(n.id))).length} of {wf.nodes.length}</div>}
     {!wf.nodes.length && <div className={s.empty}><span className="muted">Empty workflow</span>
       <Button onClick={() => addNodeAt(rf.screenToFlowPosition(center(wrap.current)))}>Add node</Button></div>}
   </div>;
 }
+
+/** The nodes of a large workflow that are not drawn yet (opening.ts): one light layer of plain boxes, each of its
+ *  node's size where the node will be, with its title. They are not React Flow's nodes: hundreds of them cost nothing. */
+const ToCome = memo(function ToCome({ wf, shown }: { wf: Workflow; shown: ReadonlySet<string> }) {
+  return <div className={s.toComeAll} aria-hidden>
+    {wf.nodes.filter(n => !shown.has(String(n.id))).map(n => {
+      const [x, y] = xy(n.pos), [w, h] = wh(n.size);
+      return <div key={n.id} className={s.toCome} style={{ left: x, top: y - TITLE, width: w, height: h + TITLE }}><span>{n.title ?? n.type}</span></div>;
+    })}
+  </div>;
+});
 
 /** A node's box as drawn: x, y, width, height. */

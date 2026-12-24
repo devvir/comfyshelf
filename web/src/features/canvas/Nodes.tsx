@@ -110,7 +110,10 @@ function Frame({ n, extra, onFile, children }: { n: WfNode; selected?: boolean; 
     });
   }, `size:${n.id}`);
   const update = useUpdateNodeInternals();
-  useEffect(() => { update(String(n.id)); }, [shut, n.id, update]);  // its links' ends move with it
+  // shut or opened: its links' ends move with it. Not as it is first drawn: React Flow measures a new node itself, and
+  // told again by every node of a large workflow, it redrew every link once for each node
+  const drawn = useRef(false);
+  useEffect(() => { if (drawn.current) update(String(n.id)); drawn.current = true; }, [shut, n.id, update]);
   if (shut) return <div className={cls} style={{ ...style, width: undefined }}>
     {Array.isArray(children) ? children.find(c => (c as { type?: unknown })?.type === Head) : children}
     {(n.inputs ?? []).map(x => <Handle key={'i' + x.name} type="target" position={Position.Left} id={`in:${x.name}`} className={`${s.socket} ${s.shutSocket}`}

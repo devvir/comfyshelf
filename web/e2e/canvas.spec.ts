@@ -914,3 +914,38 @@ test('the canvas comes back where the view was, after another tab of the app or 
   await expect(nodes(page)).toHaveCount(7);
   await expect.poll(() => view.getAttribute('style')).toBe(moved);
 });
+
+test('a large workflow opens at once and fills in: every node a box where it will be, drawn in batches, with how many are to come', async ({ page }) => {
+  // hundreds of nodes drawn together and hidden until each was measured kept the page busy, with nothing to see,
+  // for half a minute (400 nodes) to minutes (1200)
+  const nodesOf = Array.from({ length: 300 }, (_, i) => ({ id: i + 1, type: 'Note', pos: [(i % 25) * 340, Math.floor(i / 25) * 220], size: [300, 160],
+    flags: {}, order: i, mode: 0, inputs: [], outputs: [], properties: {}, widgets_values: [`note ${i + 1}`] }));
+  const text = JSON.stringify({ last_node_id: 300, last_link_id: 0, nodes: nodesOf, links: [], groups: [], config: {}, extra: {}, version: 0.4 });
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'Canvas' }).click();
+  await page.waitForSelector('.react-flow__pane');
+  await page.evaluate(text => {
+    const seen = (window as unknown as { seen: { boxes: number; drawn: number; said: string }[] }).seen = [] as { boxes: number; drawn: number; said: string }[];
+    const look = () => {
+      seen.push({ boxes: document.querySelectorAll('[class*="toComeAll"] > div').length,
+        drawn: [...document.querySelectorAll<HTMLElement>('.react-flow__node-comfy')].filter(n => getComputedStyle(n).visibility !== 'hidden').length,
+        said: document.querySelector('[role="status"][class*="drawing"]')?.textContent ?? '' });
+      if (seen.length < 2000) requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+    const dt = new DataTransfer();
+    dt.items.add(new File([text], 'large.json', { type: 'application/json' }));
+    document.querySelector('.react-flow')!.parentElement!.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  }, text);
+  await expect(nodes(page)).toHaveCount(300, { timeout: 60_000 });
+  await expect(page.getByRole('status').filter({ hasText: 'Drawing nodes' })).toHaveCount(0);
+  await expect(page.locator('[class*="toCome"]')).toHaveCount(0);
+  const seen = await page.evaluate(() => (window as unknown as { seen: { boxes: number; drawn: number; said: string }[] }).seen);
+  const part = seen.filter(f => f.drawn > 0 && f.drawn < 300);
+  expect(part.length).toBeGreaterThan(3);                                    // it filled in over several paints
+  expect(part.every(f => f.boxes + f.drawn >= 300)).toBe(true);              // every node there from the first: seen, or its box
+  expect(part[0].said).toMatch(/^Drawing nodes: \d+ of 300$/);
+  expect(part[0].drawn).toBeLessThanOrEqual(60);
+  const counts = part.map(f => f.drawn);
+  expect(counts).toEqual([...counts].sort((a, b) => a - b));                 // and never fewer than before
+});

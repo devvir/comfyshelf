@@ -16,6 +16,11 @@ with the search, or by dropping a link on the empty canvas. Every change can be 
 a subgraph and back, and a subgraph opens on a canvas of its own. A node that loads an image takes an upload and a
 painted mask.
 
+**Large workflows.** A workflow with more than about a hundred nodes opens at once and fills in. Every node is
+there from the first moment as a plain box with its title, and the nodes are drawn a few at a time, starting in the
+middle of the view. A small counter at the bottom says how many are drawn. The canvas can be moved and zoomed
+meanwhile.
+
 **Running.** Run shows each node's progress, the sampler's preview and the images the nodes generated. The count
 beside Run repeats the run, and the seeds move on each time. A job opened from the queue or from the card of the image being generated
 shows the same while it runs.
