@@ -45,6 +45,20 @@ def test_a_video_the_formula_turns_black_still_shows_what_it_holds():
     assert out.shape == (18, 24, 3) and out.std() > 30 and 30 < out.mean() < 225
     plain = pv.picture(rng.normal(0.0, 0.4, (4, 2, 6, 8)).astype(np.float32), np.array([[1, 0], [0, 1], [1, 1]], dtype=np.float32))
     assert 80 < plain.mean() < 175  # an ordinary one is left as the formula has it
+    # dark all over but for a few bright spots (the formula's colours off by a constant): still stretched
+    dark = rng.normal(-1.4, 0.15, (4, 2, 6, 8)).astype(np.float32)
+    dark[:, :, 0, :2] = 2.0
+    out = pv.picture(dark, np.array([[1, 0], [0, 1], [1, 1]], dtype=np.float32))
+    assert 40 < out.mean() < 215 and out.std() > 25
+    # values too large for the arithmetic: counted as white or black, never left to make the whole picture black
+    wild = rng.normal(0.0, 0.5, (4, 2, 6, 8)).astype(np.float32)
+    wild[0, 0, :2] = 3e38
+    wild[0, 1, :2] = 3e38
+    assert pv.picture(wild, np.array([[1, 1], [1, -1], [1, 1]], dtype=np.float32)).mean() > 60
+    assert pv.exposed(0.2, 0.5, 0.8) and not pv.exposed(0.0, 0.01, 0.5) and not pv.exposed(0.45, 0.5, 0.52)
+    said = pv.about(lat, (1, 2, 700, 6, 8))
+    assert said.startswith("latent (1, 2, 700, 6, 8): values ") and "% not numbers" in said
+    assert pv.about(np.full((1, 2, 2, 2), np.nan), (1, 2, 9, 2, 2)) == "latent (1, 2, 9, 2, 2): no value is a number"
 
 
 class _T:
@@ -69,8 +83,11 @@ def test_comfyuis_quick_previewer_gives_the_frames_of_a_video_and_its_own_for_a_
 
     class Other:
         pass
-    made = {"video": Latent2RGBPreviewer(np.ones((3, 2), dtype=np.float32) * 0.2), "tae": Other()}
-    fake = types.SimpleNamespace(Latent2RGBPreviewer=Latent2RGBPreviewer, get_previewer=lambda device, fmt: made[fmt])
+    class Decoder:  # a small decoder (TAESD): the first frame only, and black where it answers nothing
+        def decode_latent_to_preview(self, x0): return "decoded"
+    video_fmt = types.SimpleNamespace(latent_rgb_factors=np.ones((3, 2), dtype=np.float32) * 0.2, latent_rgb_factors_bias=None, latent_dimensions=3)
+    made = {"video": Latent2RGBPreviewer(np.ones((3, 2), dtype=np.float32) * 0.2), "tae": Other(), "none": None}
+    fake = types.SimpleNamespace(Latent2RGBPreviewer=Latent2RGBPreviewer, get_previewer=lambda device, fmt: Decoder() if fmt is video_fmt else made[fmt])
     monkeypatch.setitem(sys.modules, "latent_preview", fake)
     pv.frames_across_a_video()
     p = fake.get_previewer(None, "video")
@@ -79,4 +96,9 @@ def test_comfyuis_quick_previewer_gives_the_frames_of_a_video_and_its_own_for_a_
     assert p.decode_latent_to_preview(_T(np.zeros((1, 2, 30, 54), dtype=np.float32))) == "its own"      # a picture
     assert p.decode_latent_to_preview(_T(np.zeros((1, 2, 1, 30, 54), dtype=np.float32))) == "its own"   # one frame
     assert p.decode_latent_to_preview("not a tensor") == "its own"
-    assert type(fake.get_previewer(None, "tae")) is Other  # a previewer that decodes (TAESD) is left alone
+    assert type(fake.get_previewer(None, "tae")) is Other  # a picture's small decoder (TAESD) is left alone
+    assert fake.get_previewer(None, "none") is None       # no previews asked for
+    # a video's small decoder: the formula's frames across the video all the same, and the decoder for a still
+    d = fake.get_previewer(None, video_fmt)
+    assert d.decode_latent_to_preview(_T(np.random.default_rng(3).normal(0, 1, (1, 2, 60, 30, 54)).astype(np.float32))).size == (369, 512)
+    assert d.decode_latent_to_preview(_T(np.zeros((1, 2, 1, 30, 54), dtype=np.float32))) == "decoded"
