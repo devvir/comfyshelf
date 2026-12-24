@@ -27,6 +27,7 @@ class Param:
     step: float | None = None
     choices: tuple[str, ...] = ()
     accepts: str = ""   # for a media setting: the kind of file it takes ("look": a .cube colour look), for the host's picker
+    when: str = ""      # a switch (a bool setting) this setting only matters with on; a form shows it only then
 
     def check(self, value: object) -> Value:
         """The value as this setting takes it, or an EditError saying what is wrong with it."""
@@ -55,18 +56,25 @@ class EffectKind:
     tip: str
     applies_to: Literal["video", "audio", "any"]  # any: a clip with either
     params: tuple[Param, ...] = field(default=())
-    # how the settings divide when the clip is split: (left part's, right part's). Most effects go whole to both.
-    split: "Callable[[dict[str, Value]], tuple[dict[str, Value], dict[str, Value]]] | None" = None
+    # How the settings divide when the clip is split `at` a share of its length (0 to 1): (left part's, right part's).
+    # Most effects go whole to both.
+    split: "Callable[[dict[str, Value], float], tuple[dict[str, Value], dict[str, Value]]] | None" = None
 
-    # how two parts' settings combine when the parts are joined again; None if they cannot. Most need them equal.
-    join: "Callable[[dict[str, Value], dict[str, Value]], dict[str, Value] | None] | None" = None
+    # How two parts' settings combine when the parts are joined again, the left part being `at` of the whole; None if
+    # they cannot. Most need them equal.
+    join: "Callable[[dict[str, Value], dict[str, Value], float], dict[str, Value] | None] | None" = None
 
-    def halves(self, params: dict[str, Value]) -> tuple[dict[str, Value], dict[str, Value]]:
-        return self.split(params) if self.split else (dict(params), dict(params))
+    def __post_init__(self):
+        names = {p.name: p for p in self.params}
+        for p in self.params:
+            assert not p.when or (p.when in names and names[p.when].type == "bool"), f"{self.name}.{p.name}: when={p.when!r} is no switch"
 
-    def joined(self, left: dict[str, Value], right: dict[str, Value]) -> dict[str, Value] | None:
+    def halves(self, params: dict[str, Value], at: float) -> tuple[dict[str, Value], dict[str, Value]]:
+        return self.split(params, at) if self.split else (dict(params), dict(params))
+
+    def joined(self, left: dict[str, Value], right: dict[str, Value], at: float) -> dict[str, Value] | None:
         if self.join:
-            return self.join(left, right)
+            return self.join(left, right, at)
         return dict(left) if left == right else None
 
     def settle(self, given: dict[str, object]) -> dict[str, Value]:

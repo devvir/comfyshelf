@@ -66,7 +66,7 @@ class Clip:
             left_in, right_in = self.source_in + (self.length - k) * step, self.source_in
         else:
             left_in, right_in = self.source_in, self.source_in + k * step
-        halves = [effect_kinds.kind(e.kind).halves(dict(e.params)) for e in self.effects]
+        halves = [effect_kinds.kind(e.kind).halves(dict(e.params), k / self.length) for e in self.effects]
         left = replace(self, id=left_id, length=k, source_in=left_in,
                        effects=tuple(replace(e, params=h[0]) for e, h in zip(self.effects, halves)))
         right = replace(self, id=right_id, start=at, length=self.length - k, source_in=right_in,

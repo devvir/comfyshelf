@@ -64,7 +64,14 @@ Each of these is one new file, and nothing else changes.
 | A transition | `domain/transitions/<name>.py` and `adapters/mlt/transitions/<name>.py`, the same way |
 
 An effect or transition the renderer cannot make is not offered (`Editor.capabilities`). The page builds its settings
-from the kind's own description, so an effect needs no page code.
+from the kind's own description, so an effect needs no page code. A setting with `when` set to the name of an on/off
+setting is shown only while that one is on.
+
+By default an effect goes whole to both parts of a split clip, and two parts join back only with equal settings. An
+effect that changes over the clip's time says otherwise with `split(params, at)` and `join(left, right, at)`, where
+`at` is where the cut falls as a share of the clip's length. Fade and Transform are examples.
+
+The renderer runs MLT's Qt filters (Transform) on Qt's offscreen platform, so the service needs no display.
 
 ## Previews
 

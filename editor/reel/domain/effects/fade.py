@@ -11,6 +11,6 @@ KIND = EffectKind(
         Param("picture", "bool", "Picture", "Fades the picture.", True),
         Param("sound", "bool", "Sound", "Fades the sound.", True),
     ),
-    split=lambda p: ({**p, "fade_out": 0.0}, {**p, "fade_in": 0.0}),  # the fade in stays at the start, the fade out at the end
-    join=lambda a, b: {**a, "fade_out": b["fade_out"]} if (a["picture"], a["sound"]) == (b["picture"], b["sound"]) else None,
+    split=lambda p, at: ({**p, "fade_out": 0.0}, {**p, "fade_in": 0.0}),  # the fade in stays at the start, the fade out at the end
+    join=lambda a, b, at: {**a, "fade_out": b["fade_out"]} if (a["picture"], a["sound"]) == (b["picture"], b["sound"]) else None,
 )

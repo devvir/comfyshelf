@@ -22,6 +22,11 @@ PERCENT = re.compile(rb"percentage:\s*(\d+)")
 NOISE = (b"LADSPA", b"Current Frame", b"deprecated pixel format")
 
 
+# melt's environment. Qt's filters (Transform) draw off screen, with no display; MLT's Qt module still refuses to load
+# unless DISPLAY is set, though nothing connects to it.
+MELT_ENV = {**os.environ, "LC_ALL": "C", "QT_QPA_PLATFORM": "offscreen", "DISPLAY": os.environ.get("DISPLAY") or ":0"}
+
+
 class MeltRenderer:
     effects = frozenset(FILTERS)
     transitions = frozenset(BUILDERS)
@@ -67,7 +72,7 @@ class MeltRenderer:
         err = bytearray()
         try:
             proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-                                    env={**os.environ, "LC_ALL": "C"})
+                                    env=MELT_ENV)
             os.set_blocking(proc.stderr.fileno(), False)
             while True:
                 chunk = proc.stderr.read() or b""

@@ -18,6 +18,8 @@ class Piece:
     length: int
     rate: Fraction
     locate: object  # media id -> location, for effects that read a file (a LUT)
+    width: int = 0  # the project's frame, in its own pixels
+    height: int = 0
 
     @property
     def frames(self) -> int:

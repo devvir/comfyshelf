@@ -22,6 +22,7 @@ export function EffectForm({ clip, effect, kind, index, first, last }: { clip: s
         <Button icon="trash" tip={`Remove ${kind.label}`} onClick={() => e.actions.edit([{ edit: 'remove_effect', clip, effect: effect.id }])} />
       </div>
       {kind.params.map((p) => {
+        if (p.when && !(effect.params[p.when] ?? kind.params.find((q) => q.name === p.when)?.default)) return null;  // its switch is off
         const v = effect.params[p.name] ?? p.default;
         if (p.type === 'number') {
           return <Slider key={p.name} label={p.label} tip={p.tip} value={Number(v)} min={p.min ?? 0} max={p.max ?? 1} step={p.step ?? 0.01} onChange={(x) => set(p.name, x)} />;

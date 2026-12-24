@@ -27,7 +27,7 @@ class Join(Edit):
             raise EditError("The two parts have different effects.")
         joined_fx = []
         for ea, eb in zip(a.effects, b.effects):
-            params = effects.kind(ea.kind).joined(dict(ea.params), dict(eb.params))
+            params = effects.kind(ea.kind).joined(dict(ea.params), dict(eb.params), a.length / (a.length + b.length))
             if params is None:
                 raise EditError("The two parts have different effect settings.")
             joined_fx.append(replace(ea, params=params))

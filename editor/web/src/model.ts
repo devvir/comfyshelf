@@ -75,6 +75,7 @@ export interface Param {
   step: number | null;
   choices: string[];
   accepts: string;  // a media setting: the kind of file it takes ("look")
+  when: string;     // a switch this setting only matters with on: shown only then
 }
 
 export interface EffectKind {

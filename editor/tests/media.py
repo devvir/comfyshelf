@@ -32,6 +32,7 @@ def make(folder: Path) -> dict[str, str]:
         "hum": ff("hum.mp4", "-f", "lavfi", "-i", "color=c=gray:s=64x48:r=30:d=1", "-f", "lavfi", "-i", "sine=frequency=60:duration=1",
                   "-f", "lavfi", "-i", "sine=frequency=8000:duration=1", "-filter_complex", "[1][2]amix=inputs=2[a]", "-map", "0", "-map", "[a]",
                   "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest"),
+        "white": ff("white.mp4", "-f", "lavfi", "-i", "color=c=white:s=64x48:r=30:d=1", "-c:v", "libx264", "-qp", "0", "-pix_fmt", "yuv420p"),
         # three shots of a second each: red, green, blue
         "shots": ff("shots.mp4", "-f", "lavfi", "-i", "color=c=red:s=64x48:r=30:d=1", "-f", "lavfi", "-i", "color=c=green:s=64x48:r=30:d=1",
                     "-f", "lavfi", "-i", "color=c=blue:s=64x48:r=30:d=1", "-filter_complex", "[0][1][2]concat=n=3:v=1:a=0",

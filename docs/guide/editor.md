@@ -87,6 +87,14 @@ Effects are applied in the order listed; use the arrows to change the order.
 | Blur | A softer picture |
 | Vignette | Darker corners, drawing the eye to the middle |
 | Mirror and flip | The picture turned left to right, or upside down |
+| Transform | The picture's size, place, turn and opacity, and a crop. With **Move** on, it moves from one setting to another over the clip |
+
+### Picture in picture
+
+Put the main video on one track and the smaller one on a track above it. Add **Transform** to the upper clip and
+lower its **Size**. Then set **Across** and **Up and down** to place it. The video underneath shows around it.
+
+To zoom slowly into a still picture, add **Transform**, switch on **Move**, and set **End size** above 100.
 
 ## Exporting
 
