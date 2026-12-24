@@ -57,6 +57,33 @@ def test_counts_flag_extra_hands_and_faces():
     assert COUNTS.read({"people": 0, "hands": 5, "faces": 0}, {}).verdict == "clean"  # no person found: nothing to compare with
 
 
+def test_counts_tell_an_extra_face_from_a_face_seen_twice_or_a_person_not_found():
+    """Half the faces flagged were fine: a head turned to the side gets two boxes from the detector (the head, and the
+    face in it), and a face on somebody the people detector missed made more faces than people."""
+    person, other = [100, 50, 400, 900, 0.9], [500, 60, 800, 900, 0.9]
+    face, again = [200, 80, 300, 200, 0.8], [190, 70, 320, 230, 0.55]          # one head, two boxes
+    def read(people, faces, hands=(), **opts):
+        return COUNTS.read({"boxes": {"people": list(people), "hands": list(hands), "faces": list(faces)}}, opts)
+    assert read([person], [face, again]).verdict == "clean" and "1 face." in read([person], [face, again]).text
+    assert read([person], [face, [600, 80, 700, 200, 0.8]]).verdict == "clean"  # a second face beside the person: somebody not found
+    assert read([person, other], [face, [600, 80, 700, 200, 0.8]]).verdict == "clean"
+    second = [220, 500, 330, 640, 0.8]                                         # another face on the same person
+    assert read([person], [face, second]).flaws == ("face",)
+    assert read([person, other], [face, second, [600, 80, 700, 200, 0.8]]).flaws == ("face",)
+    # two people whose boxes overlap, a face each: each takes one
+    near = [300, 50, 700, 900, 0.9]
+    assert read([person, near], [[320, 80, 390, 180, 0.8], [330, 300, 390, 380, 0.8]]).verdict == "clean"
+    # each detector has its own confidence, and what is flagged can be chosen
+    assert read([person], [face, {0: 0}.get(1) or [220, 500, 330, 640, 0.45]], faces_sure=0.5).verdict == "clean"
+    assert read([person], [face, second], flag_faces=False).verdict == "clean"
+    hands = [[x, 400, x + 40, 440, 0.8] for x in (110, 200, 300)]
+    assert read([person], [face], hands).flaws == ("hands",) and read([person], [face], hands, flag_hands=False).verdict == "clean"
+    assert read([person], [face], [*hands[:2], [300, 400, 340, 440, 0.45]], hands_sure=0.5).verdict == "clean"
+    g = {}
+    COUNTS.build(g, "k", ["i", 0], "", {"threshold": 0.5, "faces_sure": 0.3}, "gpu", None)
+    assert g["k"]["inputs"]["threshold"] == 0.3  # the detectors run at the lowest: each then keeps what its own setting allows
+
+
 def test_results_combine_by_the_rule():
     clean = {"verdict": "clean", "flaws": []}
     hands = {"verdict": "flagged", "flaws": ["hands"]}

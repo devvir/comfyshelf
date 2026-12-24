@@ -30,8 +30,21 @@ tend to notice that something is off, then point to the wrong place or describe 
 answers as suggestions. Apache 2.0 licence.
 
 **Counts** finds people, hands and faces with the small detectors Enhance uses. More than two hands per person, or
-more faces than people, is flagged. It takes a fraction of a second, even without a GPU. It cannot see a twisted
+two faces on one person, is flagged. It takes a fraction of a second, even without a GPU. It cannot see a twisted
 wrist, and a hand hidden behind someone changes the count.
+
+A face is counted once, even when the detector marks it twice, as it often does for a head turned to the side. A face
+on nobody the people detector found is taken for a person it missed, not for an extra face.
+
+Counts has these settings in the Inspect window:
+
+| Setting | What it does |
+|---|---|
+| People confidence | How sure the detector must be before it counts a person. |
+| Hand confidence | The same for hands. Raise it when things that are not hands are counted. |
+| Face confidence | The same for faces. Raise it when faces are flagged that are fine. |
+| Flag extra hands | Turn off to stop flagging hands. |
+| Flag extra faces | Turn off to stop flagging faces. |
 
 **HADM** draws a box around each malformed face, torso, arm, leg, hand or foot, and around people with a part missing
 or one too many. It looks only at people. It runs in a container of its own, because it needs an older detection
