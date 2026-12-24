@@ -94,6 +94,8 @@ def image_of(c, row, graph: dict | None = None) -> int | None:
     image (it failed, was cancelled, or made none)."""
     from . import placeholders, waiting, workflow
     r = c.execute("SELECT id FROM images WHERE sha256 = ?", (placeholders.sha_of(row["id"]),)).fetchone()
+    # arrived: the file's own name now, the card's id kept, before the job is marked done (images.job, indexed)
+    r = r or c.execute(f"SELECT id FROM images WHERE job = ? AND missing = {IMG.PRESENT} ORDER BY id LIMIT 1", (row["id"],)).fetchone()
     if r:
         return r[0]
     if row["state"] == JOB.WAITING:
