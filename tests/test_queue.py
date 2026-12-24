@@ -2228,6 +2228,13 @@ def test_what_the_nodes_are_is_asked_of_another_engine_when_the_first_does_not_a
     assert first.known(("KSampler",)).node("KSampler") == there["KSampler"]  # and for a request that must not wait
     with pytest.raises(comfy.ComfyError, match="not reachable"):
         first.queue_prompt({"1": {"class_type": "KSampler", "inputs": {}}})
+    # no engine answers: what was said before is given, at any age, and nothing waits for the engines again
     other.set_url("http://127.0.0.1:9")
-    with pytest.raises(comfy.ComfyError, match="not reachable at http://127.0.0.1:9"):
-        first.object_info(cache_s=0)
+    first._cache = {k: (0.0, v) for k, (_, v) in first._cache.items()}  # said long ago
+    t0 = time.time()
+    assert first.object_info(cache_s=300) == there and first.object_info(cache_s=0) == there
+    assert first.node("KSampler", cache_s=0) == there["KSampler"] and time.time() - t0 < 0.4
+    with pytest.raises(comfy.ComfyError, match="not reachable at http://127.0.0.1:9"):  # never said: nothing to give
+        first.node("NeverSaid", cache_s=0)
+    with pytest.raises(comfy.ComfyError, match="not reachable"):  # the engine's state now is never an old answer
+        first.queue()

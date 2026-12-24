@@ -115,7 +115,10 @@ def serve(prompt_server) -> None:
     @prompt_server.routes.get("/comfyshelf/state")
     async def state(request):  # noqa: ARG001
         try:
-            return web.json_response(read())
+            # read beside the server's loop: the card's driver can take its time to say its memory while the card is
+            # at work, and every other request to this engine would wait behind it
+            import asyncio
+            return web.json_response(await asyncio.get_running_loop().run_in_executor(None, read))
         except Exception as e:  # noqa: BLE001
             return web.json_response({"error": str(e)}, status=500)
 

@@ -49,6 +49,7 @@ MODEL_FOLDERS = {"ckpt_name": ("checkpoints",), "unet_name": ("diffusion_models"
 NODE = "/object_info/"  # a node's own definition (its lists of models, samplers...): what is kept across restarts
 EVERY_NODE = "/object_info"  # every node's: kept across an engine's restart too (not in the keep file: it is large)
 STALE_S = 1800  # how old a kept answer may be and still be given while a new one is fetched
+SILENT_S = 30  # how long an engine that did not answer what it offers is not waited for again: the kept answer is given
 
 
 class Client:
@@ -65,6 +66,7 @@ class Client:
         self.timeout = timeout
         self._cache: dict[str, tuple[float, object]] = {}
         self._refreshing: set[str] = set()
+        self._silent_at = 0.0  # when it last did not answer what it offers (get)
         # what the engine said about its nodes before this run of ComfyShelf, or before the engine restarted: given by
         # views (known()) until the engine says it again, so New task never waits on an engine that is starting
         self._keep, self._saving = keep, {"due": False}
@@ -112,11 +114,19 @@ class Client:
         """GET, for what ComfyUI offers. What its nodes are (/object_info) is the same on every engine of the
         machine: when this one does not answer (busy loading a model, swapped out, restarting), another one is
         asked, rather than the window that needs it failing. Only when none answers is this one's silence said."""
+        offered = path.startswith("/object_info")
+        if offered and time.time() - self._silent_at < SILENT_S:  # just found silent: the others first, not 8 seconds of this one again
+            for other in self.others():
+                try:
+                    return other._req("GET", path)
+                except ComfyError:
+                    continue
         try:
             return self._req("GET", path)
         except ComfyError as e:
-            if not path.startswith("/object_info") or str(e).startswith("ComfyUI answered"):
+            if not offered or str(e).startswith("ComfyUI answered"):
                 raise
+            self._silent_at = time.time()
             for other in self.others():
                 try:
                     return other._req("GET", path)
@@ -162,25 +172,42 @@ class Client:
         return view
 
     def get(self, path: str, cache_s: float = 0):
-        """cache_s: an answer this recent is good as it is. An older one (up to STALE_S), or a node's definition said
-        before ComfyShelf or the engine restarted, is still given at once, and asked for again behind the scenes:
-        what ComfyUI offers changes rarely, and an engine busy generating or starting can take seconds to say it
-        again. 0: always asked now (what was just installed)."""
+        """cache_s: an answer this recent is good as it is; 0: asked now (what was just installed).
+
+        What ComfyUI offers (its nodes and their lists: /object_info) is never waited for once it was said: a kept
+        answer of any age, or one said before ComfyShelf or the engine restarted, is given at once and asked for
+        again behind the scenes. An engine at work on a long job can take longer to answer than a request may wait,
+        for as long as the job lasts, and what it offers has not changed meanwhile. Asked now (0), it is waited for
+        once: while the engine was just found silent, the kept answer is given in its place.
+
+        Anything else (its queue, a job's history) is the engine's state now: an older answer is given only up to
+        STALE_S, and never in place of one asked now."""
         if self._seen is not None:
             return self._kept(path, cache_s)
+        offered = path.startswith("/object_info")
+        hit = self._cache.get(path)
         if cache_s:
-            hit = self._cache.get(path)
             age = time.time() - hit[0] if hit else None
             if hit and age < cache_s:
                 return hit[1]
-            if hit and age < STALE_S:
+            if hit and (offered or age < STALE_S):
                 self._refresh(path)
                 return hit[1]
             if not hit and path in self._before:  # said before a restart: given at once, and asked for again
                 self._refresh(path)
                 return self._before[path]
-        v = self._ask(path)
-        if cache_s:
+        kept = offered and (hit is not None or path in self._before)
+        if kept and time.time() - self._silent_at < SILENT_S:  # just found silent: not waited for again by every request
+            self._refresh(path)
+            return hit[1] if hit else self._before[path]
+        try:
+            v = self._ask(path)
+        except ComfyError as e:
+            if not kept or str(e).startswith("ComfyUI answered"):
+                raise
+            self._silent_at = time.time()
+            return hit[1] if hit else self._before[path]
+        if cache_s or offered:
             self._store(path, v)
         return v
 
