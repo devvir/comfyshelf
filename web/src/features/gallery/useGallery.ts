@@ -15,8 +15,9 @@ export const pageSize = (mode: string) => mode === 'compare' ? 1000 : 200;
 export const CUSTOM = 'custom';  // the sort the user arranges by dragging (rows and columns)
 export const MAX_PLACED = 1200;  // rows kept in a custom order: what an address can carry
 /** The page shown, and its images (for the keys, menus and the side panel). */
-export const useGalleryPage = create<{ page: number; pages: number; items: Card[]; nav: NavPrompt[]; total: number; query: Record<string, unknown> | null }>(
-  () => ({ page: 0, pages: 1, items: [], nav: [], total: 0, query: null }));  // query: what lists them all (the search and order, no page)
+export const useGalleryPage = create<{ page: number; pages: number; items: Card[]; nav: NavPrompt[]; total: number; query: Record<string, unknown> | null;
+  land: 'first' | 'last' | null }>(  // land: the arrows crossed to this page: its first card (or its last, going back) is the current one once it is read
+  () => ({ page: 0, pages: 1, items: [], nav: [], total: 0, query: null, land: null }));  // query: what lists them all (the search and order, no page)
 /** The cards the keys, clicks and menus act on: the page's, or the pinned stack's while one is pinned (StackPanel). */
 export const galleryItems = () => inStack(useGalleryPage.getState().items, session().stack, useUi.getState().z);
 export const useGalleryItems = () => {
@@ -120,7 +121,18 @@ export function useGallery() {
     }
     left.current = session().stale;  // (used: what leaves from now on is told anew)
     useGalleryPage.setState({ items: read, total, pages, query: list });
-  }, [read, total, pages, list]);  // eslint-disable-line react-hooks/exhaustive-deps
+    // the arrows went past the page's last card (or before its first): this page's own cards are here now, and the
+    // step ends on the first of them (the last, going back)
+    const land = useGalleryPage.getState().land;
+    if (land && !images.isPlaceholderData && images.data) {
+      const made = read.filter(x => !x.making), to = land === 'first' ? made[0] : made[made.length - 1];
+      useGalleryPage.setState({ land: null });
+      if (to) {
+        session().set({ current: to.id, anchor: null, ...(session().pickedAll ? {} : { picked: new Set<number>() }) });
+        requestAnimationFrame(() => document.querySelector(`[data-gallery] [data-i="${galleryItems().findIndex(x => x.id === to.id)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+      }
+    }
+  }, [read, total, pages, list, images.isPlaceholderData]);  // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { useGalleryPage.setState({ nav: navList }); }, [navList]);
   const shown = useGalleryPage();
   return { items: shown.items, total: shown.total, pages: shown.pages, rows: !!rows, navList, focus, page, size,

@@ -128,13 +128,30 @@ const span = (a: number, b: number) => ui().shift === 'line' ? line(a, b) : rect
 function step(dir: 'left' | 'right' | 'up' | 'down'): boolean {
   const s = session(), to = ahead(dir);
   if (to === 'first' || to === 'inside') return false;
-  if (!to) return true;
+  if (!to) {
+    // the page's edge: → past its last card goes on to the next page's first, ← before its first to the page before's
+    // last (useGallery lands there once that page is read). A stack pinned by hand keeps the arrows in
+    const { page, pages } = useGalleryPage.getState(), on = dir === 'right' ? page + 1 : dir === 'left' ? page - 1 : -1;
+    if ((!s.stack || s.stack.passing) && on >= 0 && on < pages && atEdge(dir)) {
+      if (s.stack) s.set({ stack: null });
+      useGalleryPage.setState({ page: on, land: dir === 'right' ? 'first' : 'last' });
+    }
+    return true;
+  }
   if (to.stack) to.stack.dispatchEvent(new CustomEvent(PASS));  // the stack opens itself: it knows what it is made of
   else if (s.stack) s.set({ stack: null });
   session().set({ current: to.it.id, anchor: null, picked: new Set() });
   requestAnimationFrame(() => scrollToCard(indexOf(to.it.id)));
   return true;
 }
+
+/** The current card is the page's last (→) or first (←): nothing lies beyond it on this page. */
+function atEdge(dir: 'left' | 'right' | 'up' | 'down'): boolean {
+  const page = useGalleryPage.getState().items, i = page.findIndex(x => x.id === session().current);
+  return i >= 0 && (dir === 'right' ? page.slice(i + 1).every(x => inCell(i, page.indexOf(x))) : page.slice(0, i).every(x => inCell(i, page.indexOf(x))));
+}
+/** Two cards of one cell (a stack's): the cell's own edge is the page's. */
+const inCell = (i: number, j: number) => cellOf(i).includes(j);
 
 /** Where a step of the arrows leads: a card (stack: its stack's element, when it is in one that has to open);
  * 'inside': the next card among those shown (an open stack's, walk's own step); 'first': no card is current yet;

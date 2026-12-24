@@ -340,7 +340,7 @@ Every key has a control on screen as well.
 
 | Key | Action |
 |---|---|
-| Arrows | Move the current card |
+| Arrows | Move the current card. → past a page's last card goes to the next page, ← before its first to the page before |
 | Shift+arrows | Select |
 | Enter | Open the side panel |
 | F | Full screen, or back to the panel |

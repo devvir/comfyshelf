@@ -1232,7 +1232,7 @@ test('the side panel\'s image changed out of the filters: when the list is read 
     await page.reload();
     await page.getByRole('button', { name: /^★★★★ \d+$/ }).click();  // only the 4-star ones
     await expect(cards(page)).toHaveCount(3);
-    const third = await cards(page).nth(2).getAttribute('data-id');
+    const third = await cards(page).nth(2).getAttribute('aria-label');  // (which image a card is: its name says its hash and seed)
     await details(cards(page).nth(1));
     await page.keyboard.press('1');  // the second one: out of this view (as marking a flagged image clean, in a view of flagged ones)
     await expect(cards(page).nth(1).getByText('Filtered out')).toBeVisible();
@@ -1240,7 +1240,8 @@ test('the side panel\'s image changed out of the filters: when the list is read 
     await request.post('/api/images/rate', { data: { ids: [other], stars: 2 } });  // something changes elsewhere: the gallery reads its list again
     await expect(cards(page)).toHaveCount(2);
     await expect(cards(page).nth(1)).toHaveAttribute('data-current', 'true');  // the one that came after it
-    expect(await cards(page).nth(1).getAttribute('data-id')).toBe(third);
+    expect(third).toBeTruthy();
+    expect(await cards(page).nth(1).getAttribute('aria-label')).toBe(third);
     await expect(cards(page).first()).not.toHaveAttribute('data-current', 'true');
   } finally {
     await request.post('/api/images/rate', { data: { ids: all, stars: 0 } });
@@ -3509,6 +3510,42 @@ test('Select all takes the page; everything listed is offered, read from the ser
     await page.request.put('/api/prefs', { data: { key: 'gallery.pages.min_rows', value: null } });
     await page.request.put('/api/prefs', { data: { key: 'gallery.pages.min_images', value: null } });
     await page.getByLabel('Group by').first().click();  // the gallery as the next test expects it: not grouped
+    await page.getByRole('option', { name: 'none', exact: true }).click();
+  }
+});
+
+test('the arrows cross pages: → past a page\'s last card is the next page\'s first, and ← from there is back on the last', async ({ page }) => {
+  await page.request.put('/api/prefs', { data: { key: 'gallery.pages.min_rows', value: 1 } });
+  await page.request.put('/api/prefs', { data: { key: 'gallery.pages.min_images', value: 1 } });
+  try {
+    await page.goto('/#tab=gallery');
+    await page.reload();
+    await page.getByLabel('Group by').first().click();
+    await page.getByRole('option', { name: 'prompt', exact: true }).click();
+    const total = (await (await page.request.get('/api/images', { params: { limit: '1', meta: 'with' } })).json()).total as number;
+    await expect.poll(() => cards(page).count()).toBeLessThan(total);
+    const label = (n: 'first' | 'last') => cards(page)[n]().getAttribute('aria-label');
+    const lastOfFirst = await label('last');
+    await details(cards(page).last());                                   // the side panel on the page's last card
+    await expect(page.getByRole('button', { name: 'Previous page' }).first()).toBeDisabled();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('button', { name: 'Previous page' }).first()).toBeEnabled();   // the next page
+    await expect(cards(page).first()).toHaveAttribute('data-current', 'true');                 // on its first card
+    expect(await label('first')).not.toBe(lastOfFirst);
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.getByRole('button', { name: 'Previous page' }).first()).toBeDisabled();  // back
+    await expect(cards(page).last()).toHaveAttribute('data-current', 'true');                  // on its last card
+    expect(await label('last')).toBe(lastOfFirst);
+    await page.keyboard.press('Home');
+    await cards(page).first().click();
+    await page.keyboard.press('ArrowLeft');                              // before the very first: nowhere to go
+    await expect(cards(page).first()).toHaveAttribute('data-current', 'true');
+    await expect(page.getByRole('button', { name: 'Previous page' }).first()).toBeDisabled();
+  } finally {
+    await page.keyboard.press('Escape');  // the side panel shut: the toolbar is whole again
+    await page.request.put('/api/prefs', { data: { key: 'gallery.pages.min_rows', value: null } });
+    await page.request.put('/api/prefs', { data: { key: 'gallery.pages.min_images', value: null } });
+    await page.getByLabel('Group by').first().click();
     await page.getByRole('option', { name: 'none', exact: true }).click();
   }
 });
