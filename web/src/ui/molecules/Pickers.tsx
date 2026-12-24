@@ -1,7 +1,7 @@
 // Picking from ComfyUI's lists and the app's own choices: ComfySelect (a model, sampler, scheduler or LoRA),
 // LoraList (LoRAs with a strength each), SeedsPicker,
 // ScopePicker (which images), StarRating, and OrderedPicker (up to N fields, in order).
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Group, Popover, Stack, Text, UnstyledButton } from '@mantine/core';
 import { Button, Dropdown, GhostButton, Icon, IconButton, NumberField, Radio, RadioGroup, TextField, Tip, type DropdownProps } from '../atoms';
 import s from './Pickers.module.css';
@@ -78,16 +78,22 @@ export type Seeds = { mode: 'same' | 'random' | 'list'; count: number; spec: str
  * note: a line under the choices (what happens to seeds already made). */
 export function SeedsPicker({ value, onChange, onPick, same, each, note = 'Finished images are skipped' }: { value: Seeds; onChange: (v: Seeds) => void;
   onPick?: () => void; same: string; each?: boolean; note?: string }) {
-  // a field taken (focused) picks its choice; only a change of choice is told, so it never undoes what is typed meanwhile
-  const to = (mode: Seeds['mode']) => { onPick?.(); if (mode !== value.mode) onChange({ ...value, mode }); };
+  // each change is made over the last one told, not over the value of the last render: a field taken (focused) picks
+  // its choice and what is typed follows at once, before the window has drawn the choice (a count typed was lost, or
+  // the choice undone)
+  const last = useRef(value);
+  last.current = value;
+  const put = (change: Partial<Seeds>) => { last.current = { ...last.current, ...change }; onChange(last.current); };
+  // only a change of choice is told, so it never undoes what is typed meanwhile
+  const to = (mode: Seeds['mode']) => { onPick?.(); if (mode !== last.current.mode) put({ mode }); };
   return <RadioGroup className={s.seeds} value={value.mode} aria-label="Seeds" onChange={v => to(v as Seeds['mode'])}>
     <Stack gap={8}>
       {same && <Radio value="same" label={same} />}
       <Group gap={8}><Radio value="random" aria-label="Random seeds" />
-        <NumberField kind="count" w={110} value={value.count} aria-label="How many random seeds" onFocus={() => to('random')} onChange={v => onChange({ ...value, count: Number(v) || 1 })} />
+        <NumberField kind="count" w={110} value={value.count} aria-label="How many random seeds" onFocus={() => to('random')} onChange={v => put({ count: Number(v) || 1 })} />
         <Text size="sm">random seeds{each ? ' each' : ''}</Text></Group>
       <Group gap={8}><Radio value="list" aria-label="Seed range" />
-        <TextField w={110} placeholder="1-100, 250" value={value.spec} aria-label="Seeds to use" onFocus={() => to('list')} onChange={v => onChange({ ...value, spec: v })} />
+        <TextField w={110} placeholder="1-100, 250" value={value.spec} aria-label="Seeds to use" onFocus={() => to('list')} onChange={v => put({ spec: v })} />
         <Text size="sm">range{each ? ', each' : ''}</Text></Group>
       {note && <Text size="xs" c="dimmed">{note}</Text>}
     </Stack>

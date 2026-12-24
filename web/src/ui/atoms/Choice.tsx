@@ -18,8 +18,14 @@ export function Check({ onChange, ...p }: Omit<CheckboxProps, 'onChange'> & { on
 }
 
 export const Radio = (p: RadioProps) => <MRadio {...p} />;
+/** Hidden from sight, read by a screen reader. */
+const UNSEEN: React.CSSProperties = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' };
+
+/** One of a few, as radio buttons. An aria-label with no label names the group (Mantine puts the aria-label on the
+ *  group's wrapper, not on the radiogroup itself): it is the label, out of sight. */
 export function RadioGroup({ onChange, ...p }: Omit<RadioGroupProps, 'onChange'> & { onChange: (v: string) => void }) {
-  return <MRadio.Group {...p} onChange={onChange} />;
+  const named = !p.label && p['aria-label'] ? { label: p['aria-label'], labelProps: { ...p.labelProps, style: UNSEEN } } : {};
+  return <MRadio.Group {...p} {...named} onChange={onChange} />;
 }
 
 /** One of a few, side by side. data: [value, label] pairs, or Mantine's own items (to disable one). onChange may
