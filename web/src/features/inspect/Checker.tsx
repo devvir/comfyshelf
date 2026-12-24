@@ -3,7 +3,7 @@
 // caller's: a tick in the window, Auto / Always / Never in Tools.
 import { useState } from 'react';
 import type { InspectChecker, InspectOption } from '../../api/types';
-import { Button, Collapsible, GhostButton, Dropdown, FormGrid, FormRow, Hint, NumberField, ProgressBar, TextArea, Toggle, toastError } from '../../ui';
+import { Button, Collapsible, GhostButton, Dropdown, FormGrid, FormRow, Hint, ProgressBar, toastError, ValueField, type Input } from '../../ui';
 import { download, gb, install } from './api';
 import s from './Inspect.module.css';
 
@@ -48,14 +48,13 @@ function Install({ c, root }: { c: InspectChecker; root: boolean }) {
   </div>;
 }
 
+/** A checker's option in the shared field for its kind of value (ui ValueField); emptied: its default. */
 function Field({ o, value, set }: { o: InspectOption; value: unknown; set: (v: unknown) => void }) {
-  if (o.kind === 'toggle') return <Toggle checked={!!value} label={o.label} onChange={set} />;
-  if (o.kind === 'choice') return <Dropdown value={String(value ?? '')} onChange={set} aria-label={o.label}
-    data={o.choices.map(x => ({ value: x.value, label: x.label }))} />;
-  if (o.kind === 'text') return <TextArea value={String(value ?? '')} onChange={set} minRows={3} maxRows={12} aria-label={o.label} />;
-  const whole = Number.isInteger(o.step ?? 1);
-  return <NumberField kind={whole ? 'int' : 'float'} value={value as number} min={o.min ?? undefined} max={o.max ?? undefined}
-    step={o.step ?? undefined} onChange={v => set(v === '' ? o.default : Number(v))} aria-label={o.label} />;
+  const input: Input = o.kind === 'toggle' ? { name: o.label, kind: 'BOOLEAN' }
+    : o.kind === 'choice' ? { name: o.label, kind: 'COMBO', options: o.choices.map(x => x.value), labels: Object.fromEntries(o.choices.map(x => [x.value, x.label])) }
+    : o.kind === 'text' ? { name: o.label, kind: 'STRING', multiline: true }
+    : { name: o.label, kind: Number.isInteger(o.step ?? 1) ? 'INT' : 'FLOAT', min: o.min, max: o.max, step: o.step };
+  return <ValueField s={input} value={value} onChange={v => set(v === undefined ? o.default : v)} />;
 }
 
 export function Checker({ c, head, model, setModel, values, setValue, mayDownload, root }: {
