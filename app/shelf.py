@@ -50,12 +50,16 @@ class Shelf:
         """[{name, graph, error}] of a family, txt2img first."""
         if not self.root:
             return []
-        out = []
-        for d in self.root.iterdir() if self.root.is_dir() else []:
-            if not d.is_dir() or self.family_of_folder(d.name) != family:
-                continue
+        out, own = [], self.folder(family).name.lower()
+        dirs = [d for d in (self.root.iterdir() if self.root.is_dir() else []) if d.is_dir() and self.family_of_folder(d.name) == family]
+        # a name is one workflow: the family's own folder first, and a file of the same name in another folder that is
+        # also this family's (a family that was two: P-H3 beside MiniMax H3) says which folder it is from
+        for d in sorted(dirs, key=lambda d: (d.name.lower() != own, d.name.lower())):
             for p in sorted(d.glob("*.json")):
-                out.append(read(p))
+                w = read(p)
+                if any(x["name"] == w["name"] for x in out):
+                    w["name"] = f"{w['name']} ({d.name})"
+                out.append(w)
         return sorted(out, key=lambda w: (w["name"] != "txt2img", w["name"].lower()))
 
     def write(self, family: str, name: str, graph: dict) -> Path:

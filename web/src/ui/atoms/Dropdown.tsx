@@ -30,9 +30,18 @@ const labelOf = (data: ComboboxData, v: string | null): string | undefined => {
 const has = (data: ComboboxData, v: string): boolean => (data as any[]).some(o =>
   typeof o === 'string' ? o === v : 'group' in o ? has(o.items, v) : o.value === v);
 
+// Each value once (the first of them): a list that names a value twice would stop the whole window (Mantine throws)
+const once = (data: any[], seen = new Set<string>()): any[] => data.flatMap(o => {
+  if (typeof o !== 'string' && 'group' in o) return [{ ...o, items: once(o.items, seen) }];
+  const v = typeof o === 'string' ? o : o.value;
+  if (seen.has(v)) return [];
+  seen.add(v);
+  return [o];
+});
+
 export function Dropdown({ value: given, onChange, data, auto, searchable, busy: applying, ...p }: DropdownProps) {
   const { shown: value, busy, change } = usePending<string | null>(given, v => onChange(v ?? ''), applying);
-  const list = [...(auto != null ? [{ value: AUTO, label: auto }] : []), ...(data as any[]), ...(value && !has(data, value) ? [value] : [])] as ComboboxData;
+  const list = once([...(auto != null ? [{ value: AUTO, label: auto }] : []), ...(data as any[]), ...(value && !has(data, value) ? [value] : [])]) as ComboboxData;
   const shown = auto != null && !value ? AUTO : value;
   // as tall as the list, up to most of the screen: a short default hides options below a scroll nobody sees (a phone)
   return <Select allowDeselect={false} title={labelOf(list, shown)} maxDropdownHeight="min(60vh, 480px)" {...p} data={list} value={shown} searchable={searchable}

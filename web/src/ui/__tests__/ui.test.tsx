@@ -29,6 +29,11 @@ describe('Dropdown', () => {
     await frame();
     expect([input.selectionStart, input.selectionEnd]).toEqual([0, 'juggernautXL'.length]);
   });
+  it('a value named twice is listed once, and the window lives', () => {
+    const el = render(<Dropdown value="txt2img" onChange={() => {}} data={['txt2img', 'txt2img', { group: 'More', items: ['txt2img', 'fast'] }]} aria-label="w" />);
+    expect((el.querySelector('input[aria-label="w"]') as HTMLInputElement).value).toBe('txt2img');
+  });
+
   it("shows the auto entry for '' and lists a value that isn't among the options", () => {
     const el = render(<Dropdown value="" auto="Each image's own" onChange={() => {}} data={['a']} aria-label="m" />);
     expect((el.querySelector('input[aria-label="m"]') as HTMLInputElement).value).toBe("Each image's own");

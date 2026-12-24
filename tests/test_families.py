@@ -381,3 +381,19 @@ def test_a_file_in_another_precision_is_the_same_file_but_a_remix_is_not():
     assert families.version("umt5_xxl_fp16.safetensors", ["umt5_xxl_fp8_e4m3fn_scaled.safetensors"]) == "umt5_xxl_fp8_e4m3fn_scaled.safetensors"
     assert families.version("detail_v1.safetensors", ["detail_v2.safetensors"]) is None
     assert families.form_stem(remix) == "qwen3vl_32b_minimax_h3_uncensored"
+
+
+def test_two_folders_of_one_family_never_give_two_workflows_one_name(tmp_path):
+    """P-H3 became MiniMax H3: a shelf made before has a folder for each, and a txt2img in both. A name is one
+    workflow (New task lists them by name): the family's own keeps its name, the other says its folder."""
+    import json
+
+    from app import families
+    from app.shelf import Shelf
+    graph = families.recipe("minimax_h3", "txt2img")
+    for folder in ("MiniMax H3", "P-H3"):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "txt2img.json").write_text(json.dumps(graph))
+    found = Shelf(tmp_path).workflows("minimax_h3")
+    assert [w["name"] for w in found] == ["txt2img", "txt2img (P-H3)"]
+    assert found[0]["path"].endswith("MiniMax H3/txt2img.json")
