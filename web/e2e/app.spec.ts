@@ -3164,10 +3164,10 @@ test("a video's card shows its length at the top left, above its stars", async (
 });
 
 test('failed jobs are kept and listed by how they failed: queued again, opened as a new task, dismissed', async ({ page }) => {
-  const job = (id: string, seed: number) => ({ id, state: 'failed', status: 'error', seed, model: 'juggernautXL', size: '1024×1024', positive: 'a cat', finished: 1766400000,
+  const job = (id: string, seed: number) => ({ id, state: 'failed', status: 'error', remake: true, seed, model: 'juggernautXL', size: '1024×1024', positive: 'a cat', finished: 1766400000,
     error: "[Errno 22] Invalid argument: '<none>'\nTraceback (most recent call last):\n  File \"video_types.py\", line 966, in save_to" });
-  const groups = [{ error: "[Errno 22] Invalid argument: '<none>'", key: "[Errno 22] Invalid argument: '<none>'", n: 2, last: 1766400000 },
-    { error: 'Allocation on device', key: 'Allocation on device', n: 1, last: 1766300000 }];
+  const groups = [{ error: "[Errno 22] Invalid argument: '<none>'", key: "[Errno 22] Invalid argument: '<none>'", n: 2, tasks: 2, last: 1766400000 },
+    { error: 'Allocation on device', key: 'Allocation on device', n: 1, tasks: 1, last: 1766300000 }];
   let state = { total: 3, groups };
   const posts: { url: string; body: Record<string, unknown> }[] = [];
   await page.route(/\/api\/queue\/failed/, r => {
