@@ -93,6 +93,7 @@ Effects are applied in the order listed; use the arrows to change the order.
 | Mirror and flip | The picture turned left to right, or upside down |
 | Transform | The picture's size, place, turn and opacity, and a crop. With **Move** on, it moves from one setting to another over the clip |
 | Text | A title or a caption over the picture, with an outline, a background and fades |
+| Stabilise | A steadier picture from a shaky camera |
 
 ### Picture in picture
 
@@ -100,6 +101,16 @@ Put the main video on one track and the smaller one on a track above it. Add **T
 lower its **Size**. Then set **Across** and **Up and down** to place it. The video underneath shows around it.
 
 To zoom slowly into a still picture, add **Transform**, switch on **Move**, and set **End size** above 100.
+
+### Steadying a shaky video
+
+Add **Stabilise** to the clip. The editor first measures how the camera moves through the whole video, once. The
+bottom of the editor shows how far it has got. The preview shows the clip unsteady until the measuring is done,
+then steady. An export waits for the measuring, so it is always steady.
+
+Steadying moves the picture, which uncovers its edges. **Edges** chooses what fills them: a zoom for the whole clip,
+a zoom that changes with each moment, or black. Raise **Smoothness** for a steadier picture. Switch on **Tripod**
+for a shot meant to stay still.
 
 ### Titles and captions
 

@@ -71,9 +71,23 @@ class Target:
     offset: Fraction = Fraction(0)  # where this part's timestamps start, in seconds (preview segments play as one)
 
 
+@dataclass(frozen=True)
+class Preparation:
+    """Slow work a renderer needs done once before it can draw a project as it should, such as measuring the motion of
+    a shaky clip. Until it is done, a render draws what depends on it plainly: a clip to steady, unsteady."""
+    key: str      # the same work has the same key, for every project that needs it
+    label: str    # what is being done, for the person: "Measure camera shake"
+    run: Callable[[Progress, "Cancel"], None]
+
+
 class Renderer(Protocol):
     effects: frozenset[str]        # the effect kinds this renderer can make
     transitions: frozenset[str]
+
+    def preparations(self, project: Project, locate: Callable[[str], str]) -> list[Preparation]:
+        """What is still to be done before the project renders as it should; empty when nothing is. Each is kept by
+        the renderer once done, so it is listed no more."""
+        ...
 
     def render(self, project: Project, locate: Callable[[str], str], target: Target, progress: Progress, cancel: Cancel) -> None:
         """Renders the project (or a part) to the target's location. Raises Cancelled, or RuntimeError on failure."""

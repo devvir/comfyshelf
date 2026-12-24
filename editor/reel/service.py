@@ -3,6 +3,7 @@ them: it never opens a file, starts a process or reads a setting itself.
 
 Results are plain data (dicts and lists) so any transport can carry them; `reel.api` carries them over HTTP.
 """
+import hashlib
 import threading
 import time
 from collections import OrderedDict
@@ -36,7 +37,7 @@ class Conflict(Exception):
 @dataclass
 class Job:
     id: str
-    kind: Literal["export", "shots"]
+    kind: Literal["export", "shots", "prepare"]
     project: str
     label: str
     space: str = ""
@@ -75,6 +76,9 @@ class Editor:
         self._jobs: OrderedDict[str, Job] = OrderedDict()
         self._sections: OrderedDict[str, tuple[Project, int, int, int]] = OrderedDict()  # preview key -> what it shows, how wide
         self._rendering: dict[str, threading.Event] = {}
+        self._preparing: dict[str, Job] = {}            # preparation key -> the job doing it
+        self._prepared: dict[str, threading.Lock] = {}  # preparation key -> held while it is done
+        self._prep_guard = threading.Lock()              # over the two above
 
     # --- what this editor can do -------------------------------------------------------------------------------------
 
@@ -114,7 +118,9 @@ class Editor:
         return self._view(doc)
 
     def get(self, project_id: str, *, space: str = "") -> dict:
-        return self._view(self._load(project_id, space))
+        d = self._load(project_id, space)
+        self._prepare(d.project, space)
+        return self._view(d)
 
     def all(self, *, space: str = "") -> list[dict]:
         return [{"id": d.project.id, "name": d.project.name, "duration": d.project.duration, "rate": codec.encode(d.project.rate),
@@ -216,7 +222,7 @@ class Editor:
         p = self._load(project_id, space).project
         if not 0 <= at < max(p.duration, 1):
             raise EditError("That frame is outside the timeline.")
-        k = "frame:" + preview.key(p, at, at + 1, f"{width}")
+        k = "frame:" + preview.key(p, at, at + 1, f"{width}:{self._look(p)}")
         hit = self.cache.get(k)
         if hit:
             return hit
@@ -231,6 +237,7 @@ class Editor:
         if not 0 <= at < p.duration:
             raise EditError("That frame is outside the timeline.")
         out = self.media.scratch(".png")
+        self._ready(p, lambda _: None, _Never())  # a picture to keep shows the project as it should look
         self._wait_for(lambda: self.renderer.frame(p, self._locate, at, p.width, out), "preview")
         seconds = at / p.rate
         name = f"{p.name} {int(seconds // 60)}m{float(seconds % 60):05.2f}s.png"
@@ -247,8 +254,10 @@ class Editor:
         job = self._job("export", p.id, f"Export {p.name}", space)
 
         def work():
+            share = 1 / (1 + len(self._pending(p)))  # each preparation still to do counts as much as the render
+            self._ready(p, lambda f: self._progress(job, f * (1 - share)), job)
             out = self.media.scratch(".mp4")
-            self.renderer.render(p, self._locate, Target(out), lambda f: self._progress(job, f), job)
+            self.renderer.render(p, self._locate, Target(out), lambda f: self._progress(job, 1 - share + f * share), job)
             return self.media.deliver(out, f"{name or p.name}.mp4", folder)
         self._start(job, "render", work)
         return job.view()
@@ -311,12 +320,57 @@ class Editor:
             d = how(d)
             self.projects.save(d)
         view = self._view(d)
-        self.events.publish("project", {"id": project_id, "revision": d.revision, "space": space})
+        self.events.publish("project", {"id": project_id, "revision": d.revision, "look": view["look"], "space": space})
+        self._prepare(d.project, space)
         return view
 
     def _view(self, d: Document) -> dict:
         return {"project": codec.project_to_data(d.project), "revision": d.revision, "duration": d.project.duration,
-                "undo": d.can_undo, "redo": d.can_redo}
+                "undo": d.can_undo, "redo": d.can_redo, "look": self._look(d.project)}
+
+    # --- preparations: slow work a render needs first (measuring a shaky clip) ---------------------------------------
+
+    def _pending(self, p: Project) -> list:
+        try:
+            return self.renderer.preparations(p, self._locate)
+        except NotFound:
+            return []
+
+    def _look(self, p: Project) -> str:
+        """Changes when what the project draws changes without an edit: when a preparation it needs is done. Part of
+        every preview key, so previews made before are not shown after."""
+        keys = sorted(x.key for x in self._pending(p))
+        return hashlib.sha1("|".join(keys).encode()).hexdigest()[:12] if keys else ""
+
+    def _prepare(self, p: Project, space: str) -> None:
+        """Starts, as jobs, the preparations the project still needs, each once whoever needs it."""
+        for prep in self._pending(p):
+            with self._prep_guard:  # not self._guard: making a job takes that one
+                running = self._preparing.get(prep.key)
+                if running and running.state in ("waiting", "running"):
+                    continue
+                job = self._preparing[prep.key] = self._job("prepare", p.id, prep.label, space)
+
+            def work(prep=prep, job=job):
+                self._prepare_one(p, prep, lambda f: self._progress(job, f), job)
+                d = self.projects.load(p.id)
+                if d is not None:  # what it draws changed: its previews are made again
+                    self.events.publish("project", {"id": p.id, "revision": d.revision, "look": self._look(d.project), "space": space})
+            self._start(job, "analyse", work)
+
+    def _prepare_one(self, p: Project, prep, progress, cancel) -> None:
+        with self._prep_guard:
+            lock = self._prepared.setdefault(prep.key, threading.Lock())
+        with lock:  # done by one caller; the others wait, then find it done
+            if any(x.key == prep.key for x in self._pending(p)):
+                prep.run(progress, cancel)
+        progress(1.0)
+
+    def _ready(self, p: Project, progress, cancel) -> None:
+        """Does now whatever the project still needs before it renders as it should."""
+        pending = self._pending(p)
+        for i, prep in enumerate(pending):
+            self._prepare_one(p, prep, lambda f, i=i: progress((i + f) / len(pending)), cancel)
 
     def _with_facts(self, data: dict) -> dict:
         if isinstance(data, dict) and isinstance(data.get("media"), str) and "facts" not in data and data.get("edit") in ("insert", "overwrite", "replace"):
@@ -330,7 +384,7 @@ class Editor:
             raise NotFound(media) from None
 
     def _remember(self, p: Project, start: int, end: int, width: int) -> str:
-        k = preview.key(p, start, end, f"{width}:{start}")
+        k = preview.key(p, start, end, f"{width}:{start}:{self._look(p)}")
         with self._guard:
             self._sections[k] = (p, start, end, width)
             self._sections.move_to_end(k)

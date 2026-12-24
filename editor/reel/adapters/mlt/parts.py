@@ -5,9 +5,11 @@ from fractions import Fraction
 
 @dataclass(frozen=True)
 class Service:
-    """An MLT filter or transition: its service name and properties."""
+    """An MLT filter or transition: its service name and properties. A filter `from_source` counts its frames from
+    the start of the clip's producer rather than from the part shown (vidstab reads motion measured that way)."""
     service: str
     props: dict = field(default_factory=dict)
+    from_source: bool = False
 
 
 @dataclass(frozen=True)
@@ -22,6 +24,7 @@ class Piece:
     height: int = 0
     scale: float = 1.0  # the size being rendered over the project's: below 1 for a preview. Filters get frames at the
                         # rendered size, so a size in the project's pixels is multiplied by it.
+    motion: object = None  # (measuring settings) -> the clip's measured motion file at this scale, or None if not measured
 
     @property
     def frames(self) -> int:

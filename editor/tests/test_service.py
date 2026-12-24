@@ -35,7 +35,7 @@ def test_edits_look_up_facts_once_and_undo_and_redo_with_a_revision_check():
     v = ed.edit(pid, [{"edit": "split", "clip": "A", "at": 10}], revision=1)
     assert ed.undo(pid, revision=2)["redo"] == "Split"
     assert ed.redo(pid)["revision"] == 4
-    assert ("project", {"id": pid, "revision": 4, "space": ""}) in parts["events"].sent
+    assert ("project", {"id": pid, "revision": 4, "look": "", "space": ""}) in parts["events"].sent
 
 
 def test_a_refused_edit_says_why_and_changes_nothing():
@@ -156,3 +156,31 @@ def test_a_frame_is_saved_at_full_size_into_the_host():
         ed.save_frame(pid, 300)
     with pytest.raises(NotFound):
         ed.save_frame(pid, 1, space="bob")
+
+
+def test_a_clip_that_needs_preparing_is_prepared_once_as_a_job_and_its_previews_are_made_again():
+    ed, parts = editor(KNOWN)
+    renderer = parts["renderer"]
+    renderer.slow = {"b"}
+    pid = ed.create("Cut", sources=["a"])["project"]["id"]
+    track = ed.get(pid)["project"]["tracks"][0]["id"]
+    before = ed.playlist(pid)
+    v = ed.edit(pid, [{"edit": "insert", "track": track, "media": "b", "id": "B"}])
+    assert v["look"] != ""                       # answered at once, before the preparation
+    assert renderer.prepared == ["measure:b"]    # then done, as a job (workers run at once here)
+    job = next(j for j in ed.jobs() if j["kind"] == "prepare")
+    assert (job["label"], job["state"], job["progress"]) == ("Measure camera shake", "done", 1.0)
+    assert ed.get(pid)["look"] == ""
+    assert ("project", {"id": pid, "revision": 1, "look": "", "space": ""}) in parts["events"].sent
+    ed.edit(pid, [{"edit": "split", "clip": "B", "at": 400}])
+    assert renderer.prepared == ["measure:b"]    # once, whatever is edited after
+    assert ed.playlist(pid) != before
+
+
+def test_an_export_does_the_preparing_it_needs_first():
+    ed, parts = editor(KNOWN)
+    renderer = parts["renderer"]
+    pid = ed.create("Cut", sources=["a"])["project"]["id"]
+    renderer.slow = {"a"}                        # after the project was made, so nothing started yet
+    job = ed.export(pid)
+    assert renderer.prepared == ["measure:a"] and ed.job(job["id"])["state"] == "done"

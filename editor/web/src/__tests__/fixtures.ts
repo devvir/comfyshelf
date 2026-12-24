@@ -12,5 +12,5 @@ export function project(clips: Clip[], transitions: Project['tracks'][0]['transi
 }
 
 export function doc(p: Project, revision = 0): DocView {
-  return { project: p, revision, duration: Math.max(0, ...p.tracks.flatMap((t) => t.clips.map((c) => c.start + c.length))), undo: null, redo: null };
+  return { project: p, revision, duration: Math.max(0, ...p.tracks.flatMap((t) => t.clips.map((c) => c.start + c.length))), undo: null, redo: null, look: '' };
 }

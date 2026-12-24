@@ -62,6 +62,7 @@ export interface DocView {
   duration: number;
   undo: string | null;
   redo: string | null;
+  look: string;  // changes when what the project draws changes without an edit (a clip measured for Stabilise)
 }
 
 export interface Param {
@@ -95,7 +96,7 @@ export interface Capabilities {
 
 export interface Job {
   id: string;
-  kind: 'export' | 'shots';
+  kind: 'export' | 'shots' | 'prepare';
   project: string;
   label: string;
   state: 'waiting' | 'running' | 'done' | 'failed' | 'cancelled';

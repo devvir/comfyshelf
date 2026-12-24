@@ -5,7 +5,7 @@ from fractions import Fraction
 from conftest import Counter
 
 from reel.domain.history import Document
-from reel.ports import Cancelled, Target
+from reel.ports import Cancelled, Preparation, Target
 
 
 class Media:
@@ -41,6 +41,17 @@ class Renderer:
     def __init__(self):
         self.renders: list[tuple[Target, int]] = []
         self.fail = None
+        self.slow: set[str] = set()      # media whose clips need preparing before they render as they should
+        self.prepared: list[str] = []    # what was prepared, in order
+
+    def preparations(self, project, locate):
+        media = {c.media for t in project.tracks for c in t.clips} & self.slow
+        return [Preparation(f"measure:{m}", "Measure camera shake", lambda progress, cancel, m=m: self._prepare(m, progress))
+                for m in sorted(media) if f"measure:{m}" not in self.prepared]
+
+    def _prepare(self, media, progress):
+        progress(0.5)
+        self.prepared.append(f"measure:{media}")
 
     def render(self, project, locate, target, progress, cancel):
         for c in (c for t in project.tracks for c in t.clips):

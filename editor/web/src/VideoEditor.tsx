@@ -51,7 +51,7 @@ export function VideoEditor({ host, project, onProject, theme }: VideoEditorProp
     const source = new EventSource(editor.client.events());
     source.addEventListener('project', (e) => {
       const data = JSON.parse((e as MessageEvent).data);
-      if (data.id === editor.store.get().doc?.project.id && typeof data.revision === 'number') void editor.actions.refresh(data.revision);
+      if (data.id === editor.store.get().doc?.project.id && typeof data.revision === 'number') void editor.actions.refresh(data.revision, data.look);
     });
     source.addEventListener('job', (e) => editor.actions.track(JSON.parse((e as MessageEvent).data)));
     return () => source.close();

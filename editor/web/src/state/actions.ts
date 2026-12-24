@@ -37,9 +37,11 @@ export class Actions {
   }
 
   /** Takes in a newer revision made elsewhere (another tab), unless this page has edits on their way. */
-  async refresh(revision: number): Promise<void> {
+  /** Another change on the server: an edit (a newer revision), or the same revision drawn otherwise (a new look). */
+  async refresh(revision: number, look?: string): Promise<void> {
     const { doc } = this.store.get();
-    if (!doc || revision <= doc.revision || this.queue.length || this.running) return;
+    const newer = !!doc && (revision > doc.revision || (revision === doc.revision && look !== undefined && look !== doc.look));
+    if (!doc || !newer || this.queue.length || this.running) return;
     const fresh = await this.client.get(doc.project.id);
     if (!this.queue.length && !this.running) this.store.set({ doc: fresh, shown: fresh.project });
   }

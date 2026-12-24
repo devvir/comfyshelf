@@ -71,6 +71,13 @@ By default an effect goes whole to both parts of a split clip, and two parts joi
 effect that changes over the clip's time says otherwise with `split(params, at)` and `join(left, right, at)`, where
 `at` is where the cut falls as a share of the clip's length. Fade and Transform are examples.
 
+Some effects need slow work done once before they can be drawn: Stabilise needs the clip's camera motion measured.
+The renderer lists that work as `Preparation`s (`ports.Renderer.preparations`), each with a key. The service runs
+each once as a `prepare` job, after an edit or when a project is opened, and an export or a saved frame waits for
+it. Until it is done, a render draws the clip plainly. A project's view has a `look` token that changes when a
+preparation it needs is done, and preview keys include it, so previews made before are made again. An MLT effect
+that needs motion defines `measure(params)` next to `filters`.
+
 The renderer runs MLT's Qt filters (Transform, Text) on Qt's offscreen platform, so the service needs no display.
 
 A preview is rendered at its own size: the MLT profile is written at that size, because melt works every frame at the

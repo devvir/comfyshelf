@@ -52,6 +52,7 @@ textarea.reel-text { height: auto; padding: 4px 8px; resize: vertical; }
 .reel-slider input[type=range] { flex: 1; min-width: 80px; accent-color: var(--reel-accent); }
 .reel-slider output { width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
 .reel-progress { width: 120px; height: 6px; border-radius: 3px; background: var(--reel-border); overflow: hidden; }
+.reel-preparing { display: inline-flex; align-items: center; gap: 8px; color: var(--reel-dim); }
 .reel-progress > div { height: 100%; background: var(--reel-accent); transition: width .2s; }
 .reel-spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--reel-dim); border-right-color: transparent; border-radius: 50%; animation: reel-spin .8s linear infinite; vertical-align: middle; }
 .reel-over { position: absolute; top: 12px; right: 12px; }

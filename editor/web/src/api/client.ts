@@ -55,8 +55,10 @@ export class Client {
   facts = (media: string) => this.call<SourceFacts>('GET', `/media/facts?id=${encodeURIComponent(media)}`);
   peaks = (media: string, perSecond: number) => this.call<number[]>('GET', `/media/peaks?id=${encodeURIComponent(media)}&per_second=${perSecond}`);
 
-  playlist = (id: string, width: number, revision: number) => this.url(`/projects/${id}/preview.m3u8?width=${width}&r=${revision}`);
-  frame = (id: string, at: number, width: number, revision: number) => this.url(`/projects/${id}/frames/${at}.jpg?width=${width}&r=${revision}`);
+  playlist = (id: string, width: number, revision: number, look: string) =>
+    this.url(`/projects/${id}/preview.m3u8?width=${width}&r=${revision}&l=${look}`);
+  frame = (id: string, at: number, width: number, revision: number, look: string) =>
+    this.url(`/projects/${id}/frames/${at}.jpg?width=${width}&r=${revision}&l=${look}`);
   still = (media: string, at: number, width: number) =>
     this.url(`/media/still?id=${encodeURIComponent(media)}&at=${at.toFixed(3)}&width=${width}`);
   events = () => this.url('/events');

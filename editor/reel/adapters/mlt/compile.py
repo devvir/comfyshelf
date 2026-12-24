@@ -99,11 +99,14 @@ def _entry(parent: ET.Element, c: Clip, base: int, piece: Piece) -> None:
         if make is None:
             raise RuntimeError(f"This renderer cannot make the effect {e.kind}.")
         for f in make(dict(e.params), piece):  # in and out as the entry's, so animated values count from its start
-            _service(el, "filter", f, **{"in": first, "out": last})
+            _service(el, "filter", f, **{"in": 0 if f.from_source else first, "out": last})
 
 
 def _track(root: ET.Element, t: Track, rate: Fraction, locate: Callable[[str], str], lumas: Lumas, size: tuple[int, int],
-           scale: float) -> str:
+           scale: float, motion: "Motion | None") -> str:
+    def measured(c: Clip):  # the clip's measured motion at this scale, for settings: None until measured
+        return lambda settings: motion(c, settings, scale) if motion else None
+
     bases = {c.id: _producer(root, c, rate, locate(c.media), t.kind == "audio") for c in t.clips}
     clips = {c.id: c for c in t.clips}
     incoming = {x.right: x for x in t.transitions}
@@ -113,15 +116,15 @@ def _track(root: ET.Element, t: Track, rate: Fraction, locate: Callable[[str], s
         lead = incoming[c.id].length if c.id in incoming else 0
         tail = outgoing[c.id].length if c.id in outgoing else 0
         if c.length - lead - tail > 0:
-            piece = Piece(lead, c.length - tail, c.length, rate, locate, *size, scale)
+            piece = Piece(lead, c.length - tail, c.length, rate, locate, *size, scale, measured(c))
             items.append((c.start + lead, piece.frames, lambda pl, c=c, piece=piece: _entry(pl, c, bases[c.id], piece)))
     for x in t.transitions:
         a, b = clips[x.left], clips[x.right]
         tid = f"t_{x.id}"
         tractor = ET.SubElement(root, "tractor", id=tid, **{"in": "0", "out": str(x.length - 1)})
         multi = ET.SubElement(tractor, "multitrack")
-        for side, c, piece in (("a", a, Piece(a.length - x.length, a.length, a.length, rate, locate, *size, scale)),
-                               ("b", b, Piece(0, x.length, b.length, rate, locate, *size, scale))):
+        for side, c, piece in (("a", a, Piece(a.length - x.length, a.length, a.length, rate, locate, *size, scale, measured(a))),
+                               ("b", b, Piece(0, x.length, b.length, rate, locate, *size, scale, measured(b)))):
             pl = ET.SubElement(multi, "playlist", id=f"{tid}_{side}")
             _entry(pl, c, bases[c.id], piece)
         video, filters = BUILDERS[x.kind](x.length, lumas)
@@ -142,8 +145,11 @@ def _track(root: ET.Element, t: Track, rate: Fraction, locate: Callable[[str], s
     return pl.get("id")
 
 
+Motion = Callable[[Clip, dict, float], "str | None"]  # (clip, measuring settings, scale) -> its motion file, if measured
+
+
 def to_xml(project: Project, locate: Callable[[str], str], lumas: Lumas, blend: str = "frei0r.cairoblend",
-           size: tuple[int, int] | None = None) -> str:
+           size: tuple[int, int] | None = None, motion: Motion | None = None) -> str:
     """The project as an MLT document, `melt` ready. `blend` draws one video track over another. `size` is the size
     to render at when it is smaller than the project's (a preview). The profile is written at that size, since melt
     works every frame at the profile's size: a preview is then made small, not made large and shrunk at the end.
@@ -162,7 +168,7 @@ def to_xml(project: Project, locate: Callable[[str], str], lumas: Lumas, blend: 
         _prop(black, k, v)
     bg = ET.SubElement(root, "playlist", id="background")
     ET.SubElement(bg, "entry", producer="black", **{"in": "0", "out": str(total - 1)})
-    playlists = [_track(root, t, rate, locate, lumas, (project.width, project.height), scale) for t in project.tracks]
+    playlists = [_track(root, t, rate, locate, lumas, (project.width, project.height), scale, motion) for t in project.tracks]
     main = ET.SubElement(root, "tractor", id="main", **{"in": "0", "out": str(total - 1)})
     multi = ET.SubElement(main, "multitrack")
     ET.SubElement(multi, "track", producer="background")
@@ -176,3 +182,20 @@ def to_xml(project: Project, locate: Callable[[str], str], lumas: Lumas, blend: 
         if t.kind == "video":
             _service(main, "transition", Service(blend, {"always_active": 1}), a_track=0, b_track=i)
     return ET.tostring(root, encoding="unicode")
+
+
+def measuring_xml(project: Project, clip: Clip, location: str, out: str, settings: dict) -> tuple[str, int]:
+    """An MLT document that plays a clip's whole producer, as the project plays it, through vidstab measuring its
+    motion into `out`. Returns it and the producer's last frame."""
+    rate = project.rate
+    root = ET.Element("mlt", LC_NUMERIC="C", producer="measure")
+    ET.SubElement(root, "profile", description=f"{project.width}x{project.height}", width=str(project.width),
+                  height=str(project.height), progressive="1", sample_aspect_num="1", sample_aspect_den="1",
+                  display_aspect_num=str(project.width), display_aspect_den=str(project.height),
+                  frame_rate_num=str(rate.numerator), frame_rate_den=str(rate.denominator), colorspace="709")
+    _producer(root, clip, rate, location, False)
+    last = max(0, int(clip.facts.duration * rate / clip.speed) - 1)
+    pl = ET.SubElement(root, "playlist", id="measure")
+    entry = ET.SubElement(pl, "entry", producer=f"p_{clip.id}", **{"in": "0", "out": str(last)})
+    _service(entry, "filter", Service("vidstab", {"analyze": 1, "filename": out, **settings}), **{"in": 0, "out": last})
+    return ET.tostring(root, encoding="unicode"), last

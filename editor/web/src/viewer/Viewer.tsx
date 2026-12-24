@@ -40,7 +40,7 @@ export function Viewer() {
     let hls: { destroy(): void } | null = null;
     let frame = 0;
     const from = e.store.get().playhead / rate;
-    const url = e.client.playlist(doc.project.id, Math.min(width, doc.project.width), doc.revision);
+    const url = e.client.playlist(doc.project.id, Math.min(width, doc.project.width), doc.revision, doc.look);
     const follow = () => {
       if (stop) return;
       if (!v.paused) e.store.set({ playhead: Math.min(doc.duration - 1, Math.round(v.currentTime * rate)) });
@@ -79,7 +79,7 @@ export function Viewer() {
       setWaiting(false);
     };
     // the playhead is read once at the start (from the store): while playing, the video moves it
-  }, [playing, doc?.revision, doc?.project.id, width, rate, e]);
+  }, [playing, doc?.revision, doc?.look, doc?.project.id, width, rate, e]);
 
   const end = Math.max(0, (doc?.duration ?? 1) - 1);
   return (
@@ -87,7 +87,7 @@ export function Viewer() {
       <div className="reel-screen" ref={box} style={{ aspectRatio: doc ? `${doc.project.width} / ${doc.project.height}` : '16 / 9' }}>
         <video ref={video} playsInline hidden={!playing} />
         {!playing && doc && doc.duration > 0 && (
-          <Frame src={e.client.frame(doc.project.id, Math.min(playhead, end), Math.min(width, doc.project.width), doc.revision)} />
+          <Frame src={e.client.frame(doc.project.id, Math.min(playhead, end), Math.min(width, doc.project.width), doc.revision, doc.look)} />
         )}
         {doc && doc.duration === 0 && <p className="reel-empty">The timeline is empty. Add media to start.</p>}
         {playing && waiting && <span className="reel-spinner reel-over" aria-label="Loading the preview" />}
