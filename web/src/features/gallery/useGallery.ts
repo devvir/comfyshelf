@@ -84,7 +84,8 @@ export function useGallery() {
     useGalleryPage.setState({ page: closed ? from.current : startPage(key) });  // (a tab opened again: the page it was on)
     session().set({ picked: new Set(), anchor: null, stack: null, stale: new Set() });
   }, [key]);  // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { session().set({ picked: new Set(), stack: null, stale: new Set() }); }, [page]);
+  // another page: nothing of it is selected, unless everything is (then its cards are too: GalleryView keeps them so)
+  useEffect(() => { session().set({ ...(session().pickedAll ? {} : { picked: new Set<number>() }), stack: null, stale: new Set() }); }, [page]);
   // the gallery fetched again (Refresh, new images): cards that left the filters are gone, nothing is dimmed
   const fetching = images.isFetching, wasFetching = useRef(false);
   useEffect(() => {

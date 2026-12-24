@@ -42,7 +42,25 @@ export function targets(): Card[] {
 export const selectAll = () => session().set({ picked: new Set(galleryItems().map(x => x.id)) });
 /** Every image the gallery lists, on every page (Select all N): this page's are selected at once, the others are
  *  read from the server only when something is done with them (pickedCards). */
-export const selectEverything = () => session().set({ picked: new Set(galleryItems().map(x => x.id)), pickedAll: true });
+export const selectEverything = () => session().set({ picked: new Set(galleryItems().map(x => x.id)), pickedAll: true, except: new Set() });
+/** The selection changed by a few cards: one clicked with Ctrl, its Select button. With everything selected it stays
+ *  so: the cards taken out are left out of "everything" on whatever page they are, and one put back is in it again. */
+export function repick(picked: Set<number>, more: { anchor?: number | null } = {}) {
+  const s = session();
+  if (!s.pickedAll) return s.set({ ...more, picked });
+  const except = new Set(s.except);
+  for (const id of s.picked) if (!picked.has(id)) except.add(id);
+  for (const id of picked) except.delete(id);
+  s.set({ ...more, picked, pickedAll: true, except });
+}
+/** With everything selected, this page's cards are: all but the ones taken out. Kept so as the page changes (another
+ *  page, an image that has just been made) without ending "everything". */
+export function keepEverything(items: Card[]) {
+  const s = session();
+  if (!s.pickedAll) return;
+  const want = items.filter(x => !s.except.has(x.id)).map(x => x.id);
+  if (want.length !== s.picked.size || want.some(id => !s.picked.has(id))) s.set({ picked: new Set(want), pickedAll: true, except: s.except });
+}
 
 const BATCH = 1000;  // images read at a time, everything selected
 let readAll: { key: string; cards: Promise<Card[]> } | null = null;
@@ -56,7 +74,7 @@ export async function pickedCards(page: Card[]): Promise<Card[]> {
   if (!query) return page;
   const key = JSON.stringify([query, total]);
   if (readAll?.key !== key) readAll = { key, cards: readEvery(query, total) };
-  return readAll.cards;
+  return (await readAll.cards).filter(c => !s.except.has(c.id));  // all but the ones taken out
 }
 
 async function readEvery(query: Record<string, unknown>, total: number): Promise<Card[]> {
@@ -174,7 +192,7 @@ export function clickCard(i: number, e: { shiftKey: boolean; ctrlKey: boolean; m
     setCurrent(i);
     const picked = new Set(s.picked), had = cell.every(id => picked.has(id));
     cell.forEach(id => had ? picked.delete(id) : picked.add(id));
-    return s.set({ anchor: i, picked });
+    return repick(picked, { anchor: i });
   }
   s.set({ anchor: i });  // the selection stays as it is: opening an image is not picking it
   openDetail(i);

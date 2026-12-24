@@ -39,7 +39,9 @@ const follow = (pairs: number[][]): Set<number> => {
   const move = (d: DetailTarget): DetailTarget => d?.kind === 'image' && to.has(d.id) ? { kind: 'image', id: to.get(d.id)! } : d;
   const s = session();
   const picked = [...s.picked].some(i => to.has(i)) ? new Set([...s.picked].map(i => to.get(i) ?? i)) : s.picked;
-  s.set({ detail: move(s.detail), current: s.current != null ? to.get(s.current) ?? s.current : s.current, picked });
+  // (everything selected stays so: a job's card becoming its image's is no new selection)
+  s.set({ detail: move(s.detail), current: s.current != null ? to.get(s.current) ?? s.current : s.current, picked,
+    ...(s.pickedAll ? { pickedAll: true, except: s.except } : {}) });
   for (const tab of Object.keys(kept)) kept[tab] = move(kept[tab]);
   return new Set(to.keys());
 };

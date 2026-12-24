@@ -3448,6 +3448,25 @@ test('Select all takes the page; everything listed is offered, read from the ser
     await expect(menu(page).getByText(`Inspect ${total} images...`)).toBeVisible();
     expect(read).toBe(1);
     await page.keyboard.press('Escape');
+    // one image taken out: everything else stays selected (it went back to this page alone, silently)
+    await cards(page).nth(1).click({ modifiers: ['Control'] });
+    await expect(bar.getByText(`${total - 1} of ${total} images are selected.`)).toBeVisible();
+    await expect(bar.getByText(`${total - 1} selected`)).toBeVisible();
+    await expect(cards(page).nth(1)).toHaveAttribute('aria-selected', 'false');
+    await cards(page).first().click({ button: 'right' });
+    await expect(menu(page).getByText(`Inspect ${total - 1} images...`)).toBeVisible();  // what is done takes all but that one
+    await page.keyboard.press('Escape');
+    // another page (what is on the page changed, as when an image has just been made): its cards are selected too,
+    // and coming back, the one taken out still is not
+    await page.getByRole('button', { name: 'Next page' }).first().click();
+    await expect(bar.getByText(`${total - 1} of ${total} images are selected.`)).toBeVisible();
+    await expect(cards(page).first()).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('button', { name: 'Previous page' }).first().click();
+    await expect(cards(page).nth(1)).toHaveAttribute('aria-selected', 'false');
+    await expect(cards(page).first()).toHaveAttribute('aria-selected', 'true');
+    // put back: all of them again
+    await cards(page).nth(1).click({ modifiers: ['Control'] });
+    await expect(bar.getByText(`All ${total} images are selected.`)).toBeVisible();
     // back to this page only
     await bar.getByRole('button', { name: 'Select this page only' }).click();
     await expect(bar.getByText(`${onPage} selected`)).toBeVisible();

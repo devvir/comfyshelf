@@ -193,6 +193,10 @@ the stack whole. A click between the images, or Esc, clears the selection.
 above the bar offers to select all of them, on every page. They are read from the server only when you do something
 with them, such as Delete or New task. **Select this page only** goes back to the page's images.
 
+With all of them selected, Ctrl+click an image, or use its Select button, to leave that image out. The rest stay
+selected, and the message says how many are. The images of the other pages stay selected as you move between pages,
+and so do images that arrive while you work.
+
 The bar that appears with a selection has
 **Multi-select: Block or Rows**. Rows makes Shift+click select everything from the first image to the one clicked, in
 reading order. Attributes, Collection and Delete are on the right click. A right click opens the image menu:
