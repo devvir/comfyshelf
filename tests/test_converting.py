@@ -163,11 +163,11 @@ def test_a_batch_makes_each_picture_s_own_video(env, monkeypatch):  # noqa: F811
     root, fc, client = env
     _has_wan(monkeypatch)
     c = db.connect()
-    ids = [r["id"] for r in c.execute("SELECT id FROM images WHERE path LIKE '%.png' ORDER BY id LIMIT 3")]
+    ids = [r["id"] for r in c.execute("SELECT id FROM images WHERE path LIKE '%.png' AND graph_json IS NOT NULL ORDER BY id LIMIT 3")]
     name = converting.TEMPLATE + "local:shelf/Video/wan22_image_to_video.json"
     req = {"image_ids": ids, "workflow": name, "seed_mode": "list", "seed_spec": "7", "prompt": {"positive": "The wind moves the leaves."}}
     w = generate.plan_many(c, req, client, None)
-    assert w["send"] == 3 and not w["failed"]
+    assert (w["send"], w["failed"], w["reasons"]) == (3, 0, [])
     pictures = {p["upload"][1] for _, p in w["plans"]}
     assert len(pictures) == 3  # each job reads its own picture
     for _, p in w["plans"]:

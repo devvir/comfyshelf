@@ -38,8 +38,9 @@ def walk(roots: list[Path], exclude: list[str]) -> list[Path]:
         if not root.is_dir():
             continue
         for dirpath, dirnames, filenames in os.walk(root):
-            dirnames[:] = [d for d in dirnames if d not in exclude and not d.startswith(".")]
-            out += [Path(dirpath) / f for f in filenames if f.lower().endswith(IMAGE_EXT)]
+            # in name order: files are numbered (their ids) the same on every machine, not in the filesystem's own order
+            dirnames[:] = sorted(d for d in dirnames if d not in exclude and not d.startswith("."))
+            out += [Path(dirpath) / f for f in sorted(filenames) if f.lower().endswith(IMAGE_EXT)]
     return out
 
 
@@ -172,8 +173,8 @@ def adopt_trash(c, trash: Path) -> int:
     known = {r[0] for r in c.execute("SELECT path FROM images WHERE path LIKE ?", (str(trash) + "/%",))}
     now, n = time.time(), 0
     for dirpath, dirnames, filenames in os.walk(trash):
-        dirnames[:] = [d for d in dirnames if d != "duplicates"]
-        for f in filenames:
+        dirnames[:] = sorted(d for d in dirnames if d != "duplicates")
+        for f in sorted(filenames):
             p = Path(dirpath) / f
             if not f.lower().endswith(IMAGE_EXT) or str(p) in known:
                 continue
