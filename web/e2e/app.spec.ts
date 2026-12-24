@@ -2283,6 +2283,7 @@ test('a row dragged past the bottom of the gallery scrolls it, and goes in a row
   await page.mouse.up();
   await expect.poll(rowNames).toEqual([...rows0.slice(1), rows0[0]]);
   // and back up: held on the toolbar above the rows, the gallery scrolls up to the first
+  await settledBox(table.locator('tbody tr').last());  // the moved row arrived (it slides from where it was)
   await table.locator('tbody tr').last().evaluate(tr => { const v = tr.closest('[data-scroll]')!; v.scrollTop += tr.getBoundingClientRect().top - v.getBoundingClientRect().top - 220; });
   expect(await view.evaluate(el => el.scrollTop)).toBeGreaterThan(200);  // the first row's top out of view
   const handle = last.getByRole('button', { name: /^Move / });

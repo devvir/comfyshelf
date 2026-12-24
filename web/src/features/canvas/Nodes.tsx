@@ -216,20 +216,24 @@ function EngineNode({ n, def, base, selected }: { n: WfNode; def: NodeDef; base:
   </Frame>;
 }
 
-/** A node the engine doesn't have, or one only the page has (Set/Get, Primitive): its own sockets, its values as they are. */
-function PlainNode({ n, missing, defs, selected }: { n: WfNode; missing: boolean; defs: Record<string, NodeDef> | undefined; selected?: boolean }) {
+/** A node the engine doesn't have, or one only the page has (Set/Get, Primitive): its own sockets, its values as they are.
+ *  reading: the engine's node types are on their way, and the node will be drawn with its real fields: until then its
+ *  fields take no typing (a fieldset disabled), so nothing typed is lost when they are replaced. */
+function PlainNode({ n, missing, defs, selected, reading }: { n: WfNode; missing: boolean; defs: Record<string, NodeDef> | undefined; selected?: boolean; reading?: boolean }) {
   const wf = useCanvas(x => n.type === 'PrimitiveNode' ? x.wf : null);
   const values = Array.isArray(n.widgets_values) ? n.widgets_values : [];
   const prim = wf && defs ? primitiveSpec(n, wf, defs) : null;
   return <Frame n={n} selected={selected}>
     <Head n={n} title={n.title || n.type} missing={missing} />
     <Sockets ins={n.inputs ?? []} outs={n.outputs ?? []} />
+    <fieldset className={s.reading} disabled={reading} aria-busy={reading || undefined}>
     {values.map((v, i) => <div key={i} className={s.widget}>
       {prim && i === 0 ? (CONTROL.includes(String(values[1])) ? <Controlled value={values[1]} onChange={set(n.id, 1)}><SpecField name="value" spec={prim} value={v} onChange={set(n.id, i)} /></Controlled>
           : <SpecField name="value" spec={prim} value={v} onChange={set(n.id, i)} />)
         : prim && i === 1 && CONTROL.includes(String(v)) ? null
         : <PlainField name={`value ${i + 1}`} value={v} onChange={set(n.id, i)} />}
     </div>)}
+    </fieldset>
     <Outputs id={n.id} />
   </Frame>;
 }
@@ -303,13 +307,14 @@ export const IONode = memo(function IONode({ data }: NodeProps) {
 
 export const ComfyNode = memo(function ComfyNode({ data, selected }: NodeProps) {
   const { n } = data as NodeData;
-  const { data: defs } = useCanvasNodes();
+  const { data: defs, isPending, fetchStatus } = useCanvasNodes();
+  const reading = isPending && fetchStatus === 'fetching';  // the engine's node types on their way
   const sub = useCanvas(c => definitions(c.wf).get(n.type));
   const all = defs?.nodes as unknown as Record<string, NodeDef> | undefined;
   if (sub) return <SubgraphNode n={n} sub={sub} selected={selected} />;
   if (n.type === 'Note' || n.type === 'MarkdownNote') return <NoteNode n={n} selected={selected} />;
   const def = all?.[n.type];
-  if (!def || n.type === 'PrimitiveNode') return <PlainNode n={n} defs={all} selected={selected} missing={!!all && !def && !['PrimitiveNode', 'SetNode', 'GetNode'].includes(n.type)} />;
+  if (!def || n.type === 'PrimitiveNode') return <PlainNode n={n} defs={all} selected={selected} reading={reading} missing={!!all && !def && !['PrimitiveNode', 'SetNode', 'GetNode'].includes(n.type)} />;
   return <EngineNode n={n} def={def} base={defs!.widgets[n.type] ?? []} selected={selected} />;
 });
 

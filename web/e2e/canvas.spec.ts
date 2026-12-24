@@ -614,6 +614,25 @@ test('Enhance > Inpaint opens the image on the canvas, ready for a mask, with it
   await expect(nodes(page).filter({ hasText: 'Empty Latent Image' })).toHaveCount(0);
 });
 
+test('while the engine\'s node types arrive, a node\'s fields take no typing: nothing typed is lost when the real ones come', async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>(f => { release = f; });
+  await page.route(/\/api\/canvas\/nodes/, async r => { await held; await r.fallback(); });
+  await page.locator('[data-i]').first().click({ button: 'right' });
+  await page.getByRole('menu').getByText('Open in canvas').click();
+  const node = nodes(page).filter({ hasText: 'Concatenate' }).first();
+  await expect(node.locator('fieldset[disabled]')).toHaveCount(1, { timeout: 20_000 });  // drawn, its fields on hold
+  await expect(node.locator('textarea').first()).toBeDisabled();
+  release();
+  const area = node.locator('textarea').first();
+  await expect(area).toBeEnabled();  // the node's real fields
+  await area.click();
+  await page.keyboard.press('ControlOrMeta+End');
+  const before = await area.inputValue();
+  await page.keyboard.type(' at dusk');
+  await expect(area).toHaveValue(before + ' at dusk');
+});
+
 test('Ctrl+Z in a field of a node undoes the typing, as in any field; on the canvas it undoes the last change', async ({ page }) => {
   await page.locator('[data-i]').first().click({ button: 'right' });
   await openInCanvas(page);
