@@ -11,6 +11,7 @@ import { Timeline } from './timeline/Timeline';
 import { Toolbar } from './Toolbar';
 import { Viewer } from './viewer/Viewer';
 import { StatusBar } from './StatusBar';
+import { Button } from './ui/Button';
 import './editor.css';
 
 export interface VideoEditorProps {
@@ -67,6 +68,7 @@ export function VideoEditor({ host, project, onProject, theme }: VideoEditorProp
 
 function Workspace({ onProject }: { onProject: (id: string | null) => void }) {
   const loaded = useEditorState((s) => !!s.shown);
+  const failed = useEditorState((s) => (!s.shown && s.message?.tone === 'error' ? s.message.text : null));
   return (
     <div className="reel-workspace">
       <Toolbar onProject={onProject} />
@@ -76,7 +78,14 @@ function Workspace({ onProject }: { onProject: (id: string | null) => void }) {
       </div>
       <Timeline />
       <StatusBar />
-      {!loaded && <div className="reel-loading" aria-live="polite"><span className="reel-spinner" /> Opening the project…</div>}
+      {!loaded && (
+        <div className="reel-loading" aria-live="polite">
+          {failed ? <>
+            <p className="reel-error">{failed === 'Not found.' ? 'This project is not there any more.' : failed}</p>
+            <Button icon="list" tip="All projects" onClick={() => onProject(null)}>All projects</Button>
+          </> : <span><span className="reel-spinner" /> Opening the project…</span>}
+        </div>
+      )}
     </div>
   );
 }

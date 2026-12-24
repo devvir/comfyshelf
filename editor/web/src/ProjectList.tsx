@@ -14,6 +14,7 @@ export function ProjectList({ onProject }: { onProject: (id: string | null) => v
   useEffect(() => { void load(); }, [load]);
   const create = async () => {
     const sources = e.host.pickMedia ? await e.host.pickMedia('any', true) : [];
+    if (e.host.pickMedia && !sources.length) return;  // the picker was closed: no project
     setCreating(true);
     try {
       const doc = await e.client.create({ name: 'Untitled', sources });

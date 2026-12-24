@@ -95,3 +95,11 @@ test("a video's menu opens it, or the videos selected with it, in the editor", a
   await expect(page).toHaveURL(/#tab=editor&edit=project_/);
   await expect(clips(page)).toHaveCount(2);
 });
+
+test('a link to a project that is gone says so, and leads back to the projects', async ({ page }) => {
+  await page.goto('/#tab=editor&edit=project_gone');
+  await expect(page.getByText('This project is not there any more.')).toBeVisible();
+  await page.locator('.reel-loading').getByRole('button', { name: 'All projects' }).click();
+  await expect(page).toHaveURL(/#tab=editor$/);
+  await expect(page.getByRole('heading', { name: 'Video projects' })).toBeVisible();
+});
