@@ -12,6 +12,9 @@ import s from './AccessGate.module.css';
 
 export const useAccess = () => useQuery({ queryKey: ['access'], queryFn: () => ok(client.GET('/api/access')), staleTime: 60_000 });
 export const again = () => queryClient.invalidateQueries({ queryKey: ['access'] });
+/** Root in another user's own space: images and videos are looked at and deleted there, and nothing else changes
+ *  (app/may.py, adds). What would change the space is not offered. */
+export const useLookOnly = () => useAccess().data?.can_add === false;
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return <div className={s.page}><form className={s.card} onSubmit={e => e.preventDefault()}>

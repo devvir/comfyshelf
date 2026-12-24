@@ -4,6 +4,7 @@
 // PageUp and PageDown step through a stack's layers; Ctrl+arrows turn the page.
 import type { KeysDef } from '../../app/keys';
 import { known } from '../attributes/api';
+import { lookOnly } from '../../api/queries';
 import { layersOf } from '../../lib/stack';
 import { session } from '../../store/session';
 import { ui } from '../../store/ui';
@@ -56,13 +57,13 @@ export const keys: KeysDef = {
     const items = galleryItems(), i = items.findIndex(x => x.id === s.current), it = items[i];
     if (e.key === 'Enter' && it && !s.detail) { e.preventDefault(); openDetail(i); return true; }
     if (e.key.toLowerCase() === 'f' && !e.shiftKey && it && !s.detail) { e.preventDefault(); toggleFull(); return true; }  // the panel, full screen
-    if (e.key === ' ' && it) {  // New task: for the selection when this image is in it
+    if (e.key === ' ' && it && !lookOnly()) {  // New task: for the selection when this image is in it (none in a space only looked at)
       e.preventDefault();
       onPicked(s.picked.has(it.id) && s.picked.size > 1 ? items.filter(x => s.picked.has(x.id)) : [it], all => newTask(it, all))();
       return true;
     }
     if (e.key === 'Delete' && targets().length) { e.preventDefault(); const shift = e.shiftKey; onPicked(targets(), all => deleteImages(all, shift))(); return true; }  // Shift: not kept in the trash
-    if (/^[1-5]$/.test(e.key) && !e.shiftKey && known().some(a => a.id === 'stars')) { e.preventDefault(); rate(+e.key); return true; }
+    if (/^[1-5]$/.test(e.key) && !e.shiftKey && !lookOnly() && known().some(a => a.id === 'stars')) { e.preventDefault(); rate(+e.key); return true; }
     return false;
   },
 };

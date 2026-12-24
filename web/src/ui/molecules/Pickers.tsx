@@ -109,7 +109,11 @@ export function ScopePicker<T extends string>({ value, onChange, options }: { va
 }
 
 /** Stars: click one to give that many, the same again to take them off; predicted ones outlined until you give yours. */
-export function StarRating({ value, predicted, onRate }: { value: number; predicted: number; onRate: (k: number) => void }) {
+/** onRate left out: the stars are shown, not given (a space where nothing may be changed). */
+export function StarRating({ value, predicted, onRate }: { value: number; predicted: number; onRate?: (k: number) => void }) {
+  if (!onRate) return <Group gap={2} className={s.rate} role="img" aria-label={value ? `${value} of 5 stars` : 'No stars'}>
+    {[1, 2, 3, 4, 5].map(k => <span key={k} className={s.star} data-on={k <= value || undefined} data-auto={(!value && k <= predicted) || undefined}>★</span>)}
+  </Group>;
   return <Group gap={2} className={s.rate} role="group" aria-label="Stars">
     {[1, 2, 3, 4, 5].map(k => <UnstyledButton key={k} className={s.star} data-on={k <= value || undefined} data-auto={(!value && k <= predicted) || undefined}
       title={`${k === value ? 'Remove stars' : k === predicted && !value ? 'Confirm' : '★'.repeat(k)} (${k})`} onClick={() => onRate(k)}>★</UnstyledButton>)}

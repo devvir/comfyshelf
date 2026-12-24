@@ -25,6 +25,7 @@ import { onPinch } from '../../lib/pinch';
 import { useBackCloses } from '../../lib/back';
 import { heldForMore } from '../../lib/held';
 import { useShownWord } from './shown';
+import { useLookOnly } from '../access/AccessGate';
 import s from './GalleryView.module.css';
 
 const cardIndex = (e: React.SyntheticEvent) => {
@@ -106,7 +107,7 @@ export function GalleryView() {
   const filtered = useUi(u => narrowing(u) > 0), shown = useShownWord();
   const shift = useUi(u => u.shift), setUi = useUi(u => u.set);
   const picked = useSession(s => s.picked), pinned = useSession(s => !!s.stack);
-  const slow = useSlow(g.loading), phone = usePhone();
+  const slow = useSlow(g.loading), phone = usePhone(), look = useLookOnly();
   const tools = useRef<HTMLDivElement>(null), view = useRef<HTMLDivElement>(null);
   useEffect(() => {  // Ctrl+wheel over the images: their size (a native listener: React's wheel is passive, the page would zoom)
     const el = view.current;
@@ -157,11 +158,11 @@ export function GalleryView() {
       <Clean items={g.items} more={g.page + 1 < g.pages} />
       {g.pages > 1 && <div className={s.pager}><Pager size={g.size} rows={g.rows} /></div>}
       {sel.length > 0 && <SelectionBar count={all ? left.size ? count(Math.max(0, g.total - left.size)) : `All ${count(g.total)}` : sel.length} offer={offer} actions={[
-        ...(sel.some(x => x.has_meta || x.making) ? [{ label: 'New task...', run: onPicked(sel, c => newTask(c[0], c)) }] : []),
+        ...(!look && sel.some(x => x.has_meta || x.making) ? [{ label: 'New task...', run: onPicked(sel, c => newTask(c[0], c)) }] : []),
         ...(!all && made.length === 2 && !made.some(x => isVideo(x.path)) ? [{ label: 'Compare', run: () => compareWith(made[0], made[1]) }] : []),
         ...(!all && videos.length > 1 ? [{ label: `Merge ${videos.length} videos...`, run: () => openMerge(videos) }] : []),
         // a phone has no right click: what the image menu holds is here too (everything selected: read when used)
-        ...(phone ? [...(all ? imageEntries(made).map(e => ({ ...e, run: onPicked(made, c => imageEntries(c.filter(x => !x.making)).find(x => x.label === e.label)?.run()) })) : imageEntries(made)),
+        ...(phone ? [...(look ? [] : all ? imageEntries(made).map(e => ({ ...e, run: onPicked(made, c => imageEntries(c.filter(x => !x.making)).find(x => x.label === e.label)?.run()) })) : imageEntries(made)),
           ...(inTrash(sel) ? [{ label: 'Restore', run: onPicked(sel, restoreImages) }, { label: 'Delete...', danger: true, run: onPicked(sel, c => deleteImages(c, true)) }]
           : [{ label: 'Move to trash...', danger: true, run: onPicked(sel, c => deleteImages(c)) }])] : []),
         ...(sel.length < g.items.length ? [{ label: 'Select all', run: selectAll }] : []),

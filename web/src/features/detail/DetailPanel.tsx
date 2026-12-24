@@ -26,6 +26,7 @@ import { PANEL_SECTIONS } from '../../app/panelSections';
 import { modelKv, samplingKv } from './facts';
 
 import { heldForMore } from '../../lib/held';
+import { useLookOnly } from '../access/AccessGate';
 import s from './DetailPanel.module.css';
 
 /** A side panel group, open or closed as you left it. */
@@ -77,13 +78,13 @@ const Waiting = ({ onClose, children = 'Loading…', error }: { onClose?: () => 
   </Group>;
 
 function ImageMeta({ d, card, onClose }: { d: ImageDetail; card: Card; onClose?: () => void }) {
-  const set = useSession(x => x.set);
+  const set = useSession(x => x.set), look = useLookOnly();
   const facts = [d.made_at ? dateTime(d.made_at) : null, d.aesthetic != null ? `aesthetic ${d.aesthetic.toFixed(2)}` : null,
     d.match != null ? `match ${d.match.toFixed(1)}` : null].filter(Boolean).join(' · ');
-  const stars = shownIn('stars', 'panel') ? <StarRating value={card.stars} predicted={card.auto || 0} onRate={k => rateItems([card], k)} /> : null;
+  const stars = shownIn('stars', 'panel') ? <StarRating value={card.stars} predicted={card.auto || 0} onRate={look ? undefined : k => rateItems([card], k)} /> : null;
   // an image being made: its job's state leads the top row, and the stars have a line of their own below it
   return <>
-    <Head cancel={d.making} newOff={!d.has_meta} onNew={() => set({ gen: d.making ? { task: d.making } : { image: d.id } })} onClose={onClose}>
+    <Head cancel={d.making} newOff={!d.has_meta} onNew={look ? undefined : () => set({ gen: d.making ? { task: d.making } : { image: d.id } })} onClose={onClose}>
       {d.making ? <JobState job={d.making} /> : stars}
     </Head>
     {d.making && stars && <div style={{ marginTop: 6 }}>{stars}</div>}
@@ -156,7 +157,7 @@ function useNeighboursLoaded(id: number | null) {
 }
 
 export function DetailPanel() {
-  const target = usePanelSubject(), set = useSession(x => x.set);
+  const target = usePanelSubject(), set = useSession(x => x.set), look = useLookOnly();
   useBackCloses(!!target, closeDetail);  // the browser's Back closes the panel
   const dw = useUi(u => u.dw), mw = useUi(u => u.mw), dh = useUi(u => u.dh), setUi = useUi(u => u.set), phone = usePhone();
   const imageId = target?.kind === 'image' ? target.id : null;
@@ -246,7 +247,7 @@ export function DetailPanel() {
         onDoubleClick={e => {
           if ((e.target as Element).closest('[data-nozoom]')) return;
           if (phone) setBare(b => !b);  // a phone: the picture alone, or with its buttons and details again
-          else set({ gen: job ? { task: job } : { image: (target as { id: number }).id } });
+          else if (!look) set({ gen: job ? { task: job } : { image: (target as { id: number }).id } });  // nothing new in a space only looked at
         }}
         onContextMenu={e => { if (menu(e.clientX, e.clientY, heldForMore(e))) e.preventDefault(); }}>
         {!(phone && bare) && <Group gap={6} className={s.nav} data-nozoom>
