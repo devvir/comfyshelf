@@ -81,6 +81,12 @@ Effects are applied in the order listed; use the arrows to change the order.
 | Colour balance | The tint of shadows, mid tones and highlights |
 | Fade | A fade in from black and silence at the start, or out to them at the end |
 | Volume | How loud the clip's sound is |
+| Bass and treble | The low and the high sounds, louder or softer |
+| Sharpen | Crisper edges and fine detail |
+| Denoise | Less grain and noise |
+| Blur | A softer picture |
+| Vignette | Darker corners, drawing the eye to the middle |
+| Mirror and flip | The picture turned left to right, or upside down |
 
 ## Exporting
 

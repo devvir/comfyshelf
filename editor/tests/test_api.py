@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 from media import make, needs_tools
 
+from reel.domain import effects
 from reel.main import app_from_env
 
 pytestmark = needs_tools
@@ -80,7 +81,7 @@ def test_shots_media_and_missing_things(setup):
     assert client.get("/v1/projects/nope").status_code == 404
     assert client.post("/v1/projects", json={"sources": ["lib:missing.mp4"]}).status_code == 404
     caps = client.get("/v1/capabilities").json()
-    assert {e["name"] for e in caps["effects"]} == {"color", "color_balance", "fade", "lut", "volume"}
+    assert {e["name"] for e in caps["effects"]} == set(effects.KINDS)  # the renderer does every effect the domain knows
 
 
 def test_the_space_header_keeps_spaces_apart_over_http(setup):
