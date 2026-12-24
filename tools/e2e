@@ -1,18 +1,21 @@
 #!/usr/bin/env bash
 # The browser tests, several runs side by side: each run has its own server, library and ports (PW_SLOT in
-# web/playwright.config.ts) and takes its share of the spec files.
+# web/playwright.config.ts) and takes its share of the tests.
 #   tools/e2e [SPEC...]     as many runs as E2E_RUNS says (default: half the processors, at least 1, at most 4)
-# One spec file is one run's work, so a single spec runs alone. The output of each run is shown when it ends.
+#   E2E_PART=2/3 tools/e2e  only the second third of the tests, itself split into runs (CI's parallel jobs)
+# The output of each run is shown when it ends.
 set -uo pipefail
 cd "$(dirname "$0")/../web"
 cores=$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)
 runs=${E2E_RUNS:-$(( cores / 2 ))}; [ "$runs" -lt 1 ] && runs=1; [ "$runs" -gt 4 ] && runs=4
-files=$#; [ $files = 0 ] && files=$(ls e2e/*.spec.ts | wc -l)
-[ "$runs" -gt "$files" ] && runs=$files
-if [ "$runs" = 1 ]; then exec npx playwright test "$@"; fi
+part=${E2E_PART:-1/1}; at=${part%/*}; parts=${part#*/}
+tests=$(npx playwright test --list "$@" 2>/dev/null | grep -oE 'Total: [0-9]+' | grep -oE '[0-9]+' || echo 1)
+[ "$runs" -gt $(( tests / parts )) ] && runs=$(( tests / parts )); [ "$runs" -lt 1 ] && runs=1
+if [ "$runs" = 1 ] && [ "$parts" = 1 ]; then exec npx playwright test "$@"; fi
+# this part's runs take shards of the whole: part 2 of 3 with 2 runs is shards 3 and 4 of 6
 out=$(mktemp -d); pids=()
 for i in $(seq 1 "$runs"); do
-  PW_SLOT=$((i - 1)) npx playwright test --shard="$i/$runs" "$@" > "$out/$i.log" 2>&1 & pids+=($!)
+  PW_SLOT=$((i - 1)) npx playwright test --shard="$(( (at - 1) * runs + i ))/$(( parts * runs ))" "$@" > "$out/$i.log" 2>&1 & pids+=($!)
 done
 bad=0
 for i in $(seq 1 "$runs"); do

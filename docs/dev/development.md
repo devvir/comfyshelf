@@ -277,8 +277,11 @@ python -m tests.samples demo_images   # a folder of fake ComfyUI PNGs to play wi
 ```
 
 The browser tests run side by side, one run for every two processors (four at most). Each run has its own
-server, demo library and ports, and takes its share of the spec files. `E2E_RUNS=3 npm run e2e` sets the number of
-runs. One spec file always runs in a single run.
+server, demo library and ports, and takes its share of the tests. `E2E_RUNS=3 npm run e2e` sets the number of
+runs. Every test starts from a reset library, so a test never depends on the one before it.
+
+CI runs the browser tests as three jobs side by side. `E2E_PART=2/3 npm run e2e` runs the second third, as the second
+job does.
 
 ### Stress tests
 

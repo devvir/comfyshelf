@@ -12,7 +12,7 @@ export default defineConfig({
   // budget that only fits a quiet machine makes a test fail by where it happens to run, not by what it finds
   timeout: 60_000,
   forbidOnly: !!process.env.CI,  // a test.only left in a spec must not turn the nightly run into one test
-  fullyParallel: false,
+  fullyParallel: true,  // shards split by test, not by file (tools/e2e): every test starts from a reset, so order does not matter
   workers: 1,
   outputDir: slot ? `test-results-${slot}` : 'test-results',
   reporter: [['list']],

@@ -1,6 +1,6 @@
 # A push runs only what the changed files call for, and only the quick checks: the Python tests when the server
 # changed, the page's type-check, lint, unit tests and build when the page changed. Nothing for docs alone.
-# The slow ones (the browser tests, ~4 min; the Docker images built and used, ~6 min) run before a push on the
+# The slow ones (the browser tests, three jobs side by side; the Docker images built and used, ~6 min) run before a push on the
 # developer's machine (tools/check) and here every night, on a pull request, when started by hand
 # (gh workflow run CI), and on a push that touches what the images are built from.
 name: CI
@@ -91,7 +91,9 @@ jobs:
   browser:
     needs: changes
     if: needs.changes.outputs.browser == 'true'
-    concurrency: { group: "ci-browser-${{ github.ref }}-${{ needs.changes.outputs.browser == 'true' && github.event_name == 'push' && 'push' || github.run_id }}", cancel-in-progress: true }
+    # three jobs side by side, each a third of the tests split into runs of its own (tools/e2e)
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3] } }
+    concurrency: { group: "ci-browser-${{ matrix.part }}-${{ github.ref }}-${{ needs.changes.outputs.browser == 'true' && github.event_name == 'push' && 'push' || github.run_id }}", cancel-in-progress: true }
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: web } }
     steps:
@@ -105,12 +107,13 @@ jobs:
       - run: cd ../editor/web && npm ci --omit=dev
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run e2e
+      - run: E2E_PART=${{ matrix.part }}/3 npm run e2e
       - name: The page as it ships (built), opened in a browser
+        if: matrix.part == 1
         run: PW_BUNDLE=1 npx playwright test e2e/start.spec.ts e2e/phone.spec.ts
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         if: failure()
-        with: { name: browser-test-results, path: web/test-results, retention-days: 7 }
+        with: { name: "browser-test-results-${{ matrix.part }}", path: "web/test-results*", retention-days: 7 }
 
   editor:
     # the video editor (editor/): its domain, use cases and adapters, rendering real clips with MLT and checking them
