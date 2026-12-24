@@ -5,7 +5,7 @@ from fractions import Fraction
 
 import pytest
 from conftest import Counter
-from media import brightness, frames_shown, make, needs_tools
+from media import brightness, frames, frames_shown, make, needs_tools
 
 from reel.adapters.disk_cache import DiskCache
 from reel.adapters.ffmpeg import FFmpegStills, FFprobe
@@ -131,6 +131,11 @@ def test_stills_and_sound_shapes(tmp_path, m):
     s = FFmpegStills()
     s.still(m["ramp"], Fraction(1), 32, str(tmp_path / "s.jpg"))
     assert (tmp_path / "s.jpg").read_bytes()[:2] == b"\xff\xd8"
+    # at the very end of the source, and past it, there is no frame to seek to: the last one is shown
+    for at in (Fraction(4), Fraction(5)):
+        s.still(m["ramp"], at, 32, str(tmp_path / "end.jpg"))
+        last = frames(str(tmp_path / "end.jpg"), 32, 24)[0].mean()
+        assert last > 150, at  # the ramp's last frames are its brightest
     peaks = s.peaks(m["tone"], 10)
     assert 29 <= len(peaks) <= 31 and min(peaks[2:-2]) > 0.1  # ffmpeg's test tone is at 1/8 of full scale
 

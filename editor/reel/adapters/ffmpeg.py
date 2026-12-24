@@ -1,5 +1,6 @@
 """Probing and pictures of sources with FFmpeg's own tools (ffprobe, ffmpeg), run as processes."""
 import json
+import os
 import subprocess
 from array import array
 from fractions import Fraction
@@ -49,10 +50,19 @@ class FFmpegStills:
         self.ffmpeg = ffmpeg
 
     def still(self, location: str, at: Fraction, width: int, out: str) -> None:
+        picture = ["-vf", f"scale={int(width)}:-2", "-q:v", "4"]
+        if os.path.exists(out):
+            os.remove(out)
         run = subprocess.run([self.ffmpeg, "-v", "error", "-y", "-ss", f"{float(at):.6f}", "-i", location, "-frames:v", "1",
-                              "-vf", f"scale={int(width)}:-2", "-q:v", "4", out], capture_output=True, timeout=60)
-        if run.returncode != 0:
-            raise RuntimeError("A picture of the source could not be made.")
+                              *picture, out], capture_output=True, timeout=60)
+        if not _made(out):
+            # At or after the last frame there is nothing to seek to (the end of a clip's source): the last frame is
+            # what is shown there. -update keeps writing each frame of the last second over the file.
+            run = subprocess.run([self.ffmpeg, "-v", "error", "-y", "-sseof", "-1", "-i", location, *picture, "-update", "1", out],
+                                 capture_output=True, timeout=60)
+        if not _made(out):
+            said = run.stderr.decode(errors="replace").strip().splitlines()
+            raise RuntimeError("A picture of the source could not be made" + (f": {said[-1]}" if said else "."))
 
     def peaks(self, location: str, per_second: int) -> list[float]:
         """Loudness from a low-rate mono decode, read as it streams so a long file never sits in memory."""
@@ -75,3 +85,7 @@ class FFmpegStills:
             out.append(min(1.0, max(abs(x) for x in samples)))
         proc.wait()
         return out
+
+
+def _made(path: str) -> bool:
+    return os.path.exists(path) and os.path.getsize(path) > 0
