@@ -138,13 +138,15 @@ missing nodes and models, templates). Open: the mask editor, uploading a picture
 | Tools > Inspect | app "Tools > Inspect" | |
 | Tools > Clean up | cleanup | |
 | Tools > Prompts | prompts (two tests) | |
-| Tools > Workflows | none in the browser | |
+| Every tool opens without breaking; the tool open is in the address, Back and reload | tools "every tool in the list opens", "the tool open is in the address" | |
+| Tools > Workflows: families, Not installed, Reload | tools "Workflows"; manager "workflows: a missing LoRA" | Use an installed file |
 | Manager: packs, downloads, import | manager (seven tests) | |
 | Explore | explore (twelve tests) | |
 | Settings: tips, kinds, Auto enhance presets | app "settings are taste", "a setting says what it does" | |
 | Settings: pages, a number saved and used, Auto back to the default, a switch shown at once and put back when refused, the Tools search over settings | settings (four tests) | |
 | Notifications | notify (six tests) | |
-| Users, spaces, passwords | security | Another user's space looked at by root (look only) |
+| Users, spaces, passwords | security | |
+| Root in another user's own space (look and delete only): menu, selection bar, side panel, keys, deleting | look-only (two tests) | The Queue tab there |
 | Start and the tour | start (three tests) | |
 | Help | app "Help shows the documentation" | |
 | Phone layouts | phone (eight tests) | |
@@ -162,6 +164,13 @@ missing nodes and models, templates). Open: the mask editor, uploading a picture
   (`web/src/ui/molecules/Pickers.tsx`, SeedsPicker; it serves the template windows too). Covered by new-task "the seeds".
 - Radio groups named with an aria-label had no name for a screen reader: Mantine put the label on the wrapper
   (`web/src/ui/atoms/Choice.tsx`). Covered by new-task, which finds the Seeds group by its name.
+
+- Root in another user's own space was offered changes the server refuses there: New task in the selection bar,
+  the side panel's New task button and double click, its stars, editing its attributes, and the keys Space and 1 to 5
+  (`web/src/features/gallery/GalleryView.tsx`, `keys.ts`, `detail/DetailPanel.tsx`, `attributes/Rows.tsx`; the hook
+  `useLookOnly` in `access/AccessGate.tsx`; stars shown read-only by `StarRating` without `onRate`). Covered by look-only.
+- The stand-in engine saved every job's files in the staging folder itself, ignoring the space's folder its file
+  name prefix names, so a user's job landed in root's space in browser tests (`tests/fake_comfy.py`).
 
 ## Bugs found, not fixed
 
