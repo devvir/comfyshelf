@@ -9,6 +9,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from './api/queries';
 import { cssVariables, theme } from './theme';
 import { App } from './App';
+import { SHOWN } from './ui/notify';
 import { AccessGate } from './features/access/AccessGate';
 import './features/notify/device';  // the service worker, installing, a notification's place
 
@@ -16,7 +17,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <MantineProvider theme={theme} defaultColorScheme="dark" forceColorScheme="dark" cssVariablesResolver={cssVariables}>
       <QueryClientProvider client={queryClient}>
-        <Notifications position="bottom-center" limit={3} />
+        <Notifications position="bottom-center" limit={SHOWN} />
         <AccessGate><App /></AccessGate>
       </QueryClientProvider>
     </MantineProvider>
