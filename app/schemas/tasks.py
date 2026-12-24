@@ -49,6 +49,8 @@ class TaskDetail(Task):
     negative: str | None = None
     state: str | None = None        # waiting | running | done | failed | cancelled
     image_id: int | None = None     # its image: a row of the gallery from the moment the job is queued, generated or not
+    task: str | None = None         # what it does (Inspect, Extend...)
+    about: list[list[str]] = []     # a job that makes nothing: what it is about, as [label, value] rows (Inspect: its images, its checkers)
 
 
 class LiveTask(Task):

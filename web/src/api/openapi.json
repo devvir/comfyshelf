@@ -13248,6 +13248,17 @@
     "additionalProperties": false,
     "description": "The side panel's view of a ComfyUI job.",
     "properties": {
+     "about": {
+      "default": [],
+      "items": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "title": "About",
+      "type": "array"
+     },
      "cfg": {
       "anyOf": [
        {
@@ -13470,6 +13481,17 @@
        }
       ],
       "title": "Steps"
+     },
+     "task": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Task"
      }
     },
     "title": "TaskDetail",

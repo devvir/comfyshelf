@@ -152,11 +152,18 @@ def comfy_task(prompt_id: str):
         g = jobqueue.graph_of(c, prompt_id) if users.sees_job(c, prompt_id) else None  # another space's job: as if not there
         if not g:
             raise generate.GenError("That job is no longer in the queue.")
-        m = comfymeta.parse_graph(g)
         row = c.execute("SELECT * FROM queue WHERE id = ?", (prompt_id,)).fetchone()
+        try:
+            m = comfymeta.parse_graph(g)
+        except comfymeta.ParseError:
+            # a job that makes nothing (Inspect: it looks at pictures): what it does and what it is about, in the
+            # place of the model and prompt it does not have. (It answered an error, shown and asked again in turns.)
+            from ..inspection import jobs as inspecting
+            return {**live.summary(c, g), "state": row["state"] if row else None, "image_id": None,
+                    "task": (row["task"] if row else None) or "A job", "about": inspecting.about(c, prompt_id)}
         return {**live.summary(c, g), "positive": m["positive"], "negative": m["negative"], "denoise": m["denoise"],
                 "family_label": shelf.families.label(m["family"]), "state": row["state"] if row else None,
-                "image_id": jobqueue.image_of(c, row, g) if row else None}
+                "image_id": jobqueue.image_of(c, row, g) if row else None, "task": row["task"] if row else None}
     return _errors(run)
 
 

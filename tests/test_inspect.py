@@ -439,3 +439,33 @@ def test_a_checker_that_could_not_look_says_so_and_keeps_what_the_others_found(a
     assert con.execute("SELECT COUNT(*) FROM inspect_jobs WHERE prompt_id = 'job-2'").fetchone()[0] == 0
     con.execute("DELETE FROM inspections WHERE sha256 = ?", (sha,))
     con.commit()
+
+
+def test_the_side_panel_of_an_inspect_job_says_what_it_is_about(app, monkeypatch):
+    """An Inspect job makes nothing: it has no model, sampler or prompt. Its side panel asked for them, was answered
+    "no sampler in the graph", and showed that and Loading in turns."""
+    c, fc = app
+    con = db.connect()
+    graph = {"0.image": {"class_type": "LoadImage", "inputs": {"image": "a.png"}}, "0.counts": {"class_type": "ShelfCount", "inputs": {"image": ["0.image", 0]}},
+             "0.check-hadm": {"class_type": "ShelfHADM", "inputs": {"image": ["0.image", 0]}}, "1.image": {"class_type": "LoadImage", "inputs": {"image": "b.png"}},
+             "1.counts": {"class_type": "ShelfCount", "inputs": {"image": ["1.image", 0]}}}
+    from app import jobqueue
+    was = jobqueue.paused(con)
+    jobqueue.set_paused(con, True)
+    try:
+        pid = jobqueue.add(con, graph, task="Inspect", lane="inspect")
+        one = {"counts": {"checker": "counts", "model": "adetailer", "options": {}}, "check-hadm": {"checker": "hadm", "model": None, "options": {}}}
+        items = [["a" * 64, {"0." + k: v for k, v in one.items()}], ["b" * 64, {"1.counts": one["counts"]}]]
+        con.execute("INSERT OR REPLACE INTO inspect_jobs (prompt_id, sha256, profile, checkers, rule, items) VALUES (?, ?, 0, ?, 'any', ?)",
+                    (pid, "a" * 64, json.dumps(items[0][1]), json.dumps(items)))
+        con.commit()
+        r = c.get(f"/api/comfy/task/{pid}")
+        assert r.status_code == 200, r.text
+        t = r.json()
+        assert (t["task"], t["state"], t["image_id"]) == ("Inspect", "waiting", None) and not t.get("sampler") and not t.get("model")
+        assert t["about"] == [["Images", "2"], ["Checkers", "Counts, HADM"]]
+    finally:
+        con.execute("DELETE FROM inspect_jobs WHERE prompt_id = ?", (pid,))
+        con.execute("DELETE FROM queue WHERE id = ?", (pid,))
+        con.commit()
+        jobqueue.set_paused(con, was)

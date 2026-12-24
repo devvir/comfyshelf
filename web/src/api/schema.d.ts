@@ -8266,6 +8266,11 @@ export interface components {
          * @description The side panel's view of a ComfyUI job.
          */
         TaskDetail: {
+            /**
+             * About
+             * @default []
+             */
+            about?: string[][];
             /** Cfg */
             cfg?: number | null;
             /** Denoise */
@@ -8306,6 +8311,8 @@ export interface components {
             state?: string | null;
             /** Steps */
             steps?: number | null;
+            /** Task */
+            task?: string | null;
         };
         /** TaskIn */
         TaskIn: {

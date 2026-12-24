@@ -56,13 +56,13 @@ function AutoLine({ d }: { d: ImageDetail }) {
  * in one row and one size: Cancel job (an image still being made), New task (always), Close (when there is no
  * picture, whose own bar has Close). */
 function Head({ children, cancel, onNew, newOff, onClose }: {
-  children: React.ReactNode; cancel?: string | null; onNew: () => void; newOff?: boolean; onClose?: () => void;
+  children: React.ReactNode; cancel?: string | null; onNew?: () => void /* none: nothing New task could open (a job that makes nothing) */; newOff?: boolean; onClose?: () => void;
 }) {
   return <Group justify="space-between" align="center" gap={8} data-head>
     <div style={{ minWidth: 0 }}>{children}</div>
     <Group gap={6} wrap="nowrap" style={{ flexShrink: 0, marginLeft: 'auto' }}>
       {cancel && <Button size="compact-sm" tone="danger" onClick={() => cancelTask(cancel)}>Cancel job</Button>}
-      <Button tone="primary" size="compact-sm" px={6} disabled={newOff} aria-label="New task..." title="New task" onClick={onNew}><Icon name="plus" size={16} /></Button>
+      {onNew && <Button tone="primary" size="compact-sm" px={6} disabled={newOff} aria-label="New task..." title="New task" onClick={onNew}><Icon name="plus" size={16} /></Button>}
       {onClose && <Button size="compact-sm" onClick={onClose} title="Close (Esc)">Close</Button>}
     </Group>
   </Group>;
@@ -118,7 +118,15 @@ function TaskMeta({ id, onClose }: { id: string; onClose?: () => void }) {
   if (error) return <Waiting onClose={onClose} error>{String((error as Error).message)}</Waiting>;
   // its image's details on their way (the panel moves to the image): this job's, as last shown, stay meanwhile
   if (!t || t.image_id != null) return (shown.current?.id === id ? shown.current.node : null) ?? <Waiting onClose={onClose} />;
-  const node = <>
+  // a job that makes nothing (Inspect): what it does and what it is about, in the place of a model and a prompt
+  const node = !t.sampler && !t.model ? <>
+    <Head onClose={onClose}>
+      <Text size="sm">{t.task || 'Job'} · {TASK_STATE[t.state ?? ''] ?? 'In ComfyUI'} <Text span size="xs" c="dimmed">· job {id.slice(0, 8)}</Text></Text>
+    </Head>
+    <div style={{ height: 8 }} />
+    {!!t.about?.length && <KeyValues rows={t.about.map(([k, v]) => [k, v] as [string, string])} />}
+    <FullGraph job={id} />
+  </> : <>
     <Head onNew={() => set({ gen: { task: id } })} onClose={onClose}>
       <Text size="sm">{TASK_STATE[t.state ?? ''] ?? 'In ComfyUI'} <Text span size="xs" c="dimmed">· job {id.slice(0, 8)}</Text></Text>
     </Head>

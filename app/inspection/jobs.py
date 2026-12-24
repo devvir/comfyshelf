@@ -366,6 +366,21 @@ def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
     return out
 
 
+def about(c, pid: str) -> list[list[str]]:
+    """What an Inspect job is about, for the side panel: how many images it looks at, and with which checkers. []: not
+    one of Inspect's (or its record is gone: it ended)."""
+    j = c.execute("SELECT checkers, items FROM inspect_jobs WHERE prompt_id = ?", (pid,)).fetchone()
+    if not j:
+        return []
+    try:
+        items = json.loads(j["items"]) if j["items"] else [[None, json.loads(j["checkers"])]]
+    except ValueError:
+        return []
+    ids = dict.fromkeys(w.get("checker") for _, what in items for w in what.values())
+    names = [BY_ID[i].label for i in BY_ID if i in ids]
+    return [["Images", str(len(items))], ["Checkers", ", ".join(names) or "none"]]
+
+
 def _quick(outs: dict) -> bool:
     """Counts alone: the side engines' while they run (side.py)."""
     return all(o["checker"] == "counts" for o in outs.values())
