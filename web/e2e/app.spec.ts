@@ -1291,9 +1291,28 @@ test('inspect: what runs on this hardware is picked, the rest says why; a run se
     await expect(q.getByText('Counts already checked 1 of these images with other settings.', { exact: false })).toBeVisible();
     await q.getByRole('button', { name: 'Keep results' }).click();
     await expect(page.getByText('0 images queued for Inspect. 1 image skipped.').last()).toBeVisible();
+    await request.post('/api/test/engine?paused=true');  // (the job stays at work: its side panel is looked at)
     await queue.click();
     await q.getByRole('button', { name: 'Check again' }).click();
     await expect(page.getByText('1 image queued for Inspect.').last()).toBeVisible();
+    // the job's side panel, from the Queue: an Inspect job has no model or prompt to show. It says which file it
+    // looks at (to open it from there), and each checker with its settings and how far it is
+    if (await win.isVisible()) await win.getByRole('button', { name: 'Close', exact: true }).first().click();
+    await expect(win).toHaveCount(0);
+    await page.keyboard.press('Escape');  // (the gallery's side panel, from before)
+    await page.getByRole('tab', { name: /^Queue/ }).click();
+    await page.getByRole('button', { name: 'Side panel' }).first().click();
+    const side = page.getByRole('complementary', { name: 'Details' });
+    await expect(side.getByText(/^Inspect · /)).toBeVisible();
+    await expect(side.getByText('no sampler', { exact: false })).toHaveCount(0);
+    await expect(side.getByText(/^1 file/)).toBeVisible();
+    const check = side.locator('[data-checker="counts"]');
+    await expect(check.getByText('Counts', { exact: true })).toBeVisible();
+    await expect(check.getByText(/^(Waiting|Running|Done)$/).or(check.getByText('No flaws found'))).toBeVisible();
+    await expect(check.getByText('People confidence')).toBeVisible();
+    await expect(side.getByRole('button', { name: 'New task...' })).toHaveCount(0);   // nothing New task could open
+    await side.getByRole('button', { name: /^Open / }).click();                        // the file it looks at
+    await expect(side.locator('[data-checker="counts"]').filter({ hasText: 'No flaws found' })).toBeVisible();  // that image's own details
   } finally {
     await request.post('/api/test/engine?paused=true');
   }

@@ -366,19 +366,107 @@ def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
     return out
 
 
-def about(c, pid: str) -> list[list[str]]:
-    """What an Inspect job is about, for the side panel: how many images it looks at, and with which checkers. []: not
-    one of Inspect's (or its record is gone: it ended)."""
-    j = c.execute("SELECT checkers, items FROM inspect_jobs WHERE prompt_id = ?", (pid,)).fetchone()
-    if not j:
-        return []
+SHOWN = 24  # images of a job the side panel lists (the rest are counted)
+
+
+def _options(checker: Checker, given: dict) -> list[list[str]]:
+    """A checker's settings as the job has them, for reading: [label, value]."""
+    out = []
+    for o in checker.options:
+        v = given.get(o.id, o.default)
+        if o.kind == "toggle":
+            v = "on" if v else "off"
+        elif o.kind == "choice":
+            v = dict(o.choices).get(v, v)
+        text = " ".join(str(v if v is not None else "").split())
+        out.append([o.label, text if len(text) <= 90 else text[:87].rstrip() + "..."])
+    return out
+
+
+def detail(c, pid: str, run: dict | None = None) -> dict | None:
+    """An Inspect job for the side panel: the rule, and each image it looks at (which image, its size) with each of
+    its checkers: the model and settings it runs with, whether it waits, runs or is done, and what it found once it
+    has. run: what the live connection saw of the job so far (monitor.run: the node at work, the nodes done, their
+    answers). None: not one of Inspect's, or it ended and its record is gone."""
+    j = c.execute("SELECT * FROM inspect_jobs WHERE prompt_id = ?", (pid,)).fetchone()
+    q = c.execute("SELECT profile, state, graph FROM queue WHERE id = ?", (pid,)).fetchone()
     try:
-        items = json.loads(j["items"]) if j["items"] else [[None, json.loads(j["checkers"])]]
+        if j:
+            items, profile, rule = (json.loads(j["items"]) if j["items"] else [[j["sha256"], json.loads(j["checkers"])]]), j["profile"], j["rule"]
+        elif q:  # ended: its record is gone. What it looked at is in the job itself, and what it found is kept with the images
+            items, profile, rule = _of_graph(c, json.loads(q["graph"]), q["profile"]), q["profile"], None
+        else:
+            return None
     except ValueError:
-        return []
-    ids = dict.fromkeys(w.get("checker") for _, what in items for w in what.values())
-    names = [BY_ID[i].label for i in BY_ID if i in ids]
-    return [["Images", str(len(items))], ["Checkers", ", ".join(names) or "none"]]
+        return None
+    if not items:
+        return None
+    over = bool(q) and q["state"] not in ("waiting", "running")
+    run = run or {}
+    at, done, answers = run.get("node"), set(run.get("done") or []), run.get("outputs") or {}
+    images = []
+    for sha, what in items[:SHOWN]:
+        r = c.execute("SELECT id, path, width, height, duration, sha256 FROM images WHERE profile = ? AND sha256 = ? ORDER BY missing, id LIMIT 1",
+                      (profile, sha)).fetchone()
+        kept = {x["checker"]: x for x in c.execute("SELECT * FROM inspections WHERE sha256 = ? AND profile = ?", (sha, profile))} if over else {}
+        checks = []
+        for node, w in what.items():
+            ch = BY_ID.get(w.get("checker"))
+            if not ch:
+                continue
+            answer = ((answers.get(node) or {}).get("inspection") or [None])[0]
+            state = "done" if answer is not None or node in done else "running" if node == at else "waiting"
+            verdict, said, flaws = None, None, []
+            if isinstance(answer, dict):
+                if answer.get("error"):
+                    verdict, said = FAILED, str(answer["error"])[:500]
+                elif answer.get("skipped"):
+                    verdict, said = "skipped", str(answer["skipped"])[:500]
+                else:
+                    try:
+                        found = ch.read(answer, w.get("options") or {})
+                        verdict, said = found.verdict, (found.text or "")[:1500]
+                        flaws = list(found.flaws)
+                    except Exception:  # noqa: BLE001 - an answer this checker cannot read: said when the job ends
+                        pass
+            if over and verdict is None and ch.id in kept:  # the job is over: what is kept with the image (this job's, or a later one's)
+                k = kept[ch.id]
+                state, verdict, said, flaws = "done", k["verdict"], (k["said"] or "")[:1500], json.loads(k["flaws"] or "[]")
+                if not w.get("options") and k["settings"]:
+                    was = json.loads(k["settings"])
+                    w = {**w, "model": w.get("model") or was.get("model"), "options": was.get("options") or {}}
+            elif over and verdict is None:
+                state = "done"
+            model = next((m.label for m in ch.models if m.id == w.get("model")), None)
+            checks.append({"id": ch.id, "label": ch.label, "model": model, "state": state, "verdict": verdict, "said": said,
+                           "flaws": flaws if verdict == "flagged" else [], "options": _options(ch, w.get("options") or {})})
+        images.append({"id": r["id"] if r else None, "name": Path(r["path"]).name if r else None,
+                       "thumb": db.media_url("thumb", r["id"], r["sha256"]) if r else None,
+                       "width": r["width"] if r else None, "height": r["height"] if r else None,
+                       "duration": r["duration"] if r and r["duration"] and r["duration"] > 0 else None, "checks": checks})
+    return {"rule": rule, "images": images, "more": max(0, len(items) - len(images))}
+
+
+def _of_graph(c, graph: dict, profile: int) -> list:
+    """An Inspect job's images and checkers, read from the job itself ([[sha256, {node: {checker}}]], as its record
+    held them): each image's nodes share the start of their ids, its picture is named after its content, and each
+    checker's node names its checker."""
+    by: dict[str, dict] = {}
+    for nid, n in graph.items():
+        pre = nid.rsplit(".", 1)[0] + "." if "." in nid else ""
+        ins = n.get("inputs") or {}
+        if n.get("class_type") == "LoadImage" and str(ins.get("image") or "").startswith("shelf-"):
+            by.setdefault(pre, {"what": {}})["name"] = str(ins["image"])[len("shelf-"):].split(".")[0]
+        elif isinstance(ins.get("checker"), str) and ins["checker"] in BY_ID:
+            by.setdefault(pre, {"what": {}})["what"][nid] = {"checker": ins["checker"], "model": None, "options": {}}
+    out = []
+    for g in by.values():
+        if not g.get("name") or not g["what"]:
+            continue
+        r = c.execute("SELECT sha256 FROM images WHERE profile = ? AND sha256 >= ? AND sha256 < ? LIMIT 1", (profile, g["name"], g["name"] + "g")).fetchone()
+        order = {cid: i for i, cid in enumerate(BY_ID)}
+        out.append([r[0] if r else g["name"], dict(sorted(g["what"].items(), key=lambda kv: order.get(kv[1]["checker"], 99)))])
+    return out
 
 
 def _quick(outs: dict) -> bool:

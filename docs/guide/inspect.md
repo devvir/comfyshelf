@@ -83,6 +83,16 @@ With several checkers, **Flag when** decides. **Any checker flags it** catches t
 Vision checkers have **Only images with people**. Counts' people detector decides, and images without people are
 not looked at.
 
+## An Inspect job in the Queue
+
+An Inspect job has no model or prompt. Its details in the Queue tab show what the job looks at instead.
+
+- **The files**: each one with its thumbnail, name and size. Click a thumbnail to open that file's own details.
+- **The checkers**: each one with its model and the settings the job runs with.
+- **How far each checker is**: Waiting, Running or Done. A checker that is done shows what it found, before the job ends.
+
+A job that looks at many files lists the first 24.
+
 ## When a checker fails
 
 A checker that cannot look at an image says so, and the others carry on. The side panel shows it as **Could not

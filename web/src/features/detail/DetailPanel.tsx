@@ -12,6 +12,7 @@ import {
   Button, Collapsible, GhostButton, Icon, IconButton, KeyValues, Resizer, StarRating, Zoomable, clamp, isPhone, toast, usePhone,
   toastError,
 } from '../../ui';
+import { InspectJobView } from '../inspect/JobView';
 import { closeDetail, imageMenu, peek, rateItems, toggleFull, walk } from '../gallery/actions';
 import { galleryItems, useGalleryPage } from '../gallery/useGallery';
 import { cancelTask, taskMenu } from '../preview/comfy';
@@ -105,6 +106,9 @@ function JobState({ job }: { job: string }) {
 
 /** An image being made (a queued job): its settings, and what its image will get (stars, attributes) as it arrives.
  *  Once its image is here, the panel shows that image. */
+// (a job that makes nothing saves no file: its states say only how far it is)
+const LOOKS_STATE: Record<string, string> = { waiting: 'Waiting', running: 'Running', done: 'Done', failed: 'Failed', cancelled: 'Cancelled' };
+
 function TaskMeta({ id, onClose }: { id: string; onClose?: () => void }) {
   const { data: t, error } = useTask(id);
   const shown = useRef<{ id: string; node: React.ReactNode } | null>(null);  // this job's details as last shown
@@ -121,10 +125,10 @@ function TaskMeta({ id, onClose }: { id: string; onClose?: () => void }) {
   // a job that makes nothing (Inspect): what it does and what it is about, in the place of a model and a prompt
   const node = !t.sampler && !t.model ? <>
     <Head onClose={onClose}>
-      <Text size="sm">{t.task || 'Job'} · {TASK_STATE[t.state ?? ''] ?? 'In ComfyUI'} <Text span size="xs" c="dimmed">· job {id.slice(0, 8)}</Text></Text>
+      <Text size="sm">{t.task || 'Job'} · {LOOKS_STATE[t.state ?? ''] ?? 'In ComfyUI'} <Text span size="xs" c="dimmed">· job {id.slice(0, 8)}</Text></Text>
     </Head>
     <div style={{ height: 8 }} />
-    {!!t.about?.length && <KeyValues rows={t.about.map(([k, v]) => [k, v] as [string, string])} />}
+    {t.inspect && <InspectJobView id={id} job={t.inspect} />}
     <FullGraph job={id} />
   </> : <>
     <Head onNew={() => set({ gen: { task: id } })} onClose={onClose}>

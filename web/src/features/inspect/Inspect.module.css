@@ -11,3 +11,13 @@
 .found { display: grid; gap: 10px; }
 .found h5 { margin: 0 0 2px; font-size: 13px; font-weight: 500; }
 .list { margin-top: 8px; }
+/* an Inspect job in the side panel (JobView.tsx) */
+.job { display: grid; gap: 12px; }
+.jobImage { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--cs-line); border-radius: 8px; }
+.jobImage > header { display: flex; align-items: center; gap: 10px; }
+.jobThumb { width: 64px; height: 64px; flex: none; padding: 0; border: 1px solid var(--cs-line); border-radius: 6px; background: #0e1116; overflow: hidden; cursor: pointer; }
+.jobThumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.jobName { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jobCheck { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--cs-line); }
+.jobCheck[data-state="waiting"] { opacity: .7; }
+.jobCheckHead { display: flex; align-items: baseline; gap: 8px; min-height: 22px; }

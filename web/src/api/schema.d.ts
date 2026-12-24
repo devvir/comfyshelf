@@ -6232,6 +6232,31 @@ export interface components {
             /** Unknown */
             unknown: number;
         };
+        /** InspectCheck */
+        InspectCheck: {
+            /**
+             * Flaws
+             * @default []
+             */
+            flaws?: string[];
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Model */
+            model?: string | null;
+            /**
+             * Options
+             * @default []
+             */
+            options?: string[][];
+            /** Said */
+            said?: string | null;
+            /** State */
+            state: string;
+            /** Verdict */
+            verdict?: string | null;
+        };
         /** InspectChecker */
         InspectChecker: {
             /** Engine Lacks */
@@ -6308,6 +6333,26 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** InspectImage */
+        InspectImage: {
+            /**
+             * Checks
+             * @default []
+             */
+            checks?: components["schemas"]["InspectCheck"][];
+            /** Duration */
+            duration?: number | null;
+            /** Height */
+            height?: number | null;
+            /** Id */
+            id?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Thumb */
+            thumb?: string | null;
+            /** Width */
+            width?: number | null;
+        };
         /** InspectIn */
         InspectIn: {
             /** Again */
@@ -6355,6 +6400,21 @@ export interface components {
              * @enum {string}
              */
             state: "off" | "installing" | "on" | "failed";
+        };
+        /** InspectJob */
+        InspectJob: {
+            /**
+             * Images
+             * @default []
+             */
+            images?: components["schemas"]["InspectImage"][];
+            /**
+             * More
+             * @default 0
+             */
+            more?: number;
+            /** Rule */
+            rule?: string | null;
         };
         /** InspectLast */
         InspectLast: {
@@ -8266,11 +8326,6 @@ export interface components {
          * @description The side panel's view of a ComfyUI job.
          */
         TaskDetail: {
-            /**
-             * About
-             * @default []
-             */
-            about?: string[][];
             /** Cfg */
             cfg?: number | null;
             /** Denoise */
@@ -8283,6 +8338,7 @@ export interface components {
             guidance?: number | null;
             /** Image Id */
             image_id?: number | null;
+            inspect?: components["schemas"]["InspectJob"] | null;
             /** Loras */
             loras?: components["schemas"]["Lora"][] | null;
             /** Model */

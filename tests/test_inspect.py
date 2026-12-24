@@ -463,7 +463,47 @@ def test_the_side_panel_of_an_inspect_job_says_what_it_is_about(app, monkeypatch
         assert r.status_code == 200, r.text
         t = r.json()
         assert (t["task"], t["state"], t["image_id"]) == ("Inspect", "waiting", None) and not t.get("sampler") and not t.get("model")
-        assert t["about"] == [["Images", "2"], ["Checkers", "Counts, HADM"]]
+        job = t["inspect"]
+        assert job["rule"] == "any" and job["more"] == 0 and len(job["images"]) == 2
+        first, second = job["images"]
+        assert [(x["id"], x["label"], x["model"], x["state"]) for x in first["checks"]] == [
+            ("counts", "Counts", "People, hand and face detectors", "waiting"), ("hadm", "HADM", None, "waiting")]
+        assert [x["id"] for x in second["checks"]] == ["counts"]
+        assert ["People confidence", "0.4"] in first["checks"][0]["options"] and ["Flag extra faces", "on"] in first["checks"][0]["options"]
+        assert first["id"] is None and first["name"] is None  # (these two are not in the library: said, not an error)
+        # as the job runs: the checker at work, and what the ones done found, before the job ends
+        from app.inspection import jobs
+        seen = {"node": "0.check-hadm", "done": ["0.image", "0.counts"],
+                "outputs": {"0.counts": {"inspection": [{"checker": "counts", "boxes": {"people": [[0, 0, 100, 300, 0.9]], "hands": [[10, 100, 30, 120, 0.8]] * 1
+                                                         + [[40, 100, 60, 120, 0.8], [70, 100, 90, 120, 0.8]], "faces": [[30, 10, 60, 50, 0.9]]}}]}}}
+        now = jobs.detail(con, pid, seen)["images"]
+        assert [(x["id"], x["state"], x["verdict"]) for x in now[0]["checks"]] == [("counts", "done", "flagged"), ("hadm", "running", None)]
+        assert now[0]["checks"][0]["flaws"] == ["hands"] and now[0]["checks"][0]["said"] == "1 person, 3 hands, 1 face."
+        assert now[1]["checks"][0]["state"] == "waiting"
+        failed = {"node": None, "done": [], "outputs": {"0.check-hadm": {"inspection": [{"checker": "hadm", "error": "HADM is not running."}]}}}
+        hadm = jobs.detail(con, pid, failed)["images"][0]["checks"][1]
+        assert (hadm["state"], hadm["verdict"], hadm["said"]) == ("done", "failed", "HADM is not running.")
+        # an image of the library: which one it is, to open it from the panel
+        it = c.get("/api/images", params={"meta": "with", "limit": 1}).json()["items"][0]
+        sha = con.execute("SELECT sha256 FROM images WHERE id = ?", (it["id"],)).fetchone()[0]
+        con.execute("UPDATE inspect_jobs SET items = ? WHERE prompt_id = ?", (json.dumps([[sha, items[0][1]]]), pid))
+        mine = jobs.detail(con, pid)["images"][0]
+        assert mine["id"] == it["id"] and mine["thumb"] == it["thumb"] and mine["name"] and mine["width"] == it["width"]
+        # once the job is over its record is gone: the panel still says which image, and what is kept with it
+        con.execute("DELETE FROM inspect_jobs WHERE prompt_id = ?", (pid,))
+        one_graph = {"image": {"class_type": "LoadImage", "inputs": {"image": f"shelf-{sha[:16]}.png"}},
+                     "counts": {"class_type": "ShelfCount", "inputs": {"image": ["image", 0], "checker": "counts"}}}
+        con.execute("UPDATE queue SET state = 'done', graph = ? WHERE id = ?", (json.dumps(one_graph), pid))
+        prof = con.execute("SELECT profile FROM queue WHERE id = ?", (pid,)).fetchone()[0]
+        con.execute("INSERT OR REPLACE INTO inspections (sha256, profile, checker, verdict, flaws, said, at) VALUES (?, ?, 'counts', 'flagged', '[\"hands\"]', '1 person, 3 hands, 1 face.', 1)",
+                    (sha, prof))
+        con.commit()
+        try:
+            over = jobs.detail(con, pid)
+            assert over["rule"] is None and [x["id"] for x in over["images"]] == [it["id"]]
+            assert [(x["id"], x["state"], x["verdict"], x["flaws"]) for x in over["images"][0]["checks"]] == [("counts", "done", "flagged", ["hands"])]
+        finally:
+            con.execute("DELETE FROM inspections WHERE sha256 = ? AND profile = ? AND at = 1", (sha, prof))
     finally:
         con.execute("DELETE FROM inspect_jobs WHERE prompt_id = ?", (pid,))
         con.execute("DELETE FROM queue WHERE id = ?", (pid,))

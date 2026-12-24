@@ -44,13 +44,40 @@ class Task(Out):
     positive: str | None = None
 
 
+class InspectCheck(Out):
+    id: str
+    label: str
+    model: str | None = None      # the model it runs with, by its name
+    state: str                    # waiting | running | done
+    verdict: str | None = None    # once done: clean | flagged | skipped | failed
+    said: str | None = None       # once done: what it said (why it could not look, when it failed)
+    flaws: list[str] = []
+    options: list[list[str]] = [] # its settings in this job: [label, value]
+
+
+class InspectImage(Out):
+    id: int | None = None         # the image in the gallery (None: no longer there)
+    name: str | None = None
+    thumb: str | None = None
+    width: int | None = None
+    height: int | None = None
+    duration: float | None = None
+    checks: list[InspectCheck] = []
+
+
+class InspectJob(Out):
+    rule: str | None = None       # any | all: when an image is flagged (None: the job is over, and no longer says)
+    images: list[InspectImage] = []
+    more: int = 0                 # images of the job not listed
+
+
 class TaskDetail(Task):
     """The side panel's view of a ComfyUI job."""
     negative: str | None = None
     state: str | None = None        # waiting | running | done | failed | cancelled
     image_id: int | None = None     # its image: a row of the gallery from the moment the job is queued, generated or not
     task: str | None = None         # what it does (Inspect, Extend...)
-    about: list[list[str]] = []     # a job that makes nothing: what it is about, as [label, value] rows (Inspect: its images, its checkers)
+    inspect: InspectJob | None = None  # an Inspect job: the images it looks at, and each one's checkers (app/inspection/jobs.py detail)
 
 
 class LiveTask(Task):

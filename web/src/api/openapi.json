@@ -6913,6 +6913,82 @@
     "title": "InspectAsk",
     "type": "object"
    },
+   "InspectCheck": {
+    "additionalProperties": false,
+    "properties": {
+     "flaws": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Flaws",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "options": {
+      "default": [],
+      "items": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "title": "Options",
+      "type": "array"
+     },
+     "said": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Said"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     },
+     "verdict": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Verdict"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "state"
+    ],
+    "title": "InspectCheck",
+    "type": "object"
+   },
    "InspectChecker": {
     "additionalProperties": false,
     "properties": {
@@ -7151,6 +7227,87 @@
     "title": "InspectHardware",
     "type": "object"
    },
+   "InspectImage": {
+    "additionalProperties": false,
+    "properties": {
+     "checks": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/InspectCheck"
+      },
+      "title": "Checks",
+      "type": "array"
+     },
+     "duration": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Duration"
+     },
+     "height": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Height"
+     },
+     "id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Id"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "thumb": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Thumb"
+     },
+     "width": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Width"
+     }
+    },
+    "title": "InspectImage",
+    "type": "object"
+   },
    "InspectIn": {
     "properties": {
      "again": {
@@ -7285,6 +7442,37 @@
      "error"
     ],
     "title": "InspectInstall",
+    "type": "object"
+   },
+   "InspectJob": {
+    "additionalProperties": false,
+    "properties": {
+     "images": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/InspectImage"
+      },
+      "title": "Images",
+      "type": "array"
+     },
+     "more": {
+      "default": 0,
+      "title": "More",
+      "type": "integer"
+     },
+     "rule": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rule"
+     }
+    },
+    "title": "InspectJob",
     "type": "object"
    },
    "InspectLast": {
@@ -13248,17 +13436,6 @@
     "additionalProperties": false,
     "description": "The side panel's view of a ComfyUI job.",
     "properties": {
-     "about": {
-      "default": [],
-      "items": {
-       "items": {
-        "type": "string"
-       },
-       "type": "array"
-      },
-      "title": "About",
-      "type": "array"
-     },
      "cfg": {
       "anyOf": [
        {
@@ -13324,6 +13501,16 @@
        }
       ],
       "title": "Image Id"
+     },
+     "inspect": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/InspectJob"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "loras": {
       "anyOf": [

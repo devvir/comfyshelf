@@ -4,7 +4,7 @@ import { Hint, TextBlock } from '../../ui';
 import { known } from '../attributes/api';
 import s from './Inspect.module.css';
 
-const flawName = (id: string) => ((known().find(a => a.id === 'flaws')?.options as { choices?: Record<string, string> } | undefined)?.choices?.[id]) ?? id;
+export const flawName = (id: string) => ((known().find(a => a.id === 'flaws')?.options as { choices?: Record<string, string> } | undefined)?.choices?.[id]) ?? id;
 
 function verdict(r: Inspection) {
   if (r.verdict === 'flagged') return `Flawed: ${r.flaws.map(flawName).join(', ') || 'other'}`;
