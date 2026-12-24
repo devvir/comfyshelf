@@ -1,0 +1,116 @@
+/**
+ * What the person can do, each written once: toolbar buttons and keyboard keys both call these. Each returns nothing
+ * and reports what it could not do through the status line.
+ */
+import type { EditData } from '../api/client';
+import { mediaName, num } from '../model';
+import type { Editor } from './context';
+import { clipAt, rateOf, selectedClips } from './selectors';
+
+/** An id made in the page, so a batch can refer to what it creates (the server checks it is unique). */
+export function newId(prefix: string): string {
+  return `${prefix}_${crypto.getRandomValues(new Uint32Array(2)).join('').slice(0, 12)}`;
+}
+
+export function canSplit(e: Editor): boolean {
+  const s = e.store.get();
+  return !!s.shown?.tracks.some((t) => clipAt(t, s.playhead));
+}
+
+/** Splits at the playhead: the selected clips under it, or every clip under it when none is selected. */
+export function split(e: Editor): void {
+  const s = e.store.get();
+  if (!s.shown) return;
+  const chosen = new Set(s.selection.clips);
+  const under = s.shown.tracks.map((t) => clipAt(t, s.playhead)).filter((c) => c && (!chosen.size || chosen.has(c.id)));
+  if (!under.length) return e.actions.say('There is no clip under the playhead to split.');
+  e.actions.edit(under.map((c) => ({ edit: 'split', clip: c!.id, at: s.playhead })), 'Split');
+}
+
+export function remove(e: Editor): void {
+  const s = e.store.get();
+  const chosen = selectedClips(s).map((x) => x.clip.id);
+  if (s.selection.transition) {
+    e.actions.edit([{ edit: 'remove_transition', transition: s.selection.transition }]);
+  } else if (chosen.length) {
+    e.actions.edit([{ edit: 'delete', clips: chosen, ripple: s.ripple }]);
+  } else {
+    return;
+  }
+  e.store.set({ selection: { clips: [], transition: null } });
+}
+
+/** Two selected clips that touch on a track: blends the first into the second over half a second. */
+export function addTransition(e: Editor): void {
+  const pair = touchingPair(e);
+  if (!pair) return e.actions.say('Select two clips that touch on a track to put a transition between them.');
+  const s = e.store.get();
+  const half = Math.max(1, Math.round(rateOf(s.shown) / 2));
+  const length = Math.min(half, pair[0].length, pair[1].length);
+  e.actions.edit([{ edit: 'add_transition', left: pair[0].id, right: pair[1].id, length, kind: s.caps?.transitions[0]?.name ?? 'dissolve' }]);
+}
+
+export function touchingPair(e: Editor) {
+  const picked = selectedClips(e.store.get());
+  if (picked.length !== 2 || picked[0].track.id !== picked[1].track.id) return null;
+  const [a, b] = [picked[0].clip, picked[1].clip].sort((x, y) => x.start - y.start);
+  return b.start === a.start + a.length && !picked[0].track.transitions.some((t) => t.left === a.id && t.right === b.id) ? [a, b] as const : null;
+}
+
+export function join(e: Editor): void {
+  const pair = touchingPair(e);
+  if (!pair) return;
+  e.actions.edit([{ edit: 'join', left: pair[0].id, right: pair[1].id }]);
+  e.store.set({ selection: { clips: [pair[0].id], transition: null } });
+}
+
+/** Adds media from the host's library at the playhead: pictures and videos on the first video track, sound on the
+ * first audio track; a track of the right kind is added when there is none. */
+export async function addMedia(e: Editor): Promise<void> {
+  if (!e.host.pickMedia) return;
+  const picked = await e.host.pickMedia('any', true);
+  const s = e.store.get();
+  if (!picked.length || !s.shown) return;
+  const facts = await Promise.all(picked.map((m) => e.client.facts(m)));
+  const edits: EditData[] = [];
+  let at = s.playhead;
+  const tracks = [...s.shown.tracks];
+  for (const [i, media] of picked.entries()) {
+    const kind = facts[i].kind === 'audio' ? 'audio' : 'video';
+    let track = tracks.find((t) => t.kind === kind);
+    if (!track) {
+      const id = newId('track');
+      edits.push({ edit: 'add_track', kind, id });
+      track = { id, kind, clips: [], transitions: [], muted: false, hidden: false };
+      tracks.push(track);
+    }
+    const id = newId('clip');
+    edits.push({ edit: 'insert', track: track.id, media, facts: facts[i], at, id });
+    const length = facts[i].duration ? Math.floor(num(facts[i].duration) * rateOf(s.shown)) : 5 * Math.round(rateOf(s.shown));
+    at += length;
+  }
+  e.actions.edit(edits, picked.length > 1 ? `Add ${picked.length} clips` : `Add ${e.host.mediaName?.(picked[0]) ?? mediaName(picked[0])}`);
+}
+
+export function addTrack(e: Editor, kind: 'video' | 'audio'): void {
+  e.actions.edit([{ edit: 'add_track', kind }]);
+}
+
+export function step(e: Editor, frames: number): void {
+  const s = e.store.get();
+  const end = Math.max(0, (s.doc?.duration ?? 1) - 1);
+  e.store.set({ playhead: Math.min(end, Math.max(0, s.playhead + frames)), playing: false });
+}
+
+export function seek(e: Editor, frame: number): void {
+  const end = Math.max(0, (e.store.get().doc?.duration ?? 1) - 1);
+  e.store.set({ playhead: Math.min(end, Math.max(0, Math.round(frame))) });
+}
+
+export function playPause(e: Editor): void {
+  e.store.set((s) => ({ playing: !s.playing && (s.doc?.duration ?? 0) > 0 }));
+}
+
+export function zoom(e: Editor, factor: number): void {
+  e.store.set((s) => ({ zoom: Math.min(1200, Math.max(2, s.zoom * factor)) }));
+}

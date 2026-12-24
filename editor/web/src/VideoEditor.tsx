@@ -1,0 +1,76 @@
+import { type CSSProperties, useEffect, useMemo } from 'react';
+import { Client } from './api/client';
+import { DARK, type EditorHost, type EditorTheme } from './host';
+import { Inspector } from './inspector/Inspector';
+import { ProjectList } from './ProjectList';
+import { Actions } from './state/actions';
+import { EditorContext, type Editor, useEditorState } from './state/context';
+import { keyHandler } from './state/keys';
+import { Store } from './state/store';
+import { Timeline } from './timeline/Timeline';
+import { Toolbar } from './Toolbar';
+import { Viewer } from './viewer/Viewer';
+import { StatusBar } from './StatusBar';
+import './editor.css';
+
+export interface VideoEditorProps {
+  host: EditorHost;
+  /** The project open; none shows the list of projects. The host keeps it (in its address, for Back). */
+  project: string | null;
+  /** Asked to open another project, or none (back to the list). */
+  onProject: (id: string | null) => void;
+  theme?: Partial<EditorTheme>;
+}
+
+/** The video editor's page. Everything it needs comes in through its props. */
+export function VideoEditor({ host, project, onProject, theme }: VideoEditorProps) {
+  const editor = useMemo<Editor>(() => {
+    const store = new Store();
+    const client = new Client(host);
+    return { host, client, store, actions: new Actions(store, client) };
+  }, [host]);
+  const style = useMemo(() => {
+    const t = { ...DARK, ...theme };
+    return Object.fromEntries(Object.entries(t).map(([k, v]) => [`--reel-${k}`, v])) as CSSProperties;
+  }, [theme]);
+
+  useEffect(() => {
+    if (!project) return;
+    editor.actions.open(project).catch((e) => editor.actions.say(e instanceof Error ? e.message : String(e), 'error'));
+  }, [editor, project]);
+
+  useEffect(() => {  // what changes elsewhere: another tab's edits, jobs' progress
+    if (typeof EventSource === 'undefined') return;
+    const source = new EventSource(editor.client.events());
+    source.addEventListener('project', (e) => {
+      const data = JSON.parse((e as MessageEvent).data);
+      if (data.id === editor.store.get().doc?.project.id && typeof data.revision === 'number') void editor.actions.refresh(data.revision);
+    });
+    source.addEventListener('job', (e) => editor.actions.track(JSON.parse((e as MessageEvent).data)));
+    return () => source.close();
+  }, [editor]);
+
+  return (
+    <EditorContext.Provider value={editor}>
+      <div className="reel" style={style} tabIndex={-1} onKeyDown={keyHandler(editor)}>
+        {project ? <Workspace onProject={onProject} /> : <ProjectList onProject={onProject} />}
+      </div>
+    </EditorContext.Provider>
+  );
+}
+
+function Workspace({ onProject }: { onProject: (id: string | null) => void }) {
+  const loaded = useEditorState((s) => !!s.shown);
+  return (
+    <div className="reel-workspace">
+      <Toolbar onProject={onProject} />
+      <div className="reel-middle">
+        <Viewer />
+        <Inspector />
+      </div>
+      <Timeline />
+      <StatusBar />
+      {!loaded && <div className="reel-loading" aria-live="polite"><span className="reel-spinner" /> Opening the project…</div>}
+    </div>
+  );
+}
