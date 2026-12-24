@@ -1,6 +1,6 @@
 // The canvas: workflows opened (from an image, from a file), edited, saved, run on the stand-in engine.
 import { readFileSync } from 'fs';
-import { expect, test, type Locator, type Page, type Route } from './fixtures';
+import { expect, settledBox, test, type Locator, type Page, type Route } from './fixtures';
 
 /** A click on a number on a node, where it shows: the layer over it (for dragging) takes the click, as in ComfyUI. */
 async function tap(field: Locator) {
@@ -377,7 +377,7 @@ test('a node resizes from any side or corner, selected or not', async ({ page })
     let node = nodes(page).filter({ hasText: 'Save Image' }).first();  // the last one: room to its right and below
   await expect(node).not.toHaveClass(/selected/);
   const drag = async (from: (b: { x: number; y: number; width: number; height: number }) => [number, number], dx: number, dy: number) => {
-    const b = (await node.boundingBox())!, [x, y] = from(b);
+    const b = await settledBox(node), [x, y] = from(b);  // the canvas fits itself into view as it opens
     await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx / 2, y + dy / 2); await page.mouse.move(x + dx, y + dy); await page.mouse.up();
     return [b, (await node.boundingBox())!] as const;
   };
@@ -773,6 +773,11 @@ test('a bar over the selected nodes, as ComfyUI\'s: delete, color, group, conver
   await expect(bar.getByRole('button', { name: 'Delete 2 nodes' })).toBeVisible();
   await bar.getByRole('button', { name: 'Group' }).click();
   await expect(page.locator('.react-flow__node-group')).toHaveCount(1);
+  // the nodes are still selected, and their bar may cover the group's title, as it depends on the font's width:
+  // the selection cleared first, as a person would, so the title is reachable whatever the fonts
+  const empty = (await page.locator('.react-flow__pane').boundingBox())!;
+  await page.mouse.click(empty.x + 600, empty.y + empty.height - 80);   // empty canvas
+  await expect(bar).toHaveCount(0);
   await page.locator('.react-flow__node-group').getByText('Group', { exact: true }).dblclick();   // its title: renamed there
   await page.keyboard.type('Ending');
   await page.keyboard.press('Enter');

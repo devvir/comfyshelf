@@ -175,7 +175,7 @@ export function DetailPanel() {
     const el = panel.current; if (!el || !phone) return;
     return onPinch(el, { in: () => { if ((zoom.current?.scale() ?? 1) <= 1) setBare(true); } });
   }, [phone, target]);
-  useEffect(() => { setDetailZoom(target ? zoom.current : null); return () => setDetailZoom(null); }, [target, d]);
+  useEffect(() => { setDetailZoom(target ? zoom : null); return () => setDetailZoom(null); }, [target]);
   // the live preview sits left of the panel while it is open, so it never covers its buttons
   useEffect(() => {
     const el = panel.current;

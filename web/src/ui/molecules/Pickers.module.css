@@ -5,6 +5,8 @@
 .star[data-on] { color: #ffcc4d; text-shadow: 0 0 8px rgba(255, 190, 60, .45); }
 .star[data-auto] { color: transparent; -webkit-text-stroke: 1px #ffcc4d; }
 .axis { font-weight: 600; }
+.fit { max-width: 100%; }   /* a button saying what is picked: as wide as there is room, its words cut short past that */
+.fit .cut { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pick { display: block; width: 100%; padding: 6px 10px; border-radius: 6px; font-size: 14px; }
 .pick:hover { background: var(--cs-panel2); }
 .pick[data-on] { color: var(--cs-acc); }

@@ -1,6 +1,6 @@
 // The page in a real browser against a real server (tests/e2e_server.py: 28 demo images with metadata, a
 // stand-in ComfyUI whose queue holds still). Each test leaves the server as it found it.
-import { expect, test, type Locator, type Page } from './fixtures';
+import { expect, settledBox, test, type Locator, type Page } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   page.on('dialog', d => { throw new Error(`native ${d.type()} dialog: ${d.message()}`); });  // confirmations are the app's own
@@ -766,7 +766,7 @@ test('a stack: every image seen, those with the same values side by side, and re
   for (let s = 0; s < await stacks.count(); s++) {  // each one's preview: no card over another
     const card = stacks.nth(s).locator('..').locator('[data-i]').first();
     await card.scrollIntoViewIfNeeded();
-    const b = (await card.boundingBox())!;
+    const b = await settledBox(card);  // the scroll over: the pointer lands on this card
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
     await expect(panel).toBeVisible({ timeout: 4000 });
     const boxes = await panel.locator('[data-i]').evaluateAll(els => els.map(e => e.getBoundingClientRect()).map(r => [r.left, r.top, r.right, r.bottom]));
@@ -2221,6 +2221,7 @@ test("an image's artifacts: what its job kept on the way, in the side panel, eac
 });
 
 test('the prompt helper: your words rewritten for the model family, your correction used and kept for the next rewrites', async ({ page, request }) => {
+  test.setTimeout(75_000);  // many steps and two rewrites: about 20 seconds on a quiet machine
   const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...q.running.map((j: { id: string }) => j.id), ...(await (await request.get('/api/queue/ids')).json()).ids]; };
   await request.post('/api/queue/cancel', { data: { ids: await all() } });
   await request.put('/api/queue/paused', { data: { paused: false } });
@@ -2644,10 +2645,10 @@ test('a video plays in the side panel, fits it, and zooms as a picture does', as
   await expect(menu(page)).toHaveCount(0);
   // its frames along a strip: a press near the end takes the video there, paused
   await expect(panel.locator('img[src^="/test-frame/"]')).toHaveCount(8);
-  const endBox = (await panel.getByRole('slider', { name: 'Keep end' }).boundingBox())!;
-  await page.mouse.click(endBox.x - 6, endBox.y + endBox.height / 2);
-  await expect.poll(() => video.evaluate(e => (e as HTMLVideoElement).currentTime)).toBeGreaterThan(1.6);
-  expect(await video.evaluate(e => (e as HTMLVideoElement).paused)).toBe(true);
+  const lastFrame = await settledBox(panel.locator('img[src^="/test-frame/7"]'));  // the strip's last picture, clear of its handles
+  await page.mouse.click(lastFrame.x + lastFrame.width / 2, lastFrame.y + lastFrame.height / 2);
+  // there, and paused: playing on its own would pass 1.6 seconds too, but never stop
+  await expect.poll(() => video.evaluate(e => { const v = e as HTMLVideoElement; return v.paused && v.currentTime > 1.6; })).toBe(true);
   await page.keyboard.press('Home');  // back to the start
   await expect.poll(() => video.evaluate(e => (e as HTMLVideoElement).currentTime)).toBeLessThan(0.5);
   await video.evaluate(e => (e as HTMLVideoElement).play());
@@ -2985,9 +2986,10 @@ test('a click under the last row of the gallery closes the side panel', async ({
   const panel = page.getByRole('complementary', { name: 'Image details' });
   await expect(panel).toBeVisible();
   const view = (await page.locator('[data-gallery]').first().locator('xpath=..').boundingBox())!;
-  const last = (await cards(page).last().boundingBox())!;
-  expect(view.y + view.height - (last.y + last.height)).toBeGreaterThan(160);
-  await page.mouse.click(view.x + 60, last.y + last.height + 150);  // far under the last row
+  const last = await settledBox(cards(page).last());
+  const room = view.y + view.height - (last.y + last.height);  // how much depends on the cards' height, so on the fonts
+  expect(room).toBeGreaterThan(60);
+  await page.mouse.click(view.x + 60, last.y + last.height + room / 2);  // well under the last row
   await expect(panel).toHaveCount(0);
 });
 

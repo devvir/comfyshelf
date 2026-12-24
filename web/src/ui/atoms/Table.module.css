@@ -17,7 +17,8 @@
   .stacked td { display: block; padding: 0; border: 0; width: auto; min-width: 0; max-width: 100%; }
   .stacked td:empty { display: none; }
   .stacked td[data-label] { display: flex; align-items: center; gap: 6px; }
-  .stacked td[data-label]::before { content: attr(data-label); color: var(--cs-muted); font-family: var(--mantine-font-family); }
+  .stacked td[data-label]::before { content: attr(data-label); color: var(--cs-muted); font-family: var(--mantine-font-family); flex: none; }
+  .stacked td[data-label] > * { min-width: 0; }  /* what the cell holds fits beside its label, not wider than the line */
   .stacked td[data-row] { flex: 1 1 100%; }   /* a line of its own */
   .stacked td[data-end] { margin-left: auto; }  /* at the end of its line */
 }

@@ -139,7 +139,8 @@ export function MultiPicker({ options, value, auto, why, onChange, label }: {
   const names = Object.fromEntries(options), shown = value === null ? `auto: ${auto}` : value.map(v => names[v] ?? v).join(', ') || 'None';
   return <Popover position="bottom-start" shadow="xl">
     <Popover.Target>
-      <Button size="compact-sm" className={s.axis} rightSection="▾" aria-label={`${label}: ${shown}`}>{shown}</Button>
+      <Button size="compact-sm" className={`${s.axis} ${s.fit}`} classNames={{ label: s.cut }} rightSection="▾" aria-label={`${label}: ${shown}`}
+        title={shown}>{shown}</Button>
     </Popover.Target>
     <Popover.Dropdown p={4}>
       <UnstyledButton className={s.pick} data-on={value === null || undefined} role="menuitemcheckbox" aria-checked={value === null}
