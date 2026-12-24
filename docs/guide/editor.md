@@ -6,7 +6,7 @@ order: 13
 
 # Video editor
 
-The Editor tab cuts and assembles videos from your gallery. Use it to join clips into one video and to trim, split,
+The video editor cuts and assembles videos from your gallery. Use it to join clips into one video and to trim, split,
 speed up, slow down or reverse them. You can also blend one clip into the next and change their colour and sound.
 When the video is ready, export it and it appears in your gallery.
 
@@ -18,11 +18,11 @@ There are two ways to start:
 
 - In the gallery, select the videos, right-click one of them and choose **Edit these 2...** (with the number you
   selected), or **Edit...** for a single video. The editor opens with the videos one after another.
-- In the Editor tab, choose **New project** and pick the videos from your gallery. They are placed in the order you
-  pick them.
+- Open the editor with the film icon at the top right, beside Settings, choose **New project** and pick the videos
+  from your gallery. They are placed in the order you pick them.
 
 The project takes its picture size and frame rate from the first video. You can change both later. Projects are
-saved as you work and are listed in the Editor tab, newest first.
+saved as you work. The film icon opens the list of them, newest first.
 
 ## The editor
 

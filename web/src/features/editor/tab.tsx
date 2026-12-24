@@ -5,4 +5,5 @@ import type { TabDef } from '../../app/tabs';
 const EditorPage = lazy(() => import('./EditorPage'));
 const Editor = () => <Suspense fallback={null}><EditorPage /></Suspense>;
 
-export const tab: TabDef = { id: 'editor', label: 'Editor', icon: 'video', order: 25, View: Editor, place: 'edit' };
+// opened from a video (its menu) or the icon among the bar's tools: not a tab of its own, for a view used now and then
+export const tab: TabDef = { id: 'editor', label: 'Video editor', icon: 'video', order: 25, View: Editor, place: 'edit', opens: 'tools' };

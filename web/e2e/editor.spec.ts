@@ -1,4 +1,4 @@
-// The video editor (editor/, its own service; the Editor tab) in a real browser, against the real editor rendering
+// The video editor (editor/, its own service; opened from a video or the icon among the bar's tools) in a real browser, against the real editor rendering
 // real frames (tests/e2e_server.py starts it when melt and ffmpeg are installed; without them these tests skip).
 import { expect, test, type APIRequestContext, type Page } from './fixtures';
 
@@ -25,7 +25,10 @@ test.afterEach(async ({ request }) => { await request.post('/api/test/unmake'); 
 
 test('the video editor: a project from two videos, cut, sped up, coloured, undone, and exported to the gallery', async ({ page, request }) => {
   const videos = await twoVideos(request);
-  await page.goto('/#tab=editor');
+  await page.goto('/#tab=gallery');
+  await expect(page.getByRole('tab', { name: /editor/i })).toHaveCount(0);  // not a tab: an icon beside Settings
+  await page.getByRole('button', { name: 'Video editor' }).click();
+  await expect(page).toHaveURL(/#tab=editor/);
   await page.getByRole('button', { name: 'New project' }).click();
   const picker = page.getByRole('dialog', { name: 'Add media' });
   await expect(picker.getByText('Choose one or more')).toBeVisible();

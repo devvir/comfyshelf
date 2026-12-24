@@ -41,7 +41,7 @@ export interface UiState {
   modelsTab: 'denoisers' | 'loras' | 'others' | 'folders';
   tool: string;                                   // the Tools tab's tool
   doc: string;                                    // Help's page, and a heading in it: guide/install#the-gpu
-  edit: string;                                   // the Editor tab's open project
+  edit: string;                                   // the video editor's open project
   docq: string;                                   // Help's search
   qq: string; qgroup: string; qsort: string; qdesc: boolean;
   toolq: string;                                  // the Tools tab's search: the open tool's list narrowed to it

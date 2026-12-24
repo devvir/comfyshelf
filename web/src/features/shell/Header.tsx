@@ -4,7 +4,7 @@
 import { K } from '../../api/keys';
 import { client, ok } from '../../api/client';
 import { useJobs } from '../../api/queries';
-import { TABS } from '../../app/tabs';
+import { BAR_TABS, TOOL_TABS } from '../../app/tabs';
 import { useSession } from '../../store/session';
 import { useUi } from '../../store/ui';
 import { IconButton, type IconName, ProgressBar, toastError } from '../../ui';
@@ -56,7 +56,7 @@ export function Header() {
     <header className={s.header}>
       <h1 className={s.brand}>ComfyShelf</h1>
       <nav className={s.tabs} role="tablist">
-        {TABS.map(({ id, label, Badge }) => <button key={id} role="tab" data-tab={id} className={s.tab} aria-selected={tab === id} onClick={() => set({ tab: id })}>
+        {BAR_TABS.map(({ id, label, Badge }) => <button key={id} role="tab" data-tab={id} className={s.tab} aria-selected={tab === id} onClick={() => set({ tab: id })}>
           {label}{Badge && <Badge />}
         </button>)}
       </nav>
@@ -68,6 +68,8 @@ export function Header() {
       <Space />
       <span className={s.tools}>
         {root && tool('Rescan the library', 'scan', () => runJob('scan+move'), running && !job?.auto, running && !job?.auto)}
+        {TOOL_TABS.map(t => <IconButton key={t.id} icon={t.icon} iconSize={20} size={36} label={t.label} data-tab={t.id}
+          aria-pressed={tab === t.id} onClick={() => set({ tab: t.id })} />)}
         {tool('Log', 'log', () => useSession.getState().set({ log: !useSession.getState().log }))}
         {tool('Settings', 'settings', () => useSession.getState().set({ settings: true }))}
       </span>
