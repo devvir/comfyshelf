@@ -91,23 +91,24 @@ class MeltRenderer:
         if target.container == "ts":
             settings.update({"f": "mpegts", "muxdelay": "0", "muxpreload": "0", "output_ts_offset": f"{float(target.offset):.6f}"})
             settings.pop("movflags", None)
-        if target.width:
-            settings.update(self._size(project, target.width))
-        self._run(project, locate, target.start, end - 1, target.location, settings, progress, cancel)
+        size = self._size(project, target.width) if target.width else None
+        self._run(project, locate, target.start, end - 1, target.location, settings, progress, cancel, size)
 
     def frame(self, project: Project, locate: Callable[[str], str], at: int, width: int, out: str) -> None:
         picture = {"vcodec": "png", "pix_fmt": "rgb24"} if out.lower().endswith(".png") else {"vcodec": "mjpeg", "pix_fmt": "yuvj420p"}
-        settings = {**picture, "progressive": "1", "an": "1", **self._size(project, width)}
-        self._run(project, locate, at, at, out, settings, lambda _: None, _Never())
+        settings = {**picture, "progressive": "1", "an": "1"}
+        self._run(project, locate, at, at, out, settings, lambda _: None, _Never(), self._size(project, width))
 
     @staticmethod
-    def _size(project: Project, width: int) -> dict:
+    def _size(project: Project, width: int) -> tuple[int, int]:
         w = max(16, min(width, project.width)) // 2 * 2
         h = max(16, round(Fraction(w * project.height, project.width))) // 2 * 2
-        return {"width": str(w), "height": str(h)}
+        return w, h
 
-    def _run(self, project, locate, first: int, last: int, out: str, settings: dict, progress: Progress, cancel: Cancel) -> None:
-        size = (int(settings["width"]), int(settings["height"])) if "width" in settings else None
+    def _run(self, project, locate, first: int, last: int, out: str, settings: dict, progress: Progress, cancel: Cancel,
+             size: tuple[int, int] | None = None) -> None:
+        # The size is the profile's, written in the document: not the consumer's width and height, which melt 7.30
+        # mishandles (its audio encoder fails where a source's sound ends).
         document = to_xml(project, locate, self.lumas, self.blend, size, self._motion_at(project, locate))
         self._melt(document, first, last, f"avformat:{out}", settings, self.threads, out, progress, cancel)
 
