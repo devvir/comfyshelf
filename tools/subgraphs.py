@@ -48,13 +48,18 @@ def _feeds_prompt(n: dict, wf: dict) -> bool:
     """A text node whose words go into a prompt (not the instructions of a prompt helper)."""
     by = {m["id"]: m for m in wf["nodes"]}
     targets = [by[l[3]]["inputs"][l[4]]["name"] for l in wf["links"] if l[1] == n["id"]]
-    return bool(targets) and all(t in ("prompt", "text") for t in targets)
+    return bool(targets) and all(t in ("prompt", "text", *_CHOSEN) for t in targets)
+
+
+# (the sides of a switch between two texts: a text the box's switch may or may not send on is still the prompt's)
+_CHOSEN = ("on_false", "on_true", "string_a")  # and the text a sentence is added to on one side
 
 
 EXPOSED: list[Setting] = [
     Setting(0, ("CLIPTextEncode",), "text", _title, when=lambda n, v: "not used" not in _title(n)),
     Setting(0, ("TextEncodeQwenImageEditPlus",), "prompt", _title),
     Setting(0, ("PrimitiveStringMultiline",), "value", _title, when=lambda n, v: v["_prompt"]),
+    Setting(0, ("ComfySwitchNode",), "switch", _title),  # a choice the template offers (Colourise)
     Setting(1, ("CheckpointLoaderSimple",), "ckpt_name", _title),
     Setting(1, ("UNETLoader",), "unet_name", _title),
     *[Setting(2, ("EmptyLatentImage", "EmptySD3LatentImage", "EmptyHunyuanLatentVideo", "Wan22ImageToVideoLatent",

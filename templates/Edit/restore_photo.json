@@ -1,0 +1,1562 @@
+{
+ "last_node_id": 23,
+ "last_link_id": 36,
+ "config": {},
+ "extra": {
+  "ds": {
+   "scale": 0.6,
+   "offset": [
+    60,
+    120
+   ]
+  },
+  "shelf": {
+   "title": "Restore an old photograph (Qwen-Image-Edit)",
+   "purpose": "Repair a scanned photograph: scratches, stains, fading.",
+   "description": "Qwen-Image-Edit removes scratches, dust, stains and creases and fixes faded contrast, keeping the faces and everything else as they are. Turn Colourise on to colour a black and white photograph. An upscale model then enlarges the result 2× without drawing anything again. The restore text can be changed, for example to name a damaged corner. The model draws the whole picture again at about one megapixel, so compare the faces with the original before keeping the result.",
+   "tags": [
+    "Image",
+    "Image Edit",
+    "Qwen-Image",
+    "Upscale"
+   ],
+   "vram": 24,
+   "stages": [
+    "Models",
+    "Photograph",
+    "What to do",
+    "Restore",
+    "Enlarge",
+    "Save"
+   ]
+  }
+ },
+ "version": 0.4,
+ "nodes": [
+  {
+   "id": 7,
+   "type": "LoadImage",
+   "pos": [
+    -420,
+    0
+   ],
+   "size": [
+    340,
+    134
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      29
+     ],
+     "slot_index": 0
+    },
+    {
+     "name": "MASK",
+     "type": "MASK",
+     "links": [],
+     "slot_index": 1
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage"
+   },
+   "widgets_values": [
+    "example.png",
+    "image"
+   ],
+   "title": "Photograph to restore"
+  },
+  {
+   "id": 23,
+   "type": "dc3fa6dc-27e6-5799-99fd-e49a7a0b0e09",
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    440,
+    456
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "title": "Restore an old photograph (Qwen-Image-Edit)",
+   "inputs": [
+    {
+     "name": "Photograph to restore",
+     "type": "IMAGE",
+     "link": 29
+    },
+    {
+     "name": "What to restore",
+     "type": "STRING",
+     "widget": {
+      "name": "What to restore"
+     },
+     "link": null
+    },
+    {
+     "name": "Colourise",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "Colourise"
+     },
+     "link": null
+    },
+    {
+     "name": "Negative prompt",
+     "type": "STRING",
+     "widget": {
+      "name": "Negative prompt"
+     },
+     "link": null
+    },
+    {
+     "name": "Qwen-Image-Edit model",
+     "type": "COMBO",
+     "widget": {
+      "name": "Qwen-Image-Edit model"
+     },
+     "link": null
+    },
+    {
+     "name": "seed",
+     "type": "INT",
+     "widget": {
+      "name": "seed"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "links": [
+      31
+     ]
+    }
+   ],
+   "properties": {},
+   "widgets_values": [
+    "Restore this old photograph. Remove the scratches, dust, stains, creases and tears. Fix the faded contrast and the yellowed tones. Keep every face, the clothes and the background exactly as they are, and keep the photograph's own framing.",
+    false,
+    "",
+    "qwen_image_edit_2511_fp8mixed.safetensors",
+    0
+   ]
+  },
+  {
+   "id": 22,
+   "type": "SaveImage",
+   "pos": [
+    520,
+    0
+   ],
+   "size": [
+    340,
+    118
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 31
+    }
+   ],
+   "outputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "links": [],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "SaveImage"
+   },
+   "widgets_values": [
+    "ComfyShelf"
+   ]
+  }
+ ],
+ "links": [
+  [
+   29,
+   7,
+   0,
+   23,
+   0,
+   "IMAGE"
+  ],
+  [
+   31,
+   23,
+   0,
+   22,
+   0,
+   "IMAGE"
+  ]
+ ],
+ "groups": [],
+ "definitions": {
+  "subgraphs": [
+   {
+    "id": "dc3fa6dc-27e6-5799-99fd-e49a7a0b0e09",
+    "version": 1,
+    "revision": 0,
+    "config": {},
+    "name": "Restore an old photograph (Qwen-Image-Edit)",
+    "state": {
+     "lastGroupId": 6,
+     "lastNodeId": 21,
+     "lastLinkId": 36,
+     "lastRerouteId": 0
+    },
+    "inputNode": {
+     "id": -10,
+     "bounding": [
+      -260,
+      0,
+      120,
+      160
+     ]
+    },
+    "outputNode": {
+     "id": -20,
+     "bounding": [
+      7200,
+      0,
+      120,
+      60
+     ]
+    },
+    "inputs": [
+     {
+      "name": "Photograph to restore",
+      "type": "IMAGE",
+      "linkIds": [
+       4
+      ],
+      "label": "Photograph to restore",
+      "id": "127a4094-afed-5625-8ed7-dde43c2a498e"
+     },
+     {
+      "name": "What to restore",
+      "type": "STRING",
+      "linkIds": [
+       32
+      ],
+      "label": "What to restore",
+      "id": "857d44e9-7aab-5792-835f-0259585a1ae1"
+     },
+     {
+      "name": "Colourise",
+      "type": "BOOLEAN",
+      "linkIds": [
+       33
+      ],
+      "label": "Colourise",
+      "id": "6b2f5ee5-4565-5091-aba5-f59ead5fe714"
+     },
+     {
+      "name": "Negative prompt",
+      "type": "STRING",
+      "linkIds": [
+       34
+      ],
+      "label": "Negative prompt",
+      "id": "aed29f85-04c6-59cd-8595-4a6bacb7b13a"
+     },
+     {
+      "name": "Qwen-Image-Edit model",
+      "type": "COMBO",
+      "linkIds": [
+       35
+      ],
+      "label": "Qwen-Image-Edit model",
+      "id": "a149bf11-8a3b-564e-8afb-c50fd4d032c0"
+     },
+     {
+      "name": "seed",
+      "type": "INT",
+      "linkIds": [
+       36
+      ],
+      "label": "seed",
+      "id": "77593b34-f55d-5c77-9461-2b71ccba5622"
+     }
+    ],
+    "outputs": [
+     {
+      "name": "image",
+      "type": "IMAGE",
+      "linkIds": [
+       30
+      ],
+      "label": "image",
+      "id": "cff038e6-dd55-5cab-abbc-ff9278df2257"
+     }
+    ],
+    "widgets": [],
+    "nodes": [
+     {
+      "id": 1,
+      "type": "UNETLoader",
+      "pos": [
+       0,
+       0
+      ],
+      "size": [
+       340,
+       140
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "unet_name",
+        "type": "COMBO",
+        "widget": {
+         "name": "unet_name"
+        },
+        "link": 35
+       }
+      ],
+      "outputs": [
+       {
+        "name": "MODEL",
+        "type": "MODEL",
+        "links": [
+         1
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "UNETLoader",
+       "models": [
+        {
+         "name": "qwen_image_edit_2511_fp8mixed.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/Qwen-Image-Edit_ComfyUI/resolve/main/split_files/diffusion_models/qwen_image_edit_2511_fp8mixed.safetensors",
+         "directory": "diffusion_models"
+        }
+       ]
+      },
+      "widgets_values": [
+       "qwen_image_edit_2511_fp8mixed.safetensors",
+       "default"
+      ],
+      "title": "Qwen-Image-Edit model"
+     },
+     {
+      "id": 2,
+      "type": "CLIPLoader",
+      "pos": [
+       0,
+       190
+      ],
+      "size": [
+       340,
+       172
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+       {
+        "name": "CLIP",
+        "type": "CLIP",
+        "links": [
+         8,
+         12
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "CLIPLoader",
+       "models": [
+        {
+         "name": "qwen_2.5_vl_7b_fp8_scaled.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/Qwen-Image_ComfyUI/resolve/main/split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors",
+         "directory": "text_encoders"
+        }
+       ]
+      },
+      "widgets_values": [
+       "qwen_2.5_vl_7b_fp8_scaled.safetensors",
+       "qwen_image",
+       "default"
+      ]
+     },
+     {
+      "id": 3,
+      "type": "VAELoader",
+      "pos": [
+       0,
+       412
+      ],
+      "size": [
+       340,
+       108
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+       {
+        "name": "VAE",
+        "type": "VAE",
+        "links": [
+         10,
+         13,
+         18,
+         24
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "VAELoader",
+       "models": [
+        {
+         "name": "qwen_image_vae.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/Qwen-Image_ComfyUI/resolve/main/split_files/vae/qwen_image_vae.safetensors",
+         "directory": "vae"
+        }
+       ]
+      },
+      "widgets_values": [
+       "qwen_image_vae.safetensors"
+      ]
+     },
+     {
+      "id": 9,
+      "type": "PrimitiveStringMultiline",
+      "pos": [
+       2560,
+       0
+      ],
+      "size": [
+       340,
+       228
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "value",
+        "type": "STRING",
+        "widget": {
+         "name": "value"
+        },
+        "link": 32
+       }
+      ],
+      "outputs": [
+       {
+        "name": "STRING",
+        "type": "STRING",
+        "links": [
+         5,
+         6
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "PrimitiveStringMultiline"
+      },
+      "widgets_values": [
+       "Restore this old photograph. Remove the scratches, dust, stains, creases and tears. Fix the faded contrast and the yellowed tones. Keep every face, the clothes and the background exactly as they are, and keep the photograph's own framing."
+      ],
+      "title": "What to restore"
+     },
+     {
+      "id": 19,
+      "type": "UpscaleModelLoader",
+      "pos": [
+       5920,
+       0
+      ],
+      "size": [
+       340,
+       108
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+       {
+        "name": "UPSCALE_MODEL",
+        "type": "UPSCALE_MODEL",
+        "links": [
+         25
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "UpscaleModelLoader",
+       "models": [
+        {
+         "name": "4x-UltraSharp.safetensors",
+         "url": "https://huggingface.co/Kim2091/UltraSharp/resolve/main/4x-UltraSharp.safetensors",
+         "directory": "upscale_models"
+        }
+       ]
+      },
+      "widgets_values": [
+       "4x-UltraSharp.safetensors"
+      ],
+      "title": "Upscale model"
+     },
+     {
+      "id": 4,
+      "type": "ModelSamplingAuraFlow",
+      "pos": [
+       400,
+       0
+      ],
+      "size": [
+       340,
+       142
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 1
+       }
+      ],
+      "outputs": [
+       {
+        "name": "MODEL",
+        "type": "MODEL",
+        "links": [
+         2
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "ModelSamplingAuraFlow"
+      },
+      "widgets_values": [
+       3.1,
+       "flow"
+      ]
+     },
+     {
+      "id": 8,
+      "type": "FluxKontextImageScale",
+      "pos": [
+       2080,
+       0
+      ],
+      "size": [
+       340,
+       94
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "image",
+        "type": "IMAGE",
+        "link": 4
+       }
+      ],
+      "outputs": [
+       {
+        "name": "IMAGE",
+        "type": "IMAGE",
+        "links": [
+         11,
+         14,
+         17
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "FluxKontextImageScale"
+      },
+      "widgets_values": [],
+      "title": "A size the model knows"
+     },
+     {
+      "id": 10,
+      "type": "StringConcatenate",
+      "pos": [
+       2960,
+       0
+      ],
+      "size": [
+       340,
+       412
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "string_a",
+        "type": "STRING",
+        "link": 5,
+        "widget": {
+         "name": "string_a"
+        }
+       }
+      ],
+      "outputs": [
+       {
+        "name": "STRING",
+        "type": "STRING",
+        "links": [
+         7
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "StringConcatenate"
+      },
+      "widgets_values": [
+       "",
+       "Colourise the photograph with natural, realistic colours and natural skin tones.",
+       " "
+      ],
+      "title": "Restore and colourise"
+     },
+     {
+      "id": 5,
+      "type": "CFGNorm",
+      "pos": [
+       800,
+       0
+      ],
+      "size": [
+       340,
+       142
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 2
+       }
+      ],
+      "outputs": [
+       {
+        "name": "patched_model",
+        "type": "MODEL",
+        "links": [
+         3
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "CFGNorm"
+      },
+      "widgets_values": [
+       1.0,
+       false
+      ]
+     },
+     {
+      "id": 11,
+      "type": "ComfySwitchNode",
+      "pos": [
+       3360,
+       0
+      ],
+      "size": [
+       340,
+       142
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "on_false",
+        "type": "COMFY_MATCHTYPE_V3",
+        "link": 6
+       },
+       {
+        "name": "on_true",
+        "type": "COMFY_MATCHTYPE_V3",
+        "link": 7
+       },
+       {
+        "name": "switch",
+        "type": "BOOLEAN",
+        "widget": {
+         "name": "switch"
+        },
+        "link": 33
+       }
+      ],
+      "outputs": [
+       {
+        "name": "output",
+        "type": "COMFY_MATCHTYPE_V3",
+        "links": [
+         9
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "ComfySwitchNode"
+      },
+      "widgets_values": [
+       false
+      ],
+      "title": "Colourise"
+     },
+     {
+      "id": 13,
+      "type": "TextEncodeQwenImageEditPlus",
+      "pos": [
+       3360,
+       192
+      ],
+      "size": [
+       340,
+       332
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "clip",
+        "type": "CLIP",
+        "link": 12
+       },
+       {
+        "name": "vae",
+        "type": "VAE",
+        "link": 13
+       },
+       {
+        "name": "image1",
+        "type": "IMAGE",
+        "link": 14
+       },
+       {
+        "name": "image2",
+        "type": "IMAGE",
+        "link": null
+       },
+       {
+        "name": "image3",
+        "type": "IMAGE",
+        "link": null
+       },
+       {
+        "name": "prompt",
+        "type": "STRING",
+        "widget": {
+         "name": "prompt"
+        },
+        "link": 34
+       }
+      ],
+      "outputs": [
+       {
+        "name": "CONDITIONING",
+        "type": "CONDITIONING",
+        "links": [
+         16
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "TextEncodeQwenImageEditPlus"
+      },
+      "widgets_values": [
+       ""
+      ],
+      "title": "Negative prompt"
+     },
+     {
+      "id": 16,
+      "type": "VAEEncode",
+      "pos": [
+       4640,
+       0
+      ],
+      "size": [
+       340,
+       118
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "pixels",
+        "type": "IMAGE",
+        "link": 17
+       },
+       {
+        "name": "vae",
+        "type": "VAE",
+        "link": 18
+       }
+      ],
+      "outputs": [
+       {
+        "name": "LATENT",
+        "type": "LATENT",
+        "links": [
+         22
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "VAEEncode"
+      },
+      "widgets_values": []
+     },
+     {
+      "id": 6,
+      "type": "LoraLoaderModelOnly",
+      "pos": [
+       1200,
+       0
+      ],
+      "size": [
+       340,
+       142
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 3
+       }
+      ],
+      "outputs": [
+       {
+        "name": "MODEL",
+        "type": "MODEL",
+        "links": [
+         19
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "LoraLoaderModelOnly",
+       "models": [
+        {
+         "name": "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors",
+         "url": "https://huggingface.co/lightx2v/Qwen-Image-Edit-2511-Lightning/resolve/main/Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors",
+         "directory": "loras"
+        }
+       ]
+      },
+      "widgets_values": [
+       "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors",
+       1.0
+      ],
+      "title": "4-step LoRA"
+     },
+     {
+      "id": 12,
+      "type": "TextEncodeQwenImageEditPlus",
+      "pos": [
+       3760,
+       0
+      ],
+      "size": [
+       340,
+       332
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "clip",
+        "type": "CLIP",
+        "link": 8
+       },
+       {
+        "name": "prompt",
+        "type": "STRING",
+        "link": 9,
+        "widget": {
+         "name": "prompt"
+        }
+       },
+       {
+        "name": "vae",
+        "type": "VAE",
+        "link": 10
+       },
+       {
+        "name": "image1",
+        "type": "IMAGE",
+        "link": 11
+       },
+       {
+        "name": "image2",
+        "type": "IMAGE",
+        "link": null
+       },
+       {
+        "name": "image3",
+        "type": "IMAGE",
+        "link": null
+       }
+      ],
+      "outputs": [
+       {
+        "name": "CONDITIONING",
+        "type": "CONDITIONING",
+        "links": [
+         15
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "TextEncodeQwenImageEditPlus"
+      },
+      "widgets_values": [
+       ""
+      ],
+      "title": "The instructions"
+     },
+     {
+      "id": 15,
+      "type": "FluxKontextMultiReferenceLatentMethod",
+      "pos": [
+       3760,
+       382
+      ],
+      "size": [
+       340,
+       118
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "conditioning",
+        "type": "CONDITIONING",
+        "link": 16
+       }
+      ],
+      "outputs": [
+       {
+        "name": "CONDITIONING",
+        "type": "CONDITIONING",
+        "links": [
+         21
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "FluxKontextMultiReferenceLatentMethod"
+      },
+      "widgets_values": [
+       "index_timestep_zero"
+      ]
+     },
+     {
+      "id": 14,
+      "type": "FluxKontextMultiReferenceLatentMethod",
+      "pos": [
+       4160,
+       0
+      ],
+      "size": [
+       340,
+       118
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "conditioning",
+        "type": "CONDITIONING",
+        "link": 15
+       }
+      ],
+      "outputs": [
+       {
+        "name": "CONDITIONING",
+        "type": "CONDITIONING",
+        "links": [
+         20
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "FluxKontextMultiReferenceLatentMethod"
+      },
+      "widgets_values": [
+       "index_timestep_zero"
+      ]
+     },
+     {
+      "id": 17,
+      "type": "KSampler",
+      "pos": [
+       5040,
+       0
+      ],
+      "size": [
+       340,
+       346
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 19
+       },
+       {
+        "name": "positive",
+        "type": "CONDITIONING",
+        "link": 20
+       },
+       {
+        "name": "negative",
+        "type": "CONDITIONING",
+        "link": 21
+       },
+       {
+        "name": "latent_image",
+        "type": "LATENT",
+        "link": 22
+       },
+       {
+        "name": "seed",
+        "type": "INT",
+        "widget": {
+         "name": "seed"
+        },
+        "link": 36
+       }
+      ],
+      "outputs": [
+       {
+        "name": "LATENT",
+        "type": "LATENT",
+        "links": [
+         23
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "KSampler"
+      },
+      "widgets_values": [
+       0,
+       "randomize",
+       4,
+       1.0,
+       "euler",
+       "simple",
+       1.0
+      ]
+     },
+     {
+      "id": 18,
+      "type": "VAEDecode",
+      "pos": [
+       5440,
+       0
+      ],
+      "size": [
+       340,
+       118
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "samples",
+        "type": "LATENT",
+        "link": 23
+       },
+       {
+        "name": "vae",
+        "type": "VAE",
+        "link": 24
+       }
+      ],
+      "outputs": [
+       {
+        "name": "IMAGE",
+        "type": "IMAGE",
+        "links": [
+         26
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "VAEDecode"
+      },
+      "widgets_values": []
+     },
+     {
+      "id": 20,
+      "type": "ImageUpscaleWithModel",
+      "pos": [
+       6320,
+       0
+      ],
+      "size": [
+       340,
+       118
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "upscale_model",
+        "type": "UPSCALE_MODEL",
+        "link": 25
+       },
+       {
+        "name": "image",
+        "type": "IMAGE",
+        "link": 26
+       }
+      ],
+      "outputs": [
+       {
+        "name": "IMAGE",
+        "type": "IMAGE",
+        "links": [
+         27
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "ImageUpscaleWithModel"
+      },
+      "widgets_values": []
+     },
+     {
+      "id": 21,
+      "type": "ImageScaleBy",
+      "pos": [
+       6720,
+       0
+      ],
+      "size": [
+       340,
+       142
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "image",
+        "type": "IMAGE",
+        "link": 27
+       }
+      ],
+      "outputs": [
+       {
+        "name": "IMAGE",
+        "type": "IMAGE",
+        "links": [
+         30
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "ImageScaleBy"
+      },
+      "widgets_values": [
+       "lanczos",
+       0.5
+      ]
+     }
+    ],
+    "groups": [
+     {
+      "title": "Models",
+      "bounding": [
+       -30,
+       -70,
+       1600,
+       630
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Photograph",
+      "bounding": [
+       1650,
+       -70,
+       800,
+       244
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "What to do",
+      "bounding": [
+       2530,
+       -70,
+       2000,
+       634
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Restore",
+      "bounding": [
+       4610,
+       -70,
+       1200,
+       456
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Enlarge",
+      "bounding": [
+       5890,
+       -70,
+       1200,
+       252
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     }
+    ],
+    "links": [
+     {
+      "id": 1,
+      "origin_id": 1,
+      "origin_slot": 0,
+      "target_id": 4,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 2,
+      "origin_id": 4,
+      "origin_slot": 0,
+      "target_id": 5,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 3,
+      "origin_id": 5,
+      "origin_slot": 0,
+      "target_id": 6,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 4,
+      "origin_id": -10,
+      "origin_slot": 0,
+      "target_id": 8,
+      "target_slot": 0,
+      "type": "IMAGE"
+     },
+     {
+      "id": 5,
+      "origin_id": 9,
+      "origin_slot": 0,
+      "target_id": 10,
+      "target_slot": 0,
+      "type": "STRING"
+     },
+     {
+      "id": 6,
+      "origin_id": 9,
+      "origin_slot": 0,
+      "target_id": 11,
+      "target_slot": 0,
+      "type": "STRING"
+     },
+     {
+      "id": 7,
+      "origin_id": 10,
+      "origin_slot": 0,
+      "target_id": 11,
+      "target_slot": 1,
+      "type": "STRING"
+     },
+     {
+      "id": 8,
+      "origin_id": 2,
+      "origin_slot": 0,
+      "target_id": 12,
+      "target_slot": 0,
+      "type": "CLIP"
+     },
+     {
+      "id": 9,
+      "origin_id": 11,
+      "origin_slot": 0,
+      "target_id": 12,
+      "target_slot": 1,
+      "type": "COMFY_MATCHTYPE_V3"
+     },
+     {
+      "id": 10,
+      "origin_id": 3,
+      "origin_slot": 0,
+      "target_id": 12,
+      "target_slot": 2,
+      "type": "VAE"
+     },
+     {
+      "id": 11,
+      "origin_id": 8,
+      "origin_slot": 0,
+      "target_id": 12,
+      "target_slot": 3,
+      "type": "IMAGE"
+     },
+     {
+      "id": 12,
+      "origin_id": 2,
+      "origin_slot": 0,
+      "target_id": 13,
+      "target_slot": 0,
+      "type": "CLIP"
+     },
+     {
+      "id": 13,
+      "origin_id": 3,
+      "origin_slot": 0,
+      "target_id": 13,
+      "target_slot": 1,
+      "type": "VAE"
+     },
+     {
+      "id": 14,
+      "origin_id": 8,
+      "origin_slot": 0,
+      "target_id": 13,
+      "target_slot": 2,
+      "type": "IMAGE"
+     },
+     {
+      "id": 15,
+      "origin_id": 12,
+      "origin_slot": 0,
+      "target_id": 14,
+      "target_slot": 0,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 16,
+      "origin_id": 13,
+      "origin_slot": 0,
+      "target_id": 15,
+      "target_slot": 0,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 17,
+      "origin_id": 8,
+      "origin_slot": 0,
+      "target_id": 16,
+      "target_slot": 0,
+      "type": "IMAGE"
+     },
+     {
+      "id": 18,
+      "origin_id": 3,
+      "origin_slot": 0,
+      "target_id": 16,
+      "target_slot": 1,
+      "type": "VAE"
+     },
+     {
+      "id": 19,
+      "origin_id": 6,
+      "origin_slot": 0,
+      "target_id": 17,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 20,
+      "origin_id": 14,
+      "origin_slot": 0,
+      "target_id": 17,
+      "target_slot": 1,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 21,
+      "origin_id": 15,
+      "origin_slot": 0,
+      "target_id": 17,
+      "target_slot": 2,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 22,
+      "origin_id": 16,
+      "origin_slot": 0,
+      "target_id": 17,
+      "target_slot": 3,
+      "type": "LATENT"
+     },
+     {
+      "id": 23,
+      "origin_id": 17,
+      "origin_slot": 0,
+      "target_id": 18,
+      "target_slot": 0,
+      "type": "LATENT"
+     },
+     {
+      "id": 24,
+      "origin_id": 3,
+      "origin_slot": 0,
+      "target_id": 18,
+      "target_slot": 1,
+      "type": "VAE"
+     },
+     {
+      "id": 25,
+      "origin_id": 19,
+      "origin_slot": 0,
+      "target_id": 20,
+      "target_slot": 0,
+      "type": "UPSCALE_MODEL"
+     },
+     {
+      "id": 26,
+      "origin_id": 18,
+      "origin_slot": 0,
+      "target_id": 20,
+      "target_slot": 1,
+      "type": "IMAGE"
+     },
+     {
+      "id": 27,
+      "origin_id": 20,
+      "origin_slot": 0,
+      "target_id": 21,
+      "target_slot": 0,
+      "type": "IMAGE"
+     },
+     {
+      "id": 30,
+      "origin_id": 21,
+      "origin_slot": 0,
+      "target_id": -20,
+      "target_slot": 0,
+      "type": "IMAGE"
+     },
+     {
+      "id": 32,
+      "origin_id": -10,
+      "origin_slot": 1,
+      "target_id": 9,
+      "target_slot": 0,
+      "type": "STRING"
+     },
+     {
+      "id": 33,
+      "origin_id": -10,
+      "origin_slot": 2,
+      "target_id": 11,
+      "target_slot": 2,
+      "type": "BOOLEAN"
+     },
+     {
+      "id": 34,
+      "origin_id": -10,
+      "origin_slot": 3,
+      "target_id": 13,
+      "target_slot": 5,
+      "type": "STRING"
+     },
+     {
+      "id": 35,
+      "origin_id": -10,
+      "origin_slot": 4,
+      "target_id": 1,
+      "target_slot": 0,
+      "type": "COMBO"
+     },
+     {
+      "id": 36,
+      "origin_id": -10,
+      "origin_slot": 5,
+      "target_id": 17,
+      "target_slot": 4,
+      "type": "INT"
+     }
+    ],
+    "extra": {}
+   }
+  ]
+ }
+}
