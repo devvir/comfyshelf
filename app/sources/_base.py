@@ -7,6 +7,8 @@ import urllib.request
 from dataclasses import dataclass, field
 from typing import Callable
 
+from .. import media
+
 TIMEOUT = 15
 
 
@@ -48,7 +50,7 @@ def get_json(url: str, headers: dict | None = None) -> object:
         return json.loads(r.read())
 
 
-MODEL_FILE = re.compile(r"\.(safetensors|sft|ckpt|pt|pth|gguf|onnx)$", re.I)
+MODEL_FILE = re.compile("(" + "|".join(re.escape(x) for x in media.MODEL_EXT if x != ".bin") + ")$", re.I)  # (media.py; a .bin on a model page is seldom the model)
 SHARD = re.compile(r"-\d{5}-of-\d{5}\.", re.I)  # a piece of a split model: not one to download alone
 
 # which folder of the models folder a file goes in, from words in its name, kind and tags (first match wins)

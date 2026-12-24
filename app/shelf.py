@@ -13,7 +13,7 @@ import re
 import time
 from pathlib import Path
 
-from . import comfy, db, families, loading, whole
+from . import comfy, db, families, loading, media, whole
 from .anatomy import Anatomy
 from .families import FAMILIES
 from .graph import Graph
@@ -22,7 +22,7 @@ from .workflow import add_lora
 # the inputs that name a model file. model_name is the upscalers' (UpscaleModelLoader, LatentUpscaleModelLoader); other
 # nodes use it for a name that is not a file (an online model), so it counts only when it has a model file's ending
 FILE_KEYS = ("ckpt_name", "unet_name", "clip_name", "clip_name1", "clip_name2", "clip_name3", "clip_name4", "vae_name", "lora_name", "model_name")
-MODEL_FILE = re.compile(r"\.(safetensors|sft|ckpt|pt|pth|bin|gguf|onnx)$", re.I)
+MODEL_FILE = re.compile("(" + "|".join(re.escape(x) for x in media.MODEL_EXT) + ")$", re.I)  # (media.py)
 
 
 def names_file(key: str, v: object) -> bool:

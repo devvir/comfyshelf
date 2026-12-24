@@ -13,11 +13,11 @@ import urllib.error
 import urllib.parse
 from dataclasses import asdict, dataclass
 
-from .. import db, events, manager
+from .. import db, events, manager, media
 from . import civitai
 from ._base import Site
 
-SUFFIXES = (".safetensors", ".sft", ".ckpt", ".pt", ".pth", ".gguf", ".onnx", ".bin")
+SUFFIXES = media.MODEL_EXT  # (media.py)
 AGAIN = 24 * 3600  # a known model is asked about again (a newer version?) after a day
 
 

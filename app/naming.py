@@ -12,6 +12,8 @@ import json
 import re
 from pathlib import Path
 
+from . import media
+
 SHORT = 8
 _BAD = re.compile(r'[/\\\x00-\x1f]')
 
@@ -92,7 +94,7 @@ def next_free(directory: Path, base: str, ext: str, taken: set[str]) -> Path:
 
 
 # ---------------------------------------------------------------- where an image lives: output/<kind>/<collection>/<hash>.<ext>
-KINDS = {"videos": (".mp4", ".webm", ".mov", ".mkv", ".gif"), "3d": (".glb", ".gltf", ".obj", ".ply", ".fbx")}
+KINDS = {"videos": (*media.VIDEO_EXT, ".gif"), "3d": (".glb", ".gltf", ".obj", ".ply", ".fbx")}  # (an animated GIF is filed with the videos, shown as a picture)
 HASH_LEN = 16
 
 

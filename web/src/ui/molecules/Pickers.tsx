@@ -1,6 +1,7 @@
 // Picking from ComfyUI's lists and the app's own choices: ComfySelect (a model, sampler, scheduler or LoRA),
 // LoraList (LoRAs with a strength each), SeedsPicker,
 // ScopePicker (which images), StarRating, and OrderedPicker (up to N fields, in order).
+import { MODEL_FILE } from '../../lib/format';
 import { useRef, useState } from 'react';
 import { Group, Popover, Stack, Text, UnstyledButton } from '@mantine/core';
 import { Button, Dropdown, GhostButton, Icon, IconButton, NumberField, Radio, RadioGroup, TextField, Tip, type DropdownProps } from '../atoms';
@@ -14,7 +15,7 @@ export function ComfySelect(p: DropdownProps) {
   return <Dropdown searchable nothingFoundMessage="No match" maxDropdownHeight={420} {...p} data={plainNames(data as DropdownProps['data'])} />;
 }
 
-const EXT = /\.(safetensors|ckpt|pt|pth|bin|gguf|sft)$/i;
+const EXT = MODEL_FILE;
 /** File names shown without their extension (the value keeps it: it is the file). Two files that differ only by
  * their extension keep theirs, so they can be told apart. */
 function plainNames(data: DropdownProps['data']): DropdownProps['data'] {

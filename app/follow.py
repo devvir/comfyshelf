@@ -11,10 +11,10 @@ In order, for each model a template's loader names:
 What is left is missing, and the window offers it for download."""
 from __future__ import annotations
 
-from . import canvas, families, loading
+from . import canvas, families, loading, media
 
 UNET = ("UNETLoader", "UnetLoaderGGUF")
-MODEL_FILE = (".safetensors", ".gguf", ".ckpt", ".pt", ".pth", ".bin", ".sft")
+MODEL_FILE = media.MODEL_EXT  # (media.py)
 
 
 def _nodes(wf: dict) -> list[dict]:

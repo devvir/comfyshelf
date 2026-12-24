@@ -1,6 +1,7 @@
 // The canvas's nodes: an engine node (inputs on the left, outputs on the right, then its widgets, then the
 // images it made), a note, a reroute, a group's frame. Each widget that sets an input has its own socket, so
 // a link can feed it instead.
+import { AUDIO_FILE, VIDEO_FILE } from '../../lib/format';
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Handle, NodeResizeControl, NodeResizer, Position, ResizeControlVariant, useUpdateNodeInternals, type NodeProps } from '@xyflow/react';
 import { useCanvasNodes } from '../../api/queries';
@@ -40,7 +41,7 @@ const status = (id: number) => (st: CanvasState) => {
 };
 
 type Ui = { images?: Media[]; gifs?: Media[]; video?: Media[]; audio?: Media[]; text?: unknown[] };
-const VIDEO = /\.(mp4|webm|mov|mkv)$/i, AUDIO = /\.(flac|mp3|wav|ogg|opus|m4a)$/i;
+const VIDEO = VIDEO_FILE, AUDIO = AUDIO_FILE;
 
 /** What a node showed after running: images, videos, sounds, texts. */
 function Outputs({ id }: { id: number }) {

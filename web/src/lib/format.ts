@@ -45,8 +45,12 @@ export function aliasParts(a: string | null | undefined): [string, string] {
 
 /** A file's name without its folders. */
 export const baseName = (f: string) => f.replace(/^.*[\\/]/, '');
+/** What a file is, by its name: one list for each (the server's are app/media.py's). */
+export const MODEL_FILE = /\.(safetensors|sft|ckpt|pt|pth|gguf|bin|onnx)$/i;
+export const VIDEO_FILE = /\.(mp4|webm|mov|mkv)$/i;
+export const AUDIO_FILE = /\.(flac|mp3|wav|ogg|opus|m4a)$/i;
 /** A model or LoRA file as names show it: no folder, no extension. */
-export const shortName = (f: string) => baseName(f).replace(/\.(safetensors|ckpt|pt|pth|bin|gguf|sft)$/i, '');
+export const shortName = (f: string) => baseName(f).replace(MODEL_FILE, '');
 
 /** Natural A-Z: case ignored, numbers as numbers. */
 export const natural = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
@@ -59,7 +63,7 @@ export const light = (file: string) => file.replace(/^\/file\//, '/preview/');
 /** A size in short form: 2.1 GB, 340 MB, 12 KB. */
 export const bytes = (n: number | null | undefined) => n == null ? '' : n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`;
 /** A video, by its file's name: shown playing where an image is shown still. */
-export const isVideo = (path: string | null | undefined) => !!path && /\.(mp4|webm|mov|mkv)$/i.test(path);
+export const isVideo = (path: string | null | undefined) => !!path && VIDEO_FILE.test(path);
 /** What gallery files are called in a sentence, by what they are: "image", "video", or "file" for some of each. */
 export const noun = (files: { path?: string | null }[]) => {
   const videos = files.filter(f => isVideo(f.path)).length;

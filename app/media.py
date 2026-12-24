@@ -16,7 +16,27 @@ FRAME_AT = 1 / 3  # the thumbnail's frame: this far into the video (its start is
 
 
 KINDS = {"images": "Images", "videos": "Videos"}  # images.kind: what the gallery shows one at a time
-VIDEO_NODES = ("SaveVideo", "SaveWEBM", "VHS_VideoCombine")  # what saves a job's result as a video
+MODEL_EXT = (".safetensors", ".sft", ".ckpt", ".pt", ".pth", ".gguf", ".bin", ".onnx")  # a model file, of any kind
+# the nodes that load and save each kind of file: what a workflow makes from what (converting.kind_of) and what a
+# job's card is (kind_of_graph) are read from these
+IMAGE_IN = frozenset({"LoadImage"})
+VIDEO_IN = frozenset({"LoadVideo", "VHS_LoadVideo", "VHS_LoadVideoPath"})
+IMAGE_OUT = frozenset({"SaveImage"})
+VIDEO_OUT = frozenset({"SaveVideo", "SaveWEBM", "SaveAnimatedWEBP", "SaveAnimatedPNG", "VHS_VideoCombine"})
+
+
+def is_model_file(name: object) -> bool:
+    return isinstance(name, str) and name.lower().endswith(MODEL_EXT)
+
+
+def node_types(wf: dict | None) -> list[str]:
+    """Every node's type, of a workflow file (with its subgraphs) or a job (API format)."""
+    if not isinstance(wf, dict):
+        return []
+    if isinstance(wf.get("nodes"), list):
+        subs = ((wf.get("definitions") or {}).get("subgraphs") or [])
+        return [n.get("type", "") for n in wf["nodes"]] + [n.get("type", "") for s in subs for n in s.get("nodes") or []]
+    return [n.get("class_type", "") for n in wf.values() if isinstance(n, dict)]
 
 
 def is_video(path: str | Path) -> bool:
@@ -29,9 +49,9 @@ def kind(path: str | Path) -> str:
 
 
 def kind_of_graph(graph: dict | None) -> str:
-    """What a job will make (its card while it waits or runs), by the node that saves its result."""
-    nodes = graph.values() if isinstance(graph, dict) else ()
-    return "videos" if any(isinstance(n, dict) and n.get("class_type") in VIDEO_NODES for n in nodes) else "images"
+    """What a workflow or a job makes (a job's card while it waits or runs): "videos" or "images", by the node that
+    saves its result."""
+    return "videos" if any(t in VIDEO_OUT for t in node_types(graph)) else "images"
 
 
 def info(path: str | Path) -> tuple[dict[str, str], int, int]:

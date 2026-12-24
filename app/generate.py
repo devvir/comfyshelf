@@ -302,8 +302,8 @@ def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None 
         flows.insert(0, {"name": OWN, "graph": gen or src, "error": None, "anatomy": Anatomy(gen) if gen else sa,
                          "label": f"This {'video' if _is_video_row(row) else 'image'}'s generation" if gen else None})
         if gen or src:  # the window keeps to what its source is: a video is offered no picture workflow, and back
-            makes = converting.makes(gen or src)
-            flows = [w for w in flows if w["name"] == OWN or not w["graph"] or converting.makes(w["graph"]) == makes]
+            makes = media.kind_of_graph(gen or src)
+            flows = [w for w in flows if w["name"] == OWN or not w["graph"] or media.kind_of_graph(w["graph"]) == makes]
 
     warning = None
     if name and name.startswith(FILE) and shelf and shelf.root and users.is_root():  # opened by you (root's own folder): it must be for this family

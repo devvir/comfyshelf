@@ -23,9 +23,8 @@ Places that each work this out:
 - `app/generate.py` `choose`: which workflows can take a file of a kind (the error "for diffusion models"), which
   disagreed with `set_model` and sent a video's New task to txt2img.
 
-Status: open. Owner: one module (`app/loading.py`) with the table of loader classes per file kind and one function
-that sets a file on a loader node; `set_model`, `_companions`, `shelf.create`, `canvas.gguf_loaders`, `follow` and
-`choose` call it.
+Status: done. Owner: `app/loading.py` (the loader classes per file kind, `put`, `can_load`, `ggufs`); every place
+above calls it; `tests/test_loading.py` pins the rule.
 
 ## 2. What kind of file a path is (picture, video, audio, model)
 
@@ -36,8 +35,10 @@ that sets a file on a loader node; `set_model`, `_companions`, `shelf.create`, `
   `web/src/features/queue/Cards.tsx` `short`, `web/src/features/canvas/Missing.tsx`. Each list differs (.bin, .sft,
   .onnx, .pth come and go).
 
-Status: open. Owner: `app/media.py` for the server, one list each, sent to the page with the settings it reads at
-start, so the page does not keep its own copy; `lib/format.ts` on the page reads them.
+Status: done for the server (`app/media.py` `MODEL_EXT`, `VIDEO_EXT`; the others read them; naming.py files a GIF
+with the videos on purpose). The page has one copy of its own, `lib/format.ts` (`MODEL_FILE`, `VIDEO_FILE`,
+`AUDIO_FILE`), which every view reads. Still two lists (server and page): to close, the server could send its lists
+with the page's start-up settings.
 
 ## 3. What a workflow makes from what (t2i, i2i, t2v, i2v, v2v), and which nodes load and save pictures
 
@@ -45,8 +46,10 @@ start, so the page does not keep its own copy; `lib/format.ts` on the page reads
   `app/routes/applying.py`, `app/pipeline.py`, `app/inspection/jobs.py`, `app/enhance.py`, `app/inpaint.py`,
   `app/prompting`: each names LoadImage, SaveImage, SaveVideo... for itself.
 
-Status: open. Owner: one table of the node classes that load and save each kind of file; `kind_of` and `from_text`
-read it.
+Status: partly done. The tables of the nodes that load and save each kind of file are `app/media.py`'s
+(`IMAGE_IN`, `VIDEO_IN`, `IMAGE_OUT`, `VIDEO_OUT`, `node_types`); `converting.kind_of` and `media.kind_of_graph`
+read them (the second had its own, shorter list). Open: `generate.py` decides "a picture made from noise is text to
+image, whatever guides it" (`made.from_text`) beside `kind_of`, a second answer to what a picture workflow is.
 
 ## 4. Which family a model file belongs to
 

@@ -6,24 +6,13 @@ from __future__ import annotations
 
 import json
 
-from . import templates
+from . import media, templates
+from .media import IMAGE_IN, VIDEO_IN, VIDEO_OUT  # noqa: F401 (the tables are media's; named here too)
 
 TEMPLATE = "template:"  # New task's workflow name for a template: "template:<path>" (templates.file), or
 PARTS = "?parts="       # "template:<path>?parts=N" for one made in as many parts as chosen (its shelf's choose_parts)
-IMAGE_IN = {"LoadImage"}
-VIDEO_OUT = {"SaveVideo", "SaveWEBM", "SaveAnimatedWEBP", "SaveAnimatedPNG", "VHS_VideoCombine"}
-VIDEO_IN = {"LoadVideo", "VHS_LoadVideo", "VHS_LoadVideoPath"}
 
-
-def _types(wf: dict) -> list[str]:
-    """Every node's type, of a workflow file (with its subgraphs) or a job (API format)."""
-    if isinstance(wf.get("nodes"), list):
-        subs = ((wf.get("definitions") or {}).get("subgraphs") or [])
-        return [n.get("type", "") for n in wf["nodes"]] + [n.get("type", "") for s in subs for n in s.get("nodes") or []]
-    return [n.get("class_type", "") for n in wf.values() if isinstance(n, dict)]
-
-
-IMAGE_OUT = {"SaveImage"}
+_types = media.node_types
 KINDS = {"t2i": "Text to image", "i2i": "Image to image", "t2v": "Text to video", "i2v": "Image to video", "v2v": "Video to video"}
 
 
@@ -34,11 +23,6 @@ def kind_of(wf: dict) -> str:
     out = "v" if any(t in VIDEO_OUT for t in types) else "i"
     into = "v" if any(t in VIDEO_IN for t in types) else "i" if any(t in IMAGE_IN for t in types) else "t"
     return f"{into}2{out}"
-
-
-def makes(wf: dict) -> str:
-    """What a workflow saves: "video" or "image" (kind_of's second half)."""
-    return "video" if kind_of(wf).endswith("v") else "image"
 
 
 def own_model(wf: dict) -> str | None:

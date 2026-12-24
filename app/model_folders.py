@@ -14,12 +14,12 @@ import logging
 import os
 from pathlib import Path
 
-from . import db, families, shelf
+from . import db, families, media, shelf
 
 log = logging.getLogger("comfyshelf.models")
 
 KINDS = ("checkpoints", "diffusion_models", "unet", "loras")  # the kinds of model that have a family
-MODEL = (".safetensors", ".sft", ".ckpt", ".pt", ".pth", ".gguf")
+MODEL = media.MODEL_EXT  # (media.py: what a model file is)
 
 unmoved: list[str] = []  # what could not go into its family's folder (a different file of that name is there)
 

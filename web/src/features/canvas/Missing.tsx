@@ -1,6 +1,7 @@
 // What a workflow needs that the engine lacks: node types (the packs that have them, from ComfyUI-Manager's map,
 // installed from here) and model files (one you have instead, the workflow's own link, one found in the model
 // sources, or a link you give; nothing is downloaded without a click).
+import { MODEL_FILE } from '../../lib/format';
 import { useEffect, useMemo, useState } from 'react';
 import { useCanvasNodes, useDownloads } from '../../api/queries';
 import { askText, Button, Code, Dialog, ComfySelect, Group, Hint, ProgressBar, Table } from '../../ui';
@@ -33,7 +34,7 @@ export function modelsOf(wf: Workflow, defs: Record<string, NodeDef>, layouts: L
   const subs = definitions(wf), types = new Set<string>(), files: (File & { here: boolean })[] = [];
   const consider = (n: WfNode, input: string, v: unknown) => {
     const spec = new Map(inputSpecs(defs[n.type])).get(input);
-    if (!spec || specType(spec) !== 'COMBO' || typeof v !== 'string' || !/\.(safetensors|ckpt|pt|pth|bin|gguf|sft|onnx)$/i.test(v)) return;
+    if (!spec || specType(spec) !== 'COMBO' || typeof v !== 'string' || !MODEL_FILE.test(v)) return;
     const o = specOpts(spec), models = (n.properties?.models as { name: string; url: string; directory: string }[] | undefined) ?? [];
     if (o.image_upload || o.remote) return;
     const m = models.find(x => x.name === v || v.endsWith('/' + x.name));
