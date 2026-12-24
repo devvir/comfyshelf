@@ -450,8 +450,14 @@ def main(port: int) -> None:
     web_app.app.router.routes.insert(0, web_app.app.router.routes.pop())
     db.set_setting(db.connect(), "import_offered", "1")  # answered (start.spec.ts offers it again)
     db.connect().commit()
-    kept = {t: [tuple(r) for r in db.connect().execute(f"SELECT * FROM {t}")] for t in ("settings", "attribute_values", "attribute_defs", "attribute_show", "attribute_modules", "attribute_off",
-                                                                                         "inspections", "inspect_jobs")}
+    # every table as it is at the start, put back by each reset: what one test wrote (a rating, a note, a correction
+    # of the prompt helper) is never there for the next. The images, the queue and its submissions are put back their
+    # own way below; SQLite's own tables and the search index's are kept by SQLite.
+    own = {"images", "queue", "submissions"}
+    virtual = [r[0] for r in db.connect().execute("SELECT name FROM sqlite_master WHERE type = 'table' AND sql LIKE 'CREATE VIRTUAL%'")]
+    tables = [r[0] for r in db.connect().execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND sql NOT LIKE 'CREATE VIRTUAL%'")
+              if r[0] not in own and not any(r[0].startswith(v + "_") for v in virtual)]
+    kept = {t: [tuple(r) for r in db.connect().execute(f"SELECT * FROM {t}")] for t in tables}
     models_at_start = {p for p in (TMP / "models").rglob("*") if p.is_file()}
 
     def reset():

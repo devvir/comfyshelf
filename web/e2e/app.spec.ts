@@ -2620,6 +2620,7 @@ test('a template window: a missing model drops away when another is picked for i
 });
 
 test('a video plays in the side panel, fits it, and zooms as a picture does', async ({ browser }) => {
+  test.setTimeout(75_000);  // many steps: about 25 seconds on a quiet machine
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 },  // the page's requests, seen by the test (not by the app's worker)
     storageState: { cookies: [], origins: [{ origin: new URL(test.info().project.use.baseURL!).origin, localStorage: [{ name: 'comfyshelf', value: '{"state":{"tab":"gallery"},"version":0}' }] }] } });
   const page = await ctx.newPage();
@@ -2905,7 +2906,8 @@ test('Tools > Models with an archive folder: archive a model, its row saying it 
     const tab = (name: string) => page.locator('.mantine-SegmentedControl-label', { hasText: new RegExp(`^${name}$`) }).click();
     await tab('Folders');
     await expect(page.getByText('Folder 2', { exact: true }).first()).toBeVisible();  // (its section, and a choice of Downloads go to)
-    await expect(page.getByText('Archive models unused for', { exact: true })).toBeVisible();
+    await expect(page.getByText('Verify stored files in the background', { exact: true })).toBeVisible();
+    await expect(page.getByText('Archive models unused for', { exact: true })).toHaveCount(0);  // the size alone decides
     await tab('Denoisers');
     // the file names keep a readable width beside the archive's buttons
     expect((await page.locator('tr').filter({ hasText: 'juggernautXL_ragnarok' }).locator('td').first().boundingBox())!.width).toBeGreaterThan(160);
