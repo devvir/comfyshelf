@@ -133,10 +133,8 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
     if (!t || !form || !base.current || !baseT.current) return false;
     if (batch) return batchModel || Object.keys((req as any)?.settings || {}).length > 0 || (req as any)?.loras?.length > 0
       || !!(req as any)?.prompt || !!(req as any)?.prompt_add || !!(req as any)?.size;
-    const b = base.current, bt = baseT.current, p = bt.prompt;
-    const promptChanged = t.prompt.editable && (t.prompt.kind === 'gl' ? form.prompt.g !== p.g || form.prompt.l !== p.l : form.prompt.positive !== p.positive)
-      || (t.prompt.editable && p.negative_used && form.prompt.negative !== p.negative);
-    return t.workflow !== 'own' || t.model !== bt.model || !!promptChanged || (t.resizable && (form.size[0] !== b.size[0] || form.size[1] !== b.size[1]))
+    const b = base.current, bt = baseT.current;
+    return t.workflow !== 'own' || t.model !== bt.model || promptChanged(t, form, bt) || (t.resizable && (form.size[0] !== b.size[0] || form.size[1] !== b.size[1]))
       || bt.settings.some(x => form.settings[x.key] !== x.value) || !sameLoras(form.loras.filter(l => l.name), bt.loras);
   }, [tq.data, form, batch, batchModel, req]);
   useEffect(() => {

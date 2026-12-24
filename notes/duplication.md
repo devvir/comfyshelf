@@ -107,6 +107,23 @@ what the New task redesign's single template contract is for (one configuration 
 
 Status: open, with the New task redesign.
 
+## 10. A field drawn from a declared input, three times on the page
+
+- `ui/molecules/Fields.tsx` `ValueField` (an input as ComfyUI declares it, as the server sends it: template windows),
+  `features/canvas/Widget.tsx` `SpecField` (the same from ComfyUI's raw spec, with fields that keep the typing when
+  the workflow changes around them), and `features/inspect/Checker.tsx` (a checker's options: toggle, choice, text).
+- Not the same input shape, and the canvas's field keeps what is typed while the workflow updates, which the others
+  lack. To close: one field per kind of value in `ui/molecules/Fields.tsx`, with the canvas's typing-safe text field
+  as the one text field, each caller translating its spec into one shape.
+
+Status: open.
+
+## 11. New task's "the prompt is not the source's any more"
+
+`form.ts` `promptChanged`, and the same expression written out again inside `NewTask.tsx`.
+
+Status: done (NewTask uses `promptChanged`).
+
 ## Found but not yet looked into
 
 - The "images" a server message counts are worked out in each route; the page's `things()` covers only the page.
