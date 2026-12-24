@@ -61,6 +61,7 @@ def _engines() -> engines_.Engines:
 
 
 engines = engines_.machine = _engines()
+engines_.share_answers(engines)  # an engine that does not answer leaves what the nodes are to another
 comfy_client = engines.first.client  # what is not a job (nodes, models, uploads) asks the first: every engine has the same
 # started with the web app. One engine: its own monitor, as ever; several: all of them, asked as one
 monitor = engines.first.monitor if len(engines) == 1 and not engines.side else engines_.Monitors(engines)

@@ -337,6 +337,14 @@ class Monitors:
                 "task": task, "tasks": tasks}
 
 
+def share_answers(all_: Engines) -> None:
+    """What ComfyUI's nodes are is the same on every card's engine of a machine (one image, one models folder): an
+    engine that does not answer leaves the question to another (comfy.Client._ask). Said once, of the machine's
+    engines (context.py)."""
+    for e in all_.all:
+        e.client.others = lambda e=e: [o.client for o in all_.all if o is not e and not o.silent_since]
+
+
 def some(given) -> Engines:
     """Engines, from what a caller has: the engines themselves, or one client (the app's first engine, which stands
     for all of them; or a test's own)."""

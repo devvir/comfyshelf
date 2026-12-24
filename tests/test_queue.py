@@ -2160,3 +2160,24 @@ def test_memory_is_kept_for_another_cards_job_only_while_it_reads_its_models_in(
     other = next(e for e in all_ if e is not took)
     assert other.loading_until > time.time()
     jobqueue.stop(c, all_)
+
+
+def test_what_the_nodes_are_is_asked_of_another_engine_when_the_first_does_not_answer(two):
+    """A window that reads a workflow needs the nodes' definitions. They are the same on every engine of the machine:
+    with the first engine silent (loading a model, restarting), another one says them. What only that engine can do
+    (run a job) still says it is not reachable."""
+    c, fcs, all_ = two
+    engines.share_answers(all_)  # (as the app does of the machine's engines)
+    first, other = all_.all[0].client, all_.all[1].client
+    there = other.object_info(cache_s=0)
+    assert there and "KSampler" in there
+    first.timeout = 0.5
+    first.set_url("http://127.0.0.1:9")  # nothing answers there
+    assert first.object_info(cache_s=0) == there
+    assert first.node("KSampler", cache_s=0) == there["KSampler"]
+    assert first.known(("KSampler",)).node("KSampler") == there["KSampler"]  # and for a request that must not wait
+    with pytest.raises(comfy.ComfyError, match="not reachable"):
+        first.queue_prompt({"1": {"class_type": "KSampler", "inputs": {}}})
+    other.set_url("http://127.0.0.1:9")
+    with pytest.raises(comfy.ComfyError, match="not reachable at http://127.0.0.1:9"):
+        first.object_info(cache_s=0)

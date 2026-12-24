@@ -13,6 +13,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from . import shelf_token
 
@@ -104,6 +105,25 @@ class Client:
                 pass  # not kept: the next run asks the engine, as it would have anyway
         threading.Timer(1.0, save).start()
 
+    # the machine's other engines (engines.Engines says which): the same ComfyUI, nodes and model folders
+    others: Callable[[], Iterable["Client"]] = staticmethod(lambda: ())
+
+    def _ask(self, path: str):
+        """GET, for what ComfyUI offers. What its nodes are (/object_info) is the same on every engine of the
+        machine: when this one does not answer (busy loading a model, swapped out, restarting), another one is
+        asked, rather than the window that needs it failing. Only when none answers is this one's silence said."""
+        try:
+            return self._req("GET", path)
+        except ComfyError as e:
+            if not path.startswith("/object_info") or str(e).startswith("ComfyUI answered"):
+                raise
+            for other in self.others():
+                try:
+                    return other._req("GET", path)
+                except ComfyError:
+                    continue
+            raise
+
     def _req(self, method: str, path: str, body: dict | None = None):
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(self.url + path, data=data, method=method, headers={"content-type": "application/json", **shelf_token.headers()})
@@ -159,7 +179,7 @@ class Client:
             if not hit and path in self._before:  # said before a restart: given at once, and asked for again
                 self._refresh(path)
                 return self._before[path]
-        v = self._req("GET", path)
+        v = self._ask(path)
         if cache_s:
             self._store(path, v)
         return v
@@ -171,7 +191,7 @@ class Client:
             if not hit and path in self._before:  # said before a restart: given while the engine says it again
                 hit = (0.0, self._before[path])
             if not hit and path in self._needed:
-                self._store(path, self._req("GET", path))
+                self._store(path, self._ask(path))
                 hit = self._cache[path]
             if not hit or time.time() - hit[0] >= cache_s:
                 self._refresh(path)
@@ -188,7 +208,7 @@ class Client:
 
         def run():
             try:
-                self._store(path, self._req("GET", path))
+                self._store(path, self._ask(path))
             except ComfyError:
                 pass  # not answering: what is kept stays, and the next call that must have it says so
             finally:
