@@ -63,9 +63,9 @@ export function PacksFor({ types, onClose }: { types: string[]; onClose: () => v
   const row = ([url, p]: [string, { title: string; stars?: number; types: string[] }]) => <tr key={url}>
     <td style={{ width: 1 }}><Check aria-label={p.title} checked={picked.has(url)} disabled={busy}
       onChange={on => setPicked(x => { const n = new Set(x); if (on) n.add(url); else n.delete(url); return n; })} /></td>
-    <td><Link href={url}>{p.title}</Link><Hint>{short(url)}</Hint></td>
+    <td style={{ flex: 1, overflowWrap: 'anywhere' }}><Link href={url}>{p.title}</Link><Hint>{short(url)}</Hint></td>
     <td className={s.typesCell}>{starsText(p.stars)}</td>
-    <td className={s.typesCell}>{p.types.join(', ')}</td>
+    <td className={s.typesCell} data-row>{p.types.join(', ')}</td>
   </tr>;
   const none = types.filter(t => found && !found[t]?.length);
   const install = async () => {
@@ -75,10 +75,10 @@ export function PacksFor({ types, onClose }: { types: string[]; onClose: () => v
   return <>
     {error && <Notice>{error}</Notice>}
     {!found && !error && <Hint>Finding node packs...</Hint>}
-    <Table><tbody>{main.map(row)}</tbody></Table>
+    <Table stacked><tbody>{main.map(row)}</tbody></Table>
     {rest.length > 0 && <Group gap={4} mt="sm"><ExpandButton open={others} onToggle={() => setOthers(x => !x)} label="Other packs with these nodes" />
       <Hint>Other packs with these nodes ({rest.length})</Hint></Group>}
-    {others && <Table><tbody>{rest.map(row)}</tbody></Table>}
+    {others && <Table stacked><tbody>{rest.map(row)}</tbody></Table>}
     {none.length > 0 && <Hint mt="sm">No known pack provides: {none.join(', ')}</Hint>}
     {phase === 'failed' && <Notice>The install failed. The build log in Tools {'>'} Node packs shows the reason.</Notice>}
     {phase === 'done' && <Notice tone="warn">Some nodes are still missing after the install. See the engine log under Tools.</Notice>}

@@ -79,8 +79,8 @@ function FileRow({ f, have }: { f: File; have: string[] }) {
   const going = dl?.find(d => active(d) && f.value.endsWith(d.filename));
   return <>
     <tr>
-      <td><Code>{f.value}</Code><Hint>{f.node} · {f.input}</Hint></td>
-      <td><div className={s.fileActions}>{going ? <span className={s.installing}>Downloading<ProgressBar w={100} value={going.total ? 100 * going.done / going.total : 0} /></span> : <>
+      <td data-row className={s.fileName}><Code>{f.value}</Code><Hint>{f.node} · {f.input}</Hint></td>
+      <td data-row><div className={s.fileActions}>{going ? <span className={s.installing}>Downloading<ProgressBar w={100} value={going.total ? 100 * going.done / going.total : 0} /></span> : <>
         {have.length > 0 && <ComfySelect size="xs" w={200} placeholder="Use one you have" aria-label={`Instead of ${f.value}`}
           data={have} value={null} onChange={v => v && edit(g => swapValue(g, f.value, v), 'model')} />}
         {f.url && <Button size="xs" tone="primary" title={f.url} onClick={() => get(f.url!, f.folder || folder || 'checkpoints', f.value.split('/').pop()!)}>Download</Button>}
@@ -88,7 +88,7 @@ function FileRow({ f, have }: { f: File; have: string[] }) {
         <Button size="xs" onClick={byLink}>Link...</Button>
       </>}</div></td>
     </tr>
-    {finding && <tr><td colSpan={2}><ModelSearch q={q} setQ={setQ} autoFocus
+    {finding && <tr><td colSpan={2} data-row><ModelSearch q={q} setQ={setQ} autoFocus
       action={m => <Button size="xs" onClick={() => { get(m.url, folder ?? m.folder, m.filename); setFinding(false); }}>Use</Button>} /></td></tr>}
   </>;
 }
@@ -104,7 +104,7 @@ function Files({ files, defs }: { files: File[]; defs: Record<string, NodeDef> }
       <Hint>The workflow runs once these files are in. Download them, or use files you have.</Hint>
       {ready.length > 1 && <Button size="xs" tone="primary" onClick={all}>Download all ({ready.length})</Button>}
     </Group>
-    <Table><tbody>{files.map(f => <FileRow key={f.value} f={f} have={have(f)} />)}</tbody></Table>
+    <Table stacked><tbody>{files.map(f => <FileRow key={f.value} f={f} have={have(f)} />)}</tbody></Table>
   </>;
 }
 

@@ -57,8 +57,8 @@ export function TemplatePage({ t, file, onOpen, onBack }: { t: TemplateItem; fil
     <SectionTitle>Model files</SectionTitle>
     {error ? <Hint tone="error">{String((error as Error).message)}</Hint> : !need ? <Hint>Reading the template...</Hint>
       : !need.files.length ? <Hint>None</Hint>
-      : <Table><tbody>{need.files.map(f => <tr key={f.value}>
-          <td><Code>{f.value.split('/').pop()}</Code></td>
+      : <Table stacked><tbody>{need.files.map(f => <tr key={f.value}>
+          <td data-row style={{ overflowWrap: 'anywhere' }}><Code>{f.value.split('/').pop()}</Code></td>
           <td><Hint>{f.folder ?? f.node}</Hint></td>
           <td>{f.here ? <Tag tone="info">Here</Tag> : <Tag tone="warn">Missing</Tag>}</td>
           <td>{!f.here && f.url && <Link href={f.url} size="xs">Link</Link>}</td>

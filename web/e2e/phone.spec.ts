@@ -228,6 +228,34 @@ test('the gallery on a phone: full screen (one image per screen), filters picked
   await expect.poll(across).toBe('2');
 });
 
+test('a phone: the missing models of a workflow fit the screen, each name over its actions', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('tablist', { name: 'Tabs', exact: true }).getByRole('tab', { name: 'Canvas' }).click();
+  await page.getByRole('button', { name: 'Open the canvas anyway' }).click();
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('menu').getByText('From file...').click();
+  const long = 'Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16_a_very_long_name_for_a_file.safetensors';
+  const loader = (id: number, v: string) => ({ id, type: 'CheckpointLoaderSimple', pos: [id * 320, 0], size: [300, 100], flags: {}, order: 0, mode: 0, inputs: [],
+    outputs: [{ name: 'MODEL', type: 'MODEL', links: [] }, { name: 'CLIP', type: 'CLIP', links: [] }, { name: 'VAE', type: 'VAE', links: [] }],
+    properties: { models: [{ name: v, url: `https://example.com/${v}`, directory: 'checkpoints' }] }, widgets_values: [v] });
+  const wf = { last_node_id: 2, last_link_id: 0, links: [], groups: [], version: 0.4, nodes: [loader(1, long), loader(2, 'gone.safetensors')] };
+  await (await chooser).setFiles({ name: 'models.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(wf)) });
+  await page.getByRole('button', { name: 'Download...' }).or(page.getByRole('button', { name: 'Get...' })).first().click().catch(() => {});
+  const win = page.getByRole('dialog').filter({ has: page.getByText('Missing models', { exact: true }) });
+  await expect(win).toBeVisible();
+  const width = page.viewportSize()!.width;
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);  // nothing scrolls sideways
+  const row = win.getByRole('row').filter({ hasText: long });
+  for (const l of [row.locator('code'), row.getByRole('button', { name: 'Download', exact: true }), row.getByRole('button', { name: 'Link...' })]) {
+    const b = (await l.boundingBox())!;
+    expect(b.x).toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width).toBeLessThanOrEqual(width);
+  }
+  const name = (await row.locator('code').boundingBox())!, get = (await row.getByRole('button', { name: 'Download', exact: true }).boundingBox())!;
+  expect(get.y).toBeGreaterThanOrEqual(name.y + name.height - 1);  // the actions under the name, not beside it
+});
+
 test('Back undoes what was opened, in order: a window, the side panel, then the tab before', async ({ page }) => {
   await page.goto('/#tab=queue');
   await expect(page.getByRole('tab', { name: 'Queue' })).toHaveAttribute('aria-selected', 'true');  // the address names the tab
