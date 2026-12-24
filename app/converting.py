@@ -18,10 +18,16 @@ KINDS = {"t2i": "Text to image", "i2i": "Image to image", "t2v": "Text to video"
 
 def kind_of(wf: dict) -> str:
     """What a workflow (a file or a job) makes from what: t2i, i2i, t2v, i2v or v2v, told by its nodes: a video
-    loaded, else a picture loaded, else nothing; a video saved, else a picture."""
+    loaded, else a picture loaded, else nothing; a video saved, else a picture. A job's picture made from noise is
+    text to image whatever picture guides it (a ControlNet's: made.from_text). The one answer: the Queue's task
+    names, New task's kind and the templates' all read it."""
     types = _types(wf)
     out = "v" if any(t in VIDEO_OUT for t in types) else "i"
     into = "v" if any(t in VIDEO_IN for t in types) else "i" if any(t in IMAGE_IN for t in types) else "t"
+    if (into, out) == ("i", "i") and not isinstance(wf.get("nodes"), list):
+        from .made import from_text
+        if from_text(wf):
+            into = "t"
     return f"{into}2{out}"
 
 

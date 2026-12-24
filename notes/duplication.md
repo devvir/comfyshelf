@@ -46,10 +46,11 @@ with the page's start-up settings.
   `app/routes/applying.py`, `app/pipeline.py`, `app/inspection/jobs.py`, `app/enhance.py`, `app/inpaint.py`,
   `app/prompting`: each names LoadImage, SaveImage, SaveVideo... for itself.
 
-Status: partly done. The tables of the nodes that load and save each kind of file are `app/media.py`'s
+Status: done. The tables of the nodes that load and save each kind of file are `app/media.py`'s
 (`IMAGE_IN`, `VIDEO_IN`, `IMAGE_OUT`, `VIDEO_OUT`, `node_types`); `converting.kind_of` and `media.kind_of_graph`
-read them (the second had its own, shorter list). Open: `generate.py` decides "a picture made from noise is text to
-image, whatever guides it" (`made.from_text`) beside `kind_of`, a second answer to what a picture workflow is.
+read them (the second had its own, shorter list). `converting.kind_of` is now the one answer to what a workflow makes from
+what: a job's picture made from noise is text to image whatever picture guides it (`made.from_text`), which only
+the Queue's task names said before, so New task saw a ControlNet picture as image to image.
 
 ## 4. Which family a model file belongs to
 

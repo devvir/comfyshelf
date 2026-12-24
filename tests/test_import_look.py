@@ -19,7 +19,10 @@ from tests.samples import make_demo
 
 @pytest.fixture(scope="module")
 def theirs(tmp_path_factory):
-    """A library of 29 images, scanned: its database copied and its file lists taken, as the look stage gets them."""
+    """A library of 29 images, scanned: its database copied and its file lists taken, as the look stage gets them.
+    Its folder starts empty: the run's earlier tests file copies of their own there (filed after they end, at times)."""
+    import shutil
+    shutil.rmtree(TMP / "images", ignore_errors=True)
     make_demo(TMP / "images")
     db._local.__dict__.clear()
     import app.web as web

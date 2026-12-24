@@ -954,8 +954,7 @@ def library_inputs(c, graph: dict) -> list[tuple[str, str]]:
 
 def task_of(graph: dict, steps: list[str] | None) -> str:
     """What a New task job does, as the Queue names it: its kind, and the steps it is enhanced with after it."""
-    k = "t2i" if made_mod.from_text(graph) else converting.kind_of(graph)  # a picture from noise, whatever guides it (a ControlNet's picture)
-    kind = converting.KINDS.get(k, "New task")
+    kind = converting.KINDS.get(converting.kind_of(graph), "New task")
     if not steps:
         return kind
     from .enhance import LABELS, ORDER
