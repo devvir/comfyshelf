@@ -14,7 +14,7 @@ import re
 from dataclasses import dataclass
 
 from .comfymeta import CONDITIONING_FOLLOW, STRING_KEYS, Graph, ParseError, _is_link
-from .families import DIFFUSION, detect, label, loader_kind, of_file as family_of_file  # noqa: F401 (re-exported)
+from .families import CHECKPOINT, DIFFUSION, detect, label, loader_kind, of_file as family_of_file  # noqa: F401 (re-exported)
 
 SAMPLERS = ("KSampler", "KSamplerAdvanced", "SamplerCustomAdvanced", "SamplerCustom")
 DETAILERS = ("FaceDetailer",)  # Impact Pack: samples like a KSampler (an enhanced image's only sampler)
@@ -539,11 +539,16 @@ class Anatomy:
         return True
 
     def set_model(self, graph: dict, file: str, loader_class: str | None = None) -> None:
-        """Load this model file; a GGUF file needs the GGUF loader and back (both load diffusion models)."""
+        """Load this model file; a GGUF file needs the GGUF loader and back (both load diffusion models). A checkpoint
+        in a workflow that loads a diffusion model takes the loader's place: a checkpoint loader gives the model from
+        its first output, as a diffusion model's loader does, and the workflow's own text encoder and VAE stay."""
         if not self.loader:
             raise ValueError("This workflow has no model loader.")
         n = graph[self.loader.node]
         if loader_class and loader_class != n["class_type"]:
+            if loader_kind(loader_class) == CHECKPOINT and loader_kind(n["class_type"]) == DIFFUSION:
+                n["class_type"], n["inputs"] = "CheckpointLoaderSimple", {"ckpt_name": file}
+                return
             if loader_kind(loader_class) != loader_kind(n["class_type"]) or loader_kind(loader_class) != DIFFUSION:
                 raise ValueError(f"This workflow loads {loader_kind(n['class_type'])} models. The chosen model is a {loader_kind(loader_class)} model.")
             n["class_type"] = loader_class

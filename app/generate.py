@@ -313,11 +313,12 @@ def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None 
             elif wf not in families.FAMILIES:
                 warning = f"ComfyShelf could not tell which family this workflow is for. Check that the workflow is for {families.label(family)}."
         flows.append({"name": name, "graph": w["graph"], "error": w["error"], "anatomy": w["anatomy"]})
-    for w in flows:  # a workflow loads either all-in-one checkpoints or diffusion models
-        wk = w["anatomy"].loader_kind if w["anatomy"] else None
-        if not w["error"] and kind and wk and wk != kind:
+    for w in flows:  # a workflow loads either all-in-one checkpoints or diffusion models; a checkpoint can also take
+        wk = w["anatomy"].loader_kind if w["anatomy"] else None  # a diffusion model's loader (Anatomy.set_model)
+        if not w["error"] and kind and wk and wk != kind and not (kind == families.CHECKPOINT and wk == families.DIFFUSION):
             w["error"] = f"for {shelf_mod.KIND_LABEL[wk]}"
     usable = [w for w in flows if not w["error"]]
+    usable.sort(key=lambda w: bool(kind and w["anatomy"] and w["anatomy"].loader_kind != kind))  # its own kind's first
     if prefer_shelf and len(usable) > 1 and is_own(usable[0]["name"]):
         usable = [w for w in usable if not is_own(w["name"])] + [w for w in usable if is_own(w["name"])]
     pick = next((w for w in flows if w["name"] == name), None) or (usable[0] if usable else None) or (flows[0] if flows else None)
@@ -352,7 +353,12 @@ def _template_for(name: str, model: str | None, origin: str | None) -> str:
         return name
     first = converting.split(origin[len(converting.TEMPLATE):])[0] if origin and origin.startswith(converting.TEMPLATE) else None
     found = converting.made_for(model, [{"path": first}] if first else []) or converting.made_for(model, converting.candidates())
-    return converting.TEMPLATE + found if found else name
+    if found:
+        return converting.TEMPLATE + found
+    # none made for this model: the window's first template, if another model brought this one (a template here
+    # changes only with the model). Staying would keep a template made for that model, which may load another kind
+    # of file (a checkpoint's template, then a diffusion model picked).
+    return origin if first and first != path else name
 
 
 def _from_template(c, row, client: comfy.Client, name: str, model: str | None, o: Offer, origin: str | None = None) -> dict:

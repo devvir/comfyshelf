@@ -13,7 +13,7 @@ export function usePlan(body: Body | null | undefined | false, blocked: boolean)
   const [debounced] = useDebouncedValue(body, 300);
   const [plan, setPlan] = useState<GenPlan | null>(null), [planError, setPlanError] = useState<string | null>(null), [nonce, setNonce] = useState(0);
   useEffect(() => {
-    if (!debounced || blocked) { setPlan(null); return; }
+    if (!debounced || blocked) { setPlan(null); setPlanError(null); return; }  // an earlier answer's error is not this form's
     const ctl = new AbortController();
     setPlanError(null);
     ok(client.POST('/api/gen/plan', { body: debounced, signal: ctl.signal })).then(setPlan).catch(e => { if (e.name !== 'AbortError') { setPlan(null); setPlanError(errorText(e)); } });
