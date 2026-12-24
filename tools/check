@@ -15,6 +15,12 @@ if has '^(app|tests|tools|templates|builder|engine)/|^shelf$|^requirements|^ruff
   ruff check .
   python -m pytest tests -q -x
 fi
+if has '^editor/'; then
+  echo "== video editor: lint, tests (its renders need melt and ffmpeg), its page"
+  ruff check editor
+  python -m pytest editor/tests -q -x
+  (cd editor/web && npx tsc --noEmit -p . && npm run -s lint && npm test --silent)
+fi
 if has '^web/'; then
   echo "== page: types, lint, unit tests"
   (cd web && npx tsc --noEmit -p . && npm run -s lint && npm test --silent)
