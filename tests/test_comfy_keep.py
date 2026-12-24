@@ -13,7 +13,7 @@ SAID = {"KSampler": {"input": {"required": {"sampler_name": [["euler", "dpmpp_2m
 def _client(tmp_path, answers: dict, asked: list):
     c = comfy.Client("http://127.0.0.1:9", keep=tmp_path / "nodes.json")
 
-    def req(method, path, body=None):
+    def req(method, path, body=None, timeout=None):
         asked.append(path)
         if path not in answers:
             raise comfy.ComfyError("The engine is not answering.")

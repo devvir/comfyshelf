@@ -66,6 +66,7 @@ MODEL_FOLDERS = {"ckpt_name": ("checkpoints",), "unet_name": ("diffusion_models"
 NODE = "/object_info/"  # a node's own definition (its lists of models, samplers...): what is kept across restarts
 EVERY_NODE = "/object_info"  # every node's: kept across restarts too, in a file of its own (_every: it is large)
 STALE_S = 1800  # how old a kept answer may be and still be given while a new one is fetched
+PATIENT_S = 120  # how long an answer nobody waits for may take (a refresh behind the scenes)
 SILENT_S = 30  # how long an engine that did not answer what it offers is not waited for again: the kept answer is given
 
 
@@ -144,7 +145,7 @@ class Client:
     # the machine's other engines (engines.Engines says which): the same ComfyUI, nodes and model folders
     others: Callable[[], Iterable["Client"]] = staticmethod(lambda: ())
 
-    def _ask(self, path: str):
+    def _ask(self, path: str, timeout: float | None = None):
         """GET, for what ComfyUI offers. What its nodes are (/object_info) is the same on every engine of the
         machine: when this one does not answer (busy loading a model, swapped out, restarting), another one is
         asked, rather than the window that needs it failing. Only when none answers is this one's silence said."""
@@ -152,27 +153,27 @@ class Client:
         if offered and time.time() - self._silent_at < SILENT_S:  # just found silent: the others first, not 8 seconds of this one again
             for other in self.others():
                 try:
-                    return other._req("GET", path)
+                    return other._req("GET", path, timeout=timeout)
                 except ComfyError:
                     continue
         try:
-            return self._req("GET", path)
+            return self._req("GET", path, timeout=timeout)
         except ComfyError as e:
             if not offered or str(e).startswith("ComfyUI answered"):
                 raise
             self._silent_at = time.time()
             for other in self.others():
                 try:
-                    return other._req("GET", path)
+                    return other._req("GET", path, timeout=timeout)
                 except ComfyError:
                     continue
             raise
 
-    def _req(self, method: str, path: str, body: dict | None = None):
+    def _req(self, method: str, path: str, body: dict | None = None, timeout: float | None = None):
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(self.url + path, data=data, method=method, headers={"content-type": "application/json", **shelf_token.headers()})
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as r:
+            with urllib.request.urlopen(req, timeout=timeout or self.timeout) as r:
                 raw = r.read()
         except urllib.error.HTTPError as e:  # ComfyUI explains validation errors in the body
             raw = e.read()
@@ -243,6 +244,8 @@ class Client:
         try:
             v = self._ask(path)
         except ComfyError as e:
+            if offered and not kept and not str(e).startswith("ComfyUI answered"):
+                self._refresh(path)  # never said, and not in the time a request may wait: asked for with patience, for the next one
             if not kept or str(e).startswith("ComfyUI answered"):
                 raise
             self._silent_at = time.time()
@@ -275,7 +278,8 @@ class Client:
 
         def run():
             try:
-                self._store(path, self._ask(path))
+                # nobody waits for this one: an engine at work is given the time it takes to say all its nodes
+                self._store(path, self._ask(path, timeout=PATIENT_S if path.startswith("/object_info") else None))
             except ComfyError:
                 pass  # not answering: what is kept stays, and the next call that must have it says so
             finally:

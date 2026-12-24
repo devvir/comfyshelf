@@ -98,10 +98,10 @@ def test_the_check_and_queue_never_wait_on_a_busy_engine(lib, monkeypatch):
     client._cache = {k: v for k, v in client._cache.items() if k.startswith("/object_info/") and k[13:] in generate.LISTS}  # the lists only
     real, asked = client._req, []
 
-    def busy(method, path, body=None):
+    def busy(method, path, body=None, timeout=None):
         asked.append((threading.current_thread().name, path))
         time.sleep(1)
-        return real(method, path, body)
+        return real(method, path, body, timeout)
     monkeypatch.setattr(client, "_req", busy)
     c = db.connect()
     began = time.perf_counter()
