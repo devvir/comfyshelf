@@ -113,7 +113,7 @@ Keep this updated as tests are added.
 | Prompt helper | app "the prompt helper" | |
 | Templates, Convert to video | app "Convert to video", "New task with a template the busy engine could not read yet" | |
 | Seeds: same (already exists), N random, list | new-task "the seeds" | |
-| Steps, CFG, size | new-task "steps, CFG and size" | Model and Workflow dropdowns, Then enhance, More settings |
+| Steps, CFG, size; another model; Then enhance | new-task "steps, CFG and size", "another model picked" | Workflow dropdown, More settings |
 
 ## Canvas
 

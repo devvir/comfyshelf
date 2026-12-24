@@ -126,3 +126,18 @@ test("where the prompt starts: Empty, then the image's prompt again", async ({ p
   await task(page).getByRole('button', { name: 'Apply' }).first().click();
   await expect(positive).toHaveValue(was);
 });
+
+test('another model picked in the window is the queued job\'s; Then enhance adds its steps to the same job', async ({ page, request }) => {
+  await openTask(page);
+  await task(page).getByRole('combobox', { name: 'juggernautXL_ragnarok' }).click();
+  await page.getByRole('listbox').last().getByRole('option', { name: /cyberrealisticXL_v60/ }).click();
+  await expect(task(page).getByText(/new jobs?/)).toBeVisible();
+  await task(page).getByRole('group', { name: 'Then enhance' }).getByText('Upscale', { exact: true }).click();  // a chip
+  await expect(task(page).getByText(/enhanced to \d+×\d+/)).toBeVisible();  // what it makes is said
+  await seedList(page, '55001');
+  await task(page).getByRole('button', { name: 'Queue 1 job' }).click();
+  await expect(page.getByText('1 job queued')).toBeVisible();
+  await expect.poll(async () => (await (await request.get('/api/queue')).json()).pending.map((j: { model: string; task: string }) => j.model)).toEqual(['cyberrealisticXL_v60']);
+  const job = (await (await request.get('/api/queue')).json()).pending[0];
+  expect(job.task).toMatch(/Upscale/);
+});
