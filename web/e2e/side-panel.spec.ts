@@ -82,7 +82,7 @@ test("stars: given in the panel or with the keys, the same number again takes th
   await expect(panel(page).getByRole('group', { name: 'Stars' }).locator('button').nth(3)).toHaveAttribute('data-on', 'true');
 });
 
-test('the zoom buttons and keys: in, out and back to fit', async ({ page }) => {
+test('the zoom keys and buttons: in, out and back to fit', async ({ page }) => {
   await open(page, 0);
   const scale = () => pic(page).evaluate(el => { const t = getComputedStyle(el).transform; return t === 'none' ? 1 : new DOMMatrix(t).a; });
   const fit = await scale();
@@ -93,6 +93,15 @@ test('the zoom buttons and keys: in, out and back to fit', async ({ page }) => {
   await expect.poll(scale).toBeLessThan(bigger);
   await page.keyboard.press('+'); await page.keyboard.press('+');
   await page.keyboard.press('0');
+  await expect.poll(scale).toBeCloseTo(fit, 2);
+  // the same with the buttons on the picture
+  await panel(page).getByRole('button', { name: 'Zoom in' }).click();
+  await expect.poll(scale).toBeGreaterThan(fit);
+  const zoomed = await scale();
+  await panel(page).getByRole('button', { name: 'Zoom out' }).click();
+  await expect.poll(scale).toBeLessThan(zoomed);
+  await panel(page).getByRole('button', { name: 'Zoom in' }).click();
+  await panel(page).getByRole('button', { name: 'Reset' }).click();
   await expect.poll(scale).toBeCloseTo(fit, 2);
 });
 

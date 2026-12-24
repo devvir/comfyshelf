@@ -65,7 +65,7 @@ Keep this updated as tests are added.
 | Previous, Next, arrows; Close, Esc | side-panel "Previous and Next" | |
 | Full screen button, F, Exit full screen, Esc steps back | side-panel "Full screen" | Full screen fills the monitor setting |
 | Stars in the panel, keys, same again | side-panel "stars" | Predicted stars (Confirm) |
-| Zoom: +, −, 0, wheel, pan | side-panel "the zoom buttons"; app "the side panel's picture, zoomed" | − + Reset buttons on screen |
+| Zoom: +, −, 0, the Zoom in, Zoom out and Reset buttons, wheel, pan | side-panel "the zoom keys and buttons"; app "the side panel's picture, zoomed" | |
 | New task button, double click, disabled without metadata | side-panel "the panel's New task button", "an image without metadata" | |
 | More actions menu; Open in a new tab | side-panel "the panel's New task button" | |
 | Groups fold, kept for the next image and a reload | side-panel "a group of the details folds" | |
