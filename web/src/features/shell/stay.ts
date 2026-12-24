@@ -4,7 +4,7 @@
 // Keys: Alt+1...9 opens a tab; on the canvas, Alt+W closes its workflow and Alt+T opens a new one. In the installed
 // app (a window of its own, where the browser lets a page have them): Ctrl+W and Ctrl+T do the same, Ctrl+Tab and
 // Ctrl+Shift+Tab move between tabs, and Ctrl+N does nothing. Alt+Tab and the system's keys are never the page's.
-import { TABS, tabOf } from '../../app/tabs';
+import { BAR_TABS, TABS, tabOf } from '../../app/tabs';
 import { windowOpen } from '../../store/session';
 import { ui, useUi } from '../../store/ui';
 import { depth } from '../../lib/back';
@@ -73,14 +73,16 @@ swipes();
 useUi.subscribe((s, was) => { if (s.stay !== was.stay) swipes(); });
 
 // ---------------------------------------------------------------- keys
+// the tabs of the bar only (a view opened from an icon, the video editor, is not one of them): Ctrl+Tab and the
+// number keys go through what the bar shows, in its order
 function tabAt(i: number) {
-  const t = TABS[i];
+  const t = BAR_TABS[i];
   if (t) ui().set({ tab: t.id });
 }
 
 function nextTab(dir: 1 | -1) {
-  const i = TABS.findIndex(t => t.id === ui().tab);
-  tabAt((i + dir + TABS.length) % TABS.length);
+  const i = BAR_TABS.findIndex(t => t.id === ui().tab);
+  tabAt(i < 0 ? (dir > 0 ? 0 : BAR_TABS.length - 1) : (i + dir + BAR_TABS.length) % BAR_TABS.length);
 }
 
 async function canvasTab(what: 'close' | 'new') {

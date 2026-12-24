@@ -134,3 +134,23 @@ test('a link to a project that is gone says so, and leads back to the projects',
   await expect(page).toHaveURL(/#tab=editor$/);
   await expect(page.getByRole('heading', { name: 'Video projects' })).toBeVisible();
 });
+
+test('Ctrl+Tab goes round the tabs of the bar, never into the video editor (a view opened from its icon)', async ({ page }) => {
+  // Ctrl+Tab is the page's only in the installed app (a browser keeps it for its own tabs): that, as the page sees it
+  await page.addInitScript(() => {
+    const real = window.matchMedia.bind(window);
+    window.matchMedia = (q: string) => q.includes('display-mode: standalone') ? { ...real(q), matches: true, media: q } as MediaQueryList : real(q);
+  });
+  await page.goto('/#tab=gallery');
+  await expect(page.locator('[data-gallery]')).toBeVisible();
+  const bar = await page.getByRole('tablist').first().getByRole('tab').count();
+  const seen: string[] = [];
+  for (let i = 0; i < bar + 1; i++) {
+    await page.keyboard.press('Control+Tab');
+    const was = seen[seen.length - 1] ?? 'tab=gallery';
+    await expect.poll(async () => new URLSearchParams((await page.evaluate(() => location.hash)).slice(1)).get('tab')).not.toBe(new URLSearchParams(was).get('tab'));
+    seen.push((await page.evaluate(() => location.hash)).slice(1));
+  }
+  expect(seen.some(h => h.includes('tab=editor'))).toBe(false);
+  expect(new URLSearchParams(seen[bar - 1]).get('tab')).toBe('gallery');  // round once: back where it started
+});
