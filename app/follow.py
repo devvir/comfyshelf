@@ -11,7 +11,7 @@ In order, for each model a template's loader names:
 What is left is missing, and the window offers it for download."""
 from __future__ import annotations
 
-from . import canvas, families
+from . import canvas, families, loading
 
 UNET = ("UNETLoader", "UnetLoaderGGUF")
 MODEL_FILE = (".safetensors", ".gguf", ".ckpt", ".pt", ".pth", ".bin", ".sft")
@@ -58,7 +58,7 @@ def choose(wf: dict, defs, source: dict | None, default=None) -> dict[str, str]:
             spec = w.get("spec")
             if isinstance(v, str) and v.lower().endswith(MODEL_FILE) and w.get("input") and spec and canvas._spec_type(spec) == "COMBO":
                 have = spec[0] if isinstance(spec[0], list) else canvas._spec_options(spec).get("options") or []
-                gguf = canvas.GGUF_LOADERS.get(n.get("type"))  # its GGUF loader's files too: a .gguf there becomes that loader (canvas.gguf_loaders)
+                gguf = loading.gguf_of(n.get("type"))  # its GGUF loader's files too: a .gguf there becomes that loader (canvas.gguf_loaders)
                 more = dict(canvas.input_specs(defs(gguf))).get(w["input"]) if gguf and defs(gguf) else None
                 if more:
                     have = [*have, *(more[0] if isinstance(more[0], list) else canvas._spec_options(more).get("options") or [])]

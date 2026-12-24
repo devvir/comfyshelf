@@ -430,7 +430,6 @@ def companion(model: str, have: list[str]) -> str | None:
 CHECKPOINT, DIFFUSION = "checkpoint", "diffusion"
 MODEL_LOADERS = (("CheckpointLoaderSimple", "ckpt_name", CHECKPOINT), ("UNETLoader", "unet_name", DIFFUSION),
                  ("UnetLoaderGGUF", "unet_name", DIFFUSION))
-GGUF_OF = {"UNETLoader": "UnetLoaderGGUF", "CLIPLoader": "CLIPLoaderGGUF", "DualCLIPLoader": "DualCLIPLoaderGGUF"}
 
 
 def loader_kind(class_type: str) -> str:

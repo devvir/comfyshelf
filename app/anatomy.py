@@ -539,22 +539,12 @@ class Anatomy:
         return True
 
     def set_model(self, graph: dict, file: str, loader_class: str | None = None) -> None:
-        """Load this model file; a GGUF file needs the GGUF loader and back (both load diffusion models). A checkpoint
-        in a workflow that loads a diffusion model takes the loader's place: a checkpoint loader gives the model from
-        its first output, as a diffusion model's loader does, and the workflow's own text encoder and VAE stay."""
+        """Load this model file, in the loader its kind needs (loading.put). loader_class: the engine's loader that
+        lists the file (its kind: checkpoint or diffusion model)."""
+        from . import loading
         if not self.loader:
             raise ValueError("This workflow has no model loader.")
-        n = graph[self.loader.node]
-        if loader_class and loader_class != n["class_type"]:
-            if loader_kind(loader_class) == CHECKPOINT and loader_kind(n["class_type"]) == DIFFUSION:
-                n["class_type"], n["inputs"] = "CheckpointLoaderSimple", {"ckpt_name": file}
-                return
-            if loader_kind(loader_class) != loader_kind(n["class_type"]) or loader_kind(loader_class) != DIFFUSION:
-                raise ValueError(f"This workflow loads {loader_kind(n['class_type'])} models. The chosen model is a {loader_kind(loader_class)} model.")
-            n["class_type"] = loader_class
-            n["inputs"] = {"unet_name": file} | ({"weight_dtype": "default"} if loader_class == "UNETLoader" else {})
-            return
-        n["inputs"][self.loader.key] = file
+        loading.put(graph[self.loader.node], file, self.loader.key, loader_kind(loader_class) if loader_class else None)
 
     @property
     def loader_kind(self) -> str | None:

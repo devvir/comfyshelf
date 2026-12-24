@@ -257,7 +257,8 @@ def test_gguf_models_and_all_in_one_checkpoints(env):
     g = generate.plan(c, sdxl, req, client, sh)["send"][0]["graph"]
     assert g[node(g, "UnetLoaderGGUF")]["inputs"] == {"unet_name": "Chroma/chroma_v10HDRev01-Q4_K_S.gguf"}
     t = generate.template_info(c, sdxl, client, sh, model="Z-Image/z-image-turbo-fp8-aio.safetensors")
-    assert t["workflow"] == "txt2img-aio" and next(w for w in t["workflows"] if w["name"] == "txt2img")["error"] == "for diffusion models"
+    # the workflow made for checkpoints first; the one that loads a diffusion model takes it too (loading.py)
+    assert t["workflow"] == "txt2img-aio" and next(w for w in t["workflows"] if w["name"] == "txt2img")["error"] is None
     g = generate.plan(c, sdxl, {**req, "model": "Z-Image/z-image-turbo-fp8-aio.safetensors", "workflow": "txt2img-aio"}, client, sh)["send"][0]["graph"]
     assert g[node(g, "CheckpointLoaderSimple")]["inputs"]["ckpt_name"] == "Z-Image/z-image-turbo-fp8-aio.safetensors" and node(g, "ModelSamplingAuraFlow")
 

@@ -17,7 +17,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import anatomy, canvas, comfy, nodes_needed, comfymeta, context, db, encoders, engine_files, families, inpaint, jobqueue, jobvalues, made, may, media, templates, users, workflow
+from .. import anatomy, canvas, comfy, nodes_needed, comfymeta, context, db, encoders, engine_files, families, inpaint, jobqueue, jobvalues, loading, made, may, media, templates, users, workflow
 from .. import graph as graph_mod
 from .. import shelf as shelf_mod
 from .. import schemas as S
@@ -232,7 +232,7 @@ def _settings(wf: dict, defs, template: dict | None = None) -> list[dict]:
         o = canvas._spec_options(spec) if spec else {}
         kind = canvas._spec_type(spec) if spec else i["type"]
         options = (spec[0] if isinstance(spec[0], list) else o.get("options") or []) if kind == "COMBO" else None
-        gguf = canvas.GGUF_LOADERS.get(node["type"]) if node and options is not None else None
+        gguf = loading.gguf_of(node["type"]) if node and options is not None else None
         if gguf and defs(gguf):  # a loader's file: the GGUF files of its kind too (the job then uses the GGUF loader, canvas.gguf_loaders)
             more = dict(canvas.input_specs(defs(gguf))).get(node["inputs"][link["target_slot"]]["name"])
             more = (more[0] if more and isinstance(more[0], list) else canvas._spec_options(more).get("options") or []) if more else []

@@ -36,6 +36,11 @@ def kind_of(wf: dict) -> str:
     return f"{into}2{out}"
 
 
+def makes(wf: dict) -> str:
+    """What a workflow saves: "video" or "image" (kind_of's second half)."""
+    return "video" if kind_of(wf).endswith("v") else "image"
+
+
 def own_model(wf: dict) -> str | None:
     """A template's own model: the file its first model loader loads (checkpoint, diffusion model, GGUF)."""
     from .families import MODEL_LOADERS

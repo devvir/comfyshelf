@@ -1304,8 +1304,7 @@ test('inspect: what runs on this hardware is picked, the rest says why; a run se
     await expect(page.getByText('1 image queued for Inspect.').last()).toBeVisible();
     // the job's side panel, from the Queue: an Inspect job has no model or prompt to show. It says which file it
     // looks at (to open it from there), and each checker with its settings and how far it is
-    if (await win.isVisible()) await win.getByRole('button', { name: 'Close', exact: true }).first().click();
-    await expect(win).toHaveCount(0);
+    await expect(win).toHaveCount(0);  // queued: the window closes by itself
     await page.keyboard.press('Escape');  // (the gallery's side panel, from before)
     await page.getByRole('tab', { name: /^Queue/ }).click();
     await page.getByRole('button', { name: 'Side panel' }).first().click();

@@ -477,22 +477,11 @@ def _primitives(g: _Graph) -> None:
                 target.setdefault("_set", {})[name] = value
 
 
-GGUF_LOADERS = {"UNETLoader": "UnetLoaderGGUF", "CLIPLoader": "CLIPLoaderGGUF", "DualCLIPLoader": "DualCLIPLoaderGGUF"}  # (families.GGUF_OF)
-
-
-def gguf_loaders(job: dict, defs: Defs) -> None:
-    """A loader given a GGUF file becomes the GGUF loader of its kind: ComfyUI's own loaders do not read the format.
-    So a template's model setting takes a .gguf file like any other. The inputs the GGUF loader does not have (how
-    to hold the weights) are dropped. Where the GGUF nodes are not installed the job names them, and the queueing
-    window says which nodes are missing."""
-    for n in job.values():
-        other = GGUF_LOADERS.get(n.get("class_type"))
-        ins = n.get("inputs") or {}
-        if not other or not any(isinstance(v, str) and v.lower().endswith(".gguf") for v in ins.values()):
-            continue
-        d = defs(other)
-        has = {k for k, _ in input_specs(d)} if d else {k for k, v in ins.items() if k.endswith("_name") or k.startswith("clip_name") or k == "type"}
-        n["class_type"], n["inputs"] = other, {k: v for k, v in ins.items() if k in has}
+def gguf_loaders(job: dict, defs: Defs | None = None) -> None:
+    """A loader given a GGUF file becomes the GGUF loader of its kind, and back (loading.ggufs): a template's model
+    setting takes a .gguf file like any other."""
+    from . import loading
+    loading.ggufs(job)
 
 
 def to_api(workflow: dict, defs: Defs, rng: random.Random = random) -> dict:

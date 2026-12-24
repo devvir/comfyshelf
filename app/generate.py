@@ -24,7 +24,7 @@ from concurrent.futures import Future
 
 from pathlib import Path
 
-from . import archive, canvas, comfy, comfymeta, converting, db, encoders, families, jobqueue, jobvalues, media, prompt_parts, nodes_needed, workflow, users
+from . import archive, canvas, comfy, comfymeta, converting, db, encoders, families, jobqueue, jobvalues, loading, media, prompt_parts, nodes_needed, workflow, users
 from . import made as made_mod
 from . import graph as graph_mod
 from . import shelf as shelf_mod
@@ -301,9 +301,9 @@ def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None 
         gen = s.generation  # an enhanced image: its generation is its own workflow (Then enhance repeats the steps, when asked)
         flows.insert(0, {"name": OWN, "graph": gen or src, "error": None, "anatomy": Anatomy(gen) if gen else sa,
                          "label": f"This {'video' if _is_video_row(row) else 'image'}'s generation" if gen else None})
-        if gen or src:  # the window keeps its source's kind: a video made from a picture is offered no picture workflow
-            made = converting.kind_of(gen or src)
-            flows = [w for w in flows if w["name"] == OWN or not w["graph"] or converting.kind_of(w["graph"]) == made]
+        if gen or src:  # the window keeps to what its source is: a video is offered no picture workflow, and back
+            makes = converting.makes(gen or src)
+            flows = [w for w in flows if w["name"] == OWN or not w["graph"] or converting.makes(w["graph"]) == makes]
 
     warning = None
     if name and name.startswith(FILE) and shelf and shelf.root and users.is_root():  # opened by you (root's own folder): it must be for this family
@@ -316,11 +316,13 @@ def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None 
             elif wf not in families.FAMILIES:
                 warning = f"ComfyShelf could not tell which family this workflow is for. Check that the workflow is for {families.label(family)}."
         flows.append({"name": name, "graph": w["graph"], "error": w["error"], "anatomy": w["anatomy"]})
-    for w in flows:  # a workflow loads either all-in-one checkpoints or diffusion models; a checkpoint can also take
-        wk = w["anatomy"].loader_kind if w["anatomy"] else None  # a diffusion model's loader (Anatomy.set_model)
-        if not w["error"] and kind and wk and wk != kind and not (kind == families.CHECKPOINT and wk == families.DIFFUSION):
-            w["error"] = f"for {shelf_mod.KIND_LABEL[wk]}"
+    for w in flows:  # a workflow that cannot load this kind of model file (loading.py)
+        a_ = w["anatomy"]
+        if not w["error"] and kind and a_ and a_.loader and not loading.can_load(a_.nodes[a_.loader.node]["class_type"], kind):
+            w["error"] = f"for {shelf_mod.KIND_LABEL[a_.loader_kind]}"
     usable = [w for w in flows if not w["error"]]
+    # a workflow made for this kind of file first (an all-in-one checkpoint: the one that loads checkpoints)
+    usable.sort(key=lambda w: bool(kind and w["anatomy"] and w["anatomy"].loader_kind != kind))
     if prefer_shelf and len(usable) > 1 and is_own(usable[0]["name"]):
         usable = [w for w in usable if not is_own(w["name"])] + [w for w in usable if is_own(w["name"])]
     pick = next((w for w in flows if w["name"] == name), None) or (usable[0] if usable else None) or (flows[0] if flows else None)
@@ -662,18 +664,13 @@ def _companions(graph: dict, a: Anatomy, model: str, client: comfy.Client) -> di
         if families.COMPANION.search(f):
             mine = families.companion(model, client.combo(n["class_type"], "unet_name"))
         elif main and families.low_partner(main, [f]):  # this pass loads the low-noise file of the workflow's own model
-            have = [*client.combo("UNETLoader", "unet_name"), *client.combo("UnetLoaderGGUF", "unet_name")]
+            have = [*client.combo("UNETLoader", "unet_name"), *client.combo(loading.gguf_of("UNETLoader"), "unet_name")]
             mine = families.low_partner(model, have)
         else:
             continue
         if mine and mine != f:
             out = out or json.loads(json.dumps(graph))
-            gguf = mine.lower().endswith(".gguf")
-            if n["class_type"] in ("UNETLoader", "UnetLoaderGGUF") and gguf != (n["class_type"] == "UnetLoaderGGUF"):
-                out[nid]["class_type"] = "UnetLoaderGGUF" if gguf else "UNETLoader"
-                out[nid]["inputs"] = {"unet_name": mine} | ({} if gguf else {"weight_dtype": "default"})
-            else:
-                out[nid]["inputs"]["unet_name"] = mine
+            loading.put(out[nid], mine, "unet_name")
     return out or graph
 
 

@@ -13,7 +13,7 @@ import re
 import time
 from pathlib import Path
 
-from . import comfy, db, families, whole
+from . import comfy, db, families, loading, whole
 from .anatomy import Anatomy
 from .families import FAMILIES
 from .graph import Graph
@@ -257,12 +257,10 @@ def create(c, client: comfy.Client, shelf: Shelf, family: str, name: str) -> Pat
             if found:
                 n["inputs"][key] = found
                 continue
-            gguf = families.GGUF_OF.get(n["class_type"])
+            gguf = loading.gguf_of(n["class_type"])
             found = families.find(wanted, client.combo(gguf, key)) if gguf else None
             if found:  # a GGUF text encoder: its loader instead
-                n["class_type"] = gguf
-                n["inputs"].pop("device", None)
-                n["inputs"][key] = found
+                loading.put(n, found, key)
     after, gr = a.loader.node, Graph(g)
     for lora in FAMILIES[family].loras:
         f = lora_file(c, client, lora) if lora.default_on else None
