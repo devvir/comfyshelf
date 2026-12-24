@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 
 from . import events, folders  # (db reads TABLES from here: it is imported where used)
+from .words import counted, plural
 
 log = logging.getLogger("comfyshelf.archive")
 
@@ -543,7 +544,7 @@ def work() -> None:
             _told_unreachable = True
             name = store_name()
             _tell(c, f"{name[0].upper()}{name[1:]} cannot be reached",
-                  f"{name[0].upper()}{name[1:]} at {folder()} cannot be reached. {waiting} model{'s' if waiting != 1 else ''} will be moved when it can be.")
+                  f"{name[0].upper()}{name[1:]} at {folder()} cannot be reached. {plural(waiting, 'model')} will be moved when it can be.")
             events.emit("archive.changed", None)
         return
     if _told_unreachable:
@@ -768,7 +769,7 @@ def _archive(c, rel: str) -> None:
     src = main.path / rel
     n = _in_queue(c, rel)
     if n:
-        raise MoveError(f"{n} queued job{'s' if n != 1 else ''} use{'s' if n == 1 else ''} this model. It will be archived when asked again.")
+        raise MoveError(f"{plural(n, 'queued job')} {counted(n, 'uses', 'use')} this model. It will be archived when asked again.")
     _into_archive(c, rel, src, dst, ARCHIVE, main.path)
     for q in [src, *_companions(src)]:
         q.unlink(missing_ok=True)

@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from ..importing import nearby
 from .. import access, db, manager, may, prefs, users
 from .. import schemas as S
+from ..words import plural
 
 router = APIRouter(dependencies=[may.anyone])
 
@@ -26,7 +27,7 @@ def _guessing(request: Request, name: str) -> tuple[str, str]:
     wait = max(users.attempts.wait(*keys), users.attempts_by_name.wait(f"name:{who}"))
     if wait:
         mins = -(-wait // 60)
-        raise HTTPException(429, f"Too many wrong passwords. Try again in {mins} minute{'s' if mins != 1 else ''}.")
+        raise HTTPException(429, f"Too many wrong passwords. Try again in {plural(mins, 'minute')}.")
     return keys
 
 

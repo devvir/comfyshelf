@@ -13,6 +13,7 @@ from ..comfymeta import strip_ext
 
 from .. import schemas as S
 from ..states import ACTIVE, IMG, sql_in
+from ..words import counted, plural
 
 router = APIRouter(dependencies=[may.anyone])
 OTHERS = {"vae": ("VAEs", (("VAELoader", "vae_name"),)),
@@ -245,7 +246,7 @@ def delete_model(body: DeleteIn):
     c = db.connect()
     n = _in_queue(c, body.file)
     if n:
-        raise HTTPException(409, f"{n} queued job{'s' if n != 1 else ''} use{'s' if n == 1 else ''} this model. Cancel the job{'s' if n != 1 else ''} first.")
+        raise HTTPException(409, f"{plural(n, 'queued job')} {counted(n, 'uses', 'use')} this model. Cancel {counted(n, 'the job', 'the jobs')} first.")
     try:
         found.unlink()  # (a link to a file of another install: the link goes, the other install keeps its file)
     except OSError as e:

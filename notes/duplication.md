@@ -124,6 +124,9 @@ Status: open.
 
 Status: done (NewTask uses `promptChanged`).
 
-## Found but not yet looked into
+## 12. Counting in the server's sentences
 
-- The "images" a server message counts are worked out in each route; the page's `things()` covers only the page.
+Five sentences counted by hand. `app/words.py` (`plural`, `counted`), the same rule as the page's, is the one. The
+server's messages about files were reworded earlier the same day ("file" where it can be a video).
+
+Status: done.

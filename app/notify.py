@@ -25,6 +25,7 @@ from pathlib import Path
 
 from . import db
 from .states import JOB
+from .words import plural
 
 log = logging.getLogger("comfyshelf.notify")
 
@@ -294,7 +295,7 @@ def queue_done(c: sqlite3.Connection, profile: int | None, done: int, failed: in
     """The queue ran empty: a space's run of jobs, said once (one job says so itself)."""
     if done + failed < 2:
         return
-    body = f"{done} job{'s' if done != 1 else ''} done" + (f", {failed} failed" if failed else "") + "."
+    body = f"{plural(done, 'job')} done" + (f", {failed} failed" if failed else "") + "."
     notify(c, in_space(c, profile), "queue_done", "The queue is done", body, "/?tab=gallery", tag="queue")
 
 
