@@ -8,10 +8,10 @@ be read. Other formats cannot be told: None.
 The hash is the file's SHA-256, read whole: kept by whoever asks (the archive keeps it with each file it holds)."""
 from __future__ import annotations
 
-import hashlib
 import json
 import struct
 from pathlib import Path
+from . import hashes
 
 CHUNK = 16 << 20
 _MAX_HEADER = 100 << 20  # a header longer than this is not a safetensors header
@@ -137,12 +137,4 @@ def complete_now(p: Path, size: int, mtime: float) -> bool | None:
     return ok
 
 
-def sha256(p: Path, every=lambda n: None) -> str:
-    """The file's SHA-256; every(bytes read so far) is called as it goes (progress)."""
-    h, done = hashlib.sha256(), 0
-    with p.open("rb") as f:
-        while chunk := f.read(CHUNK):
-            h.update(chunk)
-            done += len(chunk)
-            every(done)
-    return h.hexdigest()
+sha256 = hashes.of_file  # (hashes.py: every reports the bytes read)

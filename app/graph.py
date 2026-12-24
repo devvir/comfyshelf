@@ -28,7 +28,9 @@ PACKS = {
 
 
 def is_link(v: Any) -> bool:
-    return isinstance(v, list) and len(v) == 2 and isinstance(v[0], (str, int)) and isinstance(v[1], int)
+    """A node input that is a link: [the node it comes from, that node's output] (a job's, API format). The one test
+    of it."""
+    return isinstance(v, list) and len(v) == 2 and isinstance(v[0], (str, int)) and isinstance(v[1], int) and not isinstance(v[1], bool)
 
 
 @dataclass(frozen=True)

@@ -71,6 +71,16 @@ family the user set); the rest use the guess. `tests/test_family_guess.py` pins 
 Status: done. Owner: `lib/format.ts` (`plural`, `counted` for a count shown apart, `things` for files); none made by
 hand is left. (Several said "0 job", from `n > 1 ? 's' : ''`.)
 
+## 6. A file's SHA-256, and whether a node input is a link
+
+- Seven readings of a file to hash it: `manager`, `export`, `artifacts`, `scanner`, `model_check` (with progress),
+  `importing/fetching`, `explore/mine`. Four tests of a link: `graph.is_link`, `comfymeta`, `canvas_template` (which
+  took only string node ids), `workflow` (which also checks the node exists).
+
+Status: done. `app/hashes.py` `of_file` (with an optional progress callback) is the one; `archive.py` copies and hashes
+in one read, on purpose. `graph.is_link` is the one link test; `workflow._is_link` is it plus "to one of these
+nodes".
+
 ## Found but not yet looked into
 
 - The "images" a server message counts are worked out in each route; the page's `things()` covers only the page.

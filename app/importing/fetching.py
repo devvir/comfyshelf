@@ -5,7 +5,6 @@ Each file goes to <staging>/<its path>.part first and takes its name once whole 
 fetch started again goes on from what is there: whole files are kept, a .part goes on where it stopped."""
 from __future__ import annotations
 
-import hashlib
 import shutil
 import threading
 import time
@@ -14,6 +13,7 @@ from pathlib import Path
 
 from .paths import under
 from .remote import Remote
+from .. import hashes
 
 PROGRESS_EVERY_S = 1.0  # the page is told how far the fetch is at most this often
 # the kinds ticked on the page, and the file lists each one fetches
@@ -41,14 +41,6 @@ def wanted(s: dict) -> dict[str, list[dict]]:
     return out
 
 
-def sha256_of(p: Path) -> str:
-    h = hashlib.sha256()
-    with p.open("rb") as f:
-        while block := f.read(1 << 20):
-            h.update(block)
-    return h.hexdigest()
-
-
 def _whole(p: Path, f: dict) -> bool:
     """A staged file that is the one listed: its size, and its content when the list has it."""
     try:
@@ -56,7 +48,7 @@ def _whole(p: Path, f: dict) -> bool:
             return False
     except OSError:
         return False
-    return not f.get("sha256") or sha256_of(p) == f["sha256"]
+    return not f.get("sha256") or hashes.of_file(p) == f["sha256"]
 
 
 def room_needed(todo: dict[str, list[dict]], staging) -> list[str]:

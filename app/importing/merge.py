@@ -16,7 +16,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from .. import db, events, export, model_folders, users
+from .. import db, events, export, hashes, model_folders, users
 from ..states import IMG, JOB
 from . import match
 from .paths import under
@@ -266,7 +266,7 @@ class Merge:
             if self.c.execute("SELECT 1 FROM artifacts WHERE job = ? AND sha256 = ?", (r["job"], f["sha256"])).fetchone():
                 continue
             dest, staged = under(root, f["path"]), under(self.staging("artifacts"), f["path"])
-            if dest.exists() and not (staged.is_file() or export._hash(dest) == f["sha256"]):
+            if dest.exists() and not (staged.is_file() or hashes.of_file(dest) == f["sha256"]):
                 dest = _free_path(dest)  # another file by that name: both kept
             if staged.is_file():
                 dest.parent.mkdir(parents=True, exist_ok=True)

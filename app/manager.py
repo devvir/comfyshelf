@@ -7,7 +7,6 @@ from is in built/ (written after each successful build): the difference is what 
 Catalogues: ComfyUI-Manager's lists (custom nodes, which pack has which node, models), cached for a day."""
 from __future__ import annotations
 
-import hashlib
 import http.client
 import json
 import logging
@@ -21,7 +20,7 @@ import urllib.request
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
-from . import shelf_token
+from . import hashes, shelf_token
 
 log = logging.getLogger("comfyshelf.downloads")
 
@@ -753,7 +752,7 @@ def _download(d: Download, dest: Path, token: str | None) -> None:
         else:
             raise _Changed
         meta = json.loads(_part_meta(part).read_text()) if _part_meta(part).exists() else {}
-        if meta.get("sha256") and _sha256(part) != meta["sha256"]:
+        if meta.get("sha256") and hashes.of_file(part) != meta["sha256"]:
             _drop_part(part)
             d.state, d.error = "failed", "The downloaded file does not match the site's checksum. Retry downloads it again."
         else:
@@ -837,14 +836,6 @@ def _fetch_into(d: Download, part: Path, token: str | None) -> None:
                     events.emit("download.progress", None, id=d.id, done=d.done, total=d.total)  # numbers only: a list without it ignores it
     if d.total and d.done != d.total:
         raise http.client.IncompleteRead(b"", d.total - d.done)
-
-
-def _sha256(p: Path) -> str:
-    h = hashlib.sha256()
-    with p.open("rb") as f:
-        for block in iter(lambda: f.read(1 << 20), b""):
-            h.update(block)
-    return h.hexdigest()
 
 
 def _engines_look_again() -> None:

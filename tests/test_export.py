@@ -106,5 +106,5 @@ def test_artifacts_are_listed_with_their_row_and_read_from_their_hidden_folder(c
 
 
 def test_the_summary_counts_without_reading_any_file(c, monkeypatch):
-    monkeypatch.setattr(export, "_hash", lambda p: (_ for _ in ()).throw(AssertionError(f"read {p}")))
+    monkeypatch.setattr(export.hashes, "of_file", lambda p: (_ for _ in ()).throw(AssertionError(f"read {p}")))
     assert c.get("/api/export/summary").status_code == 200

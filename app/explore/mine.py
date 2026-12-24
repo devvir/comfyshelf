@@ -5,7 +5,6 @@ SHA-256): Civitai is asked which model that is, and whether a newer version exis
 A model the site knows opens like any other (it is Civitai's model); a file it does not know is listed by name."""
 from __future__ import annotations
 
-import hashlib
 import json
 import threading
 import time
@@ -13,7 +12,7 @@ import urllib.error
 import urllib.parse
 from dataclasses import asdict, dataclass
 
-from .. import db, events, manager, media
+from .. import db, events, hashes, manager, media
 from . import civitai
 from ._base import Site
 
@@ -90,14 +89,6 @@ _lock = threading.Lock()
 _changed = events.throttled("identify.changed")  # the page that shows it reads it again: twice a second at most
 
 
-def _sha256(path) -> str:
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        while chunk := f.read(1 << 22):
-            h.update(chunk)
-    return h.hexdigest()
-
-
 def _ask(sha: str, newest: dict[str, str]) -> dict | None:
     """What Civitai says a file with this content is (None: it does not know it)."""
     try:
@@ -129,7 +120,7 @@ def _run() -> None:
             state.current = f["name"]
             _changed()
             h = have.get(f["path"])
-            sha = h["sha256"] if h and (h["size"], h["mtime"]) == (f["size"], f["mtime"]) else _sha256(root / f["path"])
+            sha = h["sha256"] if h and (h["size"], h["mtime"]) == (f["size"], f["mtime"]) else hashes.of_file(root / f["path"])
             c.execute("INSERT OR REPLACE INTO model_files(path, size, mtime, sha256) VALUES (?,?,?,?)", (f["path"], f["size"], f["mtime"], sha))
             was = c.execute("SELECT info, checked FROM model_info WHERE sha256 = ?", (sha,)).fetchone()
             if not was or time.time() - was["checked"] > AGAIN:

@@ -17,7 +17,7 @@ def merge(c: sqlite3.Connection, profile: int, parts: list[tuple[int, float | No
     """The merged video's id. parts: each video's id with the part of it to use (seconds; None: from its start, to
     its end), in the order they follow each other."""
     from . import arrival
-    from .scanner import sha256_file
+    from . import hashes
     if len(parts) < 2:
         raise ValueError("Choose at least two videos to merge.")
     if fit not in FITS:
@@ -36,7 +36,7 @@ def merge(c: sqlite3.Connection, profile: int, parts: list[tuple[int, float | No
     while dest.exists():
         dest, k = src.with_name(f"{stem} merged {k}.mp4"), k + 1
     media.merge([(r["path"], start, end) for r, (_, start, end) in zip(rows, parts)], dest, fit)
-    sha = sha256_file(dest)
+    sha = hashes.of_file(dest)
     c.execute("""INSERT OR IGNORE INTO attribute_values(profile, attr, kind, target, value, at)
                  SELECT profile, attr, kind, ?, value, at FROM attribute_values WHERE kind = 'image' AND target = ? AND profile = ?""",
               (sha, rows[0]["sha256"], profile))

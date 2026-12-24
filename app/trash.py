@@ -30,7 +30,7 @@ def delete(c: sqlite3.Connection, settings: Settings, profile: int, shown: list[
     """Images to the trash. shown: (id, the content version the page showed). Only what the page showed: a file
     whose content isn't that version is left alone. An image waiting in the queue is not one to delete (its job is
     cancelled instead), and one in the trash already stays as it is. {trashed, already_gone, changed, read_only, trash}"""
-    from .scanner import sha256_file
+    from . import hashes
     batch = folder(settings) / time.strftime("%Y%m%d-%H%M%S")
     moved, gone, changed, kept = 0, 0, 0, 0
     now, trashed, deleted = time.time(), [], []
@@ -50,7 +50,7 @@ def delete(c: sqlite3.Connection, settings: Settings, profile: int, shown: list[
             deleted.append(iid)
             c.execute("DELETE FROM images WHERE id=?", (iid,))
             continue
-        if not sha256_file(src).startswith(v):  # overwritten since the last scan
+        if not hashes.of_file(src).startswith(v):  # overwritten since the last scan
             changed += 1
             continue
         batch.mkdir(parents=True, exist_ok=True)

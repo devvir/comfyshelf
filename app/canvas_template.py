@@ -16,6 +16,7 @@ import uuid
 from typing import Any
 
 from . import canvas, templates
+from .graph import is_link
 from .canvas import SUB_IN, _links, promoted_index, subgraphs, widgets
 
 Defs = canvas.Defs
@@ -32,8 +33,7 @@ def _plain(v: Any) -> Any:
     return v["__value__"] if isinstance(v, dict) and "__value__" in v else v
 
 
-def _is_link(v: Any) -> bool:
-    return isinstance(v, list) and len(v) == 2 and isinstance(v[0], str) and isinstance(v[1], int)
+_is_link = is_link
 
 
 def _node(graph: dict, nid: str) -> dict | None:

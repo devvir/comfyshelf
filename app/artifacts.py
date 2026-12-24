@@ -27,7 +27,6 @@ from the first step to the last is one list. Deleting an image for good deletes 
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 import shutil
@@ -36,6 +35,7 @@ import time
 from pathlib import Path
 
 from .states import IMG
+from . import hashes
 
 FOLDER = ".artifacts"   # under the output folder, and under a space's staging folder while they wait
 NODE = "ShelfArtifact"  # the engine's "Keep as artifact"
@@ -52,14 +52,6 @@ def folder(settings) -> Path:
 def prefix(slug: str, node_mark: str, job: str) -> str:
     """The file name prefix of a Keep as artifact node in a job: in the space's staging folder, under .artifacts/."""
     return f"{slug}/{FOLDER}/cs-{node_mark}~{job[:8]}"
-
-
-def _sha(path: Path) -> str:
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
 
 
 def _size(path: Path) -> tuple[int | None, int | None]:
@@ -107,7 +99,7 @@ def keep_input(c: sqlite3.Connection, settings, job: str, path: str, profile: in
         c.commit()
         return True
     r = c.execute("SELECT sha256, width, height, made_at, graph_json, job FROM images WHERE path = ?", (path,)).fetchone()
-    sha = r["sha256"] if r else _sha(src)
+    sha = r["sha256"] if r else hashes.of_file(src)
     dest = folder(settings) / job / f"input-{sha[:16]}{src.suffix.lower()}"
     if not dest.exists():
         fork(src, dest)
@@ -173,7 +165,7 @@ def file_staged(c: sqlite3.Connection, settings) -> list[str]:
         shutil.move(str(f), dest)
         w, h = _size(dest)
         c.execute("INSERT INTO artifacts(job, kind, label, ord, path, sha256, width, height, made_at, profile) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                  (job, "step", label, _next_ord(c, job), str(dest), _sha(dest), w, h, dest.stat().st_mtime, profile))
+                  (job, "step", label, _next_ord(c, job), str(dest), hashes.of_file(dest), w, h, dest.stat().st_mtime, profile))
         c.commit()
         jobs.append(job)
     return list(dict.fromkeys(jobs))
@@ -266,7 +258,7 @@ def restore(c: sqlite3.Connection, settings, aid: int) -> int:
             c.execute("UPDATE artifacts SET job = ?, ord = ? WHERE id = ?", (a["source_job"], i, x))
     c.execute("DELETE FROM artifacts WHERE id = ?", (aid,))
     told = events.Batch()
-    iid, _ = arrival.new_image(c, dest, a["sha256"] or _sha(dest), dest.stat(), a["profile"], told)
+    iid, _ = arrival.new_image(c, dest, a["sha256"] or hashes.of_file(dest), dest.stat(), a["profile"], told)
     if a["source_job"]:
         c.execute("UPDATE images SET job = ? WHERE id = ?", (a["source_job"], iid))
     c.commit()

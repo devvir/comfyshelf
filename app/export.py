@@ -3,11 +3,10 @@ of the database, the files of each kind, and one file at a time. Root's alone (r
 space. Nothing here changes anything."""
 from __future__ import annotations
 
-import hashlib
 import sqlite3
 from pathlib import Path
 
-from . import context, db
+from . import context, db, hashes
 from .migrations import steps
 from .states import IMG, JOB
 
@@ -37,21 +36,13 @@ def import_version() -> int:
     return last()
 
 
-def _hash(p: Path) -> str:
-    h = hashlib.sha256()
-    with p.open("rb") as f:
-        for block in iter(lambda: f.read(1 << 20), b""):
-            h.update(block)
-    return h.hexdigest()
-
-
 _hashes: dict[tuple[str, int, int], str] = {}  # (path, size, mtime) -> sha256: a file read once, not on each list
 
 
 def _hash_kept(p: Path, st) -> str:
     k = (str(p), st.st_size, st.st_mtime_ns)
     if k not in _hashes:
-        _hashes[k] = _hash(p)
+        _hashes[k] = hashes.of_file(p)
     return _hashes[k]
 
 

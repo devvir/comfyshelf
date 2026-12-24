@@ -10,26 +10,17 @@ Rows whose files are gone are marked missing (kept, so a later scan can find the
 """
 from __future__ import annotations
 
-import hashlib
 import os
 import time
 from pathlib import Path
 from typing import Callable
 
-from . import arrival, db, events, media
+from . import arrival, db, events, hashes, media
 from .media import MEDIA_EXT
 from .states import IMG
 
 IMAGE_EXT = MEDIA_EXT  # the files the library holds: PNG images and videos (media.py)
 Log = Callable[[str], None]
-
-
-def sha256_file(path: Path) -> str:
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
 
 
 def walk(roots: list[Path], exclude: list[str]) -> list[Path]:
@@ -67,7 +58,7 @@ def _one(c, i, p, files, seen, stats, told, space, log, progress, quick) -> None
         stats["unchanged"] += 1
         return
     try:
-        sha = sha256_file(p)
+        sha = hashes.of_file(p)
     except OSError as e:  # one file that cannot be read: said, and the scan goes on
         log(f"scan: {p} cannot be read ({e.strerror or e})")
         stats["errors"] += 1
@@ -180,7 +171,7 @@ def adopt_trash(c, trash: Path) -> int:
                 continue
             try:
                 st = p.stat()
-                sha = sha256_file(p)
+                sha = hashes.of_file(p)
             except OSError:  # gone since listed, or not readable: left where it is
                 continue
             try:

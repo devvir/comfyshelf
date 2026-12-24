@@ -31,8 +31,8 @@ def _free(folder: Path, sha: str, ext: str, taken: set[str]) -> tuple[Path, bool
         if str(dst) not in taken and not dst.exists():
             return dst, False
         if dst.exists() and str(dst) not in taken:
-            from .scanner import sha256_file
-            if sha256_file(dst) == sha:
+            from . import hashes
+            if hashes.of_file(dst) == sha:
                 return dst, True
         n += 1
 

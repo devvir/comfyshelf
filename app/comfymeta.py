@@ -21,6 +21,8 @@ from typing import Any
 
 from PIL import PngImagePlugin
 
+from .graph import is_link
+
 # big workflows can exceed Pillow's default 1 MB text-chunk limit
 PngImagePlugin.MAX_TEXT_CHUNK = 64 * 1024 * 1024
 PngImagePlugin.MAX_TEXT_MEMORY = 256 * 1024 * 1024
@@ -47,8 +49,7 @@ def read_png(path: str | Path) -> tuple[dict | None, str | None, int, int]:
     return graph, info.get("workflow"), w, h
 
 
-def _is_link(v: Any) -> bool:
-    return isinstance(v, list) and len(v) == 2 and isinstance(v[0], (str, int)) and isinstance(v[1], int)
+_is_link = is_link
 
 
 def normalize_text(t: str | None) -> str:

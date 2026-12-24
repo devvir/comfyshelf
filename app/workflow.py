@@ -19,7 +19,8 @@ COSMETIC_ANY = ("filename_prefix",)
 
 
 def _is_link(v, nodes: dict) -> bool:
-    return isinstance(v, list) and len(v) == 2 and str(v[0]) in nodes and isinstance(v[1], int) and not isinstance(v[1], bool)
+    """A link to one of these nodes (graph.is_link)."""
+    return is_link(v) and str(v[0]) in nodes
 
 
 def _nodes(graph: dict) -> dict:

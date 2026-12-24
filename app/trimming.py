@@ -16,7 +16,7 @@ from .states import IMG
 def trim(c: sqlite3.Connection, settings, iid: int, start: float, end: float, keep: bool = False) -> int:
     """The trimmed video's id. keep: the video before stays in the gallery too (its artifact either way)."""
     from . import arrival
-    from .scanner import sha256_file
+    from . import hashes
     r = c.execute(f"SELECT * FROM images WHERE id = ? AND missing = {IMG.PRESENT}", (iid,)).fetchone()
     if r is None or not media.is_video(r["path"]) or not Path(r["path"]).is_file():
         raise ValueError("Only a video in the gallery can be trimmed.")
@@ -31,7 +31,7 @@ def trim(c: sqlite3.Connection, settings, iid: int, start: float, end: float, ke
     media.trim(src, dest, start, end)
     st = src.stat()
     os.utime(dest, ns=(st.st_atime_ns, st.st_mtime_ns))  # made when the original was: it takes the original's place by date
-    sha = sha256_file(dest)
+    sha = hashes.of_file(dest)
     # what was given to the original (its stars, its own tags...) is the trimmed video's too
     c.execute("""INSERT OR IGNORE INTO attribute_values(profile, attr, kind, target, value, at)
                  SELECT profile, attr, kind, ?, value, at FROM attribute_values WHERE kind = 'image' AND target = ? AND profile = ?""",
