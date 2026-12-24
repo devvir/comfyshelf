@@ -16,6 +16,7 @@ LIMIT = 500  # steps kept to undo
 class Step:
     label: str
     project: Project   # in `past`: the project before the step; in `future`: the project after it
+    n: int = 0         # the step's serial number, kept through undo and redo (storage keeps a step once by it)
 
 
 @dataclass(frozen=True)
@@ -31,7 +32,7 @@ class Document:
         project = self.project
         for e in edits:
             project = e.apply(project, ids)
-        step = Step(label or edits[0].label, self.project)
+        step = Step(label or edits[0].label, self.project, self.revision + 1)
         return replace(self, project=project, past=(self.past + (step,))[-LIMIT:], future=(), revision=self.revision + 1)
 
     @property
@@ -47,12 +48,12 @@ class Document:
         if not self.past:
             raise EditError("There is nothing to undo.")
         step = self.past[-1]
-        return replace(self, project=step.project, past=self.past[:-1], future=(Step(step.label, self.project),) + self.future,
+        return replace(self, project=step.project, past=self.past[:-1], future=(Step(step.label, self.project, step.n),) + self.future,
                        revision=self.revision + 1)
 
     def redo(self) -> "Document":
         if not self.future:
             raise EditError("There is nothing to redo.")
         step = self.future[0]
-        return replace(self, project=step.project, past=self.past + (Step(step.label, self.project),), future=self.future[1:],
+        return replace(self, project=step.project, past=self.past + (Step(step.label, self.project, step.n),), future=self.future[1:],
                        revision=self.revision + 1)
