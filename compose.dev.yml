@@ -23,7 +23,7 @@ services:
       - ./docs:/docs:ro   # Help's pages, beside the page's folder as in the repository
       - web_dev_modules:/web/node_modules   # the container's packages, not the host's
       - ./editor/web:/editor/web:ro         # the video editor's page, a package of its own
-      - editor_dev_modules:/editor/web/node_modules
+      - editor_dev_modules:/editor/node_modules   # its packages: beside the read-only mount, not inside it
 
 volumes:
   web_dev_modules:
