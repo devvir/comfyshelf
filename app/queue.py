@@ -10,7 +10,7 @@ import json
 import statistics
 import time
 
-from . import db, families, jobdims, jobqueue, live, matching, workflow, users
+from . import db, events, families, jobdims, jobqueue, live, matching, workflow, users
 from .anatomy import Anatomy
 from .states import ACTIVE, ENDED, IMG, JOB, sql_in
 
@@ -19,6 +19,7 @@ from .states import ACTIVE, ENDED, IMG, JOB, sql_in
 OVERDUE, OVERDUE_MIN_S = 3.0, 300.0
 
 _labels: dict[str, str] = {}  # engine id -> its card's name as last read (engines.machine)
+_read = events.throttled("jobs.read", 3.0)  # jobs just read: the waiting cards and the queue's sums are known now
 _sums: dict[tuple, object] = {}  # the database's sums over the queue (snapshot), by what the queue was when they were read
 _info: dict[str, dict] = {}  # job id -> its summary: read from its queue row (or its graph) once per server run
 
@@ -150,6 +151,8 @@ def describe(c, limit: int | None = DESCRIBE_AT_ONCE, ids: list[str] | None = No
     c.executemany("INSERT OR IGNORE INTO job_keys (k) VALUES (?)", [(k,) for k in {o[at] for o in out}])
     c.executemany("UPDATE queue SET kid = (SELECT kid FROM job_keys WHERE k = ?) WHERE id = ? AND kid IS NULL", [(o[at], o[0]) for o in out])
     c.commit()
+    if rows:
+        _read()  # the page's sums that need them (duplicates, time left) read again, whoever read the jobs (background/describe.py, a page of the Queue)
     return len(rows)
 
 

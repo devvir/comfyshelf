@@ -145,6 +145,24 @@ test("a job's details open under its row; a double click opens New task for that
   await expect(task.getByRole('radiogroup', { name: 'Seeds' })).toBeVisible();  // the window read and drawn (its Queue button's name follows the plan)
 });
 
+test('duplicates: jobs that repeat one ahead are counted, explained and removed together', async ({ page, request }) => {
+  // New task never queues a job twice; the canvas runs a workflow as often as it is asked
+  const it = (await (await request.get('/api/images', { params: { limit: 1, meta: 'with' } })).json()).items[0];
+  const workflow = await (await request.get(`/api/canvas/image/${it.id}`)).json();
+  for (let k = 0; k < 3; k++) expect((await request.post('/api/canvas/run', { data: { workflow } })).ok()).toBe(true);
+  await queue(request, '47001');  // one of its own
+  await open(page);
+  await expect(rows(page)).toHaveCount(4);
+  await expect(rows(page).getByText('repeat', { exact: true })).toHaveCount(2);
+  await page.getByRole('button', { name: 'Remove 2 duplicates' }).click();
+  const ask = page.getByRole('dialog', { name: 'Remove 2 duplicate jobs?' });
+  await expect(ask.getByText('2 jobs repeat a job ahead in the queue.')).toBeVisible();
+  await ask.getByRole('button', { name: 'Remove' }).click();
+  await expect(page.getByText('2 duplicate jobs removed.')).toBeVisible();
+  await expect(rows(page)).toHaveCount(2);
+  await expect(page.getByRole('button', { name: /^Remove \d+ duplicate/ })).toHaveCount(0);
+});
+
 test('a finished job is listed under Finished with its mark; Clear empties the list', async ({ page, request }) => {
   await request.post('/api/test/engine?paused=false&seconds=0.1');
   await request.put('/api/queue/paused', { data: { paused: false } });
