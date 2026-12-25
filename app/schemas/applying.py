@@ -11,6 +11,9 @@ class Applicable(Out):
     path: str
     menu: str        # its name in the Enhance menu
     applies_to: str  # images or videos
+    label: str | None = None  # its name under its family (a workflow that starts from a picture, extending: app/extending.py)
+    family: str | None = None
+    family_label: str | None = None
     keeps_source: bool = False  # its source becomes an artifact of the result (Extend): it can be undone and tried again
 
 

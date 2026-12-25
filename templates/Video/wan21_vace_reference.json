@@ -19,6 +19,7 @@
     "Image to Video",
     "Wan 2.1"
    ],
+   "guides": true,
    "vram": 32,
    "stages": [
     "Models",

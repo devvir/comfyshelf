@@ -8,6 +8,7 @@ import { isVideo, plural } from '../../lib/format';
 import { autoOpenPreview } from '../../store/session';
 import { create } from 'zustand';
 import { toast, toastError, type MenuEntry, type MenuEvent, type Seeds } from '../../ui';
+import { customNow } from '../convert/menu';
 import { undoExtension } from '../artifacts/artifacts';
 
 const KEY = ['applying'];
@@ -67,6 +68,23 @@ const go = (req: ApplyRequest) => (ev: MenuEvent) => {
 };
 const QUICK = 'Ctrl+click: queue now · Shift+click: at the top';
 
+/** Every way to extend a video: the templates made for it, then every workflow that makes a video from a picture, by
+ * its family (it starts from the video's last frame), and the user's own. First of all, the family the video was made
+ * with: its look, and its sound, go on. artifact: extended from an earlier version of the video. */
+export function extendEntries(list: Applicable[], it: Card, ids: number[], artifact?: number): MenuEntry[] {
+  const entry = (t: Applicable, label: string): MenuEntry => ({ label: `${label}...`, title: QUICK, run: go({ path: t.path, menu: t.menu, it, ids, artifact }) });
+  const ours = list.filter(t => t.keeps_source && !t.family), families = [...new Map(list.filter(t => t.keeps_source && t.family).map(t => [t.family!, t.family_label ?? t.family!]))];
+  const family = ([key, label]: [string, string]): MenuEntry => {
+    const of = list.filter(t => t.family === key);
+    return of.length === 1 ? entry(of[0], label) : { label, sub: of.map(t => entry(t, t.label ?? t.menu)) };
+  };
+  const own = families.filter(([k]) => k === it.family && k !== OURS), rest = families.filter(f => !own.includes(f)).sort((a, b) => a[1].localeCompare(b[1]));
+  const custom = customNow();
+  return [...(own.length ? [...own.map(family), '-' as const] : []), ...ours.map(t => entry(t, t.menu)), ...(rest.length ? ['-' as const, ...rest.map(family)] : []),
+    ...(custom.length ? [{ label: 'Custom', sub: custom.map(w => entry({ path: `extend:${w.key}`, menu: `Extend: ${w.label}` } as Applicable, w.label)) }] : [])];
+}
+const OURS = 'wan';  // the family of the templates made to extend a video: they stand for it, first
+
 /** The menu's entries for this card (and the others chosen with it, of the same kind), in two groups: extend, the
  * templates that make a video longer (with Retry extension and Undo extension after them, when the card has a version
  * before its last extension: before), and enhance, the rest, with Retry after them for a file one of them made. */
@@ -75,8 +93,8 @@ export function applyEntries(list: Applicable[], it: Card, sel: Card[], before?:
   const same = sel.filter(c => isVideo(c.path) === (kind === 'videos')).map(c => c.id), many = same.length > 1 && same.includes(it.id);
   const ids = many ? [it.id, ...same.filter(x => x !== it.id)] : [it.id];
   const mine = list.filter(t => t.applies_to === kind);
-  // the templates that extend a video: each can retry the extension, named when there are several; Undo is said once
-  const extend = before != null && !many ? mine.filter(t => t.keeps_source) : [];
+  // an extension is tried again with ours, and with the workflow that made it; Undo is said once
+  const extend = before != null && !many ? mine.filter(t => t.keeps_source && (!t.family || t.menu === it.applied_with)) : [];
   const entry = (t: Applicable): MenuEntry => ({ label: `${t.menu}...`, title: QUICK, run: go({ path: t.path, menu: t.menu, it, ids }) });
   const longer = mine.filter(t => t.keeps_source);
   const again: MenuEntry[] = extend.length ? ['-',
@@ -87,5 +105,5 @@ export function applyEntries(list: Applicable[], it: Card, sel: Card[], before?:
   const made = !many && it.applied_from != null ? mine.find(t => !t.keeps_source && t.menu === it.applied_with) : undefined;
   const retry: MenuEntry[] = made ? [{ label: `Retry: ${made.menu}...`, title: `From the original, with other settings · ${QUICK}`,
     run: go({ path: made.path, menu: made.menu, it, ids: [it.id], artifact: it.applied_from!, retry: true }) }] : [];
-  return { extend: longer.length ? [...longer.map(entry), ...again] : [], enhance: [...mine.filter(t => !t.keeps_source).map(entry), ...retry] };
+  return { extend: longer.length ? [...extendEntries(longer, it, ids), ...again] : [], enhance: [...mine.filter(t => !t.keeps_source).map(entry), ...retry] };
 }

@@ -8,6 +8,7 @@ SPEC = {
                    "Unlike image to video, the picture is not the first frame: the pose, place and camera can be anything. "
                    "81 frames, 5 seconds at 16 frames a second, at 768×768, in 4 steps with the CausVid LoRA.",
     "tags": ["Video", "Image to Video", "Wan 2.1"],
+    "guides": True,  # its picture is not the first frame: it cannot go on from the end of a video
     "vram": 32,
 }
 

@@ -20,6 +20,9 @@ export function readMenu() {
   void queryClient.prefetchQuery(customQuery);
 }
 
+/** The user's saved workflows that make a video from a picture, as last read. */
+export const customNow = () => queryClient.getQueryData<VideoMenuEntry[]>(customQuery.queryKey) ?? [];
+
 /** The setting as a list of all there is: each key in the user's order, shown or not; the ones it does not name (a new
  * family) after them, shown. */
 export function arranged(setting: string[], keys: string[]): { key: string; shown: boolean }[] {

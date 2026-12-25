@@ -18,12 +18,15 @@ type To = 'image' | 'video';
 type Choice = { label: string; run: () => void };
 const PLAIN = { shiftKey: false, ctrlKey: false, metaKey: false };
 
+/** What a menu's entries offer, in groups: its own, then each submenu's under its name (Extend: LTX). */
+const grouped = (group: string, list: MenuEntry[]) => [{ group, items: only(list) },
+  ...list.flatMap(e => typeof e === 'object' && 'sub' in e ? [{ group: `${group}: ${e.label}`, items: only(e.sub) }] : [])];
 const only = (list: MenuEntry[]): Choice[] => list.flatMap(e => typeof e === 'object' && 'run' in e && !e.disabled ? [{ label: e.label, run: () => e.run(PLAIN) }] : []);
 
 /** What can be made of a file, by group: what the image menu offers for it that ends in that kind of file. */
 function choicesFor(it: ImageDetail, to: To): { group: string; items: Choice[] }[] {
   const { extend, enhance } = workOn(it, [it]);
-  const groups = isVideo(it.path) ? [{ group: 'Extend', items: only(extend) }, { group: 'Enhance', items: only(enhance) }]
+  const groups = isVideo(it.path) ? [...grouped('Extend', extend), { group: 'Enhance', items: only(enhance) }]
     : to === 'video' ? [{ group: 'New', items: [{ label: 'A video that starts from this image...', run: () => newTask(it, [it], 'kind:i2v') }] }]
     : [{ group: 'New', items: [{ label: 'Change the image with a prompt...', run: () => newTask(it, [it], 'kind:i2i') },
         ...(it.has_meta && it.prompt_hash ? [{ label: 'New task from its settings...', run: () => newTask(it) }] : [])] },

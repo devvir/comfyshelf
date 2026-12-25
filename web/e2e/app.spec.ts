@@ -2662,6 +2662,16 @@ test("a video's Extend and Enhance menus: the templates that work on a video, ea
   await page.keyboard.press('Escape');
   await extend();
   for (const name of ['Extend...', 'Extend, same person...', 'Undo extension']) await expect(menu(page).getByText(name, { exact: true })).toBeVisible();
+  // and every family that makes a video from a picture: one workflow opens its window, several are a menu of their own
+  await menu(page).getByText('Kandinsky 5...', { exact: true }).click();
+  await expect(page.getByRole('dialog', { name: /Extend a video: Image to video \(Kandinsky 5\)/ }).getByLabel('Prompt', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await extend();
+  await menu(page).getByText('MiniMax H3', { exact: true }).hover();
+  await menu(page).getByText('Image to video with sound (MiniMax H3)...', { exact: true }).click();
+  await expect(page.getByRole('dialog', { name: /MiniMax H3/ }).getByLabel('Seconds')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await extend();
   // Extend: the settings on the template's box, the prompt first; a change goes with the job
   await menu(page).getByText('Extend...', { exact: true }).click();
   const dialog = page.getByRole('dialog', { name: /Extend a video/ });

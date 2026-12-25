@@ -162,6 +162,8 @@ how it looks. The picture enhancements are not there, since they do not work on 
 |---|---|
 | Extend | Five more seconds after the end of the video, from a prompt |
 | Extend, same person | Five more seconds that keep to the video's first frame, so the people in it stay the same |
+| LTX, MiniMax H3, Wan and the other families | The same workflows as **Convert to video**, starting from the video's last frame |
+| Custom | The workflows you saved on the Canvas that make a video from an image |
 | Retry extension | The last extension made again, from the video before it |
 | Undo extension | The last extension removed, and the video before it back in the gallery |
 
@@ -189,6 +191,18 @@ Seeds work as in New task. **Random seeds** queues that many jobs, each with a n
 list such as `42` or `40-45` queues one job for each seed, to make a part again exactly. **Retry extension** starts on
 the seed the extension was made with, so only what you change differs. Pick **Random seeds** for a new take.
 
+**Extending with any model.** Every workflow that makes a video from an image can extend one. The family the video was
+made with is at the top of the menu, because its look and its sound go on best. The new part starts from the video's
+last frame. It is then brought to the video's size, frame rate and colours, and put after it. The video's own
+frames are copied, never encoded again.
+
+- **Sound.** The part of a model that makes sound, such as MiniMax H3 or LTX, is heard after the video's own sound. The
+  model has not heard the video, so describe the voices, the place or the music again in the prompt.
+- **Motion.** The model sees the last frame alone, so it does not know which way things were moving. Say it in the
+  prompt. **Extend, same person** also takes the last moments of the video, and goes on with their motion.
+- **Frame rate.** A part made at another frame rate than the video gets frames in between, so its motion stays even.
+  This uses the FILM model, which is offered for download when it is needed.
+
 **Extend** starts its prompt from the latest prompt the video was made with. Extend a video, look at the new part,
 and extend the result again. A long shot grows part by part this way.
 
@@ -203,7 +217,8 @@ and extend the result again. A long shot grows part by part this way.
   the way an ffmpeg merge joins two files. Only the new part is encoded, the same way as the video.
 - A video the new part cannot be encoded like, such as one recorded on a phone, cannot be extended. The job stops
   and says what differs, and the video is not changed.
-- Extend before smoothing or slowing a video, because the new part is made at 16 frames a second.
+- **Extend** and **Extend, same person** make the new part at 16 frames a second. Extend before smoothing or slowing a
+  Wan video. For a video at another frame rate, use the family the video was made with.
 
 When the longer video arrives, the video before it becomes its artifact (see [Artifacts](gallery.md#artifacts)). It leaves
 the gallery, unless **Keep the original** was on in the Extend window. A video

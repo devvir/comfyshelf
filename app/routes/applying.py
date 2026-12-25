@@ -16,7 +16,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import anatomy, canvas, comfy, nodes_needed, comfymeta, context, db, encoders, engine_files, families, inpaint, jobqueue, jobvalues, loading, made, may, media, templates, traits, users, workflow
+from .. import anatomy, canvas, comfy, nodes_needed, comfymeta, context, db, encoders, engine_files, extending, families, inpaint, jobqueue, jobvalues, loading, made, may, media, templates, traits, users, workflow
 from .. import graph as graph_mod
 from .. import schemas as S
 from ..states import IMG
@@ -29,7 +29,14 @@ LOADERS = {"images": "LoadImage", "videos": "LoadVideo"}  # where a template rea
 
 
 def _template(path: str) -> tuple[dict, str]:
-    """The template's workflow and what it applies to."""
+    """The template's workflow and what it applies to. "extend:<path>": a workflow that starts from a picture, extending a video."""
+    if path.startswith(extending.PREFIX):
+        try:
+            return extending.template(path, _defs().get), "videos"
+        except extending.NotThis as e:
+            raise HTTPException(422, str(e)) from None
+        except comfy.ComfyError as e:
+            raise HTTPException(503, str(e)) from None
     f = templates.file(path)
     if f is None or not f.is_file():
         raise HTTPException(404, "That template no longer exists.")
@@ -144,6 +151,8 @@ def _for_file(c, wf: dict, iid: int, artifact: int | None = None) -> dict:
     """The template as this file needs it: one made in parts of a video (its shelf says how long a part is, and the
     spec it is built from) is built again with as many parts as the video needs, so any length is done whole."""
     meta = (wf.get("extra") or {}).get("shelf") or {}
+    if meta.get("extends"):
+        return extending.for_video(wf, _path_of(c, iid, artifact))
     part, spec = meta.get("parts"), meta.get("spec")
     if not part or not spec:
         return wf
@@ -185,9 +194,12 @@ def _with_file(c, wf: dict, kind: str, iid: int, artifact: int | None = None, up
 
 @router.get("/api/apply", response_model=list[S.Applicable])
 def applicable():
-    """The templates that work on a picture or a video, for the Enhance menu."""
-    return [{"path": t["path"], "menu": t["menu"], "applies_to": t["applies_to"], "keeps_source": bool(t.get("keeps_source"))}
+    """The templates that work on a picture or a video, for the Enhance and Extend menus."""
+    ours = [{"path": t["path"], "menu": t["menu"], "applies_to": t["applies_to"], "keeps_source": bool(t.get("keeps_source"))}
             for g in templates.index() for t in g["templates"] if t.get("applies_to") in LOADERS]
+    # and every workflow that starts from a picture, starting from a video's last frame (app/extending.py)
+    return ours + [{"path": extending.PREFIX + t["path"], "menu": f"Extend: {t['title']}", "label": t["title"], "applies_to": "videos", "keeps_source": True,
+                    "family": t["family"], "family_label": families.label(t["family"])} for t in extending.offered(db.connect())]
 
 
 def _box(wf: dict) -> tuple[dict, dict] | None:
@@ -245,7 +257,19 @@ def _settings(wf: dict, defs, template: dict | None = None, book: traits.Book | 
                     "min": o.get("min"), "max": o.get("max"), "step": o.get("step"),
                     "field": _field(node, node["inputs"][link["target_slot"]]["name"] if node else ""),
                     "_model": bool(node) and any(node["type"] == cls for cls, _, _ in families.MODEL_LOADERS)})
+    join = _join(wf)  # an extension by a workflow of another kind: how its part joins the video, outside its box
+    if join:
+        out.insert(max(0, len(out) - 1), {"name": COLOURS, "kind": "FLOAT", "value": join["widgets_values"][0], "options": None, "multiline": False,
+                                          "min": 0.0, "max": 1.0, "step": 0.05, "field": "colour", "_model": False})
     return out
+
+
+COLOURS = "colour strength"  # as the Extend templates name it
+
+
+def _join(wf: dict) -> dict | None:
+    """The node an extension's part joins the video in (app/extending.py), when the workflow has one."""
+    return next((n for n in wf["nodes"] if n["type"] == "ShelfExtendVideo"), None) if ((wf.get("extra") or {}).get("shelf") or {}).get("extends") else None
 
 
 def _set(wf: dict, values: dict, defs) -> None:
@@ -260,6 +284,9 @@ def _set(wf: dict, values: dict, defs) -> None:
             box["widgets_values"][j] = values[i["name"]]
         elif _randomized(sub, i["name"], defs):
             box["widgets_values"][j] = random_seeds(1)[0]
+    join = _join(wf)
+    if join and COLOURS in values:
+        join["widgets_values"][0] = values[COLOURS]
 
 
 def _randomized(sub: dict, name: str, defs) -> bool:
@@ -397,6 +424,8 @@ def settings(iid: int, path: str, artifact: int | None = None, retry: bool = Fal
     wf, _kind = _template(path)
     meta = (wf.get("extra") or {}).get("shelf") or {}
     defs, c = _defs().get, db.connect()
+    if meta.get("extends"):
+        wf = _for_file(c, wf, iid, artifact)  # its size and rate are the video's: settings of the window
     mine = _followed(c, copy.deepcopy(wf), iid, artifact, defs)  # the models this file calls for
     missing = _missing(mine, defs)
     if missing:  # the engine's lists may be older than a file moved or downloaded since: asked again before saying so

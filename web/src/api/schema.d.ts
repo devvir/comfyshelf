@@ -212,7 +212,7 @@ export interface paths {
         };
         /**
          * Applicable
-         * @description The templates that work on a picture or a video, for the Enhance menu.
+         * @description The templates that work on a picture or a video, for the Enhance and Extend menus.
          */
         get: operations["applicable_api_apply_get"];
         put?: never;
@@ -4233,11 +4233,17 @@ export interface components {
         Applicable: {
             /** Applies To */
             applies_to: string;
+            /** Family */
+            family?: string | null;
+            /** Family Label */
+            family_label?: string | null;
             /**
              * Keeps Source
              * @default false
              */
             keeps_source?: boolean;
+            /** Label */
+            label?: string | null;
             /** Menu */
             menu: string;
             /** Path */

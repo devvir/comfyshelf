@@ -1,6 +1,6 @@
 {
  "last_node_id": 24,
- "last_link_id": 41,
+ "last_link_id": 42,
  "config": {},
  "extra": {
   "ds": {
@@ -13,7 +13,7 @@
   "shelf": {
    "title": "Extend a video (Wan 2.2, 4 steps)",
    "purpose": "Five more seconds after the end of a video, from a prompt.",
-   "description": "Wan 2.2 makes about five seconds that start from the last frame of the video, following the prompt. The new part is joined to the end, at the video's size and frame rate, and saved as a new video. The video it starts from stays as it is. Extend a video again and again to make one long shot, part by part, and make a part again until it is right. Extend before smoothing or slowing a video: the new part is made at 16 frames a second. The video's own frames are copied as they are, never encoded again, so a video extended many times keeps its quality and colours. Wan draws what it makes with a little more contrast and colour than the picture it starts from, which would show as a jump where the new part begins: that step is measured on the first new frames and taken out of the whole new part, so it goes on in the colours the video ends on. The video's sound is kept; the new part is silent.",
+   "description": "Wan 2.2 makes about five seconds that start from the last frame of the video, following the prompt. The new part is joined to the end, at the video's size and frame rate, and saved as a new video. The video it starts from stays as it is. Extend a video again and again to make one long shot, part by part, and make a part again until it is right. Extend before smoothing or slowing a video: the new part is made at 16 frames a second, and moves less evenly in a video of another rate. The video's own frames are copied as they are, never encoded again, so a video extended many times keeps its quality and colours. Wan draws what it makes with a little more contrast and colour than the picture it starts from, which would show as a jump where the new part begins: that step is measured on the first new frames and taken out of the whole new part, so it goes on in the colours the video ends on. The video's sound is kept; the new part is silent.",
    "tags": [
     "Video",
     "Image to Video",
@@ -22,6 +22,7 @@
    "applies_to": "videos",
    "menu": "Extend",
    "keeps_source": true,
+   "instead_of": "wan22_image_to_video",
    "vram": 24,
    "tips": {
     "Prompt": "What happens in the new part. It starts as the video's latest prompt.",
@@ -61,7 +62,7 @@
      "name": "VIDEO",
      "type": "VIDEO",
      "links": [
-      33
+      34
      ],
      "slot_index": 0
     }
@@ -94,7 +95,7 @@
     {
      "name": "Video",
      "type": "VIDEO",
-     "link": 33
+     "link": 34
     },
     {
      "name": "Prompt",
@@ -150,7 +151,7 @@
      "name": "video",
      "type": "VIDEO",
      "links": [
-      35
+      36
      ]
     }
    ],
@@ -182,7 +183,7 @@
     {
      "name": "video",
      "type": "VIDEO",
-     "link": 35
+     "link": 36
     }
    ],
    "outputs": [
@@ -206,7 +207,7 @@
  ],
  "links": [
   [
-   33,
+   34,
    11,
    0,
    24,
@@ -214,7 +215,7 @@
    "VIDEO"
   ],
   [
-   35,
+   36,
    24,
    0,
    23,
@@ -234,7 +235,7 @@
     "state": {
      "lastGroupId": 5,
      "lastNodeId": 22,
-     "lastLinkId": 41,
+     "lastLinkId": 42,
      "lastRerouteId": 0
     },
     "inputNode": {
@@ -270,7 +271,7 @@
       "name": "Prompt",
       "type": "STRING",
       "linkIds": [
-       36
+       37
       ],
       "label": "Prompt",
       "id": "6081ac85-09e3-5c18-a669-cdb1d937d3fd"
@@ -279,7 +280,7 @@
       "name": "Wan high-noise model",
       "type": "COMBO",
       "linkIds": [
-       37
+       38
       ],
       "label": "Wan high-noise model",
       "id": "649b06aa-f86e-5fcd-ae0b-870ad36ebe9e"
@@ -288,7 +289,7 @@
       "name": "Wan low-noise model",
       "type": "COMBO",
       "linkIds": [
-       38
+       39
       ],
       "label": "Wan low-noise model",
       "id": "96693084-2ab8-55bf-aa87-59ef4edb991e"
@@ -297,7 +298,7 @@
       "name": "length",
       "type": "INT",
       "linkIds": [
-       39
+       40
       ],
       "label": "length",
       "id": "ff0e2e1a-abbf-5d0c-b292-fa8e111c2fc8"
@@ -306,7 +307,7 @@
       "name": "colour strength",
       "type": "FLOAT",
       "linkIds": [
-       40
+       41
       ],
       "label": "colour strength",
       "id": "5b12470a-54b5-5cdd-9768-6f03a1d8eb4b"
@@ -315,7 +316,7 @@
       "name": "seed",
       "type": "INT",
       "linkIds": [
-       41
+       42
       ],
       "label": "seed",
       "id": "6ba51628-99a9-5112-812b-63ba08141a87"
@@ -326,7 +327,7 @@
       "name": "video",
       "type": "VIDEO",
       "linkIds": [
-       34
+       35
       ],
       "label": "video",
       "id": "4020d99e-69d1-5aca-b104-4d7d7c4edc31"
@@ -437,7 +438,7 @@
         "widget": {
          "name": "unet_name"
         },
-        "link": 37
+        "link": 38
        }
       ],
       "outputs": [
@@ -487,7 +488,7 @@
         "widget": {
          "name": "unet_name"
         },
-        "link": 38
+        "link": 39
        }
       ],
       "outputs": [
@@ -636,7 +637,7 @@
         "widget": {
          "name": "text"
         },
-        "link": 36
+        "link": 37
        }
       ],
       "outputs": [
@@ -901,7 +902,8 @@
         "links": [
          10,
          16,
-         28
+         28,
+         32
         ],
         "slot_index": 0
        }
@@ -1033,7 +1035,7 @@
         "widget": {
          "name": "length"
         },
-        "link": 39
+        "link": 40
        }
       ],
       "outputs": [
@@ -1116,7 +1118,7 @@
         "widget": {
          "name": "noise_seed"
         },
-        "link": 41
+        "link": 42
        }
       ],
       "outputs": [
@@ -1284,7 +1286,7 @@
         "widget": {
          "name": "strength"
         },
-        "link": 40
+        "link": 41
        }
       ],
       "outputs": [
@@ -1309,29 +1311,34 @@
      },
      {
       "id": 21,
-      "type": "ImageFromBatch",
+      "type": "CreateVideo",
       "pos": [
        5920,
        0
       ],
       "size": [
        340,
-       142
+       262
       ],
       "flags": {},
       "order": 10,
       "mode": 0,
       "inputs": [
        {
-        "name": "image",
+        "name": "images",
         "type": "IMAGE",
         "link": 29
+       },
+       {
+        "name": "audio",
+        "type": "AUDIO",
+        "link": null
        }
       ],
       "outputs": [
        {
-        "name": "IMAGE",
-        "type": "IMAGE",
+        "name": "VIDEO",
+        "type": "VIDEO",
         "links": [
          31
         ],
@@ -1339,24 +1346,27 @@
        }
       ],
       "properties": {
-       "Node name for S&R": "ImageFromBatch"
+       "Node name for S&R": "CreateVideo"
       },
       "widgets_values": [
-       1,
-       4096
+       16,
+       "auto",
+       "sRGB",
+       "auto",
+       "none"
       ],
-      "title": "Next part without its first frame"
+      "title": "Next part, at Wan's 16 frames a second"
      },
      {
       "id": 22,
-      "type": "ShelfAppendVideo",
+      "type": "ShelfExtendVideo",
       "pos": [
        6400,
        0
       ],
       "size": [
        340,
-       118
+       166
       ],
       "flags": {},
       "order": 11,
@@ -1369,8 +1379,13 @@
        },
        {
         "name": "part",
-        "type": "IMAGE",
+        "type": "VIDEO",
         "link": 31
+       },
+       {
+        "name": "last_frame",
+        "type": "IMAGE",
+        "link": 32
        }
       ],
       "outputs": [
@@ -1378,15 +1393,17 @@
         "name": "VIDEO",
         "type": "VIDEO",
         "links": [
-         34
+         35
         ],
         "slot_index": 0
        }
       ],
       "properties": {
-       "Node name for S&R": "ShelfAppendVideo"
+       "Node name for S&R": "ShelfExtendVideo"
       },
-      "widgets_values": [],
+      "widgets_values": [
+       0.0
+      ],
       "title": "The video and the next part"
      }
     ],
@@ -1699,10 +1716,18 @@
       "origin_slot": 0,
       "target_id": 22,
       "target_slot": 1,
+      "type": "VIDEO"
+     },
+     {
+      "id": 32,
+      "origin_id": 14,
+      "origin_slot": 0,
+      "target_id": 22,
+      "target_slot": 2,
       "type": "IMAGE"
      },
      {
-      "id": 34,
+      "id": 35,
       "origin_id": 22,
       "origin_slot": 0,
       "target_id": -20,
@@ -1710,7 +1735,7 @@
       "type": "VIDEO"
      },
      {
-      "id": 36,
+      "id": 37,
       "origin_id": -10,
       "origin_slot": 1,
       "target_id": 9,
@@ -1718,7 +1743,7 @@
       "type": "STRING"
      },
      {
-      "id": 37,
+      "id": 38,
       "origin_id": -10,
       "origin_slot": 2,
       "target_id": 3,
@@ -1726,7 +1751,7 @@
       "type": "COMBO"
      },
      {
-      "id": 38,
+      "id": 39,
       "origin_id": -10,
       "origin_slot": 3,
       "target_id": 6,
@@ -1734,7 +1759,7 @@
       "type": "COMBO"
      },
      {
-      "id": 39,
+      "id": 40,
       "origin_id": -10,
       "origin_slot": 4,
       "target_id": 16,
@@ -1742,7 +1767,7 @@
       "type": "INT"
      },
      {
-      "id": 40,
+      "id": 41,
       "origin_id": -10,
       "origin_slot": 5,
       "target_id": 20,
@@ -1750,7 +1775,7 @@
       "type": "FLOAT"
      },
      {
-      "id": 41,
+      "id": 42,
       "origin_id": -10,
       "origin_slot": 6,
       "target_id": 17,

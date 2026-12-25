@@ -84,7 +84,7 @@ EXTENDED_FROM = ("(SELECT x.id FROM artifacts x WHERE x.job = images.job AND x.k
 APPLIED_FROM = ("(SELECT x.id FROM artifacts x WHERE x.job = images.job AND x.kind = 'original' "
                 "AND EXISTS (SELECT 1 FROM submissions sb WHERE sb.prompt_id = images.job AND sb.kind = 'apply') "
                 "ORDER BY x.ord, x.id LIMIT 1)")
-APPLIED_WITH = "(SELECT sb.what FROM submissions sb WHERE sb.prompt_id = images.job AND sb.kind = 'apply' LIMIT 1)"
+APPLIED_WITH = "(SELECT sb.what FROM submissions sb WHERE sb.prompt_id = images.job AND sb.kind IN ('apply', 'extend') LIMIT 1)"
 
 
 def attribute_cols() -> str:

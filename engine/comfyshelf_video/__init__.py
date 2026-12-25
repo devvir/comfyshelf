@@ -13,6 +13,9 @@ video show the same thing (colour.py).
 Append to video puts a new part after a video the way an ffmpeg merge does (append.py): the video's packets are
 copied as they are, so what it shows never changes, however many times it is extended. Only the part is encoded,
 like the video and at the rate the video was made at. A part that cannot be encoded like it is refused.
+
+Extend video with a part does all that Extend needs after any image-to-video workflow (app/extending.py): the part
+brought to the video's size, frame rate and colours, its sound put after the video's.
 """
 from __future__ import annotations
 
@@ -143,18 +146,57 @@ class ShelfAppendVideo:
     DESCRIPTION = ("The part after the video, as an ffmpeg merge joins them: the video's picture and sound copied as they are, "
                    "the part encoded like the video at the rate it was made at.")
 
-    def join(self, video, part):
+    def join(self, video, part, sound=None):
         from comfy_api.latest import InputImpl
 
         from .append import Mismatch, append, encode_like, rate_of
         source = video.get_stream_source()
         frames = ((part[i, ..., :3] * 255).clamp(0, 255).byte().cpu().numpy() for i in range(part.shape[0]))  # one at a time, as ComfyUI encodes
         try:
-            joined = append(source, encode_like(source, frames, rate_of(source)))
+            joined = append(source, encode_like(source, frames, rate_of(source)), sound)
         except Mismatch as e:
             raise ValueError(f"The new part cannot be joined to this video without encoding the video again. These differ: {e}. "
                              "The video was not changed.") from None
         return (InputImpl.VideoFromFile(joined),)
+
+
+class ShelfExtendVideo:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "video": ("VIDEO", {"tooltip": "The video. It is copied as it is, never encoded again."}),
+            "part": ("VIDEO", {"tooltip": "The next part, made from the video's last frame by any model, at any size and frame rate."}),
+            "last_frame": ("IMAGE", {"tooltip": "The video's last frame: the colours the part goes on in."}),
+            "colour_strength": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 1.0, "step": 0.05,
+                                          "tooltip": "How closely the part's colours follow the colours the video ends on. 0 leaves the part as it was made."}),
+        }}
+
+    RETURN_TYPES = ("VIDEO",)
+    FUNCTION = "go"
+    CATEGORY = "image/video"
+    DESCRIPTION = ("The next part after a video: brought to the video's size, frame rate and colours, and joined with its sound. "
+                   "The video's own picture is copied as it is.")
+
+    def go(self, video, part, last_frame, colour_strength):
+        import torch
+        from comfy import model_management
+
+        from .append import after_first, at_rate, rate_of
+        source, c = video.get_stream_source(), part.get_components()
+        frames, made, rate = c.images[..., :3], float(c.frame_rate), rate_of(source)
+        h, w = last_frame.shape[1:3]
+        if frames.shape[1:3] != (h, w):
+            from .resize import resize
+            frames = resize(frames, w, h, model_management.get_torch_device(), model_management.intermediate_device())
+        (frames,) = ShelfContinueColours().match(frames, last_frame, 1, max(1, round(made / 4)), colour_strength)
+        shown = at_rate(frames.shape[0], made, rate)
+        if not shown:
+            raise ValueError("The new part has one frame, the one the video ends on. Make it longer.")
+        sound = None
+        if c.audio is not None and c.audio["waveform"].shape[-1]:
+            heard = c.audio["waveform"][0].float().cpu().numpy()
+            sound = (after_first(heard, int(c.audio["sample_rate"]), made, len(shown) / rate), int(c.audio["sample_rate"]))
+        return ShelfAppendVideo().join(video, frames[torch.tensor(shown, device=frames.device)], sound)
 
 
 class ShelfContinueColours:
@@ -314,11 +356,12 @@ class ShelfUpscaleVideo:
 
 
 NODE_CLASS_MAPPINGS = {"ShelfWanContinue": ShelfWanContinue, "ShelfJoinVideo": ShelfJoinVideo, "ShelfJoinParts": ShelfJoinParts, "ShelfAppendVideo": ShelfAppendVideo,
+                       "ShelfExtendVideo": ShelfExtendVideo,
                        "ShelfContinueColours": ShelfContinueColours,
                        "ShelfVideoFit": ShelfVideoFit, "ShelfVideoCrop": ShelfVideoCrop, "ShelfResizeVideo": ShelfResizeVideo,
                        "ShelfUpscaleVideo": ShelfUpscaleVideo}
 NODE_DISPLAY_NAME_MAPPINGS = {"ShelfWanContinue": "Continue with Wan (long video)", "ShelfJoinVideo": "Join video parts", "ShelfJoinParts": "Join all video parts",
-                              "ShelfAppendVideo": "Append to video (copies the video)", "ShelfVideoFit": "Fit video to model",
+                              "ShelfAppendVideo": "Append to video (copies the video)", "ShelfExtendVideo": "Extend video with a part", "ShelfVideoFit": "Fit video to model",
                               "ShelfContinueColours": "Continue a video's colours",
                               "ShelfVideoCrop": "Crop video to size", "ShelfResizeVideo": "Resize video (on the card)",
                               "ShelfUpscaleVideo": "Upscale video with model (on the card)"}

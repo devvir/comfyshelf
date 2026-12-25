@@ -152,10 +152,43 @@
       "title": "Applies To",
       "type": "string"
      },
+     "family": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Family"
+     },
+     "family_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Family Label"
+     },
      "keeps_source": {
       "default": false,
       "title": "Keeps Source",
       "type": "boolean"
+     },
+     "label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label"
      },
      "menu": {
       "title": "Menu",
@@ -15489,7 +15522,7 @@
   },
   "/api/apply": {
    "get": {
-    "description": "The templates that work on a picture or a video, for the Enhance menu.",
+    "description": "The templates that work on a picture or a video, for the Enhance and Extend menus.",
     "operationId": "applicable_api_apply_get",
     "responses": {
      "200": {

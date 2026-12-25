@@ -28,9 +28,11 @@ def test_the_window_shows_the_settings_on_the_box_and_a_change_reaches_the_job()
     assert "a red fox runs off" in [n["inputs"].get("text") for n in job.values()]
     assert [n["inputs"]["length"] for n in job.values() if n["class_type"] == "WanImageToVideo"] == [49]
     # the video as it was, every packet copied, then the new part: never the video encoded again (engine/comfyshelf_video/append.py)
-    joined = next(n for n in job.values() if n["class_type"] == "ShelfAppendVideo")
+    joined = next(n for n in job.values() if n["class_type"] == "ShelfExtendVideo")
     assert job[joined["inputs"]["video"][0]]["class_type"] == "LoadVideo"
-    assert not any(n["class_type"] in ("ConcatenateVideo", "CreateVideo") for n in job.values())
+    part = job[joined["inputs"]["part"][0]]
+    assert part["class_type"] == "CreateVideo" and part["inputs"]["fps"] == 16  # its own rate said: at the right speed in a video of any other
+    assert not any(n["class_type"] == "ConcatenateVideo" for n in job.values())
     seeds = {n["inputs"]["noise_seed"] for n in job.values() if n["class_type"] == "KSamplerAdvanced" and n["inputs"]["add_noise"] == "enable"}
     assert len(seeds) == 1 and seeds != {0}  # a seed not given: a new try's, not the template's idle 0
     applying._set(wf, {"seed": 7}, DEFS)

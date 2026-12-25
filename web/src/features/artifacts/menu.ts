@@ -6,20 +6,20 @@ import { ask, copyPicture, showMenu, toastError, type MenuEntry } from '../../ui
 import type { ImageDetail } from '../../api/types';
 import { compareWith } from '../../store/session';
 import { noun } from '../../lib/format';
-import { applicable, openApply } from '../apply/applying';
+import { applicable, extendEntries, openApply } from '../apply/applying';
 import { asCard, deleteArtifacts, restoreArtifact, type Artifact } from './artifacts';
 
 async function entries(d: ImageDetail, a: Artifact, all: Artifact[]): Promise<MenuEntry[]> {
   const earlier = a.kind === 'extended' || a.kind === 'original';
   const list = earlier ? await applicable() : [];
-  const extend = a.kind === 'extended' ? list.find(t => t.keeps_source && t.applies_to === 'videos') : undefined;
+  const extend = a.kind === 'extended' ? extendEntries(list, d, [d.id], a.id) : [];
   const again = a.kind === 'original' && d.applied_from === a.id ? list.find(t => !t.keeps_source && t.menu === d.applied_with) : undefined;
   return [
     { label: 'Compare with the image', run: () => compareWith(asCard(d, a), d) },
     ...(a.video ? [] : [{ label: 'Copy image', run: () => void copyPicture(a.file) }]),
     ...(again ? [{ label: 'Retry', title: `${again.menu} again from this file, with other settings`,
       run: () => openApply({ path: again.path, menu: again.menu, it: d, ids: [d.id], artifact: a.id, retry: true }) }] : []),
-    ...(extend ? [{ label: 'Extend from here', run: () => openApply({ path: extend.path, menu: extend.menu, it: d, ids: [d.id], artifact: a.id }) }] : []),
+    ...(extend.length ? [{ label: 'Extend from here', sub: extend }] : []),
     ...(earlier ? [{ label: 'Restore', title: 'Back to the gallery', run: () => void restoreArtifact(a.id).catch(toastError) }] : []),
     '-',
     { label: 'Delete', danger: true, run: () => void confirmDelete(d, [a]) },

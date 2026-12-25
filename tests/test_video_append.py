@@ -122,3 +122,92 @@ def test_the_rate_is_the_one_the_video_was_encoded_at():
     assert append.rate_of(_encode(16, 16)) == 16.0 and append.rate_of(_encode(16, 23.976)) == 23.976
     assert append.as_made(329728 / 20609) == 16.0 and append.as_made(1981440 / 66043) == 30.0  # an average a join shifted
     assert append.as_made(23.9759) == 24000 / 1001 and append.as_made(24.0) == 24.0 and append.as_made(17.5) == 17.5
+
+
+# ---------------------------------------------------------------- the new part's own sound
+def _tone(seconds: float, hz: int, rate: int = 48000, channels: int = 2):
+    return np.tile(0.5 * np.sin(2 * np.pi * hz * np.arange(round(seconds * rate)) / rate).astype(np.float32), (channels, 1)), rate
+
+
+def _with_tone(frames: int, fps: float, hz: int) -> io.BytesIO:
+    out, (snd, rate) = io.BytesIO(), _tone(frames / fps, hz)
+    with av.open(out, mode="w", format="mp4") as c:
+        v = c.add_stream("libx264", rate=Fraction(fps))
+        v.width, v.height, v.pix_fmt, v.options = 64, 48, "yuv420p", {"crf": "18"}
+        a = c.add_stream("aac", rate=rate, layout="stereo")
+        for i in range(frames):
+            c.mux(v.encode(av.VideoFrame.from_ndarray(np.full((48, 64, 3), i * 7 % 256, dtype=np.uint8), format="rgb24")))
+        c.mux(v.encode(None))
+        f = av.AudioFrame.from_ndarray(snd, format="fltp", layout="stereo")
+        f.sample_rate, f.pts = rate, 0
+        c.mux(a.encode(f))
+        c.mux(a.encode(None))
+    out.seek(0)
+    return out
+
+
+def _pitch(f, start: float, seconds: float) -> float:
+    """The loudest pitch heard in a stretch of the file (0: silence), placed by the packets' own times."""
+    f.seek(0)
+    with av.open(f) as c:
+        rate, got = c.streams.audio[0].rate, []
+        track = np.zeros(int(60 * rate), np.float32)
+        for x in c.decode(audio=0):
+            at = round(float(x.pts * x.time_base) * rate)
+            y = x.to_ndarray()[0]
+            if at >= 0:
+                track[at:at + len(y)] = y
+        got = track[round(start * rate):round((start + seconds) * rate)]
+    if np.abs(got).max() < 0.01:
+        return 0.0
+    return float(np.fft.rfftfreq(len(got), 1 / rate)[np.abs(np.fft.rfft(got * np.hanning(len(got)))).argmax()])
+
+
+def test_a_part_with_sound_goes_after_the_videos_sound_which_stays_as_it_was():
+    video = _with_tone(48, 24, 440)  # two seconds
+    with av.open(video) as c:
+        before = [bytes(p) for p in c.demux(c.streams.audio[0]) if p.size]
+    joined = append.append(video, _encode(48, 24, start=48), _tone(2, 880))
+    with av.open(joined) as c:
+        assert [bytes(p) for p in c.demux(c.streams.audio[0]) if p.size][:len(before)] == before
+        assert float(c.duration / av.time_base) == pytest.approx(4, abs=0.08)
+    assert _pitch(joined, 0.5, 1) == pytest.approx(440, abs=5) and _pitch(joined, 2.2, 1.5) == pytest.approx(880, abs=5)
+    again = append.append(joined, _encode(24, 24, start=96), _tone(1, 220))  # and again
+    assert _pitch(again, 2.2, 1.5) == pytest.approx(880, abs=5) and _pitch(again, 4.2, 0.7) == pytest.approx(220, abs=5)
+
+
+def test_a_part_with_sound_after_a_silent_video_is_heard_where_it_begins():
+    joined = append.append(_encode(32, 16), _encode(32, 16, start=32), _tone(2, 660, rate=44100, channels=1))
+    assert _pitch(joined, 0.2, 1.6) == 0 and _pitch(joined, 2.2, 1.6) == pytest.approx(660, abs=5)
+    assert _frames(joined) == 64
+
+
+def test_sound_of_another_kind_is_kept_by_writing_the_track_again():
+    """A video whose sound is not AAC: one track, both heard."""
+    src = _with_tone(48, 24, 440)
+    out = io.BytesIO()
+    with av.open(src) as a, av.open(out, mode="w", format="mp4") as b:
+        v = b.add_stream_from_template(a.streams.video[0])
+        s = b.add_stream("libmp3lame", rate=48000, layout="stereo")
+        for p in a.demux(a.streams.video[0]):
+            if p.dts is not None:
+                p.stream = v
+                b.mux(p)
+        a.seek(0)
+        for f in a.decode(audio=0):
+            f.pts = None
+            b.mux(s.encode(f))
+        b.mux(s.encode(None))
+    joined = append.append(out, _encode(48, 24, start=48), _tone(2, 880))
+    assert _pitch(joined, 0.5, 1) == pytest.approx(440, abs=5) and _pitch(joined, 2.3, 1.4) == pytest.approx(880, abs=5)
+
+
+def test_a_part_at_another_rate_lasts_as_long_and_leaves_out_the_frame_the_two_share():
+    assert append.at_rate(81, 16, 16) == list(range(1, 81))
+    down = append.at_rate(121, 24, 16)
+    assert len(down) == 80 and down[:4] == [2, 3, 4, 6] and down[-1] == 120
+    up = append.at_rate(81, 16, 24)
+    assert len(up) == 120 and up[0] == 1 and up[-1] == 80 and up == sorted(up)
+    cut = append.after_first(np.arange(48000, dtype=np.float32)[None], 48000, 24, 0.5)
+    assert cut.shape == (1, 24000) and cut[0, 0] == 2000
+    assert append.after_first(np.ones((2, 100), np.float32), 48000, 24, 0.5).shape == (2, 24000)  # sound shorter than the picture: silent after it

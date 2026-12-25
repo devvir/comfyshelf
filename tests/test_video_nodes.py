@@ -16,8 +16,10 @@ def video(monkeypatch):
     fmt = types.SimpleNamespace(Wan21=lambda: types.SimpleNamespace(process_out=lambda x: x + 7))  # padding: Wan's "empty" value
     comfy.latent_formats, comfy.model_management = fmt, types.SimpleNamespace(intermediate_device=lambda: "cpu")
     monkeypatch.setitem(sys.modules, "comfy", comfy)
-    spec = importlib.util.spec_from_file_location("video", Path(__file__).resolve().parent.parent / "engine" / "comfyshelf_video" / "__init__.py")
+    at = Path(__file__).resolve().parent.parent / "engine" / "comfyshelf_video"
+    spec = importlib.util.spec_from_file_location("shelf_video", at / "__init__.py", submodule_search_locations=[str(at)])
     m = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, "shelf_video", m)  # (a package: its nodes import the files beside it)
     spec.loader.exec_module(m)
     return m
 
@@ -67,3 +69,38 @@ def test_all_parts_joined_at_once_are_what_joining_them_one_after_another_makes(
     assert torch.equal(video.ShelfJoinParts().join(4, parts[0])[0], parts[0])
     with pytest.raises(ValueError, match="same size"):
         video.ShelfJoinParts().join(4, parts[0], part_2=torch.rand(5, 3, 2, 3))
+
+
+def test_a_part_of_another_size_and_rate_with_sound_goes_after_the_video(video, monkeypatch, tmp_path):
+    """Extend with any model (ShelfExtendVideo): a 16-frame video at 16 frames a second, and a part made at half its size
+    and 24 frames a second, with sound. One file: the video's packets as they were, then a second at the video's rate."""
+    import io
+    av, np = pytest.importorskip("av"), pytest.importorskip("numpy")
+    src = tmp_path / "v.mp4"
+    with av.open(str(src), "w") as c:
+        s = c.add_stream("libx264", rate=16)
+        s.width, s.height, s.pix_fmt = 128, 96, "yuv420p"
+        for i in range(16):
+            c.mux(s.encode(av.VideoFrame.from_ndarray(np.full((96, 128, 3), 40 + i * 5, np.uint8), format="rgb24")))
+        c.mux(s.encode(None))
+    made = {}
+    api = types.ModuleType("comfy_api.latest")
+    api.InputImpl = types.SimpleNamespace(VideoFromFile=lambda f: made.setdefault("file", f))
+    monkeypatch.setitem(sys.modules, "comfy_api", types.ModuleType("comfy_api"))
+    monkeypatch.setitem(sys.modules, "comfy_api.latest", api)
+    mm = types.SimpleNamespace(intermediate_device=lambda: "cpu", get_torch_device=lambda: "cpu")
+    monkeypatch.setattr(sys.modules["comfy"], "model_management", mm)
+    t = torch.arange(24000 * 25 // 24, dtype=torch.float32) / 24000
+    part = types.SimpleNamespace(get_components=lambda: types.SimpleNamespace(
+        images=torch.rand(1, 48, 64, 3).expand(25, 48, 64, 3), frame_rate=24, audio={"waveform": torch.sin(t * 2000)[None, None], "sample_rate": 24000}))
+    whole = types.SimpleNamespace(get_stream_source=lambda: str(src))
+    video.ShelfExtendVideo().go(whole, part, torch.full((1, 96, 128, 3), 0.45), 1.0)
+    out = io.BytesIO(made["file"].getvalue())
+    with av.open(out) as c:
+        assert (c.streams.video[0].width, c.streams.video[0].height) == (128, 96) and sum(1 for _ in c.decode(video=0)) == 32
+        out.seek(0)
+    with av.open(out) as c:
+        assert float(c.duration / av.time_base) == pytest.approx(2, abs=0.08) and c.streams.audio[0].codec.name.startswith("aac")
+    with pytest.raises(ValueError, match="one frame"):
+        still = types.SimpleNamespace(get_components=lambda: types.SimpleNamespace(images=torch.rand(1, 96, 128, 3), frame_rate=24, audio=None))
+        video.ShelfExtendVideo().go(whole, still, torch.rand(1, 96, 128, 3), 1.0)
