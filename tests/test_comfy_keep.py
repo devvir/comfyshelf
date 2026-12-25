@@ -147,3 +147,26 @@ def test_an_engine_back_with_another_node_says_so_and_gives_the_new_list(tmp_pat
     c.again(lambda: told.append("changed"))
     time.sleep(0.3)
     assert told == ["changed"] and c.get(comfy.EVERY_NODE, 300) == new
+
+
+def test_a_list_asked_for_now_that_comes_late_is_said_when_it_comes(tmp_path, monkeypatch):
+    """A pack was just installed and the engine is too busy to answer in time: the kept list is given, without the new
+    node, and the window that asked had no other word of it. The list that comes later is said to the pages."""
+    from app import events
+    old, new = {"KSampler": SAID["KSampler"]}, {"KSampler": SAID["KSampler"], "SN_Thing": {"input": {}}}
+    answers, asked, told = {comfy.EVERY_NODE: old}, [], []
+    monkeypatch.setattr(events, "emit", lambda name, *a, **k: told.append(name))
+    c = _client(tmp_path, answers, asked)
+    assert c.get(comfy.EVERY_NODE, 300) == old
+    c._silent_at = time.time()  # just found silent: not waited for
+    answers[comfy.EVERY_NODE] = new
+    assert c.get(comfy.EVERY_NODE, 0) == old
+    for _ in range(100):
+        if told:
+            break
+        time.sleep(0.02)
+    assert told == ["engine.nodes"] and c.get(comfy.EVERY_NODE, 300) == new
+    c._refresh(comfy.EVERY_NODE)  # nobody waiting for it: nothing to say, whatever it brings
+    answers[comfy.EVERY_NODE] = old
+    time.sleep(0.2)
+    assert told == ["engine.nodes"]

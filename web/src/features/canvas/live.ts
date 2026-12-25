@@ -1,9 +1,7 @@
 // What the canvas and its toolbar share while the tab is open: the view's own actions, the last place of the mouse,
 // and a few small helpers both use.
-import { K } from '../../api/keys';
 import { useReactFlow } from '@xyflow/react';
-import { client, ok } from '../../api/client';
-import { queryClient } from '../../api/queries';
+import { freshCanvasNodes } from '../../api/queries';
 import { toast, toastError } from '../../ui';
 import { canvas } from './store';
 import s from './Canvas.module.css';
@@ -20,7 +18,7 @@ export const boxOf = (rf: ReturnType<typeof useReactFlow>) => (id: number): [num
   const n = rf.getNode(String(id));
   return n ? [n.position.x, n.position.y, n.measured?.width ?? 300, n.measured?.height ?? 100] : null;
 };
-export const reloadNodes = () => { void queryClient.fetchQuery({ queryKey: [K.canvasNodes], queryFn: () => ok(client.GET('/api/canvas/nodes', { params: { query: { fresh: true } } })), staleTime: 0 }).then(() => toast('Nodes reloaded'), toastError); };
+export const reloadNodes = () => { void freshCanvasNodes().then(() => toast('Nodes reloaded'), toastError); };
 /** The canvas toolbar's switches (ComfyUI's): hand or select, the minimap, the links. */
 export const setView = (p: Partial<ReturnType<typeof canvas>['view']>) => canvas().set({ view: { ...canvas().view, ...p } });  // Ctrl+G, set by the toolbar (which knows the boxes)
 

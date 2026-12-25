@@ -71,7 +71,7 @@ def manager_world(on_built=lambda packs: None) -> None:
         def do_POST(self):
             if self.path == "/remote":
                 remote["on"] = json.loads(self.rfile.read(int(self.headers["content-length"])))["on"]
-                state.update(running=False, ok=True, step=None, task="remote", log=[])
+                state.update(running=False, ok=True, started=time.time(), step=None, task="remote", log=[])
                 self.send_response(202)
                 self.end_headers()
                 self.wfile.write(b"{}")
@@ -81,7 +81,7 @@ def manager_world(on_built=lambda packs: None) -> None:
                 ts.clear()
                 ts.update({"state": "login", "login": "https://login.tailscale.com/a/e2e"} if on else {"state": "off"})
                 signed_in_at[0] = time.time() + 3  # someone signs in, in another tab, a few seconds later
-                state.update(running=False, ok=True, step=None, task="tailscale", log=[])
+                state.update(running=False, ok=True, started=time.time(), step=None, task="tailscale", log=[])
                 self.send_response(202)
                 self.end_headers()
                 self.wfile.write(b"{}")
@@ -93,13 +93,13 @@ def manager_world(on_built=lambda packs: None) -> None:
                     want = asked[-1][1].get("cards")
                     for card in cards:
                         card["used"] = want == "all" or card["n"] in want
-                state.update(running=False, ok=True, step=None, task="engine", log=[])
+                state.update(running=False, ok=True, started=time.time(), step=None, task="engine", log=[])
                 self.send_response(202)
                 self.end_headers()
                 self.wfile.write(b"{}")
                 return
             if self.path == "/import":  # brings in a pack, as ./shelf import does
-                state.update(running=True, ok=None, step="importing", task="import", log=["Importing ComfyUI from /srv/ComfyUI"])
+                state.update(running=True, ok=None, started=time.time(), step="importing", task="import", log=["Importing ComfyUI from /srv/ComfyUI"])
 
                 def imported():
                     with open(cfg / "packs.txt", "a") as f:
@@ -110,7 +110,7 @@ def manager_world(on_built=lambda packs: None) -> None:
                 self.end_headers()
                 self.wfile.write(b"{}")
                 return
-            state.update(running=True, ok=None, step="building", task="build", log=["#1 building the engine"])
+            state.update(running=True, ok=None, started=time.time(), step="building", task="build", log=["#1 building the engine"])
 
             def done():
                 for f in ("comfyui.txt", "packs.txt"):

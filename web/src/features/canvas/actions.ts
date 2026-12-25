@@ -2,7 +2,7 @@
 // and follow the run node by node, stop.
 import { K } from '../../api/keys';
 import { ApiError, client, ok } from '../../api/client';
-import { queryClient } from '../../api/queries';
+import { canvasNodes, queryClient } from '../../api/queries';
 import { ask, askText, choose, toast, toastError, working } from '../../ui';
 import { ui } from '../../store/ui';
 import { afterRun, empty, type NodeDef, type Workflow } from './doc';
@@ -10,8 +10,6 @@ import { needs } from './Missing';
 import { readWorkflowFile } from './png';
 import { instancesAfterRun } from './subgraph';
 import { canvas, closeTab, commit, openInTab, switchTab, useCanvas } from './store';
-
-export const nodeDefs = () => queryClient.fetchQuery({ queryKey: [K.canvasNodes], queryFn: () => ok(client.GET('/api/canvas/nodes')), staleTime: 300_000 });
 
 /** A workflow opened in a new tab of the canvas (an empty, untouched tab is used instead), and the canvas shown. */
 function show(wf: Workflow, name: string | null) {
@@ -209,7 +207,7 @@ export async function run(front = false, outputs?: string[]) {
   let last: string | null = null;  // a batch keeps its order, wherever it goes in the queue
   const pids: string[] = [];
   try {
-    const { nodes, widgets } = await nodeDefs();
+    const { nodes, widgets } = await canvasNodes();
     const lack = needs(canvas().wf, nodes as unknown as Record<string, NodeDef>, widgets);
     if (lack.types.length || lack.files.length) {  // it cannot run yet: what it lacks is offered, with Download and Install
       canvas().set({ needs: canvas().needs + 1 });

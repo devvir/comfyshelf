@@ -1,14 +1,13 @@
 // The packs that have some node types (ComfyUI-Manager's map), installed at a click: the canvas's missing nodes, a
 // queue brought in whose jobs need nodes this engine lacks.
-import { K } from '../../api/keys';
 import { useEffect, useState } from 'react';
 import { Group } from '../../ui';
 import { client, ok } from '../../api/client';
-import { queryClient, useBuild } from '../../api/queries';
-import { onEvent, whileDown } from '../../lib/events';
+import { freshCanvasNodes } from '../../api/queries';
 import { ask, Button, Check, ExpandButton, Hint, Link, Notice, ProgressBar, Table, toast, toastError } from '../../ui';
 import { installPacks, short } from './actions';
 import { BuildLog } from './BuildLog';
+import { asEngineAnswers, useBuildTask } from './builds';
 import s from './ManagerView.module.css';
 import { plural } from '../../lib/format';
 
@@ -25,36 +24,28 @@ function choose(found: Packs): Set<string> {
 const starsText = (n?: number) => !n ? '' : n >= 1000 ? `★ ${(n / 1000).toFixed(1)}k` : `★ ${n}`;
 type Phase = 'pick' | 'building' | 'starting' | 'done' | 'failed';
 
-/** The engine's node definitions again, fresh (after it was rebuilt). */
-export const reloadNodes = () => queryClient.fetchQuery({ queryKey: [K.canvasNodes], staleTime: 0,
-  queryFn: () => ok(client.GET('/api/canvas/nodes', { params: { query: { fresh: true } } })) });
-
 /** The packs that have the missing node types (the chosen ones ticked, the others behind "Others"), installed at a click: added, the engine
  * rebuilt and restarted, the node definitions reloaded; done when the workflow lacks none of them. */
 export function PacksFor({ types, onClose }: { types: string[]; onClose: () => void }) {
   const [found, setFound] = useState<Packs | null>(null), [error, setError] = useState('');
-  const [picked, setPicked] = useState<Set<string>>(new Set()), [chosen, setChosen] = useState<Set<string>>(new Set()), [others, setOthers] = useState(false), [phase, setPhase] = useState<Phase>('pick'), [log, setLog] = useState(false);
-  const { data: build } = useBuild();
+  const [picked, setPicked] = useState<Set<string>>(new Set()), [chosen, setChosen] = useState<Set<string>>(new Set()), [others, setOthers] = useState(false), [over, setOver] = useState(false), [log, setLog] = useState(false);
+  const task = useBuildTask(), build = task.build;
+  const phase: Phase = !task.stage ? 'pick' : task.stage === 'running' ? 'building' : task.stage === 'failed' ? 'failed' : over ? 'done' : 'starting';
   useEffect(() => {
     ok(client.POST('/api/manager/missing', { body: { types } })).then(f => {
       const c = choose(f);
       setFound(f); setChosen(c); setPicked(new Set(c));
     }, e => setError(String(e.message)));
   }, [types]);
-  useEffect(() => {  // the build ended
-    if (phase === 'building' && build?.running === false && build.ok != null) setPhase(build.ok ? 'starting' : 'failed');
-  }, [phase, build?.running, build?.ok]);
-  useEffect(() => {  // then the engine restarts: its nodes read when it answers again (engine.back), with the new ones
+  useEffect(() => {  // built, and the engine restarts: its nodes read until it answers with the new ones
     if (phase !== 'starting') return;
-    let over = false;
+    let gone = false;
     const look = async () => {
-      const d = await reloadNodes().catch(() => null);
-      if (!over && d && types.every(x => x in d.nodes)) { over = true; setPhase('done'); toast('Installed'); onClose(); }
+      const d = await freshCanvasNodes().catch(() => null);
+      if (!gone && d && types.every(x => x in d.nodes)) { gone = true; toast('Installed'); onClose(); }
     };
-    const stop = onEvent(['engine.back', 'build.changed', 'stream.back'], () => void look()), asked = whileDown(() => void look());
-    void look();  // it may be back already
-    const t = setTimeout(() => { if (!over) { over = true; setPhase('done'); } }, 180_000);
-    return () => { over = true; stop(); asked(); clearTimeout(t); };
+    const stop = asEngineAnswers(() => void look()), t = setTimeout(() => setOver(true), 180_000);
+    return () => { gone = true; stop(); clearTimeout(t); };
   }, [phase]);  // eslint-disable-line react-hooks/exhaustive-deps
   const busy = phase === 'building' || phase === 'starting';
   const packs = new Map<string, { title: string; stars?: number; types: string[] }>();
@@ -71,7 +62,8 @@ export function PacksFor({ types, onClose }: { types: string[]; onClose: () => v
   const own = (t: string) => /^Shelf[A-Z]/.test(t);  // ComfyShelf's own nodes (engine/comfyshelf_*): no pack has them
   const install = async () => {
     if (!await ask({ title: `Install ${plural(picked.size, 'pack')}?`, message: 'Installing restarts the engine. Any running job will be cancelled.', action: 'Install' })) return;
-    try { setPhase('building'); await installPacks([...picked]); } catch (e) { setPhase('pick'); toastError(e); }
+    setOver(false);
+    try { await task.start(() => installPacks([...picked])); } catch (e) { toastError(e); }
   };
   return <>
     {error && <Notice>{error}</Notice>}

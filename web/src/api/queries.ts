@@ -162,7 +162,16 @@ export const useWorkflows = () => useQuery({ queryKey: [K.workflows], queryFn: (
 export const useWorkflowFiles = (enabled: boolean) => useQuery({ queryKey: [K.workflowFiles], queryFn: () => ok(client.GET('/api/workflows/files')), enabled });
 // the canvas: the engine's nodes (with the widgets the page makes for each) and its saved workflows
 export const useLabels = () => useQuery({ queryKey: [K.labels], queryFn: () => ok(client.GET('/api/labels')), staleTime: 30_000 });
-export const useCanvasNodes = () => useQuery({ queryKey: [K.canvasNodes], queryFn: () => ok(client.GET('/api/canvas/nodes')), staleTime: 300_000 });
+const NODES = { queryKey: [K.canvasNodes], queryFn: () => ok(client.GET('/api/canvas/nodes')), staleTime: 300_000 };
+export const useCanvasNodes = () => useQuery(NODES);
+/** Every node the engine has, as read in the last minutes. */
+export const canvasNodes = () => queryClient.fetchQuery(NODES);
+/** Every node, as the engine has them now (one was installed, a model came in). A read already on its way was asked
+ * before the change and may not have it: waited for, never taken for this one. */
+export async function freshCanvasNodes() {
+  if (queryClient.isFetching({ queryKey: NODES.queryKey, exact: true })) await queryClient.fetchQuery({ ...NODES, staleTime: 0 }).catch(() => {});
+  return queryClient.fetchQuery({ ...NODES, staleTime: 0, queryFn: () => ok(client.GET('/api/canvas/nodes', { params: { query: { fresh: true } } })) });
+}
 export const useCanvasWorkflows = (enabled: boolean) => useQuery({ queryKey: [K.canvasWorkflows], queryFn: () => ok(client.GET('/api/canvas/workflows')), enabled, staleTime: 0 });
 // the Manager: the engine's release and packs, the builder, catalogues, downloads
 // the engine and its build: read again when the build moves on (build.changed, manager/listeners.ts)

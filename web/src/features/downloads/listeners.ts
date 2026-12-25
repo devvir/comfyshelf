@@ -3,7 +3,7 @@
 // loaders, Enhance's and New task's needs, Library > Workflows, the models in Tools), whichever tab or window asked for
 // it. The list is also read now and then, slowly: a page whose events do not come through still catches up.
 import { K } from '../../api/keys';
-import { queryClient } from '../../api/queries';
+import { freshCanvasNodes, queryClient } from '../../api/queries';
 import { onEvent } from '../../lib/events';
 
 onEvent('download.started', () => void queryClient.invalidateQueries({ queryKey: [K.downloads] }));  // on its way: shown at once, wherever it was asked for
@@ -22,7 +22,7 @@ function arrived(): void {
   if (Date.now() - last < 500) return;
   last = Date.now();
   for (const k of [K.models, K.enhance, K.workflows, K.genTemplate]) void queryClient.invalidateQueries({ queryKey: [k] });
-  void import('../manager/PacksFor').then(m => m.reloadNodes());  // the loaders list it now
+  void freshCanvasNodes().catch(() => {});  // the loaders list it now
 }
 
 onEvent('download.ended', e => {

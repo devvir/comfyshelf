@@ -85,6 +85,7 @@ class Client:
         self._cache: dict[str, tuple[float, object]] = {}
         self._refreshing: set[str] = set()
         self._silent_at = 0.0  # when it last did not answer what it offers (get)
+        self._owed = False  # someone asked for every node now and was given the kept answer (_refresh)
         # what the engine said about its nodes before this run of ComfyShelf, or before the engine restarted: given by
         # views (known()) until the engine says it again, so New task never waits on an engine that is starting
         self._keep, self._saving = keep, {"due": False}
@@ -254,7 +255,7 @@ class Client:
                 return self._before[path]
         kept = offered and (hit is not None or path in self._before)
         if kept and time.time() - self._silent_at < SILENT_S:  # just found silent: not waited for again by every request
-            self._refresh(path)
+            self._refresh(path, tell=not cache_s)
             return hit[1] if hit else self._before[path]
         try:
             v = self._ask(path)
@@ -264,6 +265,7 @@ class Client:
             if not kept or str(e).startswith("ComfyUI answered"):
                 raise
             self._silent_at = time.time()
+            self._refresh(path, tell=True)
             return hit[1] if hit else self._before[path]
         if cache_s or offered:
             self._store(path, v)
@@ -285,8 +287,12 @@ class Client:
             self._seen[path] = hit[1] if hit else None
         return self._seen[path]
 
-    def _refresh(self, path: str) -> None:
-        """A cached answer asked for again, on a thread of its own (one at a time for a path)."""
+    def _refresh(self, path: str, tell: bool = False) -> None:
+        """A cached answer asked for again, on a thread of its own (one at a time for a path). tell: someone asked for
+        it as it is now and was given the kept one, so the pages are told if every node's answer is another
+        (engine.nodes): what was just installed would else stay missing where it was asked for."""
+        if tell and path == EVERY_NODE:
+            self._owed = True
         if path in self._refreshing:
             return
         self._refreshing.add(path)
@@ -294,7 +300,14 @@ class Client:
         def run():
             try:
                 # nobody waits for this one: an engine at work is given the time it takes to say all its nodes
-                self._store(path, self._ask(path, timeout=PATIENT_S if path.startswith("/object_info") else None))
+                new = self._ask(path, timeout=PATIENT_S if path.startswith("/object_info") else None)
+                old = self._cache.get(path, (0.0, self._before.get(path)))[1]
+                self._store(path, new)
+                if path == EVERY_NODE and self._owed:
+                    self._owed = False
+                    if new != old:
+                        from . import events
+                        events.emit("engine.nodes", None, engine=None)
             except ComfyError:
                 pass  # not answering: what is kept stays, and the next call that must have it says so
             finally:

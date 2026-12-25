@@ -10,14 +10,15 @@ import { useEffect, useState } from 'react';
 import { Group } from '../../ui';
 import { queryClient, useBuild, useDownloads, useEngine, usePackCatalog, useReleases } from '../../api/queries';
 import type { components } from '../../api/schema';
-import { Button, Code, Dialog, Dropdown, Hint, KeyValues, Link, Notice, ProgressBar, SectionTitle, TabView, Table, Tag, TextField } from '../../ui';
+import { Button, Code, Dialog, Dropdown, Hint, KeyValues, Link, Notice, ProgressBar, SectionTitle, TabView, Table, Tag, TextField, toastError } from '../../ui';
 import { Cards } from './Cards';
 import { ModelSearch } from './ModelSearch';
 import { QueueImport } from './QueueImport';
 import { ShelfImport } from './ShelfImport';
 import { ImportRows } from './ImportRows';
+import { useBuildTask } from './builds';
 import { BuildLog, failedText, task } from './BuildLog';
-import { addPack, addPackByUrl, apply, bringIn, download, engineDo, freeMemory, removePack, setRelease, short, updatePack } from './actions';
+import { addPack, addPackByUrl, apply, download, engineDo, freeMemory, importFrom, removePack, setRelease, short, updatePack } from './actions';
 import { client, ok } from '../../api/client';
 import s from './ManagerView.module.css';
 import { plural } from '../../lib/format';
@@ -150,12 +151,12 @@ function Import() {
     try { setC(await ok(client.GET('/api/manager/import', { params: { query: { folder } } }))); } catch (e) { setErr(String((e as Error).message)); }
     setChecking(false);
   };
-  const [started, setStarted] = useState(false);  // this check's import was started
-  const importing = build?.running && build.task === 'import', imported = started && !build?.running && build?.ok;
+  const mine = useBuildTask(), started = !!mine.stage;  // the import of the folder checked here
+  const importing = mine.stage === 'running' || (!!build?.running && build.task === 'import'), imported = mine.stage === 'done';
   return <>
     <SectionTitle>Import a ComfyUI install</SectionTitle>
     <Group gap="sm" align="flex-end">
-      <TextField label="ComfyUI folder" placeholder="/home/you/ComfyUI" value={folder} onChange={v => { setFolder(v); setC(null); setStarted(false); }} onCommit={() => folder.startsWith('/') && !c && !checking && check()} w={420} maw="100%" />
+      <TextField label="ComfyUI folder" placeholder="/home/you/ComfyUI" value={folder} onChange={v => { setFolder(v); setC(null); mine.forget(); }} onCommit={() => folder.startsWith('/') && !c && !checking && check()} w={420} maw="100%" />
       <Button loading={checking} disabled={!folder.trim()} onClick={check}>Check</Button>
     </Group>
     {folder.trim() && !folder.startsWith('/') && <Hint mt={4}>Enter the full path, starting with /</Hint>}
@@ -166,8 +167,8 @@ function Import() {
       {c.done && !started ? <Notice tone="info">This ComfyUI was already imported. Importing again only adds what is new.</Notice> : null}
       <Group mt="md" gap="sm">
         {imported ? <span className="ok">Import finished. Node packs from the install are added when you apply the changes.</span>
-          : importing ? <span className={s.state}>Importing: {build.step}...<ProgressBar w={80} value={100} animated /></span>
-          : <Button tone={c.done ? 'default' : 'primary'} disabled={!!build?.running} onClick={() => { setStarted(true); bringIn(folder); }}>{c.done ? 'Import again' : 'Import'}</Button>}
+          : importing ? <span className={s.state}>Importing: {(build?.task === 'import' && build.step) || 'starting'}...<ProgressBar w={80} value={100} animated /></span>
+          : <Button tone={c.done ? 'default' : 'primary'} disabled={!!build?.running} onClick={() => void mine.start(() => importFrom(folder)).catch(toastError)}>{c.done ? 'Import again' : 'Import'}</Button>}
       </Group>
     </>}
   </>;

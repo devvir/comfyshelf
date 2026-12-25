@@ -41,8 +41,9 @@ export async function apply(list?: React.ReactNode) {
   await tryIt(() => ok(client.POST('/api/manager/apply')));
 }
 
+export const importFrom = (folder: string) => ok(client.POST('/api/manager/import', { body: { folder } }));
 export async function bringIn(folder: string) {
-  await tryIt(() => ok(client.POST('/api/manager/import', { body: { folder } })), 'Importing ComfyUI');
+  await tryIt(() => importFrom(folder), 'Importing ComfyUI');
 }
 
 /** Packs added to the engine (those it lacks) and the engine rebuilt with them: what installing them takes. */
