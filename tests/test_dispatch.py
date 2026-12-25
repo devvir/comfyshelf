@@ -188,3 +188,16 @@ def test_a_job_someone_waits_for_is_taken_first_whatever_the_card_holds():
     assert p.job.id == "3" and p.why == URGENT and p.passed == ("0", "1", "2")
     assert pick(line(frozenset({"llm.safetensors"}), A, urgent={0: True}), "gpu0", holds=A).why == ""  # first anyway: nothing to say
     assert pick(line(A, B, pin={1: "gpu1"}, urgent={1: True}), "gpu0").job.id == "0"  # one pinned to another card stays that card's
+
+
+def test_engines_at_rest_let_go_for_a_job_that_is_short_of_memory():
+    from app.dispatch import let_go
+    gb = 2 ** 30
+    job = Job("a", ram=40 * gb)
+    busy = {"gpu0": Card(busy=True, ram_now=10 * gb, ram_job=10 * gb)}
+    mem = Memory(free=20 * gb, total=64 * gb)  # 40 wanted, 3 held already: 17 short
+    assert let_go(job, 3 * gb, mem, busy, {"gpu1": 12 * gb, "all": 25 * gb}) == ["all"]  # the one that gives the most is enough
+    assert let_go(job, 3 * gb, mem, busy, {"gpu1": 12 * gb, "all": 15 * gb}) == ["all", "gpu1"]
+    assert let_go(job, 3 * gb, mem, busy, {"gpu1": 12 * gb}) == []  # not enough: its models would be read again for nothing
+    assert let_go(job, 3 * gb, Memory(free=50 * gb, total=64 * gb), busy, {"gpu1": 12 * gb}) == []  # there is room
+    assert let_go(Job("b"), 3 * gb, mem, busy, {"gpu1": 40 * gb}) == []  # nothing known of the job

@@ -113,6 +113,26 @@ def fits_beside(j: Job, head: Job, mem: Memory, cards: dict[str, Card], ram_held
     return (j.ram or 0) + (head.ram or 0) + else_held <= mem.total - mem.margin
 
 
+AT_REST = 3 * 2 ** 30  # what an engine's process holds with nothing loaded: all it can be brought down to (ram.IDLE)
+
+
+def let_go(j: Job, ram_held: int | None, mem: Memory, cards: dict[str, Card], idle: dict[str, int]) -> list[str]:
+    """The engines at rest to empty so the machine has room for this job: those holding the most first, and no more of
+    them than it takes. idle: each engine at rest, with what its process holds. None of them when there is room
+    already, when nothing is known of the job, or when emptying them all would not be enough (their models would be
+    read again for nothing)."""
+    if j.ram is None or ram_held is None:
+        return []
+    short, out = j.ram - ram_held - _left(mem, cards), []
+    for i, held in sorted(idle.items(), key=lambda x: -x[1]):
+        if short <= 0:
+            break
+        if held > AT_REST:
+            out.append(i)
+            short -= held - AT_REST
+    return out if short <= 0 else []
+
+
 def waits_for_memory(waiting: list[Job], engine: str, others: dict[str, Card], policy: Policy, room: int | None,
                      mem: Memory | None, ram_held: int | None) -> tuple[Job, int, int] | None:
     """When pick took nothing: (the job the engine waits for, the bytes it needs more than the engine holds, the

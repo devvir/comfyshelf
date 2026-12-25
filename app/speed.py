@@ -165,7 +165,7 @@ def take(c, all_: engines.Engines) -> bool:
 
 
 def free(eng: engines.Engine) -> None:
-    """An engine lets go of its loaded models and the card memory they took."""
+    """An engine lets go of its loaded models, and the memory they took on the card and in the machine."""
     try:
         eng.client._req("POST", "/free", {"unload_models": True, "free_memory": True})
     except comfy.ComfyError:

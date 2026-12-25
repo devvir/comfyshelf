@@ -11,6 +11,7 @@ for the Queue tab's list of what ran; the oldest are trimmed."""
 from __future__ import annotations
 
 import contextlib
+import functools
 import json
 import re
 import threading
@@ -657,30 +658,32 @@ def _file(models_dir, name: str):
 _files: dict = {}
 
 
-def _size(models_dir, name: str) -> int | None:
-    """A model file's size in bytes (None: not found)."""
-    f = _file(models_dir, name)
-    try:
-        return f.stat().st_size if f else None
-    except OSError:
-        return None
-
-
 def _key(models: frozenset[str]) -> str:
     return "\n".join(sorted(models))
 
 
+_cards: dict[str, int | None] = {}  # a job's estimate, worked out once: neither its graph nor its files change while it waits
+
+
 def _need(c, pid: str, models_dir) -> int | None:
-    """The card memory a job takes: the most its models were seen to take (needs), else their files' sizes; None
-    when neither is known."""
+    """The card memory a job takes: the most its models were seen to take (needs), else worked out from its workflow
+    and its files (card.estimate); None when neither is known."""
     models = _models(c, pid)
     if not models:
         return None
     r = c.execute("SELECT peak FROM needs WHERE models = ?", (_key(models),)).fetchone()
     if r and r["peak"]:  # 0: only the machine's memory was seen (_seen)
         return r["peak"]
-    sizes = [_size(models_dir, m) for m in models]
-    return sum(sizes) if all(s is not None for s in sizes) else None
+    if pid not in _cards:
+        from . import card, traits
+        files = {m: _file(models_dir, m) for m in models}
+        if any(f is None for f in files.values()):
+            return None  # one not found here: looked for again the next time
+        book, g = traits.Book(c), c.execute("SELECT graph FROM queue WHERE id = ?", (pid,)).fetchone()
+        _cards[pid] = card.estimate({f: book.family(m)[0] or None for m, f in files.items()}, json.loads(g["graph"] or "{}") if g else {})
+        for k in list(_cards)[:-2000]:
+            _cards.pop(k)
+    return _cards[pid]
 
 
 def _seen(c, pid: str, ram: int) -> None:
@@ -823,6 +826,22 @@ def _ram_free() -> int | None:
     except OSError:
         pass
     return None
+
+
+def _idle_to_empty(job: dispatch.Job | None, eng: engines.Engine, all_: engines.Engines, busy, mem, others) -> list[engines.Engine]:
+    """The engines at rest that let go of the models they hold, so this job has the machine's memory it needs."""
+    if job is None or mem is None:
+        return []
+    now = time.time()
+    rest = {e.id: e for e in [*all_, *(all_.side or []), *([all_.shared] if all_.shared else [])]
+            if e is not eng and e.id not in busy and not e.silent_since and now - _emptied_at.get(e.id, 0) > EMPTY_AGAIN}
+    out = [rest[i] for i in dispatch.let_go(job, eng.ram, mem, others, {i: e.ram for i, e in rest.items() if e.ram})]
+    _emptied_at.update({e.id: now for e in out})
+    return out
+
+
+EMPTY_AGAIN = 30  # seconds before an engine at rest is asked again
+_emptied_at: dict[str, float] = {}
 
 
 def _nobody() -> None:
@@ -1068,6 +1087,10 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
                 say = f"{MEMORY_WAIT} It needs {_gb(wait[1])} GB and {_gb(wait[2])} GB are free."
                 c.execute("UPDATE queue SET why = ? WHERE id = ? AND coalesce(why, '') != ?", (say, wait[0].id, say))
                 c.commit()
+            from . import speed
+            short = wait[0] if wait else took.job if took else None
+            for e in _idle_to_empty(short, eng, all_, jobs_of, mem, others):
+                tell(functools.partial(speed.free, e))
             if not took and keep is not None and eng is not keep:
                 # nothing of its own to run (none waits, or the first waits for memory and none fits beside it): a card
                 # with nothing to do takes Inspect jobs too, rather than leave them all to the card kept for them. The

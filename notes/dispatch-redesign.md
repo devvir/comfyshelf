@@ -72,15 +72,16 @@ dimensions or the settings".
 
 1. Done: "Wait for a card with room" is bounded and counted, and never waits for a card that is stopped, set aside,
    silent or whose room is not known. The window of jobs looked at counts only jobs the card may take.
-2. Done for the machine's memory: how ComfyUI holds a model file is in `notes/wan-review.md` (section 7), and
-   `app/ram.py` works a job's figure out from its files. Not yet: the card's memory from the graph (the review's
-   formula for `card_peak`).
+2. Done: for the machine's memory, how ComfyUI holds a model file is in `notes/wan-review.md` (section 7), and
+   `app/ram.py` works a job's figure out from its files.
+   The card's is worked out from the graph (`app/card.py`, the review's formula for `card_peak`): the largest step, not
+   the sum of the files. Its factors are ComfyUI's own, for the families where they could be read; others get 1 GB.
 3. Partly: the engine reports its own memory apart from the files it reads through the cache, and the figure kept
    per set of models is the last run's. Not yet: the peak sampled in the engine itself (it is sampled by the server,
    once a second, and lost when the server restarts mid-job).
 4. Done: one calculation with memory set aside for jobs still loading (`dispatch.fits_now`); the first job in line
-   waited for (`fits_beside`); the reason on the job. Not yet: an idle engine told to let go of what it holds when
-   the first job needs that memory.
+   waited for (`fits_beside`); the reason on the job. An engine at rest is told to let go of what it holds when a
+   job needs that memory and it would be enough (`dispatch.let_go`).
 5. Failures classified, the lesson stored with the job, retries with care, "impossible" only on evidence.
 6. At queueing: the window says when a job will need the machine to itself, or cannot run on it.
 7. Memory taken on a card by other programs: seen, said on the waiting job, with "Send it anyway".
