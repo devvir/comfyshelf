@@ -300,3 +300,26 @@ test('a menu opened before the page has read what goes in it: the entry is there
   await expect(menu.getByText('Wan...', { exact: true })).toBeVisible();
   await expect(menu.getByText('Reading…')).toHaveCount(0);
 });
+
+test('a menu opened near the bottom of the window is in its place from the first moment, and never moves', async ({ page }) => {
+  await page.goto('/#tab=gallery');
+  await expect(page.locator('[data-i]').first()).toBeVisible();
+  await page.evaluate(() => {
+    const seen: string[] = (window as unknown as { seen: string[] }).seen = [];
+    const look = () => {
+      const m = document.querySelector<HTMLElement>('[data-context-menu]');
+      if (m) { const r = m.getBoundingClientRect(), at = `${Math.round(m.offsetLeft)},${Math.round(r.bottom)}`; if (r.bottom > innerHeight || !seen.length) seen.push(at); }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  const box = (await page.locator('[data-i]').first().boundingBox())!, height = page.viewportSize()!.height;
+  await page.mouse.click(box.x + 40, Math.min(box.y + box.height - 10, height - 60), { button: 'right' });
+  const menu = page.getByRole('menu').first();
+  await expect(menu).toBeVisible();
+  const first = (await menu.boundingBox())!;
+  expect(first.y + first.height).toBeLessThanOrEqual(height);
+  await page.waitForTimeout(400);
+  expect((await menu.boundingBox())!).toEqual(first);
+  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen.length)).toBe(1);  // in no frame did it run off the window
+});

@@ -4,7 +4,7 @@
 // pointer heads for an open submenu the entries it crosses don't take over. Ctrl/Shift+click on an entry, or
 // Ctrl/Shift+Enter on it, reaches its action with the modifiers. On a phone, and in a window too short for the menu,
 // a submenu opens in the menu's own place instead, with the way back on top, and every level scrolls.
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Menu } from '@mantine/core';
 import { create } from 'zustand';
 import { isPhone } from '../phone';
@@ -25,6 +25,7 @@ const hasSub = (entries: MenuEntry[]) => entries.some(e => typeof e === 'object'
 /** A list scrolls only if no entry has a submenu: a scrolling list would keep its submenus inside it, on top of it. */
 const scroll = (entries: MenuEntry[]) => hasSub(entries) ? undefined : SCROLL;
 const SCROLL = { maxHeight: '70vh', overflowY: 'auto' as const };
+const EDGE = 4, GAP = 2;  // px: from the window's edges, and from the pointer
 const ROW = 36;  // px: an entry, about
 /** One level at a time, in place, instead of submenus beside it: on a phone, which has no room beside a menu, and for
  *  a menu taller than the window. Every level can then scroll. */
@@ -37,7 +38,7 @@ function Entries({ entries, onLevel }: { entries: MenuEntry[]; onLevel?: (e: { l
     : 'sub' in e && onLevel ? <Menu.Item key={i} closeMenuOnClick={false} aria-haspopup="menu" rightSection="›" onClick={() => onLevel(e)}>{e.label}</Menu.Item>
     : 'sub' in e ? <Menu.Sub key={i} openDelay={OPEN_DELAY} closeDelay={CLOSE_DELAY} offset={4}>
         <Menu.Sub.Target><Menu.Sub.Item title={e.title || e.label}>{e.label}</Menu.Sub.Item></Menu.Sub.Target>
-        <Menu.Sub.Dropdown miw={200} style={scroll(e.sub)}><Entries entries={e.sub} /></Menu.Sub.Dropdown>
+        <Menu.Sub.Dropdown data-context-menu miw={200} style={scroll(e.sub)}><Entries entries={e.sub} /></Menu.Sub.Dropdown>
       </Menu.Sub>
     : <Menu.Item key={i} title={e.title || e.label} disabled={e.disabled} data-danger={e.danger || undefined} closeMenuOnClick={!e.keep}
         color={e.on ? 'amber' : undefined} leftSection={e.on ? '●' : undefined}
@@ -70,6 +71,19 @@ export function ContextMenuHost() {
   useEffect(() => setPath([]), [at]);
   useEffect(() => setPath(p => p.map((l, i) => i ? l : (entries.find(e => typeof e === 'object' && 'sub' in e && e.label === l.label) as typeof l | undefined) ?? l)), [entries]);  // the level open has what was read since
   const levels = !!at && inLevels(entries), here = path[path.length - 1];
+  // where it goes: at the pointer, moved up or left as far as it takes to fit the window. Worked out as it is drawn,
+  // before it is seen: placed afterwards, a menu opened near the bottom jumped under the pointer, and a click then
+  // landed on another entry
+  const [place, setPlace] = useState<{ x: number; y: number } | null>(null), box = useRef<HTMLDivElement | null>(null);
+  const fit = useCallback(() => {
+    const el = box.current, p = useMenu.getState().at;
+    if (!el || !p) return;
+    const x = Math.max(EDGE, Math.min(p.x, innerWidth - el.offsetWidth - EDGE)), y = Math.max(EDGE, Math.min(p.y, innerHeight - el.offsetHeight - GAP - EDGE));
+    setPlace(was => was?.x === x && was.y === y ? was : { x, y });
+  }, []);
+  const drawn = useCallback((el: HTMLDivElement | null) => { box.current = el; fit(); }, [fit]);
+  useLayoutEffect(fit, [at, entries, path, fit]);
+  const spot = place ?? at;
   // a press anywhere else closes it, seen before anything under it handles the press: a view that takes the pointer
   // for itself (the side panel's picture pans and zooms) cancels the mouse events the menu's own check listens to
   useEffect(() => {
@@ -79,10 +93,10 @@ export function ContextMenuHost() {
     return () => document.removeEventListener('pointerdown', away, true);
   }, [at]);
   return (
-    <Menu opened={!!at} onChange={o => { if (!o) closeMenu(); }} position="bottom-start" offset={2} width={280} returnFocus={false}
+    <Menu opened={!!at} onChange={o => { if (!o) closeMenu(); }} position="bottom-start" offset={GAP} width={280} middlewares={{ flip: false, shift: false }} returnFocus={false}
       transitionProps={{ duration: 80 }}>
-      <Menu.Target><div style={{ position: 'fixed', left: at?.x ?? 0, top: at?.y ?? 0, width: 1, height: 1, pointerEvents: 'none' }} /></Menu.Target>
-      <Menu.Dropdown key={path.length} style={levels ? SCROLL : scroll(entries)}>
+      <Menu.Target><div style={{ position: 'fixed', left: spot?.x ?? 0, top: spot?.y ?? 0, width: 1, height: 1, pointerEvents: 'none' }} /></Menu.Target>
+      <Menu.Dropdown ref={drawn} data-context-menu key={path.length} style={{ ...(levels ? SCROLL : scroll(entries)), position: 'fixed', left: spot?.x, top: (spot?.y ?? 0) + GAP }}>
         {here && <><Menu.Item closeMenuOnClick={false} leftSection="‹" aria-label={`Back from ${here.label}`} onClick={() => setPath(p => p.slice(0, -1))}>{here.label}</Menu.Item><Menu.Divider /></>}
         <Entries entries={here?.sub ?? entries} onLevel={levels ? e => setPath(p => [...p, e]) : undefined} />
       </Menu.Dropdown>

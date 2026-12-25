@@ -2,6 +2,7 @@
 // (DialogHeader, DialogBody), for a window whose title comes from what it loads. QueueFooter: the status, Close
 // and Queue (Ctrl+Enter queues at the end, Shift+Enter at the top; Esc: onEscape, unless a list is open).
 // useDirty: a window whose form was changed asks before it closes (a click outside, Esc, its X, Close).
+import { menuOpen } from './ContextMenu';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { Modal, Text } from '@mantine/core';
 import { Button, IconButton } from '../atoms';
@@ -31,10 +32,10 @@ export interface DialogProps {
 const stack: symbol[] = [];
 const BASE_Z = 200, ON_TOP_Z = 400;  // Mantine's own for a window; a question asked from one, over every window
 // a list was open when the key was pressed: Esc closes the list, not the window it is in. Looked at before anything
-// else hears the key: the list may have closed by the time the window does. One closed already and still fading out
-// (its opacity on its way to 0: the menu the window was opened from) is not open, and does not take the key
+// else hears the key: the list may have closed by the time the window does. A menu closed already and still fading
+// out (the one the window was opened from) is not open, and does not take the key
 let listWasOpen = false;
-window.addEventListener('keydown', () => { listWasOpen = [...document.querySelectorAll('.mantine-Popover-dropdown')].some(x => x.checkVisibility() && (x as HTMLElement).style.opacity !== '0'); }, true);
+window.addEventListener('keydown', () => { listWasOpen = [...document.querySelectorAll('.mantine-Popover-dropdown')].some(x => x.checkVisibility() && (menuOpen() || !x.hasAttribute('data-context-menu'))); }, true);
 
 /** Esc closes the window while it is the last one opened. Returns whether it is. */
 function useEscape(opened: boolean, enabled: boolean, onClose: () => void): () => boolean {
