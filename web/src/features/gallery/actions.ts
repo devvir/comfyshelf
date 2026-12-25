@@ -9,12 +9,12 @@ import { compareWith } from '../../store/session';
 import { client, ok } from '../../api/client';
 import { lookOnly, refresh } from '../../api/queries';
 import type { Card } from '../../api/types';
-import { ask, copy, copyPicture, isTouch, type MenuEntry, type MenuEvent, showMenu, toast, toastError, working } from '../../ui';
+import { ask, copy, copyPicture, isTouch, type MenuEntry, type MenuEvent, reading, showMenu, toast, toastError, working } from '../../ui';
 import { count, isVideo, noun, num, plural, shortHash, stars, things } from '../../lib/format';
 import { convertMenu } from '../convert/menu';
 import { mergeEntry } from '../merge/menu';
 import { editEntry } from '../editor/menu';
-import { applicableNow, applyEntries } from '../apply/applying';
+import { applicable, applicableNow, applicableRead, applyEntries } from '../apply/applying';
 import { known } from '../attributes/api';
 import { imageEntries, jobEntries } from '../attributes/Edit';
 import { queueEntries } from '../queue/moves';
@@ -357,18 +357,23 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number, more =
   const look = lookOnly();  // root in another user's own space: nothing here that changes it, except deleting
   const video = isVideo(it.path);
   const applied = workOn(it, sel);
-  if (video && applied.extend.length) E.push({ label: many ? `Extend ${n} videos` : 'Extend', sub: applied.extend });
-  if (video && applied.enhance.length) E.push({ label: many ? `Enhance ${n} videos` : 'Enhance', sub: applied.enhance });  // a picture's steps don't apply
-  if (video && (applied.extend.length || applied.enhance.length)) E.push('-');
+  // the templates not read yet (the page just opened): the entries are there, and fill in while the menu is open
+  const wait = !look && !it.making && !applicableRead(), what = (w: 'extend' | 'enhance', label: string): MenuEntry[] =>
+    wait ? [reading(label, applicable().then(() => workOn(it, sel)[w]))] : applied[w].length ? [{ label, sub: applied[w] }] : [];
+  const files = many ? `${n} ${video ? 'videos' : 'images'}` : '', enhance = `Enhance ${files}`.trim();
+  if (video) {
+    const both = [...what('extend', `Extend ${files}`.trim()), ...what('enhance', enhance)];  // (a picture's steps don't apply)
+    if (both.length) E.push(...both, '-');
+  }
   const toVideo = look ? null : convertMenu(it, all);  // any picture, made here or not
   // a picture nothing is known about (a scanned photograph): the templates that work on any picture
-  if (!video && applied.enhance.length && !(it.has_meta && it.prompt_hash)) E.push({ label: many ? `Enhance ${n} images` : 'Enhance', sub: applied.enhance });
+  if (!video && !(it.has_meta && it.prompt_hash)) E.push(...what('enhance', enhance));
   if (toVideo && !(it.has_meta && it.prompt_hash)) E.push(toVideo, '-');
   if (it.has_meta && it.prompt_hash) {
     const cat = it.prompt_alias?.includes('/') ? it.prompt_alias.split('/')[0] : null;
     const forAll = all.length > 1 && all.includes(it);
     if (!look) E.push({ label: forAll ? `New task for ${things(all)}...` : 'New task...', run: () => newTask(it, forAll ? all : [it]) },
-      ...(video ? [] : [{ label: many ? `Enhance ${n} images` : 'Enhance', sub: applied.enhance }]),
+      ...(video ? [] : [{ label: enhance, sub: applied.enhance }]),
       ...(toVideo ? [toVideo] : []),
       '-');
     E.push(

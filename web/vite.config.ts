@@ -32,5 +32,5 @@ export default defineConfig({
   },
   // the built page, served as nginx serves it in Docker (PW_BUNDLE=1 npx playwright test: the browser tests on what ships)
   preview: { host: '127.0.0.1', strictPort: true, proxy: { '/api': api, '/file': api, '/thumb': api, '/preview': api, '/frame': api } },
-  test: { environment: 'jsdom', exclude: [...configDefaults.exclude, 'e2e/**'] },
+  test: { environment: 'jsdom', exclude: [...configDefaults.exclude, 'e2e/**', 'shots/**'] },
 });

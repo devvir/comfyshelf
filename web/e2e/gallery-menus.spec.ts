@@ -286,3 +286,17 @@ test('images deleted one by one while the server is slow go together, with one m
   await expect(page.getByText('4 images moved to the trash.')).toBeVisible();
   expect(asked).toEqual([1, 4]);
 });
+
+test('a menu opened before the page has read what goes in it: the entry is there, and fills in while it is open', async ({ page }) => {
+  let go = () => {};
+  const held = new Promise<void>(r => { go = r; });
+  await page.route('**/api/convert/families', async r => { await held; await r.continue(); });
+  await page.reload();
+  await page.locator('[data-i]').first().click({ button: 'right' });
+  const menu = page.getByRole('menu');
+  await menu.getByText('Convert to video', { exact: true }).hover();
+  await expect(menu.getByText('Reading…')).toBeVisible();
+  go();
+  await expect(menu.getByText('Wan...', { exact: true })).toBeVisible();
+  await expect(menu.getByText('Reading…')).toHaveCount(0);
+});

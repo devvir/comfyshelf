@@ -26,6 +26,9 @@ export function applicableNow(): Applicable[] {
   return have ?? [];
 }
 
+/** The templates have been read: what applicableNow gives is all there is. */
+export const applicableRead = () => queryClient.getQueryData(KEY) !== undefined;
+
 export async function applicable(): Promise<Applicable[]> {
   try {
     // kept while the page is open (gcTime): a menu reads it with nothing else watching it, so the cache's usual

@@ -12,9 +12,12 @@ import { isPhone } from '../phone';
 export type MenuEvent = { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean };
 export type MenuEntry =
   | { label: string; run: (e: MenuEvent) => void; danger?: boolean; on?: boolean; title?: string; disabled?: boolean; keep?: boolean }
-  | { label: string; sub: MenuEntry[]; title?: string }
+  | { label: string; sub: MenuEntry[]; title?: string; later?: Promise<MenuEntry[]> }  // later: what sub becomes once it is known (reading() meanwhile), the entry in its place from the start
   | { h: string }
   | '-';
+
+/** An entry whose submenu is still being read: it is there at once, and fills in while the menu is open. */
+export const reading = (label: string, later: Promise<MenuEntry[]>): MenuEntry => ({ label, sub: [{ h: 'Reading…' }], later });
 
 const OPEN_DELAY = 220, CLOSE_DELAY = 150;  // ms: passing over an entry doesn't open its submenu
 
@@ -48,7 +51,14 @@ function Entries({ entries, onLevel }: { entries: MenuEntry[]; onLevel?: (e: { l
 
 const useMenu = create<{ at: { x: number; y: number } | null; entries: MenuEntry[] }>(() => ({ at: null, entries: [] }));
 
-export function showMenu(x: number, y: number, entries: MenuEntry[]) { useMenu.setState({ at: { x, y }, entries }); }
+export function showMenu(x: number, y: number, entries: MenuEntry[]) {
+  const at = { x, y };
+  useMenu.setState({ at, entries });
+  for (const e of entries) if (typeof e === 'object' && 'sub' in e && e.later) void e.later.catch(() => []).then(sub => {
+    const now = useMenu.getState();
+    if (now.at === at) useMenu.setState({ entries: now.entries.map(x => x === e ? { label: e.label, title: e.title, sub: sub.length ? sub : [{ h: 'None' }] } : x) });
+  });
+}
 /** Under an element (a toolbar button). */
 export function showMenuAt(el: Element, entries: MenuEntry[]) { const r = el.getBoundingClientRect(); showMenu(r.left, r.bottom + 4, entries); }
 export const closeMenu = () => useMenu.setState({ at: null });
@@ -57,7 +67,8 @@ export const menuOpen = () => useMenu.getState().at !== null;
 export function ContextMenuHost() {
   const { at, entries } = useMenu();
   const [path, setPath] = useState<{ label: string; sub: MenuEntry[] }[]>([]);  // the levels opened in place, the last one shown
-  useEffect(() => setPath([]), [entries]);
+  useEffect(() => setPath([]), [at]);
+  useEffect(() => setPath(p => p.map((l, i) => i ? l : (entries.find(e => typeof e === 'object' && 'sub' in e && e.label === l.label) as typeof l | undefined) ?? l)), [entries]);  // the level open has what was read since
   const levels = !!at && inLevels(entries), here = path[path.length - 1];
   // a press anywhere else closes it, seen before anything under it handles the press: a view that takes the pointer
   // for itself (the side panel's picture pans and zooms) cancels the mouse events the menu's own check listens to

@@ -5,7 +5,7 @@ import { client, ok } from '../../api/client';
 import { K, queryClient } from '../../api/queries';
 import type { Card, Pref, VideoMenuEntry } from '../../api/types';
 import { isVideo } from '../../lib/format';
-import type { MenuEntry } from '../../ui';
+import { reading, type MenuEntry } from '../../ui';
 import { newTask } from '../gallery/actions';
 
 export const CUSTOM = 'custom';  // the user's own workflows, as the setting names them
@@ -29,15 +29,21 @@ export function arranged(setting: string[], keys: string[]): { key: string; show
 
 /** The submenu for a picture (it) and the cards picked with it; none for a video, an image being made, or an empty menu. */
 export function convertMenu(it: Card, picked: Card[]): MenuEntry | null {
-  readMenu();
   if (it.making || isVideo(it.path)) return null;
+  const pictures = picked.includes(it) ? picked.filter(c => !c.making && !isVideo(c.path)) : [it], n = pictures.length, label = n > 1 ? `Convert ${n} to video` : 'Convert to video';
+  // not read yet (the page just opened): the entry is there, and its families come while the menu is open
+  if (!queryClient.getQueryData(familiesQuery.queryKey)) return reading(label, queryClient.fetchQuery(familiesQuery).then(() => submenu(it, pictures)));
+  readMenu();
+  const sub = submenu(it, pictures);
+  return sub.length ? { label, sub } : null;
+}
+
+function submenu(it: Card, pictures: Card[]): MenuEntry[] {
   const families = queryClient.getQueryData<VideoMenuEntry[]>(familiesQuery.queryKey) ?? [], own = queryClient.getQueryData<VideoMenuEntry[]>(customQuery.queryKey) ?? [];
   const setting = queryClient.getQueryData<Pref[]>([K.prefs])?.find(p => p.key === 'convert.menu.families')?.value as string[] | undefined;
-  const pictures = picked.includes(it) ? picked.filter(c => !c.making && !isVideo(c.path)) : [it], n = pictures.length;
   const entry = (e: VideoMenuEntry): MenuEntry => ({ label: `${e.label}...`, run: () => newTask(it, pictures, e.workflow) });
-  const sub = arranged(setting ?? [], [...families.map(f => f.key), CUSTOM]).filter(x => x.shown).flatMap((x): MenuEntry[] => {
+  return arranged(setting ?? [], [...families.map(f => f.key), CUSTOM]).filter(x => x.shown).flatMap((x): MenuEntry[] => {
     if (x.key === CUSTOM) return own.length ? [{ label: 'Custom', sub: own.map(entry) }] : [];
     return families.filter(f => f.key === x.key).map(entry);
   });
-  return sub.length ? { label: n > 1 ? `Convert ${n} to video` : 'Convert to video', sub } : null;
 }

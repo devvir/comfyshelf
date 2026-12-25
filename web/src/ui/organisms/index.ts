@@ -7,7 +7,7 @@ export { useGrown } from './grown';
 export { Dock, type DockPage } from './Dock';
 export { SideSheet } from './SideSheet';
 export { HeldBar, HoldScope, useHeldStatus, type HeldWindow } from './Held';
-export { ContextMenuHost, showMenu, showMenuAt, menuOpen, closeMenu, type MenuEntry, type MenuEvent } from './ContextMenu';
+export { ContextMenuHost, showMenu, showMenuAt, menuOpen, closeMenu, reading, type MenuEntry, type MenuEvent } from './ContextMenu';
 export { SelectionBar, type BarAction, type BarOffer } from './SelectionBar';
 export { Zoomable, type ZoomApi, type Beside } from './Zoomable';
 export { Lightbox } from './Lightbox';
