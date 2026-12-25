@@ -18,15 +18,16 @@
 #   ./shelf logs [engine|api|web|builder]    what they say (follows; Ctrl+C to leave)
 #   ./shelf hardware   what it found here, and what the engine uses (it looks again each time it starts)
 #   ./shelf comfyui    the link to ComfyUI's own page, on this machine (it holds the key the engine asks for)
-#   ./shelf import [COMFYUI_FOLDER] (or Tools > Import)    import a ComfyUI install (found, or this one): its models and images (linked
+#   ./shelf import [COMFYUI_FOLDER] (or Library > Import)    import a ComfyUI install (found, or this one): its models and images (linked
 #                           when on the same disk, else copied), workflows, inputs, and
 #                           node packs (added to the engine's list: the Manager's Apply builds them in)
 #   ./shelf import ADDRESS    add another ComfyShelf to this one, by its page address (http://laptop:8865): its images,
-#                           users, details, models, workflows and more; --only and --also choose the kinds (or Tools > Import)
+#                           users, details, models, workflows and more; --only and --also choose the kinds (or Library > Import)
 #   ./shelf data [FOLDER]    where your data is (images, uploads, workflows, the database); with FOLDER, your data
 #                           is moved there (another disk, or a folder with its own lock); ./shelf data . brings it back
 #   ./shelf cards [all | N...]    a machine with several GPUs: which cards have an engine (no argument: the list)
-#   ./shelf folder 2|3 [FOLDER [main|archive|backup] | off]   a model folder besides the built-in one (or Tools > Models > Folders)
+#   ./shelf folder 2|3 [FOLDER [main|archive|backup] | off]   a model folder besides the built-in one (or Library > Models > Folders)
+#   ./shelf output [FOLDER | off]   the output folder (images, videos, the trash) elsewhere, usually on another drive (or Settings, Library)
 #   ./shelf scan | move [--dry-run] | undo BATCH | reparse | canvas-check    the command-line tools
 #   ./shelf dev [-d]   for working on ComfyShelf: the code in app/ and web/ runs as it is edited, with hot reload
 #                      (compose.dev.yml); ./shelf puts the built images back
@@ -167,7 +168,7 @@ has_files() { [ -n "$(find "$1" -type f ! -name "$MARK" ! -path '*/.shelf/app/mo
 
 folder_cmd() {  # N [FOLDER [ROLE] | off]: model folder N (2 or 3) besides the built-in one, and its role: main (models
                 # load from it), archive (models pushed out of a full main) or backup (a copy of every model). The page's
-                # Tools > Models sets it through the builder. The folder holds a marker (.comfyshelf-folder) with an id
+                # Library > Models sets it through the builder. The folder holds a marker (.comfyshelf-folder) with an id
                 # kept in .env: ComfyShelf uses it only where it finds that, so a drive that is not mounted is
                 # "unreachable", never an empty folder to fill. On a drive of its own, the drive's mount point is what
                 # the containers see (with propagation on Linux): a drive mounted after ComfyShelf started shows there too
@@ -181,6 +182,30 @@ folder_cmd() {  # N [FOLDER [ROLE] | off]: model folder N (2 or 3) besides the b
   esac
   role=${2:-main}
   case $role in main|archive|backup) ;; *) die "A model folder's role is main, archive or backup." ;; esac
+  place_folder "$1"
+  was=$(port "MODELS${n}_DIR") wasid=$(port "MODELS${n}_ID")
+  if [ -n "$was" ] && [ "$was" != "$dir" ]; then
+    if [ -n "$wasid" ] && [ "$(cat "$was/$FOLDER_MARK" 2>/dev/null)" = "$wasid" ]; then
+      folder_move "$was" "$dir" || die "The models could not all be moved to $dir. The ones left are still in $was, and model folder $n stays there. Try again."
+      printf '%s\n' "$wasid" > "$dir/$FOLDER_MARK" && rm -f "$was/$FOLDER_MARK"  # the same folder, moved
+    else
+      say "The old folder $was cannot be reached, so its models stay there. Model folder $n starts empty."
+    fi
+  fi
+  mark_folder "$dir"
+  setenv "MODELS${n}_DIR" "$dir"; setenv "MODELS${n}_SOURCE" "$src"; setenv "MODELS${n}_SUB" "$sub"; setenv "MODELS${n}_ID" "$id"
+  setenv "MODELS${n}_ROLE" "$role"
+  if [ "$(uname -s)" = Linux ] && [ "$src" != "$dir" ]; then setenv "MODELS${n}_PROPAGATION" rslave; else setenv "MODELS${n}_PROPAGATION" ""; fi
+  up -d
+  say "Model folder $n is $dir ($role)."
+}
+
+FOLDER_MARK=.comfyshelf-folder
+
+place_folder() {  # FOLDER: a folder ComfyShelf is to use elsewhere (a model folder, the output folder), checked: dir (its
+                  # real path), src (the drive's mount point, which the containers see) and sub (where it is under src).
+                  # It is made only when its nearest folder is on a drive of its own: on the system disk, it may be
+                  # where a drive that is not mounted would be, and ComfyShelf would fill the system disk
   dir=$(abspath "$1") || true
   if [ -z "$dir" ]; then  # made when its nearest folder is on a drive of its own: on the system disk, it may be where
     want=$1               # a drive that is not mounted would be, and ComfyShelf would fill the system disk
@@ -194,28 +219,15 @@ folder_cmd() {  # N [FOLDER [ROLE] | off]: model folder N (2 or 3) besides the b
   mnt=$(mount_of "$dir")
   if [ -n "$mnt" ] && [ "$mnt" != / ]; then src=$mnt; else src=$dir; fi
   case $dir in "$src") sub= ;; "$src"/*) sub=${dir#"$src"/} ;; *) src=$dir sub= ;; esac
-  was=$(port "MODELS${n}_DIR") wasid=$(port "MODELS${n}_ID")
-  if [ -n "$was" ] && [ "$was" != "$dir" ]; then
-    if [ -n "$wasid" ] && [ "$(cat "$was/$FOLDER_MARK" 2>/dev/null)" = "$wasid" ]; then
-      folder_move "$was" "$dir" || die "The models could not all be moved to $dir. The ones left are still in $was, and model folder $n stays there. Try again."
-      printf '%s\n' "$wasid" > "$dir/$FOLDER_MARK" && rm -f "$was/$FOLDER_MARK"  # the same folder, moved
-    else
-      say "The old folder $was cannot be reached, so its models stay there. Model folder $n starts empty."
-    fi
-  fi
-  id=$(cat "$dir/$FOLDER_MARK" 2>/dev/null || true)
-  if [ -z "$id" ]; then
-    id=$(od -An -tx1 -N8 /dev/urandom | tr -d ' \n')
-    printf '%s\n' "$id" > "$dir/$FOLDER_MARK" || die "ComfyShelf cannot write to $dir. Give your user write access to the folder, then try again."
-  fi
-  setenv "MODELS${n}_DIR" "$dir"; setenv "MODELS${n}_SOURCE" "$src"; setenv "MODELS${n}_SUB" "$sub"; setenv "MODELS${n}_ID" "$id"
-  setenv "MODELS${n}_ROLE" "$role"
-  if [ "$(uname -s)" = Linux ] && [ "$src" != "$dir" ]; then setenv "MODELS${n}_PROPAGATION" rslave; else setenv "MODELS${n}_PROPAGATION" ""; fi
-  up -d
-  say "Model folder $n is $dir ($role)."
 }
 
-FOLDER_MARK=.comfyshelf-folder
+mark_folder() {  # FOLDER: its marker's id (id), written the first time: ComfyShelf uses the folder only where it finds it
+  id=$(cat "$1/$FOLDER_MARK" 2>/dev/null || true)
+  if [ -z "$id" ]; then
+    id=$(od -An -tx1 -N8 /dev/urandom | tr -d ' \n')
+    printf '%s\n' "$id" > "$1/$FOLDER_MARK" || die "ComfyShelf cannot write to $1. Give your user write access to the folder, then try again."
+  fi
+}
 
 folders_from_archive() {  # an install with a model archive (before model folders): it becomes model folder 2, a backup
   [ -n "$(port ARCHIVE_ID)" ] && [ -z "$(port MODELS2_ID)" ] || return 0
@@ -225,13 +237,14 @@ folders_from_archive() {  # an install with a model archive (before model folder
   setenv MODELS2_ROLE backup
 }
 
-folder_move() {  # OLD NEW: a model folder's files moved from OLD into NEW, file by file. Across drives a file is copied
-                  # to a .part first, so one interrupted is never taken for whole; a file NEW already has (the same
-                  # size) is only removed from OLD, and one that differs stays there, said. Twice: models archived
-                  # meanwhile come too
-  m=0 list=$(mktemp)
+folder_move() {  # OLD NEW [WHAT [SKIP]]: a folder's files (models, or WHAT) moved from OLD into NEW, file by file, but for
+                  # its folder SKIP (the output folder's .staging, which stays on the local disk). Across drives a file
+                  # is copied to a .part first, so one interrupted is never taken for whole; a file NEW already has
+                  # (the same size) is only removed from OLD, and one that differs stays there, said. Twice: models
+                  # archived meanwhile come too
+  m=0 list=$(mktemp) what=${3:-models} skip=${4:-}
   for pass in 1 2; do
-    find "$1" -type f ! -name "$FOLDER_MARK" ! -name .comfyshelf-archive ! -name '*.part' > "$list" 2>/dev/null || { rm -f "$list"; return 1; }
+    find "$1" ${skip:+-path "$1/$skip" -prune -o} -type f ! -name "$FOLDER_MARK" ! -name .comfyshelf-archive ! -name '*.part' -print > "$list" 2>/dev/null || { rm -f "$list"; return 1; }
     while IFS= read -r f; do
       rel=${f#"$1"/}; to=$2/$rel
       mkdir -p "$(dirname "$to")" || { rm -f "$list"; return 1; }
@@ -239,14 +252,47 @@ folder_move() {  # OLD NEW: a model folder's files moved from OLD into NEW, file
         if [ "$(wc -c < "$to")" = "$(wc -c < "$f")" ]; then rm -f "$f"; elif [ $pass = 1 ]; then say "Kept in $1: $rel. A different file with its name is in $2."; fi
         continue
       fi
-      [ $m -gt 0 ] || say "Moving the models from $1 to $2."
+      [ $m -gt 0 ] || say "Moving the $what from $1 to $2."
       mv "$f" "$to.part" && mv "$to.part" "$to" || { rm -f "$list"; return 1; }
       m=$((m + 1))
     done < "$list"
   done
   rm -f "$list"
-  find "$1" -mindepth 1 -depth -type d -empty -delete 2>/dev/null
-  [ $m -eq 0 ] || say "$m models moved."
+  find "$1" -mindepth 1 -depth ${skip:+-path "$1/$skip" -prune -o} -type d -empty -delete 2>/dev/null
+  [ $m -eq 0 ] || say "$m $what moved."
+}
+
+output_cmd() {  # [FOLDER | off]: the output folder (generated images and videos, the trash) elsewhere, usually on
+                # another drive; off brings it back into ComfyShelf's data. Its files move with it. The engine still
+                # writes new files into the local staging folder, and ComfyShelf files them from there when the
+                # folder's marker is there: while its drive is away, they wait (and show in the gallery). The
+                # thumbnails and the database stay here. Settings, Library sets it through the builder
+  local_out=$(data)/output
+  was=$(port OUTPUT_DIR) wasid=$(port OUTPUT_ID)
+  case ${1:-} in
+    "") if [ -n "$was" ]; then say "The output folder is $was."; else say "The output folder is $(where "$(data)")/output, inside ComfyShelf's data."; fi; return ;;
+    off) out_to=$(abspath "$local_out") ;;
+    *) place_folder "$1"; out_to=$dir ;;
+  esac
+  [ "$out_to" != "$(abspath "${was:-$local_out}")" ] || { say "The output folder is $out_to already."; return; }
+  if [ -n "$was" ] && [ "$(cat "$was/$FOLDER_MARK" 2>/dev/null)" != "$wasid" ]; then
+    die "The output folder $was cannot be reached, so its files cannot be moved. Connect its drive, then try again."
+  fi
+  running=$(docker inspect -f '{{.State.Running}}' comfyshelf-api 2>/dev/null || true)
+  [ "$running" != true ] || { say "Stopping ComfyShelf's library while the files move."; dc stop api editor > /dev/null 2>&1; }
+  from=${was:-$local_out}
+  folder_move "$from" "$out_to" files .staging || die "Not every file could be moved to $out_to. The rest are still in $from, and the output folder stays there. Run the same command again to move the rest."
+  if [ "${1:-}" = off ]; then
+    rm -f "$was/$FOLDER_MARK"
+    for k in DIR SOURCE SUB ID PROPAGATION SCAN REEL; do setenv "OUTPUT_$k" ""; done
+  else
+    if [ -n "$wasid" ]; then printf '%s\n' "$wasid" > "$out_to/$FOLDER_MARK" && rm -f "$was/$FOLDER_MARK"; id=$wasid; else mark_folder "$out_to"; fi
+    setenv OUTPUT_DIR "$out_to"; setenv OUTPUT_SOURCE "$src"; setenv OUTPUT_SUB "$sub"; setenv OUTPUT_ID "$id"
+    setenv OUTPUT_SCAN "/output-drive${sub:+/$sub}"; setenv OUTPUT_REEL "/media/drive${sub:+/$sub}"
+    if [ "$(uname -s)" = Linux ] && [ "$src" != "$dir" ]; then setenv OUTPUT_PROPAGATION rslave; else setenv OUTPUT_PROPAGATION ""; fi
+  fi
+  if [ "$running" = true ]; then up -d; fi
+  say "The output folder is $out_to."
 }
 
 data_cmd() {  # [FOLDER]: where your data is; with FOLDER, your data moved there (. or this folder: moved back here)
@@ -940,7 +986,7 @@ import_comfyui() {  # [folder]: everything a ComfyUI install has, brought here s
 
 # ---------------------------------------------------------------- another ComfyShelf: added to this one
 # ./shelf import ADDRESS: the other install's page address (http://laptop:8865). ComfyShelf running here does the
-# import (Tools > Import does the same): it reads the other install through its page, as root there, and adds what
+# import (Library > Import does the same): it reads the other install through its page, as root there, and adds what
 # it has to this one. The questions are asked here.
 DATA_OF='d=$(sed -n "s/^DATA_FOLDER=//p" "$1/.env" 2> /dev/null | tail -1); echo "${d:-$1}"'
 is_shelf() { [ -f "$1/shelf" ] && [ -f "$(sh -c "$DATA_OF" sh "$1")/.shelf/app/comfyshelf.sqlite" ]; }
@@ -1065,6 +1111,7 @@ case "$cmd" in
   import) import_any "$@" ;;
   data) data_cmd "$@" ;;
   folder) setup; folder_cmd "$@" ;;
+  output) setup; output_cmd "$@" ;;
   hardware) setup; say "GPUs found: $(gpu_names)."; say "The engine uses $(describe "$(port HW_USED)") (HARDWARE=$(port HARDWARE) in .env)."
     if [ "$(cards_found "$(port HW_USED)" | grep -c . || true)" -gt 1 ]; then
       cards_list | while read -r n used card; do say "Card $n ($card): $( [ "$used" = used ] && echo "has an engine" || echo "not used")."; done

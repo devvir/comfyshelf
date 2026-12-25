@@ -149,6 +149,12 @@ In Tools, Models.
 
 In Settings, Library.
 
+**Output folder**
+
+| Setting | Default | What it does |
+|---|---|---|
+| Output folder | Inside ComfyShelf's data | Where generated images and videos are kept, such as a large drive. Thumbnails and the library stay in ComfyShelf's data folder. Changing it moves the files there and restarts ComfyShelf. |
+
 **Scan**
 
 | Setting | Default | What it does |

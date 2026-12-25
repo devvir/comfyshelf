@@ -46,8 +46,8 @@ def arch(tmp_path, monkeypatch):
     monkeypatch.setattr(archive, "_reconciled", 0.0)
     monkeypatch.setattr(archive, "_told_unreachable", False)
     monkeypatch.setattr(archive, "_limit_checked", 0.0)
-    monkeypatch.setattr(archive, "_folder_asked", [None, 0.0])
-    monkeypatch.setattr(archive, "_folder_told", None)
+    monkeypatch.setattr(archive, "folder_setting", archive.HostSetting("folder", archive._ask_folder, archive.folder_setting.tell, "archive.changed",
+                                                                       archive.folder_setting.failed_text))
     monkeypatch.setattr(archive, "_apply_folder", lambda c: None)  # the folder of Settings: its own test
     told: list = []
     monkeypatch.setattr(archive, "_tell", lambda c, title, body: told.append(body))
@@ -180,10 +180,8 @@ def test_a_folder_that_could_not_be_set_is_shown_said_once_and_tried_again_every
     monkeypatch.setattr(archive, "_apply_folder", APPLY_FOLDER)
     prefs.put("models.folder2.folder", "/mnt/other/")
     clock = [1000.0]
-    monkeypatch.setattr(archive.time, "time", lambda: clock[0])
-    monkeypatch.setattr(archive, "_folder_asked", [None, 0.0])
-    monkeypatch.setattr(archive, "_folder_failed", {})
-    monkeypatch.setattr(archive, "_folder_told", None)
+    from app import host_setting
+    monkeypatch.setattr(host_setting.time, "time", lambda: clock[0])
     said = "The folder /mnt/other does not exist. If it is on a drive that is not mounted, mount the drive first."
     assert archive.state(c)["setting"] == {"slot": 2, "folder": "/mnt/other", "role": "archive", "error": None}  # shown before it is even asked
     archive.work()
@@ -191,7 +189,7 @@ def test_a_folder_that_could_not_be_set_is_shown_said_once_and_tried_again_every
     archive.work()
     assert asked == [(2, "/mnt/other", "archive")] and told == [said]
     assert archive.state(c)["setting"] == {"slot": 2, "folder": "/mnt/other", "role": "archive", "error": said}
-    clock[0] += archive.RETRY + 1  # a minute on: the drive may be mounted, the folder made
+    clock[0] += host_setting.RETRY + 1  # a minute on: the drive may be mounted, the folder made
     archive.work()
     archive.work()
     assert asked == [(2, "/mnt/other", "archive")] * 2 and told == [said]  # tried again, told once
@@ -434,7 +432,6 @@ def test_two_stores_are_refused(arch, monkeypatch):
     asked: list = []
     monkeypatch.setattr(manager, "models_folder", lambda *a: asked.append(a))
     monkeypatch.setattr(archive, "_apply_folder", APPLY_FOLDER)
-    monkeypatch.setattr(archive, "_folder_failed", {})
     prefs.put("models.folder3.folder", "/mnt/b")
     prefs.put("models.folder3.role", "backup")
     archive.work()

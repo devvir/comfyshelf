@@ -8,7 +8,7 @@ worker = Loop("archive", 30.0, archive.work)
 
 
 def _folder_set(_) -> None:
-    archive._folder_asked[:] = [None, 0.0]
+    archive.folder_setting.again()
     events.emit("archive.changed", None)
     worker.wake()
 

@@ -107,21 +107,32 @@ def migrate(log: Callable[[str], None] = print) -> None:
         c.commit()
 
 
-def relocate(root, log: Callable[[str], None] = print) -> int:
-    """The images folder moved (e.g. IMAGES_DIR -> COMFYUI_DIR/output): point the stored paths at it
-    when the files are there, instead of hashing everything again as "moved"."""
+# what names a file under the output folder: (table, column); a job's inputs are JSON, changed as text
+_PATHS = (("images", "path"), ("images", "origin"), ("artifacts", "path"), ("artifacts", "source_path"))
+
+
+def relocate(root, log: Callable[[str], None] = print, staging=None, ready: bool = True) -> int:
+    """The images folder moved (IMAGES_DIR -> COMFYUI_DIR/output, or the output folder to another drive: ./shelf
+    output): point the stored paths at it when the files are there, instead of hashing everything again as
+    "moved". staging: the staging folder, whose files never move with it (it stays on the local disk). ready: the
+    new folder can be reached; while it cannot, nothing changes and the move is taken up at the next start."""
     from pathlib import Path
     c = db.connect()
     new = str(root).rstrip("/")
     old = db.get_setting(c, "scan_root")
+    keep = str(staging).rstrip("/") + "/" if staging else None
     n = 0
-    if old and old != new and Path(new).is_dir():
-        rows = c.execute("SELECT id, path FROM images WHERE path LIKE ?", (old + "/%",)).fetchall()
-        sample = rows[:20]
+    if old and old != new:
+        if not ready or not Path(new).is_dir():
+            return 0  # (scan_root stays the old one: the paths are moved once the folder is there)
+        under = "{col} LIKE ? || '/%'" + (" AND {col} NOT LIKE ? || '%'" if keep else "")
+        args = lambda: (old, keep) if keep else (old,)
+        sample = c.execute(f"SELECT path FROM images WHERE {under.format(col='path')} LIMIT 20", args()).fetchall()
         if sample and all(Path(new + r["path"][len(old):]).exists() for r in sample):
-            for r in rows:
-                c.execute("UPDATE images SET path=? WHERE id=?", (new + r["path"][len(old):], r["id"]))
-            n = len(rows)
+            for table, col in _PATHS:
+                n += c.execute(f"UPDATE {table} SET {col} = ? || substr({col}, ?) WHERE {under.format(col=col)}",
+                               (new, len(old) + 1, *args())).rowcount
+            c.execute("UPDATE queue SET inputs = replace(inputs, ?, ?) WHERE inputs LIKE ?", (f'"{old}/', f'"{new}/', f'%"{old}/%'))
             log(f"images folder moved: {old} -> {new}, {n} paths updated")
     db.set_setting(c, "scan_root", new)
     c.commit()

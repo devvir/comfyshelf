@@ -2338,6 +2338,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/library/output": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Output State
+         * @description The output folder: where it is ("" inside ComfyShelf's data), whether its drive is there, the new files waiting
+         *     for it, and the folder Settings names while it is being applied (with why it could not be, if so).
+         */
+        get: operations["output_state_api_library_output_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/machine": {
         parameters: {
             query?: never;
@@ -7312,6 +7333,19 @@ export interface components {
         OrderIn: {
             /** Ids */
             ids: string[];
+        };
+        /** OutputFolder */
+        OutputFolder: {
+            /** Error */
+            error?: string | null;
+            /** Folder */
+            folder: string;
+            /** Reachable */
+            reachable: boolean;
+            /** Setting */
+            setting?: string | null;
+            /** Waiting */
+            waiting: number;
         };
         /** PackIn */
         PackIn: {
@@ -12890,6 +12924,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    output_state_api_library_output_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutputFolder"];
                 };
             };
         };

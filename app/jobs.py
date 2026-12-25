@@ -6,6 +6,8 @@ import time
 import traceback
 from collections import deque
 
+from pathlib import Path
+
 from . import artifacts, db, events, mover, prefs, scanner
 from .config import Settings
 from .states import IMG
@@ -70,9 +72,10 @@ def run_now(name: str, settings: Settings, **kw):
 
 def _run(name: str, settings: Settings, **kw):
     quiet = lambda *_: None
-    scan = lambda: scanner.scan(settings.scan_dirs, prefs.now().library.scan.skip, log=_log, progress=_progress)
-    move = lambda dry=False: mover.move(prefs.sorted_dir(settings), settings.move_dirs, prefs.now().library.scan.min_age,
-                                        dry_run=dry, log=_log, progress=_progress)
+    scan = lambda: scanner.scan(scan_roots(settings), prefs.now().library.scan.skip, log=_log, progress=_progress,
+                                staging_root=settings.staging_root)
+    move = lambda dry=False: mover.move(prefs.sorted_dir(settings), move_roots(settings), prefs.now().library.scan.min_age,
+                                        dry_run=dry, log=_log, progress=_progress) if settings.output_ready() else _waiting()
     if name == "scan":
         return scan()
     if name == "move":
@@ -80,16 +83,54 @@ def _run(name: str, settings: Settings, **kw):
     if name == "scan+move":
         return {"scan": scan(), "move": move()}
     if name == "watch":  # the staging folder, every second, saying nothing: what arrived is indexed and filed
-        s = scanner.scan([settings.staging_dir], [], log=quiet, quick=True)
+        s = scanner.scan([settings.staging_dir], [], log=quiet, quick=True, staging_root=settings.staging_root)
+        _output_state(settings)
+        if not settings.output_ready():  # the output folder's drive is away: new files wait in the staging folder
+            if s.get("new"):
+                events.emit("output.changed", None)
+            return {"scan": s, "move": None}
         # filed: what waits in the staging folder, found by its place (never by going through the library)
         at = str(settings.staging_dir).rstrip("/") + "/"
         staged = [r[0] for r in db.connect().execute(f"SELECT id FROM images WHERE path >= ? AND path < ? AND missing = {IMG.PRESENT} AND has_meta = 1", (at, at + "\uffff"))]
-        m = mover.move(prefs.sorted_dir(settings), settings.move_dirs, prefs.now().library.scan.min_age, log=quiet, ids=staged) if staged else None
+        m = mover.move(prefs.sorted_dir(settings), move_roots(settings), prefs.now().library.scan.min_age, log=quiet, ids=staged) if staged else None
         kept = artifacts.file_staged(db.connect(), settings)  # pictures jobs kept along the way: beside their image, not in the gallery
         if kept:
             events.emit("artifact.kept", None, jobs=kept)
         return {"scan": s, "move": m}
     raise ValueError(name)
+
+
+def scan_roots(settings: Settings) -> list[Path]:
+    """What a full scan walks: the scanned folders, and the staging folder where it is not in the output folder.
+    The output folder is left out while its drive is away, so its files are not taken for deleted."""
+    roots = list(settings.scan_dirs) if settings.output_ready() else list(settings.scan_dirs[1:])
+    if not any(settings.staging_dir.is_relative_to(r) for r in roots):
+        roots.append(settings.staging_dir)
+    return roots
+
+
+def move_roots(settings: Settings) -> list[Path]:
+    """What the mover sorts: the folders it may change, and the staging folder where it is not among them."""
+    roots = list(settings.move_dirs)
+    if not any(settings.staging_dir.is_relative_to(r) for r in roots):
+        roots.append(settings.staging_dir)
+    return roots
+
+
+def _waiting() -> dict:
+    _log("move: the output folder cannot be reached, so new files wait in the staging folder")
+    return {"moved": 0, "planned": 0, "failed": 0, "waiting": True}
+
+
+_output_was: list[bool | None] = [None]
+
+
+def _output_state(settings: Settings) -> None:
+    """Says when the output folder's drive comes or goes (the status bar shows it)."""
+    now = settings.output_ready()
+    if _output_was[0] is not None and now != _output_was[0]:
+        events.emit("output.changed", None, reachable=now)
+    _output_was[0] = now
 
 
 def after_scan() -> str:

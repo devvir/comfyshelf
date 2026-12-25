@@ -2,6 +2,7 @@
 // service worker (public/sw.js) shows them, and a click on one opens the place it names (/?tab=..., /?tool=...).
 import { client, ok } from '../../api/client';
 import { goTab, goTool } from '../../app/nav';
+import { useSession } from '../../store/session';
 import { toast, toastCounted } from '../../ui';
 
 /** Install and notifications need HTTPS (or this machine itself) and a browser that has them. */
@@ -83,12 +84,13 @@ export async function turnOff(id: number | undefined): Promise<void> {
 // ---------------------------------------------------------------- opening a place: a notification's, or the address's
 export function open(url: string) {
   const q = new URL(url, location.origin).searchParams;
-  const tool = q.get('tool'), tab = q.get('tab');
+  const tool = q.get('tool'), tab = q.get('tab'), settings = q.get('settings');
   if (tool) goTool(tool);
   else if (tab) goTab(tab);
+  else if (settings) useSession.getState().set({ settings: true, settingsPage: settings });  // a settings page, by its title
 }
 
-if (/[?&](tab|tool)=/.test(location.search)) {
+if (/[?&](tab|tool|settings)=/.test(location.search)) {
   const url = location.href;
   history.replaceState(history.state, '', location.pathname);  // the address plain again, its history step kept
   open(url);

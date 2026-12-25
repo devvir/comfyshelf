@@ -10121,6 +10121,52 @@
     "title": "OrderIn",
     "type": "object"
    },
+   "OutputFolder": {
+    "additionalProperties": false,
+    "properties": {
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "folder": {
+      "title": "Folder",
+      "type": "string"
+     },
+     "reachable": {
+      "title": "Reachable",
+      "type": "boolean"
+     },
+     "setting": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Setting"
+     },
+     "waiting": {
+      "title": "Waiting",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "folder",
+     "reachable",
+     "waiting"
+    ],
+    "title": "OutputFolder",
+    "type": "object"
+   },
    "PackIn": {
     "properties": {
      "commit": {
@@ -21394,6 +21440,25 @@
      }
     },
     "summary": "Forget Collections"
+   }
+  },
+  "/api/library/output": {
+   "get": {
+    "description": "The output folder: where it is (\"\" inside ComfyShelf's data), whether its drive is there, the new files waiting\nfor it, and the folder Settings names while it is being applied (with why it could not be, if so).",
+    "operationId": "output_state_api_library_output_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OutputFolder"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Output State"
    }
   },
   "/api/machine": {

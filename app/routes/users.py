@@ -32,7 +32,8 @@ def create(body: NameIn):
     except ValueError as e:
         raise HTTPException(400, str(e)) from None
     from .. import context
-    users.folder(context.settings.scan_dirs[0], users.own_profile(c, u)).mkdir(parents=True, exist_ok=True)
+    if context.settings.output_ready():  # (else the mover makes it when the drive is back)
+        users.folder(context.settings.scan_dirs[0], users.own_profile(c, u)).mkdir(parents=True, exist_ok=True)
     return {"user": _user_out(c, u), "password": pw}
 
 
@@ -95,7 +96,8 @@ def create_profile(body: NameIn):
     except ValueError as e:
         raise HTTPException(400, str(e)) from None
     from .. import context
-    users.folder(context.settings.scan_dirs[0], p).mkdir(parents=True, exist_ok=True)
+    if context.settings.output_ready():  # (else the mover makes it when the drive is back)
+        users.folder(context.settings.scan_dirs[0], p).mkdir(parents=True, exist_ok=True)
     return _profile_out(c, p, w)
 
 

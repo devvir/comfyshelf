@@ -17,3 +17,11 @@ class Disk(Out):
     holds: list[str]                # what ComfyShelf keeps on it ("Output", "ComfyShelf data", "Models"...)
     total: int                      # bytes
     free: int                       # bytes free for ComfyShelf (what its user may still write)
+
+
+class OutputFolder(Out):
+    folder: str                     # as the machine names it; "" inside ComfyShelf's data
+    reachable: bool                 # files can be filed into it now (its drive is there)
+    waiting: int                    # new files in the staging folder, waiting for it
+    setting: str | None = None      # the folder Settings names, while it is being applied ("" back inside)
+    error: str | None = None        # why it could not be applied

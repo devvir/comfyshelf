@@ -101,16 +101,19 @@ def _one(c, i, p, files, seen, stats, told, space, log, progress, quick) -> None
         c.commit()
 
 
-def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Callable[[int, int], None] | None = None, quick: bool = False) -> dict:
+def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Callable[[int, int], None] | None = None, quick: bool = False,
+         staging_root: Path | None = None) -> dict:
     """quick: no look for files that disappeared (the watch of the staging folder, every second). A full scan
-    walks everything under the roots and finds what went missing."""
+    walks everything under the roots and finds what went missing. staging_root: the folder the staging folder is
+    in, when it is not the first root (an output folder elsewhere): a staged file's space is found from it."""
     from . import users
     from .config import STAGING
     c = db.connect()
     t0 = time.time()
     files = walk(roots, exclude)
     slugs = users.slug_map(c)  # the space of a file, from its folder (users.py)
-    space = lambda p: users.profile_of_path(p, roots[0], slugs, STAGING) if roots else users.ROOT_PROFILE
+    under = ([staging_root] if staging_root else []) + roots[:1]
+    space = lambda p: users.profile_of_path(p, under, slugs, STAGING) if under else users.ROOT_PROFILE
     stats = dict(files=len(files), unchanged=0, new=0, moved=0, copies=0, changed=0, missing=0, errors=0)
     log(f"scan: {len(files)} PNG files under {', '.join(map(str, roots))}")
     seen: set[str] = set()

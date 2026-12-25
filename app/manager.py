@@ -437,6 +437,16 @@ def models_folder(slot: int, folder: str, role: str) -> None:
         raise ManagerError(body.get("error") or f"The builder answered with error {code}.")
 
 
+def output_folder(folder: str) -> None:
+    """The output folder set by the builder (./shelf output): empty for inside ComfyShelf's data. Its files move
+    there, and the API and the editor start again with it."""
+    code, body = _builder("POST", "/output", {"folder": folder})
+    if code == 409:
+        raise ManagerError("A build is running. Try again when the build has finished.")
+    if code >= 300:
+        raise ManagerError(body.get("error") or f"The builder answered with error {code}.")
+
+
 def side(cards: dict[int, int]) -> None:
     """As many side engines running on each card (from 1) as asked (0: none), by the builder."""
     code, body = _builder("POST", "/side", {"cards": {str(k): int(n) for k, n in cards.items()}})

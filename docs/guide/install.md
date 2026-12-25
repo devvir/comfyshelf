@@ -140,6 +140,29 @@ so and starts nothing, so no image is ever saved outside it.
 
 Lock the folder only while ComfyShelf is stopped (`./shelf stop`).
 
+## The output folder on another drive
+
+The generated images and videos are by far the largest part of your data, and the part you open least. They can
+live on a drive of their own, such as a large hard disk, while the rest of your data stays on a fast one. The
+database, the thumbnails and the uploads stay in your data folder, so the gallery stays fast.
+
+Set it in Settings, Library, **Output folder**, or from a terminal:
+
+```bash
+./shelf output /path/to/folder
+```
+
+ComfyShelf moves the images, the videos and the trash there, and restarts. `./shelf output` says where the folder
+is, and `./shelf output off` moves the files back into your data folder.
+
+The output folder can be locked, or on a drive that is not always connected. While ComfyShelf cannot reach it, the
+status bar says so. New images and videos wait in your data folder, where they show in the gallery as usual. They
+are filed into the output folder once it is back. Nothing on it is taken for deleted meanwhile, and deleting or
+restoring images waits until it is back.
+
+If the output folder holds private images, lock it too. The thumbnails are in your data folder, so they are only as
+protected as that folder is.
+
 ## Updates
 
 `./shelf update` fetches the latest version and starts it. A new version may change the database when it starts.

@@ -63,6 +63,7 @@ EVENTS = {
     "download_done": Event("A download finished", True),
     "engine_stopped": Event("The engine stopped", True),
     "archive_problem": Event("A model folder cannot be reached or set", True),
+    "output_problem": Event("The output folder cannot be reached or set", True),
 }
 
 

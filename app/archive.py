@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 
 from . import events, folders  # (db reads TABLES from here: it is imported where used)
+from .host_setting import HostSetting
 from .words import counted, plural
 
 log = logging.getLogger("comfyshelf.archive")
@@ -365,10 +366,6 @@ def _limit_round(c) -> None:
 
 
 # ---------------------------------------------------------------- folders 2 and 3, as root set them
-_folder_asked: list = [None, 0.0]  # the (slot, folder, role) the builder was last asked to set, and when
-_folder_told: tuple | None = None   # the one whose failure root was told of
-_folder_failed: dict[tuple, str] = {}  # the one last asked for: why it could not be set (shown until it is)
-RETRY = 60  # seconds between tries of a folder that could not be set (the drive mounted later, the folder made)
 ONE_STORE = "Only one model folder can be an archive or a backup."
 
 
@@ -396,57 +393,32 @@ def wanted() -> tuple | None:
     return None
 
 
-def _apply_folder(c) -> None:
-    """A folder root set in Settings, set up by the builder (./shelf folder), which starts the API and the engines
-    again with it. A failure (no such folder, no write access) is told to root once, shown on the page, and tried
-    again every minute."""
-    global _folder_told
+def _ask_folder(want) -> None:
     from . import manager
-    want = wanted()
-    if want is None:
-        _folder_asked[0] = None
-        _folder_failed.clear()
-        return
     slot, path, role = want
-    other = _want(5 - slot)  # (2 and 3: each other's)
-    if role in folders.STORES and other[1] in folders.STORES:
-        if _folder_failed.get(want) != ONE_STORE:
-            _folder_failed.clear()
-            _folder_failed[want] = ONE_STORE
-            events.emit("archive.changed", None)
-        return
-    if _folder_asked[0] == want:
-        try:
-            st = manager.build_status()
-        except manager.ManagerError:
-            return
-        if st.get("task") != "folder" or st.get("running") or st.get("ok") is not False:
-            return  # still running, or done: the API starts again with the folder
-        said = next((x for x in reversed(st.get("log") or []) if x.strip()), "") or f"Folder {slot} could not be set to {path or '(none)'}."
-        if _folder_failed.get(want) != said:
-            _folder_failed.clear()
-            _folder_failed[want] = said
-            events.emit("archive.changed", None)
-        if _folder_told != want:
-            _folder_told = want
-            _tell(c, f"Model folder {slot} could not be set", said)
-    if time.time() - _folder_asked[1] < RETRY:
-        return
-    _folder_asked[:] = [want, time.time()]
-    try:
-        manager.models_folder(slot, path, role or folders.MAIN)
-        manager.follow()
-    except manager.ManagerError as e:  # the builder is busy with something else: asked again next round
-        _folder_asked[:] = [None, 0.0]
-        log.warning("model folder %d: %s", slot, e)
-        return
-    events.emit("archive.changed", None)
+    manager.models_folder(slot, path, role or folders.MAIN)
+
+
+folder_setting = HostSetting("folder", _ask_folder, lambda c, want, said: _tell(c, f"Model folder {want[0]} could not be set", said),
+                             "archive.changed", lambda want: f"Folder {want[0]} could not be set to {want[1] or '(none)'}.")
+
+
+def _apply_folder(c) -> None:
+    """A folder set in Settings, set up by the builder (./shelf folder), which starts the API and the engines again
+    with it (host_setting.py). Only one of folders 2 and 3 can be an archive or a backup."""
+    want = wanted()
+    refused = None
+    if want is not None:
+        slot, _, role = want
+        if role in folders.STORES and _want(5 - slot)[1] in folders.STORES:  # (2 and 3: each other's)
+            refused = ONE_STORE
+    folder_setting.step(c, want, refused)
 
 
 def setting() -> dict | None:
     """The folder being set, and why it could not be yet: what the page says while Settings and the folders differ."""
     want = wanted()
-    return None if want is None else {"slot": want[0], "folder": want[1], "role": want[2], "error": _folder_failed.get(want)}
+    return None if want is None else {"slot": want[0], "folder": want[1], "role": want[2], "error": folder_setting.error(want)}
 
 
 # ---------------------------------------------------------------- jobs that need an archived model

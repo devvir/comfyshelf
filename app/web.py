@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from . import background, cancellable, db, events, routes, squeeze, unexpected, workers
+from .config import OutputAway
 
 
 @asynccontextmanager
@@ -90,6 +91,12 @@ async def not_allowed(_request, e):
     return JSONResponse({"detail": str(e)}, status_code=403)
 
 
+async def output_away(_request, e):
+    """The output folder's drive is away (config.py): said, and nothing changed."""
+    from fastapi.responses import JSONResponse
+    return JSONResponse({"detail": str(e)}, status_code=409)
+
+
 def create_app() -> FastAPI:
     """The server, put together: what reacts to events (app/listeners/), what runs in the background
     (app/background/), what is checked on every request, and the routes (app/routes/). Each of those is a folder
@@ -101,6 +108,7 @@ def create_app() -> FastAPI:
         app.middleware("http")(check)
     app.exception_handler(PermissionError)(not_allowed)
     app.exception_handler(cancellable.Gone)(cancellable.gone)
+    app.exception_handler(OutputAway)(output_away)
     app.exception_handler(Exception)(unexpected.unexpected)  # what nobody foresaw: a sentence, and in dev what failed and where
     for r in routes.all_routers():
         for route in r.routes:  # each route is one piece of work on the database: kept whole, or undone (db.owned)

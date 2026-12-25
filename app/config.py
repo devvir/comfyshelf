@@ -11,6 +11,14 @@ def _list(v: str | None, default: list[str]) -> list[str]:
 
 
 STAGING = ".staging"  # under output/: the engine writes there, ComfyShelf files from there
+MARKER = ".comfyshelf-folder"  # in an output folder elsewhere (./shelf output): its id, so a drive not mounted is never filled
+
+
+class OutputAway(Exception):
+    """The output folder's drive is not there: what would change its files waits (the request answers 409)."""
+
+    def __init__(self) -> None:
+        super().__init__("The output folder cannot be reached. Connect its drive, then try again.")
 
 
 @dataclass
@@ -28,6 +36,12 @@ class Settings:
     shelf_dir: Path | None = None
     # scanned, never changed (images made before, mounted read-only): READ_ONLY_DIRS
     read_only: tuple[Path, ...] = ()
+    # where the engine writes new files (STAGING_DIR): output/.staging, or the shelf folder's own when the output
+    # folder is elsewhere (it stays on the local disk, so new files wait there while that folder's drive is away)
+    staging: Path | None = None
+    # the output folder elsewhere (./shelf output): the id in its marker (OUTPUT_ID), and its name on the machine
+    output_id: str = ""
+    output_host: str = ""
 
     @property
     def db_path(self) -> Path:
@@ -40,7 +54,27 @@ class Settings:
     @property
     def staging_dir(self) -> Path:
         """Where the engine writes new images (output/.staging): the one folder watched every second."""
-        return self.scan_dirs[0] / STAGING
+        return self.staging or self.scan_dirs[0] / STAGING
+
+    @property
+    def staging_root(self) -> Path:
+        """The folder the staging folder is in: a staged file's space is found from its place under it."""
+        return self.staging_dir.parent
+
+    def need_output(self) -> None:
+        """Raises OutputAway while the output folder cannot be reached: its files would be taken for deleted."""
+        if not self.output_ready():
+            raise OutputAway()
+
+    def output_ready(self) -> bool:
+        """Whether files can be filed into the output folder now. Inside the shelf folder: always. Elsewhere: when
+        its marker is there with the id ./shelf wrote (a drive that is not mounted has none)."""
+        if not self.output_id:
+            return True
+        try:
+            return (self.scan_dirs[0] / MARKER).read_text().strip() == self.output_id
+        except OSError:
+            return False
 
     @property
     def move_dirs(self) -> list[Path]:
@@ -65,6 +99,9 @@ def load() -> Settings:
         comfy_dir=comfy_dir,
         shelf_dir=Path(shelf) if shelf else None,
         read_only=tuple(Path(p) for p in _list(os.environ.get("READ_ONLY_DIRS"), [])),
+        staging=Path(os.environ["STAGING_DIR"]) if os.environ.get("STAGING_DIR") else None,
+        output_id=os.environ.get("OUTPUT_ID", ""),
+        output_host=os.environ.get("OUTPUT_DIR", ""),
     )
     s.data_dir.mkdir(parents=True, exist_ok=True)
     try:

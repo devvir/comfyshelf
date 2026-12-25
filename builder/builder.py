@@ -294,6 +294,19 @@ def set_folder(slot: int, folder: str, role: str) -> None:
         state.update(running=False, finished=time.time(), step=None)
 
 
+def set_output(folder: str) -> None:
+    """The output folder (./shelf output FOLDER, or off when empty): its files moved there, checked, marked, mounted
+    into the API and the editor, which start again with it."""
+    try:
+        state["step"] = "moving the output folder"
+        state["ok"] = stream(on_host("output", folder or "off"))
+    except Exception as e:  # noqa: BLE001
+        log.append(f"builder: {e}")
+        state["ok"] = False
+    finally:
+        state.update(running=False, finished=time.time(), step=None)
+
+
 def hadm_state() -> dict:
     """HADM's container (./shelf hadm): on or off."""
     p = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", "comfyshelf-hadm"], capture_output=True, text=True, env=ENV)
@@ -437,6 +450,15 @@ class Handler(BaseHTTPRequestHandler):
                     or (folder and not folder.startswith("/")) or "\n" in folder:
                 return self._json(400, {"error": '{slot: 2 or 3, folder: "/absolute/path" or "" for none, role: main, archive or backup}'})
             return self._start("folder", set_folder, slot, folder, role)
+        if self.path == "/output":
+            n = int(self.headers.get("content-length") or 0)
+            try:
+                folder = json.loads(self.rfile.read(n) or b"{}").get("folder")
+            except ValueError:
+                folder = None
+            if not isinstance(folder, str) or (folder and not folder.startswith("/")) or "\n" in folder:
+                return self._json(400, {"error": '{folder: "/absolute/path" or "" for inside ComfyShelf\'s data}'})
+            return self._start("output", set_output, folder)
         if self.path == "/cards":
             n = int(self.headers.get("content-length") or 0)
             try:

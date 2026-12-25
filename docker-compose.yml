@@ -58,7 +58,10 @@ services:
     network_mode: host
     environment:
       COMFYUI_DIR: /comfyui
-      SCAN_DIRS: /comfyui/output            # the engine's images (and those brought in)
+      SCAN_DIRS: ${OUTPUT_SCAN:-/comfyui/output}   # the engine's images (and those brought in): here, or the output folder elsewhere (./shelf output)
+      STAGING_DIR: /comfyui/output/.staging # where the engine writes new files: always here, so they wait while the output folder's drive is away
+      OUTPUT_DIR: ${OUTPUT_DIR:-}           # the output folder elsewhere, as the host names it
+      OUTPUT_ID: ${OUTPUT_ID:-}             # ... the id in its marker: found, the folder is reachable
       COMFY_URL: http://127.0.0.1:${ENGINE_PORT:-8288}
       APP_DATA_DIR: /data
       APP_HOST: 127.0.0.1
@@ -98,6 +101,12 @@ services:
         bind:
           propagation: ${MODELS3_PROPAGATION:-rprivate}
           create_host_path: true
+      - type: bind                           # the output folder elsewhere (./shelf output): its drive, seen when mounted later too
+        source: ${OUTPUT_SOURCE:-./.shelf/no-output}
+        target: /output-drive
+        bind:
+          propagation: ${OUTPUT_PROPAGATION:-rprivate}
+          create_host_path: true
       - ./custom_nodes:/custom_nodes:ro      # your own packs (built into the engine)
     depends_on: [engine]
     restart: unless-stopped
@@ -113,7 +122,7 @@ services:
     network_mode: host
     environment:
       REEL_DATA: /data
-      REEL_FOLDERS: output=/media/output
+      REEL_FOLDERS: output=${OUTPUT_REEL:-/media/output}   # here, or the output folder elsewhere (./shelf output)
       REEL_DELIVER: output
       REEL_HOST: 127.0.0.1
       REEL_PORT: ${EDITOR_PORT:-8867}
@@ -122,6 +131,13 @@ services:
       REEL_CACHE_GB: ${EDITOR_CACHE_GB:-10}
     volumes:
       - ${DATA_FOLDER:-.}/output:/media/output
+      - ${DATA_FOLDER:-.}/output/.staging:${OUTPUT_REEL:-/media/output}/.staging   # exports wait here, on the local disk, either way
+      - type: bind                           # the output folder elsewhere: its drive
+        source: ${OUTPUT_SOURCE:-./.shelf/no-output}
+        target: /media/drive
+        bind:
+          propagation: ${OUTPUT_PROPAGATION:-rprivate}
+          create_host_path: true
       - ${DATA_FOLDER:-.}/.shelf/editor:/data
     restart: unless-stopped
 

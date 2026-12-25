@@ -248,8 +248,13 @@ class ImportPrefs(Section):
     parallel: int = S(4, "Files at once", "int", "importing another ComfyShelf", ge=1, le=16, tip='How many files are copied at the same time when importing another ComfyShelf. More is faster over a slow network with many small files.')
 
 
+class OutputPrefs(Section):  # the output folder elsewhere (app/output_folder.py: ./shelf output, through the builder)
+    folder: HostFolder = S("", "Output folder", "text", "empty = inside ComfyShelf's data", tip="Where generated images and videos are kept, such as a large drive. Thumbnails and the library stay in ComfyShelf's data folder. Changing it moves the files there and restarts ComfyShelf.")
+
+
 class Library(Page):
     model_config = page("Library", "library")
+    output: OutputPrefs = section(OutputPrefs, "Output folder")
     scan: Scan = section(Scan, "Scan")
     imports: ImportPrefs = section(ImportPrefs, "Import")
 

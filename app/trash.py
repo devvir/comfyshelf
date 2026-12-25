@@ -30,6 +30,7 @@ def delete(c: sqlite3.Connection, settings: Settings, profile: int, shown: list[
     """Images to the trash. shown: (id, the content version the page showed). Only what the page showed: a file
     whose content isn't that version is left alone. An image waiting in the queue is not one to delete (its job is
     cancelled instead), and one in the trash already stays as it is. {trashed, already_gone, changed, read_only, trash}"""
+    settings.need_output()  # a file on a drive that is away is not gone
     from . import hashes
     batch = folder(settings) / time.strftime("%Y%m%d-%H%M%S")
     moved, gone, changed, kept = 0, 0, 0, 0
@@ -80,6 +81,7 @@ def _trashed(c: sqlite3.Connection, profile: int, ids: list[int] | None) -> list
 def restore(c: sqlite3.Connection, settings: Settings, profile: int, ids: list[int] | None) -> dict:
     """Trashed images back (ids None: all): each file to where it was (or to the staging folder, to be filed again,
     when that place is taken), and the image back in the gallery. {restored, gone}"""
+    settings.need_output()  # a file on a drive that is away is not gone
     restored, gone, back, lost, jobs = 0, 0, [], [], []
     for r in _trashed(c, profile, ids):
         src = Path(r["path"])
@@ -110,6 +112,7 @@ def restore(c: sqlite3.Connection, settings: Settings, profile: int, ids: list[i
 def destroy(c: sqlite3.Connection, settings: Settings, profile: int, ids: list[int] | None) -> dict:
     """Trashed images deleted for good (ids None: all): the files removed, the images forgotten, and with them a
     prompt nothing is left of. {destroyed, unused_collections: the collections they were in that nothing uses now}"""
+    settings.need_output()  # a file on a drive that is away is not gone
     n, done, shas, jobs = 0, [], [], []
     doomed = _trashed(c, profile, ids)
     had, prompts = set(), set()  # the collections they were in, and their prompts

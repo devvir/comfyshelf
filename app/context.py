@@ -20,7 +20,7 @@ db.init(settings.db_path)
 from . import access  # noqa: E402
 access.setup()
 reindex.migrate()
-reindex.relocate(settings.scan_dirs[0])
+reindex.relocate(settings.scan_dirs[0], staging=settings.staging_dir, ready=settings.output_ready())
 
 
 def _client_id() -> str:

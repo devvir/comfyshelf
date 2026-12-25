@@ -203,7 +203,7 @@ def file_staged(c: sqlite3.Connection, settings) -> list[str]:
         row = _job(c, short)
         job = row["id"] if row else short
         label = label_of(json.loads(row["graph"]), node) if row else "Step"
-        profile = row["profile"] if row else users.profile_of_path(f, settings.scan_dirs[0], slugs, STAGING)
+        profile = row["profile"] if row else users.profile_of_path(f, [settings.staging_root, settings.scan_dirs[0]], slugs, STAGING)
         dest = folder(settings) / job / f"{node}-{counter:05d}.{ext}"
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(f), dest)

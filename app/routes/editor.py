@@ -34,20 +34,30 @@ def _root() -> Path:
     return context.settings.scan_dirs[0]
 
 
+def _staged() -> Path:
+    """The folder the staging folder is in. The editor sees the staging folder as .staging under its output folder,
+    also when the output folder is elsewhere (docker-compose.yml mounts the local one there)."""
+    return context.settings.staging_root
+
+
 def media_of(path: str) -> str | None:
-    """The editor's id for a file of the gallery, if it is in the output folder."""
-    try:
-        rel = Path(path).resolve().relative_to(_root().resolve())
-    except ValueError:
-        return None
-    return f"{OUTPUT}:{rel.as_posix()}"
+    """The editor's id for a file of the gallery, if it is in the output folder or waits in the staging folder."""
+    p = Path(path).resolve()
+    for root in (context.settings.staging_dir, _root()):
+        try:
+            rel = p.relative_to(root.resolve())
+        except ValueError:
+            continue
+        return f"{OUTPUT}:{(Path(config.STAGING) / rel).as_posix() if root == context.settings.staging_dir else rel.as_posix()}"
+    return None
 
 
 def _path_of(media: str) -> str | None:
     folder, _, rel = media.partition(":")
-    if folder != OUTPUT or not rel or ".." in PurePosixPath(rel).parts:
+    parts = PurePosixPath(rel).parts
+    if folder != OUTPUT or not rel or ".." in parts:
         return None
-    return str(_root() / rel)
+    return str(_staged() / rel if parts[0] == config.STAGING else _root() / rel)
 
 
 def _own(c, profile: int, media: str) -> bool:

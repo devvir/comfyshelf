@@ -399,13 +399,18 @@ def slug_map(c: sqlite3.Connection) -> dict[str, int]:
     return {r["slug"]: r["id"] for r in c.execute("SELECT slug, id FROM profiles")}
 
 
-def profile_of_path(path: Path, root: Path, slugs: dict[str, int], staging: str) -> int:
+def profile_of_path(path: Path, root: Path | list[Path], slugs: dict[str, int], staging: str) -> int:
     """The space a file is in, from its place under output/: output/<slug>/..., or the engine's
     .staging/<slug>/... before it is filed; anything else (an older library at output/images/, say) is
-    root's own, and the mover files it under output/:root:/."""
-    try:
-        parts = path.resolve().relative_to(root.resolve()).parts
-    except ValueError:
+    root's own, and the mover files it under output/:root:/. root: several, for a staging folder that is not
+    under the output folder (an output folder elsewhere): the first that holds the file."""
+    for r in root if isinstance(root, list) else [root]:
+        try:
+            parts = path.resolve().relative_to(r.resolve()).parts
+            break
+        except ValueError:
+            continue
+    else:
         return ROOT_PROFILE
     if parts and parts[0] == staging:
         parts = parts[1:]

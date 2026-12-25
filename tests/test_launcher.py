@@ -1081,3 +1081,42 @@ def test_the_engine_reads_every_model_folder_mains_first(tmp_path):
     conf = Path(args[args.index("--extra-model-paths-config") + 1]).read_text()
     assert conf.index('base_path: "/models3"') < conf.index('base_path: "/models2/shelf"')  # the main first
     assert "  loras: loras" in conf and "  diffusion_models: diffusion_models" in conf and "  ipadapter: ipadapter" in conf
+
+
+def _output_cmd(p, sys, path, *args):
+    out = subprocess.run(["sh", "shelf", "output", *args], cwd=p, env={**os.environ, "PATH": path, "SYS_ROOT": str(sys)},
+                         capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+    vals = dict(line.split("=", 1) for line in (p / ".env").read_text().splitlines() if "=" in line and not line.startswith("#"))
+    return out.returncode, out.stdout + out.stderr, vals
+
+
+def test_the_output_folder_moves_elsewhere_with_its_files_but_not_the_staging_folder_and_comes_back(project, tmp_path):
+    """./shelf output FOLDER: the generated files (and the trash) move there, the local staging folder stays (new files
+    wait there while the drive is away), the folder gets a marker whose id goes in .env with where the API and the
+    editor see it; off moves the files back. A folder that cannot be reached is not moved from."""
+    p, sys, path = project
+    (sys / "class" / "drm").mkdir(parents=True, exist_ok=True)
+    shelf = lambda *a: _output_cmd(p, sys, path, *a)  # noqa: E731
+    shelf()  # (the folders made)
+    for rel in ("root/images/a.png", ".trash/20260101/b.png", ".staging/root/new.png"):
+        (p / "output" / rel).parent.mkdir(parents=True, exist_ok=True)
+        (p / "output" / rel).write_bytes(b"png")
+    drive = tmp_path / "drive" / "shelf-output"
+    drive.mkdir(parents=True)
+    code, said, env = shelf(str(drive))
+    assert code == 0 and f"The output folder is {drive}." in said and "2 files moved." in said, said
+    assert (drive / "root/images/a.png").exists() and (drive / ".trash/20260101/b.png").exists()
+    assert (p / "output/.staging/root/new.png").exists() and not (drive / ".staging").exists()  # stays on the local disk
+    assert not (p / "output/root").exists()
+    marker = (drive / ".comfyshelf-folder").read_text().strip()
+    assert env["OUTPUT_DIR"] == str(drive) and env["OUTPUT_ID"] == marker and len(marker) == 16
+    src, sub = env["OUTPUT_SOURCE"], env["OUTPUT_SUB"]
+    assert str(drive) == (f"{src}/{sub}" if sub else src) and env["OUTPUT_SCAN"] == "/output-drive" + (f"/{sub}" if sub else "")
+    assert shelf()[1].strip() == f"The output folder is {drive}."
+    (drive / ".comfyshelf-folder").write_text("someone-else\n")  # (its drive away: another folder in its place)
+    code, said, _ = shelf("off")
+    assert code != 0 and "cannot be reached" in said and (drive / "root/images/a.png").exists()
+    (drive / ".comfyshelf-folder").write_text(marker + "\n")
+    code, said, env = shelf("off")
+    assert code == 0 and (p / "output/root/images/a.png").exists() and not (drive / "root").exists(), said
+    assert env["OUTPUT_DIR"] == env["OUTPUT_ID"] == env["OUTPUT_SCAN"] == "" and not (drive / ".comfyshelf-folder").exists()
