@@ -1,26 +1,29 @@
-// The Tools tab: every tool in its list opens without breaking, the address names the tool open (Back returns to
-// the one before), and the Workflows tool lists the families with models and those not installed.
-import { expect, test, type Page } from './fixtures';
+// The Tools and Library pages: every tool in their lists opens without breaking, the address names the tool open
+// (Back returns to the one before), and the Workflows tool lists the families with models and those not installed.
+import { expect, menu, test, type Page } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   page.on('dialog', d => { throw new Error(`native ${d.type()} dialog: ${d.message()}`); });
   page.on('pageerror', e => { throw e; });
   await page.goto('/');
-  await page.getByRole('tab', { name: /^Tools/ }).click();
+  await menu(page, 'Library');
   await expect(nav(page)).toBeVisible();
 });
 
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Sections' });
 
-test('every tool in the list opens, and none of them breaks', async ({ page }) => {
-  const entries = nav(page).locator('button, a');
-  const n = await entries.count();
-  expect(n).toBeGreaterThan(5);
-  for (let i = 0; i < n; i++) {
-    const entry = entries.nth(i), name = (await entry.textContent())!.trim();
-    await entry.click();
-    await expect(page.locator('main'), name).toBeVisible();
-    await expect(page.getByText('Try again, or reload the page.'), `${name} broke`).toHaveCount(0);
+test('every tool of Library and Tools opens, and none of them breaks', async ({ page }) => {
+  for (const at of ['Library', 'Tools']) {
+    await menu(page, at);
+    const entries = nav(page).locator('button, a');
+    const n = await entries.count();
+    expect(n).toBeGreaterThan(at === 'Library' ? 5 : 3);
+    for (let i = 0; i < n; i++) {
+      const entry = entries.nth(i), name = (await entry.textContent())!.trim();
+      await entry.click();
+      await expect(page.locator('main'), name).toBeVisible();
+      await expect(page.getByText('Try again, or reload the page.'), `${name} broke`).toHaveCount(0);
+    }
   }
 });
 

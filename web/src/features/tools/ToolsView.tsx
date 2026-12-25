@@ -10,7 +10,7 @@ export function ToolsView({ page }: { page: ToolPage }) {
   const tool = picked.page === page ? picked : TOOLS.find(t => t.page === page)!;  // the page's first, for one of the other page
   const groups = toolGroups(page).map(g => ({ title: g.group, items: g.tools.map(t => ({ key: t.id, label: t.label, extra: t.Alert && <t.Alert /> })) }));
   const q = useUi(u => u.toolq), set = useUi(u => u.set);
-  const search = <TextField size="xs" type="search" data-find="tools" aria-label={`Search ${page}`} value={q} onChange={v => set({ toolq: v })}
+  const search = <TextField size="xs" type="search" data-find={page} aria-label={`Search ${page}`} value={q} onChange={v => set({ toolq: v })}
     placeholder={tool.search ? `Search ${tool.search}` : 'Nothing to search here'} disabled={!tool.search} />;
   return <NavLayout groups={groups} value={tool.id} onChange={goTool} top={search}>
     <ErrorBoundary key={tool.id} name={tool.label}><tool.View /></ErrorBoundary>
