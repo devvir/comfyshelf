@@ -835,9 +835,7 @@ def _told(d: Download) -> None:
     """What the file that arrived is, read from it before the page asks (told.py)."""
     from . import db, told
     try:
-        c = db.connect()
-        told.look(c, _root(d.slot), f"{d.folder}/{d.filename}")
-        c.commit()
+        told.look(db.connect(), _root(d.slot), f"{d.folder}/{d.filename}")
     except Exception:  # noqa: BLE001 - the library busy: the background worker reads it in a minute
         log.exception("reading what %s is", d.filename)
 

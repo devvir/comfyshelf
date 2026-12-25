@@ -113,3 +113,27 @@ def test_a_new_file_goes_to_its_family_by_what_is_in_it(c, tmp_path):
     from app import model_folders
     safetensors(tmp_path / "diffusion_models/abc.safetensors", {"head.modulation": (1, 2, 5120), "patch_embedding.weight": (5120, 16, 1, 2, 2)})
     assert model_folders.place(c, tmp_path, "diffusion_models", "abc.safetensors") == "diffusion_models/Wan/abc.safetensors"
+
+
+def test_reading_what_files_are_leaves_the_database_free(c, tmp_path):
+    """Models are put in order by a thread of its own when ComfyShelf starts. It kept its line of the table unsaved
+    once, and with it the whole database: nothing else could be saved until a restart."""
+    import sqlite3
+    import threading
+
+    from app import db, model_folders
+    safetensors(tmp_path / "diffusion_models/nobody_knows.safetensors", {"some.weight": (8, 8)})
+    safetensors(tmp_path / "loras/abc.safetensors", {"x": ()}, {"ss_base_model_version": "sdxl_base_v1-0"})
+    held = []
+
+    def tidy():
+        model_folders.tidy(tmp_path)
+        held.append(db.connect().in_transaction)
+    t = threading.Thread(target=tidy)
+    t.start()
+    t.join()
+    assert held == [False]
+    other = sqlite3.connect(db._path, timeout=0.1)
+    other.execute("INSERT INTO settings(key, value) VALUES ('test.free', '1')")
+    other.rollback()
+    other.close()

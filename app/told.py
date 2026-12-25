@@ -15,7 +15,7 @@ KINDS = ("checkpoints", "diffusion_models", "unet", "loras")  # the kinds of mod
 
 
 def look(c: sqlite3.Connection, root: Path, rel: str) -> bool:
-    """Read one file, unless it is as it was when last read. Whether what it says changed."""
+    """Read one file, unless it is as it was when last read, and keep what it says. Whether that changed."""
     try:
         st = (root / rel).stat()
     except OSError:
@@ -29,6 +29,7 @@ def look(c: sqlite3.Connection, root: Path, rel: str) -> bool:
     new = (t.family, t.starts) if t else (None, None)
     c.execute("INSERT OR REPLACE INTO model_told(path, size, mtime, rules, family, starts) VALUES (?,?,?,?,?,?)",
               (rel, st.st_size, st.st_mtime, signatures.VERSION, *new))
+    c.commit()  # at once: whoever asked may go on to move a file of gigabytes, or end without a word
     return new != (tuple(was)[3:] if was else (None, None))
 
 
@@ -49,10 +50,7 @@ def sweep(c: sqlite3.Connection) -> int:
         if f.path is None or not f.reachable():
             continue
         for rel in files(f.path):
-            if look(c, f.path, rel):
-                n += 1
-                c.commit()  # a slow disk: what is known so far is used
-    c.commit()
+            n += look(c, f.path, rel)
     if n:
         log.info("read what %s model files are", n)
         events.emit("models.told")
