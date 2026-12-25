@@ -41,6 +41,7 @@ def test_the_worker_says_each_new_read_and_nothing_when_the_setting_is_off(monke
         return machine.last
     monkeypatch.setattr(machine, "read", read)
     monkeypatch.setattr(machine, "last", None)
+    monkeypatch.setattr(bg, "_disks_at", bg.time.monotonic())  # (the disks are read on their own clock: their own test)
     on = [True]
     monkeypatch.setattr(prefs, "now", lambda: type("P", (), {"comfy": type("C", (), {"machine": type("M", (), {"load": on[0]})})}))
     bg._run(); bg._run(); bg._run()

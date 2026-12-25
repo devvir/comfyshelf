@@ -252,9 +252,15 @@ class OutputPrefs(Section):  # the output folder elsewhere (app/output_folder.py
     folder: HostFolder = S("", "Output folder", "text", "empty = inside ComfyShelf's data", tip="Where generated images and videos are kept, such as a large drive. Thumbnails and the library stay in ComfyShelf's data folder. Changing it moves the files there and restarts ComfyShelf.")
 
 
+class InputPrefs(Section):  # the engine's input folder kept clean (app/input_folder.py)
+    clean: Bool = S(True, "Clean up the engine's input folder", "bool", tip="Pictures handed to the engine for a job are removed once no job needs them. ComfyShelf puts them back from the library when a job needs one again.")
+    keep_hours: int = S(24, "Keep other files for", "int", "hours", ge=1, le=24 * 365, tip="Files ComfyShelf cannot put back, such as a file uploaded on the canvas, are removed once no job has needed them for this long.")
+
+
 class Library(Page):
     model_config = page("Library", "library")
     output: OutputPrefs = section(OutputPrefs, "Output folder")
+    input: InputPrefs = section(InputPrefs, "Engine input folder")
     scan: Scan = section(Scan, "Scan")
     imports: ImportPrefs = section(ImportPrefs, "Import")
 

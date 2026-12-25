@@ -5,6 +5,13 @@ from .. import db, engine_files, events
 
 
 @events.on("job.ended")
+def tidy_inputs(e: events.Event) -> None:
+    """The input files the job named, removed from the engine's input folder (input_folder.py)."""
+    from .. import input_folder
+    input_folder.after_job(db.connect(), e.data["id"])
+
+
+@events.on("job.ended")
 def made(e: events.Event) -> None:
     from .. import context  # the engine's monitor: there once the app has started
     run = context.monitor.run(e.data["id"]) if context.monitor else None

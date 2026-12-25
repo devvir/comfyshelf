@@ -204,20 +204,24 @@ def hand_in(c, job, client: comfy.Client) -> None:
     """The pictures a job needs, put into the input folder of the engine about to run it (its LoadImage nodes name
     them). One already there is left as it is (the name says what it holds: shelf-<its hash>). A picture gone from
     the library fails the job, saying which."""
+    from . import engine_files, input_folder
+    try:
+        input_folder.put_back(c, json.loads(job["graph"] or "{}"), client)  # removed after an earlier job: back from its source
+    except (KeyError, IndexError, ValueError, OSError):
+        pass
     try:
         wanted = json.loads(job["inputs"] or "[]")
     except (KeyError, IndexError, ValueError):
         return
     if not wanted:
         return
-    from . import engine_files
     own = client._own("input")
     for path, name in wanted:
         if own and (own / name).is_file():
             continue
         p = Path(path)
         try:
-            engine_files.record(c, "input", [client.upload_image(p, name)], job["profile"])
+            engine_files.record(c, "input", [client.upload_image(p, name)], job["profile"], source=str(p))
             c.commit()  # never held while the next picture is sent: other engines' hand-overs write too
         except OSError as e:
             if not p.is_file():  # gone from the library (deleted, moved, its drive not there)

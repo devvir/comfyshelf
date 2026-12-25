@@ -13,6 +13,7 @@ TABLE = """CREATE TABLE IF NOT EXISTS engine_files (   -- the engine's files, by
   name    TEXT NOT NULL,      -- its path in that folder (subfolder/name)
   profile INTEGER NOT NULL,
   at      REAL,
+  source  TEXT,               -- an input's: a file with the same bytes (its picture in the library, or the artifact a job kept of it), to put it back from (input_folder.py)
   PRIMARY KEY (type, name, profile)
 );
 """
@@ -22,8 +23,12 @@ def path(filename: str, subfolder: str = "") -> str:
     return f"{subfolder.strip('/')}/{filename}" if subfolder.strip("/") else filename
 
 
-def record(c: sqlite3.Connection, type: str, names: list[str], profile: int) -> None:
-    c.executemany("INSERT OR IGNORE INTO engine_files (type, name, profile, at) VALUES (?, ?, ?, ?)", [(type, n, profile, time.time()) for n in names])
+def record(c: sqlite3.Connection, type: str, names: list[str], profile: int, source: str | None = None) -> None:
+    """source: for an input, a file here with the same bytes (its picture in the library): it is put back from there
+    when a job needs it again after the input folder was cleaned (input_folder.py)."""
+    c.executemany("""INSERT INTO engine_files (type, name, profile, at, source) VALUES (?, ?, ?, ?, ?)
+                     ON CONFLICT (type, name, profile) DO UPDATE SET at = excluded.at, source = COALESCE(excluded.source, source)""",
+                  [(type, n, profile, time.time(), source) for n in names])
 
 
 def record_outputs(c: sqlite3.Connection, outputs: dict, profile: int) -> None:

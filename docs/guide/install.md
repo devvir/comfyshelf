@@ -163,6 +163,16 @@ restoring images waits until it is back.
 If the output folder holds private images, lock it too. The thumbnails are in your data folder, so they are only as
 protected as that folder is.
 
+## The engine's input folder
+
+ComfyUI keeps every picture it is given in its input folder, and never removes any. ComfyShelf cleans it up for
+you. A picture handed to the engine for a job is removed when the job ends, unless a job still waiting needs it. The
+picture itself is safe in the gallery, or among the artifacts of the image it made. When a job needs it again, such
+as a workflow left open on the canvas, ComfyShelf puts it back first.
+
+A file uploaded on the canvas from your computer is kept until no job has needed it for a day. Turn this off, or
+change how long, in Settings, Library, Engine input folder.
+
 ## Updates
 
 `./shelf update` fetches the latest version and starts it. A new version may change the database when it starts.

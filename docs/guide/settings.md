@@ -155,6 +155,13 @@ In Settings, Library.
 |---|---|---|
 | Output folder | Inside ComfyShelf's data | Where generated images and videos are kept, such as a large drive. Thumbnails and the library stay in ComfyShelf's data folder. Changing it moves the files there and restarts ComfyShelf. |
 
+**Engine input folder**
+
+| Setting | Default | What it does |
+|---|---|---|
+| Clean up the engine's input folder | On | Pictures handed to the engine for a job are removed once no job needs them. ComfyShelf puts them back from the library when a job needs one again. |
+| Keep other files for | 24 hours | Files ComfyShelf cannot put back, such as a file uploaded on the canvas, are removed once no job has needed them for this long. |
+
 **Scan**
 
 | Setting | Default | What it does |

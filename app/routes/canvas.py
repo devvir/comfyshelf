@@ -268,6 +268,11 @@ def view(filename: str, type: str = "output", subfolder: str = ""):
     code, body, headers = _comfy(lambda: context.comfy_client.get_raw("/view?" + q))
     if code == 404 and type == "output":
         return _filed(subfolder, filename)
+    if code == 404 and type == "input":  # removed after its job (input_folder.py): shown from the file it came from
+        from .. import input_folder
+        src = input_folder._source(db.connect(), engine_files.path(filename, subfolder))
+        if src:
+            return FileResponse(src, headers={"Cache-Control": "max-age=3600"})
     if code != 200:
         raise HTTPException(code, "not found")
     kind = (headers.get("Content-Type") or "image/png").split(";")[0].strip().lower()

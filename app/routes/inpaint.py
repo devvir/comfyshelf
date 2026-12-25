@@ -37,7 +37,7 @@ def inpaint_workflow(iid: int):
         raise HTTPException(422, str(e)) from None
     except comfy.ComfyError as e:
         raise HTTPException(503, str(e)) from None
-    engine_files.record(c, "input", [uploaded], users.profile_id())
+    engine_files.record(c, "input", [uploaded], users.profile_id(), source=str(path))
     c.commit()
     for n in api.values():
         if n["class_type"] == "LoadImage" and n["inputs"].get("image") == name:

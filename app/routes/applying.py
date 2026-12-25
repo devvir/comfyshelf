@@ -178,7 +178,7 @@ def _with_file(c, wf: dict, kind: str, iid: int, artifact: int | None = None, up
             uploaded = context.comfy_client.upload_image(path, uploaded)
         except comfy.ComfyError as e:
             raise HTTPException(503, str(e)) from None
-        engine_files.record(c, "input", [uploaded], users.profile_id())
+        engine_files.record(c, "input", [uploaded], users.profile_id(), source=str(path))
     at = next((i for i, w in enumerate(canvas.widgets(_defs().get(loader["type"]) or {})) if w.get("input") in ("file", "image", "video")), 0)
     loader["widgets_values"][at] = uploaded
     return wf, (str(path), uploaded)
