@@ -32,7 +32,7 @@ def limits() -> tuple[int, float]:
 SILENT_SECONDS = 30.0  # an engine not answering for this long lets go of a job it may have been sent
 
 # a job's error that says the engine could not do it (another engine might): the card's memory, the device itself
-_ITS_OWN = re.compile(r"out of memory|\boom\b|alloc|device lost|device-side|UR_RESULT|level.zero|cuda error|hip error", re.I)
+_ITS_OWN = re.compile(r"out of memory|\boom\b|alloc|device lost|device-side|UR_RESULT|level.zero|program was built for \d+ device|build program log|cuda error|hip error", re.I)
 _MEMORY = re.compile(r"out of memory|\boom\b|alloc", re.I)  # of those: the card's memory was short
 
 
@@ -262,6 +262,19 @@ def probe(eng: Engine) -> None:
         finally:
             eng.probing = False
     threading.Thread(target=run, daemon=True, name=f"probe-{eng.id}").start()
+
+
+_BUILT = re.compile(r"^\s*(?:\w*Error: )?The program was built for \d+ devices?", re.I)
+
+
+def plain(error: str) -> str:
+    """An engine's error with a first line that says something, for what shows only that. Intel's driver opens a
+    failure to compile one of the card's programs with "The program was built for 1 devices", and says why below."""
+    if not _BUILT.search(error):
+        return error
+    lines = [x.strip() for x in error.splitlines()[1:]]
+    why = next((x for x in reversed(lines) if x and not x.lower().startswith("build program log")), "")
+    return f"The card's driver could not compile one of its programs.{' ' + why if why else ''}\n{error}"
 
 
 def its_own(error: str | None) -> bool:

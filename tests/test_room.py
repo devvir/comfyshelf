@@ -138,3 +138,27 @@ def test_a_download_with_no_room_for_it_says_so_before_it_starts(tmp_path, monke
     free["n"] = 9  # room for this one alone, not for the two on their way
     with pytest.raises(OSError, match="big.safetensors needs 9.0 GB with the other downloads, and 7.0 GB can be used"):
         manager._has_room(d, tmp_path / "x.part")
+
+
+BUILD = "The program was built for 1 devices\nBuild program log for 'Intel(R) Arc(TM) Pro B70 Graphics':\nerror: backend compiler failed build."
+
+
+def test_a_fault_of_the_driver_is_tried_once_more_and_says_what_it_was(env, disk):  # noqa: F811
+    c, fc, client = env
+    pid = jobqueue.add(c, graph(1))
+    jobqueue.set_paused(c, False)
+    fc.fails = BUILD
+    t0 = time.time()
+    while not c.execute("SELECT retried FROM queue").fetchone()[0]:
+        assert time.time() - t0 < 10
+        tick(c, client)
+    fc.fails = ""  # it passed
+    wait_done(c, client, 1)
+    assert _states(c) == [JOB.DONE]
+    fc.fails = BUILD  # and one that does not pass ends as a failure, after two runs
+    pid = jobqueue.add(c, graph(2))
+    wait_done(c, client, 2)
+    row = c.execute("SELECT state, error, retried FROM queue WHERE id = ?", (pid,)).fetchone()
+    assert (row["state"], row["retried"]) == (JOB.FAILED, 1)
+    assert row["error"].splitlines()[0] == "The card's driver could not compile one of its programs. error: backend compiler failed build."
+    assert BUILD in row["error"]

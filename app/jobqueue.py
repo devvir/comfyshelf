@@ -456,7 +456,7 @@ def _ended(client: comfy.Client, pid: str) -> tuple[str, str | None, str | None]
             return JOB.CANCELLED, "cancelled"
         where = "\n\n".join(w for m in st.get("messages", []) if isinstance(m, list) and len(m) > 1 and isinstance(m[1], dict) and m[1].get("exception_message")
                             for w in [_where_it_failed(m[1])] if w)
-        return JOB.FAILED, "; ".join(x.strip() for x in msgs if x) or "failed", where or None
+        return JOB.FAILED, engines.plain("; ".join(x.strip() for x in msgs if x) or "failed"), where or None
     prompt = h.get("prompt")
     saving = _saving_nodes(prompt[2] if isinstance(prompt, list) and len(prompt) > 2 and isinstance(prompt[2], dict) else {})
     if saving:
@@ -709,6 +709,13 @@ def _again(c, run: dict, eng: engines.Engine, all_: engines.Engines) -> bool:
     return True
 
 
+def _worth_another(c, run: dict, error: str | None) -> bool:
+    """A job the card or its driver failed, not for want of memory (_again sees to that): run once more, on any card.
+    Such a fault often passes, and it says nothing about the job."""
+    return (engines.its_own(error) and not engines.short_of_memory(error)
+            and not c.execute("SELECT retried FROM queue WHERE id = ?", (run["id"],)).fetchone()[0])
+
+
 INSPECT_LANE = "inspect"  # side.INSPECT (side.py imports this module)
 LOADING = 180  # seconds a job handed to an engine may take to read models it did not hold: its memory is kept for it that long
 
@@ -905,12 +912,18 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             for e in all_:  # as the cards are now, the failed job's memory given back (_again)
                 if not e.silent_since:
                     engines.look(e, fresh=True)
-        no_room = None
+        no_room, once_more = None, False
         if ended and ended[0] == JOB.FAILED and run["source"] not in (TEXT_ONLY, PREVIEW) and (no_room := _no_room(ended[1])):
             try:
                 client.forget_run(run["id"])  # it runs again under its id
             except comfy.ComfyError:
                 return  # settled when the engine answers
+        if ended and ended[0] == JOB.FAILED and not no_room and not settle_only and _worth_another(c, run, ended[1]):
+            try:
+                client.forget_run(run["id"])
+                once_more = True
+            except comfy.ComfyError:
+                return
         with _lock:
             if not c.execute(f"SELECT 1 FROM queue WHERE id = ? AND state = '{JOB.RUNNING}'", (run["id"],)).fetchone():
                 return  # settled meanwhile (cancelled, stopped): the next tick goes on from there
@@ -919,6 +932,13 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
                 if settle_only:
                     from . import speed
                     speed.free(eng)
+                return
+            if once_more:
+                eng.models = frozenset()
+                eng.fault(ended[1] or "", alone)
+                c.execute(f"UPDATE queue SET state = '{JOB.WAITING}', position=?, started_at=NULL, engine=NULL, why=NULL, retried=1 WHERE id=?", (_top(c), run["id"]))
+                c.commit()
+                events.emit("queue.changed")
                 return
             if ended:
                 if ended[0] == JOB.DONE:
