@@ -60,6 +60,7 @@ EVENTS = {
     "job_done": Event("Each job done", False),
     "queue_done": Event("The queue is done", True),
     "job_failed": Event("Job failed", True),
+    "queue_held": Event("The queue stopped for lack of disk space", True),
     "download_done": Event("A download finished", True),
     "engine_stopped": Event("The engine stopped", True),
     "archive_problem": Event("A model folder cannot be reached or set", True),
@@ -317,6 +318,11 @@ def download_ended(user: int | None, name: str, state: str, error: str | None) -
 def engine_stopped() -> None:
     c = db.connect()
     notify(c, everyone(c), "engine_stopped", "The engine stopped", "The engine is not answering. Queued jobs wait until the engine runs again.", "/?tool=comfyui", tag="engine")
+
+
+def queue_held(why: str) -> None:
+    c = db.connect()
+    notify(c, everyone(c), "queue_held", "The queue is waiting for disk space", why, "/?tab=queue", tag="room")
 
 
 class EngineWatch:

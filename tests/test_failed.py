@@ -1,4 +1,6 @@
 """Failed jobs are kept until seen to (app/failed.py): listed by how they failed, queued again as they were, dismissed."""
+import time
+
 from app import failed, jobqueue, queue
 from app.states import JOB
 
@@ -68,6 +70,23 @@ def test_a_failed_job_queued_again_is_the_job_it_was(env):  # noqa: F811
     _fail(c, ids[3], "boom")
     assert failed.again(c, [ids[3]], front=True) == 1
     assert [j["id"] for j in queue.snapshot(c)["pending"]][0] == ids[3]  # at the top
+
+
+def test_a_failed_job_queued_again_runs_though_its_engine_remembers_the_failure(env):  # noqa: F811
+    """The engine keeps how each job ended, by its id. Queued again, a job was handed over, its old failure was read as
+    its end, and it failed at once without running."""
+    from .test_queue import wait_done
+    c, fc, client = env
+    pid = jobqueue.add(c, graph(1))
+    fc.fails = "boom"
+    jobqueue.set_paused(c, False)
+    wait_done(c, client, 1)
+    assert failed.count(c, None) == 1 and pid in fc.history
+    fc.fails = ""
+    time.sleep(0.01)
+    assert failed.again(c, [pid]) == 1
+    wait_done(c, client, 1)
+    assert [tuple(r) for r in c.execute("SELECT id, state FROM queue")] == [(pid, JOB.DONE)]
 
 
 def test_dismissed_failed_jobs_are_gone_and_no_more_are_kept_than_the_setting_says(env, monkeypatch):  # noqa: F811

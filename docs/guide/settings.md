@@ -69,6 +69,12 @@ In Settings, ComfyUI.
 |---|---|---|
 | Show CPU and memory | On | Shows how busy the processor and memory are, in the status bar along the bottom. |
 
+**Disk space**
+
+| Setting | Default | What it does |
+|---|---|---|
+| Keep free on the disk | 2 GB | No job starts while the disk with the output folder or ComfyShelf's data has less than this free. The queue goes on by itself once there is room. Raise it for long videos, whose files are large. |
+
 **Failed jobs**
 
 | Setting | Default | What it does |

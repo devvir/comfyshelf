@@ -22,3 +22,9 @@ def download(e: events.Event) -> None:
 @events.on("engine.stopped")
 def engine(_e: events.Event) -> None:
     notify.engine_stopped()
+
+
+@events.on("queue.held")
+def held(e: events.Event) -> None:
+    if e.data.get("why"):
+        notify.queue_held(e.data["why"])

@@ -7,7 +7,7 @@ import { gathered, onEvent } from '../../lib/events';
 
 const again = gathered(() => void refresh.queue(), 150);
 const sums = gathered(refreshQueueSums, 400, 5000);  // the whole queue's sums: seconds of work for a long one, and nothing waits on them
-onEvent(['job.queued', 'job.started', 'job.ended', 'queue.empty', 'queue.changed', 'image.queued', 'stream.back'], () => { again(); sums(); });
+onEvent(['job.queued', 'job.started', 'job.ended', 'queue.empty', 'queue.changed', 'queue.held', 'image.queued', 'stream.back'], () => { again(); sums(); });
 // jobs read in the background after they were queued (what each is, background/describe.py): the rows' summaries,
 // and the sums that need them (duplicates, time left), are known only then
 onEvent('jobs.read', () => { again(); sums(); });

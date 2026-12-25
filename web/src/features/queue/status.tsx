@@ -8,11 +8,11 @@ import s from '../shell/StatusBar.module.css';
 function QueueState() {
   const { data: st } = useStatus();
   if (!st) return null;
-  const text = !st.ok ? 'Engine offline' : st.running ? `${plural(st.running, 'job')} running${st.pending ? `, ${st.pending} waiting` : ''}`
+  const text = !st.ok ? 'Engine offline' : st.held ? `Waiting for disk space${st.pending ? `, ${plural(st.pending, 'job')}` : ''}` : st.running ? `${plural(st.running, 'job')} running${st.pending ? `, ${st.pending} waiting` : ''}`
     : st.pending ? `${plural(st.pending, 'job')} waiting` : 'Queue empty';
-  return <button type="button" className={`${s.item} ${s.link}`} title={!st.ok ? st.error || undefined : 'Open the queue'}
+  return <button type="button" className={`${s.item} ${s.link}`} title={!st.ok ? st.error || undefined : st.held ? st.held : 'Open the queue'}
     onClick={() => useUi.getState().set({ tab: 'queue' })}>
-    <span className={s.dot} data-tone={!st.ok ? 'bad' : st.running ? 'busy' : 'ok'} />{text}
+    <span className={s.dot} data-tone={!st.ok || st.held ? 'bad' : st.running ? 'busy' : 'ok'} />{text}
   </button>;
 }
 

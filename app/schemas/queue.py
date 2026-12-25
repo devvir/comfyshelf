@@ -62,6 +62,7 @@ class QueueData(Out):
     unknown: int
     now: float
     paused: bool
+    held: str | None = None  # why no job starts, in a sentence, when nobody paused it (no room on a disk)
 
 
 class QueueTotals(Out):

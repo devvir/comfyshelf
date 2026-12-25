@@ -595,6 +595,10 @@ class Client:
             raise ValueError("no task id")
         self._req("POST", "/interrupt", {"prompt_id": prompt_id})
 
+    def forget_run(self, prompt_id: str) -> None:
+        """The engine's record of a job that ended, gone: queued again under its id, that record would read as its end."""
+        self._req("POST", "/history", {"delete": [prompt_id]})
+
     def history(self, prompt_id: str) -> dict | None:
         return (self.get(f"/history/{prompt_id}") or {}).get(prompt_id)
 

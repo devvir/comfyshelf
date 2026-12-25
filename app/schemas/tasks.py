@@ -104,6 +104,7 @@ class ComfyStatus(Out):
     ours: int
     finished_now: int
     failed_24h: int
+    held: str | None = None  # why no job starts, in a sentence, when nobody paused the queue (no room on a disk)
     task: LiveTask | None
     live: Live | None
     elsewhere: bool = False  # the engine is working for another space: nothing of it shows here

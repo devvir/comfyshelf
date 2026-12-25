@@ -221,6 +221,10 @@ class Failed(Section):  # failed jobs, kept until seen to (app/failed.py)
     kept: int = S(5000, "Failed jobs kept", "int", "jobs", ge=0, le=1000000, tip='A job that fails is kept with its workflow and its error, so it can be queued again or opened as a new task. When more than this many are kept, the oldest are removed.')
 
 
+class Disk(Section):  # room kept on the disks jobs write to (app/room.py)
+    keep_free: float = S(2, "Keep free on the disk", "float", "GB", ge=0, le=10000, tip="No job starts while the disk with the output folder or ComfyShelf's data has less than this free. The queue goes on by itself once there is room. Raise it for long videos, whose files are large.")
+
+
 class Machine(Section):  # the machine's processors and memory in the status bar (app/machine.py)
     load: Bool = S(True, "Show CPU and memory", "bool", "in the status bar", tip='Shows how busy the processor and memory are, in the status bar along the bottom.')
 
@@ -229,6 +233,7 @@ class Comfy(Page):
     model_config = page("ComfyUI", "comfy")
     server: Server = section(Server, "")
     machine: Machine = section(Machine, "Machine")
+    disk: Disk = section(Disk, "Disk space")
     failed: Failed = section(Failed, "Failed jobs")
     cards: Cards = section(Cards, "Several cards")
     side: Side = section(Side, "Inspect")

@@ -20,10 +20,11 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import comfy, db, dispatch, engines, events
+from . import comfy, db, dispatch, engines, events, room
 from .states import ACTIVE, ENDED, IMG, JOB, sql_in
 
 KEEP_FINISHED = 300
+WHY_PAUSED = "queue_paused_why"  # settings key
 _lock = threading.RLock()
 
 
@@ -31,9 +32,20 @@ def paused(c) -> bool:
     return db.get_setting(c, "queue_paused") == "1"
 
 
-def set_paused(c, on: bool, client=None) -> bool:
-    """The queue paused, or going again. client (or the engines): on resuming, the next jobs are handed over at once."""
+def on_hold(c) -> bool:
+    """No job is handed out now: the queue is paused, or a disk has no room for what jobs make (room.py)."""
+    return paused(c) or room.short() is not None
+
+
+def why_held(c) -> str | None:
+    """Why no job starts, when it was not someone pausing the queue."""
+    return room.short() or (db.get_setting(c, WHY_PAUSED) or None if paused(c) else None)
+
+
+def set_paused(c, on: bool, client=None, why: str = "") -> bool:
+    """The queue paused, or going again. why: a sentence, when nobody asked for it. client (or the engines): on resuming, the next jobs are handed over at once."""
     db.set_setting(c, "queue_paused", "1" if on else "0")
+    db.set_setting(c, WHY_PAUSED, why if on else "")
     c.commit()
     events.emit("queue.changed")
     if client is not None and not on:
@@ -823,6 +835,26 @@ def _silent(c, eng: engines.Engine) -> None:
             c.commit()
 
 
+def _no_room(error: str | None) -> str | None:
+    """A job failed for want of disk space, not for a fault of its own: why, in a sentence. A video's encoder may only
+    say that it saved nothing: that counts while a disk is short."""
+    if room.no_space(error):
+        return room.looked_again() or room.UNKNOWN
+    return room.looked_again() if error == NO_FILE else None
+
+
+def _back(c, run: dict, eng: engines.Engine, why: str) -> None:
+    """A job that found no room to save goes back first in line. The queue is held meanwhile: by room.py, or, where the
+    disks it knows have room (the engine wrote somewhere else), paused, so the job is not run again for nothing."""
+    c.execute(f"UPDATE queue SET state = '{JOB.WAITING}', position=?, engine=NULL, why=NULL, started_at=NULL WHERE id=?", (_top(c), run["id"]))
+    c.commit()
+    if room.short() is None and not paused(c):
+        set_paused(c, True, why=why)
+        events.emit("queue.held", why=why)
+    else:
+        events.emit("queue.changed")
+
+
 def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = False, lane: str | None = None) -> Callable[[], None] | None:
     """The engine's job settled if it ended, and the next one picked for it if it is free: how to hand that job over
     (done by the caller, beside the other engines' hand-overs), or None.
@@ -873,9 +905,21 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             for e in all_:  # as the cards are now, the failed job's memory given back (_again)
                 if not e.silent_since:
                     engines.look(e, fresh=True)
+        no_room = None
+        if ended and ended[0] == JOB.FAILED and run["source"] not in (TEXT_ONLY, PREVIEW) and (no_room := _no_room(ended[1])):
+            try:
+                client.forget_run(run["id"])  # it runs again under its id
+            except comfy.ComfyError:
+                return  # settled when the engine answers
         with _lock:
             if not c.execute(f"SELECT 1 FROM queue WHERE id = ? AND state = '{JOB.RUNNING}'", (run["id"],)).fetchone():
                 return  # settled meanwhile (cancelled, stopped): the next tick goes on from there
+            if no_room:
+                _back(c, run, eng, no_room)
+                if settle_only:
+                    from . import speed
+                    speed.free(eng)
+                return
             if ended:
                 if ended[0] == JOB.DONE:
                     eng.fine()
@@ -931,7 +975,7 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
                 return
     if settle_only or eng.aside:
         return  # it kept failing jobs: left alone for a while (engines.py)
-    if lane is None and not alone and not paused(c) and c.execute(f"SELECT EXISTS (SELECT 1 FROM queue WHERE state = '{JOB.WAITING}')").fetchone()[0]:  # is any job waiting: not how many (counting a long queue, at every round)
+    if lane is None and not alone and not on_hold(c) and c.execute(f"SELECT EXISTS (SELECT 1 FROM queue WHERE state = '{JOB.WAITING}')").fetchone()[0]:  # is any job waiting: not how many (counting a long queue, at every round)
         for i, e in enumerate(all_):  # each card as it is now (asked without the queue's lock, at most once a second each)
             if not e.silent_since:
                 engines.look(e)
@@ -939,7 +983,7 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
     with _lock:
         policy = _policy()
         lanes = _lanes(lane, all_, eng, c)
-        if paused(c):  # nothing is handed over but what someone waits for at a window (a prompt rewritten, a preview): seconds of work, and held back it would keep its window waiting for as long as the queue is paused
+        if on_hold(c):  # nothing is handed over but what someone waits for at a window (a prompt rewritten, a preview): seconds of work, and held back it would keep its window waiting for as long as the queue is paused
             lanes += f" AND NOT ({MAKES_CARD})"
         from . import archive
         held = archive.holding(c)  # waiting for a model to come back from the archive
@@ -988,7 +1032,7 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
                 more = [r for r in c.execute(f"""SELECT id, engine, pin, skips, source FROM queue WHERE state = '{JOB.WAITING}' AND lane = ?{not_theirs}
                                                  ORDER BY position, created_at LIMIT ?""", (INSPECT_LANE, *theirs, *theirs, policy.window + len(_taking) + len(held)))
                         if r["id"] not in _taking and r["id"] not in held][:policy.window]
-                if more and not paused(c):
+                if more and not on_hold(c):
                     spare = [dispatch.Job(r["id"], ok(r["engine"]), _models(c, r["id"]), ok(r["pin"]), r["skips"], _need(c, r["id"], where), _ram(c, r["id"], where)) for r in more]
                     took = dispatch.pick(([wait[0]] if wait else []) + spare, eng.id, _holds(c, eng), others, policy, eng.room, mem, eng.ram)
         nxt = took and c.execute(f"SELECT * FROM queue WHERE id = ? AND state = '{JOB.WAITING}'", (took.job.id,)).fetchone()
@@ -1015,6 +1059,13 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
     return hand
 
 
+def _before(h: dict, queued_at: float) -> bool:
+    """An engine's record of a job is of a run that began before the job was queued (failed.again: queued anew)."""
+    at = next((m[1].get("timestamp") for m in (h.get("status") or {}).get("messages") or []
+               if isinstance(m, list) and len(m) > 1 and isinstance(m[1], dict) and m[0] == "execution_start"), None)
+    return isinstance(at, (int, float)) and at / 1000 < queued_at
+
+
 def _hand(c, eng: engines.Engine, all_: engines.Engines, nxt: dict, took, client) -> bool:
     """The job picked for this engine sent to it, unless the engine has it already (an answer lost) or is busy.
     Whether the engine has it now."""
@@ -1027,7 +1078,10 @@ def _hand(c, eng: engines.Engine, all_: engines.Engines, nxt: dict, took, client
             return True
         if engine_running:
             return False  # it still runs something (just handed, or interrupted and not yet done)
-        if client.history(nxt["id"]) is not None:  # sent before and already over: settled on the next tick
+        said = client.history(nxt["id"])
+        if said is not None and _before(said, nxt["created_at"]):
+            client.forget_run(nxt["id"])  # a run from before it was queued again (it had failed): it runs now
+        elif said is not None:  # sent before and already over: settled on the next tick
             _started(c, nxt, eng)
             return True
         with _lock:  # held for this engine before it is sent: if the answer is lost, no other engine is sent it too.
@@ -1058,6 +1112,8 @@ def _hand(c, eng: engines.Engine, all_: engines.Engines, nxt: dict, took, client
         if e.starting or "not reachable" in str(e):
             _silent(c, eng)
             return False  # later (a timeout too: whether the engine took it is asked before sending again)
+        if room.no_space(str(e)) or room.looked_again():
+            return False  # no room for its pictures in the engine's input folder: it stays in line, and the queue is held
         with _lock:
             if c.execute(f"SELECT 1 FROM queue WHERE id = ? AND state = '{JOB.WAITING}'", (nxt["id"],)).fetchone():
                 _finish(c, nxt["id"], JOB.FAILED, str(e))  # the engine refused it (a node it lacks, a bad value): the job's failure, not the engine's
@@ -1267,7 +1323,7 @@ def stop(c, client) -> dict:
                 except comfy.ComfyError:
                     break
             try:
-                cl._req("POST", "/history", {"delete": [run["id"]]})  # that entry would read as its end when it runs again
+                cl.forget_run(run["id"])  # that entry would read as its end when it runs again
             except comfy.ComfyError:
                 pass
             cl.forget()

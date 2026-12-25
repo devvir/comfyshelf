@@ -2569,6 +2569,17 @@
       "title": "Finished Now",
       "type": "integer"
      },
+     "held": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Held"
+     },
      "live": {
       "anyOf": [
        {
@@ -11576,6 +11587,17 @@
       },
       "title": "Groups",
       "type": "array"
+     },
+     "held": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Held"
      },
      "limit": {
       "title": "Limit",

@@ -22,6 +22,7 @@ import {
 import { SelectMode } from '../shell/SelectMode';
 import { hopeful, type Layer } from '../../api/hopeful';
 import { jobsGone, jobsMoved, queuePaused } from './hopeful';
+import { Held } from './Held';
 import { CardStrip, runOnEntries, useCards, useCardsComing } from './Cards';
 import { isRoot } from '../../app/who';
 import { onEvent } from '../../lib/events';
@@ -251,7 +252,7 @@ export function QueueView() {
   // the running jobs are the list's own, as last answered (it is read again when a job starts or ends). They were
   // shown only while the status named the same jobs: two reads, which with jobs of a second each seldom agreed, and
   // a card making an image a second showed nothing, or "No job is running"
-  const going = !!d && !d.paused && d.total > 0;
+  const going = !!d && !d.paused && !d.held && d.total > 0;
   const running = d?.running ?? [];
   // one bar per card, in the cards' order: a card keeps its bar while the queue goes on, between two of its jobs too,
   // so bars neither come nor go as the jobs on its side engines start and end
@@ -376,7 +377,7 @@ export function QueueView() {
     <TabView tools={<>
         {runsQueue() && <Playback d={d} />}
         {old && <Tip label="As last shown. Reading it again"><span className="muted" data-old>Updating…</span></Tip>}
-        <Text size="sm" c="dimmed"><b className={s.ink}>{d.total}</b> waiting{d.paused ? <> · <span className="warn">paused</span></>
+        <Text size="sm" c="dimmed"><b className={s.ink}>{d.total}</b> waiting{d.held ? <Held why={d.held} /> : d.paused ? <> · <span className="warn">paused</span></>
           : d.done_at ? <> · done ~{at(d.done_at)} <span className="muted">({dur(d.done_at - d.now)})</span></> : ''}
           {d.unknown > 0 && <Tip label="No timing data yet"><span> · {d.unknown} not estimated</span></Tip>}
           {!!d.short?.length && <Tip label="Prompts need 3 letters"><span className="warn" data-short> · Prompts not searched: {d.short.join(', ')}</span></Tip>}
@@ -434,7 +435,7 @@ export function QueueView() {
                 <td><ExpandButton open={open} label="Details" onToggle={() => { const o = new Set(st.open); if (open) o.delete(j.id); else o.add(j.id); useSel.setState({ open: o }); }} /></td>
                 <td className={`mono ${s.pos}`}>{j.pos}</td>
                 <Cells j={j} tags={<>{j.dup_of && <Tag title="Duplicate of an earlier job">repeat</Tag>}{j.made && <Tag title="Already in the gallery">generated</Tag>}{j.card && <Tag title="Runs on this card">{j.card}</Tag>}{j.waits && <Tag tone="warn" title={j.waits}>Waiting</Tag>}</>} />
-                <td className="mono">{dur(j.estimate)}</td><td className="mono">{d.paused || !runsQueue() ? '' : j.starts ? at(j.starts) : '?'}</td>
+                <td className="mono">{dur(j.estimate)}</td><td className="mono">{d.paused || d.held || !runsQueue() ? '' : j.starts ? at(j.starts) : '?'}</td>
                 <td className={s.side}><Panel id={j.id} /></td>
               </tr>
               {open && <tr className={s.det}><td /><td /><td colSpan={phone ? 3 : 14}><Details j={j} /></td></tr>}

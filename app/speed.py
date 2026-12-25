@@ -125,7 +125,7 @@ def take(c, all_: engines.Engines) -> bool:
     if shared is None or not on() or time.time() < _not_before:
         return False
     with jobqueue._lock:
-        if jobqueue.paused(c) or jobqueue.running_jobs(c):
+        if jobqueue.on_hold(c) or jobqueue.running_jobs(c):
             return False
         rows = [dict(r) for r in c.execute("SELECT * FROM queue WHERE state = 'waiting' ORDER BY position, created_at LIMIT 2")]
     if len(rows) != 1 or rows[0]["pin"] or rows[0]["retried"] or rows[0]["engine"]:

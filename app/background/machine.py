@@ -1,12 +1,12 @@
 """The machine's load (machine.py), read every two seconds and said to the pages while the setting is on: the top
-bar shows it without asking. The disks ComfyShelf uses (disks.py): read every half minute, said when one changed by
+bar shows it without asking. The disks ComfyShelf uses (disks.py): read every few seconds (the queue stops while one is almost full: room.py), said when one changed by
 more than a little (a file being written changes it all the time)."""
 import time
 
-from .. import disks, events, machine, prefs, workers
+from .. import disks, events, machine, prefs, room, workers
 
 EVERY = 2.0
-DISKS_EVERY = 30.0
+DISKS_EVERY = 5.0
 _disks_at = 0.0
 
 
@@ -22,6 +22,7 @@ def _run() -> None:
         now = disks.read()
         if was is None or _shown(was) != _shown(now):
             events.emit("machine.disks", disks=now)
+        room.look()
     if not prefs.now().comfy.machine.load:
         machine.last = None
         return

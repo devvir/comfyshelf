@@ -49,6 +49,7 @@ EVENTS: dict[str, str] = {
     "job.started": "The engine started a job. id.",
     "job.progress": "A running job moved on: a node, a step, a preview frame. id, progress (node, node_title, stage, value, max, elapsed, sec_per_step, left, frame). At most a few a second.",
     "queue.changed": "The queue's order, its pins or its pause changed (not a job added or ended: job.queued, job.ended).",
+    "queue.held": "The queue stopped handing out jobs for want of disk space, or goes on again (room.py). why: a sentence, None when it goes on.",
     "download.progress": "A model download moved on. id, done, total. About once a second.",
     "download.paused": "A model download was paused: it stopped, and what it fetched is kept. id, done, total.",
     "build.changed": "The engine's build moved on or ended (the builder, app/manager.py): GET /api/manager/build says where it stands.",

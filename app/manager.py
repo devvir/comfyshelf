@@ -7,11 +7,13 @@ from is in built/ (written after each successful build): the difference is what 
 Catalogues: ComfyUI-Manager's lists (custom nodes, which pack has which node, models), cached for a day."""
 from __future__ import annotations
 
+import errno
 import http.client
 import json
 import logging
 import os
 import re
+import shutil
 import threading
 import time
 import urllib.error
@@ -20,7 +22,7 @@ import urllib.request
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
-from . import hashes, shelf_token
+from . import hashes, prefs, shelf_token
 
 log = logging.getLogger("comfyshelf.downloads")
 
@@ -824,12 +826,27 @@ def _download(d: Download, dest: Path, token: str | None) -> None:
         _drop_part(part)
         d.state, d.error = "failed", _refused(d, e.code, e.reason, bool(token), e.headers.get("X-Error-Code", "") if e.headers else "")
     except (urllib.error.URLError, TimeoutError, OSError) as e:  # the site out of reach: what came is kept, Retry goes on
-        d.state, d.error = "failed", str(getattr(e, "reason", e))
+        full = getattr(e, "errno", None) == errno.ENOSPC
+        d.state, d.error = "failed", (e.strerror if full and e.strerror.startswith("There is") else "The disk is full. Free some space, then press Retry. The download goes on from where it stopped."
+                                      if full else str(getattr(e, "reason", e)))
     _keep()
     if d.state == "done":
         _engines_look_again()  # before saying so: a page that reads again on the news finds the file listed
     from . import events
     events.emit("download.ended", None, name=d.filename, state=d.state, error=d.error, user=d.user)
+
+
+def _has_room(d: Download, part: Path) -> None:
+    """OSError when the disk has no room for the rest of this file and of the others on their way to it. Said before the
+    first byte: a download that fills the disk takes the queue and the library with it."""
+    dev = os.stat(part.parent).st_dev
+    rest = [d, *(x for x in downloads.values() if x is not d and x.state == "downloading" and os.stat(_root(x.slot)).st_dev == dev)]
+    need, free = sum(max(0, x.total - x.done) for x in rest), shutil.disk_usage(part.parent).free
+    keep = int(prefs.now().comfy.disk.keep_free * 1e9)
+    if d.total and free - keep < need:
+        also = " with the other downloads" if len(rest) > 1 else ""
+        raise OSError(errno.ENOSPC, f"There is not enough disk space. {d.filename} needs {need / 1e9:.1f} GB{also}, and {max(0, free - keep) / 1e9:.1f} GB can be used. "
+                                    "Free some space, then press Retry.")
 
 
 def _fetch_into(d: Download, part: Path, token: str | None) -> None:
@@ -865,6 +882,7 @@ def _fetch_into(d: Download, part: Path, token: str | None) -> None:
         if not going_on:  # a new start: what this file is, for a resume and for the check at the end
             meta = {"validator": _validator(r.headers), "sha256": req.seen.get("sha256")}
             meta_p.write_text(json.dumps(meta))
+        _has_room(d, part)
         said = 0.0
         with open(part, "ab" if going_on else "wb") as f:
             while True:

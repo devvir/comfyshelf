@@ -10,7 +10,10 @@ from . import db, events, jobqueue, jobvalues, live, prefs, queue
 from .states import ACTIVE, JOB, sql_in
 
 # what a job failed of, as its group is named: its error's first line, cut
-FIRST = "substr(coalesce(error, ''), 1, min(200, instr(coalesce(error, '') || char(10), char(10)) - 1))"
+_LINE = "substr(coalesce(error, ''), 1, min(200, instr(coalesce(error, '') || char(10), char(10)) - 1))"
+NO_SPACE = "The disk was full."
+# (a full disk is one cause, though each job's error may name the file it was writing)
+FIRST = f"CASE WHEN {_LINE} LIKE '%No space left on device%' THEN '{NO_SPACE}' ELSE {_LINE} END"
 
 
 # the failed jobs that are kept: the cards' own. A quick job of the side engines, a prompt helper's or a preview's

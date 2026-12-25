@@ -931,4 +931,4 @@ def refresh(c) -> dict:
     ours = c.execute("SELECT COUNT(*) FROM submissions WHERE status='queued'").fetchone()[0]
     failed = c.execute(f"SELECT COUNT(*) FROM queue WHERE state = '{JOB.FAILED}' AND finished_at > ?", (time.time() - 86400,)).fetchone()[0]
     return {"running": len(runs), "pending": jobqueue.count_waiting(c), "running_id": run["id"] if run else None, "running_ids": [r["id"] for r in runs],
-            "ours": ours, "finished_now": finished, "failed_24h": failed}
+            "ours": ours, "finished_now": finished, "failed_24h": failed, "held": jobqueue.why_held(c)}

@@ -93,6 +93,7 @@ Choose what you are told about. Each user chooses for themselves:
 | Each job done | yes |
 | The queue is done | no |
 | Job failed | no |
+| Queue waiting for disk space | no |
 | Download finished | no |
 | Engine stopped | no |
 

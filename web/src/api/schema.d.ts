@@ -5049,6 +5049,8 @@ export interface components {
             failed_24h: number;
             /** Finished Now */
             finished_now: number;
+            /** Held */
+            held?: string | null;
             live: components["schemas"]["Live"] | null;
             /** Ok */
             ok: boolean;
@@ -7908,6 +7910,8 @@ export interface components {
             finished: components["schemas"]["QueueJob"][];
             /** Groups */
             groups: components["schemas"]["QueueGroup"][];
+            /** Held */
+            held?: string | null;
             /** Limit */
             limit: number;
             /** Now */

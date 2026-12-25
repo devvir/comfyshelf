@@ -69,6 +69,18 @@ word. Add letters to that word to search the prompts too.
 The Prompt column shows a prompt's collection, or its text when it has none. Sorting by Prompt follows what the
 column shows, then the prompt itself, as the gallery sorts prompts. The jobs of one prompt stay together.
 
+## When the disk is full
+
+The queue starts no job while the disk with the output folder or ComfyShelf's data is almost full. The Queue tab and the
+status bar then say **waiting for disk space**, and the running job is allowed to finish. **Free space...** leads to the
+places that usually help: your models, the trash, and the limit in Settings.
+
+The queue goes on by itself once there is room. A job that still ran out of space is not marked as failed. It goes back
+to the top of the queue.
+
+By default 2 GB are kept free. Change it with **Keep free on the disk** in Settings, ComfyUI. Model downloads leave
+this much free too: a download that would not fit says so before it starts.
+
 ## Failed jobs
 
 A job that fails is kept, with its workflow and its full error, until you have seen to it. A queue left running

@@ -542,7 +542,7 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
     free: list[float | None] = (free_at + [now] * n_engines)[:max(n_engines, len(free_at))]
     base = {"running": runs, "finished": [] if light else [_public(f, nm) for f in finished(c, mine=None if root else P)], "now": now,
             "paused": jobqueue.paused(c) if only is None else False,  # pausing is root's, and root's to know
-            "short": short_words(q)}
+            "held": jobqueue.why_held(c), "short": short_words(q)}
 
     mark = (db._path, only, *c.execute(f"""SELECT COUNT(*), TOTAL(rowid), TOTAL(CASE WHEN state = '{JOB.RUNNING}' THEN rowid END), TOTAL(position), MAX(created_at) FROM queue
                                            INDEXED BY ix_queue_waiting WHERE state IN {sql_in(ACTIVE)}""").fetchone(),
