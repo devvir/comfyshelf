@@ -16,3 +16,5 @@ web/test-results/
 web/playwright-report/
 compose.hardware.yml
 web/test-results-*/
+web/test-results-shots/
+web/site-dist/

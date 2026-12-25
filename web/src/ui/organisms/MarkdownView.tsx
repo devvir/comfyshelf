@@ -17,15 +17,18 @@ export interface MarkdownProps {
   anchor: (title: string) => string;
   /** A link: what to do on a click (null: a plain link to href, opened in a new tab). */
   onLink?: (href: string) => (() => void) | null;
+  /** A link's address from what the page wrote, where links are plain ones (the website). */
+  href?: (href: string) => string;
   /** A picture's address from what the page wrote (undefined: not shown). */
   image?: (src: string) => string | undefined;
 }
 
-export default function MarkdownView({ text, anchor, onLink, image }: MarkdownProps) {
+export default function MarkdownView({ text, anchor, onLink, href: address, image }: MarkdownProps) {
   const heading = (Tag: 'h2' | 'h3' | 'h4') => ({ children }: { children?: ReactNode }) => <Tag id={anchor(textOf(children))}>{children}</Tag>;
   const components: Components = {
     h1: heading('h2'), h2: heading('h2'), h3: heading('h3'), h4: heading('h4'),
     a: ({ href = '', children }) => {
+      if (address) return <a href={address(href)}>{children}</a>;
       const go = onLink?.(href);
       return go ? <a href={href} onClick={e => { if (e.button === 0 && !e.ctrlKey && !e.metaKey) { e.preventDefault(); go(); } }}>{children}</a>
         : <a href={href} target="_blank" rel="noopener">{children}</a>;

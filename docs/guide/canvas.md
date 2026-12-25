@@ -8,6 +8,8 @@ order: 32
 
 The Canvas tab is ComfyShelf's own editor for ComfyUI workflows. It works like ComfyUI's page.
 
+![An image's workflow, open on the canvas](../images/canvas.webp)
+
 **Opening a workflow.** Open a saved workflow, a template, or a file. The file can be JSON, or a PNG that carries a
 workflow. An image from the gallery opens from its menu, or by dropping it on the canvas.
 

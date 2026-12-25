@@ -13,6 +13,8 @@ queue is done, a job fails or a download finishes.
 
 The page lays itself out for a narrow screen, and the tabs sit along the bottom.
 
+![The gallery on a phone](../images/phone.webp)
+
 | On a computer | On a phone |
 |---|---|
 | The gallery filters | **Filters** opens them as a sheet |

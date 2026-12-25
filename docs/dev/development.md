@@ -137,7 +137,12 @@ The user guide is `docs/guide/`, and this developer guide is `docs/dev/`. Both a
 in the app under Documentation, in the menu. Design plans and reviews are in `notes/`, which is not documentation.
 
 - `web/src/docs/` reads the pages at build time: their menu, links between them, pictures in `docs/images/`, and
-  search. It is plain TypeScript with no React, so the website can use it as it is.
+  search. It is plain TypeScript with no React, so the app and the website use the same code.
+- `web/site/` is the website: a front page, and the documentation as plain HTML pages. `npm run site` in `web/` writes
+  it to `web/site-dist/`. It is published to GitHub Pages by hand, with `gh workflow run Website`.
+- The screenshots are taken by a script: `tools/screenshots` writes all of them, and `tools/screenshots queue` only that
+  one. Each is a test in `web/shots/`, named after its picture. They show a library drawn for them by
+  `tools/demo_library.py`, so no picture in them belongs to anyone. Take them again after a change to the page.
 - `web/src/ui/organisms/Markdown.tsx` draws a page. It is loaded only when a page is shown.
 - The web image gets `docs/` as a second build context (`docker-compose.yml`), so the pages are part of what was built.
 - The settings tables in `docs/guide/settings.md` are written from `app/prefs.py` by `python -m tools.docs_settings`.

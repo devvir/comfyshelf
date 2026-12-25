@@ -303,9 +303,11 @@ def main(port: int) -> None:
 
     from tests.fake_comfy import FakeComfy
     from tests.samples import make_demo
+    if os.environ.get("E2E_LIBRARY") == "drawn":  # a library to look at, for the screenshots of the documentation (tools/screenshots)
+        from tools.demo_library import make as make_demo
     make_demo(TMP / "images")
     old = time.time() - 3600
-    for p in (TMP / "images").rglob("*.png"):
+    for p in [] if os.environ.get("E2E_LIBRARY") else (TMP / "images").rglob("*.png"):
         os.utime(p, (old, old))
     fc = FakeComfy(TMP / "images" / ".staging", run_seconds=0.5)  # as the engine: new images land in the staging folder
     fc.paused = True  # jobs stay in the queue: the tests look at them there

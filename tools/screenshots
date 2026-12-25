@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# The documentation's screenshots, taken again: docs/images/*.webp, one for each picture named in web/shots.
+#   tools/screenshots [NAME...]    all of them, or only those whose names have these words
+# They show the page as it is now, on a library drawn for them (tools/demo_library.py), so a change to the page needs
+# no picture made by hand: run this and look at what changed.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+export SHOTS_DIR="$work" PW_BUNDLE=1
+pick=(); [ $# -gt 0 ] && pick=(-g "$(IFS='|'; echo "$*")")
+(cd web && npx playwright test -c playwright.shots.config.ts "${pick[@]}")
+python3 - "$work" docs/images <<'PY'
+import sys
+from pathlib import Path
+from PIL import Image
+src, out = map(Path, sys.argv[1:])
+for p in sorted(src.glob("*.png")):
+    at = out / f"{p.stem}.webp"
+    Image.open(p).convert("RGB").save(at, quality=82, method=6)
+    print(f"{at}  {at.stat().st_size // 1024} KB")
+PY

@@ -6,7 +6,7 @@ ComfyUI is the most capable tool for generating images with open models, and the
 wraps it in a web app that handles the setup, generates images from a simple form, and keeps your library organized.
 The ComfyUI canvas stays one click away for when you want it.
 
-![The gallery, with one image's settings open](docs/images/gallery.png)
+![The gallery, with its filters on the left](docs/images/gallery.webp)
 
 ## What you get
 

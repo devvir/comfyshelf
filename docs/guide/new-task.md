@@ -17,6 +17,8 @@ New task then opens for that kind of job. It offers every model that can do it, 
 model brings the workflow that suits it. It starts on a model you have. When you have none, it offers the files to
 download.
 
+![New task, opened from an image](../images/new-task.webp)
+
 You can also open New task from an image (right click, Space on the selected image, or the side panel), from a
 prompt in the filters, or from the live preview of the running job. The window starts with the settings of that
 image, and every field can be changed:

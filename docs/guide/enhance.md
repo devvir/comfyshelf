@@ -15,6 +15,8 @@ Right-click an image (or the side panel's image) and choose **Enhance**. An enha
 the image itself. The result is a new image under the same prompt. A side panel left open on the image shows the
 enhanced image as soon as it is made. The same goes for a video that is extended or changed by a template.
 
+![The Enhance menu of an image](../images/enhance.webp)
+
 | Enhancement | What it does | Needs |
 |---|---|---|
 | Face | Finds each face and redraws it larger | Impact Pack, Impact Subpack, `face_yolov8m.pt` |

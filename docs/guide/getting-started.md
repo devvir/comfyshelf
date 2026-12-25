@@ -29,6 +29,8 @@ your graphics card. [Installing and running](install.md) has the details for eac
 
 The app opens on the **Start** tab.
 
+![The Start tab, with a prompt written](../images/start.webp)
+
 1. If you have no model yet, press **Download SDXL**. SDXL is a good general model, and its file is 6.9 GB. You
    can also pick another model, or bring in the models of a ComfyUI you already have (see
    [Bringing in what you have](importing.md)).
@@ -68,11 +70,10 @@ The Start tab shows popular templates that run on this machine. **All templates*
 | Gallery | Every image and video, with filters, collections, tags and stars |
 | Queue | The jobs that are running and waiting |
 | Explore | Models from Civitai and Hugging Face, to browse and download |
-| Tools | Your models, workflows and prompts, node packs, downloads and the engine |
-| Help | This documentation |
 
-At the top right are **Rescan the library**, the **Log**, and **Settings**. **Show me around** on the Start tab
-points these out.
+The **+** at the top left makes something new. The round button at the top right is the menu: **Library** has your
+models, workflows and prompts, **Tools** has node packs, downloads and the engine, and **Settings** and this
+documentation are there too. **Show me around** on the Start tab points these out.
 
 ## Next steps
 

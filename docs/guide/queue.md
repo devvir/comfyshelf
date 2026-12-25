@@ -9,6 +9,8 @@ order: 31
 Every job waits in ComfyShelf's queue until the engine is free. The Queue tab shows what is running and what is
 waiting, and lets you reorder, pause and cancel jobs.
 
+![The Queue tab, with a job running and nine waiting](../images/queue.webp)
+
 ## The status bar
 
 The status bar along the bottom of the page is there on every tab. On the left, it shows what the queue is doing and
