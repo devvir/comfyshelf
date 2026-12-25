@@ -12,7 +12,7 @@ import type { SettingsPageDef } from '../../app/settingsPages';
 import { ask, Button, Check, Dropdown, FormRow, FormSection, Hint, InlineEdit, NumberField, SortHandle, Table, Tag, TagsField, TextField, Tip, toast, Toggle, useSortable } from '../../ui';
 import s from './settings.module.css';
 import { AXES } from '../../lib/compare';
-import { useAccess } from '../access/AccessGate';
+import { useRoot } from '../../app/who';
 import { loadAll, type Attribute } from './api';
 
 const useAll = () => useQuery({ queryKey: ['attributes'], queryFn: loadAll, staleTime: Infinity }).data;
@@ -193,7 +193,7 @@ function Shown() {
 }
 
 function AttributesPage() {
-  const root = useAccess().data?.user?.role === 'root';
+  const root = useRoot();
   return <>{root && <><Modules /><Mine /></>}<Shown /></>;
 }
 

@@ -1,4 +1,4 @@
-// The machine's processors and memory in the top bar. Read once, then kept by what the server says at each new
+// The machine's processors and memory in the status bar. Read once, then kept by what the server says at each new
 // read ('machine.load'): the page does not ask again. Off in Settings, ComfyUI, Machine.
 import { useQuery } from '@tanstack/react-query';
 import { client, ok } from '../../api/client';

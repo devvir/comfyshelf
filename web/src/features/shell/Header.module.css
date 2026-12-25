@@ -1,5 +1,5 @@
-/* The bar never makes the page wider than the window, whatever the fonts: when it is short of room, the machine's
-   meters give way first, then the space and the job's progress (cut short), and last the tabs, which then scroll. */
+/* The bar never makes the page wider than the window, whatever the fonts: when it is short of room, the
+   space gives way first (cut short), and last the tabs, which then scroll. */
 .header {
   display: flex; align-items: center; gap: 14px; padding: 8px 16px; position: relative; z-index: 3; min-width: 0;
   background: var(--cs-gloss), rgba(21, 25, 32, .86); backdrop-filter: blur(8px);
@@ -24,7 +24,6 @@
   box-shadow: var(--cs-hi), inset 0 -2px 0 var(--cs-acc);
 }
 .spacer { flex: 1; }
-.job { display: flex; align-items: center; gap: 8px; color: var(--cs-muted); font-size: 13px; flex: 0 20 auto; min-width: 0; overflow: hidden; white-space: nowrap; }
 .tools { display: flex; gap: 2px; flex: none; }
 .space { display: inline-flex; align-items: center; gap: 2px; height: 30px; padding: 0 10px; border: 1px solid var(--cs-line); border-radius: 8px; background: none; color: var(--cs-muted); font: inherit; font-size: 13px; cursor: pointer; max-width: 260px; white-space: nowrap; overflow: hidden; flex: 0 20 auto; min-width: 0; }
 .space:hover { color: var(--cs-ink); }
@@ -40,5 +39,4 @@
   .tabs { display: none; }
   .brand { font-size: 16px; }
   .space { max-width: 150px; padding: 0 6px; }
-  .job { font-size: 12px; }
 }

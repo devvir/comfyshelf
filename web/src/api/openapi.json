@@ -2817,6 +2817,33 @@
     "title": "DeviceIn",
     "type": "object"
    },
+   "Disk": {
+    "additionalProperties": false,
+    "properties": {
+     "free": {
+      "title": "Free",
+      "type": "integer"
+     },
+     "holds": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Holds",
+      "type": "array"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "holds",
+     "total",
+     "free"
+    ],
+    "title": "Disk",
+    "type": "object"
+   },
    "DownloadsChanged": {
     "additionalProperties": false,
     "properties": {
@@ -21286,6 +21313,29 @@
      }
     },
     "summary": "Load"
+   }
+  },
+  "/api/machine/disks": {
+   "get": {
+    "description": "The disks ComfyShelf uses, one per disk however many of its folders are on it (the events say each change).",
+    "operationId": "disk_space_api_machine_disks_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Disk"
+         },
+         "title": "Response Disk Space Api Machine Disks Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Disk Space"
    }
   },
   "/api/manager/apply": {

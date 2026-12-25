@@ -5,7 +5,7 @@ import { useBuild, useDownloads } from '../../api/queries';
 import { onEvent, whileDown } from '../../lib/events';
 import { ask, Button, MissingNotice, toastError, type Needed } from '../../ui';
 import { GetFile } from '../downloads/GetFile';
-import { useAccess } from '../access/AccessGate';
+import { useRoot } from '../../app/who';
 import { download, installPacks } from './actions';
 
 const PACK = 'custom_nodes', ENGINE = 'engine', MODELS = 'models/';  // where each comes from (app/nodes_needed.py)
@@ -14,7 +14,7 @@ const isPack = (m: Needed) => m.where === PACK || m.where === ENGINE;  // added 
 /** The notice, with Download beside each model file, Install beside each node pack, and Download all. changed: read
  * the needs again (a download ended, the engine is back with a new pack). */
 export function NeededFiles({ items, blocking, changed }: { items: Needed[]; blocking: boolean; changed: () => void }) {
-  const root = useAccess().data?.user?.role === 'root';
+  const root = useRoot();
   const { data: dl } = useDownloads(), { data: build } = useBuild();
   const [installing, setInstalling] = useState(false), built = useRef(false);
   if (installing && build?.running) built.current = true;  // the build started: its end is the one to wait for

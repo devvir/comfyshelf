@@ -1,4 +1,4 @@
-// The page: the top bar, the current tab, the side panel, the live preview, and the windows.
+// The page: the top bar, the current tab, the side panel, the status bar and its logs, the live preview, and the windows.
 import { useUi } from './store/ui';
 import { TABS, tabOf } from './app/tabs';
 import { TOOLS } from './app/tools';
@@ -8,7 +8,8 @@ import { useEffect } from 'react';
 import { longPressIsRightClick } from './lib/press';
 import { Header } from './features/shell/Header';
 import { TabBar } from './features/shell/TabBar';
-import { LogDrawer } from './features/shell/LogDrawer';
+import { LogDock } from './features/shell/LogDock';
+import { StatusBar } from './features/shell/StatusBar';
 import { ConfirmHost, ContextMenuHost, ErrorBoundary, HeldBar, usePhone } from './ui';
 import { DetailPanel } from './features/detail/DetailPanel';
 import { LivePreview } from './features/preview/LivePreview';
@@ -28,10 +29,11 @@ export function App() {
       <main className={s.main}>
         <ErrorBoundary key={tab.id} name="This tab"><tab.View /></ErrorBoundary>
         <ErrorBoundary name="The side panel"><DetailPanel /></ErrorBoundary>
+        <ErrorBoundary name="The logs"><LogDock /></ErrorBoundary>
       </main>
+      <ErrorBoundary name="The status bar"><StatusBar /></ErrorBoundary>
       {phone && <TabBar />}
       <ErrorBoundary name="The live preview"><LivePreview /></ErrorBoundary>
-      <LogDrawer />
       {WINDOWS.map(w => <ErrorBoundary key={w.name} name={w.name} window onClose={w.close}><w.View /></ErrorBoundary>)}
       <HeldBar />
       <ContextMenuHost />

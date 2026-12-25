@@ -49,7 +49,7 @@ test('downloads: one paused stops where it is, in every list, and goes on when r
   const dialog = page.getByRole('dialog', { name: 'Download a model' });
   await dialog.getByLabel('URL').fill('https://huggingface.co/someone/x/resolve/main/slow.safetensors');
   await dialog.getByRole('button', { name: 'Download', exact: true }).click();
-  const bar = page.getByRole('banner').getByRole('button', { name: /Downloads/ });
+  const bar = page.getByRole('contentinfo', { name: 'Status' }).getByRole('button', { name: /Downloads/ });
   await expect(bar).toHaveText('Downloads (1)');
   await bar.click();
   const panel = page.getByRole('dialog').filter({ hasText: 'slow.safetensors' }).last();

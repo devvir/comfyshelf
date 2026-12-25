@@ -2,7 +2,6 @@
 // first visit whether root wants a password, and for a user on the password root gave them, their own. The
 // server decides (app/access.py, app/users.py); a "sign in" answer to any request brings the sign-in back.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { Code, Group, Text } from '../../ui';
 import { client, errorText, ok, serverDown, signedOut } from '../../api/client';
 import { queryClient } from '../../api/queries';
@@ -10,7 +9,8 @@ import { Button, Hint, ProgressBar, TextField } from '../../ui';
 import { identity } from './identity';
 import s from './AccessGate.module.css';
 
-export const useAccess = () => useQuery({ queryKey: ['access'], queryFn: () => ok(client.GET('/api/access')), staleTime: 60_000 });
+import { useAccess } from '../../app/who';
+export { useAccess };
 export const again = () => queryClient.invalidateQueries({ queryKey: ['access'] });
 /** Root in another user's own space: images and videos are looked at and deleted there, and nothing else changes
  *  (app/may.py, adds). What would change the space is not offered. */

@@ -9,13 +9,26 @@ order: 31
 Every job waits in ComfyShelf's queue until the engine is free. The Queue tab shows what is running and what is
 waiting, and lets you reorder, pause and cancel jobs.
 
-## The machine's load
+## The status bar
 
-The top bar shows how busy the machine is: the share of its processors in use, the memory in use, and the swap in
-use when the machine has swap. A figure turns red when it is high. The figures update by themselves every two seconds.
+The status bar along the bottom of the page is there on every tab. On the left, it shows what the queue is doing and
+whether the engine is running. A click on it opens the Queue tab. A rescan's progress and the model downloads show
+beside it while they run.
 
-To hide them, turn off **Show CPU and memory** in Settings, ComfyUI, Machine. They are also hidden in a narrow window.
-Each card's own memory is shown in the Queue tab.
+On the right, it shows how busy the machine is: the share of its processors in use, the memory in use, and the swap
+in use when the machine has swap. A figure turns red when it is high. To hide these figures, turn off **Show CPU and
+memory** in Settings, ComfyUI, Machine. Each card's own memory is shown in the Queue tab.
+
+**Disk** shows the fullest disk that ComfyShelf uses, with its free space. Hover over it to see every disk and what
+ComfyShelf keeps on each, such as the output, the models and its own data. Folders on the same disk are counted once.
+
+On a phone, the status bar is one line above the tabs. A tap on it opens the status page, with everything above.
+
+## The logs
+
+**Library log** shows what the last scans and moves did. **Engine log** shows what ComfyUI has said lately, and is
+only shown to root. Both open in a panel along the bottom of the page, over the current tab. Drag the panel's top
+edge to resize it. The panel keeps its height on this device. Esc closes it.
 
 ## The Queue tab
 

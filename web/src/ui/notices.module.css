@@ -1,0 +1,2 @@
+/* the notices along the bottom stay above the status bar (Mantine draws one container per place) */
+.root[data-position^="bottom"] { bottom: calc(var(--cs-status) + 16px) !important; }

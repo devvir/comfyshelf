@@ -67,7 +67,7 @@ In Settings, ComfyUI.
 
 | Setting | Default | What it does |
 |---|---|---|
-| Show CPU and memory | On | Shows how busy the processor and memory are, in the top bar. |
+| Show CPU and memory | On | Shows how busy the processor and memory are, in the status bar along the bottom. |
 
 **Failed jobs**
 

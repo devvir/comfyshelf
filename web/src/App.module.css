@@ -1,3 +1,3 @@
-.app { height: 100%; display: grid; grid-template-rows: auto 1fr; }
-.app[data-phone] { grid-template-rows: auto 1fr auto; }  /* the tab bar along the bottom */
+.app { height: 100%; display: grid; grid-template-rows: auto 1fr auto; }  /* the status bar along the bottom */
+.app[data-phone] { grid-template-rows: auto 1fr auto auto; }  /* and the tab bar under it */
 .main { min-height: 0; display: flex; overflow: hidden; position: relative; }  /* the side panel floats over it */

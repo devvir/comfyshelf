@@ -39,6 +39,7 @@ EVENTS: dict[str, str] = {
     "image.followed": "An image was made from another, which it now stands for (an enhancement, an extension, a template's result): what shows the other one shows this one. was, now (image ids).",
     "artifact.kept": "Pictures were kept as artifacts of the images of these jobs (artifacts.py). jobs.",
     "prompt.rewritten": "The prompt helper's language model answered a rewrite, or could not (app/prompting). id.",
+    "machine.disks": "The disks ComfyShelf uses changed (disks.py). disks: [{holds, total, free}], fullest first.",
     "machine.load": "The machine's load was read (machine.py). cpu (0-100), ram_used, ram_total, swap_used, swap_total (bytes).",
     "job.queued": "Jobs were added to the queue. ids.",
     "jobs.read": "Waiting jobs were read: their cards (the gallery's Queued) and their summaries are there.",

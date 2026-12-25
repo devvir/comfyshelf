@@ -2,7 +2,7 @@
 .bar {
   position: fixed;
   left: 16px;
-  bottom: 16px;
+  bottom: calc(16px + var(--cs-status));
   z-index: 300;  /* over an open window, to switch to another task (Dialog: 200 and up; a question asked: 400) */
   display: flex;
   flex-wrap: wrap;

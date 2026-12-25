@@ -33,6 +33,7 @@ export const cssVariables: CSSVariablesResolver = () => ({
     '--cs-hi': 'inset 0 1px 0 rgba(255,255,255,.06)',
     '--cs-shadow': '0 10px 30px rgba(0,0,0,.45)',
     '--cs-mono': 'ui-monospace, "JetBrains Mono", Menlo, monospace',
+    '--cs-status': '28px',  // the status bar's height: what floats at the bottom of the page stays above it
   },
   light: {},
   dark: {

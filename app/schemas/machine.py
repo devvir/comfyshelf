@@ -11,3 +11,9 @@ class MachineLoad(Out):
     ram_total: int | None = None
     swap_used: int | None = None
     swap_total: int | None = None
+
+
+class Disk(Out):
+    holds: list[str]                # what ComfyShelf keeps on it ("Output", "ComfyShelf data", "Models"...)
+    total: int                      # bytes
+    free: int                       # bytes free for ComfyShelf (what its user may still write)

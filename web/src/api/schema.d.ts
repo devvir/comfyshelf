@@ -2338,6 +2338,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/machine/disks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Disk Space
+         * @description The disks ComfyShelf uses, one per disk however many of its folders are on it (the events say each change).
+         */
+        get: operations["disk_space_api_machine_disks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/manager/apply": {
         parameters: {
             query?: never;
@@ -5002,6 +5022,15 @@ export interface components {
              * @default
              */
             name?: string;
+        };
+        /** Disk */
+        Disk: {
+            /** Free */
+            free: number;
+            /** Holds */
+            holds: string[];
+            /** Total */
+            total: number;
         };
         /** DownloadsChanged */
         DownloadsChanged: {
@@ -12821,6 +12850,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MachineLoad"];
+                };
+            };
+        };
+    };
+    disk_space_api_machine_disks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Disk"][];
                 };
             };
         };

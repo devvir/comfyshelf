@@ -6,14 +6,13 @@ import { useArchive, useDownloads } from '../../api/queries';
 import { baseName } from '../../lib/format';
 import { Button, DownloadLink, Text } from '../../ui';
 import { ModelMove } from '../archive/ModelMove';
-import { useAccess } from '../access/AccessGate';
+import { useRoot } from '../../app/who';
 import { download } from '../manager/actions';
 import { DownloadProgress, held } from './pausing';
 
 /** folder: under the models folder (loras, ultralytics/bbox). */
 export function GetFile({ url, folder, file }: { url: string | null | undefined; folder: string | null | undefined; file: string }) {
-  const { data: access } = useAccess();
-  const root = !access?.user || access.user.role === 'root';
+  const root = useRoot();
   const { data: dl } = useDownloads(root);
   const { data: arch } = useArchive();
   const stored = arch?.configured ? arch.archived.find(x => !x.on_disk && baseName(x.rel) === baseName(file)) : undefined;

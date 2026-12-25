@@ -4,5 +4,5 @@
 .brand { margin: 0; font-size: 15px; font-weight: 800; color: var(--cs-acc); letter-spacing: .02em; }
 .title { margin: 0 0 4px; font-size: 22px; font-weight: 700; }
 /* the server away mid-session: over the page, pushing nothing, and never in the way of a click */
-.away { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 10000; pointer-events: none; padding: 8px 14px; border-radius: 999px;
+.away { position: fixed; left: 50%; bottom: calc(18px + var(--cs-status)); transform: translateX(-50%); z-index: 10000; pointer-events: none; padding: 8px 14px; border-radius: 999px;
   border: 1px solid #5a4a1e; background: #2a2210; color: #ffd27a; font-size: 13px; box-shadow: 0 8px 30px rgba(0, 0, 0, .5); }

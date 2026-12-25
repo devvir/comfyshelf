@@ -24,10 +24,12 @@ export function Tag({ children, tone = 'accent', title }: { children: React.Reac
 
 /** A prompt, a graph: code font, kept as written, scrolls when long. */
 /** follow: a log: kept scrolled to its end as lines come, unless scrolled up to read (then left where it is). */
-export function TextBlock({ children, maxHeight, follow }: { children: React.ReactNode; maxHeight?: number | string; follow?: boolean }) {
+const FILL: React.CSSProperties = { flex: 1, minHeight: 0, maxHeight: 'none' };
+/** maxHeight: it scrolls past it; fill: it takes the rest of a column (a panel's body) and scrolls within it. */
+export function TextBlock({ children, maxHeight, follow, fill }: { children: React.ReactNode; maxHeight?: number | string; follow?: boolean; fill?: boolean }) {
   const el = useRef<HTMLDivElement>(null), atEnd = useRef(true);
   useLayoutEffect(() => { if (follow && atEnd.current && el.current) el.current.scrollTop = el.current.scrollHeight; }, [follow, children]);
-  return <div ref={el} className={s.block} style={maxHeight ? { maxHeight } : undefined}
+  return <div ref={el} className={s.block} style={fill ? FILL : maxHeight ? { maxHeight } : undefined}
     onScroll={follow ? e => { const d = e.currentTarget; atEnd.current = d.scrollHeight - d.scrollTop - d.clientHeight < 24; } : undefined}>{children}</div>;
 }
 

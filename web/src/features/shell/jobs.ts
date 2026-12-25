@@ -1,6 +1,7 @@
 // A shelf job ending: for one you started, say what it did. The app's own watch (every second) and rescans say
 // nothing; what they found appears through the images' events (gallery/listeners.ts).
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
+import { create } from 'zustand';
 import type { JobState } from '../../api/types';
 import { toast } from '../../ui';
 
@@ -25,10 +26,11 @@ export function summary(j: JobState): string {
 /** What to say when a job changed nothing. */
 export const nothing = (j: JobState) => j.name === 'move' ? 'No file needed filing.' : 'The scan found nothing new.';
 
-/** True while the progress should show: while the job runs, and a moment after it ends. */
-export function useJobToasts(j: JobState | undefined): boolean {
+const linger = create<{ on: boolean }>(() => ({ on: false }));
+
+/** Says how each shelf job you started ended. Called once, by the status bar, which is always there. */
+export function useJobToasts(j: JobState | undefined): void {
   const seen = useRef<{ finished: number | null; running: boolean } | null>(null);
-  const [lingering, setLingering] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
     if (!j) return;
@@ -36,11 +38,17 @@ export function useJobToasts(j: JobState | undefined): boolean {
     seen.current = { finished: j.finished, running: j.running };
     if (!prev || j.running || !j.name) return;  // the first look, and a server just started: what ended before stays quiet
     if (!prev.running && j.finished === prev.finished) return;  // ended between two looks too (a fast one)
-    if (!j.auto) toast(summary(j) || nothing(j));  // the gallery reads again on the images' events
-    if (j.auto) return;
-    setLingering(true);
+    if (j.auto) return;  // the gallery reads again on the images' events
+    toast(summary(j) || nothing(j));
+    linger.setState({ on: true });
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setLingering(false), 1500);
+    timer.current = setTimeout(() => linger.setState({ on: false }), 1500);
   }, [j]);
-  return !!j && (j.running || lingering);
+}
+
+/** True while a job's progress should show: while it runs, and a moment after it ends. The app's own watch (every
+ *  few seconds) is never shown. */
+export function useJobShown(j: JobState | undefined): boolean {
+  const lingering = linger(l => l.on);
+  return !!j && !j.auto && (j.running || lingering);
 }

@@ -2,15 +2,15 @@
 // (found and downloaded into your models folder), ComfyUI's release; changes are applied by rebuilding the engine.
 // Import brings in a ComfyUI install (models, images, workflows, inputs, node packs): the builder runs ./shelf import.
 import { matches, useToolSearch } from '../../app/tools';
+import { openLog } from '../../app/logs';
 import { DownloadEnd, removeDownload } from '../downloads/DownloadEnd';
 import { active, DownloadProgress, held, pauseAll, resumeAll } from '../downloads/pausing';
 import { K } from '../../api/keys';
 import { useEffect, useState } from 'react';
 import { Group } from '../../ui';
-import { SAFETY, queryClient, useBuild, useDownloads, useEngine, usePackCatalog, useReleases } from '../../api/queries';
-import { useEvent } from '../../lib/events';
+import { queryClient, useBuild, useDownloads, useEngine, usePackCatalog, useReleases } from '../../api/queries';
 import type { components } from '../../api/schema';
-import { Button, Code, Dialog, Dropdown, Hint, KeyValues, Link, Notice, ProgressBar, SectionTitle, TabView, Table, Tag, TextBlock, TextField } from '../../ui';
+import { Button, Code, Dialog, Dropdown, Hint, KeyValues, Link, Notice, ProgressBar, SectionTitle, TabView, Table, Tag, TextField } from '../../ui';
 import { Cards } from './Cards';
 import { ModelSearch } from './ModelSearch';
 import { QueueImport } from './QueueImport';
@@ -18,7 +18,6 @@ import { ShelfImport } from './ShelfImport';
 import { ImportRows } from './ImportRows';
 import { BuildLog, task } from './BuildLog';
 import { addPack, addPackByUrl, apply, bringIn, download, engineDo, freeMemory, removePack, setRelease, short, updatePack } from './actions';
-import { useQuery } from '@tanstack/react-query';
 import { client, ok } from '../../api/client';
 import s from './ManagerView.module.css';
 import { plural } from '../../lib/format';
@@ -122,7 +121,7 @@ function ComfyUI() {
   const { data: build } = useBuild();
   const { data: e } = useEngine(!!build?.running);
   const { data: rel, error } = useReleases(true);
-  const [pick, setPick] = useState<string | null>(null), [log, setLog] = useState<boolean | { id: string; label: string }>(false);
+  const [pick, setPick] = useState<string | null>(null);
   return <>
     <SectionTitle>ComfyUI</SectionTitle>
     <KeyValues rows={[['Release', e?.comfyui ?? '?'], ['Running', e?.running.up ? e.running.version ?? '?' : 'not running']]} />
@@ -136,10 +135,9 @@ function ComfyUI() {
       {e?.running.up ? <><Button onClick={() => engineDo('stop')} disabled={!!build?.running}>Stop</Button>
         <Button onClick={() => engineDo('restart')} disabled={!!build?.running}>Restart</Button></>
         : <Button tone="primary" onClick={() => engineDo('start')} disabled={!!build?.running}>Start</Button>}
-      <Button onClick={() => setLog(true)}>Engine log</Button><Button onClick={freeMemory} disabled={!e?.running.up} title="Unload models from the GPU">Free memory</Button>
+      <Button onClick={() => openLog('engine')}>Engine log</Button><Button onClick={freeMemory} disabled={!e?.running.up} title="Unload models from the GPU">Free memory</Button>
     </Group>
-    <Cards engines={e?.running.cards ?? []} busy={!!build?.running} onLog={setLog} />
-    <EngineLog opened={!!log} card={typeof log === 'object' ? log : undefined} onClose={() => setLog(false)} />
+    <Cards engines={e?.running.cards ?? []} busy={!!build?.running} onLog={c => openLog('engine', c.id)} />
   </>;
 }
 
@@ -173,16 +171,6 @@ function Import() {
       </Group>
     </>}
   </>;
-}
-
-/** What an engine has said lately. card: one card's engine, on a machine with several (else the first engine's). */
-function EngineLog({ opened, card, onClose }: { opened: boolean; card?: { id: string; label: string }; onClose: () => void }) {
-  const { data, error, refetch } = useQuery({ queryKey: ['engine-log', card?.id ?? ''], queryFn: () => ok(client.GET('/api/manager/engine-log', { params: { query: card ? { engine: card.id } : {} } })),
-    enabled: opened, staleTime: 0, refetchInterval: opened ? SAFETY() : false });
-  useEvent('engine.log', e => { if (opened && e.data.engine === (card?.id ?? 'gpu0')) void refetch(); });  // read when it has new lines
-  return <Dialog opened={opened} onClose={onClose} title={card ? `Engine log: ${card.label}` : 'Engine log'} size={1000}>
-    <TextBlock maxHeight="65vh" follow>{error ? String((error as Error).message) : data?.text.split('\n').slice(-600).join('\n') ?? ''}</TextBlock>
-  </Dialog>;
 }
 
 /** A Manager tool's page: its content under the engine's bar (the builder's state, its log, Apply). */

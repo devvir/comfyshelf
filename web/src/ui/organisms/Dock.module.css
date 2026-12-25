@@ -1,0 +1,9 @@
+.dock {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; flex-direction: column; min-height: 0;
+  background: var(--cs-panel); border-top: 1px solid var(--cs-line); box-shadow: 0 -8px 24px rgba(0, 0, 0, .35);
+}
+.edge { position: absolute; left: 0; right: 0; top: -8px; height: 16px; border: 0; background: none; z-index: 1; }
+.head { display: flex; align-items: center; gap: 8px; padding: 6px 10px 4px; flex: none; }
+.title { font-weight: 600; font-size: 13px; }
+.space { flex: 1; }
+.body { flex: 1; min-height: 0; overflow: auto; padding: 0 10px 8px; display: flex; flex-direction: column; }
