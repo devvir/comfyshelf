@@ -13,12 +13,16 @@ import json
 import os
 import subprocess
 import sys
+import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent  # the ComfyShelf folder
-ALLOWED = {"remote", "tailscale", "cards", "hadm", "import", "engine"}  # what the builder asks of ./shelf (builder.py); engine: on a Mac, where it is a program
+ALLOWED = {"remote", "tailscale", "cards", "hadm", "import", "engine", "folder", "output", "update"}  # what the builder asks of ./shelf (builder.py); engine: on a Mac, where it is a program
 EXIT = "\x00exit "  # the last line of an answer: how ./shelf ended
+_running = [0]  # commands running now
+_lock = threading.Lock()
 
 
 def env_value(key: str) -> str:
@@ -62,22 +66,31 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, AttributeError):
             return self._answer(400, b"A list of arguments for ./shelf, as JSON.\n")
         if not args or args[0] not in ALLOWED:
-            return self._answer(400, b"Only ./shelf remote, tailscale, cards, hadm, import and engine are run here.\n")
+            return self._answer(400, f"Only these are run here: ./shelf {', '.join(sorted(ALLOWED))}.\n".encode())
         self.send_response(200)
         self.send_header("content-type", "text/plain; charset=utf-8")
         self.end_headers()
         p = subprocess.Popen(["sh", "./shelf", *args], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                              env={**os.environ, **extra}, bufsize=0)
         assert p.stdout
+        there = True
+        with _lock:
+            _running[0] += 1
         try:
             for chunk in iter(lambda: p.stdout.read(4096), b""):
-                self.wfile.write(chunk)
-                self.wfile.flush()
-        except OSError:  # the builder went away: ./shelf finishes anyway
-            pass
-        code = p.wait()
+                try:
+                    if there:
+                        self.wfile.write(chunk)
+                        self.wfile.flush()
+                except OSError:  # the builder went away (an update replaced it): ./shelf finishes anyway, so its words are still read
+                    there = False
+            code = p.wait()
+        finally:
+            with _lock:
+                _running[0] -= 1
         try:
-            self.wfile.write(f"\n{EXIT}{code}\n".encode())
+            if there:
+                self.wfile.write(f"\n{EXIT}{code}\n".encode())
         except OSError:
             pass
 
@@ -92,7 +105,25 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+def outdated(was: float) -> bool:
+    """Whether this file changed since the helper started (an update), with no command running that it would cut off."""
+    try:
+        return Path(__file__).stat().st_mtime != was and _running[0] == 0
+    except OSError:
+        return False
+
+
+def renew() -> None:
+    """The helper started again from its new version after an update, as the same process (its pid is ./shelf's)."""
+    was = Path(__file__).stat().st_mtime
+    while True:
+        time.sleep(5)
+        if outdated(was):
+            os.execv(sys.executable, [sys.executable, str(Path(__file__).resolve()), *sys.argv[1:]])
+
+
 def main() -> None:
+    threading.Thread(target=renew, daemon=True).start()
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
 
 

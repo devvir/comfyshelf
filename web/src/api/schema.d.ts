@@ -2851,6 +2851,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/manager/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Look For Updates
+         * @description What is newer than what runs: ComfyShelf, ComfyUI, and each node pack (updates.py). Each says on its own when
+         *     it could not be looked for. again: looked for now, not as found in the last minutes.
+         */
+        get: operations["look_for_updates_api_manager_updates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/manager/updates/engine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Update Engine
+         * @description ComfyUI and node packs set to these versions, and the engine rebuilt with them.
+         */
+        post: operations["update_engine_api_manager_updates_engine_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/manager/updates/shelf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Update Shelf
+         * @description ComfyShelf's newest version fetched, built and started (./shelf update): the server restarts with it.
+         */
+        post: operations["update_shelf_api_manager_updates_shelf_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/models": {
         parameters: {
             query?: never;
@@ -4315,6 +4376,11 @@ export interface components {
             ord: number;
             /** Thumb */
             thumb: string;
+            /**
+             * Video
+             * @default false
+             */
+            video?: boolean;
             /** Width */
             width?: number | null;
         };
@@ -4978,6 +5044,20 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** ComfyUpdate */
+        ComfyUpdate: {
+            /** Error */
+            error?: string | null;
+            /** Latest */
+            latest?: string | null;
+            /**
+             * Newer
+             * @default false
+             */
+            newer?: boolean;
+            /** Now */
+            now?: string | null;
+        };
         /** Counts */
         Counts: {
             /** Missing */
@@ -5143,6 +5223,18 @@ export interface components {
             packs: components["schemas"]["EnginePack"][];
             pending: components["schemas"]["Pending"];
             running: components["schemas"]["Running"];
+        };
+        /** EngineUpdateIn */
+        EngineUpdateIn: {
+            /** Comfyui */
+            comfyui?: string | null;
+            /**
+             * Packs
+             * @default {}
+             */
+            packs?: {
+                [key: string]: string;
+            };
         };
         /** EnhanceIn */
         EnhanceIn: {
@@ -7398,6 +7490,19 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** PackUpdate */
+        PackUpdate: {
+            /** Dir */
+            dir: string;
+            /** Error */
+            error?: string | null;
+            /** Latest */
+            latest?: string | null;
+            /** Now */
+            now: string;
+            /** Url */
+            url: string;
+        };
         /** Part */
         Part: {
             /** End */
@@ -8340,6 +8445,25 @@ export interface components {
              */
             users?: components["schemas"]["ExportUser"][];
         };
+        /** ShelfUpdate */
+        ShelfUpdate: {
+            /** At */
+            at?: string | null;
+            /**
+             * Behind
+             * @default 0
+             */
+            behind?: number;
+            /**
+             * Changes
+             * @default []
+             */
+            changes?: string[];
+            /** Date */
+            date?: string | null;
+            /** Error */
+            error?: string | null;
+        };
         /** ShelfWorkflow */
         ShelfWorkflow: {
             /** Error */
@@ -8575,6 +8699,15 @@ export interface components {
             n: number;
             /** Names */
             names: string[];
+        };
+        /** Updates */
+        Updates: {
+            /** Checked */
+            checked: number;
+            comfyui: components["schemas"]["ComfyUpdate"];
+            /** Packs */
+            packs: components["schemas"]["PackUpdate"][];
+            shelf: components["schemas"]["ShelfUpdate"];
         };
         /** UseBody */
         UseBody: {
@@ -13855,6 +13988,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QueueImport"];
+                };
+            };
+        };
+    };
+    look_for_updates_api_manager_updates_get: {
+        parameters: {
+            query?: {
+                again?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Updates"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_engine_api_manager_updates_engine_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EngineUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_shelf_api_manager_updates_shelf_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
                 };
             };
         };

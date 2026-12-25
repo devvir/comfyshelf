@@ -1,0 +1,8 @@
+.body { min-height: 340px; }  /* the window keeps its height while it looks for updates */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; }
+.changes { max-height: 24vh; overflow: auto; margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
+.changes li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.6; }
+.versions { font-family: var(--cs-mono); font-size: 12px; color: var(--cs-muted); white-space: nowrap; }
+.reload { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.work { margin-top: 18px; display: flex; flex-direction: column; gap: 6px; }
+.doing { display: inline-flex; align-items: center; gap: 10px; color: var(--cs-muted); font-size: 13px; }

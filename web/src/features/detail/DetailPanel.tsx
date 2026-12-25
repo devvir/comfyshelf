@@ -169,7 +169,7 @@ export function DetailPanel() {
   const panel = useRef<HTMLDivElement>(null);
   const zoom = useRef<import('./zoomRef').ZoomApi>(null);
   // a phone: the picture alone (no buttons, no details) after a double tap on it or a pinch in at its natural size;
-  // a double tap brings them back. For looking through the images, swiping, with nothing over them
+  // a tap brings them back. For looking through the images, swiping, with nothing over them
   const [bare, setBare] = useState(false);
   const full = useSession(x => x.full) && !!target;  // the picture over the whole screen: the same player, buttons and keys
   const viewer = { fill: usePref<boolean>('gallery.viewer.fill_screen') ?? true, autoplay: usePref<boolean>('gallery.viewer.autoplay') ?? true,
@@ -239,7 +239,8 @@ export function DetailPanel() {
     <aside ref={panel} className={s.panel} aria-label="Details" data-bare={phone && bare ? true : undefined} data-full={full || undefined}
       style={phone ? { gridTemplateRows: bare ? '100dvh 0 0' : `${dh}dvh auto minmax(0, 1fr)` } : { width, gridTemplateColumns: `minmax(0,1fr) 6px ${metaW}px` }}>
       <Resizer className={s.edge} label="Resize panel" get={() => panel.current?.offsetWidth || dw} set={w => setUi({ dw: clamp(w, 560, innerWidth) })} reset={980} sign={-1} />
-      <Zoomable ref={zoom} data-viewer src={src} video={video} play={viewer} full={phone && !video ? file : undefined} className={s.img} data-trashed={trashed || undefined} imgStyle={{ maxHeight: phone ? `${dh}dvh` : '100vh' }}
+      <Zoomable ref={zoom} data-viewer src={src} video={video} play={viewer} full={phone && !video ? file : undefined} className={s.img} data-trashed={trashed || undefined} imgStyle={{ maxHeight: phone && !full && !bare ? `${dh}dvh` : '100dvh' }}
+        onSingleClick={phone && (bare || (full && !video)) ? () => setBare(b => !b) : undefined}  // a tap: the buttons back; in full screen, away again too
         onSwipe={target.kind === 'image' ? to => walk(to === 'left' ? 'right' : 'left', false) : undefined}  // swept away to the left: the next one
         onSwipeUpDown={target.kind === 'image' ? to => walk(to === 'up' ? 'down' : 'up', false) : undefined}  // swept up: the one below, as the arrows
         beside={beside} placeholder={phone && here ? here.thumb : undefined} bare={phone && bare}

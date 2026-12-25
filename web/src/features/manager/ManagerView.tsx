@@ -16,7 +16,7 @@ import { ModelSearch } from './ModelSearch';
 import { QueueImport } from './QueueImport';
 import { ShelfImport } from './ShelfImport';
 import { ImportRows } from './ImportRows';
-import { BuildLog, task } from './BuildLog';
+import { BuildLog, failedText, task } from './BuildLog';
 import { addPack, addPackByUrl, apply, bringIn, download, engineDo, freeMemory, removePack, setRelease, short, updatePack } from './actions';
 import { client, ok } from '../../api/client';
 import s from './ManagerView.module.css';
@@ -183,10 +183,10 @@ export function EngineView({ children }: { children: React.ReactNode }) {
   const n = changes(e?.pending);
   return <TabView tools={<>
     <span style={{ flex: 1 }} />
-    {build?.running ? <span className={s.state}>{task(build.task)[0]}: {build.step}...<ProgressBar w={80} value={100} animated /></span>
-      : build?.ok === false ? <span className="bad">{build.task === 'import' ? 'The import failed' : 'The last build failed'}</span>
+    {build?.running ? <span className={s.state}>{task(build.task).doing}…<ProgressBar w={80} value={100} animated /></span>
+      : build?.ok === false ? <span className="bad">{failedText(build.task)}</span>
       : build?.ok && build.task === 'import' ? <span className="ok">Import finished</span> : null}
-    {(build?.log.length ?? 0) > 0 && <Button onClick={() => setLog(true)}>{build?.task === 'import' ? 'Import log' : 'Build log'}</Button>}
+    {(build?.log.length ?? 0) > 0 && <Button onClick={() => setLog(true)}>{!build?.task || build.task === 'build' ? 'Build log' : `${task(build.task).log} log`}</Button>}
     <Button tone="primary" disabled={!n || !!build?.running} onClick={() => e && apply(<Changes p={e.pending} />)}
       title={n ? 'Rebuilds the engine' : undefined}>{n ? `Apply ${plural(n, 'change')}` : 'Apply'}</Button>
   </>}>

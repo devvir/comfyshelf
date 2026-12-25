@@ -2,10 +2,12 @@
 // `sub` opens a submenu beside it (hover, click or →), like a file manager's: to the right, or to the left
 // without room, moved up as far as it needs to fit; it opens after a short rest on its entry, and while the
 // pointer heads for an open submenu the entries it crosses don't take over. Ctrl/Shift+click on an entry, or
-// Ctrl/Shift+Enter on it, reaches its action with the modifiers.
-import { useEffect } from 'react';
+// Ctrl/Shift+Enter on it, reaches its action with the modifiers. On a phone, and in a window too short for the menu,
+// a submenu opens in the menu's own place instead, with the way back on top, and every level scrolls.
+import { useEffect, useState } from 'react';
 import { Menu } from '@mantine/core';
 import { create } from 'zustand';
+import { isPhone } from '../phone';
 
 export type MenuEvent = { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean };
 export type MenuEntry =
@@ -16,12 +18,20 @@ export type MenuEntry =
 
 const OPEN_DELAY = 220, CLOSE_DELAY = 150;  // ms: passing over an entry doesn't open its submenu
 
+const hasSub = (entries: MenuEntry[]) => entries.some(e => typeof e === 'object' && 'sub' in e);
 /** A list scrolls only if no entry has a submenu: a scrolling list would keep its submenus inside it, on top of it. */
-const scroll = (entries: MenuEntry[]) => entries.some(e => typeof e === 'object' && 'sub' in e) ? undefined : { maxHeight: '70vh', overflowY: 'auto' as const };
+const scroll = (entries: MenuEntry[]) => hasSub(entries) ? undefined : SCROLL;
+const SCROLL = { maxHeight: '70vh', overflowY: 'auto' as const };
+const ROW = 36;  // px: an entry, about
+/** One level at a time, in place, instead of submenus beside it: on a phone, which has no room beside a menu, and for
+ *  a menu taller than the window. Every level can then scroll. */
+const inLevels = (entries: MenuEntry[]) => hasSub(entries) && (isPhone() || entries.length * ROW > window.innerHeight - 24);
 
-function Entries({ entries }: { entries: MenuEntry[] }) {
+/** onLevel: how an entry with a submenu opens it in place (none: it opens beside the menu). */
+function Entries({ entries, onLevel }: { entries: MenuEntry[]; onLevel?: (e: { label: string; sub: MenuEntry[] }) => void }) {
   return <>{entries.map((e, i) => e === '-' ? <Menu.Divider key={i} />
     : 'h' in e ? <Menu.Label key={i}>{e.h}</Menu.Label>
+    : 'sub' in e && onLevel ? <Menu.Item key={i} closeMenuOnClick={false} aria-haspopup="menu" rightSection="›" onClick={() => onLevel(e)}>{e.label}</Menu.Item>
     : 'sub' in e ? <Menu.Sub key={i} openDelay={OPEN_DELAY} closeDelay={CLOSE_DELAY} offset={4}>
         <Menu.Sub.Target><Menu.Sub.Item title={e.title || e.label}>{e.label}</Menu.Sub.Item></Menu.Sub.Target>
         <Menu.Sub.Dropdown miw={200} style={scroll(e.sub)}><Entries entries={e.sub} /></Menu.Sub.Dropdown>
@@ -46,6 +56,9 @@ export const menuOpen = () => useMenu.getState().at !== null;
 
 export function ContextMenuHost() {
   const { at, entries } = useMenu();
+  const [path, setPath] = useState<{ label: string; sub: MenuEntry[] }[]>([]);  // the levels opened in place, the last one shown
+  useEffect(() => setPath([]), [entries]);
+  const levels = !!at && inLevels(entries), here = path[path.length - 1];
   // a press anywhere else closes it, seen before anything under it handles the press: a view that takes the pointer
   // for itself (the side panel's picture pans and zooms) cancels the mouse events the menu's own check listens to
   useEffect(() => {
@@ -58,8 +71,9 @@ export function ContextMenuHost() {
     <Menu opened={!!at} onChange={o => { if (!o) closeMenu(); }} position="bottom-start" offset={2} width={280} returnFocus={false}
       transitionProps={{ duration: 80 }}>
       <Menu.Target><div style={{ position: 'fixed', left: at?.x ?? 0, top: at?.y ?? 0, width: 1, height: 1, pointerEvents: 'none' }} /></Menu.Target>
-      <Menu.Dropdown style={scroll(entries)}>
-        <Entries entries={entries} />
+      <Menu.Dropdown key={path.length} style={levels ? SCROLL : scroll(entries)}>
+        {here && <><Menu.Item closeMenuOnClick={false} leftSection="‹" aria-label={`Back from ${here.label}`} onClick={() => setPath(p => p.slice(0, -1))}>{here.label}</Menu.Item><Menu.Divider /></>}
+        <Entries entries={here?.sub ?? entries} onLevel={levels ? e => setPath(p => [...p, e]) : undefined} />
       </Menu.Dropdown>
     </Menu>
   );

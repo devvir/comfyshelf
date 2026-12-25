@@ -9,14 +9,14 @@ import { MAX_AXES, axes as fields, axisLabel } from '../../lib/compare';
 import { count as short, exact, shortHash } from '../../lib/format';
 import { narrowing, useAttributes } from '../attributes/api';
 import { layersOf } from '../../lib/stack';
-import { focusOn, setAxes, ui, useUi } from '../../store/ui';
+import { focusOn, setAxes, ui, useParam, useUi } from '../../store/ui';
 import { Button, Dropdown, GhostButton, Icon, IconButton, OrderedPicker, Pager as PagerUi, Segmented, Slider, SortControl, Tip, ToolbarField, copy, showMenuAt, usePhone } from '../../ui';
 import { useSession } from '../../store/session';
 import { useGalleryPage, CUSTOM } from './useGallery';
 import { setFilters } from './actions';
 import { SelectMode } from '../shell/SelectMode';
 import { AddFiles } from '../adding/AddFiles';
-import { useShownWord } from './shown';
+import { shownFor, useShownWord } from './shown';
 import s from './Toolbar.module.css';
 
 
@@ -135,7 +135,7 @@ function Across() {
 
 export function Toolbar({ nav, focus, total, size, rows }: { nav: NavPrompt[]; focus: string | null; total: number; size: number; rows?: boolean }) {
   const mode = useUi(u => u.mode), group = useUi(u => u.group), sort = useUi(u => u.sort), desc = useUi(u => u.desc), thumb = useUi(u => u.thumb), set = useUi(u => u.set);
-  const phone = usePhone(), arranging = useUi(u => u.arranging);
+  const phone = usePhone(), arranging = useUi(u => u.arranging), kind = useParam('kind', 'images');
   const groupBy = <Dropdown size="xs" w={phone ? 104 : 120} aria-label="Group by" value={group} onChange={v => set({ group: v })}
     data={[{ value: '', label: phone ? 'Group by' : 'none' }, ...fields().map(([value, label]) => ({ value, label }))]} />;
   // the Sort list, as the attributes say: each one's place, and the heading some stand under (a submenu, A-Z)
@@ -164,7 +164,7 @@ export function Toolbar({ nav, focus, total, size, rows }: { nav: NavPrompt[]; f
   const axes = mode === 'compare'
     ? <Group gap={6}><Text size="sm">Rows</Text><AxisPicker isX /><Text size="sm">Columns</Text><AxisPicker isX={false} /></Group>
     : phone ? groupBy : <ToolbarField label="Group by">{groupBy}</ToolbarField>;
-  const count = <Text size="sm" c="dimmed"><b className={s.total} title={exact(total)}>{short(total)}</b> {total === 1 ? 'image' : 'images'}</Text>;
+  const count = <Text size="sm" c="dimmed"><b className={s.total} title={exact(total)}>{short(total)}</b> {shownFor(total, kind)}</Text>;
   if (phone) return (  // what to show; how it is arranged (when opened); its order and size; where in it
     <div className={s.phone}>
       <Group gap={6} wrap="nowrap"><PhoneTools /></Group>

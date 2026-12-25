@@ -60,7 +60,9 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full
     i.src = full;
     return () => { i.onload = null; };
   }, [zoomed, full, src, sharp]);
-  const light = over?.src ?? src, show = !over && sharp ? sharp : light, holder = over ? over.thumb : placeholder;
+  const light = over?.src ?? src, show = !over && sharp ? sharp : light, small = over ? over.thumb : placeholder;
+  const [ready, setReady] = useState<string | null>(null);  // the picture that has loaded: the small one behind it is not needed any more
+  const holder = small && ready !== light ? small : null;
   const report = () => {
     const o = owed.current; owed.current = null;
     if (!o) return;
@@ -179,7 +181,7 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full
   return (
     <div ref={box} className={`${s.box} ${className || ''}`} data-zoomed={zoomed || undefined} data-panning={panning || undefined} {...rest}
       data-slide={slide ? (slide.fade ? 'fade' : slide.settle ? 'settle' : 'drag') : undefined} data-holder={holder && !slide ? '' : undefined}
-      style={{ ...rest.style, '--dx': (slide?.dx ?? 0) + 'px', ...(holder && !slide ? { backgroundImage: `url("${holder}")` } : {}) } as React.CSSProperties}
+      style={{ ...rest.style, '--dx': (slide?.dx ?? 0) + 'px', ...(holder && !slide ? { background: `#000 url("${holder}") center / contain no-repeat` } : {}) } as React.CSSProperties}
       onPointerDown={e => {
         down.current = { x: e.clientX, y: e.clientY };
         if (!img.current || (e.target as Element).closest('[data-ztools], [data-nozoom]') || (e.pointerType === 'mouse' && e.button !== 0)) return;
@@ -245,8 +247,8 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full
         muted={!soundOn()} playsInline style={imgStyle} data-main
         controlsList="nofullscreen"  // the page's full screen keeps its own buttons and keys (the next picture...); the browser's would not
         onVolumeChange={e => keepSound(e.currentTarget)} onLoadedMetadata={() => { apply(); onImgLoad?.(); }} />
-        : show && <img ref={img} src={show} referrerPolicy="no-referrer" alt={alt} draggable={false} style={imgStyle} data-main key={holder ? light : undefined}
-        onLoad={() => { apply(); onImgLoad?.(); if (slide?.taken && !slide.fade && slide.from !== show) landed(); }} />}
+        : show && <img ref={img} src={show} referrerPolicy="no-referrer" alt={alt} draggable={false} style={imgStyle} data-main key={small ? light : undefined}
+        onLoad={() => { setReady(light); apply(); onImgLoad?.(); if (slide?.taken && !slide.fade && slide.from !== show) landed(); }} />}
       {slide && slide.dx !== 0 && (() => {  // the neighbour, beside the image: the small picture at once, the full one over it
         const b = slide.taken ? slide.nb : incoming(slide.dx);
         return b && <div className={s.beside} data-side={slide.dx < 0 ? 'right' : 'left'} style={b.thumb ? { backgroundImage: `url("${b.thumb}")` } : undefined}>

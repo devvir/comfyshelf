@@ -291,7 +291,8 @@ choose **Move to trash** deletes too, and so does Shift+Delete on the keyboard.
 | Windows, Linux | Shift, Ctrl or Alt |
 | Mac | Shift or Option |
 
-Firefox shows its own menu on Shift + right click. Use Ctrl or Alt there.
+Firefox shows its own menu on Shift + right click. Use Ctrl or Alt there. On a touch screen, **Delete** is always in
+the menu.
 
 When the last image of a prompt is deleted and no job is queued with it, the prompt's collection, tags and other
 values are deleted with it. When no image or queued job is left in a collection, ComfyShelf offers to delete the
@@ -444,6 +445,7 @@ Right-click an artifact, or click the **⋯** under it, for what it can do:
 | Entry | What it does |
 |---|---|
 | Compare with the image | Opens Compare with the artifact beside the image. A click on the artifact does the same. |
+| Copy image | Copies the picture to the clipboard, to paste in another app. Not for videos. |
 | Retry | For the original a template started from: applies the template again, with other settings. |
 | Extend from here | For a video before an extension: extends that version again with a new prompt. |
 | Restore | For an original or an earlier video: puts it back in the gallery, where it was. |

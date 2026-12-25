@@ -216,3 +216,33 @@ class DownloadsChanged(Out):
 
 class PartialsGone(Out):
     n: int
+
+
+class ShelfUpdate(Out):
+    at: str | None = None        # the version here (its commit, short)
+    date: str | None = None      # ... and its day
+    behind: int = 0              # how many changes are newer
+    changes: list[str] = []      # what each is, the newest first (50 at most)
+    error: str | None = None     # why ComfyShelf's updates could not be looked for
+
+
+class ComfyUpdate(Out):
+    now: str | None = None       # the release set
+    latest: str | None = None
+    newer: bool = False          # the latest is another than the one set
+    error: str | None = None
+
+
+class PackUpdate(Out):
+    url: str
+    dir: str
+    now: str                     # the commit set
+    latest: str | None = None    # its newest commit, when it is another
+    error: str | None = None
+
+
+class Updates(Out):
+    shelf: ShelfUpdate
+    comfyui: ComfyUpdate
+    packs: list[PackUpdate]      # every pack of the engine
+    checked: float               # when they were looked for

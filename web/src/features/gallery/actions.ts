@@ -8,7 +8,7 @@ import { compareWith } from '../../store/session';
 import { client, ok } from '../../api/client';
 import { lookOnly, refresh } from '../../api/queries';
 import type { Card } from '../../api/types';
-import { ask, copy, type MenuEntry, type MenuEvent, showMenu, toast, toastError, working } from '../../ui';
+import { ask, copy, copyPicture, isTouch, type MenuEntry, type MenuEvent, showMenu, toast, toastError, working } from '../../ui';
 import { count, isVideo, noun, num, plural, shortHash, stars, things } from '../../lib/format';
 import { convertMenu } from '../convert/menu';
 import { mergeEntry } from '../merge/menu';
@@ -325,7 +325,8 @@ export function addToFilters(key: string, label: string, values: string[]) {
 
 /** An image's menu (a card's, or the side panel image's): it, and sel for what acts on several. The groups
  * (Enhance, Show only, Prompt) open beside it, so the menu itself stays short. */
-/** more: Shift or Ctrl was held when the menu was asked for. Delete is offered too, under Move to trash. */
+/** more: Shift or Ctrl was held when the menu was asked for. Delete is offered too, under Move to trash; on a touch
+ * screen always, as it has no Shift. */
 /** An image's menu, built at once from what the page has: the card, and the templates (asked for as the page
  * loads). It never waits on the server to open. */
 export function imageMenu(it: Card, picked: Card[], x: number, y: number, more = false) {
@@ -391,11 +392,12 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number, more =
     ...(it.making ? [{ label: 'Open in canvas', run: () => openJob(it.making!) }]  // being made: its job, followed as it runs
       : it.has_meta ? [{ label: 'Open in canvas', run: () => openImage(it.id) }] : []),
     { label: 'Open full size', run: () => window.open(it.file, '_blank', 'noopener') },
+    ...(video || it.making ? [] : [{ label: 'Copy image', run: () => void copyPicture(it.file) }]),
     { label: 'Copy file path', run: async () => copy((await ok(client.GET('/api/images/{iid}', { params: { path: { iid: it.id } } }))).full_path, 'Path') },
     '-',
     ...(inTrash(sel) ? [{ label: n > 1 ? `Restore ${things(sel)}` : `Restore ${noun(sel)}`, run: () => restoreImages(sel) }]
       : [{ label: n > 1 ? `Move ${things(sel)} to trash...` : 'Move to trash...', title: 'Delete', danger: true, run: (e: MenuEvent) => deleteImages(sel, e.shiftKey) }]),  // Shift held on it: deleted, as in a file manager
-    ...(more || inTrash(sel) ? [{ label: n > 1 ? `Delete ${things(sel)}...` : 'Delete...', title: 'Shift+Delete', danger: true, run: () => deleteImages(sel, true) }] : []));
+    ...(more || isTouch() || inTrash(sel) ? [{ label: n > 1 ? `Delete ${things(sel)}...` : 'Delete...', title: 'Shift+Delete', danger: true, run: () => deleteImages(sel, true) }] : []));
   showMenu(x, y, E);
 }
 

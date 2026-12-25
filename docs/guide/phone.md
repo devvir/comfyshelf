@@ -17,7 +17,8 @@ The page lays itself out for a narrow screen, and the tabs sit along the bottom.
 |---|---|
 | The gallery filters | **Filters** opens them as a sheet |
 | Ctrl+click to select, in the gallery and the queue | **Select**, then tap |
-| Right click | Long press, anywhere a right click shows a menu |
+| Right click | Long press, anywhere a right click shows a menu. An entry marked **›** opens in the same place, with the way back on top |
+| Hold Shift, Ctrl or Alt to delete for good | **Delete** is always in the menu, under **Move to trash** |
 | Shift+click on Queue, to queue at the top | The arrow button beside **Queue** |
 | Hold the pointer on a stack | Long press unfolds the stack, a tap pins it |
 | Grid or Matrix, Group by, Stack by | **Arrange** shows them. The button counts the ones set |
@@ -31,7 +32,8 @@ In the side panel:
 - Swipe up or down for the image below or above. In the Matrix, that is the next row of the same column.
 - Drag the bar under the picture to give the picture or its details more room.
 - Double tap the picture to show it alone on the whole screen, without buttons or details. Pinching in at its
-  natural size does the same. Swiping still moves between images, and another double tap brings the details back.
+  natural size does the same. Swiping still moves between images, and a tap brings the details back.
+- In full screen, a tap hides the buttons, and another tap brings them back.
 
 Zoomed in, a finger moves the picture. Keep going past its edge and the next image comes in, at its whole size. The
 **More actions** button beside Close holds everything a right click on the picture offers.

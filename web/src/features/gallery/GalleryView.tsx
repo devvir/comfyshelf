@@ -17,7 +17,7 @@ import { Card } from './Card';
 import { useStackZoom } from './Stack';
 import { StackPanel, ZOOM } from './StackPanel';
 import { Toolbar, Pager } from './Toolbar';
-import { Button, Segmented, SelectionBar, dragGhost, toast, usePhone } from '../../ui';
+import { Button, Segmented, SelectionBar, dragGhost, isTouch, toast, usePhone } from '../../ui';
 import { cardMenu, clickCard, closeDetail, selectCard, clickOutside, deleteImages, doubleClickCard, inTrash, keepEverything, newTask, onPicked, restoreImages, selectAll, selectEverything, setFilters, trashOnly } from './actions';
 import { galleryItems, useGallery, useGalleryItems, useGalleryPage } from './useGallery';
 import { Clean } from './Clean';
@@ -171,7 +171,8 @@ export function GalleryView() {
         // a phone has no right click: what the image menu holds is here too (everything selected: read when used)
         ...(phone ? [...(look ? [] : all ? imageEntries(made).map(e => ({ ...e, run: onPicked(made, c => imageEntries(c.filter(x => !x.making)).find(x => x.label === e.label)?.run()) })) : imageEntries(made)),
           ...(inTrash(sel) ? [{ label: 'Restore', run: onPicked(sel, restoreImages) }, { label: 'Delete...', danger: true, run: onPicked(sel, c => deleteImages(c, true)) }]
-          : [{ label: 'Move to trash...', danger: true, run: onPicked(sel, c => deleteImages(c)) }])] : []),
+          : [{ label: 'Move to trash...', danger: true, run: onPicked(sel, c => deleteImages(c)) },
+            ...(isTouch() ? [{ label: 'Delete...', danger: true, run: onPicked(sel, c => deleteImages(c, true)) }] : [])])] : []),
         ...(sel.length < g.items.length ? [{ label: 'Select all', run: selectAll }] : []),
         { label: 'Clear selection', run: () => useSession.getState().set({ picked: new Set() }) }]}>
         {!phone && <label className={s.shift} title="What Shift+click selects">Multi-select:

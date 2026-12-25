@@ -2166,7 +2166,7 @@ test("an enhanced image's original leaves the gallery and is its first artifact;
     // the artifact's menu: from its ⋯ button, or a right click on it (the enhanced image's, in the panel that was open)
     const art = panel.locator(`[data-artifact="${kept[0].id}"]`);
     await art.getByRole('button', { name: 'Before textures: more' }).click();
-    await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Compare with the image', 'Restore', 'Delete']);
+    await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Compare with the image', 'Copy image', 'Restore', 'Delete']);
     await page.keyboard.press('Escape');
     await art.click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Restore' }).click();
@@ -2177,6 +2177,7 @@ test("an enhanced image's original leaves the gallery and is its first artifact;
     await expect.poll(async () => (await request.get(`/api/images/${made.id}`)).status(), { timeout: 30_000 }).toBe(404);
     const again = (await (await request.get('/api/images', { params: { limit: 1, meta: 'with' } })).json()).items[0];
     const its = await (await request.get(`/api/images/${again.id}/artifacts`)).json();
+    await expect(cards(page).first().locator('img').first()).toHaveAttribute('src', again.thumb, { timeout: 15_000 });  // the gallery has it too
     await details(cards(page).first());
     await panel.locator(`[data-artifact="${its[0].id}"]`).click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
@@ -2375,7 +2376,7 @@ test("an image's artifacts: what its job kept on the way, in the side panel, eac
     await page.reload();
     await details(cards(page).first());
     const panel = page.getByRole('complementary', { name: 'Details' });
-    const kept = panel.getByRole('button', { name: /Before hires pass/ });
+    const kept = panel.getByRole('button', { name: 'Before hires pass', exact: true });
     await expect(kept.locator('img')).toHaveAttribute('src', /\/api\/artifacts\/\d+\/thumb/);
     await kept.click();
     const compare = page.getByRole('dialog', { name: 'Compare' });

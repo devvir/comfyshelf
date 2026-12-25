@@ -2,7 +2,7 @@
 // wherever an artifact is shown with its image. Compare it with the image; for an earlier version, Retry (a
 // template applied again from the original), Extend from here (a video before an extension), Restore (back to the
 // gallery); and delete it, or every artifact of the image, for good.
-import { ask, showMenu, toastError, type MenuEntry } from '../../ui';
+import { ask, copyPicture, showMenu, toastError, type MenuEntry } from '../../ui';
 import type { ImageDetail } from '../../api/types';
 import { compareWith } from '../../store/session';
 import { noun } from '../../lib/format';
@@ -16,6 +16,7 @@ async function entries(d: ImageDetail, a: Artifact, all: Artifact[]): Promise<Me
   const again = a.kind === 'original' && d.applied_from === a.id ? list.find(t => !t.keeps_source && t.menu === d.applied_with) : undefined;
   return [
     { label: 'Compare with the image', run: () => compareWith(asCard(d, a), d) },
+    ...(a.video ? [] : [{ label: 'Copy image', run: () => void copyPicture(a.file) }]),
     ...(again ? [{ label: 'Retry', title: `${again.menu} again from this file, with other settings`,
       run: () => openApply({ path: again.path, menu: again.menu, it: d, ids: [d.id], artifact: a.id, retry: true }) }] : []),
     ...(extend ? [{ label: 'Extend from here', run: () => openApply({ path: extend.path, menu: extend.menu, it: d, ids: [d.id], artifact: a.id }) }] : []),

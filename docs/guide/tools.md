@@ -18,11 +18,23 @@ avatar at the top right. The film icon beside it opens the video editor.
 | Settings | Opens Settings. |
 | Scan file system | Finds files added, moved or deleted outside ComfyShelf. Only root sees it. |
 | Restart engine | Restarts ComfyUI. Any running job is cancelled. Only root sees it. |
-| Update | Opens Tools > ComfyUI, to update ComfyUI. Only root sees it. |
+| Update | Opens the [Update window](#updating). Only root sees it. |
 | Documentation | Opens this guide. |
 | Log out | Signs you out. Shown when ComfyShelf asks for a password. |
 
 A mark on the avatar means that a tool wants something looked at. The same mark shows beside that tool.
+
+## Updating
+
+**Update** lists what is newer than what you run, in two parts.
+
+- **ComfyShelf** shows the changes since your version. **Update ComfyShelf** downloads the new version, builds it and
+  restarts, as `./shelf update` does in a terminal.
+- **Engine** lists ComfyUI and each node pack that has a newer version, with a link to its changes. Untick what you
+  want to leave as it is, then press **Update engine**. The engine is rebuilt with exactly the versions listed.
+
+Both ask first. A running job is cancelled, and waiting jobs stay in the queue. The window shows the log while it
+works, and says why if an update fails. After ComfyShelf is updated, press **Reload** to use the new page.
 
 ## Tools and Library
 

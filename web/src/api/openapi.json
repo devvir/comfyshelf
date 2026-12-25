@@ -681,6 +681,11 @@
       "title": "Thumb",
       "type": "string"
      },
+     "video": {
+      "default": false,
+      "title": "Video",
+      "type": "boolean"
+     },
      "width": {
       "anyOf": [
        {
@@ -2610,6 +2615,51 @@
     "title": "ComfyStatus",
     "type": "object"
    },
+   "ComfyUpdate": {
+    "additionalProperties": false,
+    "properties": {
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "latest": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latest"
+     },
+     "newer": {
+      "default": false,
+      "title": "Newer",
+      "type": "boolean"
+     },
+     "now": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Now"
+     }
+    },
+    "title": "ComfyUpdate",
+    "type": "object"
+   },
    "Counts": {
     "additionalProperties": false,
     "properties": {
@@ -2999,6 +3049,31 @@
      "running"
     ],
     "title": "EngineState",
+    "type": "object"
+   },
+   "EngineUpdateIn": {
+    "properties": {
+     "comfyui": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Comfyui"
+     },
+     "packs": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "default": {},
+      "title": "Packs",
+      "type": "object"
+     }
+    },
+    "title": "EngineUpdateIn",
     "type": "object"
    },
    "EnhanceIn": {
@@ -10251,6 +10326,52 @@
     "title": "PackRef",
     "type": "object"
    },
+   "PackUpdate": {
+    "additionalProperties": false,
+    "properties": {
+     "dir": {
+      "title": "Dir",
+      "type": "string"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "latest": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latest"
+     },
+     "now": {
+      "title": "Now",
+      "type": "string"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url",
+     "dir",
+     "now"
+    ],
+    "title": "PackUpdate",
+    "type": "object"
+   },
    "Part": {
     "properties": {
      "end": {
@@ -13235,6 +13356,59 @@
     "title": "ShelfImportState",
     "type": "object"
    },
+   "ShelfUpdate": {
+    "additionalProperties": false,
+    "properties": {
+     "at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "At"
+     },
+     "behind": {
+      "default": 0,
+      "title": "Behind",
+      "type": "integer"
+     },
+     "changes": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Changes",
+      "type": "array"
+     },
+     "date": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     }
+    },
+    "title": "ShelfUpdate",
+    "type": "object"
+   },
    "ShelfWorkflow": {
     "additionalProperties": false,
     "properties": {
@@ -13960,6 +14134,36 @@
      "names"
     ],
     "title": "Unused",
+    "type": "object"
+   },
+   "Updates": {
+    "additionalProperties": false,
+    "properties": {
+     "checked": {
+      "title": "Checked",
+      "type": "number"
+     },
+     "comfyui": {
+      "$ref": "#/components/schemas/ComfyUpdate"
+     },
+     "packs": {
+      "items": {
+       "$ref": "#/components/schemas/PackUpdate"
+      },
+      "title": "Packs",
+      "type": "array"
+     },
+     "shelf": {
+      "$ref": "#/components/schemas/ShelfUpdate"
+     }
+    },
+    "required": [
+     "shelf",
+     "comfyui",
+     "packs",
+     "checked"
+    ],
+    "title": "Updates",
     "type": "object"
    },
    "UseBody": {
@@ -22571,6 +22775,105 @@
      }
     },
     "summary": "Queue Import State"
+   }
+  },
+  "/api/manager/updates": {
+   "get": {
+    "description": "What is newer than what runs: ComfyShelf, ComfyUI, and each node pack (updates.py). Each says on its own when\nit could not be looked for. again: looked for now, not as found in the last minutes.",
+    "operationId": "look_for_updates_api_manager_updates_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "again",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Again",
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Updates"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Look For Updates"
+   }
+  },
+  "/api/manager/updates/engine": {
+   "post": {
+    "description": "ComfyUI and node packs set to these versions, and the engine rebuilt with them.",
+    "operationId": "update_engine_api_manager_updates_engine_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EngineUpdateIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update Engine"
+   }
+  },
+  "/api/manager/updates/shelf": {
+   "post": {
+    "description": "ComfyShelf's newest version fetched, built and started (./shelf update): the server restarts with it.",
+    "operationId": "update_shelf_api_manager_updates_shelf_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Update Shelf"
    }
   },
   "/api/models": {

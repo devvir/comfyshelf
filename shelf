@@ -872,6 +872,20 @@ up() {  # [-d]: start it; without -d, stay and show what it does until Ctrl+C, w
   follow
 }
 
+quiet_git() {  # run by the page (no terminal): git never waits for a password nobody can type, it says it needs one
+  [ -t 0 ] || export GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh} -o BatchMode=yes"
+}
+
+update_check() {  # what ./shelf update would bring, for the page's Update window: the version here and its date, how many
+                  # changes are newer, and what each is (the newest 50). Nothing changes here but git's own record
+  git rev-parse --git-dir > /dev/null 2>&1 || die "This ComfyShelf was not installed with git, so it cannot look for updates."
+  git rev-parse '@{u}' > /dev/null 2>&1 || die "This ComfyShelf is not on a branch that gets updates. Run git status in its folder to see where it is."
+  git fetch -q 2> /dev/null || die "The ComfyShelf updates could not be reached. Check the internet connection, or run ./shelf update in a terminal to see what git says."
+  git log -1 --format='at %h %cs'
+  echo "behind $(git rev-list --count 'HEAD..@{u}')"
+  git log -50 --format='new %s' 'HEAD..@{u}'
+}
+
 follow() {  # what the containers say that's worth reading here: the engine's work and problems, the app's warnings
   dc logs -f --tail 0 --no-color engine api builder ${DEV:+web} 2>/dev/null | friendly
 }
@@ -1084,7 +1098,8 @@ case "$cmd" in
   up|start) up "$@" ;;
   -d) up -d ;;
   dev) DEV=1 up "$@" ;;
-  update) git pull --ff-only && exec ./shelf up "$@" ;;   # the launcher just fetched does the work, not this one
+  update) quiet_git
+    if [ "${1:-}" = --check ]; then update_check; else git pull --ff-only && exec ./shelf up "$@"; fi ;;   # the launcher just fetched does the work, not this one
   remote) case $1 in on) setenv WEB_HOST 0.0.0.0 ;; off) setenv WEB_HOST 127.0.0.1 ;; *) die "./shelf remote on|off" ;; esac
           dc up -d --no-deps "$(desktop && echo door || echo web)" && say "The page answers $( [ "$1" = on ] && echo "other devices too: http://$(lan):$(port PORT)" || echo "this machine only")."
           # other devices reach it now: said plainly when anyone among them would be root

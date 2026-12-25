@@ -43,3 +43,29 @@ export function working(message: string): () => void {
 export async function copy(text: unknown, what: string) {
   try { await navigator.clipboard.writeText(String(text)); toast(`${what} copied`); } catch { toast('Copy failed'); }
 }
+
+/** A picture of any kind as a PNG, the one kind every clipboard takes. */
+async function asPng(url: string): Promise<Blob> {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('The picture could not be read.');
+  const blob = await r.blob();
+  if (blob.type === 'image/png') return blob;
+  const img = new Image(), at = URL.createObjectURL(blob);
+  try {
+    img.src = at;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    c.getContext('2d')!.drawImage(img, 0, 0);
+    return await new Promise<Blob>((ok, bad) => c.toBlob(b => b ? ok(b) : bad(new Error('The picture could not be copied.')), 'image/png'));
+  } finally { URL.revokeObjectURL(at); }
+}
+
+/** The picture itself to the clipboard, to paste in another app. The clipboard is asked at once with the picture still
+ *  on its way: a phone's browser refuses one asked for later, once the tap is over. */
+export async function copyPicture(url: string) {
+  if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined')
+    return toastError(new Error('The browser copies pictures only from a secure address. Open ComfyShelf through https or on this machine.'));
+  try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': asPng(url) })]); toast('Image copied'); }
+  catch (e) { toastError(e instanceof DOMException ? new Error('The browser did not allow copying the image.') : e); }
+}

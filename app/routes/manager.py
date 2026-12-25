@@ -2,12 +2,13 @@
 packs and models, which packs a workflow's missing nodes come from, model downloads."""
 from __future__ import annotations
 
+import re
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
-from .. import comfy, context, manager, may, prefs, sources
+from .. import comfy, context, manager, may, prefs, sources, updates
 from .. import schemas as S
 
 router = APIRouter(dependencies=[may.anyone])
@@ -124,6 +125,39 @@ def comfy_version(body: VersionIn):
     if not v or any(c.isspace() for c in v) or len(v) > 64:
         raise HTTPException(400, "Enter a release such as v0.47.2, or a commit.")
     manager.write_version(v)
+    return {"ok": True}
+
+
+@router.get("/api/manager/updates", response_model=S.Updates, dependencies=[may.root])
+def look_for_updates(again: bool = False):
+    """What is newer than what runs: ComfyShelf, ComfyUI, and each node pack (updates.py). Each says on its own when
+    it could not be looked for. again: looked for now, not as found in the last minutes."""
+    return updates.look(again)
+
+
+class EngineUpdateIn(BaseModel):
+    comfyui: str | None = None   # the release to change to; none: it stays
+    packs: dict[str, str] = {}   # the packs to update: {url: commit}, as the look for updates found them
+
+
+@router.post("/api/manager/updates/engine", response_model=S.Ok, dependencies=[may.root])
+def update_engine(body: EngineUpdateIn):
+    """ComfyUI and node packs set to these versions, and the engine rebuilt with them."""
+    if not body.comfyui and not body.packs:
+        raise HTTPException(400, "Choose what to update.")
+    if body.comfyui and (any(ch.isspace() for ch in body.comfyui) or len(body.comfyui) > 64) \
+            or any(not re.fullmatch(r"[0-9a-f]{7,64}", v) for v in body.packs.values()):
+        raise HTTPException(400, "That is not a version to update to.")
+    _m(lambda: manager.update_engine(body.comfyui, body.packs))
+    updates.forget()
+    return {"ok": True}
+
+
+@router.post("/api/manager/updates/shelf", response_model=S.Ok, dependencies=[may.root])
+def update_shelf():
+    """ComfyShelf's newest version fetched, built and started (./shelf update): the server restarts with it."""
+    _m(manager.update_shelf)
+    updates.forget()
     return {"ok": True}
 
 

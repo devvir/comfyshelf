@@ -13,6 +13,7 @@ class Artifact(Out):
     thumb: str         # a small one
     width: int | None = None
     height: int | None = None
+    video: bool = False  # a video, else a picture
 
 
 class BackInGallery(Out):

@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from .. import artifacts, db, may, users
+from .. import artifacts, db, may, media, users
 from .. import schemas as S
 
 router = APIRouter(dependencies=[may.anyone])
@@ -25,7 +25,7 @@ def of_image(iid: int):
     if not c.execute("SELECT 1 FROM images WHERE id = ? AND profile = ?", (iid, users.profile_id())).fetchone():
         return []
     return [{"id": r["id"], "kind": r["kind"], "label": r["label"], "ord": r["ord"], "file": _url(r["id"], r["sha256"], "file"),
-             "thumb": _url(r["id"], r["sha256"], "thumb"), "width": r["width"], "height": r["height"]} for r in artifacts.of_image(c, iid)]
+             "thumb": _url(r["id"], r["sha256"], "thumb"), "width": r["width"], "height": r["height"], "video": media.is_video(r["path"])} for r in artifacts.of_image(c, iid)]
 
 
 def _path(aid: int) -> Path:

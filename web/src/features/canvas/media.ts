@@ -1,6 +1,6 @@
 // What a node shows: the pictures it made in the last run, or the one it loads; and what can be done with a
 // picture (ComfyUI's image entries in a node's menu: open, copy, save).
-import { toast, toastError, type MenuEntry } from '../../ui';
+import { copyPicture, type MenuEntry } from '../../ui';
 import { canvas, graph, type CanvasState } from './store';
 
 export type Media = { filename: string; subfolder?: string; type?: string };
@@ -23,20 +23,6 @@ export function picturesOf(id: number): Media[] {
   return [];
 }
 
-async function copy(i: Media) {
-  try {
-    const blob = await (await fetch(view(i))).blob();
-    const png = blob.type === 'image/png' ? blob : await new Promise<Blob>((ok, bad) => {
-      const img = new Image();
-      img.onload = () => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d')!.drawImage(img, 0, 0); c.toBlob(b => b ? ok(b) : bad(new Error('The picture could not be copied.')), 'image/png'); };
-      img.onerror = () => bad(new Error('The picture could not be copied.'));
-      img.src = URL.createObjectURL(blob);
-    });
-    await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
-    toast('Picture copied');
-  } catch (e) { toastError(e); }
-}
-
 function save(i: Media) {
   const a = document.createElement('a');
   a.href = view(i);
@@ -51,7 +37,7 @@ export function pictureMenu(id: number): MenuEntry[] {
   const first = pics[0];
   return [
     { label: 'Open image', run: () => window.open(view(first), '_blank', 'noopener') },
-    { label: 'Copy image', run: () => void copy(first) },
+    { label: 'Copy image', run: () => void copyPicture(view(first)) },
     { label: pics.length > 1 ? `Save images (${pics.length})` : 'Save image', run: () => pics.forEach(save) },
     '-',
   ];

@@ -8,6 +8,7 @@ import { useRef } from 'react';
 import type { Card as CardT } from '../../api/types';
 import { axisLabel, distinct, exact, fieldValue } from '../../lib/compare';
 import type { Stack as StackT } from '../../lib/stack';
+import { things } from '../../lib/format';
 import { useSession } from '../../store/session';
 import { IconButton } from '../../ui';
 import s from './StackPanel.module.css';
@@ -27,7 +28,7 @@ export function StackPanel({ st, z, zoom, pinned, held = pinned, draw, onPin, st
   return <div className={s.panel} data-pinned={pinned || undefined} data-stack-panel style={{ '--pz': zoom + 'px', ...style } as React.CSSProperties} {...rest}>
     <div className={s.head}>
       <span className={s.axes}>{axisLabel(z[0])}{z[1] ? <> <small>×</small> {axisLabel(z[1])}</> : null}</span>
-      <small className={s.n}>{st.cards.length} images</small>
+      <small className={s.n}>{things(st.cards)}</small>
       <span className={s.gap} />
       <IconButton icon="minus" label="Smaller" keys="Ctrl+wheel" size="sm" disabled={zoom <= ZOOM.min} onClick={() => setZoom(-ZOOM.step)} />
       <IconButton icon="plus" label="Larger" keys="Ctrl+wheel" size="sm" disabled={zoom >= ZOOM.max} onClick={() => setZoom(ZOOM.step)} />

@@ -281,6 +281,24 @@ def update_pack(url: str) -> Pack:
     return p
 
 
+def update_engine(comfyui: str | None, packs: dict[str, str]) -> None:
+    """ComfyUI's release (None: as it is) and these packs ({url: commit}) set to exactly the versions named, and the
+    engine rebuilt with them. Nothing is set while the builder is busy, so a refused update changes nothing."""
+    if build_status().get("running"):
+        raise ManagerError("A build is running. Try again when the build has finished.")
+    head, now = read_packs()
+    want = {_norm(u): sha for u, sha in packs.items()}
+    if set(want) - {_norm(p.url) for p in now}:
+        raise ManagerError("One of these node packs is not in the engine any more. Check for updates again.")
+    if want:
+        for p in now:
+            p.commit = want.get(_norm(p.url), p.commit)
+        write_packs(head, now)
+    if comfyui:
+        write_version(comfyui)
+    apply()
+
+
 # ---------------------------------------------------------------- the builder
 def _builder(method: str, path: str, body: dict | None = None, timeout: float = 10) -> tuple[int, dict]:
     base = os.environ.get("BUILDER_URL") or "http://127.0.0.1:8866"
@@ -441,6 +459,25 @@ def output_folder(folder: str) -> None:
     """The output folder set by the builder (./shelf output): empty for inside ComfyShelf's data. Its files move
     there, and the API and the editor start again with it."""
     code, body = _builder("POST", "/output", {"folder": folder})
+    if code == 409:
+        raise ManagerError("A build is running. Try again when the build has finished.")
+    if code >= 300:
+        raise ManagerError(body.get("error") or f"The builder answered with error {code}.")
+
+
+def shelf_updates() -> dict:
+    """What updating ComfyShelf would bring, as the builder has the launcher look: {at, date, behind, changes}."""
+    code, body = _builder("GET", "/update", timeout=100)
+    if code == 404:
+        raise ManagerError("ComfyShelf's builder is from an older version. Run ./shelf update on the server once.")
+    if code >= 300 or body.get("error"):
+        raise ManagerError(body.get("error") or f"The builder answered with error {code}.")
+    return body
+
+
+def update_shelf() -> None:
+    """ComfyShelf updated by the builder (./shelf update): fetched, built, and started again."""
+    code, body = _builder("POST", "/update")
     if code == 409:
         raise ManagerError("A build is running. Try again when the build has finished.")
     if code >= 300:

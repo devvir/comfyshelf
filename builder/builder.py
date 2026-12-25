@@ -307,6 +307,40 @@ def set_output(folder: str) -> None:
         state.update(running=False, finished=time.time(), step=None)
 
 
+def update_state() -> dict:
+    """What ./shelf update would bring (./shelf update --check): {at, date, behind, changes}, or {error}."""
+    try:
+        p = subprocess.run(on_host("update", "--check"), capture_output=True, text=True, timeout=90, env=ENV)
+    except subprocess.TimeoutExpired:
+        return {"error": "Looking for ComfyShelf updates took too long. Try again."}
+    out: dict = {"at": None, "date": None, "behind": 0, "changes": []}
+    for line in p.stdout.splitlines():
+        what, _, rest = line.partition(" ")
+        if what == "at":
+            out["at"], _, out["date"] = rest.partition(" ")
+        elif what == "behind" and rest.isdigit():
+            out["behind"] = int(rest)
+        elif what == "new":
+            out["changes"].append(rest)
+    if p.returncode or not out["at"]:
+        said = [x for x in (p.stderr + p.stdout).splitlines() if x.strip()]
+        return {"error": said[-1] if said else "ComfyShelf could not look for its updates."}
+    return out
+
+
+def update() -> None:
+    """ComfyShelf updated (./shelf update -d): the new version fetched, built and started. It runs on the machine, in a
+    container of its own, so it goes on when this one is replaced by its new version."""
+    try:
+        state["step"] = "updating ComfyShelf"
+        state["ok"] = stream(on_host("update", "-d"))
+    except Exception as e:  # noqa: BLE001
+        log.append(f"builder: {e}")
+        state["ok"] = False
+    finally:
+        state.update(running=False, finished=time.time(), step=None)
+
+
 def hadm_state() -> dict:
     """HADM's container (./shelf hadm): on or off."""
     p = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", "comfyshelf-hadm"], capture_output=True, text=True, env=ENV)
@@ -394,6 +428,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, tailscale_state())
         if url.path == "/hadm":
             return self._json(200, hadm_state())
+        if url.path == "/update":
+            return self._json(200, update_state())
         if url.path == "/cards":
             return self._json(200, {"cards": cards()})
         if url.path != "/status":
@@ -450,6 +486,8 @@ class Handler(BaseHTTPRequestHandler):
                     or (folder and not folder.startswith("/")) or "\n" in folder:
                 return self._json(400, {"error": '{slot: 2 or 3, folder: "/absolute/path" or "" for none, role: main, archive or backup}'})
             return self._start("folder", set_folder, slot, folder, role)
+        if self.path == "/update":
+            return self._start("update", update)
         if self.path == "/output":
             n = int(self.headers.get("content-length") or 0)
             try:
