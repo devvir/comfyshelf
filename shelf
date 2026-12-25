@@ -197,7 +197,7 @@ folder_cmd() {  # N [FOLDER [ROLE] | off]: model folder N (2 or 3) besides the b
   setenv "MODELS${n}_DIR" "$dir"; setenv "MODELS${n}_SOURCE" "$src"; setenv "MODELS${n}_SUB" "$sub"; setenv "MODELS${n}_ID" "$id"
   setenv "MODELS${n}_ROLE" "$role"
   if [ "$(uname -s)" = Linux ] && [ "$src" != "$dir" ]; then setenv "MODELS${n}_PROPAGATION" rslave; else setenv "MODELS${n}_PROPAGATION" ""; fi
-  up -d
+  up_again -d
   say "Model folder $n is $dir ($role)."
 }
 
@@ -491,7 +491,7 @@ cards_set() {  # all | N...: which cards have an engine, then the engines as tha
     done
     echo "$*" > .shelf/engine/cards
   fi
-  up -d
+  up_again -d
 }
 
 cards_list() {  # every card found and whether it has an engine: "N used|unused cardN", one per line
@@ -876,6 +876,13 @@ quiet_git() {  # run by the page (no terminal): git never waits for a password n
   [ -t 0 ] || export GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh} -o BatchMode=yes"
 }
 
+in_dev() { [ "$(port SHELF_DEV)" = 1 ]; }  # it runs as ./shelf dev started it
+
+up_again() {  # started again by a command that is not about how it runs (a folder, the cards, restart): development
+              # stays development
+  if in_dev; then DEV=1 up "$@"; else up "$@"; fi
+}
+
 update_check() {  # what ./shelf update would bring, for the page's Update window: the version here and its date, how many
                   # changes are newer, and what each is (the newest 50). Nothing changes here but git's own record
   git rev-parse --git-dir > /dev/null 2>&1 || die "This ComfyShelf was not installed with git, so it cannot look for updates."
@@ -1099,7 +1106,7 @@ case "$cmd" in
   -d) up -d ;;
   dev) DEV=1 up "$@" ;;
   update) quiet_git
-    if [ "${1:-}" = --check ]; then update_check; else git pull --ff-only && exec ./shelf up "$@"; fi ;;   # the launcher just fetched does the work, not this one
+    if [ "${1:-}" = --check ]; then update_check; else git pull --ff-only && exec ./shelf $(in_dev && echo dev || echo up) "$@"; fi ;;   # the launcher just fetched does the work, not this one
   remote) case $1 in on) setenv WEB_HOST 0.0.0.0 ;; off) setenv WEB_HOST 127.0.0.1 ;; *) die "./shelf remote on|off" ;; esac
           dc up -d --no-deps "$(desktop && echo door || echo web)" && say "The page answers $( [ "$1" = on ] && echo "other devices too: http://$(lan):$(port PORT)" || echo "this machine only")."
           # other devices reach it now: said plainly when anyone among them would be root
@@ -1121,7 +1128,7 @@ case "$cmd" in
            say "The link holds the engine's key. Do not share it." ;;
   stop|down) dc down; if native; then sh engine/native.sh stop; fi; if desktop; then agent_down; fi ;;
   engine) engine_cmd "$@" ;;
-  restart) dc down && up ;;
+  restart) dc down && up_again ;;
   status) dc ps ;;
   logs) if native && [ "${1:-}" = engine ]; then tail -n 200 -f .shelf/native/engine.log; else dc logs -f --tail 200 "$@"; fi ;;
   import) import_any "$@" ;;

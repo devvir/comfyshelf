@@ -30,6 +30,7 @@ A mark on the avatar means that a tool wants something looked at. The same mark 
 
 - **ComfyShelf** shows the changes since your version. **Update ComfyShelf** downloads the new version, builds it and
   restarts, as `./shelf update` does in a terminal.
+  When ComfyShelf was started with `./shelf dev`, it starts that way again.
 - **Engine** lists ComfyUI and each node pack that has a newer version, with a link to its changes. Untick what you
   want to leave as it is, then press **Update engine**. The engine is rebuilt with exactly the versions listed.
 

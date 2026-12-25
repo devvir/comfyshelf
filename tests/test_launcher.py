@@ -549,6 +549,17 @@ def test_dev_mode_holds_for_later_commands(project):
     assert last("compose up -d --build").endswith(":compose.dev.yml")
     go("remote", "on")
     assert last("--no-deps web").endswith(":compose.dev.yml")  # still the live page
+    git = Path(path.split(":")[0]) / "git"  # the page's Update button, and other commands that start it again
+    git.write_text(f'#!/bin/sh\necho "git $*" >> {seen}\nexit 0\n')
+    git.chmod(0o755)
+    for again in (("update", "-d"), ("restart",)):
+        before = len(seen.read_text().splitlines())
+        go(*again)
+        lines = seen.read_text().splitlines()[before:]
+        ups = [x for x in lines if "compose up -d --build" in x]
+        assert ups and all(x.split("|")[0].endswith(":compose.dev.yml") for x in ups), (again, lines)
+        assert again[0] != "update" or any(x.startswith("git pull --ff-only") for x in lines)
+        assert "SHELF_DEV=1" in (p / ".env").read_text()
     go("-d")
     go("remote", "off")
     assert "compose.dev.yml" not in last("--no-deps web")
