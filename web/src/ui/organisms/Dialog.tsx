@@ -87,6 +87,11 @@ function useGuard(): Guard {
   }), []);
 }
 
+/** A button inside a window that closes it: asks first when changes would be lost, as the window's own × does. */
+export function DismissButton({ onClose, children = 'Cancel' }: { onClose: () => void; children?: React.ReactNode }) {
+  return <Button onClick={guarded(useContext(GuardOf), onClose)}>{children}</Button>;
+}
+
 const guarded = (g: Guard | null, close: () => void) => g ? g.guard(close) : close;
 
 export function Dialog({ opened: asked, onClose, title, subtitle, size = 620, fullScreen, flush, closeOnEscape = true, onTop, children }: DialogProps) {

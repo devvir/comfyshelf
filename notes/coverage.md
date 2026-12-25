@@ -118,7 +118,8 @@ Keep this updated as tests are added.
 ## Canvas
 
 Covered widely by `web/e2e/canvas.spec.ts` (27 tests: opening, nodes, widgets, links, groups, menus, tabs, runs,
-missing nodes and models, templates). Open: the mask editor, uploading a picture into a Load Image node.
+missing nodes and models, templates, a picture uploaded, a mask down to its pixels) and `web/e2e/mask.spec.ts` (the mask
+editor's brush, eraser, Clear, Cancel and opening again, and a picture dropped on a node).
 
 ## Video
 

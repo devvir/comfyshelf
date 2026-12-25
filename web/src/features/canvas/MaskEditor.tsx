@@ -2,15 +2,18 @@
 // image whose painted part is transparent (what LoadImage reads as its mask) and puts it in the node.
 import { useEffect, useRef, useState } from 'react';
 import { Group } from '../../ui';
-import { Button, Dialog, Segmented, Slider, toastError } from '../../ui';
+import { Button, Dialog, DismissButton, Segmented, Slider, toastError, useDirty } from '../../ui';
 import { uploadFile } from './actions';
 import { png, pixels } from '../../lib/png';
 import s from './Canvas.module.css';
 
+/** The window asks before it closes while something painted is not saved. */
+function Unsaved({ painted }: { painted: boolean }) { useDirty(painted); return null; }
+
 export function MaskEditor({ src, name, opened, onClose, onSaved }: {
   src: string; name: string; opened: boolean; onClose: () => void; onSaved: (file: string) => void }) {
   const view = useRef<HTMLCanvasElement>(null), img = useRef<HTMLImageElement | null>(null), mask = useRef<HTMLCanvasElement | null>(null);
-  const [size, setSize] = useState(40), [tool, setTool] = useState<'brush' | 'eraser'>('brush'), [busy, setBusy] = useState(false);
+  const [size, setSize] = useState(40), [tool, setTool] = useState<'brush' | 'eraser'>('brush'), [busy, setBusy] = useState(false), [painted, setPainted] = useState(false);
   const down = useRef(false), last = useRef<[number, number] | null>(null);
 
   const draw = () => {
@@ -26,6 +29,7 @@ export function MaskEditor({ src, name, opened, onClose, onSaved }: {
 
   useEffect(() => {
     if (!opened) return;
+    setPainted(false);
     const i = new Image();
     i.crossOrigin = 'anonymous';
     i.onload = () => {
@@ -64,10 +68,11 @@ export function MaskEditor({ src, name, opened, onClose, onSaved }: {
     g.lineTo(...p);
     g.stroke();
     last.current = p;
+    setPainted(true);
     draw();
   };
 
-  const clear = () => { mask.current?.getContext('2d')!.clearRect(0, 0, mask.current.width, mask.current.height); draw(); };
+  const clear = () => { mask.current?.getContext('2d')!.clearRect(0, 0, mask.current.width, mask.current.height); setPainted(true); draw(); };
 
   const save = async () => {
     const i = img.current, m = mask.current;
@@ -90,18 +95,20 @@ export function MaskEditor({ src, name, opened, onClose, onSaved }: {
       const blob = await png(px.data, px.width, px.height);
       const base = name.replace(/ \[\w+\]$/, '').split('/').pop()!.replace(/\.\w+$/, '');
       onSaved(await uploadFile(new File([blob], `${base}-mask.png`, { type: 'image/png' })));
+      setPainted(false);
       onClose();
     } catch (e) { toastError(e); }
     setBusy(false);
   };
 
   return <Dialog opened={opened} onClose={onClose} title="Mask" subtitle={name} size="90%">
+    <Unsaved painted={painted && !busy} />
     <Group gap="md" mb="sm">
       <Segmented<'brush' | 'eraser'> data={[['brush', 'Brush'], ['eraser', 'Eraser']]} value={tool} onChange={setTool} />
       <span className="muted">Size</span><Slider w={180} min={2} max={300} value={size} onChange={setSize} aria-label="Brush size" />
       <Button onClick={clear}>Clear</Button>
       <span style={{ flex: 1 }} />
-      <Button onClick={onClose}>Cancel</Button>
+      <DismissButton onClose={onClose} />
       <Button tone="primary" loading={busy} onClick={save}>Save</Button>
     </Group>
     <div className={s.maskArea}>
