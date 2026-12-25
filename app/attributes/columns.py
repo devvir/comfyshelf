@@ -24,6 +24,46 @@ def entries(rows_, label: Callable = lambda v: None) -> list[dict]:
     return [{"value": r["v"], "count": r["n"], "label": label(r["v"])} for r in rows_]
 
 
+NONE, ANY = "(none)", "(any)"  # picked like a value: the images with no value of an attribute, and those with one, whatever it is
+
+
+def with_none(facet: Callable, has: Callable, kept: bool = True) -> Callable:
+    """A facet that also offers the images without a value first (how it reads: the attribute's option "none"), and,
+    where the attribute has a name for it (option "any"), those with one. Once something has a value, or it is picked.
+    has(attr): SQL over images, and its values: the image has one. Counted among the files listed (their type, with
+    their metadata or without), as the values alone would not say how many are left. Not among the attribute's values
+    (its values hook): an image is never given them. kept: the count holds until an image or a value changes (False: the
+    values are not in attribute_values, whose changes are known)."""
+    def run(attr, c, picked: set[str], f) -> dict:
+        from .. import counts, users
+        from ..states import IMG
+        out = facet(attr, c, picked, f)
+        if not out["items"] and not picked & {NONE, ANY}:
+            return out
+        P, meta = users.profile_id(), f.extra.get("meta", "")
+        sql, args = has(attr)
+        w, a = [f"images.profile = {int(P)}", f"images.missing = {IMG.PRESENT}"], []
+        if f.kind != "all":
+            w.append("images.kind = ?")
+            a.append(f.kind)
+        if meta in ("with", "without"):
+            w.append(f"images.has_meta = {int(meta == 'with')}")
+        first = []
+        for value, name, cond in ((NONE, attr.options.get("none") or "none", f"NOT ({sql})"), (ANY, attr.options.get("any"), sql)):
+            if name:
+                count = lambda cond=cond: c.execute(f"SELECT COUNT(*) FROM images WHERE {' AND '.join(w)} AND {cond}", [*a, *args]).fetchone()[0]  # noqa: E731
+                n = counts.kept(c, attr.id, (value, P, f.kind, meta), count) if kept else count()
+                first.append({"value": value, "count": n, "label": name})
+        return {**out, "items": [*first, *out["items"]]}
+    return run
+
+
+def none_or_any(vals: list[str], sql: str, args: list) -> tuple[list[str], list[str], list]:
+    """The picked values without NONE and ANY, and the SQL (each a condition) for those: (values, conditions, args)."""
+    parts = [p for v, p in ((NONE, f"NOT ({sql})"), (ANY, sql)) if v in vals]
+    return [v for v in vals if v not in (NONE, ANY)], parts, args * len(parts)
+
+
 def listed(limit: int | None = None) -> Callable:
     """A facet from every value (the attribute's values hook): the first few (all, without a limit) and the picked."""
     def facet(attr, c, picked: set[str], f) -> dict:

@@ -14,5 +14,5 @@ def _given_by_the_app(a: Attribute) -> Attribute:
 
 
 MODULE = Module("core_post", "Enhanced", builtin=True, attributes=(
-    _given_by_the_app(Attribute(ID, "Enhanced", "text", "system", fixed=True, show=Show(sidebar=45, panel=True, axis=True))),
+    _given_by_the_app(Attribute(ID, "Enhanced", "text", "system", fixed=True, options={"none": "not enhanced", "any": "enhanced, any way"}, show=Show(sidebar=45, panel=True, axis=True))),
 ))

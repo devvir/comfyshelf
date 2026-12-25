@@ -152,6 +152,10 @@ takes several. Those filters have a switch at the right of their title: **||** s
 values (the default), **&** images with all of them. A filter of something an image has one of, such as Steps,
 always shows images with any of the picked values: no image has two.
 
+**Images without a value.** Filters such as Tags, Enhanced, Checked, Flaws and your own attributes start with an entry
+for the images that have no value: **no tags**, **not enhanced**, **not checked**. Enhanced and Flaws also have one
+for the images with any value. Both can be picked together with other values.
+
 **Generated** filters by day: today, the last 7 or 30 days, or between two days. The filters' column can be
 resized.
 

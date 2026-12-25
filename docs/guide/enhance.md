@@ -48,8 +48,9 @@ defaults; Shift+click queues at the top.
 
 An enhanced image goes to the collection of its source and has the same tags. It also says how it was enhanced,
 in **Enhanced**: `face`, `people`, `everything`, and with upscaling `face-upscaled`. The Enhanced filter in the
-sidebar appears once an image has a value. Use it to compare the results of one way of enhancing. New task opened
-from an enhanced image does not carry the value.
+sidebar appears once an image has a value. Pick **not enhanced** there to list what is still to be enhanced,
+**enhanced, any way** for everything enhanced, or one value to compare the results of one way of enhancing. New task
+opened from an enhanced image does not carry the value.
 
 **An enhanced image is described as its original is.** When the original was generated from a prompt, the enhanced
 image shows the original's prompt, model, LoRAs, seed, steps, CFG, sampler and size. The enhancement's own seed and

@@ -160,7 +160,7 @@ def stored(a, clean: Callable[[object], list] | None = None, all_param: str | No
     from fastapi import HTTPException
 
     from . import all_types, clean_value
-    from .columns import listed, parse_ranges, searched
+    from .columns import listed, none_or_any, parse_ranges, searched, with_none
     attr_id, on_prompt, many = a.id, a.on_prompt, a.many
     t = all_types().get(a.type)
     match = t.match if t else "exact"
@@ -172,19 +172,22 @@ def stored(a, clean: Callable[[object], list] | None = None, all_param: str | No
         vals, spans = f.picked.get(attr.key) or [], parse_ranges(f.extra.get(ranges, "")) if ranges else []
         if not vals and not spans:
             return None
-        if match == "prefix":
-            return where_path(attr_id, on_prompt, vals)
-        parts, args = [], []
+        every = bool(mode) and f.extra.get(mode, "any") == "all"
+        vals, parts, args = none_or_any(vals, *has(attr))
         if vals:
             try:
-                w, x = where_any(attr_id, on_prompt, vals, all_of=bool(mode) and f.extra.get(mode, "any") == "all", numeric=match == "number")
+                w, x = where_path(attr_id, on_prompt, vals) if match == "prefix" else where_any(attr_id, on_prompt, vals, all_of=every, numeric=match == "number")
             except ValueError:
                 raise HTTPException(400, f"{attr.label} must be a number.") from None
             parts.append(w); args += x
         if spans:
             w, x = where_ranges(attr_id, on_prompt, spans)
             parts.append(w); args += x
-        return "(" + " OR ".join(parts) + ")", args
+        return "(" + (" AND " if every else " OR ").join(f"({p})" for p in parts) + ")", args
+
+    def has(_attr) -> tuple[str, list]:
+        # asked image by image, two lookups each: most images are on one side or the other, and a page needs only the first
+        return f"EXISTS (SELECT 1 {effective(attr_id, on_prompt)} WHERE v.value IS NOT NULL)", []
 
     def values(attr, c, extra):
         from .. import users
@@ -223,7 +226,7 @@ def stored(a, clean: Callable[[object], list] | None = None, all_param: str | No
     params = (Param(mode, "any", mode=True),) if mode else ()  # several picked: images with any of them (the default), or all of them
     params += (Param(ranges, check=parse_ranges, narrows=True),) if ranges else ()
     from . import sorting
-    return Hooks(where=where, facet=listed(), values=searched(values), read=read, set=set_, stored=True, clean=keep,
+    return Hooks(where=where, facet=with_none(listed(), has), values=searched(values), read=read, set=set_, stored=True, clean=keep,
                  axis=lambda _a: as_json(attr_id, on_prompt), params=params,
                  key=sorting.edge(effective(attr_id, on_prompt) + " WHERE v.value IS NOT NULL", "v.value", match == "number"))
 

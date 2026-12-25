@@ -2028,7 +2028,7 @@ def test_attributes_of_ones_own(own_attributes_gone):
         assert anime["total"] == same and all(i["attrs"]["style"] == {"value": "anime", "own": False} for i in anime["items"])
         assert c.get("/api/images", params={"style": ["photo"]}).json()["total"] == 1
         vals = {o["value"]: o["count"] for o in c.get("/api/facets").json()["values"]["style"]["items"]}
-        assert vals == {"anime": same, "photo": 1}
+        assert vals.pop("(none)") > 0 and vals == {"anime": same, "photo": 1}  # and the images without one
         assert c.get("/api/facets/style", params={"q": "pho"}).json()["total"] == 1
         nav = {p["hash"]: p["span"] for p in c.get("/api/prompt-nav", params={"axis": "style"}).json()}  # an axis to compare by
         assert nav[one["prompt_hash"]] == 1 and nav[other["prompt_hash"]] == 2  # its own value beside its prompt's none

@@ -3,7 +3,7 @@ is in the trash, what automatic enhancement decided."""
 from __future__ import annotations
 
 from .. import Attribute, Hooks, Module, Param, Show
-from ..columns import entries, listed, searched
+from ..columns import entries, listed, none_or_any, searched, with_none
 from ...states import IMG
 
 S = "system"
@@ -12,8 +12,15 @@ AUTO_STATE = "(SELECT state FROM auto WHERE auto.image_id = images.id)"  # autom
 
 
 def _auto_where(attr, f):
-    vals = f.picked.get(attr.key) or []
-    return (f"{AUTO_STATE} IN ({','.join('?' * len(vals))})", list(vals)) if vals else None
+    vals, parts, args = none_or_any(f.picked.get(attr.key) or [], *_judged(attr))
+    if vals:
+        parts.append(f"{AUTO_STATE} IN ({','.join('?' * len(vals))})")
+        args += vals
+    return (f"({' OR '.join(parts)})", args) if parts else None
+
+
+def _judged(attr) -> tuple[str, list]:
+    return f"{AUTO_STATE} IS NOT NULL", []
 
 
 def _auto_values(attr, c, extra):
@@ -87,8 +94,8 @@ def _auto_counts():
 MODULE = Module("core_status", "Status", builtin=True, required=True, attributes=(
     Attribute("kind", "Type", "choice", S, required=True, options={"choices": KINDS, "default": DEFAULT_KIND}, show=Show(sidebar=1),
               hooks=Hooks(where=_kind_where, picks=False, params=(Param("kind", check=_check_kind),))),
-    Attribute("auto", "Auto enhance", "choice", S, fixed=True, options={"choices": AUTO}, show=Show(sidebar=40),
-              hooks=Hooks(where=_auto_where, facet=listed(), values=searched(_auto_values), axis=lambda a: AUTO_STATE,
+    Attribute("auto", "Auto enhance", "choice", S, fixed=True, options={"choices": AUTO, "none": "not judged"}, show=Show(sidebar=40),
+              hooks=Hooks(where=_auto_where, facet=with_none(listed(), _judged, kept=False), values=searched(_auto_values), axis=lambda a: AUTO_STATE,
                           counts=_auto_counts(), tables={"auto": ("I.id = {r}.image_id", ("image_id", "state"))})),
     Attribute("made", "Generated", "date", S, show=Show(sidebar=120, panel=True, sort=10),
               hooks=Hooks(where=_made_where, picks=False, params=(Param("made", check=_check_made, narrows=True),), key=lambda a, f, desc: "made_at")),

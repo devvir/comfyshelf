@@ -81,7 +81,7 @@ test('root\'s password, other devices, a user with a space of their own, a share
   await expect(p3.getByRole('menu').getByText('View as')).toHaveCount(0);  // root's alone
   await p3.getByRole('menuitem', { name: FAMILY }).click();
   await p3.getByRole('banner').getByRole('button', { name: 'Menu' }).click();  // what is root's is not in her menu; Log out is
-  await expect(p3.getByRole('menu').getByRole('menuitem')).toHaveText(['Tools', 'Library', 'Settings', 'Documentation', 'Log out']);
+  await expect(p3.getByRole('menu').getByRole('menuitem')).toHaveText(['Tools', 'Library', 'Settings', 'Shortcuts', 'Documentation', 'Log out']);
   await p3.keyboard.press('Escape');
   await expect(p3.getByRole('button', { name: 'Switch space' })).toContainText(FAMILY);
   await menu(p3, 'Settings');

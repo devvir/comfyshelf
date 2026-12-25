@@ -2122,8 +2122,22 @@ test('an enhanced image is described as its original, and stacks with it by Enha
   await expect.poll(async () => (await same()).length, { timeout: 30_000 }).toBe(1);
   const made = (await same())[0];
   expect([made.seed, made.steps, made.cfg, made.sampler]).toEqual([it.seed, it.steps, it.cfg, it.sampler]);  // the original's, not the pass's
-  // Stack by Enhanced: the original and its enhanced version fold into one card
   await page.goto('/#tab=gallery');
+  // The filter starts with the images not enhanced: picking it leaves the enhanced ones out, and is found by typing
+  const ids = async (enhanced: string) => ((await (await request.get('/api/images', { params: { limit: 500, enhanced: [enhanced] } })).json()).items as { id: number }[]).map(x => x.id);
+  const none = await ids('(none)'), any = await ids('(any)');
+  expect(any).toContain(made.id);
+  expect(none).not.toContain(made.id);
+  const search = page.getByLabel('Search enhanced');
+  await search.click();
+  await expect(page.getByRole('option').first()).toHaveText(/^not enhanced/);
+  const listed = page.waitForResponse(r => r.url().includes('/api/images?') && decodeURIComponent(r.url()).includes('enhanced=(none)') && r.ok());
+  await search.fill('not enh');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Remove not enhanced' })).toBeVisible();
+  await listed;
+  await page.getByRole('button', { name: 'Remove not enhanced' }).click();
+  // Stack by Enhanced: the original and its enhanced version fold into one card
   await page.getByRole('button', { name: 'Stack by' }).click();
   await page.getByRole('menuitemcheckbox', { name: 'Enhanced' }).click();
   await page.keyboard.press('Escape');

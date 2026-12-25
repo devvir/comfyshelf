@@ -233,3 +233,39 @@ def test_a_filter_about_images_is_left_out_while_videos_are_listed_and_kept_pick
     assert sql("videos") == Filter({}, {"kind": "videos"}).where()[0]
     assert sql("images") != Filter({}, {"kind": "images"}).where()[0] and sql("all") != Filter({}, {"kind": "all"}).where()[0]
     assert Filter({}, {}).kind == "images"
+
+
+def test_a_filter_offers_the_images_without_a_value_and_those_with_any(tmp_path):
+    """Not enhanced: counted among the files listed, and what is picked is what was counted. The same for tags (an
+    image's own "none" counts as none, its prompt's as its own) and for automatic enhancement's decisions."""
+    from app import counts, db, facets
+    from app.attributes import storage
+    from app.attributes.filtering import Filter
+    db._local.__dict__.clear()
+    db.init(tmp_path / "n.sqlite")
+    counts._kept.clear()
+    c = db.connect()
+    for sha, prompt, path, meta in (("a", "p1", "a.png", 1), ("b", "p1", "b.png", 1), ("c", "p2", "c.png", 1), ("d", "p2", "d.mp4", 1), ("e", None, "e.png", 0)):
+        c.execute("INSERT INTO images (sha256, size, mtime_ns, path, made_at, has_meta, prompt_hash, profile, kind) VALUES (?, 0, 0, ?, 1, ?, ?, 0, ?)", (sha, path, meta, prompt, "videos" if path.endswith("mp4") else "images"))
+    c.commit()
+    offered = lambda key, extra=None, picked=None: {o["value"]: o["count"] for o in facets.sidebar(c, Filter(picked or {}, {"meta": "with", **(extra or {})}))["values"][key]["items"]}  # noqa: E731
+
+    def shown(key, vals, extra=None):
+        w, a = Filter({key: vals}, {"meta": "with", **(extra or {})}).where()
+        return "".join(r[0] for r in c.execute(f"SELECT sha256 FROM images WHERE {w} ORDER BY sha256", a))
+    assert offered("enhanced") == {}  # nothing enhanced yet: nothing to tell apart
+    storage.put(c, "enhanced", 0, "image", ["a"], ["face"])
+    c.commit()
+    assert list(offered("enhanced").items()) == [("(none)", 2), ("(any)", 1), ("face", 1)]  # b and c: the video is not listed, e has no metadata
+    assert [o["label"] for o in facets.sidebar(c, Filter({}, {}))["values"]["enhanced"]["items"][:2]] == ["not enhanced", "enhanced, any way"]
+    assert (shown("enhanced", ["(none)"]), shown("enhanced", ["(any)"]), shown("enhanced", ["(none)", "face"])) == ("bc", "a", "abc")
+    assert offered("enhanced", {"kind": "all", "meta": ""})["(none)"] == 4 == len(shown("enhanced", ["(none)"], {"kind": "all", "meta": ""}))
+    assert facets.all_values(c, "enhanced") == [{"value": "face", "count": 1, "label": None}]  # not a value to give an image
+    storage.put(c, "tags", 0, "prompt", ["p1"], ["sunny"])
+    storage.put(c, "tags", 0, "image", ["b"], [])  # its own "none", over its prompt's
+    c.execute("INSERT INTO auto (image_id, state) SELECT id, 'passed' FROM images WHERE sha256 = 'a'")
+    c.commit()
+    assert offered("tag") == {"(none)": 2, "sunny": 1} and shown("tag", ["(none)"]) == "bc"
+    assert shown("tag", ["(none)", "sunny"], {"tagmode": "all"}) == ""  # both at once: no image
+    assert offered("auto")["(none)"] == 2 and shown("auto", ["(none)"]) == "bc"
+    db.release()

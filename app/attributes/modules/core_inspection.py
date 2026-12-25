@@ -10,7 +10,7 @@ from ...inspection.flaws import FLAWS
 IMAGES = ("images",)  # Inspect checks pictures only
 
 MODULE = Module("core_inspection", "Inspection", builtin=True, attributes=(
-    attribute("checked", "Checked", "choice", options={"choices": {"clean": "clean", "flagged": "flagged"}},
+    attribute("checked", "Checked", "choice", options={"choices": {"clean": "clean", "flagged": "flagged"}, "none": "not checked"},
               show=Show(sidebar=35, panel=True, axis=True), kinds=IMAGES),
-    attribute("flaws", "Flaws", "choice", many=True, options={"choices": dict(FLAWS)}, show=Show(sidebar=36, panel=True, axis=True), kinds=IMAGES),
+    attribute("flaws", "Flaws", "choice", many=True, options={"choices": dict(FLAWS), "none": "none noted", "any": "any flaw"}, show=Show(sidebar=36, panel=True, axis=True), kinds=IMAGES),
 ))

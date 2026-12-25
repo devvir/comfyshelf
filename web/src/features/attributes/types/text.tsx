@@ -14,6 +14,7 @@ import { setSel } from '../selection';
 import type { EditorProps, FilterProps, TypeUI } from '../ui';
 
 const NONE: string[] = [];
+const WHOLE = ['(none)', '(any)'];  // app/attributes/columns.py: with_none
 
 /** Values and ranges typed into a filter, kept in the address under a name: whole numbers ("2-8,100": seeds) or,
  * with decimal, any numbers ("0.2, 0-0.3"). */
@@ -46,7 +47,9 @@ export function Searched({ a, facet }: FilterProps) {
   const picked = useUi(u => u.f[a.key]) ?? NONE;
   const [q, setQ] = useState('');
   const { data } = useFacetValues(a.key, q, false);
-  const items = (q ? data?.items ?? [] : facet.items) as FacetItem[];
+  // the images with no value, or with any (the server's first two): searched by their names, with the values found
+  const whole = (facet.items as FacetItem[]).filter(o => WHOLE.includes(String(o.value)));
+  const items = (q ? [...whole.filter(o => String(o.label).toLowerCase().includes(q.trim().toLowerCase())), ...data?.items ?? []] : facet.items) as FacetItem[];
   const options: PickOption[] = items.map(o => ({ value: String(o.value), label: o.label || num(o.value), count: o.count }));
   const names = new Map(options.map(o => [o.value, o.label!]));
   const ranges = a.params.find(p => p.narrows);
