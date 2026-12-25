@@ -1,5 +1,5 @@
 """Wan's specialised models: camera moves and control from a video (Wan 2.2 Fun), speech to video (Wan 2.2 S2V), a
-picture moved by a video (Wan Animate 2), and Wan 2.1's VACE, WanMove and InfiniteTalk. The settings of ComfyUI's
+picture moved by a video (Wan Animate 2), and Wan 2.1's own models, VACE, WanMove and InfiniteTalk. The settings of ComfyUI's
 own templates for each."""
 from __future__ import annotations
 
@@ -19,6 +19,8 @@ MODELS = {
     "wan_animate_2_distill_int8_convrot.safetensors": (
         "diffusion_models", "https://huggingface.co/Comfy-Org/Wan-Animate-2/resolve/main/diffusion_models/wan_animate_2_distill_int8_convrot.safetensors"),
     "Wan2_1_VAE_bf16.safetensors": ("vae", f"{KJ}/WanVideo_comfy/resolve/main/Wan2_1_VAE_bf16.safetensors"),
+    "wan2.1_i2v_480p_14B_fp8_scaled.safetensors": ("diffusion_models", f"{R21}/diffusion_models/wan2.1_i2v_480p_14B_fp8_scaled.safetensors"),
+    "wan2.1_t2v_14B_fp8_scaled.safetensors": ("diffusion_models", f"{R21}/diffusion_models/wan2.1_t2v_14B_fp8_scaled.safetensors"),
     "wan2.1_vace_14B_fp16.safetensors": ("diffusion_models", f"{R21}/diffusion_models/wan2.1_vace_14B_fp16.safetensors"),
     "Wan21_CausVid_14B_T2V_lora_rank32.safetensors": ("loras", f"{KJ}/WanVideo_comfy/resolve/main/Wan21_CausVid_14B_T2V_lora_rank32.safetensors"),
     "Wan21-WanMove_fp8_scaled_e4m3fn_KJ.safetensors": ("diffusion_models", f"{KJ}/WanVideo_comfy_fp8_scaled/resolve/main/WanMove/Wan21-WanMove_fp8_scaled_e4m3fn_KJ.safetensors"),

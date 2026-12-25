@@ -115,6 +115,9 @@ def test_a_family_starts_on_a_model_of_yours_with_its_usual_template(mine, monke
     assert info["model"] == own and "wan22_image_to_video.json" in info["workflow"]
     old = converting.by_kind("i2v", "LTX/ltx-2-19b-dev-fp8.safetensors", "ltx", None, [])[0]
     assert old["path"].endswith("/ltx2_image_to_video.json")  # its own generation's, not the newest
+    for kind in ("i2v", "t2v"):  # one model for the whole video, not Wan 2.2's pair, nor the one for motion paths
+        old = converting.by_kind(kind, "Wan/Wan2.1_14B_FusionX.safetensors", "wan", None, [])[0]
+        assert "/wan21_" in old["path"] and old["path"].endswith(("wan21_image_to_video.json", "wan21_text_to_video.json"))
     t2v = "Wan/mySmooth_t2v_high.safetensors"
     assert "wan22_text_to_video.json" in ask(mine, workflow="kind:t2v", model=t2v)["workflow"]
 
