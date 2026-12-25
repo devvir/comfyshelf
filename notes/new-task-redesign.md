@@ -186,4 +186,8 @@ Custom, below ours, where the family and the kind suit. ComfyShelf never picks o
 workflow of its own for the model. What it makes is told from the job it lays out, so a picture that only guides it (a
 ControlNet's) does not make it "image to image".
 
-Not done here: sharing them between spaces, and offering them in Convert to video (that menu is to be redone).
+Not done here: sharing them between spaces.
+
+**Convert to video** followed: its menu lists families and Custom, not templates, and opens New task for image to video
+on that family. The long versions are the Length. Tools only says which families are shown and in what order. The lists
+of templates users had made were dropped (migration 0082).

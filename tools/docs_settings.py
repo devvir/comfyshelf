@@ -37,6 +37,8 @@ def _default(path: str, f) -> str:
         return "None"
     if isinstance(v, bool):
         return "On" if v else "Off"
+    if x["kind"] == "video_menu":
+        return "Every family, then Custom"
     if isinstance(v, list):
         if v and all(isinstance(i, dict) for i in v):
             return f"{len(v)} entries"

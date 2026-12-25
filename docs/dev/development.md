@@ -340,9 +340,12 @@ ones, or a list. Settings the window does not change are queued as the window sh
 `app/routes/applying.py`.
 
 Convert to video (`app/converting.py`) needs no key. A template that takes one picture (`LoadImage`) and saves a video,
-with no video in, is listed by its nodes. New task opens it as the workflow `template:<path>`
-(`generate.choose`). Each picture is put in the template's picture input and handed to the engine as its jobs are
-queued. Each user's menu entries are the setting `convert.menu.entries`.
+with no video in, is found by its nodes, and its family is in the menu. An entry opens New task as `kind:i2v?family=wan`:
+that kind of task, starting on that family. Each picture is put in the template's picture input and handed to the engine
+as its jobs are queued. Which families each user sees is the setting `convert.menu.families`.
+
+`"usual": true` marks the template a family is normally used with, for a kind that has several. New task starts on it,
+and a finetune with no template of its own uses it. A template with a `length` is a usual one already.
 
 Two more keys, used by Fix face and Replace person (`tools/template_specs/video/wan21_fix_face.py`, `wan22_fix_identity.py`):
 

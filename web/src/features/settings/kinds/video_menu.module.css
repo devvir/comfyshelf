@@ -1,0 +1,4 @@
+/* each entry: its handle, its name, and whether it is shown */
+.list { display: flex; flex-direction: column; gap: 6px; max-width: 360px; }
+.entry { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--cs-line); border-radius: 6px; }
+.name { flex: 1; min-width: 0; }

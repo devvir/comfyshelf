@@ -6,6 +6,8 @@ export const K = {
   build: 'build',
   canvasNodes: 'canvas-nodes',
   canvasWorkflows: 'canvas-workflows',
+  convertFamilies: 'convert-families',
+  convertCustom: 'convert-custom',
   comfyOptions: 'comfy-options',
   downloads: 'downloads',
   engine: 'engine',

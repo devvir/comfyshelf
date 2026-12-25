@@ -2478,89 +2478,80 @@ test('a filter about images is shown off while videos are listed, and applies ag
   await expect(cards(page)).toHaveCount(1);  // picked as it was
 });
 
-test('Convert to video: a picture\'s menu offers your templates; New task opens with one; Tools lists them', async ({ page }) => {
+test('Convert to video: a family opens New task on it, for one picture or several; a longer video is made in parts', async ({ page }) => {
   await page.goto('/#tab=gallery');
-  await cards(page).first().click({ button: 'right' });
-  await menu(page).getByText('Convert to video', { exact: true }).hover();
-  const entry = menu(page).getByText('Wan 2.2, 4 steps...', { exact: true });
-  await expect(entry).toBeVisible();
-  await expect(menu(page).getByRole('menuitem', { name: 'Wan 2.2, 4 steps...' })).toHaveAttribute('title', /Describe what moves/);  // its description on hover
-  await entry.click();
+  const wan = async (label = 'Convert to video', card = 0) => {
+    await cards(page).nth(card).click({ button: 'right' });
+    await menu(page).getByText(label, { exact: true }).hover();
+    await menu(page).getByText('Wan...', { exact: true }).click();
+  };
+  await wan();
   const task = page.getByRole('dialog', { name: 'New task' });
-  await expect(task.getByText('Image to video (Wan 2.2, 4 steps)')).toBeVisible();  // the template, named by its title
+  await expect(task.getByText('Image to video (Wan 2.2, 4 steps)')).toBeVisible();  // the family's usual template, named by its title
   await expect(task.getByText(/wan2\.2_i2v_high_noise_14B_fp8_scaled/).first()).toBeVisible();  // this engine has no Wan: its files offered
   // the picture's prompt is SDXL tags, which Wan does not read: the prompt starts empty, the tags shown in it until typed over
   const field = task.getByLabel('Prompt', { exact: true });
   await expect(field).toHaveValue('');
   expect(await field.getAttribute('placeholder')).toBeTruthy();
-  // several pictures: the template is for all of them, with its own model and its parts' prompts
+  // several pictures: for all of them, with the family's model; a story from your words is one of its workflows
   await page.reload();
   await cards(page).nth(0).click({ modifiers: ['Control'] });
   await cards(page).nth(1).click({ modifiers: ['Control'] });
-  await cards(page).nth(1).click({ button: 'right' });
-  await menu(page).getByText('Convert 2 to video', { exact: true }).hover();
-  await menu(page).getByText('Wan 2.2, a story in 3 parts...', { exact: true }).click();
-  await expect(task.getByText(/A story in 3 parts/)).toBeVisible();
+  await wan('Convert 2 to video', 1);
   await expect(task.getByRole('combobox', { name: 'Model' })).toHaveValue(/wan2\.2_i2v_high_noise/);  // the template's model, not the pictures'
-  await expect(task.getByText('Your words', { exact: true })).toBeVisible();  // one story: the prompt helper writes each part's prompt from it
   await expect(task.getByText("Each image's own")).toHaveCount(0);  // the pictures' LoRAs are not the video model's: only those listed here
-  // a long video: Parts, with its length, and a prompt for each part
+  const more = page.getByRole('dialog', { name: 'More settings' });
+  await task.getByRole('button', { name: /More settings/ }).click();
+  await more.getByRole('combobox', { name: 'Workflow' }).click();
+  await page.getByRole('option', { name: /A story in 3 parts/ }).click();
+  await more.getByRole('button', { name: 'Done' }).click();
+  await expect(task.getByText('Your words', { exact: true })).toBeVisible();  // one story: the prompt helper writes each part's prompt from it
+  // longer than one go is good for: in parts, with a prompt for each
   await page.reload();
-  await cards(page).first().click({ button: 'right' });
-  await menu(page).getByText('Convert to video', { exact: true }).hover();
-  await menu(page).getByText('Long video, a prompt per part...', { exact: true }).click();
+  await wan();
   const parts = task.getByRole('textbox', { name: 'Parts' });
-  await expect(parts).toHaveValue('4');
   const seconds = task.getByRole('textbox', { name: 'Seconds' }), how = task.getByRole('radiogroup', { name: 'How it is made' });
-  await expect(seconds).toHaveValue('19.3');
-  await parts.fill('12');
-  await expect(seconds).toHaveValue('57.3');  // 81 frames, then 76 more for each part, at 16 a second
-  await expect(task.getByText(/Long video, a prompt per part/)).toBeVisible();
-  await expect(task.getByLabel('Negative', { exact: true })).toBeVisible();
-  await task.getByRole('button', { name: 'Next prompt' }).click();
-  await expect(task.getByText('2 of 12')).toBeVisible();
-  await expect(task.getByLabel('Negative', { exact: true })).toBeVisible();  // every part's: the one negative they share
-  // in one go, the window is the short template's; more seconds than that is good for, and it is made in parts again
-  await how.getByText('In one go').click();
-  await expect(task.getByText('Image to video (Wan 2.2, 4 steps)')).toBeVisible();
+  await field.fill('a dog runs');
   await expect(seconds).toHaveValue('5');
   await expect(parts).toHaveCount(0);
-  await page.reload();
-  await cards(page).first().click({ button: 'right' });
-  await menu(page).getByText('Convert to video', { exact: true }).hover();
-  await menu(page).getByText('Wan 2.2, 4 steps...', { exact: true }).click();
-  await task.getByLabel('Prompt', { exact: true }).fill('a dog runs');
-  await expect(seconds).toHaveValue('5');
   await seconds.fill('12');
   await seconds.press('Enter');
   await expect(parts).toHaveValue('3');
   await expect(task.getByText(/Long video, a prompt per part/)).toBeVisible();
+  await parts.fill('12');
+  await expect(seconds).toHaveValue('57.3');  // 81 frames, then 76 more for each part, at 16 a second
+  await expect(task.getByLabel('Negative', { exact: true })).toBeVisible();
   await task.getByRole('button', { name: 'Next prompt' }).click();
-  await expect(task.getByText('2 of 3')).toBeVisible();
+  await expect(task.getByText('2 of 12')).toBeVisible();
   await expect(task.locator('textarea:visible').first()).toHaveValue('a dog runs');  // not the template's own example
+  await expect(task.getByLabel('Negative', { exact: true })).toBeVisible();  // every part's: the one negative they share
+  await how.getByText('In one go').click();
+  await expect(task.getByText('Image to video (Wan 2.2, 4 steps)')).toBeVisible();
+  await expect(seconds).toHaveValue('5');
+  await expect(parts).toHaveCount(0);
+});
+
+test('Convert to video, in Tools: a family hidden or moved is so in the menu; your own workflows are under Custom', async ({ page, request }) => {
+  const template = await (await request.get('/api/canvas/template?path=local:shelf/Video/wan22_image_to_video.json')).json();
+  expect((await request.put('/api/canvas/workflow', { data: { path: 'my camera', workflow: template } })).ok()).toBe(true);
   await page.goto('/#tab=tools&tool=convert');
-  await page.reload();  // New task closed
-  // Tools: the entries, in order; a template that fits added, named and described; one removed
-  const names = page.getByRole('textbox', { name: 'Name' });
-  await expect(names).toHaveCount(10);  // Wan 2.2's three, the two long Wan videos, LTX-2.5's two, MiniMax H3's two and FastH3
-  await expect(names.first()).toHaveValue('Wan 2.2, 4 steps');
-  await page.getByRole('combobox', { name: 'Add a template' }).click();
-  await page.getByRole('option', { name: /Longer video in parts/ }).click();
-  await expect(names).toHaveCount(11);
-  await names.nth(10).fill('Wan 2.2, 15 s');
-  await names.nth(10).blur();
-  await page.getByRole('button', { name: 'Remove Wan 2.2, more variety' }).click();
-  await expect(names).toHaveCount(10);
-  await page.reload();
-  await expect(names).toHaveCount(10);
-  await expect(names.nth(9)).toHaveValue('Wan 2.2, 15 s');  // kept
+  const shown = (name: string) => page.getByRole('switch', { name: `Show ${name}`, exact: true });
+  await expect(shown('Wan')).toBeChecked();
+  await expect(shown('Custom')).toBeChecked();
+  await shown('LTX').click();
+  await expect(shown('LTX')).not.toBeChecked();
+  await expect.poll(async () => (await (await request.get('/api/prefs')).json()).find((p: { key: string }) => p.key === 'convert.menu.families').value).toContain('-ltx');
   await page.goto('/#tab=gallery');
+  await page.reload();
   await cards(page).first().click({ button: 'right' });
   await menu(page).getByText('Convert to video', { exact: true }).hover();
-  await expect(menu(page).getByText('Wan 2.2, 15 s...', { exact: true })).toBeVisible();
-  await expect(menu(page).getByText('Wan 2.2, more variety...', { exact: true })).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await page.request.put('/api/prefs', { data: { key: 'convert.menu.entries', value: null } });  // back to the entries everyone starts with
+  await expect(menu(page).getByText('Wan...', { exact: true })).toBeVisible();
+  await expect(menu(page).getByText('LTX...', { exact: true })).toHaveCount(0);
+  await menu(page).getByText('Custom', { exact: true }).hover();
+  await menu(page).getByText('my camera...', { exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'New task' }).getByText(/my camera/).first()).toBeVisible();
+  await request.put('/api/prefs', { data: { key: 'convert.menu.families', value: null } });
+  await request.delete('/api/canvas/workflow?path=my camera');
 });
 
 test('Fix face: the face is clicked on the first frame before it can be queued; Replace person is the other way', async ({ browser }) => {
@@ -3069,7 +3060,7 @@ test('New task with a template the busy engine could not read yet: it says so, t
   await page.goto('/#tab=gallery');
   await cards(page).first().click({ button: 'right' });
   await menu(page).getByText('Convert to video', { exact: true }).hover();
-  await menu(page).getByText('Wan 2.2, 4 steps...', { exact: true }).click();
+  await menu(page).getByText('Wan...', { exact: true }).click();
   const task = page.getByRole('dialog', { name: 'New task' });
   await expect(task.getByText(/could not be read\. Trying again/)).toBeVisible();
   await expect(task.getByText('Image to video (Wan 2.2, 4 steps)')).toBeVisible({ timeout: 10_000 });  // the template, never the picture's own

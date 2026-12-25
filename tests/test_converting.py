@@ -4,14 +4,14 @@ import json
 import pytest
 from pathlib import Path
 
-from app import converting, db, generate, jobqueue, prefs
+from app import converting, db, generate, jobqueue
 from tests.test_generate import _template, env  # noqa: F401 - the fixture
 
 ROOT = Path(__file__).resolve().parent.parent / "templates"
 
 
 def test_the_templates_that_make_a_video_from_one_picture_are_found_by_their_nodes():
-    found = {c["path"]: c for c in converting.candidates()}
+    found = {t["path"] for t in converting.of_kind("i2v")}
     assert "local:shelf/Video/wan22_image_to_video.json" in found and "local:shelf/Video/wan22_story_3_parts.json" in found
     assert not any("extend" in p or "fix_identity" in p or "slower" in p for p in found)  # a video in: not from a picture
     assert not any("/Basics/" in p for p in found)  # pictures out
@@ -24,12 +24,6 @@ def test_the_templates_that_make_a_video_from_one_picture_are_found_by_their_nod
         raise AssertionError("read a template that needs a sound")
     except ValueError as e:
         assert str(e).startswith("This template needs a sound file as well as the picture.")
-    first = found["local:shelf/Video/wan22_image_to_video.json"]
-    assert first["title"] and first["description"]
-    for e in prefs.default("convert.menu.entries"):  # every entry shipped is one of them
-        assert e["path"] in found and e["name"] and e["description"]
-    assert converting.makes_video_from_a_picture({"1": {"class_type": "LoadImage"}, "2": {"class_type": "SaveVideo"}})
-    assert not converting.makes_video_from_a_picture({"1": {"class_type": "LoadImage"}, "2": {"class_type": "LoadImage"}, "3": {"class_type": "SaveVideo"}})
 
 
 def _has_wan(monkeypatch, folder: str = ""):
@@ -165,12 +159,6 @@ def test_a_long_h3_video_is_one_video_made_a_window_at_a_time(env, monkeypatch):
     for words, why in (("She waves.", "not written in parts"), (prompt_parts.write(["a", "b"]), "has 2 parts and the video has 17")):
         with pytest.raises(generate.GenError, match=why):
             generate.plan(c, row, ask | {"prompt": {"positive": words}}, client)
-
-def test_the_shipped_entries_name_templates_that_exist():
-    for e in prefs.default("convert.menu.entries"):
-        rid, _, rel = e["path"].removeprefix("local:").partition("/")
-        assert (ROOT / rel).is_file(), e["path"]
-        assert converting.makes_video_from_a_picture(json.loads((ROOT / rel).read_text()))
 
 
 def test_a_batch_makes_each_picture_s_own_video(env, monkeypatch):  # noqa: F811

@@ -55,6 +55,7 @@ export type ShelfWorkflow = S['ShelfWorkflow'];
 export type FamilyWorkflows = S['FamilyWorkflows'];
 export type WorkflowsOverview = S['WorkflowsOverview'];
 export type WorkflowFile = S['WorkflowFile'];
+export type VideoMenuEntry = S['VideoMenuEntry'];
 export type PromptRow = S['PromptRow'];
 export type InspectInfo = S['InspectInfo'];
 export type InspectChecker = S['InspectChecker'];

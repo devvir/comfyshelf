@@ -470,48 +470,17 @@ class Auto(Page):
     upscale: Upscale = section(Upscale, "Upscale")
 
 
-class VideoTemplate(BaseModel):  # an entry of a picture's Convert to video menu (app/converting.py)
-    path: Annotated[str, AfterValidator(str.strip), Field(min_length=1, max_length=400)]  # the template (templates.file)
-    name: Annotated[str, AfterValidator(str.strip), Field(min_length=1, max_length=60)]   # the menu entry
-    description: Annotated[str, AfterValidator(str.strip), Field(max_length=800)] = ""     # shown on hovering it
-
-
-VideoTemplates = Annotated[list[VideoTemplate], Field(max_length=20)]
-_VIDEO = "local:shelf/Video/"
-VIDEO_TEMPLATES = [
-    {"path": _VIDEO + "wan22_image_to_video.json", "name": "Wan 2.2, 4 steps",
-     "description": "About 5 seconds from the picture, quick. The picture is the first frame. Describe what moves and how the camera moves."},
-    {"path": _VIDEO + "wan22_image_to_video_varied.json", "name": "Wan 2.2, more variety",
-     "description": "About 5 seconds that differ more from seed to seed and follow the prompt closer. Slower than 4 steps."},
-    {"path": _VIDEO + "wan22_story_3_parts.json", "name": "Wan 2.2, a story in 3 parts",
-     "description": "About 15 seconds told in your own words, in any language. The story is split into 3 parts of about 5 seconds each."},
-    *(LONG_VIDEOS := [
-        {"path": _VIDEO + "wan22_long_video_svi.json", "name": "Long video, a prompt per part",
-         "description": "Any length, in parts of about 5 seconds, each with its own prompt. The same person and clothes from start to end. Wan 2.2 with SVI."},
-        {"path": _VIDEO + "wan22_long_story_svi.json", "name": "Long story from your words",
-         "description": "Any length, told once in your own words. The story is split into parts of about 5 seconds. The same person and clothes from start to end. Wan 2.2 with SVI."},
-    ]),
-    *(LTX_VIDEOS := [
-        {"path": _VIDEO + "ltx25_image_to_video.json", "name": "LTX-2.5, with sound",
-         "description": "About 5 seconds with its sound: voices, the place, music. Describe what moves and what is heard."},
-        {"path": _VIDEO + "ltx25_long_video.json", "name": "Long video with sound (LTX-2.5)",
-         "description": "Any length with its sound, in parts of 8 seconds, each with its own prompt. The motion goes on from part to part."},
-    ]),
-    *(H3_VIDEOS := [
-        {"path": _VIDEO + "h3_image_to_video.json", "name": "MiniMax H3, with sound",
-         "description": "About 5 seconds with stereo sound. Describe what happens in order, the camera and the audio."},
-        {"path": _VIDEO + "h3_long_video.json", "name": "Long video with sound (MiniMax H3)",
-         "description": "Up to about a minute with stereo sound, made as one video with no seams. The prompt is written in numbered parts, one for each stretch of the video. New task can split a story into parts."},
-    ]),
-    *(FAST_H3_VIDEOS := [
-        {"path": _VIDEO + "fasth3_image_to_video.json", "name": "MiniMax H3 fast, with sound",
-         "description": "FastH3: MiniMax H3 in 8 steps, a few times faster. About 5 seconds with stereo sound."},
-    ]),
-]
+def _menu(v) -> list[str]:
+    """Each entry once: its name, or -name for one that is not shown."""
+    out: dict[str, str] = {}
+    for x in _names(v):
+        out.setdefault(x.removeprefix("-"), x)
+    return [x for x in out.values() if len(x) <= 60][:100]
 
 
 class ConvertMenu(Section):
-    entries: VideoTemplates = S(VIDEO_TEMPLATES, "Menu entries", "video_templates", tip="The entries of a picture's Convert to video menu, in order. Each opens New task with its template.")
+    families: Annotated[list[str], BeforeValidator(_menu)] = S([], "Menu", "video_menu", tip="The model families a picture's Convert to video menu offers, in order. "
+                                                               "Custom holds the workflows you saved that start from an image. A new family is added at the end.")
 
 
 class Convert(Page):

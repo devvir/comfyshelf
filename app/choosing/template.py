@@ -3,6 +3,7 @@ keeps to that template's family, or for a kind ("kind:t2v", the + button), where
 template for the model is used."""
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 from .. import canvas, comfymeta, converting, defaults, families, media, saved, templates
@@ -34,7 +35,26 @@ def customs(ask: Ask, kind: str, family: str | None, way: Way | None = None) -> 
 
 def _kind(ask: Ask) -> str | None:
     """The kind the window was opened for, if it was."""
-    return next((x[len(KIND):] for x in (ask.name, ask.origin) if x and x.startswith(KIND)), None)
+    return next((converting.asked_kind(x)[0] for x in (ask.name, ask.origin) if x and x.startswith(KIND)), None)
+
+
+def _starts_on(ask: Ask) -> str | None:
+    """The family the window was opened on, if it was."""
+    return next((converting.asked_kind(x)[1] for x in (ask.name, ask.origin) if x and x.startswith(KIND)), None)
+
+
+def _first_model(ask: Ask, kind: str, family: str) -> str | None:
+    """The model a window opened on a family starts with: your default for it, else the usual template's own if you have
+    it, else one of yours of that family that makes this kind. None: the template's own, offered for download."""
+    o, files = ask.offer, list(ask.offer.files)
+    yours = defaults.chosen(ask.c).get((family, kind))
+    if yours and families.present(yours, files):
+        return yours
+    here = {families.form_key(f) for f in files}
+    if any(families.form_key(t["model"]) in here for t in converting.of_kind(kind, ask.c) if t["family"] == family):
+        return None
+    mine = [f for f in files if (own := o.traits.of(f)).family == family and kind in own.kinds and own.half != "low"]
+    return min(mine, key=str.casefold, default=None)
 
 
 def _path(name: str | None) -> str | None:
@@ -52,8 +72,11 @@ def offer(ask: Ask) -> Offered:
                 ways = [Way(ask.origin, label=_title(first))]
             ways += [w for w in customs(ask, converting.kind_of(way.graph), way.anatomy.family, way) if w not in ways]
     else:
-        family = o.family_of(ask.model) or None
-        pick, suit = converting.by_kind(kind, ask.model, family, _path(ask.name), list(o.files), ask.c)
+        family, model = o.family_of(ask.model) or None, ask.model
+        if not model and (family := _starts_on(ask)):
+            model = _first_model(ask, kind, family)
+        ask = replace(ask, model=model)
+        pick, suit = converting.by_kind(kind, model, family, _path(ask.name), list(o.files), ask.c)
         if not pick and (mine := customs(ask, kind, family)):  # no template of ours, and one of yours: that one
             way = _way(ask, ask.name if any(w.name == ask.name for w in mine) else mine[0].name)
             return Offered(ask.model, family, [way if w.name == way.name else w for w in mine], way)

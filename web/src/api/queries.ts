@@ -241,6 +241,8 @@ export const refresh = {
   queue: () => Promise.all([K.queue, K.status].map(unhurried)),
   prefs: () => inv(K.prefs),
   workflows: () => inv(K.workflows, K.genTemplate),
+  /** a workflow saved, renamed or deleted on the canvas (the menus that offer them read them with nothing watching: all) */
+  savedWorkflows: () => { void inv(K.canvasWorkflows, K.genTemplate); void queryClient.invalidateQueries({ queryKey: [K.convertCustom], refetchType: 'all' }); },
   models: () => inv(K.models, K.facets, K.images),
 };
 

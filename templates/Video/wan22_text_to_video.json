@@ -25,7 +25,8 @@
     "Prompt",
     "Generate",
     "Save"
-   ]
+   ],
+   "usual": true
   }
  },
  "version": 0.4,

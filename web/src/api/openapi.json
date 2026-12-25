@@ -14434,35 +14434,6 @@
     "title": "VersionIn",
     "type": "object"
    },
-   "VideoCandidate": {
-    "additionalProperties": false,
-    "properties": {
-     "description": {
-      "title": "Description",
-      "type": "string"
-     },
-     "group": {
-      "title": "Group",
-      "type": "string"
-     },
-     "path": {
-      "title": "Path",
-      "type": "string"
-     },
-     "title": {
-      "title": "Title",
-      "type": "string"
-     }
-    },
-    "required": [
-     "path",
-     "title",
-     "description",
-     "group"
-    ],
-    "title": "VideoCandidate",
-    "type": "object"
-   },
    "VideoLength": {
     "additionalProperties": false,
     "properties": {
@@ -14498,6 +14469,30 @@
      "in_parts"
     ],
     "title": "VideoLength",
+    "type": "object"
+   },
+   "VideoMenuEntry": {
+    "additionalProperties": false,
+    "properties": {
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "workflow": {
+      "title": "Workflow",
+      "type": "string"
+     }
+    },
+    "required": [
+     "label",
+     "workflow",
+     "key"
+    ],
+    "title": "VideoMenuEntry",
     "type": "object"
    },
    "Which": {
@@ -17713,19 +17708,19 @@
     "summary": "Comfy Task"
    }
   },
-  "/api/convert/candidates": {
+  "/api/convert/custom": {
    "get": {
-    "description": "Every template, ours and yours, that takes one picture and makes a video: what a menu entry can be.",
-    "operationId": "candidates_api_convert_candidates_get",
+    "description": "The user's saved workflows that make a video from a picture. None while the engine that knows their nodes is away.",
+    "operationId": "custom_api_convert_custom_get",
     "responses": {
      "200": {
       "content": {
        "application/json": {
         "schema": {
          "items": {
-          "$ref": "#/components/schemas/VideoCandidate"
+          "$ref": "#/components/schemas/VideoMenuEntry"
          },
-         "title": "Response Candidates Api Convert Candidates Get",
+         "title": "Response Custom Api Convert Custom Get",
          "type": "array"
         }
        }
@@ -17733,7 +17728,30 @@
       "description": "Successful Response"
      }
     },
-    "summary": "Candidates"
+    "summary": "Custom"
+   }
+  },
+  "/api/convert/families": {
+   "get": {
+    "description": "Every family with a template that makes a video from a picture. No engine is asked.",
+    "operationId": "video_families_api_convert_families_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/VideoMenuEntry"
+         },
+         "title": "Response Video Families Api Convert Families Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Video Families"
    }
   },
   "/api/editor-media": {

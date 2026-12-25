@@ -388,7 +388,7 @@ In Tools, Convert to video.
 
 | Setting | Default | What it does |
 |---|---|---|
-| Menu entries | 10 entries | The entries of a picture's Convert to video menu, in order. Each opens New task with its template. |
+| Menu | Every family, then Custom | The model families a picture's Convert to video menu offers, in order. Custom holds the workflows you saved that start from an image. A new family is added at the end. |
 
 ### Inspect
 

@@ -1196,7 +1196,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/convert/candidates": {
+    "/api/convert/custom": {
         parameters: {
             query?: never;
             header?: never;
@@ -1204,10 +1204,30 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Candidates
-         * @description Every template, ours and yours, that takes one picture and makes a video: what a menu entry can be.
+         * Custom
+         * @description The user's saved workflows that make a video from a picture. None while the engine that knows their nodes is away.
          */
-        get: operations["candidates_api_convert_candidates_get"];
+        get: operations["custom_api_convert_custom_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/convert/families": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Video Families
+         * @description Every family with a template that makes a video from a picture. No engine is asked.
+         */
+        get: operations["video_families_api_convert_families_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8829,17 +8849,6 @@ export interface components {
             /** Version */
             version: string;
         };
-        /** VideoCandidate */
-        VideoCandidate: {
-            /** Description */
-            description: string;
-            /** Group */
-            group: string;
-            /** Path */
-            path: string;
-            /** Title */
-            title: string;
-        };
         /** VideoLength */
         VideoLength: {
             in_parts: components["schemas"]["PartsChoice"];
@@ -8854,6 +8863,15 @@ export interface components {
              * @enum {string}
              */
             way: "one_go" | "parts";
+        };
+        /** VideoMenuEntry */
+        VideoMenuEntry: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Workflow */
+            workflow: string;
         };
         /** Which */
         Which: {
@@ -11179,7 +11197,7 @@ export interface operations {
             };
         };
     };
-    candidates_api_convert_candidates_get: {
+    custom_api_convert_custom_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -11194,7 +11212,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VideoCandidate"][];
+                    "application/json": components["schemas"]["VideoMenuEntry"][];
+                };
+            };
+        };
+    };
+    video_families_api_convert_families_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoMenuEntry"][];
                 };
             };
         };

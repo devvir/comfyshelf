@@ -87,7 +87,7 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
   const kept = useRef(new Map<string, Kept>());   // what was changed for each model tried, while this task is open
   const filledParts = useRef(new Set<string>());  // the parts whose words were filled in from the video's (length.ts)
   const secondsNext = useRef<number | null>(null);  // the length asked for, for the template that makes it in one go
-  const [group, setGroup] = useState('');          // the family (or a line of one) the models are narrowed to; '': any
+  const [group, setGroup] = useState(src.workflow?.split('?family=')[1] ?? '');          // the family (or a line of one) the models are narrowed to; '': any
   const touched = useRef(new Set<string>()), seedPicked = useRef(false);
   const [batchModel, setBatchModel] = useState(!!src.workflow);  // batch: one model for all (else each image's own); a template is for all
   const [adds, setAdds] = useState<Adds>({});           // batch: text before and after each image's own prompt

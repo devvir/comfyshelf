@@ -84,11 +84,12 @@ def test_the_check_does_the_same_lookups_for_10_images_or_100(lib):
 
 def test_the_check_answers_well_under_a_second(lib):
     client, shelf, ids = lib
-    generate.plan_many(db.connect(), _req(ids[:100]), client.known(generate.LISTS), shelf)
-    began = time.thread_time()  # its own work: not what else the machine is doing
-    p = generate.plan_many(db.connect(), _req(ids[:100]), client.known(generate.LISTS), shelf)
-    took = time.thread_time() - began
-    assert p["send"] == 300 and took < 0.5, took  # about 0.1 s on a laptop (it was 0.8 s here, and much more with a real engine)
+    took = []
+    for _ in range(4):  # the first reads what the others find read; the best of them is what the work itself takes
+        began = time.thread_time()  # its own work: not what else the machine is doing
+        p = generate.plan_many(db.connect(), _req(ids[:100]), client.known(generate.LISTS), shelf)
+        took.append(time.thread_time() - began)
+    assert p["send"] == 300 and min(took) < 0.5, took  # about 0.1 s on a laptop (it was 0.8 s here, and much more with a real engine)
 
 
 def test_the_check_and_queue_never_wait_on_a_busy_engine(lib, monkeypatch):

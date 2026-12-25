@@ -1,10 +1,11 @@
-"""Convert to video: a picture's menu offers templates that make a video from one picture (its submenu's entries
-are each user's: prefs convert.menu.entries). A template is one when it takes a single picture and saves a video,
-ours or one of yours; it is found by its nodes, with no word of New task in it. New task opens with the template
-(choosing/template.py, workflow "template:<path>"), each picture in its picture input."""
+"""What a template makes from what, told by its nodes, and the templates New task opens for a kind of thing (image to
+video, text to video...), ours and yours, by family. Convert to video, in a picture's menu, opens New task for image
+to video on a family's models ("kind:i2v?family=wan"); each picture goes in the template's picture input
+(choosing/template.py)."""
 from __future__ import annotations
 
 import json
+import os
 import time
 
 from . import db, media, templates, traits
@@ -12,6 +13,7 @@ from .media import IMAGE_IN, VIDEO_IN, VIDEO_OUT  # noqa: F401 (the tables are m
 
 KIND = "kind:"          # New task opened for a kind alone ("kind:i2v"): the best template of that kind, any family (by_kind)
 TEMPLATE = "template:"  # New task's workflow name for a template: "template:<path>" (templates.file), or
+FAMILY = "?family="    # "kind:i2v?family=wan": that kind's window, starting on a family's models (Convert to video)
 PARTS = "?parts="       # "template:<path>?parts=N" for one made in as many parts as chosen (its shelf's choose_parts)
 
 _types = media.node_types
@@ -88,14 +90,6 @@ def needs_a_sound(wf: dict) -> bool:
     return any(t in SOUND_IN for t in _types(wf))
 
 
-def makes_video_from_a_picture(wf: dict) -> bool:
-    """One picture in, a video out, and no other file in: no video, no sound. (A job queued with the template's
-    example sound in place of one failed on the engine: "Invalid audio file: example.mp3".)"""
-    types = _types(wf)
-    return (sum(t in IMAGE_IN for t in types) == 1 and any(t in VIDEO_OUT for t in types) and not any(t in VIDEO_IN for t in types)
-            and not needs_a_sound(wf))
-
-
 def usable(wf: dict) -> bool:
     """Whether New task can fill in all a workflow needs: at most one picture (the one it opens from), no video, no
     sound, and no mask painted on the picture (Inpaint's: that is done on the canvas)."""
@@ -118,10 +112,17 @@ _kinds: tuple[float, object, dict[str, list[dict]]] = (0.0, None, {})  # when, f
 KEEP = 60.0  # seconds the list by kind is good for
 
 
+def _usual(wf: dict) -> bool:
+    """Whether a template is the one its family is normally used with: its shelf says so (usual), or that a longer
+    video is made from it (length)."""
+    said = (wf.get("extra") or {}).get("shelf") or {}
+    return bool(said.get("usual") or said.get("length"))
+
+
 def of_kind(kind: str, c=None) -> list[dict]:
     """The templates New task can open for a kind, ours and yours: {path, title, model, family}. Only those with a
     model (its family is what they are offered by), and not those that have a window of their own in the Enhance menu.
-    c: the database, for the families the user set."""
+    Each family's usual one comes before its others. c: the database, for the families the user set."""
     global _kinds
     where = c and db._path
     if time.time() - _kinds[0] > KEEP or _kinds[1] != where:
@@ -138,7 +139,9 @@ def of_kind(kind: str, c=None) -> list[dict]:
                 model, made_with = (models[0] if models else None), {book.family(m)[0] for m in models}
                 family = made_with.pop() if len(made_with) == 1 else None  # two families' models: a picker of one cannot offer it
                 if family and not t.get("applies_to") and usable(wf):
-                    found.setdefault(kind_of(wf), []).append({"path": t["path"], "title": t["title"], "model": model, "family": family})
+                    found.setdefault(kind_of(wf), []).append({"path": t["path"], "title": t["title"], "model": model, "family": family, "usual": _usual(wf)})
+        for ts in found.values():
+            ts.sort(key=lambda t: not t["usual"])  # (the rest as they were)
         _kinds = (time.time(), where, found)
     return _kinds[2].get(kind, [])
 
@@ -152,31 +155,33 @@ def by_kind(kind: str, model: str | None, family: str | None, asked: str | None,
     here = {form_key(f) for f in files}
     pick = next((t for t in every if t["path"] == asked), None)
     if not model:
+        every = [t for t in every if t["family"] == family] if family else every
         pick = pick or next((t for t in every if form_key(t["model"]) in here), None) or next(iter(every), None)
         if not pick:
             return None, []
         model, family = pick["model"], pick["family"]
     mine = [t for t in every if t["family"] == family]
-    # those made for this very model, if any; else (a model of your own) every one of its family
-    suits = [t for t in mine if form_key(t["model"]) == form_key(model)] or mine
+    # those made for this very model, if any; else (a model of your own) every one of its family, first those whose own
+    # model is named most like it (LTX-2's for an LTX-2 model, not LTX-2.5's), the family's usual one where none is
+    def alike(t: dict) -> int:
+        return len(os.path.commonprefix([form_key(t["model"]), form_key(model)]))
+    suits = [t for t in mine if form_key(t["model"]) == form_key(model)] or sorted(mine, key=alike, reverse=True)
     return pick if pick in suits else next(iter(suits), None), suits
 
 
-def candidates() -> list[dict]:
-    """Every template, ours and yours, that makes a video from one picture: {path, title, description}. Read from
-    the files each time (the Convert to video page, as it opens)."""
-    out = []
-    for g in templates.index():
-        for t in g["templates"]:
-            f = templates.file(t["path"])
-            try:
-                wf = json.loads(f.read_text()) if f else None
-            except (OSError, ValueError):
-                continue
-            if isinstance(wf, dict) and makes_video_from_a_picture(wf):
-                about = " ".join(x for x in (t.get("purpose"), t.get("description")) if x)
-                out.append({"path": t["path"], "title": t["title"], "description": about, "group": g["title"]})
-    return out
+def asked_kind(name: str) -> tuple[str, str | None]:
+    """"kind:i2v?family=wan": (what is made from what, the family the window starts on; None: any)."""
+    kind, _, family = name.removeprefix(KIND).partition(FAMILY)
+    return kind, family or None
+
+
+def families_of(kind: str, c=None) -> list[str]:
+    """The families with a workflow of a kind, those that also make long videos first, then by name."""
+    from . import families
+    long: dict[str, bool] = {}
+    for t in of_kind(kind, c):
+        long[t["family"]] = long.get(t["family"], False) or length_of(TEMPLATE + t["path"]) is not None
+    return sorted(long, key=lambda f: (not long[f], families.label(f).lower()))
 
 
 def split(rest: str) -> tuple[str, int | None]:

@@ -9,6 +9,7 @@ SPEC = {
                    "movement, then the camera, such as \"the camera slowly pushes in\".",
     "tags": ["Video", "Text to Video", "Wan 2.2"],
     "vram": 24,
+    "usual": True,  # what a Wan model with no template of its own is used with
 }
 
 

@@ -11,16 +11,22 @@ have.
 
 ## Converting pictures to video
 
-A picture's menu has **Convert to video**, with a few ways to turn it into a video. Hover an entry to read what it
-does. Picking one opens New task with that template, for the picture or for every picture selected. Each picture
-becomes the first frame of its own video.
+A picture's menu has **Convert to video**, with the families of models that can do it: LTX, MiniMax H3, Wan and more.
+Picking one opens New task on that family, for the picture or for every picture selected. Each picture becomes the first
+frame of its own video. New task starts on a model of that family you have. When you have none, it offers the files to
+download.
+
+**Custom** holds the workflows you saved on the Canvas that make a video from an image.
+
+A family can do more than its usual video. Wan also has a story told from your words, a version with more variety from
+seed to seed, and a camera move. Choose them in New task, under **More settings** > **Workflow**. Those made for another
+model are there once you pick that model.
 
 The window works as New task always does. The prompt starts as the picture's own: say what moves and how the camera
 moves. The negative prompt is the template's own, written for its video model. A negative written for the picture's
 model rarely suits a video model. In a batch, a prompt typed once goes to every picture. Seeds, collection and tags are set as for any task, and
 files the template needs are offered for download. A hundred pictures of one collection are a hundred videos from
-one prompt, queued at once. The template decides the model: every picture uses the template's, whatever model made
-the picture.
+one prompt, queued at once. Every picture uses the video model chosen, whatever model made the picture.
 
 ### Templates that need a sound file
 
@@ -92,21 +98,13 @@ and change what you like before using them.
 New task checks the prompt before a job is made. When the parts written and **Parts** do not match, or a part is
 missing or empty, New task says which and queues nothing.
 
-The templates that make a few seconds with sound, **LTX-2.5, with sound** and **MiniMax H3, with sound**, show
-**Seconds** in New task.
+LTX-2.5 and MiniMax H3 make their sound in short videos too.
 
 To make an existing video longer while keeping who it shows, use **Extend, same person** in the video's Extend menu.
 The new part keeps to the video's first frame, so start the video on a frame that shows the person well.
 
-The entries are yours to change in Tools > **Convert to video**:
-
-- Drag an entry to move it in the menu, and edit its name and the description shown on hover.
-- **Add a template** lists every template that takes one picture and makes a video, ours and yours.
-- An entry removed leaves the menu. With no entries, the menu has no Convert to video.
-
-Each user has their own list. It starts with Wan 2.2 entries (4 steps, more variety, a story in 3 parts, and the two
-long videos), two entries each for LTX-2.5 and MiniMax H3, with sound, and **MiniMax H3 fast, with sound**, which
-uses FastH3 in 8 steps.
+Choose which families the menu shows in Tools > **Convert to video**. Drag one to move it, and switch off the ones you
+do not use. Each user has their own menu.
 
 ## The preview while a video is made
 

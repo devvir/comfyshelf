@@ -2,7 +2,7 @@
 // and follow the run node by node, stop.
 import { K } from '../../api/keys';
 import { ApiError, client, ok } from '../../api/client';
-import { canvasNodes, queryClient } from '../../api/queries';
+import { canvasNodes, queryClient, refresh } from '../../api/queries';
 import { ask, askText, choose, toast, toastError, working } from '../../ui';
 import { ui } from '../../store/ui';
 import { afterRun, empty, type NodeDef, type Workflow } from './doc';
@@ -106,7 +106,7 @@ async function saveTo(path: string) {
     await ok(client.PUT('/api/canvas/workflow', { body: { path, workflow: canvas().wf as unknown as Record<string, unknown> } }));
     const name = path.endsWith('.json') ? path : path + '.json';
     canvas().set({ name, dirty: false });
-    queryClient.invalidateQueries({ queryKey: [K.canvasWorkflows] });
+    refresh.savedWorkflows();
     toast(`Saved ${name.replace(/\.json$/, '')}`);
   } catch (e) { toastError(e); }
 }
@@ -136,7 +136,7 @@ export async function rename() {
   try {
     await ok(client.POST('/api/canvas/workflow/move', { body: { path: from, to: typed.trim() } }));
     canvas().set({ name: bare(typed.trim()) + '.json' });
-    queryClient.invalidateQueries({ queryKey: [K.canvasWorkflows] });
+    refresh.savedWorkflows();
   } catch (e) { toastError(e); }
 }
 
@@ -147,7 +147,7 @@ export async function deleteSaved() {
   try {
     await ok(client.DELETE('/api/canvas/workflow', { params: { query: { path: name } } }));
     canvas().set({ name: null, dirty: true });
-    queryClient.invalidateQueries({ queryKey: [K.canvasWorkflows] });
+    refresh.savedWorkflows();
   } catch (e) { toastError(e); }
 }
 

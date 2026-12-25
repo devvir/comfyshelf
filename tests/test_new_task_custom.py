@@ -79,3 +79,52 @@ def test_what_is_queued_reads_the_one_asked_for_and_never_the_list(mine, monkeyp
     for origin in (None, "kind:t2v"):
         ch = generate.choose(c, row, mine, None, "Wan/wan2.2_t2v_high_noise_14B_fp8_scaled.safetensors", TEXT, origin=origin)
         assert ch.name == TEXT and ch.graph and not ch.problem
+
+
+# ---------------------------------------------------------------- Convert to video: a family's entry, and Custom
+def picture(c):
+    return c.execute("SELECT * FROM images WHERE path LIKE '%.png' AND graph_json IS NOT NULL ORDER BY id LIMIT 1").fetchone()
+
+
+def convert(client, family, model=None, workflow=None):
+    c, name = db.connect(), f"kind:i2v?family={family}"
+    return generate.template_info(c, picture(c), client, None, model, workflow or name, origin=name if workflow else None)
+
+
+def test_a_familys_entry_opens_on_its_usual_template_with_every_other_one_and_family_there(mine):
+    info = convert(mine, "wan")
+    assert (info["kind"], info["kind_label"], info["family"], info["problem"]) == ("i2v", "Image to video", "wan", None)
+    assert "wan22_image_to_video.json" in info["workflow"] and info["length"]["way"] == "one_go"
+    assert {"template:local:shelf/Video/wan22_long_story_svi.json", "template:local:shelf/Video/wan22_image_to_video_varied.json",
+            "template:saved:from a picture.json"} <= {w["name"] for w in info["workflows"]}
+    assert info["origin"] == "kind:i2v?family=wan" and {"wan"} < {g["family"] for g in info["models"]} | {"wan", "other"}
+    long = convert(mine, "wan", info["model"], info["length"]["parts"])  # the longer way, picked by its length
+    assert long["workflow"] == info["length"]["parts"] and long["length"]["way"] == "parts"
+
+
+def test_a_family_with_none_of_its_models_here_offers_the_usual_ones_files(mine):
+    info = convert(mine, "minimax_h3")
+    assert info["family"] == "minimax_h3" and "h3_image_to_video" in info["workflow"] and not info["problem"]
+
+
+def test_a_family_starts_on_a_model_of_yours_with_its_usual_template(mine, monkeypatch):
+    """Not the first by name: a Wan model with no template of its own got the one for motion paths, or the 5B one."""
+    own = "Wan/mySmooth_i2v_high.safetensors"
+    monkeypatch.setattr(generate.shelf_mod, "model_files", lambda c: {own: ("UNETLoader", "unet_name", "diffusion")})
+    info = convert(mine, "wan")
+    assert info["model"] == own and "wan22_image_to_video.json" in info["workflow"]
+    old = converting.by_kind("i2v", "LTX/ltx-2-19b-dev-fp8.safetensors", "ltx", None, [])[0]
+    assert old["path"].endswith("/ltx2_image_to_video.json")  # its own generation's, not the newest
+    t2v = "Wan/mySmooth_t2v_high.safetensors"
+    assert "wan22_text_to_video.json" in ask(mine, workflow="kind:t2v", model=t2v)["workflow"]
+
+
+def test_the_menu_lists_every_family_and_the_workflows_that_start_from_a_picture(mine):
+    from app.routes import converting as route
+    fams = route.video_families()
+    assert {"wan", "ltx", "minimax_h3", "hunyuan_video", "kandinsky5"} <= {f.key if hasattr(f, "key") else f["key"] for f in fams}
+    assert [f["key"] for f in fams][:3] == ["ltx", "minimax_h3", "wan"]  # those that make long videos first
+    assert [(e["label"], e["workflow"]) for e in route.custom()] == [("from a picture", "template:saved:from a picture.json")]
+    c = db.connect()
+    info = generate.template_info(c, picture(c), mine, None, None, "template:saved:from a picture.json")
+    assert info["workflow"] == "template:saved:from a picture.json" and not info["problem"]

@@ -10,6 +10,7 @@ SPEC = {
     "tags": ["Video", "Image to Video", "Wan 2.2"],
     "length": {"one_go": 5, "parts": "wan22_long_video_svi"},  # longer: in parts
     "vram": 24,
+    "usual": True,  # what a Wan model with no template of its own is used with
 }
 
 

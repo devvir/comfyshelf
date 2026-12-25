@@ -317,7 +317,7 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
     groups = [g | {"files": sorted(({"file": f, "label": shown(f)} for f in g["files"]), key=lambda x: comfymeta.natural(x["label"]))}
               for g in families.grouped(mods, first=s.anatomy.family)]
     first = origin or (workflow if workflow and workflow.startswith(converting.KIND) else ch.name)
-    kind = first[len(converting.KIND):] if first.startswith(converting.KIND) else converting.kind_of(ch.graph) if ch.graph else "t2i"
+    kind = converting.asked_kind(first)[0] if first.startswith(converting.KIND) else converting.kind_of(ch.graph) if ch.graph else "t2i"
     part = own_kind(ch.graph, o.traits) if ch.graph and first.startswith(converting.TEMPLATE) else kind  # what the model picked does there
     groups = [g | {"files": [x for x in g["files"] if x["file"] == ch.model or part in (o.traits.of(x["file"]).kinds or [part])]}
               for g in groups]  # the models that make this kind (one nobody can tell about: offered); the chosen one always
