@@ -4351,6 +4351,11 @@ export interface components {
             id: string;
             /** Key */
             key: string;
+            /**
+             * Kinds
+             * @default []
+             */
+            kinds?: string[];
             /** Label */
             label: string;
             /** Many */

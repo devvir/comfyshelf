@@ -11,6 +11,7 @@ from fastapi import Query, Request
 
 from .. import attributes, matching
 
+DEFAULT_KIND = "images"  # the gallery lists one kind of file at a time: images unless asked (core_status: Type)
 HASH_RE = re.compile(r"#?([0-9a-f]{6,64})", re.I)
 
 
@@ -35,6 +36,11 @@ class Filter:
     q: str = ""
     focus: str = ""
     missing: bool = False
+
+    @property
+    def kind(self) -> str:
+        """The kind of file listed (the Type filter): images unless asked."""
+        return self.extra.get("kind") or DEFAULT_KIND
 
     # what older callers read
     @property
@@ -69,6 +75,8 @@ class Filter:
         from .. import users
         w, a = ["profile = ?"], [users.profile_id()]  # the request's space
         for attr in attributes.all():
+            if not attributes.applies(attr, self.kind):  # (its values stay picked for when that kind is listed again)
+                continue
             got = attr.hooks.where(attr, self) if attr.hooks.where else None
             if got:
                 w.append(got[0])

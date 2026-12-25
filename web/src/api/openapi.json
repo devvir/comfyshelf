@@ -764,6 +764,14 @@
       "title": "Key",
       "type": "string"
      },
+     "kinds": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Kinds",
+      "type": "array"
+     },
      "label": {
       "title": "Label",
       "type": "string"

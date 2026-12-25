@@ -64,13 +64,13 @@ def _meta_where(attr, f):
     return " AND ".join(w), a
 
 
+from ..filtering import DEFAULT_KIND  # noqa: E402
 KINDS = {"images": "Images", "videos": "Videos", "all": "All"}  # images.kind (media.py), or every kind
 
 
 def _kind_where(attr, f):
     """One kind of file at a time (images, unless asked): images and videos are seldom looked at together."""
-    k = f.extra.get("kind") or "images"
-    return None if k == "all" else ("kind = ?", [k])
+    return None if f.kind == "all" else ("kind = ?", [f.kind])
 
 
 def _check_kind(v: str) -> None:
@@ -85,7 +85,7 @@ def _auto_counts():
 
 
 MODULE = Module("core_status", "Status", builtin=True, required=True, attributes=(
-    Attribute("kind", "Type", "choice", S, required=True, options={"choices": KINDS, "default": "images"}, show=Show(sidebar=1),
+    Attribute("kind", "Type", "choice", S, required=True, options={"choices": KINDS, "default": DEFAULT_KIND}, show=Show(sidebar=1),
               hooks=Hooks(where=_kind_where, picks=False, params=(Param("kind", check=_check_kind),))),
     Attribute("auto", "Auto enhance", "choice", S, fixed=True, options={"choices": AUTO}, show=Show(sidebar=40),
               hooks=Hooks(where=_auto_where, facet=listed(), values=searched(_auto_values), axis=lambda a: AUTO_STATE,

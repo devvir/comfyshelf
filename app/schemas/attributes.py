@@ -41,6 +41,7 @@ class Attribute(Out):
     options: dict[str, Any]
     param: str
     show: AttributeShow
+    kinds: list[str] = []    # the kinds of file it is about ("images", "videos"); none: every kind
     filter: bool             # it narrows the gallery
     picks: bool              # its filter's picked values are a list under key in the address
     values: bool             # its values are listed (/api/facets), with their counts

@@ -150,6 +150,10 @@ always shows images with any of the picked values: no image has two.
 **Generated** filters by day: today, the last 7 or 30 days, or between two days. The filters' column can be
 resized.
 
+**Filters for one kind of file.** **Type** lists images, videos or all files. Some filters are only about images,
+such as **Checked** and **Flaws**, because Inspect checks pictures only. While videos are listed, those filters are
+greyed out and do not narrow anything. What you picked in them stays, and applies again when you list images.
+
 ## Typing to find
 
 Every search box and filter list matches what you type the same way. Every word typed must appear, in any order

@@ -219,3 +219,17 @@ def test_enhanced_tags_become_the_enhanced_attribute(tmp_path):
     assert storage.image_values(c, "enhanced", 2, "s1") == ["face-upscaled"] and storage.image_values(c, "tags", 2, "s1") is None
     assert storage.image_values(c, "enhanced", 2, "s2") == ["people"] and storage.image_values(c, "tags", 2, "s2") == ["mine"]
     assert storage.image_values(c, "enhanced", 2, "s3") is None and storage.image_values(c, "tags", 2, "s3") == ["other"]
+
+
+def test_a_filter_about_images_is_left_out_while_videos_are_listed_and_kept_picked():
+    """Checked and Flaws are about pictures (Inspect checks no videos): picked while Videos is listed, they narrow
+    nothing; with Images or All listed, they apply as picked."""
+    from app.attributes.filtering import Filter
+    flaws = A.by_key("flaws")
+    assert flaws.kinds == ("images",) and A.applies(flaws, "images") and A.applies(flaws, "all") and not A.applies(flaws, "videos")
+    assert not A.by_key("stars").kinds  # about every kind
+    picked = {"flaws": ["hands"], "checked": ["flagged"]}
+    sql = lambda kind: Filter(dict(picked), {"kind": kind}).where()[0]  # noqa: E731
+    assert sql("videos") == Filter({}, {"kind": "videos"}).where()[0]
+    assert sql("images") != Filter({}, {"kind": "images"}).where()[0] and sql("all") != Filter({}, {"kind": "all"}).where()[0]
+    assert Filter({}, {}).kind == "images"

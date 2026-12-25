@@ -2461,6 +2461,22 @@ test('the gallery shows one kind of file at a time: images unless another is pic
   await expect(cards(page).first()).toBeVisible();
 });
 
+test('a filter about images is shown off while videos are listed, and applies again as it was with images', async ({ page, request }) => {
+  const it = (await (await request.get('/api/images', { params: { limit: 1 } })).json()).items[0];
+  await request.put('/api/attributes/flaws/values', { data: { images: [it.id], value: ['hands'] } });
+  await page.goto('/#tab=gallery');
+  const flaws = page.locator('aside').getByRole('button', { name: /^hands/ }).first();
+  await flaws.click();
+  await expect(cards(page)).toHaveCount(1);
+  await page.getByRole('button', { name: 'Videos', exact: true }).click();
+  await expect(page.locator('[data-away="flaws"]')).toBeVisible();  // off, not cleared
+  await expect(page.locator('[data-away="flaws"]').getByRole('button', { name: /^hands/ })).toBeVisible();
+  await expect(page.getByText(/filter was cleared/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Images', exact: true }).click();
+  await expect(page.locator('[data-away="flaws"]')).toHaveCount(0);
+  await expect(cards(page)).toHaveCount(1);  // picked as it was
+});
+
 test('Convert to video: a picture\'s menu offers your templates; New task opens with one; Tools lists them', async ({ page }) => {
   await page.goto('/#tab=gallery');
   await cards(page).first().click({ button: 'right' });

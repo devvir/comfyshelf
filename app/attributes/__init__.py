@@ -98,6 +98,8 @@ class Attribute:
     options: dict = field(default_factory=dict)  # what its type needs: min, max, choices, open...
     param: str = ""              # its key in a filter's address (/api/images?<param>=...); the id when empty
     show: Show = Show()
+    kinds: tuple[str, ...] = ()  # the kinds of file it is about (images.kind: "images", "videos"); none: every kind. Its
+                                 # filter is left out while the gallery lists another kind (filtering.py), and shown off
     hooks: Hooks = field(default=Hooks(), compare=False, repr=False)  # its server code: the type's, or the module's own
 
     @property
@@ -148,6 +150,11 @@ _attrs_off: set[str] = set()  # single attributes switched off (Settings)
 _types: dict[str, Type] | None = None
 _modules: list[Module] | None = None
 _attrs: dict[str, Attribute] | None = None
+
+
+def applies(a: "Attribute", kind: str) -> bool:
+    """Whether an attribute is about the kind of file the gallery lists ("all": every kind, so every attribute)."""
+    return not a.kinds or kind == "all" or kind in a.kinds
 
 
 class DefinitionError(ValueError):
