@@ -247,6 +247,7 @@ test('Show only for a named prompt: its category, its prompt group, and the exac
   expect((await request.put(`/api/prompts/${other.prompt_hash}`, { data: { alias: 'menu-test/street' } })).ok()).toBe(true);
   await page.reload();
   await expect(shown(page, 28)).toBeVisible();
+  await expect(card(page, first.id)).toContainText('cafe');  // read again: until then the page shows its cards as they last were
   const showOnly = async (entry: string | RegExp) => {
     await card(page, first.id).click({ button: 'right' });
     await menu(page).getByText('Show only').hover();

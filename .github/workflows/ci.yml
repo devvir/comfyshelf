@@ -115,12 +115,20 @@ jobs:
       - run: sed -E '/^(open_clip|torch)/d' ../requirements.txt > /tmp/req.txt && pip install -r /tmp/req.txt $([ -f ../requirements.lock ] && echo -c ../requirements.lock)
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0: the packages below, kept between runs (their mirror can take minutes)
+        with: { path: ~/debs, key: "debs-melt-1" }
       - name: The video editor's renderer (its tests run)
-        # a package mirror that stalls is given up and asked again, not waited for: it held a job for a quarter of an hour
-        run: for i in 1 2 3; do sudo timeout 90 apt-get -o Acquire::http::Timeout=15 update && sudo timeout 150 apt-get install -y --no-install-recommends melt frei0r-plugins ffmpeg && exit 0; done; exit 1
+        # a package mirror that stalls is given up and asked again, not waited for; what it had sent is kept
+        run: |
+          mkdir -p ~/debs/partial
+          for i in 1 2 3; do
+            sudo timeout 90 apt-get -o Acquire::http::Timeout=15 update && sudo timeout 150 apt-get install -y --no-install-recommends \
+              -o Dir::Cache::archives="$HOME/debs" -o APT::Keep-Downloaded-Packages=true melt frei0r-plugins ffmpeg && ok=1 && break
+          done
+          sudo chown -R "$USER" ~/debs; [ -n "$ok" ]
       - run: cd ../editor/web && npm ci --omit=dev
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install chromium  # what it runs on comes with the runner, which has Chrome
       - run: npm run e2e
         env: { PW_BUNDLE: 1, E2E_PART: "${{ matrix.part }}/${{ strategy.job-total }}" }
       - name: What each failed test saw (the page's elements when it failed)
