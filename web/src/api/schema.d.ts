@@ -8902,6 +8902,11 @@ export interface components {
         };
         /** WorkflowChoice */
         WorkflowChoice: {
+            /**
+             * Custom
+             * @default false
+             */
+            custom?: boolean;
             /** Error */
             error: string | null;
             /** Label */

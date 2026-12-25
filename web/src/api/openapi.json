@@ -14651,6 +14651,11 @@
    "WorkflowChoice": {
     "additionalProperties": false,
     "properties": {
+     "custom": {
+      "default": false,
+      "title": "Custom",
+      "type": "boolean"
+     },
      "error": {
       "anyOf": [
        {

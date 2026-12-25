@@ -30,7 +30,10 @@ export interface DialogProps {
 // Settings from a notice, leaves the first one where it was), and the last one opened is drawn over the others
 const stack: symbol[] = [];
 const BASE_Z = 200, ON_TOP_Z = 400;  // Mantine's own for a window; a question asked from one, over every window
-const listOpen = () => [...document.querySelectorAll('.mantine-Popover-dropdown')].some(x => x.checkVisibility());
+// a list was open when the key was pressed: Esc closes the list, not the window it is in. Looked at before anything
+// else hears the key: the list may have closed by the time the window does
+let listWasOpen = false;
+window.addEventListener('keydown', () => { listWasOpen = [...document.querySelectorAll('.mantine-Popover-dropdown')].some(x => x.checkVisibility()); }, true);
 
 function useEscape(opened: boolean, enabled: boolean, onClose: () => void) {
   const close = useRef(onClose);
@@ -40,7 +43,7 @@ function useEscape(opened: boolean, enabled: boolean, onClose: () => void) {
     const me = Symbol('window');
     stack.push(me);
     const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || stack[stack.length - 1] !== me || !enabled || listOpen()) return;  // a question asked from a window is the last one opened
+      if (e.key !== 'Escape' || stack[stack.length - 1] !== me || !enabled || listWasOpen) return;  // a question asked from a window is the last one opened
       e.preventDefault();
       close.current();
     };
@@ -127,7 +130,7 @@ export function QueueFooter({ status, why, action, onClose, label, disabled, bus
     if (asking()) return;  // a question over the window: its keys
     if (e.key === 'Escape' && stack.length > mine.current) return;  // a window opened over this one: its Esc
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || e.shiftKey)) { e.preventDefault(); onQueue(e.shiftKey); }  // the window decides (it may queue once a model loads)
-    else if (e.key === 'Escape' && onEscape && ![...document.querySelectorAll('.mantine-Popover-dropdown')].some(x => x.checkVisibility())) { e.preventDefault(); onEscape(); }
+    else if (e.key === 'Escape' && onEscape && !listWasOpen) { e.preventDefault(); onEscape(); }
   };
   useEffect(() => {
     mine.current = stack.length;  // the windows open with this one, this one last

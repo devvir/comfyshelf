@@ -26,10 +26,11 @@ def _origins() -> list:
 
 
 def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None = None, name: str | None = None,
-           prefer_shelf: bool = False, offer: Offer | None = None, origin: str | None = None) -> Choice:
+           prefer_shelf: bool = False, offer: Offer | None = None, origin: str | None = None, listing: bool = False) -> Choice:
     """The model and workflow of a task. model, name: those picked, if any. prefer_shelf: a recipe rather than the
-    image's own workflow. origin: the workflow the window first opened with."""
-    ask = Ask(c, row, client, shelf, model, name, prefer_shelf, origin, offer or Offer(c, client, shelf))
+    image's own workflow. origin: the workflow the window first opened with.
+    listing: for the window, which shows the user's own workflows to choose from too."""
+    ask = Ask(c, row, client, shelf, model, name, prefer_shelf, origin, offer or Offer(c, client, shelf), listing)
     return _ready(ask, next(o for o in _origins() if o.takes(ask)).offer(ask))
 
 
@@ -37,7 +38,7 @@ def _ready(ask: Ask, got: Offered) -> Choice:
     """The workflow to use, made ready for the model."""
     o, way, model = ask.offer, got.pick, got.model
     out = Choice(model, got.family, way.name if way else got.name or "", None, None, loader=o.files[model][0] if model in o.files else None,
-                 workflows=[{"name": w.name, "error": w.error, "label": w.label} for w in got.ways], own=bool(way and is_own(way.name)),
+                 workflows=[{"name": w.name, "error": w.error, "label": w.label, "custom": w.custom} for w in got.ways], own=bool(way and is_own(way.name)),
                  problem=got.problem, warning=got.warning)
     if way is None:
         return out

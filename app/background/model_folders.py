@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import threading
 
-from .. import manager, model_folders
+from .. import db, manager, model_folders
 
 log = logging.getLogger("comfyshelf.models")
 
@@ -23,7 +23,7 @@ class Tidy:
 
         def go():
             try:
-                self.moved = model_folders.tidy(manager._models_root())
+                self.moved = db.owned(model_folders.tidy)(manager._models_root())  # nothing it wrote is left unsaved, or holds the database
                 if self.moved:
                     manager._engines_look_again()  # the engines list the files where they are now
             except Exception as e:  # noqa: BLE001 - the files stay where they are; the workers list says why

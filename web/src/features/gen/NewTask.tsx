@@ -35,6 +35,14 @@ import { keepsOrChanges } from './promptNow';
 import { usePlan } from './usePlan';
 import { OpenedWindows, openedWindows } from '../task/opened';
 
+/** The workflows to choose from: the image's own, ours, then the user's under Custom. */
+function workflowsOf(t: GenTemplate, name: (w: GenTemplate['workflows'][number]) => string) {
+  const item = (w: GenTemplate['workflows'][number]) => ({ value: w.name, label: name(w), disabled: !!w.error && w.name !== t.workflow });
+  const custom = t.workflows.filter(w => w.custom), rest = t.workflows.filter(w => !w.custom);
+  if (!custom.length) return rest.map(item);
+  const ours = rest.filter(w => w.name !== 'own');
+  return [...rest.filter(w => w.name === 'own').map(item), ...(ours.length ? [{ group: 'ComfyShelf', items: ours.map(item) }] : []), { group: 'Custom', items: custom.map(item) }];
+}
 const wfLabel = (w: { name: string; error: string | null; label?: string | null }, word = 'image') => w.label ? w.label : w.name === 'own' ? `This ${word}'s` : w.name.startsWith('file:') ? w.name.slice(5).replace(/^.*\//, '') + ' (file)'
   : w.name + (w.error ? ` (${w.error})` : '');
 
@@ -385,7 +393,7 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
   const workflowRow = <FormRow label="Workflow">
     <Group gap={4} wrap="nowrap">
       <Dropdown aria-label="Workflow" style={{ flex: 1 }} disabled={own || tt.workflows.length < 2} value={own ? 'own' : tt.workflow}
-        data={tt.workflows.map(w => ({ value: w.name, label: own && w.name === 'own' ? OWN : blank && w.name === 'own' ? 'Plain' : wfLabel(w, word), disabled: !!w.error && w.name !== tt.workflow }))}
+        data={workflowsOf(tt, w => own && w.name === 'own' ? OWN : blank && w.name === 'own' ? 'Plain' : wfLabel(w, word))}
         onChange={v => reload({ model: pick.model || tt.model, workflow: v, shelfFirst: false, by: 'workflow' })} />
       {!batch && <OpenWorkflow onPick={path => reload({ model: pick.model || tt.model, workflow: 'file:' + path, by: 'workflow' })} />}
       {tt.workflow.startsWith('file:') && !tt.problem && <GhostButton

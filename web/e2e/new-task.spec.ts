@@ -165,3 +165,29 @@ test('a family narrows the models and starts on one of its own; the first model 
   await task(page).getByRole('button', { name: /More settings/ }).click();
   await expect(page.getByRole('dialog', { name: 'More settings' }).getByRole('combobox', { name: 'Workflow' })).toBeVisible();
 });
+
+test('your own saved workflow is offered under Custom, opens in the same form and is what the job uses', async ({ page, request }) => {
+  const id = (await (await request.get('/api/images?limit=1')).json()).items[0].id;
+  const wf = await (await request.get(`/api/canvas/image/${id}`)).json();
+  expect((await request.put('/api/canvas/workflow', { data: { path: 'portraits/mine', workflow: wf } })).ok()).toBe(true);
+  await openTask(page);
+  await task(page).getByLabel('Prompt', { exact: true }).fill('a quiet harbour');
+  await task(page).getByRole('button', { name: /More settings/ }).click();
+  const more = page.getByRole('dialog', { name: 'More settings' }), workflow = more.getByRole('combobox', { name: 'Workflow' });
+  await workflow.click();
+  const list = page.getByRole('listbox').last();
+  await expect(list.getByText('Custom', { exact: true })).toBeVisible();
+  await list.getByRole('option', { name: 'portraits/mine' }).click();
+  await expect(workflow).toHaveValue('portraits/mine');
+  await workflow.click();
+  await expect(list.getByRole('option').first()).not.toHaveText('portraits/mine');  // ours are still there, to go back to
+  await expect(list.getByText('Custom', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');  // closes the list, not the window
+  await expect(list.getByText('Custom', { exact: true })).toHaveCount(0);
+  await more.getByRole('button', { name: 'Done' }).click();
+  await expect(task(page).getByLabel('Prompt', { exact: true })).toHaveValue('a quiet harbour');
+  await expect(task(page).getByText(/new jobs?/)).toBeVisible();
+  await task(page).getByRole('button', { name: /^Queue/ }).first().click();
+  await expect.poll(async () => (await waiting(request)).length).toBeGreaterThan(0);
+  await request.delete('/api/canvas/workflow?path=portraits/mine');
+});

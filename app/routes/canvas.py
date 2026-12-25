@@ -11,22 +11,13 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
-from .. import canvas, canvas_template, comfy, comfymeta, context, db, engine_files, jobqueue, may, squeeze, users, workflow
+from .. import canvas, canvas_template, comfy, comfymeta, context, db, engine_files, jobqueue, may, saved, squeeze, users, workflow
 from .. import graph as graph_mod
 from ..attributes import creation
 from .. import schemas as S
 from ..states import JOB
 
 router = APIRouter(dependencies=[may.anyone])
-FOLDER = "workflows"  # in the engine's user folder, as ComfyUI keeps them: root's own
-
-
-def _folder() -> str:
-    """Where the request's user keeps their saved workflows: each user their own, seen by no one else. A saved
-    workflow is the most personal thing there is (the exact prompt, the images it loads). root's are where ComfyUI
-    itself keeps them, so ComfyUI's own page shows the same ones."""
-    w = users.current()
-    return FOLDER if not w or w.root else f"comfyshelf/users/{w.user['id']}/workflows"
 
 
 def _comfy(fn):
@@ -87,14 +78,14 @@ def _own_files(defs: dict) -> dict:
 @router.get("/api/canvas/workflows", response_model=list[str])
 def workflow_list():
     """The engine's saved workflows (paths in its workflows folder)."""
-    return [p for p in _comfy(lambda: context.comfy_client.user_files(_folder()))]
+    return [p for p in _comfy(lambda: context.comfy_client.user_files(saved.folder()))]
 
 
 @router.get("/api/canvas/workflow", response_model=S.Json)
 def workflow_read(path: str):
     if ".." in path.replace("\\", "/").split("/"):  # nothing outside the user's own folder
         raise HTTPException(404, f"The workflow {path} no longer exists.")
-    wf = _comfy(lambda: context.comfy_client.user_file(f"{_folder()}/{path}"))
+    wf = _comfy(lambda: context.comfy_client.user_file(f"{saved.folder()}/{path}"))
     if wf is None:
         raise HTTPException(404, f"The workflow {path} no longer exists.")
     return _as_workflow(wf)
@@ -112,7 +103,8 @@ def workflow_save(body: SaveIn):
         raise HTTPException(400, "Enter a name, such as portraits/mine.")
     if not path.endswith(".json"):
         path += ".json"
-    _comfy(lambda: context.comfy_client.put_user_file(f"{_folder()}/{path}", body.workflow))
+    _comfy(lambda: context.comfy_client.put_user_file(f"{saved.folder()}/{path}", body.workflow))
+    saved.forget()
     return {"ok": True}
 
 
@@ -134,13 +126,15 @@ def workflow_move(body: MoveIn):
     src, dest = _name(body.path), _name(body.to)
     if dest in workflow_list():
         raise HTTPException(409, f"A workflow named {dest.removesuffix('.json')} exists.")
-    _comfy(lambda: context.comfy_client.move_user_file(f"{_folder()}/{src}", f"{_folder()}/{dest}"))
+    _comfy(lambda: context.comfy_client.move_user_file(f"{saved.folder()}/{src}", f"{saved.folder()}/{dest}"))
+    saved.forget()
     return {"ok": True}
 
 
 @router.delete("/api/canvas/workflow", response_model=S.Ok, dependencies=[may.member])
 def workflow_delete(path: str):
-    _comfy(lambda: context.comfy_client.delete_user_file(f"{_folder()}/{_name(path)}"))
+    _comfy(lambda: context.comfy_client.delete_user_file(f"{saved.folder()}/{_name(path)}"))
+    saved.forget()
     return {"ok": True}
 
 

@@ -49,6 +49,7 @@ class WorkflowChoice(Out):
     name: str
     error: str | None
     label: str | None = None  # how it is named, where the name says nothing (a template: its title)
+    custom: bool = False      # one of the user's own saved workflows
 
 
 class MissingFile(Out):

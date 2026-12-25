@@ -237,10 +237,14 @@ def workflow(rest: str, defs) -> tuple[dict, dict | None]:
 
 def read(path: str) -> dict:
     """A template's workflow file, for New task. ValueError: not one, or one that needs what New task has no place for."""
-    f = templates.file(path)
-    if f is None:
-        raise ValueError("That template no longer exists.")
-    wf = json.loads(f.read_text())
+    if path.startswith("saved:"):  # one of the user's own (saved.py)
+        from . import saved
+        wf = saved.read(path)
+    else:
+        f = templates.file(path)
+        if f is None:
+            raise ValueError("That template no longer exists.")
+        wf = json.loads(f.read_text())
     if needs_a_sound(wf):  # an entry kept in a menu from before
         raise ValueError("This template needs a sound file as well as the picture. Open the template on the Canvas and choose the file in its Load Audio node.")
     if not usable(wf):

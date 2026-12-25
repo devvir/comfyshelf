@@ -293,7 +293,7 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
     s = o.source(row)
     try:
         opts, err, starting = o.options, None, False
-        ch = choose(c, row, client, shelf, model, workflow, prefer_shelf, offer=o, origin=origin)
+        ch = choose(c, row, client, shelf, model, workflow, prefer_shelf, offer=o, origin=origin, listing=True)
         mods = o.models
     except comfy.ComfyError as e:
         opts, err, starting, mods = None, str(e), e.starting, {}

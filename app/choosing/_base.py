@@ -42,6 +42,7 @@ class Way:
     graph: dict | None = None     # in ComfyUI's API form
     error: str | None = None      # why it cannot be used, in a word or two beside its name
     problem: str | None = None    # ...and as a sentence, where that is the whole answer
+    custom: bool = False          # one of the user's own (saved.py): listed below ours
     parts: dict | None = None     # made in parts the user chooses (converting.parts_of)
     upload: tuple | None = None   # (path, name): the picture put into the engine's input folder when its jobs are queued
     needs: frozenset = frozenset()  # the LoRAs it is built on (file names): without one it makes noise, or needs other settings
@@ -64,6 +65,7 @@ class Ask:
     prefer_shelf: bool
     origin: str | None            # the workflow the window first opened with: it keeps to that kind
     offer: "Offer"
+    listing: bool = False         # the window asks: the user's own workflows are listed too. What is checked or queued names its own
 
 
 @dataclass

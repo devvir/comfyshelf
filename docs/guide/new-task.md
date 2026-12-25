@@ -92,7 +92,16 @@ Workflows and images made before a move keep working. ComfyShelf finds the file 
 removed from the models folder for good. Images made with it stay in the gallery. A model that queued jobs still
 need cannot be deleted until those jobs are cancelled or done.
 
-**Workflows.** The 📂 button opens any API-format workflow from ComfyUI's `user/default/workflows/` folder. A
+**Your own workflows.** A workflow saved on the Canvas is offered in New task, under **Custom** in the Workflow list. It
+opens in the same form as ComfyShelf's own: the prompt, the size, the settings, the LoRAs and the seeds. The list shows
+the ones that suit the model's family and the kind of task, such as text to video. They are yours alone. Other users
+see their own.
+
+A saved workflow is not listed when it needs something New task has no place for. That is a video, a sound file, more
+than one picture, or a mask. Nor is one that uses the models of two families, or a model whose family ComfyShelf does
+not know. Open those on the Canvas.
+
+**Workflow files.** The 📂 button opens any API-format workflow from ComfyUI's `user/default/workflows/` folder. A
 workflow made for another family than the model's is refused. **Save to … workflows** keeps the workflow as one of the
 family's own.
 

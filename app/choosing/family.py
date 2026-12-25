@@ -8,6 +8,7 @@ from .. import families, loading, media, users
 from .. import shelf as shelf_mod
 from ..anatomy import Anatomy
 from ._base import FILE, NO_WORKFLOW, OWN, Ask, GenError, Offered, Way, is_own, is_video, loras_in
+from .template import _way, customs
 
 ORDER = 100  # asked last: it takes whatever no other origin does
 
@@ -44,6 +45,13 @@ def offer(ask: Ask) -> Offered:
         if not w.error and kind and a and a.loader and not loading.can_load(a.nodes[a.loader.node]["class_type"], kind):
             w.error = f"for {shelf_mod.KIND_LABEL[a.loader_kind]}"
     pick = next((w for w in ways if w.name == ask.name), None) or _best(ways, kind, ask.prefer_shelf)
+    if s.graph and family:  # your own workflows that make the same from words alone, below ours: used when asked for, never by themselves
+        kind_made = "t2v" if media.kind_of_graph(s.generation or s.graph) == "videos" else "t2i"
+        mine = customs(ask, kind_made, family)
+        if (asked := next((w for w in mine if w.name == ask.name), None)):
+            pick = _way(ask, asked.name)
+            mine[mine.index(asked)] = pick
+        ways += mine
     problem = None if pick else f"no {families.label(family)} workflow" + ("" if ask.shelf and ask.shelf.root else ": set COMFYUI_DIR")
     return Offered(model, family, ways, pick, problem, warning)
 

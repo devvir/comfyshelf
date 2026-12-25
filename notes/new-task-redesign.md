@@ -1,7 +1,7 @@
 # New task, redesigned: one shape for every workflow
 
 A design plan (2026-12-25). What the user sees and the "Decided" section come from the owner, who gave the go-ahead for
-the rest. Steps 1 to 6 are built; the "Done so far" section says how it came out. What it is for: choose whatever model you want, and it
+the rest. All seven steps are built; the "Done so far" section says how it came out. What it is for: choose whatever model you want, and it
 just works; and a fix is made once, not in ten templates.
 
 ## What is wrong today
@@ -179,3 +179,11 @@ and `civitai` (the base model of the files Identify asked about). Library shows 
   Illustrious) a file is of. The name still says those.
 - Hugging Face has no lookup of a file by its content that we know of, so nothing asks it. Its files say what they are.
 - The lines were checked against ComfyUI's code and made-up headers, not against the real files.
+
+**Step 7, Custom.** `saved.py` lists the workflows a user saved from the Canvas. One is asked for as a template is
+(`template:saved:<path>`), so the form, the checks and the queue treat it like any other. They are listed under
+Custom, below ours, where the family and the kind suit. ComfyShelf never picks one by itself, unless it has no
+workflow of its own for the model. What it makes is told from the job it lays out, so a picture that only guides it (a
+ControlNet's) does not make it "image to image".
+
+Not done here: sharing them between spaces, and offering them in Convert to video (that menu is to be redone).

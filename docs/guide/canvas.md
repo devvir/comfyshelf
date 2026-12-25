@@ -35,7 +35,8 @@ missing model, the notice offers a model you already have, the workflow's own li
 or a link you give.
 
 **Templates.** The list has ComfyUI's templates that can run on this machine, ComfyShelf's own, and yours. Export >
-Save as template adds the open workflow to yours.
+Save as template adds the open workflow to yours. A saved workflow is also offered
+in New task, under [Custom](new-task.md).
 
 A template opens on a page of its own first. The page says what the template is for and lists its stages, the model
 files it uses, and any nodes that are not installed. Each model file is marked Here or Missing, with a download link.
