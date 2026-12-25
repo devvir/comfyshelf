@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from . import background, cancellable, db, events, routes, squeeze, unexpected, workers
+from . import background, cancellable, db, events, routes, slow, squeeze, unexpected, workers
 from .config import OutputAway
 
 
@@ -113,13 +113,14 @@ def create_app() -> FastAPI:
     for r in routes.all_routers():
         for route in r.routes:  # each route is one piece of work on the database: kept whole, or undone (db.owned)
             if hasattr(route, "endpoint") and not inspect.iscoroutinefunction(route.endpoint) and not getattr(route.endpoint, "_owned", False):
-                work = cancellable.stoppable(db.owned(route.endpoint))  # and stopped when its client goes away, if it only reads (cancellable.py)
+                work = slow.told(cancellable.stoppable(db.owned(route.endpoint)))  # and stopped when its client goes away, if it only reads (cancellable.py)
                 work.__signature__ = inspect.signature(route.endpoint, eval_str=True)  # its types, read where it was written
                 work._owned = True
                 route.endpoint = work
         app.include_router(r)
     app.add_middleware(squeeze.Squeeze)  # large JSON answers sent small, and not sent again to a page that holds them
-    app.add_middleware(cancellable.StopsWithClient)  # added last: it is the one that hears the client
+    app.add_middleware(cancellable.StopsWithClient)  # outside the ones above: it is the one that hears the client
+    app.add_middleware(slow.Arrived)  # added last: it sees a request first
     return app
 
 

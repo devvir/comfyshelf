@@ -341,7 +341,7 @@ def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
     front, batch = bool(req.get("front")), uuid.uuid4().hex
     from .. import side
     groups = _grouped(jobs, side.per_job())
-    with jobqueue.batch(c):  # one write for them all; each picture goes to the engine with its job (jobqueue.hand_in)
+    with jobqueue.batch(c) as breathe:  # few writes for them all; each picture goes to the engine with its job (jobqueue.hand_in)
         for group in (reversed(groups) if front else groups):
             graph, items, subs, inputs = {}, [], [], []
             for k, (r, path, name, one, outs) in enumerate(group):
@@ -358,6 +358,7 @@ def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
             jobqueue.add(c, graph, front=front, also=also, inputs=inputs, lane=side.LANE if _quick(group[0][4]) else side.INSPECT, task="Inspect")
             out["sent"] += len(group)
             out["jobs"] += 1
+            breathe()
     out["not_sent"] = len(jobs) - out["sent"]
     if out["sent"]:
         c.commit()

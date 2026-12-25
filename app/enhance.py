@@ -260,13 +260,14 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
     sent: dict[int, str] = {}
     # each job sent to the front goes ahead of the previous ones: send in reverse to keep the order. One write for them
     # all; each picture goes to the engine with its job (jobqueue.hand_in): queueing asks the engine nothing
-    with jobqueue.batch(c):
+    for _r, _path, _name, graph, _whole in jobs:
+        encoders.apply(c, client, graph)  # the text encoders and VAEs you chose, in place of their other versions (the engine is asked for its files: never while writing)
+    with jobqueue.batch(c) as breathe:
         for r, path, name, graph, whole in (reversed(jobs) if front else jobs):
             seed = next((n["inputs"]["seed"] for n in graph.values() if n["class_type"] in ("FaceDetailer", "KSampler")), None)
             # the enhanced image goes where its source is (its prompt takes the source's values where it has none), and says how it was enhanced
             from .attributes import creation
             from .attributes.modules import core_post
-            encoders.apply(c, client, graph)  # the text encoders and VAEs you chose, in place of their other versions
             given = {**creation.to_prompt(c, graph, creation.of_image(c, r["id"], users.profile_id()), users.profile_id(), fill=True), core_post.ID: how_enhanced}
             sub = (workflow.signature(whole or graph), r["id"], seed, time.time(), "auto" if which == "auto" else "enhance", batch, users.profile_id(),
                    int(bool(req.get("keep_original"))), what)
@@ -278,6 +279,7 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
             jobvalues.give(c, pid, users.profile_id(), given, prompt_less=not creation.has_prompt(graph))
             sent[r["id"]] = pid
             out["sent"] += 1
+            breathe()
     out["items"] += [{"id": r["id"], "status": "sent", "reason": None, "prompt_id": sent[r["id"]]} if r["id"] in sent
                      else {"id": r["id"], "status": "not_sent", "reason": out["error"], "prompt_id": None} for r, *_ in jobs]
     out["not_sent"] = len(jobs) - out["sent"]

@@ -260,3 +260,29 @@ test('Show only for a named prompt: its category, its prompt group, and the exac
   await showOnly(/^Exact prompt #/);
   await expect(shown(page, await total(request, { prompt: first.prompt_hash! }))).toBeVisible();
 });
+
+test('images deleted one by one while the server is slow go together, with one message for them', async ({ page }) => {
+  await page.goto('/#tab=gallery');
+  const asked: number[] = [];
+  let go = () => {};
+  const slow = new Promise<void>(r => { go = r; });
+  // the answers alone, with nothing deleted: the library is the other tests' too
+  await page.route('**/api/images/delete', async r => {
+    const n = (r.request().postDataJSON() as { items: unknown[] }).items.length;
+    asked.push(n);
+    if (asked.length === 1) await slow;
+    await r.fulfill({ json: { trashed: n, already_gone: 0, changed: 0, read_only: 0, trash: '.trash/x' } });
+  });
+  const cards = page.locator('[data-i]');
+  await expect(cards.first()).toBeVisible();
+  for (let i = 0; i < 5; i++) {
+    await cards.first().click({ button: 'right' });
+    await page.getByRole('menu').getByText('Move to trash...', { exact: true }).click();
+    await page.getByRole('button', { name: 'Move to trash' }).last().click();
+    await expect(page.getByRole('dialog', { name: /to the trash/ })).toHaveCount(0);
+  }
+  expect(asked).toEqual([1]);
+  go();
+  await expect(page.getByText('4 images moved to the trash.')).toBeVisible();
+  expect(asked).toEqual([1, 4]);
+});

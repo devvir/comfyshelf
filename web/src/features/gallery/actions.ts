@@ -1,6 +1,7 @@
 // What can be done to images: select (like files), move between them, open the side panel, stars,
 // delete, and their menu.
 import { cardsChanged, cardsGone } from '../../api/cards';
+import { together } from '../../api/together';
 import { hopeful } from '../../api/hopeful';
 import { similarEntries } from '../similar/similar';
 import { moveOn, nextAfter } from '../../app/leave';
@@ -259,6 +260,12 @@ export const inTrash = (its: Card[]) => trashOnly() || (its.length > 0 && its.ev
 /** Trashed images are listed: one sent to the trash stays, marked. */
 const trashShown = () => ui().p.trashed === '1';
 
+const toTrash = together(
+  (its: Card[]) => ok(client.POST('/api/images/delete', { body: { items: its.map(x => ({ id: x.id, v: x.v })) } })),  // the server checks each file is still the version shown here
+  (its, r) => toast(`${things(its, r.trashed)} moved to the trash.${r.changed ? ` ${r.changed} kept because the file changed.` : ''}${r.read_only ? ` ${r.read_only} kept because the file is read-only.` : ''}`));
+const fromTrash = together((its: Card[]) => ok(client.POST('/api/images/restore', { body: { ids: its.map(x => x.id) } })),
+  (its, r) => toast(`${things(its, r.restored)} restored.${r.gone ? ` ${r.gone} no longer in the trash.` : ''}`));
+
 /** Images to the trash; or deleted, not kept there (forGood, and always for images that are in the trash already). */
 export async function deleteImages(all: Card[], forGood = false) {
   const jobs = all.filter(x => x.making), made = all.filter(x => !x.making);  // an image not generated yet has no file: its job is cancelled
@@ -271,10 +278,7 @@ export async function deleteImages(all: Card[], forGood = false) {
   const ids = its.map(x => x.id), was = { picked: session().picked, current: session().current, detail: session().detail };
   moveOn(nextAfter(ids));
   try {
-    // the server checks each file is still the version shown here
-    const r = await hopeful(trashShown() ? cardsChanged(ids, { trashed: Date.now() / 1000 }) : cardsGone(ids),
-      () => ok(client.POST('/api/images/delete', { body: { items: its.map(x => ({ id: x.id, v: x.v })) } })));
-    toast(`${things(its, r.trashed)} moved to the trash.${r.changed ? ` ${r.changed} kept because the file changed.` : ''}${r.read_only ? ` ${r.read_only} kept because the file is read-only.` : ''}`);
+    await hopeful(trashShown() ? cardsChanged(ids, { trashed: Date.now() / 1000 }) : cardsGone(ids), () => toTrash(its));
   } catch (e) { session().set(was); toastError(e); }
   refresh.images();
 }
@@ -298,8 +302,7 @@ export async function restoreImages(its: Card[]) {
   const ids = its.map(x => x.id), only = ui().p.kept === '0', was = { picked: session().picked, current: session().current, detail: session().detail };
   moveOn(only ? nextAfter(ids) : undefined);  // shown with the others: it stays where it is
   try {
-    const r = await hopeful(only ? cardsGone(ids) : cardsChanged(ids, { trashed: null }), () => ok(client.POST('/api/images/restore', { body: { ids } })));
-    toast(`${things(its, r.restored)} restored.${r.gone ? ` ${r.gone} no longer in the trash.` : ''}`);
+    await hopeful(only ? cardsGone(ids) : cardsChanged(ids, { trashed: null }), () => fromTrash(its));
   } catch (e) { session().set(was); toastError(e); }
   refresh.images();
 }

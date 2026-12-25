@@ -19,7 +19,7 @@ function show(o: Opts): string {
 
 // the server not answering is said once, by the page waiting for it (AccessGate), not by a message for each request
 export const toast = (message: string) => { if (message !== UNREACHABLE) show({ message, autoClose: 3500, withCloseButton: false }); };
-export const toastError = (e: unknown) => { const message = errorText(e); if (message !== UNREACHABLE) show({ message, color: 'red', autoClose: 6000 }); };
+export const toastError = (e: unknown) => { const message = errorText(e); if (message !== UNREACHABLE) show({ id: `error: ${message}`, message, color: 'red', autoClose: 6000 }); };  // (the same reason several times at once: said once)
 /** A message that counts (many: its title for n, "{n} jobs done"): one toast for its tag, while it shows, with the
  * latest lines. The device's own notifications group the same way (public/sw.js). */
 const counting = new Map<string, { n: number; lines: string[]; id: string }>();

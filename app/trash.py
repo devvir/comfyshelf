@@ -10,7 +10,7 @@ import sqlite3
 import time
 from pathlib import Path
 
-from . import events, labels
+from . import db, events, labels
 from .config import Settings
 from .states import IMG
 
@@ -24,6 +24,13 @@ def _move(src: Path, dst: Path) -> None:
         os.rename(src, dst)
     except OSError:  # another disk
         shutil.move(str(src), str(dst))
+
+
+def _turn(c: sqlite3.Connection, src: Path, to: Path) -> None:
+    """The turn to write, taken before a file is moved: a library too busy to write leaves the file where it is. Not
+    for a file that goes to another disk: it is copied, and nobody else could write meanwhile."""
+    if src.stat().st_dev == to.stat().st_dev:
+        db.begin(c)
 
 
 def delete(c: sqlite3.Connection, settings: Settings, profile: int, shown: list[tuple[int, str]]) -> dict:
@@ -55,6 +62,7 @@ def delete(c: sqlite3.Connection, settings: Settings, profile: int, shown: list[
             changed += 1
             continue
         batch.mkdir(parents=True, exist_ok=True)
+        _turn(c, src, batch)
         dst, n = batch / src.name, 1
         while dst.exists():
             dst, n = batch / f"{src.stem}~{n}{src.suffix}", n + 1
@@ -93,6 +101,7 @@ def restore(c: sqlite3.Connection, settings: Settings, profile: int, ids: list[i
             continue
         dst = Path(r["origin"]) if r["origin"] and not Path(r["origin"]).exists() else settings.staging_dir / src.name
         dst.parent.mkdir(parents=True, exist_ok=True)
+        _turn(c, src, dst.parent)
         while dst.exists():
             dst = dst.with_name(f"{dst.stem}~{dst.suffix}")
         _move(src, dst)

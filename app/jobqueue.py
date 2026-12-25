@@ -124,30 +124,54 @@ def image_of(c, row, graph: dict | None = None) -> int | None:
     return r[0] if r else None
 
 
+SLICE, BREATH = 0.4, 0.05  # seconds many jobs are written for in one go, and what others then have (SQLite looks again for its turn within a tenth of a second)
 _many = threading.local()  # .jobs: inside batch(), the jobs added so far (profile, id): said once, at its end
 
 
 @contextlib.contextmanager
 def batch(c):
-    """Many jobs queued as one change (a New task of hundreds): one write to the database and one word to the pages,
+    """Many jobs queued as one change (a New task of hundreds): few writes to the database and one word to the pages,
     in place of one each. Everything the caller writes for the jobs belongs inside, too: the queue's lock is taken
-    first and held throughout. A thread that wrote first and asked for the lock after would wait for a tick that
-    holds the lock and waits to write: each stuck on the other until the database gave up, half a minute later."""
-    with _lock:
-        if getattr(_many, "jobs", None) is not None:  # inside another: that one ends it
-            yield
+    first. A thread that wrote first and asked for the lock after would wait for a tick that holds the lock and waits
+    to write: each stuck on the other until the database gave up, half a minute later.
+
+    Gives a function to call after each job, once all that belongs with it is written: every SLICE seconds it saves
+    what there is and lets others have their turn. The database has one writer at a time, and thousands of jobs held
+    in one write kept everything else that saves (a delete, stars, the queue's worker) waiting to the end.
+    Nothing slow belongs inside: no engine is asked, no large file read."""
+    if getattr(_many, "jobs", None) is not None:  # inside another: that one says when, and ends it
+        yield lambda: None
+        return
+    saved = 0  # how many of the jobs are in the database for good
+    since = 0.0
+
+    def breathe() -> None:
+        nonlocal saved, since
+        if time.monotonic() - since < SLICE:
             return
-        _many.jobs = []
+        c.commit()
+        saved = len(_many.jobs)
+        _lock.release()
         try:
-            yield
-            c.commit()
+            time.sleep(BREATH)
         finally:
-            jobs, _many.jobs = _many.jobs, None
+            _lock.acquire()
+        since = time.monotonic()
+
+    _many.jobs = []
+    try:
+        with _lock:
+            since = time.monotonic()
+            yield breathe
+            c.commit()
+            saved = len(_many.jobs)
+    finally:
+        jobs, _many.jobs = _many.jobs[:saved], None  # (it failed halfway: those saved before are in the queue, and said)
         by: dict[int, list[str]] = {}
         for profile, pid in jobs:
             by.setdefault(profile, []).append(pid)
-    for profile, ids in by.items():
-        events.emit("job.queued", profile, ids=ids)
+        for profile, ids in by.items():
+            events.emit("job.queued", profile, ids=ids)
 
 
 def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None, front: bool = False, source: str = "ComfyShelf",

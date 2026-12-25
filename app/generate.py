@@ -653,6 +653,9 @@ def _own(c, row, graph: dict, chosen: Chosen) -> dict:
     return {**takes, **dict.fromkeys(chosen.cleared), **chosen.to(c, graph)}
 
 
+_sending = threading.Lock()  # one New task at a time puts its jobs in the queue: the next one sees them all, and leaves out those it has too
+
+
 def _send(c, plans: list[tuple[dict, list[dict]]], client: comfy.Client, front: bool, attributes: dict | None = None,
           enhance: list[str] | None = None) -> tuple[int, list[str], Counter]:
     """Queue each source's jobs (row, its jobs), as one batch (automatic enhancement ranks within it) and one change
@@ -661,7 +664,7 @@ def _send(c, plans: list[tuple[dict, list[dict]]], client: comfy.Client, front: 
     hands jobs to engines; a job an engine refuses shows as failed in the Queue. (queued, prompt ids, left out by
     where they are: kept, trashed, queued)"""
     ids, batch, chosen, profile = [], uuid.uuid4().hex, Chosen(attributes), users.profile_id()
-    with jobqueue.batch(c):
+    with _sending, jobqueue.batch(c) as breathe:
         now = taken(c, [j["sig"] for _, js in plans for j in js])
         late = Counter(now.values())
         plans = [(row, [j for j in js if j["sig"] not in now]) for row, js in plans]
@@ -673,10 +676,9 @@ def _send(c, plans: list[tuple[dict, list[dict]]], client: comfy.Client, front: 
                                also=lambda pid, row=row, job=job: c.execute(
                 "INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, profile) VALUES (?,?,?,?,?,'task',?,?)",
                 (pid, job["sig"], row["id"], job["seed"], time.time(), batch, profile)))
-            ids.append((pid, own))
-        for pid, own in ids:
             jobvalues.give(c, pid, profile, own)
-    ids = [pid for pid, _ in ids]
+            ids.append(pid)
+            breathe()
     c.commit()
     jobqueue.queued(c)  # queued: that is all this does. The queue's worker hands jobs to engines; a job an engine refuses shows as failed in the Queue
     return len(ids), ids, late
