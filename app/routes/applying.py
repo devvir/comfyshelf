@@ -222,6 +222,10 @@ def applicable():
     """The templates that work on a picture or a video, for the Enhance and Extend menus."""
     ours = [{"path": t["path"], "menu": t["menu"], "applies_to": t["applies_to"], "keeps_source": bool(t.get("keeps_source")), "together": t.get("together")}
             for g in templates.index() for t in g["templates"] if t.get("applies_to") in LOADERS]
+    from .. import converting
+    for t in ours:  # one that extends a video: in the Extend menu under its family, as any other way to
+        if t["keeps_source"] and (family := converting.family_of(t["path"], db.connect())):
+            t |= {"label": t["menu"], "family": family, "family_label": families.label(family)}
     # and every workflow that starts from a picture, starting from a video's last frame (app/extending.py)
     return ours + [{"path": extending.PREFIX + t["path"], "menu": f"Extend: {t['title']}", "label": t["title"], "applies_to": "videos", "keeps_source": True,
                     "family": t["family"], "family_label": families.label(t["family"])} for t in extending.offered(db.connect())]

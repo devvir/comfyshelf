@@ -70,22 +70,30 @@ const go = (req: ApplyRequest) => (ev: MenuEvent) => {
 };
 const QUICK = 'Ctrl+click: queue now · Shift+click: at the top';
 
-/** Every way to extend a video: the templates made for it, then every workflow that makes a video from a picture, by
- * its family (it starts from the video's last frame), and the user's own. First of all, the family the video was made
- * with: its look, and its sound, go on. artifact: extended from an earlier version of the video. */
+/** Every way to extend a video, each under its model's family: the templates made for it, then the workflows that make
+ * a video from a picture (starting from the video's last frame), and the user's own. First of all, the family the
+ * video was made with: its look, and its sound, go on. artifact: extended from an earlier version of the video. */
 export function extendEntries(list: Applicable[], it: Card, ids: number[], artifact?: number): MenuEntry[] {
   const entry = (t: Applicable, label: string): MenuEntry => ({ label: `${label}...`, title: QUICK, run: go({ path: t.path, menu: t.menu, it, ids, artifact }) });
-  const ours = list.filter(t => t.keeps_source && !t.family), families = [...new Map(list.filter(t => t.keeps_source && t.family).map(t => [t.family!, t.family_label ?? t.family!]))];
+  const ways = list.filter(t => t.keeps_source), families = [...new Map(ways.filter(t => t.family).map(t => [t.family!, t.family_label ?? t.family!]))];
   const family = ([key, label]: [string, string]): MenuEntry => {
-    const of = list.filter(t => t.family === key);
+    const of = ways.filter(t => t.family === key);
     return of.length === 1 ? entry(of[0], label) : { label, sub: of.map(t => entry(t, t.label ?? t.menu)) };
   };
-  const own = families.filter(([k]) => k === it.family && k !== OURS), rest = families.filter(f => !own.includes(f)).sort((a, b) => a[1].localeCompare(b[1]));
-  const custom = customNow();
-  return [...(own.length ? [...own.map(family), '-' as const] : []), ...ours.map(t => entry(t, t.menu)), ...(rest.length ? ['-' as const, ...rest.map(family)] : []),
-    ...(custom.length ? [{ label: 'Custom', sub: custom.map(w => entry({ path: `extend:${w.key}`, menu: `Extend: ${w.label}` } as Applicable, w.label)) }] : [])];
+  const own = families.filter(([k]) => k === it.family), rest = families.filter(f => !own.includes(f)).sort((a, b) => a[1].localeCompare(b[1]));
+  const custom = customWays(), none = ways.filter(t => !t.family);  // (a template of yours whose models are of no one family)
+  return [...own.map(family), ...(own.length && rest.length ? ['-' as const] : []), ...rest.map(family), ...none.map(t => entry(t, t.menu)),
+    ...(custom.length ? [{ label: 'Custom', sub: custom.map(t => entry(t, t.label!)) }] : [])];
 }
-const OURS = 'wan';  // the family of the templates made to extend a video: they stand for it, first
+
+/** The user's saved workflows, as ways to extend a video. */
+const customWays = () => customNow().map(w => ({ path: `extend:${w.key}`, menu: `Extend: ${w.label}`, label: w.label, applies_to: 'videos', keeps_source: true }) as Applicable);
+
+/** The way a video's last extension was made, to try again; one that no longer says: those made for extending. */
+function extendedWith(ways: Applicable[], it: Card): Applicable[] {
+  const made = it.applied_with ? [...ways, ...customWays()].filter(t => t.menu === it.applied_with).slice(0, 1) : [];
+  return made.length ? made : ways.filter(t => !t.path.startsWith('extend:'));
+}
 
 /** One video from all the pictures chosen: the templates that take that many. One that takes any number up to a limit
  * is there past it too, saying so. */
@@ -108,8 +116,7 @@ export function applyEntries(list: Applicable[], it: Card, sel: Card[], before?:
   const same = sel.filter(c => isVideo(c.path) === (kind === 'videos')).map(c => c.id), many = same.length > 1 && same.includes(it.id);
   const ids = many ? [it.id, ...same.filter(x => x !== it.id)] : [it.id];
   const mine = list.filter(t => t.applies_to === kind && !t.together);  // (those for several pictures together: Convert to video)
-  // an extension is tried again with ours, and with the workflow that made it; Undo is said once
-  const extend = before != null && !many ? mine.filter(t => t.keeps_source && (!t.family || t.menu === it.applied_with)) : [];
+  const extend = before != null && !many ? extendedWith(mine.filter(t => t.keeps_source), it) : [];
   const entry = (t: Applicable): MenuEntry => ({ label: `${t.menu}...`, title: QUICK, run: go({ path: t.path, menu: t.menu, it, ids }) });
   const longer = mine.filter(t => t.keeps_source);
   const again: MenuEntry[] = extend.length ? ['-',

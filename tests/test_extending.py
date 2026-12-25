@@ -137,3 +137,15 @@ def test_a_workflow_that_does_not_start_from_one_picture_says_so():
     assert not extending.fits(two)
     with pytest.raises(extending.NotThis):
         extending.of(two)
+
+
+def test_the_templates_made_to_extend_are_offered_under_their_family_like_the_rest(monkeypatch, tmp_path):
+    from app import db
+    from app.routes import applying
+    db.release()
+    db.init(tmp_path / "t.sqlite")
+    ways = [t for t in applying.applicable() if t["keeps_source"]]
+    assert ways and all(t.get("family") and t.get("family_label") and t.get("label") for t in ways)
+    wan = [t["label"] for t in ways if t["family"] == "wan"]
+    assert wan[:2] == ["Extend", "Extend, same person"] and len(wan) > 2
+    db.release()

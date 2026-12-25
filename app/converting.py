@@ -119,6 +119,21 @@ def _usual(wf: dict) -> bool:
     return bool(said.get("usual") or said.get("length"))
 
 
+def _family(models: list[str], book) -> str | None:
+    """The family of a template's models; None for two families' models, which a picker of one cannot offer."""
+    made_with = {book.family(m)[0] for m in models}
+    return made_with.pop() if len(made_with) == 1 else None
+
+
+def family_of(path: str, c=None) -> str | None:
+    """A template's family, by the models it loads."""
+    f = templates.file(path)
+    try:
+        return _family(own_models(json.loads(f.read_text())), traits.Book(c)) if f else None
+    except (OSError, ValueError):
+        return None
+
+
 def of_kind(kind: str, c=None) -> list[dict]:
     """The templates New task can open for a kind, ours and yours: {path, title, model, family}. Only those with a
     model (its family is what they are offered by), and not those that have a window of their own in the Enhance menu.
@@ -136,8 +151,7 @@ def of_kind(kind: str, c=None) -> list[dict]:
                 except (OSError, ValueError):
                     continue
                 models = own_models(wf) if isinstance(wf, dict) else []
-                model, made_with = (models[0] if models else None), {book.family(m)[0] for m in models}
-                family = made_with.pop() if len(made_with) == 1 else None  # two families' models: a picker of one cannot offer it
+                model, family = (models[0] if models else None), _family(models, book)
                 if family and not t.get("applies_to") and usable(wf):
                     found.setdefault(kind_of(wf), []).append({"path": t["path"], "title": t["title"], "model": model, "family": family, "usual": _usual(wf)})
         for ts in found.values():

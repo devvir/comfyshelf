@@ -2713,7 +2713,7 @@ test("a video's Extend and Enhance menus: the templates that work on a video, ea
   const page = await ctx.newPage();
   await page.route(/\/api\/images\?/, async r => {  // the first card is a video (this library has none)
     const got = await answered(r); if (!got) return; const { res, body } = got;
-    if (body.items?.[0]) body.items[0] = { ...body.items[0], path: 'videos/default/clip.webm', file: '/clip.webm', extended_from: 77 };  // made by extending another
+    if (body.items?.[0]) body.items[0] = { ...body.items[0], path: 'videos/default/clip.webm', file: '/clip.webm', extended_from: 77, applied_with: 'Extend' };  // made by extending another
     await r.fulfill({ response: res, json: body });
   });
   let asked = '', sent: Record<string, unknown> | null = null;
@@ -2745,7 +2745,11 @@ test("a video's Extend and Enhance menus: the templates that work on a video, ea
   await expect(menu(page).getByText('Extend...', { exact: true })).toHaveCount(0);  // making it longer: a menu of its own
   await page.keyboard.press('Escape');
   await extend();
-  for (const name of ['Extend...', 'Extend, same person...', 'Undo extension']) await expect(menu(page).getByText(name, { exact: true })).toBeVisible();
+  await expect(menu(page).getByText('Undo extension', { exact: true })).toBeVisible();
+  await expect(menu(page).getByText('Extend...', { exact: true })).toHaveCount(0);  // two of Wan's ways: under Wan, not beside the families
+  await expect(menu(page).getByText(/^Retry extension/)).toHaveText(['Retry extension...']);  // the way it was made, alone
+  await menu(page).getByText('Wan', { exact: true }).hover();
+  await expect(menu(page).getByText('Extend, same person...', { exact: true })).toBeVisible();
   // and every family that makes a video from a picture: one workflow opens its window, several are a menu of their own
   await menu(page).getByText('Kandinsky 5...', { exact: true }).click();
   await expect(page.getByRole('dialog', { name: /Extend a video: Image to video \(Kandinsky 5, 50 steps\)/ }).getByLabel('Prompt', { exact: true })).toBeVisible();
@@ -2757,6 +2761,7 @@ test("a video's Extend and Enhance menus: the templates that work on a video, ea
   await page.keyboard.press('Escape');
   await extend();
   // Extend: the settings on the template's box, the prompt first; a change goes with the job
+  await menu(page).getByText('Wan', { exact: true }).hover();
   await menu(page).getByText('Extend...', { exact: true }).click();
   const dialog = page.getByRole('dialog', { name: /Extend a video/ });
   await expect(dialog.getByLabel('Prompt')).toBeVisible();
@@ -2769,6 +2774,7 @@ test("a video's Extend and Enhance menus: the templates that work on a video, ea
     seeds: { mode: 'random', count: 1, spec: '1-100' }, values: { Prompt: 'She waves at the camera.' }, keep_original: false });
   // opened again: the template's settings, not the last window's; a range of seeds goes with the job
   await extend();
+  await menu(page).getByText('Wan', { exact: true }).hover();
   await menu(page).getByText('Extend...', { exact: true }).click();
   await expect(dialog.getByLabel('Prompt')).not.toHaveValue('She waves at the camera.');
   await dialog.getByLabel('Seeds to use').fill('42-44');
@@ -2778,6 +2784,7 @@ test("a video's Extend and Enhance menus: the templates that work on a video, ea
   expect(sent).toMatchObject({ seeds: { mode: 'list', spec: '42-44' }, keep_original: true });
   // several takes of the same part at once, each with its own random seed
   await extend();
+  await menu(page).getByText('Wan', { exact: true }).hover();
   await menu(page).getByText('Extend...', { exact: true }).click();
   const count = dialog.getByLabel('How many random seeds');
   await expect(count).toHaveValue('1');  // the window has its settings: typing now is kept
@@ -2793,7 +2800,7 @@ test("a video's Extend and Enhance menus: the templates that work on a video, ea
   page.on('request', q => { if (/\/api\/apply\/\d+\/settings/.test(q.url())) settingsAsked = q.url(); });
   await page.route(/\/api\/images\/\d+\/undo-extension$/, r => { undone = true; return r.fulfill({ json: { id: 5 } }); });
   await extend();
-  await menu(page).getByText('Retry extension: Extend...', { exact: true }).click();  // two templates extend a video: each named
+  await menu(page).getByText('Retry extension...', { exact: true }).click();
   await expect(dialog.getByText('From the video before this extension')).toBeVisible();
   expect(settingsAsked).toContain('artifact=77');
   expect(settingsAsked).toContain('retry=true');
@@ -2924,6 +2931,7 @@ test('a template window: a missing model drops away when another is picked for i
   await expect(cards(page).first().getByLabel('Video')).toBeVisible();
   await cards(page).first().click({ button: 'right' });
   await menu(page).getByText('Extend', { exact: true }).hover();
+  await menu(page).getByText('Wan', { exact: true }).hover();
   await menu(page).getByText('Extend...', { exact: true }).click();
   const dialog = page.getByRole('dialog', { name: /Extend a video/ });
   await expect(dialog.getByText('Missing files')).toBeVisible();
@@ -3549,6 +3557,7 @@ test("a template whose nodes the engine lacks: Update the engine for ComfyShelf'
   await expect(cards(page).first().getByLabel('Video')).toBeVisible();
   await cards(page).first().click({ button: 'right' });
   await menu(page).getByText('Extend', { exact: true }).hover();
+  await menu(page).getByText('Wan', { exact: true }).hover();
   await menu(page).getByText('Extend...', { exact: true }).click();
   const dialog = page.getByRole('dialog', { name: /Extend a video/ });
   await expect(dialog.getByText("ComfyShelf's engine nodes: ShelfAppendVideo")).toBeVisible();

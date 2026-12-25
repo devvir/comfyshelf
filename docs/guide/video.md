@@ -115,7 +115,7 @@ missing or empty, New task says which and queues nothing.
 
 LTX-2.5 and MiniMax H3 make their sound in short videos too.
 
-To make an existing video longer while keeping who it shows, use **Extend, same person** in the video's Extend menu.
+To make an existing video longer while keeping who it shows, use **Extend** > **Wan** > **Extend, same person** in the video's menu.
 The new part keeps to the video's first frame, so start the video on a frame that shows the person well.
 
 Choose which families the menu shows in Tools > **Convert to video**. Drag one to move it, and switch off the ones you
@@ -175,9 +175,9 @@ how it looks. The picture enhancements are not there, since they do not work on 
 
 | Extend | What it does |
 |---|---|
-| Extend | Five more seconds after the end of the video, from a prompt |
-| Extend, same person | Five more seconds that keep to the video's first frame, so the people in it stay the same |
 | LTX, MiniMax H3, Wan and the other families | The same workflows as **Convert to video**, starting from the video's last frame |
+| Wan > Extend | Five more seconds after the end of the video, from a prompt |
+| Wan > Extend, same person | Five more seconds that keep to the video's first frame, so the people in it stay the same |
 | Custom | The workflows you saved on the Canvas that make a video from an image |
 | Retry extension | The last extension made again, from the video before it |
 | Undo extension | The last extension removed, and the video before it back in the gallery |
@@ -257,7 +257,7 @@ made by extending another has two more entries in its Extend menu:
 
 | Entry | What it does |
 |---|---|
-| Retry extension | Opens Extend for the video before, with this extension's prompt, settings and seed. With **Keep the current video** off, the default, this extension goes to the trash once the new one is made |
+| Retry extension | Opens the workflow this extension was made with, for the video before it, with this extension's prompt, settings and seed. With **Keep the current video** off, the default, this extension goes to the trash once the new one is made |
 | Undo extension | Puts the video before back in the gallery and moves this extension to the trash |
 
 Takes of the same video sit side by side in the gallery, each with the earlier versions as its artifacts. Keep the
