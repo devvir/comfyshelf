@@ -5,6 +5,7 @@ import { useAccess, useRoot } from '../../app/who';
 import { useUi } from '../../store/ui';
 import { IconButton, showMenuAt, type MenuEntry } from '../../ui';
 import { switchProfile } from '../access/AccessGate';
+import { NewTaskButton } from '../create/NewTaskButton';
 import { Avatar } from './Avatar';
 import s from './Header.module.css';
 
@@ -31,6 +32,7 @@ export function Header() {
   return (
     <header className={s.header}>
       <h1 className={s.brand}>ComfyShelf</h1>
+      <NewTaskButton />
       <nav className={s.tabs} role="tablist">
         {BAR_TABS.map(({ id, label, Badge }) => <button key={id} role="tab" data-tab={id} className={s.tab} aria-selected={tab === id} onClick={() => set({ tab: id })}>
           {label}{Badge && <Badge />}

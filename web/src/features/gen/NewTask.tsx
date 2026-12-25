@@ -225,7 +225,7 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
   const tt = shown, p = tt.prompt, word = tt.source_video ? 'video' : 'image', OWN = ownOf(word);
 
   const n = batch ? (ids?.length ?? 0) + (scope === 'sel' ? withJobs.length : 0) : 1;
-  const sub = jobs ? `${jobs.length} jobs` : tt.task_id ? 'from a ComfyUI job' : blank ? 'a new image' : batch ? `${n} ${word}s` : `From ${word} #${tt.image_id}`;
+  const sub = jobs ? `${jobs.length} jobs` : tt.task_id ? 'from a ComfyUI job' : blank ? `a new ${tt.kind?.endsWith('v') ? 'video' : 'image'}` : batch ? `${n} ${word}s` : `From ${word} #${tt.image_id}`;
   const setPrompt = (k: 'positive' | 'g' | 'l' | 'negative', v: string, gl = false) => {
     if (gl) touch('prompt:gl');
     setF(f => ({ ...f, prompt: k === 'positive' ? { ...f.prompt, positive: v, g: v, l: v } : { ...f.prompt, [k]: v } }));

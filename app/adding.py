@@ -10,6 +10,7 @@ with ComfyUI elsewhere arrives with its workflow. The collection chosen is writt
 names the collection of its files (arrival.sent_with), so it is filed there at once."""
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import re
@@ -57,9 +58,9 @@ def _png(data: bytes, said: dict | None) -> bytes:
     return out.getvalue()
 
 
-def add(root: Path, slug: str, name: str, data: bytes, collection: str | None = None) -> str:
+def add(root: Path, slug: str, name: str, data: bytes, collection: str | None = None) -> tuple[str, str]:
     """The file put in the space's staging folder, for the watcher to file. Its name there (not kept: a filed file is
-    named by its content). Raises NotAdded."""
+    named by its content), and its content's hash, which finds its image once it is read. Raises NotAdded."""
     if not data:
         raise NotAdded("The file is empty.")
     if len(data) > MOST:
@@ -78,4 +79,4 @@ def add(root: Path, slug: str, name: str, data: bytes, collection: str | None = 
         raise NotAdded(f"{ext or 'This kind of file'} is not a picture or a video ComfyShelf keeps.")
     folder.mkdir(parents=True, exist_ok=True)
     whole.write(dest, data)  # whole or not there: the watcher never reads half a file
-    return dest.name
+    return dest.name, hashlib.sha256(data).hexdigest()

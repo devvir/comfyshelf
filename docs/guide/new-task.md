@@ -6,7 +6,18 @@ order: 10
 
 # New task
 
-**New task** queues new images. Open it from an image (right click, Space on the selected image, or the side panel), from a
+**New task** queues new images and videos. The **+** beside ComfyShelf's name starts one from nothing, in a step or two:
+
+1. Choose what it starts **From** and what it goes **To**. **Text** needs only a prompt. For **Image or video**, upload
+   a file. ComfyShelf sees which of the two it is, and adds it to your gallery. A video can only become another video.
+2. For a file, choose what to do with it, such as change it with a prompt, enhance it, or extend a video. This step is
+   skipped when there is only one choice.
+
+New task then opens for that kind of job. It offers every model that can do it, whatever its family, and picking a
+model brings the workflow that suits it. It starts on a model you have. When you have none, it offers the files to
+download.
+
+You can also open New task from an image (right click, Space on the selected image, or the side panel), from a
 prompt in the filters, or from the live preview of the running job. The window starts with the settings of that
 image, and every field can be changed:
 

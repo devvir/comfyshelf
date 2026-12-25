@@ -1,0 +1,81 @@
+"""New task opened for a kind (text to video, image to image...): the best template of that kind for the models there
+are, any family's model to pick, each bringing its own family's template (converting.by_kind, generate._for_kind)."""
+import pytest
+
+from app import converting, db, generate
+from tests.test_generate import _template, env  # noqa: F401 - the fixture
+
+FILES = {"Wan/wan2.2_t2v_high_noise_14B_fp8_scaled.safetensors": "diffusion", "Wan/wan2.2_t2v_low_noise_14B_fp8_scaled.safetensors": "diffusion",
+         "LTX/ltx-2-19b-distilled.safetensors": "checkpoint", "Wan/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors": "diffusion",
+         "Wan/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors": "diffusion"}
+
+
+@pytest.fixture
+def videos(env, monkeypatch):  # noqa: F811
+    root, fc, client = env
+    have = generate.shelf_mod.model_files
+    cls = {"diffusion": ("UNETLoader", "unet_name", "diffusion"), "checkpoint": ("CheckpointLoaderSimple", "ckpt_name", "checkpoint")}
+    monkeypatch.setattr(generate.shelf_mod, "model_files", lambda c: {**have(c), **{f: cls[k] for f, k in FILES.items()}})
+    monkeypatch.setattr(generate.shelf_mod, "models", lambda c, cl: {"wan": [f for f in FILES if f.startswith("Wan")], "ltx": [f for f in FILES if f.startswith("LTX")]})
+    monkeypatch.setattr(generate.shelf_mod, "missing", lambda client, graph: [])
+    monkeypatch.setattr(generate.graph_mod, "check", lambda graph, node: [])
+    return client
+
+
+def test_every_kind_from_text_or_a_picture_has_templates_and_none_needs_what_new_task_cannot_give():
+    for kind in ("t2v", "i2i", "i2v"):
+        found = converting.of_kind(kind)
+        assert found and all(converting.usable(converting.read(t["path"])) for t in found), kind
+    edits = [t["path"] for t in converting.of_kind("i2i")]
+    assert any("image_to_image" in p for p in edits) and any("edit_with_words" in p for p in edits)
+    assert not any("inpaint" in p or "restore_photo" in p for p in edits)  # a mask to paint; a window of its own
+    assert not any("first_last" in t["path"] for t in converting.of_kind("i2v"))  # two pictures
+
+
+def test_a_video_from_text_starts_on_a_model_you_have_and_offers_every_family_that_makes_one(videos):
+    row = generate.blank_row(videos)
+    info = generate.template_info(db.connect(), row, videos, workflow="kind:t2v")
+    assert info["origin"] == "kind:t2v" and info["kind"] == "t2v" and not info["problem"]
+    assert info["family"] in ("wan", "ltx") and info["workflow"].startswith("template:")
+    assert {g["family"] for g in info["models"]} == {"wan", "ltx"}
+    other = next(f["file"] for g in info["models"] if g["family"] != info["family"] for f in g["files"])
+    then = generate.template_info(db.connect(), row, videos, None, other, info["workflow"], origin=info["origin"])
+    assert then["model"] == other and then["family"] != info["family"] and then["kind"] == "t2v" and not then["problem"]
+    assert {g["family"] for g in then["models"]} == {"wan", "ltx"}  # still every family
+    # another of the family's templates, picked by hand, stays
+    more = [w["name"] for w in then["workflows"] if w["name"] != then["workflow"]]
+    if more:
+        assert generate.template_info(db.connect(), row, videos, None, other, more[0], origin="kind:t2v")["workflow"] == more[0]
+
+
+def test_a_task_opened_for_a_kind_is_queued_as_the_window_shows_it(videos):
+    row = generate.blank_row(videos)
+    info = generate.template_info(db.connect(), row, videos, workflow="kind:t2v")
+    p = generate.plan(db.connect(), row, {"blank": True, "model": info["model"], "workflow": info["workflow"], "seed_mode": "list", "seed_spec": "7",
+                                          "prompt": {"positive": "a red kite", "negative": ""}}, videos)
+    graph = p["send"][0]["graph"]
+    assert converting.kind_of(graph) == "t2v" and not p.get("upload")
+    assert any("a red kite" in str(v) for n in graph.values() for v in n["inputs"].values())
+
+
+def test_a_photograph_without_a_workflow_can_become_a_video_or_be_redrawn(videos, tmp_path):
+    c = db.connect()
+    from tests.samples import write_png
+    from app import scanner
+    p = write_png(tmp_path / "scan" / "photo.png", None)
+    scanner.scan([tmp_path / "scan"], [], log=lambda *_: None)
+    iid = c.execute("SELECT id FROM images WHERE path = ?", (str(p),)).fetchone()[0]
+    row = generate.template_row(c, iid, any_file=True)
+    for kind in ("i2v", "i2i"):
+        info = generate.template_info(c, row, videos, workflow=f"kind:{kind}")
+        assert info["kind"] == kind and not info["problem"] and info["prompt"]["positive"] == "", info["problem"]
+    with pytest.raises(generate.GenError, match="No image or video"):  # Enhance's own steps need how it was made
+        generate.template_row(c, iid)
+    with pytest.raises(generate.GenError, match="no ComfyUI workflow"):  # nothing of its own to make again
+        generate.choose(c, row, videos, None)
+
+
+def test_a_kind_no_workflow_makes_says_so(videos, monkeypatch):
+    monkeypatch.setattr(converting, "of_kind", lambda kind: [])
+    info = generate.template_info(db.connect(), generate.blank_row(videos), videos, workflow="kind:t2v")
+    assert "no text to video workflow" in info["problem"]

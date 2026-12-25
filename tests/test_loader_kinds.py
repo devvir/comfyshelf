@@ -47,7 +47,8 @@ def test_a_template_brought_by_a_model_gives_way_to_the_first_when_another_is_pi
     monkeypatch.setattr(converting, "read", lambda path: {"path": path})
     monkeypatch.setattr(converting, "own_model", lambda wf: own[wf["path"]])
     monkeypatch.setattr(converting, "made_for", lambda model, among: next((p for p, m in own.items() if m == model and (not among or p in {a["path"] for a in among})), None))
-    monkeypatch.setattr(converting, "candidates", lambda: [{"path": p} for p in own])
+    monkeypatch.setattr(converting, "kind_of", lambda wf: "i2v")
+    monkeypatch.setattr(converting, "of_kind", lambda kind: [{"path": p} for p in own])
     first = "template:ltx_dev.json"
     assert generate._template_for(first, "LTX/ltxv-13b-0.9.8-dev.safetensors", first) == "template:ltx_ckpt.json"  # the checkpoint's own
     assert generate._template_for("template:ltx_ckpt.json", "LTX/ltx-2-19b-distilled-fp8.safetensors", first) == first  # back to the first

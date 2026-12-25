@@ -88,7 +88,7 @@ def test_new_task_with_a_template_puts_each_picture_in_its_picture_input(env, mo
     assert p["upload"][1] in fc.uploads
     video = c.execute("SELECT * FROM images WHERE path LIKE '%.mp4' LIMIT 1").fetchone()
     if video:  # a video is no picture to convert
-        assert generate.template_info(c, video, client, workflow=name)["problem"] == "Convert to video works on pictures."
+        assert generate.template_info(c, video, client, workflow=name)["problem"] == "This template works on pictures."
 
 
 def test_a_long_video_is_made_in_the_parts_chosen_each_with_its_own_prompt(env, monkeypatch):  # noqa: F811

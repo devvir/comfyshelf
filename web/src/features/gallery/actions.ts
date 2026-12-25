@@ -323,6 +323,25 @@ export function addToFilters(key: string, label: string, values: string[]) {
   toast(`${named} added to the ${label} filter.`);
 }
 
+/** What enhancing offers for a file, and what extending does (a video): the image menu's Enhance and Extend, and the
+ *  New task button's choices for an uploaded file (features/create). A picture whose making is known has its own steps
+ *  too (Face, Hands...); any picture has the templates that work on one. */
+export function workOn(it: Card, sel: Card[]): { extend: MenuEntry[]; enhance: MenuEntry[] } {
+  if (it.making || lookOnly()) return { extend: [], enhance: [] };
+  const video = isVideo(it.path), many = sel.length > 1 && sel.some(x => x.id === it.id);
+  const applied = applyEntries(applicableNow(), it, sel, video ? it.extended_from ?? undefined : undefined);  // templates that work on it
+  if (video || !(it.has_meta && it.prompt_hash)) return applied;
+  const step = (kind: 'all' | 'face' | 'hands' | 'people' | 'textures' | 'upscale', label: string): MenuEntry => ({
+    label, title: 'Ctrl+click: queue now · Shift+click: at the top',
+    run: ev => session().set({ enhance: { kind, it, sel, now: ev.shiftKey ? 'top' : ev.ctrlKey || ev.metaKey ? 'end' : null } }),
+  });
+  return { extend: [], enhance: [
+    step('face', 'Face...'), step('hands', 'Hands...'), step('people', 'People...'), step('textures', 'Textures...'), step('upscale', 'Upscale...'), '-',
+    step('all', 'Everything...'),
+    ...(many ? [] : ['-' as const, { label: 'Inpaint...', title: 'Opens in the canvas', run: () => void openInpaint(it.id) }]),
+    ...(applied.enhance.length ? ['-' as const, ...applied.enhance] : [])] };
+}
+
 /** An image's menu (a card's, or the side panel image's): it, and sel for what acts on several. The groups
  * (Enhance, Show only, Prompt) open beside it, so the menu itself stays short. */
 /** more: Shift or Ctrl was held when the menu was asked for. Delete is offered too, under Move to trash; on a touch
@@ -334,8 +353,7 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number, more =
   const ids = sel.map(s => s.id), n = ids.length, many = n > 1 && ids.includes(it.id), E: MenuEntry[] = [];
   const look = lookOnly();  // root in another user's own space: nothing here that changes it, except deleting
   const video = isVideo(it.path);
-  const before = video && !it.making && !look ? it.extended_from ?? undefined : undefined;  // Retry and Undo extension
-  const applied = it.making || look ? { extend: [], enhance: [] } : applyEntries(applicableNow(), it, sel, before);  // templates that work on it
+  const applied = workOn(it, sel);
   if (video && applied.extend.length) E.push({ label: many ? `Extend ${n} videos` : 'Extend', sub: applied.extend });
   if (video && applied.enhance.length) E.push({ label: many ? `Enhance ${n} videos` : 'Enhance', sub: applied.enhance });  // a picture's steps don't apply
   if (video && (applied.extend.length || applied.enhance.length)) E.push('-');
@@ -345,17 +363,9 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number, more =
   if (toVideo && !(it.has_meta && it.prompt_hash)) E.push(toVideo, '-');
   if (it.has_meta && it.prompt_hash) {
     const cat = it.prompt_alias?.includes('/') ? it.prompt_alias.split('/')[0] : null;
-    const enhance = (kind: 'all' | 'face' | 'hands' | 'people' | 'textures' | 'upscale', label: string, title?: string) => ({
-      label, title: (title ? title + ' · ' : '') + 'Ctrl+click: queue now · Shift+click: at the top',
-      run: (ev: MenuEvent) => session().set({ enhance: { kind, it, sel, now: ev.shiftKey ? 'top' : ev.ctrlKey || ev.metaKey ? 'end' : null } }),
-    });
     const forAll = all.length > 1 && all.includes(it);
     if (!look) E.push({ label: forAll ? `New task for ${things(all)}...` : 'New task...', run: () => newTask(it, forAll ? all : [it]) },
-      ...(video ? [] : [{ label: many ? `Enhance ${n} images` : 'Enhance', sub: [
-        enhance('face', 'Face...'), enhance('hands', 'Hands...'), enhance('people', 'People...'), enhance('textures', 'Textures...'), enhance('upscale', 'Upscale...'), '-',
-        enhance('all', 'Everything...'),
-        ...(many ? [] : ['-' as const, { label: 'Inpaint...', title: 'Opens in the canvas', run: () => openInpaint(it.id) }]),
-        ...(applied.enhance.length ? ['-' as const, ...applied.enhance] : [])] } as MenuEntry]),
+      ...(video ? [] : [{ label: many ? `Enhance ${n} images` : 'Enhance', sub: applied.enhance }]),
       ...(toVideo ? [toVideo] : []),
       '-');
     E.push(

@@ -1,20 +1,36 @@
 // Files of one's own added to the gallery (a scanned photograph, a picture or video made elsewhere): picked with the
 // toolbar's button, or dropped on the gallery. Each goes to the server as it is (app/adding.py); it shows in the
 // gallery once the server has read it, like a new result.
-import { ApiError } from '../../api/client';
+import { ApiError, client, ok } from '../../api/client';
+import { onEvent } from '../../lib/events';
 import { askText, toast, toastError, working } from '../../ui';
 import { setParam, ui } from '../../store/ui';
 import { plural } from '../../lib/format';
 
 export const ACCEPT = 'image/png,image/jpeg,image/webp,image/bmp,image/tiff,image/gif,video/mp4,video/webm,video/quicktime,video/x-matroska,.mkv,.mov';
 
-async function send(f: File, collection: string): Promise<void> {
+async function send(f: File, collection: string): Promise<string> {
   const q = new URLSearchParams({ name: f.name, ...(collection ? { collection } : {}) });
   const r = await fetch(`/api/images/add?${q}`, { method: 'POST', body: f, headers: { 'content-type': f.type || 'application/octet-stream' } });
   if (!r.ok) {
     const body = await r.json().catch(() => ({}));
     throw new ApiError(typeof body.detail === 'string' ? body.detail : `${r.status} ${r.statusText}`, r.status);
   }
+  return ((await r.json()) as { sha256: string }).sha256;
+}
+
+/** One file added, and the image it became: known once the server has read the file, which it says (image.arrived). */
+export async function addOne(f: File): Promise<number> {
+  const sha = await send(f, '');
+  const look = async () => (await ok(client.GET('/api/images/added/{sha}', { params: { path: { sha } } }))).id ?? null;
+  return new Promise<number>((done, fail) => {
+    let over = false;
+    const end = (go: () => void) => { if (over) return; over = true; stop(); clearTimeout(t); go(); };
+    const check = () => void look().then(id => { if (id != null) end(() => done(id)); }, () => {});
+    const stop = onEvent(['image.arrived', 'image.moved', 'stream.back'], check);
+    const t = setTimeout(() => end(() => fail(new Error('The file was added, but it is taking long to show up. Look for it in the gallery.'))), 60_000);
+    check();
+  });
 }
 
 /** Asks which collection they go in (the one the gallery is filtered to, to start with), then adds them one after

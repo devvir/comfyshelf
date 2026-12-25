@@ -44,10 +44,15 @@ class GenError(Exception):
 
 
 # ---------------------------------------------------------------- template
-def template_row(c, image_id: int | None = None, prompt: str | None = None):
-    """The image to start from: the given one, or the newest image of a prompt / alias group."""
+def template_row(c, image_id: int | None = None, prompt: str | None = None, any_file: bool = False):
+    """The image to start from: the given one, or the newest image of a prompt / alias group. any_file: a file with no
+    workflow too (New task with a template)."""
     if image_id is not None:
-        r = c.execute(f"SELECT * FROM images WHERE id=? AND graph_json IS NOT NULL AND missing != {IMG.QUEUED} AND profile = {users.profile_id()}", (image_id,)).fetchone()
+        r = c.execute(f"SELECT * FROM images WHERE id=? AND missing != {IMG.QUEUED} AND profile = {users.profile_id()}", (image_id,)).fetchone()
+        if r and not r["graph_json"] and not any_file:
+            r = None
+        if r and not r["graph_json"]:  # a photograph, a file made elsewhere: a template can work on it, with words of its own
+            return {**dict(r), "graph_json": json.dumps(_plain_graph("")), NO_WORKFLOW: True}
     elif prompt:
         if prompt.startswith("alias:"):
             from . import labels
@@ -63,6 +68,9 @@ def template_row(c, image_id: int | None = None, prompt: str | None = None):
     return r
 
 
+NO_WORKFLOW = "no_workflow"  # a source row's mark: its file carries no workflow (the plain one stands in for its settings)
+
+
 def _plain(file: str) -> str:
     """A model file as the pickers show it: without its extension (detail.safetensors is "detail")."""
     return re.sub(r"\.(safetensors|ckpt|pt|pth|bin|gguf|sft)$", "", file, flags=re.I)
@@ -76,6 +84,18 @@ def task_row(c, prompt_id: str) -> dict:
     return {"id": None, "prompt_id": prompt_id, "graph_json": json.dumps(graph)}
 
 
+def _plain_graph(ckpt: str) -> dict:
+    """A plain text-to-image workflow with this checkpoint and no words."""
+    return {"1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": ckpt}},
+            "2": {"class_type": "CLIPTextEncode", "inputs": {"text": "", "clip": ["1", 1]}},
+            "3": {"class_type": "CLIPTextEncode", "inputs": {"text": "", "clip": ["1", 1]}},
+            "4": {"class_type": "EmptyLatentImage", "inputs": {"width": 1024, "height": 1024, "batch_size": 1}},
+            "5": {"class_type": "KSampler", "inputs": {"seed": 1, "steps": 25, "cfg": 6.0, "sampler_name": "euler", "scheduler": "normal", "denoise": 1.0,
+                                                       "model": ["1", 0], "positive": ["2", 0], "negative": ["3", 0], "latent_image": ["4", 0]}},
+            "6": {"class_type": "VAEDecode", "inputs": {"samples": ["5", 0], "vae": ["1", 2]}},
+            "7": {"class_type": "SaveImage", "inputs": {"images": ["6", 0], "filename_prefix": "ComfyShelf"}}}
+
+
 def blank_row(client: comfy.Client) -> dict:
     """A task from nothing (a prompt brought from elsewhere): a plain text-to-image workflow with the first
     checkpoint the engine has. "model" is what to start with when the engine has no checkpoint, only other models."""
@@ -84,15 +104,7 @@ def blank_row(client: comfy.Client) -> dict:
     except comfy.ComfyError:
         files = {}
     ckpt = next((f for f, (cls, _, _) in files.items() if cls == "CheckpointLoaderSimple"), "")
-    graph = {"1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": ckpt}},
-             "2": {"class_type": "CLIPTextEncode", "inputs": {"text": "", "clip": ["1", 1]}},
-             "3": {"class_type": "CLIPTextEncode", "inputs": {"text": "", "clip": ["1", 1]}},
-             "4": {"class_type": "EmptyLatentImage", "inputs": {"width": 1024, "height": 1024, "batch_size": 1}},
-             "5": {"class_type": "KSampler", "inputs": {"seed": 1, "steps": 25, "cfg": 6.0, "sampler_name": "euler", "scheduler": "normal", "denoise": 1.0,
-                                                        "model": ["1", 0], "positive": ["2", 0], "negative": ["3", 0], "latent_image": ["4", 0]}},
-             "6": {"class_type": "VAEDecode", "inputs": {"samples": ["5", 0], "vae": ["1", 2]}},
-             "7": {"class_type": "SaveImage", "inputs": {"images": ["6", 0], "filename_prefix": "ComfyShelf"}}}
-    return {"id": None, "prompt_id": None, "graph_json": json.dumps(graph), "model": None if ckpt else next(iter(files), None)}
+    return {"id": None, "prompt_id": None, "graph_json": json.dumps(_plain_graph(ckpt)), "model": None if ckpt else next(iter(files), None)}
 
 
 # ---------------------------------------------------------------- the task's workflow
@@ -282,8 +294,13 @@ def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None 
     workflow that can load the model. {model, loader, family, workflows, name, graph, anatomy, own, missing,
     problem, warning}"""
     o = offer or Offer(c, client, shelf)
+    kind = next((x[len(converting.KIND):] for x in (name, origin) if x and x.startswith(converting.KIND)), None)
+    if kind and (not name or name.startswith((converting.KIND, converting.TEMPLATE))):
+        return _for_kind(c, row, client, kind, name, model, o)
     if name and name.startswith(converting.TEMPLATE):
-        return _from_template(c, row, client, name, model, o, origin)
+        return _from_template(c, row, client, _template_for(name, model, origin), model, o)
+    if isinstance(row, dict) and row.get(NO_WORKFLOW):
+        raise GenError("This file has no ComfyUI workflow to start from.")
     s = o.source(row)
     src, sa = s.graph, s.anatomy
     files = o.files
@@ -350,13 +367,14 @@ def _template_for(name: str, model: str | None, origin: str | None) -> str:
     rest = name[len(converting.TEMPLATE):]
     path = converting.split(rest)[0]
     try:
-        own = converting.own_model(converting.read(path))
+        wf = converting.read(path)
+        own = converting.own_model(wf)
     except (OSError, ValueError):
         return name
     if not model or not own or families.form_key(own) == families.form_key(model):
         return name
     first = converting.split(origin[len(converting.TEMPLATE):])[0] if origin and origin.startswith(converting.TEMPLATE) else None
-    found = converting.made_for(model, [{"path": first}] if first else []) or converting.made_for(model, converting.candidates())
+    found = converting.made_for(model, [{"path": first}] if first else []) or converting.made_for(model, converting.of_kind(converting.kind_of(wf)))
     if found:
         return converting.TEMPLATE + found
     # none made for this model: the window's first template, if another model brought this one (a template here
@@ -365,27 +383,44 @@ def _template_for(name: str, model: str | None, origin: str | None) -> str:
     return origin if first and first != path else name
 
 
-def _from_template(c, row, client: comfy.Client, name: str, model: str | None, o: Offer, origin: str | None = None) -> dict:
-    """A template that makes a video from a picture (converting.py), with this picture in its picture input: the
-    template's model (or the one picked, of its family), workflow and settings; the picture's prompt to start from.
-    A model picked that another template was made for brings that template (_template_for).
+def _for_kind(c, row, client: comfy.Client, kind: str, name: str | None, model: str | None, o: Offer) -> dict:
+    """New task opened for a kind (text to video, image to image...) rather than from a template: the family is free.
+    The template is the best one of that kind for the model (converting.by_kind), and the others that suit it are offered."""
+    family = (o.family_of.get(model) or families.of_file(model)) if model else None
+    asked = converting.split(name[len(converting.TEMPLATE):])[0] if name and name.startswith(converting.TEMPLATE) else None
+    pick, mine = converting.by_kind(kind, model, family, asked, list(o.files))
+    if not pick:
+        what = converting.KINDS.get(kind, kind).lower()
+        out = _from_template(c, row, client, converting.TEMPLATE, None, o)
+        return {**out, "model": model, "family": family, "workflows": [], "name": converting.KIND + kind,
+                "problem": f"ComfyShelf has no {what} workflow for {families.label(family) if family else 'any model'}."}
+    out = _from_template(c, row, client, name if pick["path"] == asked else converting.TEMPLATE + pick["path"], model, o)
+    now = out["workflows"][0]
+    out["workflows"] = [now if t["path"] == pick["path"] else {"name": converting.TEMPLATE + t["path"], "error": None, "label": t["title"]} for t in mine]
+    return out
+
+
+def _from_template(c, row, client: comfy.Client, name: str, model: str | None, o: Offer) -> dict:
+    """A template (converting.py), with this picture in its picture input when it has one: the template's model (or
+    the one picked, of its family), workflow and settings; the picture's prompt to start from.
     upload: the picture, put into the engine's input folder when its jobs are queued (_hand_in)."""
-    name = _template_for(name, model, origin)
     out = {"model": model, "loader": None, "family": None, "workflows": [{"name": name, "error": None, "label": None}], "name": name, "graph": None,
            "anatomy": None, "own": False, "missing": [], "problem": None, "warning": None, "upload": None, "parts": None}
     keys = row.keys() if hasattr(row, "keys") else ()
     path = Path(row["path"]) if "path" in keys and row["path"] else None  # a task (a job, no file yet) has none
-    if not row["id"] or path is None or media.is_video(path):
-        out["problem"] = "Convert to video works on pictures."
-        return out
     try:
         wf, out["parts"] = converting.workflow(name[len(converting.TEMPLATE):], o.defs.get)
         graph = canvas.to_api(wf, o.defs.get, random.Random(0))
     except (ValueError, canvas.CanvasError) as e:
         out["problem"] = str(e)
         return out
-    from .inpaint import upload_name  # inpaint uses this module
-    upload = upload_name(row["sha256"], path)
+    upload = None
+    if any(n.get("class_type") in converting.IMAGE_IN for n in graph.values()):
+        if not row["id"] or path is None or media.is_video(path):
+            out["problem"] = "This template works on pictures."
+            return out
+        from .inpaint import upload_name  # inpaint uses this module
+        upload = upload_name(row["sha256"], path)
     shelf = (wf.get("extra") or {}).get("shelf") or {}
     out["workflows"][0]["label"] = shelf.get("title") or Path(name).stem.replace("_", " ")
     for n in graph.values():
@@ -399,7 +434,7 @@ def _from_template(c, row, client: comfy.Client, name: str, model: str | None, o
     model = model or a.model_file
     if model and files and model not in files:  # yours under the same name in a folder of its own (diffusion_models/Wan/...)
         model = families.find(model, list(files), pattern="") or model
-    out.update(model=model, loader=files[model][0] if model in files else None, family=a.family, upload=(str(path), upload))
+    out.update(model=model, loader=files[model][0] if model in files else None, family=a.family, upload=(str(path), upload) if upload else None)
     out["graph"], out["anatomy"], missing = o.ready({"graph": graph, "anatomy": a}, model)
     # the template says where its files come from (its nodes' models); the model is one of them here: it comes with it
     links = {m.get("name"): m for n in [*wf.get("nodes", []), *(x for sg in (wf.get("definitions") or {}).get("subgraphs") or [] for x in sg.get("nodes", []))]
@@ -550,8 +585,8 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
     shown = lambda f: al.get(("model", comfymeta.strip_ext(f))) or comfymeta.strip_ext(f)  # noqa: E731
     groups = [g | {"files": sorted(({"file": f, "label": shown(f)} for f in g["files"]), key=lambda x: comfymeta.natural(x["label"]))}
               for g in families.grouped(mods, first=s.anatomy.family)]
-    first = origin or ch["name"]
-    kind = converting.kind_of(ch["graph"]) if ch.get("graph") else "t2i"
+    first = origin or (workflow if workflow and workflow.startswith(converting.KIND) else ch["name"])
+    kind = first[len(converting.KIND):] if first.startswith(converting.KIND) else converting.kind_of(ch["graph"]) if ch.get("graph") else "t2i"
     from . import makes
     said = makes.overrides(c)
     groups = [g | {"files": [x for x in g["files"] if x["file"] == ch["model"] or kind in (makes.of(x["file"], g["family"] or None, said)[0] or [kind])]}
@@ -561,7 +596,10 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
         lows = {families.low_partner(f, every) for f in every} - {None, ch["model"]}
         groups = [g | {"files": [x for x in g["files"] if x["file"] not in lows]} for g in groups]
     groups = [g for g in groups if g["files"]]
-    if first.startswith(converting.TEMPLATE):  # a menu entry's template: its family, whatever model is picked
+    if first.startswith(converting.KIND):  # opened for a kind: every family with a workflow of that kind
+        can = {t["family"] for t in converting.of_kind(kind)}
+        groups = [g for g in groups if g["family"] in can]
+    elif first.startswith(converting.TEMPLATE):  # a menu entry's template: its family, whatever model is picked
         groups = [g for g in groups if g["family"] == ch["family"]]
     elif kind != "t2i":  # only text to image has a workflow in every family: the others stay in theirs
         groups = [g for g in groups if g["family"] in (ch["family"], s.anatomy.family)]
@@ -571,7 +609,7 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
     return {
         "origin": first, "kind": kind, "kind_label": converting.KINDS.get(kind, kind),
         "image_id": row["id"], "thumb": db.media_url("thumb", row["id"], row["sha256"]) if row["id"] else None,
-        "task_id": row["prompt_id"] if isinstance(row, dict) else None,
+        "task_id": row.get("prompt_id") if isinstance(row, dict) else None,
         "attributes": creation.inherited(c, row, users.profile_id()),  # what its new images take from it
         "source_family": s.anatomy.family, "source_video": _is_video_row(row), "family": ch["family"], "family_label": families.label(ch["family"]),
         "model": ch["model"], "models": groups,

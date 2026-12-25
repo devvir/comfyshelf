@@ -24,8 +24,8 @@ const TOUR: TourStep[] = [
   { target: '[data-tab="gallery"]', title: 'Gallery', text: 'Your images and videos, searchable by prompt, model, seed...' },
   { target: '[data-tab="canvas"]', title: 'Canvas', text: "ComfyUI's full workflow editor, when you want it." },
   { target: '[data-tab="queue"]', title: 'Queue', text: "What's running and what's waiting." },
-  { target: '[data-tab="tools"]', title: 'Tools', text: 'Models, workflows, node packs and the engine.' },
-  { target: '[aria-label="Settings"]', title: 'Settings', text: 'Preferences for the gallery, New task and access.' },
+  { target: '[aria-label="New task"]', title: 'New task', text: 'An image or a video, from words or from a file of yours.' },
+  { target: '[aria-label="Menu"]', title: 'Menu', text: 'Tools, your library of models and workflows, settings and the documentation.' },
 ];
 
 const view = (i: { filename: string; subfolder?: string; type?: string }) =>

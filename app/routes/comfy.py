@@ -64,7 +64,7 @@ def _template(c, image=None, prompt=None, task=None, blank=False):
         return generate.task_row(c, task)
     if blank and image is None and not prompt:
         return generate.blank_row(context.comfy_client)
-    return generate.template_row(c, image, prompt)
+    return generate.template_row(c, image, prompt, any_file=True)
 
 
 def _errors(fn):

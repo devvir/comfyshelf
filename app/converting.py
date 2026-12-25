@@ -5,10 +5,12 @@ ours or one of yours; it is found by its nodes, with no word of New task in it. 
 from __future__ import annotations
 
 import json
+import time
 
 from . import media, templates
 from .media import IMAGE_IN, VIDEO_IN, VIDEO_OUT  # noqa: F401 (the tables are media's; named here too)
 
+KIND = "kind:"          # New task opened for a kind alone ("kind:i2v"): the best template of that kind, any family (by_kind)
 TEMPLATE = "template:"  # New task's workflow name for a template: "template:<path>" (templates.file), or
 PARTS = "?parts="       # "template:<path>?parts=N" for one made in as many parts as chosen (its shelf's choose_parts)
 
@@ -33,6 +35,12 @@ def kind_of(wf: dict) -> str:
 
 def own_model(wf: dict) -> str | None:
     """A template's own model: the file its first model loader loads (checkpoint, diffusion model, GGUF)."""
+    return next(iter(own_models(wf)), None)
+
+
+def own_models(wf: dict) -> list[str]:
+    """Every file a workflow's model loaders load, in order."""
+    out = []
     from .families import MODEL_LOADERS
     loaders = {cls for cls, _key, _kind in MODEL_LOADERS}
     nodes = wf.get("nodes") if isinstance(wf.get("nodes"), list) else None
@@ -41,14 +49,14 @@ def own_model(wf: dict) -> str | None:
         for n in [*nodes, *(x for s in subs for x in s.get("nodes") or [])]:
             vals = n.get("widgets_values")
             if n.get("type") in loaders and isinstance(vals, list) and vals and isinstance(vals[0], str):
-                return vals[0]
-        return None
+                out.append(vals[0])
+        return out
     for n in wf.values():
         if isinstance(n, dict) and n.get("class_type") in loaders:
             v = next((v for k, v in (n.get("inputs") or {}).items() if k in ("ckpt_name", "unet_name")), None)
             if isinstance(v, str):
-                return v
-    return None
+                out.append(v)
+    return out
 
 
 def made_for(model: str, among: list[dict]) -> str | None:
@@ -83,6 +91,70 @@ def makes_video_from_a_picture(wf: dict) -> bool:
     types = _types(wf)
     return (sum(t in IMAGE_IN for t in types) == 1 and any(t in VIDEO_OUT for t in types) and not any(t in VIDEO_IN for t in types)
             and not needs_a_sound(wf))
+
+
+def usable(wf: dict) -> bool:
+    """Whether New task can fill in all a workflow needs: at most one picture (the one it opens from), no video, no
+    sound, and no mask painted on the picture (Inpaint's: that is done on the canvas)."""
+    types = _types(wf)
+    return (sum(t in IMAGE_IN for t in types) <= 1 and not any(t in VIDEO_IN for t in types) and not needs_a_sound(wf)
+            and not _painted(wf))
+
+
+def _painted(wf: dict) -> bool:
+    """A mask is read from the picture's own (LoadImage's second output): one must be painted on it first."""
+    if not isinstance(wf.get("nodes"), list):
+        return any(isinstance(v, list) and len(v) == 2 and v[1] == 1 and isinstance(wf.get(str(v[0])), dict)
+                   and wf[str(v[0])].get("class_type") == "LoadImage" for n in wf.values() if isinstance(n, dict) for v in (n.get("inputs") or {}).values())
+    subs = (wf.get("definitions") or {}).get("subgraphs") or []
+    return any(n.get("type") == "LoadImage" and len(n.get("outputs") or []) > 1 and n["outputs"][1].get("links")
+               for n in [*wf["nodes"], *(x for s in subs for x in s.get("nodes") or [])])
+
+
+_kinds: tuple[float, dict[str, list[dict]]] = (0.0, {})
+KEEP = 60.0  # seconds the list by kind is good for
+
+
+def of_kind(kind: str) -> list[dict]:
+    """The templates New task can open for a kind, ours and yours: {path, title, model, family}. Only those with a
+    model (its family is what they are offered by), and not those that have a window of their own in the Enhance menu."""
+    global _kinds
+    if time.time() - _kinds[0] > KEEP:
+        from . import families
+        found: dict[str, list[dict]] = {}
+        for g in templates.index():
+            for t in g["templates"]:
+                f = templates.file(t["path"])
+                try:
+                    wf = json.loads(f.read_text()) if f else None
+                except (OSError, ValueError):
+                    continue
+                models = own_models(wf) if isinstance(wf, dict) else []
+                model, made_with = (models[0] if models else None), {families.of_file(m) for m in models}
+                family = made_with.pop() if len(made_with) == 1 else None  # two families' models: a picker of one cannot offer it
+                if family and not t.get("applies_to") and usable(wf):
+                    found.setdefault(kind_of(wf), []).append({"path": t["path"], "title": t["title"], "model": model, "family": family})
+        _kinds = (time.time(), found)
+    return _kinds[1].get(kind, [])
+
+
+def by_kind(kind: str, model: str | None, family: str | None, asked: str | None, files: list[str]) -> tuple[dict | None, list[dict]]:
+    """The template New task uses for a kind, and those it offers beside it (made for the same model, or its family's). model and family: the
+    model picked, if one was; asked: the template picked, kept while it suits the model. With no model picked: the
+    first template whose own model you have, else the first there is (its files are offered for download)."""
+    from .families import form_key
+    every = of_kind(kind)
+    here = {form_key(f) for f in files}
+    pick = next((t for t in every if t["path"] == asked), None)
+    if not model:
+        pick = pick or next((t for t in every if form_key(t["model"]) in here), None) or next(iter(every), None)
+        if not pick:
+            return None, []
+        model, family = pick["model"], pick["family"]
+    mine = [t for t in every if t["family"] == family]
+    # those made for this very model, if any; else (a model of your own) every one of its family
+    suits = [t for t in mine if form_key(t["model"]) == form_key(model)] or mine
+    return pick if pick in suits else next(iter(suits), None), suits
 
 
 def candidates() -> list[dict]:
@@ -132,13 +204,13 @@ def workflow(rest: str, defs) -> tuple[dict, dict | None]:
 
 
 def read(path: str) -> dict:
-    """A template's workflow file, for New task. ValueError: not one, or not one that makes a video from a picture."""
+    """A template's workflow file, for New task. ValueError: not one, or one that needs what New task has no place for."""
     f = templates.file(path)
     if f is None:
         raise ValueError("That template no longer exists.")
     wf = json.loads(f.read_text())
     if needs_a_sound(wf):  # an entry kept in a menu from before
         raise ValueError("This template needs a sound file as well as the picture. Open the template on the Canvas and choose the file in its Load Audio node.")
-    if not makes_video_from_a_picture(wf):
-        raise ValueError("That template does not make a video from a picture.")
+    if not usable(wf):
+        raise ValueError("That template needs more than New task can give it. Open the template on the Canvas.")
     return wf

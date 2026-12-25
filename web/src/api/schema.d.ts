@@ -1873,6 +1873,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/images/added/{sha}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Added
+         * @description The image an added file became, by the hash its adding answered; null while it is not read yet.
+         */
+        get: operations["added_api_images_added__sha__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/images/delete": {
         parameters: {
             query?: never;
@@ -4141,6 +4161,16 @@ export interface components {
             /** Signed In */
             signed_in: boolean;
             user: components["schemas"]["UserOut"] | null;
+        };
+        /** Added */
+        Added: {
+            /** Sha256 */
+            sha256: string;
+        };
+        /** AddedImage */
+        AddedImage: {
+            /** Id */
+            id: number | null;
         };
         /** AliasIn */
         AliasIn: {
@@ -12228,7 +12258,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Ok"];
+                    "application/json": components["schemas"]["Added"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    added_api_images_added__sha__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sha: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddedImage"];
                 };
             };
             /** @description Validation Error */

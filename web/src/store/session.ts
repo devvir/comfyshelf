@@ -38,6 +38,7 @@ interface Session {
   settings: boolean;
   settingsPage: string | null;   // the page Settings opens on, once (a notice's button sends you to it)
   alias: AliasRequest | null;
+  creating: boolean; // the New task button's window: from what, to what (features/create)
   updates: boolean;  // the Update window
   log: string;     // the bottom panel's open page (a log's id, or 'status' on a phone); '' when closed
   logEngine: string;  // the engine log's engine, on a machine with several ('' the first)
@@ -53,7 +54,7 @@ interface Session {
 
 export const useSession = create<Session>()(set => ({
   picked: new Set(), pickedAll: false, except: new Set(), stale: new Set(), anchor: null, current: null, detail: null, full: false, stack: null, stackZoom: null,
-  gen: null, enhance: null, inspect: null, compare: null, edit: null, settings: false, settingsPage: null, filters: false, selecting: false, clean: false, alias: null, updates: false, log: '', logEngine: '',
+  gen: null, enhance: null, inspect: null, compare: null, edit: null, settings: false, settingsPage: null, filters: false, selecting: false, clean: false, alias: null, creating: false, updates: false, log: '', logEngine: '',
   preview: { active: false }, previewJob: null,
   // another selection: not "all" any more (a few cards taken out of everything, or put back, say so: gallery/actions.ts repick)
   set: p => set('picked' in p && !('pickedAll' in p) ? { ...p, pickedAll: false, except: new Set() } : p.pickedAll === false ? { ...p, except: new Set() } : p),

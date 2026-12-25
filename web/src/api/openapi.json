@@ -75,6 +75,41 @@
     "title": "Access",
     "type": "object"
    },
+   "Added": {
+    "additionalProperties": false,
+    "properties": {
+     "sha256": {
+      "title": "Sha256",
+      "type": "string"
+     }
+    },
+    "required": [
+     "sha256"
+    ],
+    "title": "Added",
+    "type": "object"
+   },
+   "AddedImage": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Id"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "title": "AddedImage",
+    "type": "object"
+   },
    "AliasIn": {
     "properties": {
      "alias": {
@@ -19936,7 +19971,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Ok"
+         "$ref": "#/components/schemas/Added"
         }
        }
       },
@@ -19954,6 +19989,46 @@
      }
     },
     "summary": "Add"
+   }
+  },
+  "/api/images/added/{sha}": {
+   "get": {
+    "description": "The image an added file became, by the hash its adding answered; null while it is not read yet.",
+    "operationId": "added_api_images_added__sha__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sha",
+      "required": true,
+      "schema": {
+       "title": "Sha",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AddedImage"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Added"
    }
   },
   "/api/images/delete": {
