@@ -6941,6 +6941,16 @@
       "title": "Items",
       "type": "array"
      },
+     "jobs": {
+      "default": 0,
+      "title": "Jobs",
+      "type": "integer"
+     },
+     "offset": {
+      "default": 0,
+      "title": "Offset",
+      "type": "integer"
+     },
      "page": {
       "anyOf": [
        {
@@ -6962,6 +6972,20 @@
        }
       ],
       "title": "Pages"
+     },
+     "starts": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Starts"
      },
      "total": {
       "title": "Total",

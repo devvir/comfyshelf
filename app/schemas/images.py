@@ -142,6 +142,9 @@ class ImagesPage(Out):
     total: int                 # the images (waiting jobs shown are not counted)
     items: list[Card]
     pages: int | None = None   # how many pages, the waiting jobs shown counted in (in rows: pages of whole rows)
+    offset: int = 0            # the cards before this page's first: its place in the whole list
+    jobs: int = 0              # the waiting jobs listed among the images (the list is total + jobs long)
+    starts: list[int] | None = None  # in rows: the cards before each page's first (without rows, every page but the last has as many)
     page: int | None = None    # in rows: the page given (the last one, when one past it was asked for)
 
 

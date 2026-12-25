@@ -9,6 +9,7 @@ import { filterQuery, listQuery, listSig, focusOn, useUi } from '../../store/ui'
 import { keepList, keptList, startPage } from './tabPages';
 import { session, useSession } from '../../store/session';
 import { inPin, type Pin } from '../../lib/stack';
+import { select } from './places';
 import { makingFirst } from '../../lib/making';
 
 export const pageSize = (mode: string) => mode === 'compare' ? 1000 : 200;
@@ -16,8 +17,9 @@ export const CUSTOM = 'custom';  // the sort the user arranges by dragging (rows
 export const MAX_PLACED = 1200;  // rows kept in a custom order: what an address can carry
 /** The page shown, and its images (for the keys, menus and the side panel). */
 export const useGalleryPage = create<{ page: number; pages: number; items: Card[]; nav: NavPrompt[]; total: number; query: Record<string, unknown> | null;
-  land: 'first' | 'last' | null }>(  // land: the arrows crossed to this page: its first card (or its last, going back) is the current one once it is read
-  () => ({ page: 0, pages: 1, items: [], nav: [], total: 0, query: null, land: null }));  // query: what lists them all (the search and order, no page)
+  offset: number; jobs: number; starts: number[] | null; size: number;  // where this page is in the whole list, and where each page starts (starts: pages of whole rows; else each holds size)
+  land: 'first' | 'last' | number | null }>(  // land: this page was turned to for one of its cards, the current one once it is read: its first (the arrows), its last (going back), or the one in this place (goTo)
+  () => ({ page: 0, pages: 1, items: [], nav: [], total: 0, offset: 0, jobs: 0, starts: null, size: 200, query: null, land: null }));  // query: what lists them all (the search and order, no page)
 /** The cards the keys, clicks and menus act on: the page's, or the pinned stack's while one is pinned (StackPanel). */
 export const galleryItems = () => inStack(useGalleryPage.getState().items, session().stack, useUi.getState().z);
 export const useGalleryItems = () => {
@@ -123,13 +125,14 @@ export function useGallery() {
       ss.set(to ? { current: to.id } : { detail: null });
     }
     left.current = session().stale;  // (used: what leaves from now on is told anew)
-    useGalleryPage.setState({ items: read, total, pages, query: list });
+    useGalleryPage.setState({ items: read, total, pages, query: list, offset: images.data?.offset ?? 0, jobs: images.data?.jobs ?? 0, starts: images.data?.starts ?? null, size });
     // the arrows went past the page's last card (or before its first): this page's own cards are here now, and the
     // step ends on the first of them (the last, going back)
     const land = useGalleryPage.getState().land;
-    if (land && !images.isPlaceholderData && images.data) {
-      const made = read.filter(x => !x.making), to = land === 'first' ? made[0] : made[made.length - 1];
+    if (land != null && !images.isPlaceholderData && images.data) {
       useGalleryPage.setState({ land: null });
+      if (typeof land === 'number') requestAnimationFrame(() => select(land));  // (once drawn: a place is counted as the cards read on screen)
+      const made = read.filter(x => !x.making), to = typeof land === 'number' ? null : land === 'first' ? made[0] : made[made.length - 1];
       if (to) {
         session().set({ current: to.id, anchor: null, ...(session().pickedAll ? {} : { picked: new Set<number>() }) });
         requestAnimationFrame(() => document.querySelector(`[data-gallery] [data-i="${galleryItems().findIndex(x => x.id === to.id)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));

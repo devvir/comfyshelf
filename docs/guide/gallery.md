@@ -9,6 +9,8 @@ order: 20
 ComfyUI writes the settings of every image into the image's file. ComfyShelf reads them when it scans the output
 folder, so each image can be found by its model, LoRAs, seed, steps, CFG, sampler, scheduler and prompt.
 
+![The gallery, with its filters on the left](../images/gallery.webp)
+
 ## Tabs
 
 The gallery has tabs, above the images. Each tab is its own look at the library: its own filters, search, sorting,
@@ -46,6 +48,8 @@ until you choose **Name by what it shows**.
 The navigator in the toolbar steps through the prompts. In the Matrix it lists only the prompts that have more than
 one value to set side by side. Beside it are buttons to go back to all images, to copy the prompt's hash and to filter by the prompt.
 Each view remembers its own prompt, and the Matrix remembers the rows and columns chosen for each prompt.
+
+![The Matrix: one prompt, a row for each model and a column for each seed](../images/matrix.webp)
 
 ## Sorting
 
@@ -234,6 +238,11 @@ A click on an image, or Enter, opens the side panel, over the right side of the 
 The image zooms with the wheel or a pinch and pans with a drag. Its top right corner has the −, + and Reset
 buttons, **Full screen** and **Open in a new tab** (the image file itself).
 
+The number beside the arrows, such as **100/1000**, is the image's place in the list: its number, and how many images
+the gallery lists with your filters. The list counts every page. When you have to stop halfway through a long list,
+note the number. A click on it asks for a number and takes you to that image. New images go to the top of a list
+sorted newest first, so they move the others down. Sort oldest first to keep the numbers as they are.
+
 **Full screen** shows the image or video over the whole screen. Previous, Next and the other buttons stay, and so
 do the keys, so you can go through many images or videos without leaving it. Esc or **Exit full screen** returns to
 the panel. Full screen fills the monitor. To fill only the browser window, turn off **Full screen fills the
@@ -264,6 +273,8 @@ groups, each of which you can fold:
 
 Each tab has its own side panel. The Queue's opens from the button at the end of a job's row, and a job with no
 picture yet shows only its details. Changing tabs puts the panel aside; it is there again when you come back.
+
+![The side panel, open on an image](../images/image.webp)
 
 ## Stars
 
@@ -385,6 +396,8 @@ image and pick the other. Comparing is for pictures. Videos are merged instead: 
 | Difference | Black where the images are the same |
 
 The settings that differ, such as the seed, steps or model, are listed. The bar has Swap, Another B, zoom and Fit.
+
+![Two images side by side, with what differs between them at the top](../images/compare.webp)
 
 ## Adding your own files
 

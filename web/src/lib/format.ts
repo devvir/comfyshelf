@@ -63,7 +63,7 @@ export const shortHash = (h: string | null | undefined) => h ? '#' + h.slice(0, 
 /** An image's lighter picture (about 1600 px, a fraction of the file) from its file's address: for a phone. */
 export const light = (file: string) => file.replace(/^\/file\//, '/preview/');
 /** A size in short form: 2.1 GB, 340 MB, 12 KB. */
-export const bytes = (n: number | null | undefined) => n == null ? '' : n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`;
+export const bytes = (n: number | null | undefined) => n == null ? '' : n >= 1e12 ? `${(n / 1e12).toFixed(1)} TB` : n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`;
 /** A video, by its file's name: shown playing where an image is shown still. */
 export const isVideo = (path: string | null | undefined) => !!path && VIDEO_FILE.test(path);
 /** What gallery files are called in a sentence, by what they are: "image", "video", or "file" for some of each. */

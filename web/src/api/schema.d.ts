@@ -6465,10 +6465,22 @@ export interface components {
         ImagesPage: {
             /** Items */
             items: components["schemas"]["Card"][];
+            /**
+             * Jobs
+             * @default 0
+             */
+            jobs?: number;
+            /**
+             * Offset
+             * @default 0
+             */
+            offset?: number;
             /** Page */
             page?: number | null;
             /** Pages */
             pages?: number | null;
+            /** Starts */
+            starts?: number[] | null;
             /** Total */
             total: number;
         };

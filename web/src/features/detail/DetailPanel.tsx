@@ -14,6 +14,7 @@ import {
 } from '../../ui';
 import { InspectJobView } from '../inspect/JobView';
 import { closeDetail, imageMenu, peek, rateItems, toggleFull, walk } from '../gallery/actions';
+import { Place } from '../gallery/Place';
 import { galleryItems, useGalleryPage } from '../gallery/useGallery';
 import { cancelTask, taskMenu } from '../preview/comfy';
 import { useFrame } from '../preview/frames';
@@ -261,9 +262,10 @@ export function DetailPanel() {
           {target.kind === 'image' && <>
             <IconButton icon="prev" tone="default" size={34} label="Previous" keys="←" onClick={() => walk('left', false)} />
             <IconButton icon="next" tone="default" size={34} label="Next" keys="→" onClick={() => walk('right', false)} />
+            <Place id={imageId} />
           </>}
           <IconButton icon="more" tone="default" size={34} label="More actions" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); menu(r.left, r.bottom + 4); }} />
-          {full ? <Button size="sm" onClick={toggleFull} title="Exit full screen (Esc)">Exit full screen</Button>
+          {full ? <Button size="sm" onClick={toggleFull} title="Exit full screen (Esc)" aria-label="Exit full screen">{phone ? 'Exit' : 'Exit full screen'}</Button>
             : <Button size="sm" onClick={closeDetail} title="Close (Esc)">Close</Button>}
         </Group>}
       </Zoomable>

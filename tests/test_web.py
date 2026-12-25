@@ -2761,6 +2761,14 @@ def test_waiting_jobs_are_read_for_the_gallery_only_when_asked():
             rows = page(rows="prompt", sort="new", min_rows=1, min_images=1)
             with_jobs = page(rows="prompt", sort="new", min_rows=1, min_images=1, queued="1")
             assert with_jobs["pages"] == rows["pages"] and with_jobs["total"] == rows["total"]
+            # each page says where it starts in the whole list, whatever its pages hold (the panel's 100/1000)
+            seen_ = 0
+            for k, start in enumerate(with_jobs["starts"]):
+                one = page(rows="prompt", sort="new", min_rows=1, min_images=1, queued="1", page=k)
+                assert one["offset"] == start == seen_
+                seen_ += len(one["items"])
+            assert seen_ == with_jobs["total"] + with_jobs["jobs"] and with_jobs["jobs"] == 4
+            assert page(limit=5, offset=5, queued="1")["offset"] == 5 and page(limit=5, queued="1")["jobs"] == 4
             mine = [x for x in with_jobs["items"] if x.get("making")]
             if any(x["prompt_hash"] == src["prompt_hash"] for x in rows["items"]):
                 assert len(mine) == 4 and {x["row"] for x in mine} == {x["row"] for x in with_jobs["items"] if x["prompt_hash"] == src["prompt_hash"] and not x.get("making")}

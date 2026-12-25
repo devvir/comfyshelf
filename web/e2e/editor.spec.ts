@@ -40,6 +40,7 @@ test('the video editor: a project from two videos, cut, sped up, coloured, undon
   await picker.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page).toHaveURL(/#tab=editor&edit=project_/);  // the project is in the address: Back and links reach it
   await expect(clips(page)).toHaveCount(2);
+  expect((await page.locator('.reel').boundingBox())!.width).toBeGreaterThan(page.viewportSize()!.width - 20);  // it has the whole page
   await expect(page.locator('img.reel-frame')).toBeVisible({ timeout: 20_000 });  // the frame under the playhead, rendered (the renderer starts cold)
 
   // the playhead in the middle of the first clip (60 pixels a second: 2.5 s in), then a split there

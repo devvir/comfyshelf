@@ -1,4 +1,4 @@
-.page { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.page { flex: 1; min-width: 0; height: 100%; min-height: 0; display: flex; flex-direction: column; }
 .page > :first-child { flex: 1; min-height: 0; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; max-height: 60vh; overflow-y: auto; }
 .item { position: relative; aspect-ratio: 16 / 10; border-radius: 6px; overflow: hidden; outline: 2px solid transparent; outline-offset: -2px; }

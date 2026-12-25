@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import itertools
 
 import json
 from pathlib import Path
@@ -85,9 +86,11 @@ def _in_rows(f, sort: str, desc: bool | None, fields: list[str], page: int, min_
         ranked = placed + [x for x in ranked if row_id(x[0]) not in at_]
     cuts = rows_mod.pages(ranked, min_rows, min_images)
     page = min(page, len(cuts) - 1)
+    before = [0, *itertools.accumulate(n for _, n in ranked)]
+    where_ = {"starts": [before[a] for a, _ in cuts], "offset": before[cuts[page][0]], "jobs": sum(jobs_in.values())}
     keys = [k for k, _ in ranked[cuts[page][0]:cuts[page][1]]]
     if not keys:
-        return {"total": total, "items": [], "pages": len(cuts), "page": page}
+        return {"total": total, "items": [], "pages": len(cuts), "page": page, **where_}
     at = {k: i for i, k in enumerate(keys)}
     card = cards(c)
     found: list = []
@@ -111,7 +114,7 @@ def _in_rows(f, sort: str, desc: bool | None, fields: list[str], page: int, min_
         found = [r for k in keys if k in by_row for r in waiting.among(*by_row[k], order)]  # within a row, the gallery's order
     out = [(at[r["rk_"]], card(r) | {"row": at[r["rk_"]], "row_id": row_id(r["rk_"])}) for r in found]
     out.sort(key=lambda x: x[0])  # by row; within one, as the query gave them (the gallery's order)
-    return {"total": total, "items": [x[1] for x in out], "pages": len(cuts), "page": page}
+    return {"total": total, "items": [x[1] for x in out], "pages": len(cuts), "page": page, **where_}
 
 
 def _in_images(f, sort: str, desc: bool | None, limit: int, offset: int) -> dict:
@@ -128,7 +131,7 @@ def _in_images(f, sort: str, desc: bool | None, limit: int, offset: int) -> dict
         # the page's ids first (from the indexes), then the cards: their looked-up columns only for the page's rows
         rows = c.execute(f"""SELECT {card_cols()} FROM images WHERE id IN (SELECT id FROM images WHERE {w} ORDER BY {osql} LIMIT ? OFFSET ?)
                              ORDER BY {osql}""", a + [limit, offset]).fetchall()
-        return {"total": total, "items": [card(r) for r in rows], "pages": max(1, -(-total // limit))}
+        return {"total": total, "items": [card(r) for r in rows], "pages": max(1, -(-total // limit)), "offset": offset}
     # the jobs' order values only (a few columns each), then where this page starts in each list: jo jobs and
     # offset - jo images come before it (the merge's own rule: an image first, unless a job comes strictly before it)
     wj, aj = waiting.where(f)
@@ -152,7 +155,7 @@ def _in_images(f, sort: str, desc: bool | None, limit: int, offset: int) -> dict
     ids = [r["id"] for r in jk[jo:jo + limit]]
     jobs = c.execute(f"SELECT {card_cols()}{kcols} FROM {waiting.TABLE} AS images WHERE id IN ({','.join('?' * len(ids))}) ORDER BY {osql}", ids).fetchall() if ids else []
     rows = waiting.among(ims, jobs, order)[:limit]
-    return {"total": total, "items": [card(r) for r in rows], "pages": max(1, -(-(total + n_j) // limit))}
+    return {"total": total, "items": [card(r) for r in rows], "pages": max(1, -(-(total + n_j) // limit)), "offset": offset, "jobs": n_j}
 
 
 class StillIn(BaseModel):

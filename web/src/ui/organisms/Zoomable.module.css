@@ -19,7 +19,7 @@
 .top { grid-row: 1; display: flex; padding: 6px 8px; overflow-x: auto; scrollbar-width: none; }
 .frame > .tools { grid-row: 3; position: static; justify-content: flex-end; padding: 4px 8px; border-radius: 0; background: none; backdrop-filter: none; opacity: 1; }
 @media (pointer: coarse) and (max-height: 32em) and (min-width: 35em) {
-  @container (min-width: 400px) {
+  @container (min-width: 500px) {
     .frame { grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr); }
     .frame > .box { grid-column: 1 / -1; }
     .frame > .tools { grid-row: 1; grid-column: 2; }

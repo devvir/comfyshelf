@@ -12,13 +12,22 @@ export const cardEl = (i: number) => document.querySelector<HTMLElement>(`${GALL
 const cellEl = (card: HTMLElement) => card.closest<HTMLElement>('[data-cell]') ?? card;
 const members = (cell: HTMLElement) => cell.dataset.cell ? cell.dataset.cell.split(',').map(Number) : [+cell.dataset.i!];
 
+interface At { card: HTMLElement; r: number; c: number; k: number }
+const inTable = (table: HTMLTableElement): At[] => [...table.rows].flatMap((tr, r) => [...tr.cells].flatMap((td, c) =>
+  [...td.querySelectorAll<HTMLElement>('[data-i]')].map((card, k) => ({ card, r, c, k }))));
+const across = (a: At, b: At) => a.r - b.r || a.k - b.k || a.c - b.c;
+
+/** The page's cards in the order the right arrow walks them, by their index: a stack's one after the other, the
+ * Matrix's along its lines. The gallery's own, also while a stack stands open over it. */
+export function reading(): number[] {
+  const own = document.querySelector<HTMLElement>('[data-gallery-view] > [data-gallery]'), table = own?.querySelector('table');
+  const cards = table ? inTable(table).sort(across).map(x => x.card) : [...own?.querySelectorAll<HTMLElement>('[data-i]') ?? []];
+  return [...new Set(cards.map(cellEl))].flatMap(members);
+}
+
 function inMatrix(cur: HTMLElement, dir: string): HTMLElement | null {
-  const pos: { card: HTMLElement; r: number; c: number; k: number }[] = [];
-  const table = cur.closest('table')!;
-  [...table.rows].forEach((tr, r) => [...tr.cells].forEach((td, c) =>
-    td.querySelectorAll<HTMLElement>('[data-i]').forEach((card, k) => pos.push({ card, r, c, k }))));
-  const across = (a: typeof pos[0], b: typeof pos[0]) => a.r - b.r || a.k - b.k || a.c - b.c;
-  const down = (a: typeof pos[0], b: typeof pos[0]) => a.c - b.c || a.r - b.r || a.k - b.k;
+  const pos = inTable(cur.closest('table')!);
+  const down = (a: At, b: At) => a.c - b.c || a.r - b.r || a.k - b.k;
   pos.sort(dir === 'left' || dir === 'right' ? across : down);
   const n = pos.findIndex(p => p.card === cur) + (dir === 'right' || dir === 'down' ? 1 : -1);
   return pos[n]?.card ?? null;
