@@ -126,6 +126,9 @@ export const useTabs = (): TabState[] => {
   return s.order.map(id => id === s.id ? fields(s) : s.others.find(t => t.id === id)!).filter(Boolean);
 };
 
+/** The tabs in another order. */
+export const orderTabs = (order: number[]) => canvas().set({ order });
+
 /** Another tab shown (its fields swapped in; the active one kept in others). */
 export function switchTab(id: number) {
   const s = canvas();

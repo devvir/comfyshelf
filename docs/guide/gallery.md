@@ -22,7 +22,8 @@ between them without setting anything again.
 | Make a tab | Click **+** at the end of the tabs, or press Alt+N |
 | Open a tab | Click it |
 | Close a tab | Click its **×**, or middle-click it. The last tab cannot be closed |
-| Rename a tab | Right-click it and choose **Rename...** |
+| Rename a tab | Double-click it, or right-click it and choose **Rename...** |
+| Move a tab | Drag it, or right-click it and choose **Move left** or **Move right**. On a phone, hold it for a moment and then drag |
 | Close every other tab | Right-click a tab and choose **Close the other tabs** |
 
 A new tab starts as a copy of the tab you were on, and opens at once. It shows the same images, so the tab itself
@@ -171,6 +172,9 @@ closest match is listed first, and Enter takes it.
 
 Every prompt has a short hash. The side panel shows the hash of the image's prompt. Click the hash to see that
 prompt's images, or type a hash in the search box.
+
+The search box also takes the hash of a file. The side panel lists it as **sha256**, under the file's details. Type or
+paste all of it, or six characters or more from its start, and the image or video is found whatever its name.
 
 A prompt can be given a name. Double-click the prompt in the Prompt filter, or press F2 on it. Prompts without a name
 are marked "unnamed" and counted at the top of the Prompt filter. In the Queue tab, a waiting job's prompt can be
@@ -449,15 +453,20 @@ extended video loads the video before the extension, so the new video gets that 
 **Undo extension** and **Extend from here** then work on the new video too. The file New task was opened from is
 not an artifact, because the job does not use it.
 
+**Before the result is made.** A job in the queue lists what it is made from, in its side panel, under the same
+**Artifacts**. A click on one that is in the gallery shows its details. Any other opens in a new tab. Compare, Restore
+and Delete come with the result.
+
 Every window that changes a file, such as Enhance, Extend, Smoother motion or Trim, has **Keep the original**. It is
 off by default: the original leaves the gallery and stays as the result's artifact. Turned on, the original stays in
 the gallery too. Auto enhance has the same choice in Tools > Auto enhance, **Keep the originals**.
 
-Right-click an artifact, or click the **⋯** under it, for what it can do:
+Right-click an artifact, hold a finger on it, or use the **⋯** under it, for what it can do:
 
 | Entry | What it does |
 |---|---|
 | Compare with the image | Opens Compare with the artifact beside the image. A click on the artifact does the same. |
+| Open in a new tab | Opens the artifact's own file in a new browser tab. |
 | Copy image | Copies the picture to the clipboard, to paste in another app. Not for videos. |
 | Retry | For the original a template started from: applies the template again, with other settings. |
 | Extend from here | For a video before an extension: extends that version again with a new prompt. |

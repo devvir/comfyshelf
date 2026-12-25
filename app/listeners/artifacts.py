@@ -32,7 +32,7 @@ def original(e: events.Event) -> None:
         if r["source_id"] and not stay:
             _trash_try(c, r["source_id"])
     elif r is not None and r["kind"] in ("enhance", "auto", "apply") and r["source_id"]:
-        label = f"Before {r['what'][0].lower()}{r['what'][1:]}" if r["what"] else "Original"  # what it was used for: Before face
+        label = artifacts.before(r["kind"], r["what"])  # what it was used for: Before face
         kept = artifacts.keep_original(c, context.settings, r["source_id"], job, "original", label,
                                        siblings=artifacts.ENHANCING if r["kind"] != "apply" else "('apply')", stay=stay)
     elif r is not None and r["kind"] == "extend":
@@ -43,7 +43,7 @@ def original(e: events.Event) -> None:
             if r["source_id"] and not stay:  # the try made again, unless chosen to stay: to the trash (it can come back)
                 _trash_try(c, r["source_id"])
         elif r["source_id"]:
-            kept = artifacts.keep_original(c, context.settings, r["source_id"], job, "extended", "Before extending", artifacts.EXTENDING, stay=stay)
+            kept = artifacts.keep_original(c, context.settings, r["source_id"], job, "extended", artifacts.before("extend", None), artifacts.EXTENDING, stay=stay)
     # the files the job was given (the picture a video starts from): what it was made from
     q = c.execute("SELECT inputs, graph FROM queue WHERE id = ?", (job,)).fetchone()
     try:

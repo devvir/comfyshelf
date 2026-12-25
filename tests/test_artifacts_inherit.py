@@ -70,3 +70,32 @@ def test_a_file_uploaded_for_the_job_is_what_it_started_from(tmp_path):
     c.execute("INSERT INTO images (path, sha256, profile, missing, size, mtime_ns) VALUES (?, ?, 0, 0, 0, 0)", (str(pic), hashlib.sha256(b"in the library").hexdigest()))
     assert artifacts.keep_upload(c, settings, "other", "copy.png", b"in the library", 0)
     assert c.execute("SELECT source_path FROM artifacts WHERE job = 'other'").fetchone()[0] == str(pic)
+
+
+def test_a_job_in_line_shows_what_it_is_made_from_as_its_result_will(tmp_path):
+    """Nothing is stored for it: the list is read from what the job was sent with, and is the one its result keeps."""
+    import json
+    c, settings, out = _setup(tmp_path)
+    _art(c, out, "enh", "original", "Before face", "orig.png", 1)
+    pic, other = out / "pic.png", out / "other.png"
+    for i, p in enumerate((pic, other), 5):
+        p.write_bytes(p.name.encode())
+        c.execute("INSERT INTO images (id, sha256, size, mtime_ns, path, job) VALUES (?, ?, 1, 1, ?, ?)", (i, p.name, str(p), "enh" if p is pic else None))
+
+    def job(name, kind=None, source=None, artifact=None, what=None, inputs=None):
+        c.execute("INSERT INTO queue (id, position, state, graph, created_at, profile, inputs) VALUES (?, 1, 'pending', '{}', 1, 0, ?)", (name, json.dumps(inputs) if inputs else None))
+        if kind:
+            c.execute("INSERT INTO submissions (prompt_id, gen_sig, source_id, source_artifact, created, kind, what) VALUES (?, 'x', ?, ?, 1, ?, ?)", (name, source, artifact, kind, what))
+        return [(label, r["path"].rsplit("/", 1)[-1]) for _what, r, label in artifacts.ahead(c, name)]
+
+    assert job("a", "enhance", 5, what="Textures") == [("Before face", "orig.png"), ("Before textures", "pic.png")]
+    assert job("b", "extend", 5, inputs=[[str(pic), "pic.png"]]) == [("Before face", "orig.png"), ("Before extending", "pic.png")]  # once
+    assert job("c", "task", 6, inputs=[[str(pic), "pic.png"]]) == [("Before face", "orig.png"), ("Started from", "pic.png")]  # not the image New task was opened from
+    assert job("d", "task", 6) == []
+    before = c.execute("SELECT id FROM artifacts WHERE job = 'enh'").fetchone()[0]
+    assert job("e", "apply", 5, before, "Restore") == [("Before face", "orig.png")]  # made again from the file before
+    assert c.execute("SELECT COUNT(*) FROM artifacts").fetchone()[0] == 1
+    # and the result, once here, keeps the same
+    artifacts.keep_original(c, settings, 5, "a", "original", artifacts.before("enhance", "Textures"), stay=True)
+    assert [label for label, _kind, _name in _list(c, "a")] == ["Before face", "Before textures"]
+    assert [label for _what, _r, label in artifacts.ahead(c, "a")] == ["Before face", "Before textures"]  # nor twice, while both are there

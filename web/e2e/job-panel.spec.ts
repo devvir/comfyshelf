@@ -56,3 +56,23 @@ test("a waiting job's side panel from its Queue row: its model, sampling and pro
   await panel(page).getByRole('button', { name: 'Close', exact: true }).click();
   await expect(panel(page)).toHaveCount(0);
 });
+
+test('a job in line shows what it is made from, under Artifacts, before there is a result', async ({ page, request }) => {
+  const it = (await (await request.get('/api/images', { params: { limit: 1, meta: 'with' } })).json()).items[0];
+  const sent = await (await request.post('/api/enhance', { data: { image_ids: [it.id], kind: 'textures', seed: 7, keep_original: true } })).json();
+  expect(sent.sent, JSON.stringify(sent)).toBe(1);
+  await page.goto('/#tab=queue');
+  const row = page.locator('tr[data-job]').first();
+  await row.getByRole('button', { name: 'Side panel' }).click();
+  const art = panel(page).locator('[data-artifact]');
+  await expect(art).toHaveCount(1);
+  await expect(art).toContainText('Before textures');
+  await expect.poll(() => art.locator('img').evaluate((e: HTMLImageElement) => e.naturalWidth)).toBeGreaterThan(0);
+  await art.click({ button: 'right' });
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Show details', 'Open in a new tab', 'Copy image']);
+  await page.keyboard.press('Escape');
+  await art.locator('img').click();  // the image it is made from, in the panel
+  await expect(panel(page).getByRole('button', { name: 'Cancel job' })).toHaveCount(0);
+  await expect(panel(page).locator('[data-main]')).toBeVisible();
+  expect((await request.get(`/api/images/${it.id}`)).ok()).toBe(true);
+});

@@ -18,3 +18,4 @@ export { useSortable, SortHandle, type Sorting } from './Sortable';
 export { useFlip } from './flip';
 export { Markdown, type MarkdownProps } from './Markdown';
 export { MoreSettings } from './MoreSettings';
+export { TabStrip, moveEntries, type StripTab } from './TabStrip';

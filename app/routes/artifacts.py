@@ -18,6 +18,27 @@ def _url(aid: int, sha: str | None, kind: str) -> str:
     return f"/api/artifacts/{aid}/{kind}?v={(sha or '')[:12]}"
 
 
+def _ahead(c, job: str) -> list[dict]:
+    """What a job not done yet is made from (artifacts.ahead), as its result's artifacts will show it."""
+    out = []
+    for n, (what, r, label) in enumerate(artifacts.ahead(c, job), 1):
+        mine = what == "image"
+        out.append({"id": -r["id"] if mine else r["id"], "image": r["id"] if mine else None, "given": True, "kind": "input" if mine else r["kind"], "label": label, "ord": n,
+                    "file": db.media_url("file", r["id"], r["sha256"]) if mine else _url(r["id"], r["sha256"], "file"),
+                    "thumb": db.media_url("thumb", r["id"], r["sha256"]) if mine else _url(r["id"], r["sha256"], "thumb"),
+                    "width": r["width"], "height": r["height"], "video": media.is_video(r["path"])})
+    return out
+
+
+@router.get("/api/queue/{job}/artifacts", response_model=list[S.Artifact])
+def of_job(job: str):
+    """What a job is made from, before its result is here (and for a job that ended without one)."""
+    c = db.connect()
+    if not c.execute("SELECT 1 FROM queue WHERE id = ? AND profile = ?", (job, users.profile_id())).fetchone():
+        return []
+    return _ahead(c, job)
+
+
 @router.get("/api/images/{iid}/artifacts", response_model=list[S.Artifact])
 def of_image(iid: int):
     """The image's artifacts, in the order they were made (none: it has none, or it is not in this space)."""

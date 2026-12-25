@@ -12,7 +12,13 @@ from fastapi import Query, Request
 from .. import attributes, matching
 
 DEFAULT_KIND = "images"  # the gallery lists one kind of file at a time: images unless asked (core_status: Type)
-HASH_RE = re.compile(r"#?([0-9a-f]{6,64})", re.I)
+HASH_RE = re.compile(r"(#?)([0-9a-f]{6,64})…?", re.I)  # (…: as the side panel shows a file's, cut short)
+SURELY = 16  # hex digits: that many are a hash and never a word or a seed ("facade", 20251225)
+
+
+def _starts(column: str, h: str) -> tuple[str, list]:
+    """SQL for a hash that starts so: a stretch of its order, which an index can give (no index can for LIKE)."""
+    return f"({column} >= ? AND {column} < ?)", [h, h + "g"]
 
 
 def hash_match(column: str, hashes: list[str]) -> tuple[str, list]:
@@ -23,7 +29,8 @@ def hash_match(column: str, hashes: list[str]) -> tuple[str, list]:
         if len(h) >= 64:
             parts.append(f"{column} = ?"); args.append(h)
         else:
-            parts.append(f"{column} LIKE ?"); args.append(h + "%")
+            sql, a = _starts(column, h)
+            parts.append(sql); args += a
     return "(" + " OR ".join(parts) + ")" if parts else "0", args
 
 
@@ -83,13 +90,14 @@ class Filter:
                 a += got[1]
         q = self.q.strip()
         if q:
-            m = HASH_RE.fullmatch(q)
-            if m:  # a prompt hash (or its start) typed in the search box
-                w.append("prompt_hash LIKE ?")
-                a.append(m.group(1).lower() + "%")
-            else:
-                w.append("(fold(positive) LIKE ? OR fold(negative) LIKE ? OR fold(path) LIKE ?)")  # in any case, accented letters too
-                a += [matching.like(q)] * 3  # "out/dre": the parts of a path (matching.py)
+            m, ways = HASH_RE.fullmatch(q), []
+            if m:  # a hash or its start: a file's own (sha256), or its prompt's
+                ways += [_starts(col, m.group(2).lower()) for col in ("sha256", "prompt_hash")]
+            if not m or not (m.group(1) or len(m.group(2)) >= SURELY):  # (a few hex letters may be a word too)
+                ways.append(("fold(positive) LIKE ? OR fold(negative) LIKE ? OR fold(path) LIKE ?",  # in any case, accented letters too
+                             [matching.like(q)] * 3))  # "out/dre": the parts of a path (matching.py)
+            w.append("(" + " OR ".join(sql for sql, _ in ways) + ")")
+            a += [v for _, vals in ways for v in vals]
         if self.focus:
             hw, ha = hash_match("prompt_hash", [self.focus])
             w.append(hw)

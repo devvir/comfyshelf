@@ -5,13 +5,13 @@ import { useEffect } from 'react';
 import { useReactFlow } from '@xyflow/react';
 import { client, ok } from '../../api/client';
 import { queryClient, useCanvasNodes } from '../../api/queries';
-import { asking, Button, IconButton, NumberField, ProgressBar, QueueButton, TabStrip, Tip, showMenu, showMenuAt, type MenuEntry } from '../../ui';
+import { asking, Button, IconButton, NumberField, ProgressBar, QueueButton, TabStrip, Tip, moveEntries, showMenu, showMenuAt, type MenuEntry } from '../../ui';
 import { BYPASSED, type CanvasWidget, MUTED, type NodeDef, type Workflow } from './doc';
 import { clearWorkflow, close, closeTabs, deleteSaved, download, duplicateTab, openNew, openSaved, pickFile, rename, run, save, saveAs, saveAsTemplate, stop } from './actions';
 import { addGroupAt, alignNodes, canPaste, convertToSubgraph, copyNodes, deleteNodes, drawn, duplicate, groupNodes, leave, pasteNodes, targets, toggleFlag, toggleMode } from './menus';
 import { addMenu, VIRTUAL } from './adding';
 import { Templates } from './Templates';
-import { canvas, graph, redo, undo, switchTab, useCanvas, useTabs } from './store';
+import { canvas, graph, redo, undo, orderTabs, switchTab, useCanvas, useTabs } from './store';
 import { definitions, graphAt } from './subgraph';
 import s from './Canvas.module.css';
 import { addNodeAt, boxOf, live, reloadNodes, setView, viewCenter } from './live';
@@ -56,6 +56,7 @@ function tabMenu(id: number, x: number, y: number) {
     { label: 'Clear workflow', run: on(clearWorkflow) },
     ...(saved ? [{ label: 'Delete...', danger: true, run: on(deleteSaved) }] : []),
     '-',
+    ...moveEntries(order, id, orderTabs),
     { label: 'Close tab', run: () => void close(id) },
     { label: 'Close tabs to the left', disabled: at <= 0, run: () => void closeTabs(order.slice(0, at)) },
     { label: 'Close tabs to the right', disabled: at >= order.length - 1, run: () => void closeTabs(order.slice(at + 1)) },
@@ -214,6 +215,6 @@ export function TemplatesHost() {
 /** The open workflows, one tab each. */
 export function Strip() {
   const tabs = useTabs(), active = useCanvas(c => c.id);
-  return <TabStrip active={active} onPick={switchTab} onClose={id => void close(id)} onNew={() => void openNew()} onMenu={tabMenu}
+  return <TabStrip active={active} onPick={switchTab} onClose={id => void close(id)} onNew={() => void openNew()} onMenu={tabMenu} onOrder={orderTabs} onRename={id => { switchTab(id); void rename(); }}
     tabs={tabs.map(t => ({ id: t.id, label: t.name?.replace(/\.json$/, '') ?? 'Untitled', dirty: t.dirty }))} />;
 }

@@ -2166,7 +2166,7 @@ test("an enhanced image's original leaves the gallery and is its first artifact;
     // the artifact's menu: from its ⋯ button, or a right click on it (the enhanced image's, in the panel that was open)
     const art = panel.locator(`[data-artifact="${kept[0].id}"]`);
     await art.getByRole('button', { name: 'Before textures: more' }).click();
-    await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Compare with the image', 'Copy image', 'Restore', 'Delete']);
+    await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Compare with the image', 'Open in a new tab', 'Copy image', 'Restore', 'Delete']);
     await page.keyboard.press('Escape');
     await art.click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Restore' }).click();

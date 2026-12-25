@@ -718,6 +718,11 @@
       "title": "File",
       "type": "string"
      },
+     "given": {
+      "default": false,
+      "title": "Given",
+      "type": "boolean"
+     },
      "height": {
       "anyOf": [
        {
@@ -732,6 +737,17 @@
      "id": {
       "title": "Id",
       "type": "integer"
+     },
+     "image": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Image"
      },
      "kind": {
       "title": "Kind",
@@ -25308,6 +25324,50 @@
      }
     },
     "summary": "Queue Totals"
+   }
+  },
+  "/api/queue/{job}/artifacts": {
+   "get": {
+    "description": "What a job is made from, before its result is here (and for a job that ended without one).",
+    "operationId": "of_job_api_queue__job__artifacts_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "job",
+      "required": true,
+      "schema": {
+       "title": "Job",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Artifact"
+         },
+         "title": "Response Of Job Api Queue  Job  Artifacts Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Of Job"
    }
   },
   "/api/queue/{pid}/graph": {

@@ -4,10 +4,19 @@
 // gallery); and delete it, or every artifact of the image, for good.
 import { ask, copyPicture, showMenu, toastError, type MenuEntry } from '../../ui';
 import type { ImageDetail } from '../../api/types';
-import { compareWith } from '../../store/session';
+import { compareWith, session } from '../../store/session';
 import { noun } from '../../lib/format';
 import { applicable, extendEntries, openApply } from '../apply/applying';
 import { asCard, deleteArtifacts, restoreArtifact, type Artifact } from './artifacts';
+
+/** One a job not done yet is made from, opened: in the side panel when it is an image of the gallery. There is no
+ *  result to compare it with yet. */
+export const openGiven = (a: Artifact) => { if (a.image != null) session().set({ detail: { kind: 'image', id: a.image } }); else window.open(a.file, '_blank', 'noopener'); };
+const given = (a: Artifact): MenuEntry[] => [
+  ...(a.image != null ? [{ label: 'Show details', run: () => openGiven(a) }] : []),
+  { label: 'Open in a new tab', run: () => void window.open(a.file, '_blank', 'noopener') },
+  ...(a.video ? [] : [{ label: 'Copy image', run: () => void copyPicture(a.file) }]),
+];
 
 async function entries(d: ImageDetail, a: Artifact, all: Artifact[]): Promise<MenuEntry[]> {
   const earlier = a.kind === 'extended' || a.kind === 'original';
@@ -16,6 +25,7 @@ async function entries(d: ImageDetail, a: Artifact, all: Artifact[]): Promise<Me
   const again = a.kind === 'original' && d.applied_from === a.id ? list.find(t => !t.keeps_source && t.menu === d.applied_with) : undefined;
   return [
     { label: 'Compare with the image', run: () => compareWith(asCard(d, a), d) },
+    { label: 'Open in a new tab', run: () => void window.open(a.file, '_blank', 'noopener') },
     ...(a.video ? [] : [{ label: 'Copy image', run: () => void copyPicture(a.file) }]),
     ...(again ? [{ label: 'Retry', title: `${again.menu} again from this file, with other settings`,
       run: () => openApply({ path: again.path, menu: again.menu, it: d, ids: [d.id], artifact: a.id, retry: true }) }] : []),
@@ -36,7 +46,7 @@ async function confirmDelete(d: ImageDetail, gone: Artifact[]) {
 }
 
 /** The artifact's menu at a point (a right click), or under the control that opened it. */
-export async function showArtifactMenu(at: { x: number; y: number } | Element, d: ImageDetail, a: Artifact, all: Artifact[]) {
-  const list = await entries(d, a, all);
+export async function showArtifactMenu(at: { x: number; y: number } | Element, d: ImageDetail | null, a: Artifact, all: Artifact[]) {
+  const list = a.given || !d ? given(a) : await entries(d, a, all);
   if (at instanceof Element) { const r = at.getBoundingClientRect(); showMenu(r.left, r.bottom + 4, list); } else showMenu(at.x, at.y, list);
 }

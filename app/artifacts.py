@@ -238,11 +238,11 @@ def keep_original(c: sqlite3.Connection, settings, source_id: int, job: str, kin
     others = [p for (p,) in c.execute(f"SELECT prompt_id FROM submissions WHERE source_id = ? AND prompt_id IS NOT NULL AND prompt_id != ? AND kind IN {siblings} AND source_artifact IS NULL",
                                        (source_id, job))]
     ids = lambda j: [i for (i,) in c.execute("SELECT id FROM artifacts WHERE job = ? ORDER BY ord, id", (j,))]  # noqa: E731
+    after = ids(job)  # what this enhancement kept so far (read before the original's are copied to it)
     before = ids(r["job"]) if r["job"] and r["job"] != job else []  # what was kept on the way to the original
     if stay:  # the original keeps its own: this job gets them too (the same files)
         before = [c.execute(f"INSERT INTO artifacts(job, ord, {_COLS}) SELECT ?, 0, {_COLS} FROM artifacts WHERE id = ?", (job, x)).lastrowid
                   for x in before]
-    after = ids(job)                                                   # what this enhancement kept so far
     add = ("INSERT INTO artifacts(job, kind, label, ord, path, sha256, width, height, made_at, profile, graph_json, source_path, source_job) "
            "VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
     vals = (kind, label, str(dest), r["sha256"], r["width"], r["height"], r["made_at"], r["profile"], r["graph_json"], str(src), r["job"])
@@ -329,6 +329,62 @@ def of_image(c: sqlite3.Connection, image_id: int) -> list[sqlite3.Row]:
     if r is None or not r["job"]:
         return []
     return c.execute("SELECT * FROM artifacts WHERE job = ? ORDER BY ord, id", (r["job"],)).fetchall()
+
+
+def ahead(c: sqlite3.Connection, job: str) -> list[tuple[str, sqlite3.Row, str]]:
+    """What a job whose result has not come yet is made from, in the order its result will keep them: ("image", the
+    library's row, its label) or ("artifact", its row, its label). Nothing is stored ahead of the result
+    (listeners/artifacts.py does that when it arrives): this reads what the job was sent with."""
+    out: list[tuple[str, sqlite3.Row, str]] = []
+    seen: set[str] = set()
+
+    def add(what: str, r: sqlite3.Row, label: str) -> None:
+        source = r["source_path"] if what == "artifact" else None  # (forked from a file listed already: the same one)
+        if r["path"] not in seen and source not in seen:
+            seen.add(r["path"])
+            out.append((what, r, label))
+
+    def chain(job_: str | None, upto: int | None = None) -> None:
+        for r in c.execute("SELECT * FROM artifacts WHERE job = ? AND ord <= ? ORDER BY ord, id", (job_, 1 << 40 if upto is None else upto)) if job_ else ():
+            add("artifact", r, r["label"])
+
+    def image(r: sqlite3.Row | None, label: str) -> None:  # a file of the library, after the way to it
+        if r is not None:
+            chain(r["job"])
+            add("image", r, label)
+
+    def earlier(aid: int | None, path: str | None = None) -> bool:
+        a = c.execute("SELECT job, ord FROM artifacts WHERE " + ("id = ?" if path is None else "path = ? ORDER BY id LIMIT 1"), (aid if path is None else path,)).fetchone()
+        if a is not None:
+            chain(a["job"], a["ord"])
+        return a is not None
+
+    s = c.execute("SELECT source_id, source_artifact, kind, what FROM submissions WHERE prompt_id = ?", (job,)).fetchone()
+    q = c.execute("SELECT inputs FROM queue WHERE id = ?", (job,)).fetchone()
+    source = None
+    if s is not None and s["source_id"] and not s["source_artifact"] and s["kind"] in ("enhance", "auto", "apply", "extend"):
+        source = c.execute(f"SELECT * FROM images WHERE id = ? AND missing = {IMG.PRESENT}", (s["source_id"],)).fetchone()
+    try:
+        given = [p for p, _name in json.loads(q["inputs"])] if q and q["inputs"] else []
+    except ValueError:
+        given = []
+    for path in given:
+        if source is not None and path == source["path"]:
+            continue  # said below, by what is done to it
+        if FOLDER in Path(path).parts:
+            earlier(None, path)
+        else:
+            image(c.execute(f"SELECT * FROM images WHERE path = ? AND missing = {IMG.PRESENT}", (path,)).fetchone(), "Started from")
+    if s is not None and s["source_artifact"] and s["kind"] in ("apply", "extend"):
+        earlier(s["source_artifact"])
+    image(source, before(s["kind"], s["what"]) if s is not None else "")
+    chain(job)  # what it has kept so far
+    return out
+
+
+def before(kind: str, what: str | None) -> str:
+    """What the file an enhancement, a template or an extension started from is called among its result's artifacts."""
+    return "Before extending" if kind == "extend" else f"Before {what[0].lower()}{what[1:]}" if what else "Original"
 
 
 def _let_go(c: sqlite3.Connection, rows: list) -> None:

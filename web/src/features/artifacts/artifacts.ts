@@ -13,6 +13,9 @@ export const ARTIFACTS = 'artifacts';
 const asked = (iid: number) => ({ queryKey: [ARTIFACTS, iid], staleTime: 60_000,
   queryFn: () => ok(client.GET('/api/images/{iid}/artifacts', { params: { path: { iid } } })) });
 export const useArtifacts = (iid: number) => useQuery(asked(iid));
+/** What a job not done yet is made from: its result's artifacts, before there is a result. */
+export const useJobArtifacts = (job: string | null | undefined) => useQuery({ queryKey: [ARTIFACTS, 'job', job], staleTime: 60_000, enabled: !!job,
+  queryFn: () => ok(client.GET('/api/queue/{job}/artifacts', { params: { path: { job: job! } } })) });
 /** An earlier version back in the gallery (a kept original, a video before an extension). */
 export async function restoreArtifact(aid: number) {
   await ok(client.POST('/api/artifacts/{aid}/restore', { params: { path: { aid } } }));

@@ -3832,6 +3832,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/queue/{job}/artifacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Of Job
+         * @description What a job is made from, before its result is here (and for a job that ended without one).
+         */
+        get: operations["of_job_api_queue__job__artifacts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/queue/{pid}/graph": {
         parameters: {
             query?: never;
@@ -4440,10 +4460,17 @@ export interface components {
         Artifact: {
             /** File */
             file: string;
+            /**
+             * Given
+             * @default false
+             */
+            given?: boolean;
             /** Height */
             height?: number | null;
             /** Id */
             id: number;
+            /** Image */
+            image?: number | null;
             /** Kind */
             kind: string;
             /** Label */
@@ -15708,6 +15735,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QueueTotals"];
+                };
+            };
+        };
+    };
+    of_job_api_queue__job__artifacts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Artifact"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

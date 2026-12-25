@@ -136,6 +136,12 @@ export function closeOthers(id: number) {
   useGalleryTabs.setState({ tabs: useGalleryTabs.getState().tabs.filter(t => t.id === id) });
 }
 
+/** The tabs in another order (one dragged, or moved from its menu). */
+export function orderTabs(ids: number[]) {
+  const at = new Map(ids.map((id, i) => [id, i]));
+  useGalleryTabs.setState({ tabs: [...tabs()].sort((a, b) => (at.get(a.id) ?? Infinity) - (at.get(b.id) ?? Infinity)) });
+}
+
 /** A tab named by its user ('' : named by what it shows again). */
 export const renameTab = (id: number, name: string) => put(id, { name: name.trim() });
 

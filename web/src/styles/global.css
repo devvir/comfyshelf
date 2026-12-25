@@ -51,3 +51,7 @@ body:has([role="toolbar"][aria-label="Selection"]) .mantine-Notifications-root[d
 html.cs-stay, html.cs-stay body { overscroll-behavior-x: none; }
 /* the option the keyboard is on, in every list (Enter takes it): a tint, so its text and count stay readable */
 [data-combobox-selected] { background-color: color-mix(in srgb, var(--cs-acc) 22%, transparent); color: var(--cs-text); }
+
+/* a finger held on a picture is that picture's menu here (lib/press.ts), never the phone's own, nor a drag of the file */
+img { -webkit-touch-callout: none; }
+@media (pointer: coarse) { img, button { -webkit-user-select: none; user-select: none; } img { -webkit-user-drag: none; } }

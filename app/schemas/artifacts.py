@@ -14,6 +14,8 @@ class Artifact(Out):
     width: int | None = None
     height: int | None = None
     video: bool = False  # a video, else a picture
+    given: bool = False  # what a job not done yet is made from: its result will keep it. Nothing to undo or delete yet
+    image: int | None = None  # given, and an image of the gallery: which (id is then its own, below zero)
 
 
 class BackInGallery(Out):

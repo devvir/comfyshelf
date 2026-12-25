@@ -23,6 +23,8 @@ import { useBackCloses } from '../../lib/back';
 import { FullGraph } from './FullGraph';
 import { HashRow, Prompts } from './prompt';
 import { setDetailZoom } from './zoomRef';
+import { useJobArtifacts } from '../artifacts/artifacts';
+import { JobArtifacts } from '../artifacts/panel';
 import { PANEL_SECTIONS } from '../../app/panelSections';
 import { modelKv, samplingKv } from './facts';
 
@@ -113,6 +115,7 @@ const LOOKS_STATE: Record<string, string> = { waiting: 'Waiting', running: 'Runn
 
 function TaskMeta({ id, onClose }: { id: string; onClose?: () => void }) {
   const { data: t, error } = useTask(id);
+  const { data: made } = useJobArtifacts(t && t.image_id == null ? id : null);  // what it is made from
   const shown = useRef<{ id: string; node: React.ReactNode } | null>(null);  // this job's details as last shown
   const set = useSession(x => x.set);
   useEffect(() => {  // a job that has an image (from the moment it is queued, in its own space): the panel shows that image
@@ -143,6 +146,7 @@ function TaskMeta({ id, onClose }: { id: string; onClose?: () => void }) {
       {t.prompt_hash && <KeyValues rows={[['hash', <HashRow key="h" hash={t.prompt_hash} alias={t.prompt_alias ?? null} />]]} />}
       <Prompts positive={t.positive ?? ''} negative={t.negative || '—'} />
     </Part>
+    {made?.length ? <Part id="artifacts" title="Artifacts" aside={<Text span size="xs" c="dimmed">{made.length}</Text>}><JobArtifacts job={id} /></Part> : null}
     <FullGraph job={id} />
   </>;
   shown.current = { id, node };

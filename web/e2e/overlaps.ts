@@ -43,13 +43,33 @@ export const overlaps = (page: Page) => page.evaluate(async () => {
     }
     return null;
   };
+  /** The points of a control that no scrolling brings clear: one larger than the room between a toolbar and a bar is
+   *  seen a part at a time, and that is fine; one that ends under something at the end of the list is not. */
+  const never = async (e: Element): Promise<string | null> => {
+    let left = [[.5, .5], [.15, .2], [.85, .2], [.15, .8], [.85, .8]], by: string | null = null;
+    for (const block of ['center', 'end', 'start', 'nearest'] as const) {
+      e.scrollIntoView({ block, inline: 'nearest' }); await still();
+      const r = e.getBoundingClientRect(), b = cut(e, r);
+      if (!b) { if (!e.isConnected || !r.width) return null; continue; }
+      left = left.filter(([fx, fy]) => {
+        const x = r.left + r.width * fx, y = r.top + r.height * fy;
+        if (x <= b.left || x >= b.right || y <= b.top || y >= b.bottom) return true;
+        const top = document.elementFromPoint(x, y);
+        if (!top || one(e, top) || top.closest(CONTROL)?.contains(e) || e.closest('[role=option]')?.contains(top)) return false;
+        by = name(top.closest(CONTROL) ?? top);
+        return true;
+      });
+      if (!left.length) return null;
+    }
+    return by;
+  };
   const modal = [...document.querySelectorAll('[role=dialog], [role=menu]')].filter(seen).pop();  // a window or a menu open: what is behind it is meant to be
   const panel = document.querySelector('aside[aria-label=Details][data-full] > :has([data-viewer])') ?? document.querySelector('aside[aria-label=Details]');  // over the whole screen on a phone
   const within = modal ?? panel ?? document.body;
   const at = [...within.querySelectorAll('*'), within].filter(e => e.scrollTop || e.scrollLeft).map(e => [e, e.scrollTop, e.scrollLeft] as const), moved = new Set<Element>();
   for (const e of controls.filter(x => within.contains(x))) {
     let by = under(e);
-    if (by && scroller(e)) { parents(e).forEach(p => moved.add(p)); e.scrollIntoView({ block: 'center', inline: 'nearest' }); await still(); by = under(e); }  // it can be scrolled clear: nothing is lost
+    if (by && scroller(e)) { parents(e).forEach(p => moved.add(p)); by = await never(e); }  // it can be scrolled clear: nothing is lost
     if (by) out.add(`${name(e)} is under ${by}`);
   }
 

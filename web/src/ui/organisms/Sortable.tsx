@@ -5,7 +5,12 @@
 // in order left to right (columns): the line is at their side, and Left and Right move one. Held near the edge of
 // the list's scroll area, or past it, the area scrolls (faster the further out), so rows out of view can be reached.
 // A save that fails (onOrder throws) puts the rows back.
-import { useLayoutEffect, useRef, useState } from 'react';
+//
+// Things too small for a handle (tabs) are dragged by themselves: spread sort.grab(id) on one. With the mouse it is
+// pressed and moved; a finger is held on it first (until then it scrolls the strip), and lifting that finger without
+// having moved is the long press it is everywhere: its menu.
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { PRESS_MS, SLACK, liftIsNothing } from '../../lib/press';
 import { Icon } from '../atoms';
 import s from './Sortable.module.css';
 
@@ -16,6 +21,8 @@ export interface Sorting {
   row: (id: string) => Record<string, unknown>;
   /** What its handle needs: spread on a SortHandle. */
   handle: (id: string, label: string) => SortHandleProps;
+  /** Dragged by itself, without a handle: spread on the row too. */
+  grab: (id: string) => { onPointerDown: (e: React.PointerEvent) => void; 'data-press': 'own' };
 }
 export interface SortHandleProps { label: string; onPointerDown: (e: React.PointerEvent) => void; onKeyDown: (e: React.KeyboardEvent) => void }
 
@@ -58,10 +65,7 @@ export function useSortable(given: string[], onOrder: (ids: string[]) => void | 
     const rest = ids.filter(x => x !== id), at = rest.indexOf(to);
     return at < 0 || id === to ? ids : [...rest.slice(0, at + (after ? 1 : 0)), id, ...rest.slice(at + (after ? 1 : 0))];
   };
-  const start = (id: string, e: React.PointerEvent) => {
-    if (e.button > 0) return;
-    e.preventDefault();
-    const el = e.currentTarget as HTMLElement;
+  const start = (id: string, el: HTMLElement, e: { pointerId: number; clientX: number; clientY: number }) => {
     el.setPointerCapture(e.pointerId);
     setDrag({ id, over: null, after: false });
     const area = scroller(el, axis);
@@ -94,6 +98,7 @@ export function useSortable(given: string[], onOrder: (ids: string[]) => void | 
       setDrag(null);
     };
     const end = (m: PointerEvent) => {
+      if (m.type === 'lostpointercapture' && m.target !== el) return;  // a finger first belongs to what it touched (the grip's icon, the tab's name): el took it over
       const d = live.current;
       stop();
       if (m.type === 'pointerup' && d?.over) order(moved(id, d.over, d.after));
@@ -101,6 +106,44 @@ export function useSortable(given: string[], onOrder: (ids: string[]) => void | 
     const esc = (k: KeyboardEvent) => { if (k.key === 'Escape') { k.preventDefault(); k.stopPropagation(); stop(); } };
     el.addEventListener('pointermove', move); el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('lostpointercapture', end);
     window.addEventListener('keydown', esc, true);
+  };
+  // a finger held on a row (grab): from then on it drags, and the browser must not scroll with it. The listener has to
+  // be there before the finger comes down for the browser to ask it.
+  const lifted = useRef(false);
+  useEffect(() => {
+    const no = (e: TouchEvent) => { if (lifted.current && e.cancelable) e.preventDefault(); };
+    window.addEventListener('touchmove', no, { passive: false });
+    return () => window.removeEventListener('touchmove', no);
+  }, []);
+  const grab = (id: string, e: React.PointerEvent) => {
+    if (e.button > 0 || !e.isPrimary || (e.target as Element).closest('button, input')) return;
+    const el = e.currentTarget as HTMLElement, on = e.target as Element, touch = e.pointerType !== 'mouse';
+    const from = { pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY };
+    let held = false, moving = false;
+    const timer = touch ? window.setTimeout(() => { held = lifted.current = true; setDrag({ id, over: null, after: false }); }, PRESS_MS) : 0;
+    const move = (m: PointerEvent) => {
+      if (m.pointerId !== from.pointerId || moving || Math.hypot(m.clientX - from.clientX, m.clientY - from.clientY) <= (touch ? SLACK : 4)) return;
+      if (touch && !held) { done(); return; }  // a finger that moves at once scrolls
+      moving = true;
+      start(id, el, { ...from, clientX: m.clientX, clientY: m.clientY });
+    };
+    const up = (m: PointerEvent) => {
+      if (m.pointerId !== from.pointerId) return;
+      const press = held && !moving && m.type === 'pointerup';
+      if (held && !moving) setDrag(null);
+      if (held || moving) liftIsNothing();
+      done();
+      if (press && on.isConnected) on.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: from.clientX, clientY: from.clientY, button: 2 }));
+    };
+    const menu = (m: MouseEvent) => { if (touch && m.isTrusted) { m.preventDefault(); m.stopPropagation(); } };  // the phone's own, while the finger is still down
+    const done = () => {
+      window.clearTimeout(timer);
+      lifted.current = false;
+      window.removeEventListener('pointermove', move); window.removeEventListener('contextmenu', menu, true);
+      window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+    };
+    window.addEventListener('pointermove', move); window.addEventListener('contextmenu', menu, true);
+    window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
   };
   const key = (id: string, e: React.KeyboardEvent) => {
     const [less, more] = axis === 'x' ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown'];
@@ -116,7 +159,9 @@ export function useSortable(given: string[], onOrder: (ids: string[]) => void | 
     ids,
     row: id => ({ 'data-sort-id': id, 'data-sorting': drag?.id === id || undefined, 'data-axis': axis,
       'data-drop': drag && drag.over === id && drag.id !== id ? (drag.after ? 'after' : 'before') : undefined, className: s.row }),
-    handle: (id, label) => ({ label, onPointerDown: e => start(id, e), onKeyDown: e => key(id, e) }),
+    handle: (id, label) => ({ label, onKeyDown: e => key(id, e),
+      onPointerDown: e => { if (e.button > 0) return; e.preventDefault(); start(id, e.currentTarget as HTMLElement, e); } }),
+    grab: id => ({ onPointerDown: e => grab(id, e), 'data-press': 'own' }),
   };
 }
 
