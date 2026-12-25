@@ -103,4 +103,4 @@ def test_nobody_tells_what_a_model_is_by_itself():
 
 
 def test_every_source_is_found():
-    assert [s.__name__ for s in traits._sources()] == ["User", "Path", "Workflows", "Images"]
+    assert [s.__name__ for s in traits._sources()] == ["User", "File", "Civitai", "Path", "Workflows", "Images", "Least"]

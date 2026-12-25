@@ -119,7 +119,7 @@ def _family_folder(folder: str, base: str) -> str:
     """A kind's folder with the family's folder the site's base model names (Pony, SDXL, Wan...): loras/Pony."""
     if folder.split("/")[0] not in model_folders.KINDS:
         return folder
-    fam = families.match(base) or families.other_match(base)
+    fam = families.of_base(base)
     return f"{folder}/{model_folders.folder_for(fam, base)}" if fam else folder
 
 
@@ -132,7 +132,7 @@ def _kind_folder(f: dict, kind: str, base: str) -> str:
     if f.get("type") == "VAE":
         return "vae"
     folder = KINDS.get(kind.lower()) or guess_folder(name, kind)
-    fam = families.match(base) or families.other_match(base)
+    fam = families.of_base(base)
     return "diffusion_models" if folder == "checkpoints" and fam in families.DIFFUSION_ONLY else folder
 
 

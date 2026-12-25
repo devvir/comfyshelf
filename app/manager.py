@@ -738,15 +738,9 @@ def diffusion_only(path: Path, name: str | None = None) -> bool:
         return True
     if ext not in (".safetensors", ".sft"):
         return False
-    try:
-        with path.open("rb") as f:
-            size = int.from_bytes(f.read(8), "little")
-            if not 0 < size < 200 * 2**20:
-                return False
-            keys = [k for k in json.loads(f.read(size)) if k != "__metadata__"]
-    except (OSError, ValueError):
-        return False
-    return bool(keys) and not any(k.startswith(_WHOLE) for k in keys)
+    from . import model_header
+    h = model_header.read(path, name)
+    return h is not None and bool(h.shapes) and not any(k.startswith(_WHOLE) for k in h.shapes)
 
 
 def _placed(d: Download, part: Path, dest: Path) -> Path:
@@ -831,9 +825,21 @@ def _download(d: Download, dest: Path, token: str | None) -> None:
                                       if full else str(getattr(e, "reason", e)))
     _keep()
     if d.state == "done":
+        _told(d)
         _engines_look_again()  # before saying so: a page that reads again on the news finds the file listed
     from . import events
     events.emit("download.ended", None, name=d.filename, state=d.state, error=d.error, user=d.user)
+
+
+def _told(d: Download) -> None:
+    """What the file that arrived is, read from it before the page asks (told.py)."""
+    from . import db, told
+    try:
+        c = db.connect()
+        told.look(c, _root(d.slot), f"{d.folder}/{d.filename}")
+        c.commit()
+    except Exception:  # noqa: BLE001 - the library busy: the background worker reads it in a minute
+        log.exception("reading what %s is", d.filename)
 
 
 def _has_room(d: Download, part: Path) -> None:

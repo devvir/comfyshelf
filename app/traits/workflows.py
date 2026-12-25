@@ -81,6 +81,12 @@ def _words(file: str, words=WORDS) -> set[str]:
     return set().union(*[k for rx, k in words if re.search(rx, name)])
 
 
+def starts_of(text: str, how: str) -> tuple[str | None, str] | None:
+    """What a video model starts from by the usual words in its name (Source.starts)."""
+    said = _words(text, WORDS[:3])  # (a first and last frame model can often do without the pictures: no limit)
+    return (only_one(said), how) if said else None
+
+
 def of_family(c, family: str | None) -> list[str]:
     """What a family's models can make, in the usual order (empty: a family nothing is known to run)."""
     can = _read(c)[0].get(family or "", set())
@@ -95,11 +101,10 @@ class Workflows(Source):
         said = said & can if can else said
         if made or said:
             return [k for k in converting.KINDS if k in made | said], "template" if made else "name"
-        return of_family(self.c, family), "family"
+        return None
 
     def starts(self, file):
-        said = _words(file, WORDS[:3])  # (a first and last frame model can often do without the pictures: no limit)
-        return (only_one(said), "name") if said else None
+        return starts_of(file, "name")
 
 
 SOURCE = Workflows

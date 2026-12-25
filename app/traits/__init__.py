@@ -9,8 +9,8 @@ or, for many files at once, a Book, which reads what it needs once:
     [f for f in files if book.of(f).family == "wan"]
 
 What is known comes from sources, one file each in this folder, found by name (_base.py says what one is). They are
-asked in order of rank and the first that knows wins: what the user said, then the file's path, then the images made
-with it. A new source is a new file."""
+asked in order of rank and the first that knows wins: what the user said, what is in the file, what Civitai says of
+it, its path, then the images made with it. A new source is a new file."""
 from __future__ import annotations
 
 import functools
@@ -29,9 +29,9 @@ NOT_A_MODEL = "none"  # the family of a file the user said is not a model to gen
 class Traits:
     file: str
     family: str = ""               # "": nobody can tell
-    family_from: str | None = None  # how it was told: set, folder, name, images
+    family_from: str | None = None  # how it was told: set, file, civitai, folder, name, images
     kinds: tuple[str, ...] = ()    # what it makes: t2i, i2i, t2v, i2v, v2v
-    kinds_from: str | None = None  # how: set, template, name, family (everything its family makes: nothing says more)
+    kinds_from: str | None = None  # how: set, template, name, file, civitai, family (everything its family makes: nothing says more)
     starts_from: str | None = None  # a video model that can only start from text (t2v) or a picture (i2v). None: either, or nobody can tell
     half: str | None = None        # of a Wan 2.2 pair: high or low noise. None: a model on its own
 

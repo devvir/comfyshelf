@@ -113,12 +113,19 @@ HiDream, Lumina 2, Anima and Kandinsky 5. The Workflows tab shows the full list.
 
 ### A model's family, and what it makes
 
-ComfyShelf tells a model's family from its folder or its name. If it guesses wrong, or cannot tell, choose the family
-in Library > Models, in the model's row.
+ComfyShelf reads what each model file is from the start of the file itself, so a model with a meaningless name, or one
+in the wrong folder, is still recognised. It reads `.safetensors` and GGUF files. A LoRA is recognised when the
+program that trained it noted the model it was trained on.
+
+For a file that does not say, ComfyShelf goes by what Civitai says of it, then its folder, its name, and the images made
+with it. Civitai is only asked when you press **Identify** in Explore > Installed.
+
+The family in a model's row in Library > Models says how it was told, such as "from the file". If it is wrong, choose
+another there. Your choice always wins.
 
 Some families make more than one kind of thing. Wan, for example, has models for text to video and others for image
 to video. For a model of such a family, the row also says what the model makes: from the templates made for it, from
-its name (`i2v`, `t2v`, `ti2v`...), or else everything its family makes. Root can correct it there, and pick more
+its name (`i2v`, `t2v`, `ti2v`...), from the file itself, or else everything its family makes. Root can correct it there, and pick more
 than one kind. New task offers only the models that make what its window makes.
 
 ### Text encoders and VAEs

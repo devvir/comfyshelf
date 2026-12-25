@@ -56,6 +56,7 @@ EVENTS: dict[str, str] = {
     "engine.log": "An engine said something new in its log (its console). engine: its id (gpu0...). Twice a second at most.",
     "identify.changed": "Identifying the installed models at Civitai moved on or ended (app/explore/mine.py): GET /api/explore/identify says where it stands.",
     "scan.changed": "The scan or the move (app/jobs.py) moved on or ended: GET /api/jobs says where it stands.",
+    "models.told": "Model files were read, and some are something else than was known: their family, or what they make.",
     "archive.changed": "The model folders changed: a move asked for, done, failed, a folder reached, lost or set. progress: the move under way (rel, action, done, total), about once a second. moved: the model a move just finished with.",
     "queue_import.changed": "Bringing another ComfyUI's queue moved on or ended (app/queue_import.py): its state route says where it stands.",
     "job.ended": "A job ended. id, state: done, failed or cancelled, error. card: the id its card had, for one cancelled while it waited.",

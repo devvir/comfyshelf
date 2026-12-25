@@ -309,6 +309,14 @@ CREATE TABLE IF NOT EXISTS model_files (   -- the models folder's files, by cont
   mtime   REAL NOT NULL,
   sha256  TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS model_told (   -- what a model file's own header says it is (told.py)
+  path    TEXT PRIMARY KEY,   -- in its models folder
+  size    INTEGER NOT NULL,
+  mtime   REAL NOT NULL,
+  rules   INTEGER NOT NULL,   -- signatures.VERSION it was told by
+  family  TEXT,               -- NULL: it does not say
+  starts  TEXT                -- a video model: t2v, i2v or any; NULL: it does not say
+);
 CREATE TABLE IF NOT EXISTS model_info (   -- what a model site said about a file's content
   sha256   TEXT PRIMARY KEY,
   info     TEXT,              -- JSON: the model, its version, trigger words, pictures; NULL: the site does not know it

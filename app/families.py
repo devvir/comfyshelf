@@ -203,6 +203,15 @@ def guess(name: str | None) -> tuple[str | None, str | None]:
     return None, None
 
 
+_BASES = {"qwen": "qwen_image"}  # a site's names for a base model that no file is called by
+
+
+def of_base(base: str | None) -> str | None:
+    """The family a base model's name says, as a model site or a LoRA's trainer writes it ("Wan Video 2.2 I2V-A14B")."""
+    b = (base or "").strip().lower()
+    return _BASES.get(b) or match(b) or other_match(b)
+
+
 def of_file(name: str | None) -> str | None:
     """A model or LoRA file's family as its path tells it (guess)."""
     return guess(name)[0]

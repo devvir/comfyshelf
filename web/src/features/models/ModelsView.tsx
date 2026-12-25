@@ -22,7 +22,7 @@ function Alias({ kind, r }: { kind: string; r: ModelFile }) {
 }
 
 function FamilyPick({ r, fams }: { r: ModelFile; fams: Record<string, string> }) {
-  const how: Record<string, string> = { folder: 'from its folder', name: 'from its name', images: 'from what it made' };  // how the family was told
+  const how: Record<string, string> = { file: 'from the file', civitai: 'from Civitai', folder: 'from its folder', name: 'from its name', images: 'from what it made' };  // how the family was told
   const auto = r.source && r.source !== 'set' ? `${r.family ? fams[r.family] || r.family : '?'}, ${how[r.source] ?? r.source}` : 'unknown';
   const data = [{ value: '', label: `auto: ${r.source === 'set' ? 'reset' : auto}` }, ...Object.entries(fams).map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base', numeric: true })),
     { value: 'none', label: 'Not a model' }];  // A to Z; Not a model last
@@ -42,7 +42,7 @@ function UseByDefault({ r, labels, root }: { r: ModelFile; labels: Record<string
 
 /** What a model makes, where its family makes more than one kind: ComfyShelf's guess (auto), or what root says. */
 function MakesPick({ r, kinds, labels }: { r: ModelFile; kinds: string[]; labels: Record<string, string> }) {
-  const how: Record<string, string> = { template: 'from its templates', name: 'from its name', family: 'its family' };
+  const how: Record<string, string> = { template: 'from its templates', name: 'from its name', file: 'from the file', civitai: 'from Civitai', family: 'its family' };
   const made = r.makes ?? [], said = r.makes_source === 'set', auto = said ? 'reset' : made.map(k => labels[k] ?? k).join(', ') || '?';
   return <MultiPicker label="Makes" options={kinds.map(k => [k, labels[k] ?? k])} value={said ? made : null} auto={auto} why={said ? undefined : how[r.makes_source ?? '']}
     onChange={async v => { try { await ok(client.PUT('/api/models/makes', { body: { file: r.file, makes: v } })); refresh.models(); } catch (e) { toastError(e); } }} />;

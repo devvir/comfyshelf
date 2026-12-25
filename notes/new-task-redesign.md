@@ -1,7 +1,7 @@
 # New task, redesigned: one shape for every workflow
 
 A design plan (2026-12-25). What the user sees and the "Decided" section come from the owner, who gave the go-ahead for
-the rest. Steps 1 to 5 are built; the "Done so far" section says how it came out. What it is for: choose whatever model you want, and it
+the rest. Steps 1 to 6 are built; the "Done so far" section says how it came out. What it is for: choose whatever model you want, and it
 just works; and a fix is made once, not in ten templates.
 
 ## What is wrong today
@@ -168,3 +168,14 @@ field is under More settings, and comes up to the form only when there is a prob
 `Anatomy.length` turns seconds into frames. Wan 2.2, LTX-2.5 and MiniMax H3 from a picture have a pair; a family gets
 one by adding that line. LTX-2.5's 10 seconds is our pick and has not been measured. The long templates are still
 entries of their own in Convert to video, until that menu is redone.
+
+**Step 6, what a file is.** `signatures.py` has a line per family: the tensors only it has and the size of a few, taken
+from ComfyUI's own `model_detection.py`. `model_header.py` reads them from a .safetensors or GGUF file's header, and
+`told.py` keeps the answer in the database until the file changes. In a Wan model, the size of its first layer says
+whether it starts from text, a picture or either. Traits gained the sources `file` (after the user, before the path)
+and `civitai` (the base model of the files Identify asked about). Library shows which source told.
+
+- Not told from the file: Hunyuan Video 1.5 and Capybara, which are built the same way, and which SDXL line (Pony,
+  Illustrious) a file is of. The name still says those.
+- Hugging Face has no lookup of a file by its content that we know of, so nothing asks it. Its files say what they are.
+- The lines were checked against ComfyUI's code and made-up headers, not against the real files.

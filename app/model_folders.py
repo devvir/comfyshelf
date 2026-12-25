@@ -14,12 +14,12 @@ import logging
 import os
 from pathlib import Path
 
-from . import db, families, media, traits
+from . import db, families, media, told, traits
 from .traits import user
 
 log = logging.getLogger("comfyshelf.models")
 
-KINDS = ("checkpoints", "diffusion_models", "unet", "loras")  # the kinds of model that have a family
+KINDS = told.KINDS
 MODEL = media.MODEL_EXT  # (media.py: what a model file is)
 
 unmoved: list[str] = []  # what could not go into its family's folder (a different file of that name is there)
@@ -59,6 +59,8 @@ def _companions(src: Path) -> list[Path]:
 def place(c, root: Path, kind: str, name: str, book: traits.Book | None = None) -> str | None:
     """One file directly in a kind's folder, into its family's folder when its family is known: its new path in the
     models folder (diffusion_models/Wan/x.safetensors), or None when it stays."""
+    if told.look(c, root, f"{kind}/{name}"):  # what is in it, before anyone asks what it is
+        book = None
     book = book or traits.Book(c)
     family, how = book.family(name)
     if not family or family == traits.NOT_A_MODEL:
