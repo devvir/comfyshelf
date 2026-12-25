@@ -104,7 +104,7 @@ LoRA (flux2 klein 4b and 9b, lens, mage_flow, qwen_image2, ernie, hidream, zimag
 the shared part has to be made in each copy. They should be one graph plus the settings each variant changes, which is
 what the New task redesign's single template contract is for (one configuration shape, ours and the user's).
 
-Status: open, with the New task redesign (new-task-redesign.md, step 3).
+Status: done (new-task-redesign.md, step 3): a variant is its settings on the family's one workflow, and a test fails on a copy.
 
 ## 10. A field drawn from a declared input, three times on the page
 
