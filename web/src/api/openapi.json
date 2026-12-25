@@ -1554,6 +1554,28 @@
     "additionalProperties": false,
     "description": "An image as the gallery lists it.",
     "properties": {
+     "applied_from": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Applied From"
+     },
+     "applied_with": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Applied With"
+     },
      "attrs": {
       "additionalProperties": {
        "$ref": "#/components/schemas/AttrValue"
@@ -6121,6 +6143,28 @@
        }
       ],
       "title": "Aesthetic"
+     },
+     "applied_from": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Applied From"
+     },
+     "applied_with": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Applied With"
      },
      "artifacts": {
       "default": 0,

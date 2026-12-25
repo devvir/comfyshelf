@@ -9,15 +9,31 @@ COLOURS = "Colourise the photograph with natural, realistic colours and natural 
 SPEC = {
     "title": "Restore an old photograph (Qwen-Image-Edit)",
     "purpose": "Repair a scanned photograph: scratches, stains, fading.",
-    "description": "Qwen-Image-Edit restores the photograph, and with Keep the photograph on only its colours and tones "
-                   "are used: each thing gets its restored colour and each area its restored light and dark, while "
-                   "every edge, face and grain stays the photograph's own, at the photograph's size. Nothing the model "
-                   "drew replaces a face. Turn it off to keep the model's picture instead, which also removes "
-                   "scratches and stains but draws everything again: on a soft or blurred photograph it invents the "
-                   "faces. Colourise colours a black and white photograph. Enlarge 2× makes a larger file with an "
-                   "upscale model, which sharpens edges.",
+    "description": "Qwen-Image-Edit restores the photograph, and with Keep the photograph on its picture is used with "
+                   "care: each thing gets its restored colour and each area its restored light and dark, at the "
+                   "photograph's own size. Redrawn detail sets how much of what the model drew is taken: at 0 every "
+                   "face and edge is the photograph's own, at 1 the model's, and in between a mix. What is taken is "
+                   "softened to the photograph's sharpness and lies under its grain, so a face is never cleaner than "
+                   "the rest. Turn Keep the photograph off for the model's picture as it is, which also removes "
+                   "scratches and stains. Colourise colours a black and white photograph. Enlarge 2× makes a larger "
+                   "file with an upscale model, which sharpens edges.",
     "tags": ["Image", "Image Edit", "Qwen-Image", "Upscale"],
+    "applies_to": "images", "menu": "Restore photograph",  # the Enhance menu of a picture
     "vram": 24,
+    "tips": {  # what each setting of the window does, shown on its name
+        "What to restore": "The instructions the model follows. Name what is damaged to have it repaired.",
+        "Colourise": "Colours a black and white photograph. Leave it off for a colour photograph.",
+        "Keep the photograph": "On, the result is the photograph with the restored colours and tones, and only as much of the model's "
+                               "drawing as Redrawn detail says. Off, the result is the model's picture as it is.",
+        "Enlarge 2×": "Doubles the size with an upscale model, which sharpens edges. It suits a sharp photograph.",
+        "Negative prompt": "What the model should avoid. Usually left empty.",
+        "Qwen-Image-Edit model": "The model that restores the photograph.",
+        "redrawn detail": "How much of what the model drew replaces the photograph's own shapes. 0 keeps every face the photograph's. "
+                          "1 takes the model's faces, softened. Start around 0.5.",
+        "redrawn softness": "How soft the model's detail is made before it is taken. Raise it when faces look cleaner than the rest of the photograph.",
+        "restoration strength": "How much of the restored colours and tones the photograph takes. 0 leaves it as it is.",
+        "detail strength": "How much the photograph's fine detail and grain are strengthened to suit the restored contrast. 0 keeps them as faint as they are.",
+    },
 }
 
 
@@ -47,7 +63,8 @@ def build(b):
     with b.stage("Keep the photograph"):
         # the photograph itself, its detail its own, given the colours and tones of the restored picture: nothing the
         # model drew replaces a face (engine/comfyshelf_photo)
-        own = b.add("ShelfKeepPhoto", title="The photograph in the restored colours", photo=photo, restored=out, strength=1.0, detail=0.5)[0]
+        own = b.add("ShelfKeepPhoto", title="The photograph in the restored colours", photo=photo, restored=out, strength=1.0, detail=0.5,
+                    drawn=0.5, softness=0.5)[0]
         out = b.add("ComfySwitchNode", title="Keep the photograph", switch=True, on_false=out, on_true=own)[0]
     with b.stage("Enlarge"):
         out = b.add("ComfySwitchNode", title="Enlarge 2×", switch=False, on_false=out, on_true=model_upscale(b, out, 2))[0]

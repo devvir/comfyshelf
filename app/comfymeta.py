@@ -53,7 +53,7 @@ _is_link = is_link
 
 
 def normalize_text(t: str | None) -> str:
-    return re.sub(r"\s+", " ", (t or "")).strip()
+    return re.sub(r"\s+", " ", t).strip() if isinstance(t, str) else ""  # (a value that is no text, a switch's yes: no words)
 
 
 HASH_VERSION = 3  # 1: positive only; 2: positive + negative; 3: every prompt of a workflow that has more than one
@@ -112,6 +112,8 @@ class Graph:
             b = self.value(inp.get("string_b"), depth + 1) or ""
             d = self.value(inp.get("delimiter"), depth + 1) or ""
             return f"{a}{d}{b}"
+        if ct == "ComfySwitchNode":  # one of two values, by its switch (a template's Colourise): the one it sends on
+            return self.value(inp.get("on_true" if self.value(inp.get("switch"), depth + 1) else "on_false"), depth + 1)
         for k in ("value", "seed", "noise_seed", "int", "float", "number") + STRING_KEYS:
             if k in inp:
                 return self.value(inp[k], depth + 1)

@@ -2681,6 +2681,49 @@ test("a video's Extend and Enhance menus: the templates that work on a video, ea
   await ctx.close();
 });
 
+test("a picture's Enhance menu has Restore photograph, and its result offers Retry from the original", async ({ page }) => {
+  let sent: Record<string, unknown> | null = null;
+  await page.route(/\/api\/images\?/, async r => {  // the first card: a picture a template was applied to (its original is artifact 55)
+    const got = await answered(r); if (!got) return; const { res, body } = got;
+    if (body.items?.[0]) body.items[0] = { ...body.items[0], applied_from: 55, applied_with: 'Restore photograph' };
+    await r.fulfill({ response: res, json: body });
+  });
+  await page.route(/\/api\/apply\/\d+\/settings\?/, async r => {  // an engine with the template's models (this one has none)
+    const got = await answered(r); if (!got) return; const { res, body } = got;
+    await r.fulfill({ response: res, json: { ...body, missing: [] } });
+  });
+  await page.route(/\/api\/apply$/, async r => {
+    if (r.request().method() !== 'POST') return r.fallback();
+    sent = r.request().postDataJSON();
+    await r.fulfill({ json: { sent: 1, skipped: 0 } });
+  });
+  await page.goto('/#tab=gallery');
+  await page.reload();  // the list read again, through the answers above
+  const enhance = async () => {
+    await cards(page).first().click({ button: 'right' });
+    await menu(page).getByText('Enhance', { exact: true }).hover();
+  };
+  await enhance();
+  await expect(menu(page).getByText('Retry: Restore photograph...', { exact: true })).toBeVisible();
+  await menu(page).getByText('Restore photograph...', { exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: /Restore/ });
+  for (const name of ['Colourise', 'Keep the photograph', 'Enlarge 2×']) await expect(dialog.getByRole('switch', { name, exact: true })).toBeVisible();
+  await expect(dialog.getByRole('switch', { name: 'Keep the photograph', exact: true })).toBeChecked();
+  await expect(dialog.getByRole('switch', { name: 'Enlarge 2×', exact: true })).not.toBeChecked();
+  await dialog.getByRole('switch', { name: 'Colourise', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Queue', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(sent).toMatchObject({ path: 'local:shelf/Edit/restore_photo.json', retry: false, values: { Colourise: true } });
+  expect((sent as { artifact?: number } | null)?.artifact ?? null).toBeNull();
+  // again, from the original it started from
+  await enhance();
+  await menu(page).getByText('Retry: Restore photograph...', { exact: true }).click();
+  await expect(dialog.getByRole('switch', { name: 'Keep the photograph', exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Queue', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(sent).toMatchObject({ path: 'local:shelf/Edit/restore_photo.json', artifact: 55, retry: true });
+});
+
 test("a video's menu has Enhance every time, also after the page has been open a while", async ({ browser }) => {
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();

@@ -30,6 +30,8 @@ class Card(Out):
     row_id: str | None = None     # in rows: its row's short name (a custom order of rows is kept by it)
     attrs: dict[str, AttrValue] = {}  # the values of attributes people give (app/attributes), by attribute id
     extended_from: int | None = None  # a video made by extending another: the artifact that is the video before
+    applied_from: int | None = None   # a file a template was applied to: the artifact that is the file it started from
+    applied_with: str | None = None   # and that template's name in the Enhance menu
     id: int
     v: str
     thumb: str

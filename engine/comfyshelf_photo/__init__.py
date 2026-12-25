@@ -15,21 +15,25 @@ class ShelfKeepPhoto:
                                    "tooltip": "How much of the restored colours and tones the photograph takes. 0 leaves it as it is."}),
             "detail": ("FLOAT", {"default": 0.5, "min": 0.0, "max": 1.0, "step": 0.05,
                                  "tooltip": "How much the photograph's fine detail is strengthened to suit the restored contrast. 0 keeps it as faint as it is."}),
+            "drawn": ("FLOAT", {"default": 0.5, "min": 0.0, "max": 1.0, "step": 0.05,
+                                "tooltip": "How much of what the model drew is taken in place of the photograph's own shapes. 0: every face is the photograph's. 1: the model's, softened."}),
+            "softness": ("FLOAT", {"default": 0.5, "min": 0.0, "max": 1.0, "step": 0.05,
+                                   "tooltip": "How soft what the model drew is made before it is taken, so it is no sharper than the rest of the photograph."}),
         }}
 
     RETURN_TYPES = ("IMAGE",)
     FUNCTION = "keep"
     CATEGORY = "image/postprocessing"
-    DESCRIPTION = ("The photograph with the colours and tones of a restored picture of it. The photograph's own detail "
-                   "is kept, so faces stay the photograph's.")
+    DESCRIPTION = ("The photograph with the colours and tones of a restored picture of it. As much of what the model drew as "
+                   "asked for is taken, softened to the photograph's own sharpness and under its grain.")
 
-    def keep(self, photo, restored, strength, detail):
+    def keep(self, photo, restored, strength, detail, drawn=0.0, softness=0.5):
         import torch
 
         from .keep import keep
         if strength <= 0 or photo.shape[0] == 0 or restored.shape[0] == 0:
             return (photo,)
-        out = [keep(photo[i].float().cpu().numpy(), restored[min(i, restored.shape[0] - 1)].float().cpu().numpy(), strength, detail)
+        out = [keep(photo[i].float().cpu().numpy(), restored[min(i, restored.shape[0] - 1)].float().cpu().numpy(), strength, detail, drawn, softness)
                for i in range(photo.shape[0])]
         import numpy as np
         return (torch.from_numpy(np.stack(out).astype(np.float32)).to(photo.device),)

@@ -1,6 +1,6 @@
 {
  "last_node_id": 26,
- "last_link_id": 46,
+ "last_link_id": 48,
  "config": {},
  "extra": {
   "ds": {
@@ -13,14 +13,28 @@
   "shelf": {
    "title": "Restore an old photograph (Qwen-Image-Edit)",
    "purpose": "Repair a scanned photograph: scratches, stains, fading.",
-   "description": "Qwen-Image-Edit restores the photograph, and with Keep the photograph on only its colours and tones are used: each thing gets its restored colour and each area its restored light and dark, while every edge, face and grain stays the photograph's own, at the photograph's size. Nothing the model drew replaces a face. Turn it off to keep the model's picture instead, which also removes scratches and stains but draws everything again: on a soft or blurred photograph it invents the faces. Colourise colours a black and white photograph. Enlarge 2× makes a larger file with an upscale model, which sharpens edges.",
+   "description": "Qwen-Image-Edit restores the photograph, and with Keep the photograph on its picture is used with care: each thing gets its restored colour and each area its restored light and dark, at the photograph's own size. Redrawn detail sets how much of what the model drew is taken: at 0 every face and edge is the photograph's own, at 1 the model's, and in between a mix. What is taken is softened to the photograph's sharpness and lies under its grain, so a face is never cleaner than the rest. Turn Keep the photograph off for the model's picture as it is, which also removes scratches and stains. Colourise colours a black and white photograph. Enlarge 2× makes a larger file with an upscale model, which sharpens edges.",
    "tags": [
     "Image",
     "Image Edit",
     "Qwen-Image",
     "Upscale"
    ],
+   "applies_to": "images",
+   "menu": "Restore photograph",
    "vram": 24,
+   "tips": {
+    "What to restore": "The instructions the model follows. Name what is damaged to have it repaired.",
+    "Colourise": "Colours a black and white photograph. Leave it off for a colour photograph.",
+    "Keep the photograph": "On, the result is the photograph with the restored colours and tones, and only as much of the model's drawing as Redrawn detail says. Off, the result is the model's picture as it is.",
+    "Enlarge 2×": "Doubles the size with an upscale model, which sharpens edges. It suits a sharp photograph.",
+    "Negative prompt": "What the model should avoid. Usually left empty.",
+    "Qwen-Image-Edit model": "The model that restores the photograph.",
+    "redrawn detail": "How much of what the model drew replaces the photograph's own shapes. 0 keeps every face the photograph's. 1 takes the model's faces, softened. Start around 0.5.",
+    "redrawn softness": "How soft the model's detail is made before it is taken. Raise it when faces look cleaner than the rest of the photograph.",
+    "restoration strength": "How much of the restored colours and tones the photograph takes. 0 leaves it as it is.",
+    "detail strength": "How much the photograph's fine detail and grain are strengthened to suit the restored contrast. 0 keeps them as faint as they are."
+   },
    "stages": [
     "Models",
     "Photograph",
@@ -83,7 +97,7 @@
    ],
    "size": [
     440,
-    584
+    648
    ],
    "flags": {},
    "order": 1,
@@ -152,6 +166,22 @@
      "link": null
     },
     {
+     "name": "redrawn detail",
+     "type": "FLOAT",
+     "widget": {
+      "name": "redrawn detail"
+     },
+     "link": null
+    },
+    {
+     "name": "redrawn softness",
+     "type": "FLOAT",
+     "widget": {
+      "name": "redrawn softness"
+     },
+     "link": null
+    },
+    {
      "name": "detail strength",
      "type": "FLOAT",
      "widget": {
@@ -186,6 +216,8 @@
     "",
     "qwen_image_edit_2511_fp8mixed.safetensors",
     1.0,
+    0.5,
+    0.5,
     0.5,
     0
    ]
@@ -257,7 +289,7 @@
     "state": {
      "lastGroupId": 7,
      "lastNodeId": 24,
-     "lastLinkId": 46,
+     "lastLinkId": 48,
      "lastRerouteId": 0
     },
     "inputNode": {
@@ -266,7 +298,7 @@
       -260,
       0,
       120,
-      240
+      280
      ]
     },
     "outputNode": {
@@ -353,10 +385,28 @@
       "id": "da540148-5a26-5e19-91f9-37a1c62d0d24"
      },
      {
-      "name": "detail strength",
+      "name": "redrawn detail",
       "type": "FLOAT",
       "linkIds": [
        45
+      ],
+      "label": "redrawn detail",
+      "id": "6b85d688-7162-5a7f-9ad0-d9cb3ada0f88"
+     },
+     {
+      "name": "redrawn softness",
+      "type": "FLOAT",
+      "linkIds": [
+       46
+      ],
+      "label": "redrawn softness",
+      "id": "38e7ee40-3781-5ff8-87a0-3225ed0eecf1"
+     },
+     {
+      "name": "detail strength",
+      "type": "FLOAT",
+      "linkIds": [
+       47
       ],
       "label": "detail strength",
       "id": "72bc89f4-5985-58cf-86ce-a9ef2e3a9b42"
@@ -365,7 +415,7 @@
       "name": "seed",
       "type": "INT",
       "linkIds": [
-       46
+       48
       ],
       "label": "seed",
       "id": "77593b34-f55d-5c77-9461-2b71ccba5622"
@@ -1153,7 +1203,7 @@
         "widget": {
          "name": "seed"
         },
-        "link": 46
+        "link": 48
        }
       ],
       "outputs": [
@@ -1230,7 +1280,7 @@
       ],
       "size": [
        340,
-       166
+       230
       ],
       "flags": {},
       "order": 7,
@@ -1255,12 +1305,28 @@
         "link": 44
        },
        {
+        "name": "drawn",
+        "type": "FLOAT",
+        "widget": {
+         "name": "drawn"
+        },
+        "link": 45
+       },
+       {
+        "name": "softness",
+        "type": "FLOAT",
+        "widget": {
+         "name": "softness"
+        },
+        "link": 46
+       },
+       {
         "name": "detail",
         "type": "FLOAT",
         "widget": {
          "name": "detail"
         },
-        "link": 45
+        "link": 47
        }
       ],
       "outputs": [
@@ -1278,6 +1344,8 @@
       },
       "widgets_values": [
        1.0,
+       0.5,
+       0.5,
        0.5
       ],
       "title": "The photograph in the restored colours"
@@ -1523,7 +1591,7 @@
        5890,
        -70,
        800,
-       276
+       340
       ],
       "color": "#3f789e",
       "font_size": 24,
@@ -1883,6 +1951,22 @@
       "id": 46,
       "origin_id": -10,
       "origin_slot": 9,
+      "target_id": 19,
+      "target_slot": 4,
+      "type": "FLOAT"
+     },
+     {
+      "id": 47,
+      "origin_id": -10,
+      "origin_slot": 10,
+      "target_id": 19,
+      "target_slot": 5,
+      "type": "FLOAT"
+     },
+     {
+      "id": 48,
+      "origin_id": -10,
+      "origin_slot": 11,
       "target_id": 17,
       "target_slot": 4,
       "type": "INT"

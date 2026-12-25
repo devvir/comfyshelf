@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 
 from .. import comfymeta, db, facets, may, media, naming, prefs, rating, thumbs, trash, users, waiting
 from ..context import rel, settings
-from ..query import EXTENDED_FROM, MINE, SCORE, ImageFilter, attribute_cols, auto_sql, card_cols, cards, image_filter
+from ..query import APPLIED_FROM, APPLIED_WITH, EXTENDED_FROM, MINE, SCORE, ImageFilter, attribute_cols, auto_sql, card_cols, cards, image_filter
 
 from .. import schemas as S
 
@@ -203,7 +203,7 @@ def prompt_nav(f: ImageFilter = Depends(image_filter), axis: str = ""):
 def image_detail(iid: int):
     c = db.connect()
     r = c.execute(f"""SELECT *, coalesce({MINE}, 0) AS stars, {auto_sql()} AS auto, {SCORE('aesthetic')} AS aesthetic, {SCORE('match')} AS match,
-                      (SELECT state FROM auto WHERE image_id=images.id) AS auto_state, (SELECT reason FROM auto WHERE image_id=images.id) AS auto_reason, {EXTENDED_FROM} AS extended_from{attribute_cols()}
+                      (SELECT state FROM auto WHERE image_id=images.id) AS auto_state, (SELECT reason FROM auto WHERE image_id=images.id) AS auto_reason, {EXTENDED_FROM} AS extended_from, {APPLIED_FROM} AS applied_from, {APPLIED_WITH} AS applied_with{attribute_cols()}
                       FROM {waiting.source(c) if iid < 0 else "images"} WHERE id=? AND {in_space()}""", (iid,)).fetchone()  # (a negative id: a waiting job's card)
     if not r:
         raise HTTPException(404)

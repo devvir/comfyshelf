@@ -1,4 +1,5 @@
 """A template applied to a file from the Enhance menu: the settings on its box, shown in a window and changed there."""
+import copy
 import json
 import random
 from pathlib import Path
@@ -287,3 +288,39 @@ def test_every_video_window_starts_on_the_gguf_pair_a_video_was_made_with(monkey
                 v = s.get("value")
                 if isinstance(v, str) and families.noise_role(v) and "wan2.2" in v.lower():
                     assert v in (high, low), (by, t, s["name"], v)
+
+
+def test_restore_a_photograph_from_the_enhance_menu_its_switches_reach_the_job():
+    """A picture's Enhance menu has Restore photograph: its window shows the switches, and what is chosen is what runs
+    (Keep the photograph off: the model's picture is saved, and the photograph is not mixed back in)."""
+    wf = json.loads((ROOT / "Edit" / "restore_photo.json").read_text())
+    shelf = wf["extra"]["shelf"]
+    assert (shelf["applies_to"], shelf["menu"]) == ("images", "Restore photograph")
+    shown = {s["name"]: s for s in applying._settings(wf, DEFS)}
+    assert list(shown)[:4] == ["What to restore", "Colourise", "Keep the photograph", "Enlarge 2×"]
+    assert (shown["Colourise"]["value"], shown["Keep the photograph"]["value"], shown["Enlarge 2×"]["value"]) == (False, True, False)
+    assert shown["Keep the photograph"]["kind"] == "BOOLEAN" and "softness" in shown["What to restore"]["value"]
+    job = canvas.to_api(copy.deepcopy(wf), DEFS, random.Random(0))
+    keep = next(n for n in job.values() if n["class_type"] == "ShelfKeepPhoto")
+    assert job[keep["inputs"]["photo"][0]]["class_type"] == "LoadImage"          # the photograph itself, at its own size
+    assert job[keep["inputs"]["restored"][0]]["class_type"] == "VAEDecode"       # and the model's picture, for its colours
+    switches = {n["_meta"]["title"]: n["inputs"]["switch"] for n in job.values() if n["class_type"] == "ComfySwitchNode"}
+    assert switches == {"Colourise": False, "Keep the photograph": True, "Enlarge 2×": False}
+    applying._set(wf, {"Keep the photograph": False, "Colourise": True}, DEFS)
+    job = canvas.to_api(wf, DEFS, random.Random(0))
+    assert {n["_meta"]["title"]: n["inputs"]["switch"] for n in job.values() if n["class_type"] == "ComfySwitchNode"} == \
+        {"Colourise": True, "Keep the photograph": False, "Enlarge 2×": False}
+
+
+def test_a_restored_photographs_prompt_is_the_one_its_switch_chose():
+    """The job's words are read through the Colourise switch, off or on. (On, the switch's own yes was taken for the
+    words, and the result arrived with "parser error: expected string or bytes-like object, got 'bool'".)"""
+    from app import comfymeta
+    said = {}
+    for colourise in (False, True):
+        wf = json.loads((ROOT / "Edit" / "restore_photo.json").read_text())
+        applying._set(wf, {"Colourise": colourise}, DEFS)
+        said[colourise] = comfymeta.parse_graph(canvas.to_api(wf, DEFS, random.Random(0)))["positive"]
+    assert said[False].startswith("Restore this old photograph.") and "Colourise" not in said[False]
+    assert said[True].startswith("Restore this old photograph.") and said[True].endswith("natural skin tones.")
+    assert comfymeta.normalize_text(True) == "" and comfymeta.normalize_text(None) == "" and comfymeta.normalize_text(" a  b ") == "a b"

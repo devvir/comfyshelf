@@ -1,6 +1,7 @@
 // The side panel's Artifacts group: the pictures kept on the way to the image (app/artifacts.py), in order. A click
 // compares one with the image. An earlier version (a kept original, a video before an extension) can go back to the
-// gallery (Restore), and a video before an extension can be extended again from there (Extend from here).
+// gallery (Restore), a video before an extension can be extended again from there (Extend from here), and a file a
+// template was applied to can have it applied again from the original, with other settings (Retry).
 import { useQuery } from '@tanstack/react-query';
 import type { PanelSection } from '../../app/panelSections';
 import { compareWith } from '../../store/session';
@@ -11,10 +12,13 @@ import { asCard, restoreArtifact, useArtifacts, type Artifact } from './artifact
 import s from './Artifacts.module.css';
 
 function Actions({ d, a }: { d: ImageDetail; a: Artifact }) {
-  const { data: list } = useQuery({ queryKey: ['applying'], queryFn: applicable, staleTime: 600_000, enabled: a.kind === 'extended' });
+  const { data: list } = useQuery({ queryKey: ['applying'], queryFn: applicable, staleTime: 600_000, enabled: a.kind === 'extended' || a.kind === 'original' });
   const extend = a.kind === 'extended' ? list?.find(t => t.keeps_source && t.applies_to === 'videos') : undefined;
+  const again = a.kind === 'original' && d.applied_from === a.id ? list?.find(t => !t.keeps_source && t.menu === d.applied_with) : undefined;
   if (a.kind !== 'extended' && a.kind !== 'original') return null;
   return <div className={s.actions}>
+    {again && <GhostButton size="compact-xs" title={`${again.menu} again from this file, with other settings`}
+      onClick={() => openApply({ path: again.path, menu: again.menu, it: d, ids: [d.id], artifact: a.id, retry: true })}>Retry</GhostButton>}
     {extend && <GhostButton size="compact-xs" onClick={() => openApply({ path: extend.path, menu: extend.menu, it: d, ids: [d.id], artifact: a.id })}>Extend from here</GhostButton>}
     <GhostButton size="compact-xs" title="Back to the gallery" onClick={() => void restoreArtifact(a.id).catch(toastError)}>Restore</GhostButton>
   </div>;

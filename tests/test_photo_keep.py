@@ -59,3 +59,21 @@ def test_strength_and_detail():
     assert abs(faint - _fine(photo).std()) < 0.003 and faint < lifted <= faint * k.MOST + 1e-6
     flat = np.full((40, 30, 3), 0.5)
     assert np.isfinite(k.keep(flat, flat)).all()                               # a flat picture: nothing to divide by
+
+
+def test_what_the_model_drew_is_taken_by_degrees_softened_and_under_the_photographs_grain():
+    """A middle ground between the photograph's own faces and the model's: as much of the model's shapes as asked,
+    never sharper than asked, with the photograph's grain over them."""
+    k = _module()
+    _, photo, restored, _ = _scene()
+    big = k._sized(restored, 180, 240)
+    shapes = lambda a, r=1.2: (k._blur(a @ k._TO[0], r) - k._blur(a @ k._TO[0], 3.5))[100:140, 30:150].ravel()  # finer than areas, coarser than grain, inside one area
+    like = lambda a, b: float(np.corrcoef(shapes(a), shapes(b))[0, 1])
+    none, half, whole = (k.keep(photo, restored, drawn=d, softness=0.3) for d in (0, 0.5, 1))
+    assert like(none, big) < 0.2 < like(half, big) < like(whole, big) and like(whole, big) > 0.8   # more of the model's shapes by degrees
+    assert like(none, photo) > like(half, photo) > like(whole, photo)
+    grain = lambda a: _fine(a, 1.0)[100:140, 30:150].ravel()
+    assert np.corrcoef(grain(whole), grain(photo))[0, 1] > 0.7                                      # the grain: the photograph's, all the way
+    sharp, soft = k.keep(photo, restored, drawn=1, softness=0), k.keep(photo, restored, drawn=1, softness=1)
+    assert shapes(soft).std() < shapes(sharp).std()                                       # softer when asked
+    assert np.array_equal(k.keep(photo, restored), none)                                            # nothing of it unless asked

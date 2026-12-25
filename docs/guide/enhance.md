@@ -110,6 +110,25 @@ SAM3, which comes with ComfyUI. The window offers the model files the engine lac
 A template you make can be in these menus too. See "Templates that work on a picture or video" in
 [development](../dev/development.md).
 
+## Restoring an old photograph
+
+Right-click a picture and choose **Enhance > Restore photograph**. It works on any picture in the library, including
+a scanned photograph that was not made here. A model restores the colours and contrast, and the window sets how much
+of the model's drawing ends up in the result.
+
+| Setting | What it does |
+|---|---|
+| Keep the photograph | On: the result is your photograph with the restored colours and tones. Off: the model's picture as it is, which also removes scratches and stains. |
+| Redrawn detail | How much of what the model drew replaces the photograph's own shapes. At 0 every face is the photograph's. At 1 the faces are the model's. |
+| Redrawn softness | How soft the model's detail is made before it is taken. Raise it when faces look cleaner than the rest. |
+| Detail strength | How much the photograph's own detail and grain are strengthened to suit the restored contrast. |
+| Colourise | Colours a black and white photograph. |
+| Enlarge 2× | Doubles the size with an upscale model. It suits a sharp photograph. |
+
+The photograph you started from is kept as an artifact of the result. To try other settings, right-click the result
+and choose **Enhance > Retry: Restore photograph**. The window opens with the settings of that try and works from the
+original again. The try you retried goes to the trash unless you choose to keep it.
+
 ## Automatic enhancement
 
 Tools > **Auto enhance** enhances the best new images without being asked. Each new image is judged once it has

@@ -13,7 +13,7 @@ The kinds:
             wait in the staging folder's .artifacts/ (prefix()), where the watcher never files images; file_staged()
             moves them to the output folder's .artifacts/<job>/ and records them.
   input     a file the job was given (keep_input()): the picture an image-to-video or image-to-image job started
-            from. It stays in the gallery. The picture's own artifacts come before it, and a job given an artifact
+            from. A file uploaded for the job, which the library does not have, is kept the same way (keep_upload()). It stays in the gallery. The picture's own artifacts come before it, and a job given an artifact
             (New task made again from an extended video) gets that artifact and those before it.
   original  the image an enhancement started from, once the enhanced image arrives (keep_original()); it also
             stays in the gallery, or leaves it, as the Enhance setting says.
@@ -115,6 +115,50 @@ def keep_input(c: sqlite3.Connection, settings, job: str, path: str, profile: in
             copy_chain(c, last["id"], job)
     c.commit()
     return True
+
+
+KEPT_KINDS = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".mp4", ".webm", ".mov", ".mkv")  # what an artifact shows as
+
+
+def keep_upload(c: sqlite3.Connection, settings, job: str, name: str, data: bytes, profile: int) -> bool:
+    """A file the job loaded that is not the library's: one uploaded to the engine for it (the canvas's Load Image, a
+    photograph to restore). Kept as what the job started from, like a library file (keep_input); when the library
+    has the same file, that one is kept, with the way to it. Once per job and file. False: kept already, or not a
+    picture or a video."""
+    import hashlib
+
+    from . import whole
+    suffix = Path(name).suffix.lower()
+    if suffix not in KEPT_KINDS or not data:
+        return False
+    sha = hashlib.sha256(data).hexdigest()
+    if c.execute("SELECT 1 FROM artifacts WHERE job = ? AND sha256 = ? LIMIT 1", (job, sha)).fetchone():
+        return False
+    own = c.execute(f"SELECT path FROM images WHERE sha256 = ? AND profile = ? AND missing = {IMG.PRESENT} LIMIT 1", (sha, profile)).fetchone()
+    if own and Path(own["path"]).is_file():
+        return keep_input(c, settings, job, own["path"], profile)
+    dest = folder(settings) / job / f"input-{sha[:16]}{suffix}"
+    if not dest.exists():
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        whole.write(dest, data)
+    w, h = _size(dest)
+    aid = c.execute("INSERT INTO artifacts(job, kind, label, ord, path, sha256, width, height, made_at, profile) "
+                    "VALUES (?, 'input', 'Started from', 0, ?, ?, ?, ?, ?, ?)", (job, str(dest), sha, w, h, time.time(), profile)).lastrowid
+    _first(c, job, aid)
+    c.commit()
+    return True
+
+
+def uploads_of(graph: dict, mine: set[str]) -> list[str]:
+    """The files a job's nodes load from the engine's input folder, of those this space put there (engine_files):
+    whatever the node, a value that names one of them is a file the job was given."""
+    found = []
+    for n in graph.values() if isinstance(graph, dict) else []:
+        for v in ((n.get("inputs") or {}) if isinstance(n, dict) else {}).values():
+            name = v.removesuffix(" [input]") if isinstance(v, str) else None
+            if name and name in mine and name not in found:
+                found.append(name)
+    return found
 
 
 def _next_ord(c: sqlite3.Connection, job: str) -> int:

@@ -44,3 +44,29 @@ def test_a_video_before_an_extension_brings_the_way_to_it_and_not_what_came_afte
     assert artifacts.keep_input(c, settings, "again", before, 0)
     assert _list(c, "again") == [("Started from", "input", "start.png"), ("Before extending", "extended", "v1.mp4")]
     assert not artifacts.keep_input(c, settings, "again", before, 0)
+
+
+def test_a_file_uploaded_for_the_job_is_what_it_started_from(tmp_path):
+    """A photograph loaded on the canvas (Load Image) is not the library's: the job's result keeps it all the same."""
+    c, settings, out = _setup(tmp_path)
+    graph = {"1": {"class_type": "LoadImage", "inputs": {"image": "holiday.jpg [input]"}},
+             "2": {"class_type": "LoadImage", "inputs": {"image": "someone elses.png"}},
+             "3": {"class_type": "KSampler", "inputs": {"seed": 4, "sampler_name": "euler", "image": ["1", 0]}},
+             "4": {"class_type": "LoadAudio", "inputs": {"audio": "voice.mp3"}}}
+    mine = {"holiday.jpg", "voice.mp3", "unused.png"}
+    assert artifacts.uploads_of(graph, mine) == ["holiday.jpg", "voice.mp3"]   # this space's files, whatever node loads them
+    _art(c, out, "job", "step", "Before upscale", "step.png", 1)
+    assert artifacts.keep_upload(c, settings, "job", "holiday.jpg", b"a photograph", 0)
+    assert _list(c, "job")[0][:2] == ("Started from", "input") and _list(c, "job")[1][0] == "Before upscale"  # first: what it started from
+    kept = c.execute("SELECT path, sha256 FROM artifacts WHERE job = 'job' AND kind = 'input'").fetchone()
+    assert open(kept["path"], "rb").read() == b"a photograph" and kept["path"].endswith(f"input-{kept['sha256'][:16]}.jpg")
+    assert not artifacts.keep_upload(c, settings, "job", "holiday.jpg", b"a photograph", 0)   # once
+    assert not artifacts.keep_upload(c, settings, "job", "voice.mp3", b"a voice", 0)          # a sound: nothing to show it as
+    assert not artifacts.keep_upload(c, settings, "job", "empty.png", b"", 0)
+    # the library has the same file: that one is kept, as a library file is (its path, and the way to it)
+    pic = out / "pic.png"
+    pic.write_bytes(b"in the library")
+    import hashlib
+    c.execute("INSERT INTO images (path, sha256, profile, missing, size, mtime_ns) VALUES (?, ?, 0, 0, 0, 0)", (str(pic), hashlib.sha256(b"in the library").hexdigest()))
+    assert artifacts.keep_upload(c, settings, "other", "copy.png", b"in the library", 0)
+    assert c.execute("SELECT source_path FROM artifacts WHERE job = 'other'").fetchone()[0] == str(pic)

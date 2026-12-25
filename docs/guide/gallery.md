@@ -388,7 +388,7 @@ panel, under **Artifacts**, and a click on one compares it with the image.
 
 | Artifact | Label |
 |---|---|
-| The picture a job was given, such as the first frame of a video made from a picture | Started from |
+| A file a job was given: the first frame of a video made from a picture, or a picture or video you uploaded to a Load Image node on the canvas | Started from |
 | A picture a workflow kept on the way, such as the one before a hires pass | The node's label |
 | The original an enhancement started from | Original |
 | The video an extension continued | Before extending |

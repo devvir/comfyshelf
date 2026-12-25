@@ -4570,6 +4570,10 @@ export interface components {
          * @description An image as the gallery lists it.
          */
         Card: {
+            /** Applied From */
+            applied_from?: number | null;
+            /** Applied With */
+            applied_with?: string | null;
             /**
              * Attrs
              * @default {}
@@ -6053,6 +6057,10 @@ export interface components {
         ImageDetail: {
             /** Aesthetic */
             aesthetic: number | null;
+            /** Applied From */
+            applied_from?: number | null;
+            /** Applied With */
+            applied_with?: string | null;
             /**
              * Artifacts
              * @default 0

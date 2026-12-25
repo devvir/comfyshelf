@@ -23,7 +23,15 @@ def original(e: events.Event) -> None:
         # first, before the image it was made from leaves the gallery: the side panel on that one moves to this one
         events.emit("image.followed", e.profile, was=r["source_id"], now=e.data["id"])
     stay = bool(r and r["keep_source"])  # the choice made where it was asked for: the original stays in the gallery too
-    if r is not None and r["kind"] in ("enhance", "auto", "apply") and r["source_id"]:
+    if r is not None and r["kind"] == "apply" and r["source_artifact"]:
+        # a template applied again from the file a try started from (Retry): the way to that file, and the try made
+        # again goes to the trash unless chosen to stay (it can come back)
+        artifacts.copy_chain(c, r["source_artifact"], job)
+        c.commit()
+        kept = True
+        if r["source_id"] and not stay:
+            _trash_try(c, r["source_id"])
+    elif r is not None and r["kind"] in ("enhance", "auto", "apply") and r["source_id"]:
         label = f"Before {r['what'][0].lower()}{r['what'][1:]}" if r["what"] else "Original"  # what it was used for: Before face
         kept = artifacts.keep_original(c, context.settings, r["source_id"], job, "original", label,
                                        siblings=artifacts.ENHANCING if r["kind"] != "apply" else "('apply')", stay=stay)
@@ -37,15 +45,47 @@ def original(e: events.Event) -> None:
         elif r["source_id"]:
             kept = artifacts.keep_original(c, context.settings, r["source_id"], job, "extended", "Before extending", artifacts.EXTENDING, stay=stay)
     # the files the job was given (the picture a video starts from): what it was made from
-    q = c.execute("SELECT inputs FROM queue WHERE id = ?", (job,)).fetchone()
+    q = c.execute("SELECT inputs, graph FROM queue WHERE id = ?", (job,)).fetchone()
     try:
         given = json.loads(q["inputs"]) if q and q["inputs"] else []
     except ValueError:
         given = []
     for path, _name in given:
         kept = artifacts.keep_input(c, context.settings, job, path, e.profile) or kept
+    kept = _uploads(c, job, q["graph"] if q else None, {name for _path, name in given}, e.profile) or kept
     if kept:
         events.emit("artifact.kept", e.profile, jobs=[job])
+
+
+MOST = 8          # files kept of one job
+READ_S = 60       # seconds a file may take to come from the engine
+
+
+def _uploads(c, job: str, graph: str | None, given: set[str], profile: int) -> bool:
+    """The files uploaded to the engine that the job loaded (a photograph on the canvas's Load Image): each read from
+    the engine and kept as what the job started from. Once per job: a job's second file finds them kept. An engine
+    that does not answer leaves them out, and the result arrives all the same."""
+    from urllib.parse import quote
+
+    from .. import artifacts, comfy, context, engine_files
+    try:
+        names = [n for n in artifacts.uploads_of(json.loads(graph) if graph else {}, engine_files.owned(c, "input", profile)) if n not in given][:MOST]
+    except ValueError:
+        return False
+    if not names or c.execute("SELECT 1 FROM artifacts WHERE job = ? AND kind = 'input' AND source_path IS NULL LIMIT 1", (job,)).fetchone():
+        return False
+    kept = False
+    for name in names:
+        if not name.lower().endswith(artifacts.KEPT_KINDS):
+            continue
+        folder_, _, file = name.rpartition("/")
+        try:
+            status, data, _ = context.comfy_client.get_raw(f"/view?filename={quote(file)}&subfolder={quote(folder_)}&type=input", timeout=READ_S)
+        except comfy.ComfyError:
+            continue
+        if status == 200:
+            kept = artifacts.keep_upload(c, context.settings, job, name, data, profile) or kept
+    return kept
 
 
 def _trash_try(c, iid: int) -> None:

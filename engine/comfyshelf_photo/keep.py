@@ -71,11 +71,19 @@ def framed(photo: np.ndarray, shape: float) -> np.ndarray:
     return photo[top:top + keep_h]
 
 
-def keep(photo: np.ndarray, restored: np.ndarray, strength: float = 1.0, detail: float = 1.0) -> np.ndarray:
+SOFT = (0.0015, 0.008)  # the blur the model's detail is given, as a share of the longer side: from softness 0 to 1
+
+
+def keep(photo: np.ndarray, restored: np.ndarray, strength: float = 1.0, detail: float = 1.0, drawn: float = 0.0, softness: float = 0.5) -> np.ndarray:
     """The photograph (height × width × 3, 0 to 1) with the restored picture's colours and tones, at the photograph's
-    own resolution (cut to the part the restored picture shows, when the model was given it at another shape). strength: how much of them (0: the photograph as it is). detail: how much the photograph's fine detail is
+    own resolution (cut to the part the restored picture shows, when the model was given it at another shape).
+    strength: how much of them (0: the photograph as it is). detail: how much the photograph's fine detail is
     lifted to suit the restored contrast (0: as faint as in the photograph; 1: as strong as the restored picture's
-    contrast calls for, at most MOST times)."""
+    contrast calls for, at most MOST times).
+    drawn: how much of what the model drew is taken, in place of the photograph's own shapes (0: none, the faces are
+    the photograph's; 1: the model's). What is taken is first made as soft as softness says (0: nearly as sharp as
+    the model drew it; 1: quite blurred), and the photograph's grain always lies over it, so a redrawn face is no
+    cleaner than the rest of the picture."""
     p = np.clip(np.asarray(photo, dtype=np.float64)[..., :3], 0, 1)
     if strength <= 0:
         return p
@@ -89,7 +97,14 @@ def keep(photo: np.ndarray, restored: np.ndarray, strength: float = 1.0, detail:
     areas_p, areas_r = _blur(yp, wide), _blur(yr, wide)
     # a faded photograph's detail is faint with it: lifted by as much as the restored picture's contrast is greater
     gain = 1.0 + detail * (float(np.clip(areas_r.std() / max(areas_p.std(), 1e-6), 1.0, MOST)) - 1.0)
-    y = areas_r + (yp - areas_p) * gain
+    drawn = float(np.clip(drawn, 0, 1))
+    if drawn > 0:
+        # shapes (finer than areas, coarser than grain) part the photograph's, part the model's, softened; grain the photograph's
+        fine = max(1.0, side * (SOFT[0] + float(np.clip(softness, 0, 1)) * (SOFT[1] - SOFT[0])))
+        soft_p, soft_r = _blur(yp, fine), _blur(yr, fine)
+        y = areas_r + (yp - soft_p) * gain + (1 - drawn) * (soft_p - areas_p) * gain + drawn * (soft_r - areas_r)
+    else:
+        y = areas_r + (yp - areas_p) * gain
     few = max(1.0, side * COLOUR)
     out = np.stack([y, _blur(r @ _TO[1], few), _blur(r @ _TO[2], few)], axis=-1) @ _BACK.T
     return np.clip(p + strength * (np.clip(out, 0, 1) - p), 0, 1)

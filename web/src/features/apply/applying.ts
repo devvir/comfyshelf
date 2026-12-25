@@ -66,7 +66,7 @@ const QUICK = 'Ctrl+click: queue now · Shift+click: at the top';
 
 /** The menu's entries for this card (and the others chosen with it, of the same kind), in two groups: extend, the
  * templates that make a video longer (with Retry extension and Undo extension after them, when the card has a version
- * before its last extension: before), and enhance, the rest. */
+ * before its last extension: before), and enhance, the rest, with Retry after them for a file one of them made. */
 export function applyEntries(list: Applicable[], it: Card, sel: Card[], before?: number): { extend: MenuEntry[]; enhance: MenuEntry[] } {
   const kind = isVideo(it.path) ? 'videos' : 'images';
   const same = sel.filter(c => isVideo(c.path) === (kind === 'videos')).map(c => c.id), many = same.length > 1 && same.includes(it.id);
@@ -80,5 +80,9 @@ export function applyEntries(list: Applicable[], it: Card, sel: Card[], before?:
     ...extend.map((t): MenuEntry => ({ label: extend.length > 1 ? `Retry extension: ${t.menu}...` : 'Retry extension...', title: QUICK,
       run: go({ path: t.path, menu: t.menu, it, ids: [it.id], artifact: before, retry: true }) })),
     { label: 'Undo extension', title: 'To the trash', run: () => void undoExtension(it.id).catch(toastError) }] : [];
-  return { extend: longer.length ? [...longer.map(entry), ...again] : [], enhance: mine.filter(t => !t.keeps_source).map(entry) };
+  // a file one of these was applied to: the same again from the file it started from, its settings as this try's
+  const made = !many && it.applied_from != null ? mine.find(t => !t.keeps_source && t.menu === it.applied_with) : undefined;
+  const retry: MenuEntry[] = made ? [{ label: `Retry: ${made.menu}...`, title: `From the original, with other settings · ${QUICK}`,
+    run: go({ path: made.path, menu: made.menu, it, ids: [it.id], artifact: it.applied_from!, retry: true }) }] : [];
+  return { extend: longer.length ? [...longer.map(entry), ...again] : [], enhance: [...mine.filter(t => !t.keeps_source).map(entry), ...retry] };
 }

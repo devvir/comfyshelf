@@ -339,6 +339,8 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number, more =
   if (video && applied.enhance.length) E.push({ label: many ? `Enhance ${n} videos` : 'Enhance', sub: applied.enhance });  // a picture's steps don't apply
   if (video && (applied.extend.length || applied.enhance.length)) E.push('-');
   const toVideo = look ? null : convertMenu(it, all);  // any picture, made here or not
+  // a picture nothing is known about (a scanned photograph): the templates that work on any picture
+  if (!video && applied.enhance.length && !(it.has_meta && it.prompt_hash)) E.push({ label: many ? `Enhance ${n} images` : 'Enhance', sub: applied.enhance });
   if (toVideo && !(it.has_meta && it.prompt_hash)) E.push(toVideo, '-');
   if (it.has_meta && it.prompt_hash) {
     const cat = it.prompt_alias?.includes('/') ? it.prompt_alias.split('/')[0] : null;

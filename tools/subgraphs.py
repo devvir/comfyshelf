@@ -73,6 +73,8 @@ EXPOSED: list[Setting] = [
     *[Setting(3, ("Canny",), w, w.replace("_", " ")) for w in ("low_threshold", "high_threshold")],
     *[Setting(3, ("ColorTransfer",), w, f"colour {w}", shared=True) for w in ("method", "strength")],
     Setting(3, ("ShelfKeepPhoto",), "strength", "restoration strength"),  # how much of the restored colours a photograph takes
+    Setting(3, ("ShelfKeepPhoto",), "drawn", "redrawn detail"),
+    Setting(3, ("ShelfKeepPhoto",), "softness", "redrawn softness"),
     Setting(3, ("ShelfKeepPhoto",), "detail", "detail strength"),
     Setting(3, ("ShelfContinueColours",), "strength", "colour strength", shared=True),  # a new part given the colours its video ends on
     Setting(4, ("KSampler", "FaceDetailer"), "seed", "seed", shared=True),
