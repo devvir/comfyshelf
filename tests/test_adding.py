@@ -1,0 +1,92 @@
+"""app/adding.py: a file of one's own goes where a new result goes, and arrives in the gallery as one."""
+import io
+import json
+import os
+import time
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+from PIL.PngImagePlugin import PngInfo
+
+from app import adding, db, prefs
+
+TMP = Path(os.environ["SCAN_DIRS"]).parent
+
+
+def _jpeg(turned: bool = False) -> bytes:
+    im = Image.new("RGB", (40, 20), (200, 120, 40))
+    out = io.BytesIO()
+    if turned:
+        exif = Image.Exif()
+        exif[0x0112] = 6  # the camera was held on its side
+        im.save(out, "JPEG", exif=exif)
+    else:
+        im.save(out, "JPEG")
+    return out.getvalue()
+
+
+def test_a_photograph_becomes_a_png_turned_as_its_camera_said_and_says_its_collection(tmp_path):
+    name = adding.add(tmp_path, "mine", "holiday photo.JPG", _jpeg(turned=True), "family/1974")
+    f = tmp_path / ".staging" / "mine" / name
+    assert name.startswith("cs-added_") and name.endswith("_.png") and f.is_file()
+    im = Image.open(f)
+    assert im.format == "PNG" and im.size == (20, 40)                         # upright
+    assert json.loads(im.text["comfyshelf"]) == {"labels": {"added": {"collection": "family/1974"}}}
+    from app import arrival
+    assert arrival.sent_with(f) == {"collection": "family/1974"}              # read as a job's file says its collection
+    assert not list(f.parent.glob("*.part"))
+
+
+def test_a_png_keeps_what_it_carries_and_a_video_its_bytes(tmp_path):
+    info = PngInfo()
+    info.add_text("prompt", '{"1": {"class_type": "KSampler", "inputs": {}}}')
+    out = io.BytesIO()
+    Image.new("RGB", (8, 8)).save(out, "PNG", pnginfo=info)
+    plain = adding.add(tmp_path, "mine", "made elsewhere.png", out.getvalue())
+    assert (tmp_path / ".staging" / "mine" / plain).read_bytes() == out.getvalue()   # nothing to add: its own bytes
+    filed = adding.add(tmp_path, "mine", "made elsewhere.png", out.getvalue(), "elsewhere")
+    assert filed != plain
+    im = Image.open(tmp_path / ".staging" / "mine" / filed)
+    assert im.text["prompt"].startswith('{"1"') and "elsewhere" in im.text["comfyshelf"]   # its workflow, and the collection
+    video = adding.add(tmp_path, "mine", "../../clip one.MP4", b"\x00\x00\x00\x18ftypmp42", "family")
+    assert video.startswith("clip-one-") and video.endswith(".mp4") and "/" not in video
+    assert (tmp_path / ".staging" / "mine" / video).read_bytes() == b"\x00\x00\x00\x18ftypmp42"
+
+
+def test_what_is_not_a_picture_or_a_video_is_refused_with_a_sentence(tmp_path):
+    for name, data, said in (("notes.txt", b"hello", ".txt is not a picture or a video ComfyShelf keeps."),
+                             ("empty.png", b"", "The file is empty."),
+                             ("broken.jpg", b"not a jpeg at all", "The file is not a picture ComfyShelf can read.")):
+        with pytest.raises(adding.NotAdded) as e:
+            adding.add(tmp_path, "mine", name, data)
+        assert str(e.value) == said
+    assert not (tmp_path / ".staging" / "mine").exists() or not list((tmp_path / ".staging" / "mine").iterdir())
+
+
+def test_a_photograph_added_arrives_in_the_gallery_in_its_collection():
+    import app.web as web
+    from app import context
+    db._local.__dict__.clear()
+    db.init(context.settings.db_path)
+    prefs.forget()
+    for k, v in (("library.scan.min_age", 0), ("library.scan.every_minutes", 0), ("gallery.scores.on", False)):
+        prefs.put(k, v)
+    with TestClient(web.app) as c:
+        before = c.get("/api/images", params={"collection": ["holidays"]}).json()["total"]
+        r = c.post("/api/images/add", params={"name": "beach.jpg", "collection": "holidays"}, content=_jpeg())
+        assert r.status_code == 200, r.text
+        assert c.post("/api/images/add", params={"name": "notes.txt"}, content=b"x").json()["detail"] == ".txt is not a picture or a video ComfyShelf keeps."
+        c.post("/api/jobs/scan")
+        for _ in range(200):
+            got = c.get("/api/images", params={"collection": ["holidays"]}).json()
+            if got["total"] > before and not c.get("/api/jobs").json()["running"]:
+                break
+            time.sleep(0.05)
+        assert got["total"] == before + 1, got["total"]
+        it = got["items"][0]
+        assert (it["width"], it["height"]) == (40, 20) and not it["has_meta"]
+        # (the run's library is shared with the files after this one: left as it was found)
+        assert c.post("/api/images/delete", json={"items": [{"id": it["id"], "v": it["v"]}], "for_good": True}).status_code == 200
+        assert c.get("/api/images", params={"collection": ["holidays"]}).json()["total"] == before

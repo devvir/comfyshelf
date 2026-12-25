@@ -28,6 +28,7 @@ import { useShownWord } from './shown';
 import { useLookOnly } from '../access/AccessGate';
 import { ApiError, UNREACHABLE, errorText } from '../../api/client';
 import { refresh } from '../../api/queries';
+import { dropFiles } from '../adding/adding';
 import s from './GalleryView.module.css';
 
 const cardIndex = (e: React.SyntheticEvent) => {
@@ -151,7 +152,7 @@ export function GalleryView() {
   const made = sel.filter(x => !x.making);  // an image being made has no file yet: what acts on files leaves it out
   const videos = made.filter(x => isVideo(x.path));
   return (
-    <section ref={view} className={s.view} data-scroll data-gallery-view data-loading={g.loading || undefined} data-confirming={g.confirming || undefined} style={{ '--thumb': thumb + 'px', '--across': across } as React.CSSProperties}>
+    <section ref={view} className={s.view} {...(look ? {} : dropFiles)} data-scroll data-gallery-view data-loading={g.loading || undefined} data-confirming={g.confirming || undefined} style={{ '--thumb': thumb + 'px', '--across': across } as React.CSSProperties}>
       <div className={s.bar} />
       <div ref={tools} className={s.tools}><Toolbar nav={g.navList} focus={g.focus} total={g.total} size={g.size} rows={g.rows} /></div>
       <div className={s.gal} role={g.items.length ? 'listbox' : undefined} aria-multiselectable={g.items.length ? true : undefined} aria-label="Gallery" data-gallery data-slow={slow || undefined} inert={pinned} {...cardEvents}>

@@ -107,6 +107,25 @@ class Client:
         self._cache.clear()
         self._before.clear()
 
+    def again(self, changed=None) -> None:
+        """The engine answers again after a build or a restart: what it offers may be other than what is kept (a node
+        added to its image, a pack installed). Every node is asked for anew, with patience, on a thread of its own;
+        what was kept about single nodes goes once the new answer is in, and changed() is called when it differs. Until
+        then the kept answer is still given: a request never waits for this."""
+        def run():
+            try:
+                new = self._ask(EVERY_NODE, timeout=PATIENT_S)
+            except ComfyError:
+                return  # not answering after all: what is kept stays
+            old = self._cache.get(EVERY_NODE, (0.0, self._before.get(EVERY_NODE)))[1]
+            for kept in (self._cache, self._before):
+                for p in [p for p in list(kept) if p.startswith(NODE)]:
+                    kept.pop(p, None)
+            self._store(EVERY_NODE, new)
+            if changed and new != old:
+                changed()
+        threading.Thread(target=run, name="comfy-again", daemon=True).start()
+
     def _store(self, path: str, v) -> None:
         """An answer kept; a node's definition also written to the keep file (a second later, once for a burst)."""
         self._cache[path] = (time.time(), v)

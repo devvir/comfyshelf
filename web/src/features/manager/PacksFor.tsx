@@ -68,6 +68,7 @@ export function PacksFor({ types, onClose }: { types: string[]; onClose: () => v
     <td className={s.typesCell} data-row>{p.types.join(', ')}</td>
   </tr>;
   const none = types.filter(t => found && !found[t]?.length);
+  const own = (t: string) => /^Shelf[A-Z]/.test(t);  // ComfyShelf's own nodes (engine/comfyshelf_*): no pack has them
   const install = async () => {
     if (!await ask({ title: `Install ${plural(picked.size, 'pack')}?`, message: 'Installing restarts the engine. Any running job will be cancelled.', action: 'Install' })) return;
     try { setPhase('building'); await installPacks([...picked]); } catch (e) { setPhase('pick'); toastError(e); }
@@ -79,7 +80,8 @@ export function PacksFor({ types, onClose }: { types: string[]; onClose: () => v
     {rest.length > 0 && <Group gap={4} mt="sm"><ExpandButton open={others} onToggle={() => setOthers(x => !x)} label="Other packs with these nodes" />
       <Hint>Other packs with these nodes ({rest.length})</Hint></Group>}
     {others && <Table stacked><tbody>{rest.map(row)}</tbody></Table>}
-    {none.length > 0 && <Hint mt="sm">No known pack provides: {none.join(', ')}</Hint>}
+    {none.some(own) && <Hint mt="sm">{none.filter(own).join(', ')} {none.filter(own).length === 1 ? 'is a node' : 'are nodes'} of ComfyShelf's own, built into the engine. The engine running was built before {none.filter(own).length === 1 ? 'it was' : 'they were'} added. Update ComfyShelf to build the engine again.</Hint>}
+    {none.some(t => !own(t)) && <Hint mt="sm">No known pack provides: {none.filter(t => !own(t)).join(', ')}</Hint>}
     {phase === 'failed' && <Notice>The install failed. The build log in Tools {'>'} Node packs shows the reason.</Notice>}
     {phase === 'done' && <Notice tone="warn">Some nodes are still missing after the install. See the engine log under Tools.</Notice>}
     <Group justify="flex-end" mt="md">

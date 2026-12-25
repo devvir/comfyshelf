@@ -15,6 +15,7 @@ import { useSession } from '../../store/session';
 import { useGalleryPage, CUSTOM } from './useGallery';
 import { setFilters } from './actions';
 import { SelectMode } from '../shell/SelectMode';
+import { AddFiles } from '../adding/AddFiles';
 import { useShownWord } from './shown';
 import s from './Toolbar.module.css';
 
@@ -169,7 +170,7 @@ export function Toolbar({ nav, focus, total, size, rows }: { nav: NavPrompt[]; f
       <Group gap={6} wrap="nowrap"><PhoneTools /></Group>
       {arranging && <Group gap={6} wrap="wrap" className={s.arrange}>{modeSeg}{axes}<ZPicker /></Group>}
       <Group gap={6} wrap="wrap">{sortBy}<LayerBar /><span className={s.sp} /><Across /></Group>
-      <Group gap={6} wrap="wrap">{!like && <><PromptNav nav={nav} focus={focus} /><ActiveLabels /></>}<SimilarChip /><span className={s.sp} />{count}<Pager size={size} rows={rows} /></Group>
+      <Group gap={6} wrap="wrap">{!like && <><PromptNav nav={nav} focus={focus} /><ActiveLabels /></>}<SimilarChip /><span className={s.sp} />{count}<AddFiles /><Pager size={size} rows={rows} /></Group>
     </div>
   );
   return (
@@ -182,6 +183,7 @@ export function Toolbar({ nav, focus, total, size, rows }: { nav: NavPrompt[]; f
       <SimilarChip />
       <span className={s.sp} />
       {count}
+      <AddFiles />
       <Pager size={size} rows={rows} />
       <ToolbarField label="Sort">{sortBy}</ToolbarField>
       <ToolbarField label="Size"><Slider w={110} min={120} max={420} step={20} value={thumb} onChange={v => set({ thumb: v })} thumbLabel="Card size" />  {/* the store's: Ctrl+wheel and pinch move it too */}</ToolbarField>

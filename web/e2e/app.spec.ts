@@ -2681,6 +2681,27 @@ test("a video's Extend and Enhance menus: the templates that work on a video, ea
   await ctx.close();
 });
 
+test('Add files: a photograph from the device goes into the gallery, in the collection given', async ({ page }) => {
+  const total = async () => (await (await page.request.get('/api/images', { params: { collection: 'scans', meta: 'all' } })).json()).total as number;
+  await page.goto('/#tab=gallery');
+  await expect(cards(page).first()).toBeVisible();
+  const before = await total();
+  // a small JPEG, as a phone or a scanner makes
+  const jpeg = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCAAGAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCSiiivBPbP/9k=', 'base64');
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Add files' }).click();
+  await (await chooser).setFiles([{ name: 'scan.jpg', mimeType: 'image/jpeg', buffer: jpeg }, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('x') }]);
+  const ask = page.getByRole('dialog', { name: 'Add 2 files to the gallery' });
+  await ask.getByLabel('Collection').fill('scans');
+  await ask.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByText('1 file added. It shows in the gallery in a moment. The gallery now shows files without metadata too.')).toBeVisible();
+  await expect(page.getByText(/notes\.txt: \.txt is not a picture or a video ComfyShelf keeps\./)).toBeVisible();  // the one refused, and why
+  await expect.poll(total, { timeout: 30_000 }).toBe(before + 1);  // it arrived, as a new result does
+  await expect(cards(page).filter({ hasText: 'cs-added_' }).first()).toBeVisible({ timeout: 20_000 });  // and it is there to see: it has no metadata
+  const got = await (await page.request.get('/api/images', { params: { collection: 'scans', meta: 'all' } })).json();
+  expect(got.items[0].path).toMatch(/\.png$/);  // kept as a PNG
+});
+
 test("a picture's Enhance menu has Restore photograph, and its result offers Retry from the original", async ({ page }) => {
   let sent: Record<string, unknown> | null = null;
   await page.route(/\/api\/images\?/, async r => {  // the first card: a picture a template was applied to (its original is artifact 55)

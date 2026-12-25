@@ -62,6 +62,7 @@ EVENTS: dict[str, str] = {
     "import.changed": "The import of another ComfyShelf moved on (app/importing): GET /api/import says where it stands. user (root).",
     "engine.stopped": "The engine stopped answering, with nothing meant to stop it.",
     "engine.back": "An engine answers again (after a build, a restart or a stop). engine: its id.",
+    "engine.nodes": "What an engine offers changed (its nodes, their lists), read after it came back. engine: its id.",
 }
 
 

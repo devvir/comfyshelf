@@ -19570,6 +19570,62 @@
     "summary": "Images"
    }
   },
+  "/api/images/add": {
+   "post": {
+    "description": "A picture or a video into the space the user is in. It shows in the gallery once it is read, like a new result.",
+    "operationId": "add_api_images_add_post",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "collection",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Collection"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Add"
+   }
+  },
   "/api/images/delete": {
    "post": {
     "description": "Images to the trash (trash.py), or deleted for good at once (for_good). Only what the page showed: for good\ntoo, as the same checks are made first (the file is the one shown, and not in a read-only folder).",

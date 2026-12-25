@@ -242,3 +242,12 @@ def back(monitor: Monitor) -> None:
     """The monitor's back listener: the engine answers again (a restart, a build). Said with its engine's id."""
     from . import events
     events.emit("engine.back", None, engine=monitor.engine)
+    # what it offers may have changed with it (a node added to its image): asked anew behind, and said when it differs.
+    # Until now a page was given the list kept from before the build, for as long as it stayed open: a workflow using
+    # a new node showed it as missing
+    from . import context, engines
+    clients = {id(e.client): e.client for e in (engines.machine.all if engines.machine else []) if e.id == monitor.engine or not monitor.engine}
+    if context.comfy_client is not None and (not clients or (engines.machine and engines.machine.all and engines.machine.all[0].id == monitor.engine)):
+        clients[id(context.comfy_client)] = context.comfy_client
+    for client in clients.values():
+        client.again(lambda: events.emit("engine.nodes", None, engine=monitor.engine))

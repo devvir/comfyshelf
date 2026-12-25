@@ -119,3 +119,31 @@ def test_saved_workflows_are_read_from_their_folder_not_asked_of_the_engine(tmp_
     assert c.user_files("workflows/other") == []
     with pytest.raises(comfy.ComfyError):
         c.user_files("../..")
+
+
+def test_an_engine_back_with_another_node_says_so_and_gives_the_new_list(tmp_path):
+    """The engine's image is built again with a node it did not have: the list kept from before was given for as long
+    as a page stayed open, and a workflow using the new node showed it as missing. Once the engine answers again it
+    is asked anew, behind, and what differs is said."""
+    old = {"KSampler": SAID["KSampler"]}
+    new = {**old, "ShelfKeepPhoto": {"input": {"required": {}}}}
+    answers, asked, told = {comfy.EVERY_NODE: old, KS: SAID}, [], []
+    c = _client(tmp_path, answers, asked)
+    assert c.get(comfy.EVERY_NODE, 300) == old and c.get(KS, 300) == SAID
+    answers[comfy.EVERY_NODE] = new
+    answers[KS] = {"KSampler": {"input": {"required": {"sampler_name": [["euler", "dpmpp_2m", "res_multistep"], {}]}}}}
+    assert c.get(comfy.EVERY_NODE, 300) == old          # still the kept one: nothing says it changed
+    c.again(lambda: told.append("changed"))
+    for _ in range(100):
+        if told:
+            break
+        time.sleep(0.02)
+    assert told == ["changed"] and c.get(comfy.EVERY_NODE, 300) == new
+    assert c.get(KS, 300) == {"KSampler": new["KSampler"]}  # a single node's kept answer went with the old list
+    c.again(lambda: told.append("changed"))                  # back again with the same nodes: nothing to say
+    time.sleep(0.3)
+    assert told == ["changed"]
+    del answers[comfy.EVERY_NODE]                            # back, then silent: what is kept stays
+    c.again(lambda: told.append("changed"))
+    time.sleep(0.3)
+    assert told == ["changed"] and c.get(comfy.EVERY_NODE, 300) == new

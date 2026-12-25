@@ -381,6 +381,21 @@ image and pick the other. Comparing is for pictures. Videos are merged instead: 
 
 The settings that differ, such as the seed, steps or model, are listed. The bar has Swap, Another B, zoom and Fit.
 
+## Adding your own files
+
+The **+** button in the gallery's toolbar adds pictures and videos from your device: a scanned photograph, or
+something made elsewhere. Dropping files on the gallery does the same.
+
+- ComfyShelf asks which collection they go in. Leave it empty for none.
+- Pictures are kept as PNG. A JPEG from a phone or a scanner is converted, upright, with every pixel as it was.
+- A PNG made with ComfyUI elsewhere keeps its workflow.
+- Videos are kept as they are (MP4, WebM, MOV, MKV).
+
+A photograph has no workflow, so the gallery's **Files** filter must include files without metadata to show it.
+Adding files switches the filter to **all** when it was hiding them.
+
+An added picture can then be restored: see [Restoring an old photograph](enhance.md#restoring-an-old-photograph).
+
 ## Artifacts
 
 An image's artifacts are what it was made from, and the pictures kept on the way to it. They are listed in its side

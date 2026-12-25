@@ -9,4 +9,4 @@ onEvent(['build.changed', 'stream.back'], again);
 // the engine stopped: what shows it (its state, the status) is read again. It answers again: everything is, since what
 // a window read while it was away (its nodes, its hardware, a template's needs) says it does not answer
 onEvent('engine.stopped', () => { for (const k of [K.engine, K.status]) void queryClient.invalidateQueries({ queryKey: [k] }); });
-onEvent('engine.back', gathered(() => void queryClient.invalidateQueries(), 500));
+onEvent(['engine.back', 'engine.nodes'], gathered(() => void queryClient.invalidateQueries(), 500));  // engine.nodes: its nodes as they are now, read a moment after it came back
