@@ -26,6 +26,14 @@ KEEP = 60.0  # seconds
 _kept: tuple[float, object, dict, list] = (0.0, None, {}, [])  # when, from which database, family -> kinds, [(key, kinds)] of the templates' own models
 
 
+def own_kind(wf: dict, book: Book) -> str:
+    """What a workflow's own model makes in it. With the models of two families (Z-Image draws a picture, Wan makes it
+    a video), the first makes the picture the other goes on from, not what comes out at the end."""
+    kind = converting.kind_of(wf)
+    made = {book.family(m)[0] for m in converting.own_models(wf)} - {""}
+    return {"t2v": "t2i", "i2v": "i2i", "v2v": "i2i"}.get(kind, kind) if len(made) > 1 else kind
+
+
 def _read(c) -> tuple[dict[str, set[str]], list[tuple[str, set[str]]]]:
     """What each family's workflows make, and what each template's own model makes."""
     global _kept
@@ -48,7 +56,7 @@ def _read(c) -> tuple[dict[str, set[str]], list[tuple[str, set[str]]]]:
             fam = book.family(model)[0] if model else ""
             if not fam:
                 continue
-            kind = converting.kind_of(wf)
+            kind = own_kind(wf, book)
             fams.setdefault(fam, set()).add(kind)
             own.append((_key(model), {kind}))
     _kept = (time.time(), where, fams, own)

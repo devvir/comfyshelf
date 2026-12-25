@@ -32,7 +32,8 @@
   },
   "ernie/txt2img-turbo": {
    "model": "ernie-image-turbo.safetensors",
-   "template": "image_ernie_image_turbo"
+   "template": "image_ernie_image_turbo",
+   "for": "turbo"
   },
   "flux/txt2img": {
    "model": "flux1-dev.safetensors",
@@ -43,11 +44,13 @@
   },
   "flux/txt2img-krea": {
    "model": "flux1-krea-dev_fp8_scaled.safetensors",
-   "template": "flux1_krea_dev"
+   "template": "flux1_krea_dev",
+   "for": "krea"
   },
   "flux/txt2img-schnell": {
    "model": "flux1-schnell.safetensors",
-   "template": "flux_schnell_full_text_to_image"
+   "template": "flux_schnell_full_text_to_image",
+   "for": "schnell"
   },
   "flux2/txt2img": {
    "model": "flux2_dev_fp8mixed.safetensors",
@@ -59,7 +62,8 @@
   },
   "flux2_klein4b/txt2img-base": {
    "model": "flux-2-klein-base-4b.safetensors",
-   "template": "image_flux2_klein_text_to_image"
+   "template": "image_flux2_klein_text_to_image",
+   "for": "base"
   },
   "flux2_klein9b/txt2img": {
    "model": "flux-2-klein-base-9b-fp8.safetensors",
@@ -67,7 +71,8 @@
   },
   "flux2_klein9b/txt2img-base": {
    "model": "flux-2-klein-base-9b-fp8.safetensors",
-   "template": "image_flux2_text_to_image_9b"
+   "template": "image_flux2_text_to_image_9b",
+   "for": "base"
   },
   "flux3_klein/txt2img": {
    "model": "flux3-image-klein-int8-convrot.safetensors",
@@ -75,7 +80,8 @@
   },
   "flux3_klein/txt2img-base": {
    "model": "flux3-image-klein-base-int8-convrot.safetensors",
-   "template": "image_flux3_klein_t2i"
+   "template": "image_flux3_klein_t2i",
+   "for": "base"
   },
   "hidream/txt2img": {
    "model": "hidream_i1_full_fp8.safetensors",
@@ -83,11 +89,13 @@
   },
   "hidream/txt2img-dev": {
    "model": "hidream_i1_dev_fp8.safetensors",
-   "template": "hidream_i1_dev"
+   "template": "hidream_i1_dev",
+   "for": "dev"
   },
   "hidream/txt2img-fast": {
    "model": "hidream_i1_fast_fp8.safetensors",
-   "template": "hidream_i1_fast"
+   "template": "hidream_i1_fast",
+   "for": "fast"
   },
   "hidream_o1/txt2img": {
    "model": "hidream_o1_image_bf16.safetensors",
@@ -95,7 +103,8 @@
   },
   "hidream_o1/txt2img-dev": {
    "model": "hidream_o1_image_dev_fp8_scaled.safetensors",
-   "template": "image_hidream_o1_dev"
+   "template": "image_hidream_o1_dev",
+   "for": "dev"
   },
   "ideogram4/txt2img": {
    "model": "ideogram4_fp8_scaled.safetensors",
@@ -115,7 +124,8 @@
   },
   "lens/txt2img-turbo": {
    "model": "lens_turbo_bf16.safetensors",
-   "template": "image_lens_turbo_t2i"
+   "template": "image_lens_turbo_t2i",
+   "for": "turbo"
   },
   "longcat/txt2img": {
    "model": "longcat_image_bf16.safetensors",
@@ -131,7 +141,8 @@
   },
   "mage_flow/txt2img-turbo": {
    "model": "mage_flow_turbo_int8_convrot.safetensors",
-   "template": "image_mage_flow_turbo_t2i_int8"
+   "template": "image_mage_flow_turbo_t2i_int8",
+   "for": "turbo"
   },
   "ming/txt2img": {
    "model": "ming_image_0.2_design_int8_convrot.safetensors",
@@ -143,7 +154,8 @@
   },
   "minimax_h3/txt2img-p": {
    "model": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
-   "template": "image_p_h3_t2i"
+   "template": "image_p_h3_t2i",
+   "for": "fl2va|p[-_ ]?h3"
   },
   "moss/txt2img": {
    "model": "moss_image_sft_int8_convrot.safetensors",
@@ -171,7 +183,8 @@
   },
   "qwen_image/txt2img-2512": {
    "model": "qwen_image_2512_fp8_e4m3fn.safetensors",
-   "template": "image_qwen_Image_2512"
+   "template": "image_qwen_Image_2512",
+   "for": "2512"
   },
   "qwen_image2/txt2img": {
    "model": "qwen_image_2.1_int8_convrot.safetensors",
@@ -179,7 +192,8 @@
   },
   "qwen_image2/txt2img-turbo": {
    "model": "qwen_image_2.1_turbo_int8_convrot.safetensors",
-   "template": "image_qwen_image_2_1_turbo_t2i"
+   "template": "image_qwen_image_2_1_turbo_t2i",
+   "for": "turbo"
   },
   "sd15/txt2img": {
    "model": "v1-5-pruned-emaonly-fp16.safetensors"
@@ -204,10 +218,12 @@
   },
   "zimage/txt2img-base": {
    "model": "z_image_bf16.safetensors",
-   "template": "image_z_image"
+   "template": "image_z_image",
+   "for": "(?<![a-z])base(?![a-z])|^z_image_(bf16|fp8)"
   },
   "zimage/txt2img-nf1": {
-   "model": "nitrofusion2_int8_convrot_gptq.safetensors"
+   "model": "nitrofusion2_int8_convrot_gptq.safetensors",
+   "for": "nitro[-_ ]?fusion|(?<![a-z])nf2"
   },
   "zimage/txt2img-nf2": {
    "model": "nitrofusion2_int8_convrot_gptq.safetensors"

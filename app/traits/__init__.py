@@ -16,7 +16,6 @@ from __future__ import annotations
 import functools
 import importlib
 import pkgutil
-import re
 import sqlite3
 from dataclasses import dataclass
 
@@ -68,9 +67,7 @@ class Book:
 
     def recipes(self, file: str | None, family: str, names: list[str]) -> list[str]:
         """Names of a family's recipes, those made for this model first (Flux schnell's, Z-Image base's...)."""
-        fits = families.FAMILIES[family].fits if family in families.FAMILIES else {}
-        base = (file or "").replace("\\", "/").rsplit("/", 1)[-1].lower()
-        return sorted(names, key=lambda n: not (n in fits and re.search(fits[n], base)))
+        return sorted(names, key=lambda n: not families.made_for(family, n, file or ""))
 
     def mismatch(self, model: str | None, workflows: str | None) -> str | None:
         """A warning when a model and a workflow, told by its own model, start from different things."""

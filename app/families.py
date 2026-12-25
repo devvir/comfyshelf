@@ -51,7 +51,6 @@ class Family:
     encoder: str = ""    # ...when its text encoder's file name matches this
     marker: str = ""     # ...or a node class only this family's workflows have
     note: str = ""       # what else goes by this family
-    fits: dict = field(default_factory=dict)  # recipe -> regex on model file names it's the one for
     kin: dict = field(default_factory=dict)   # name -> regex: lines of their own within the family (Pony in SDXL)
     loras: tuple[Lora, ...] = ()
 
@@ -102,41 +101,35 @@ _FAMILIES = (
     F("sdxl", "SDXL", r"sdxl|pony|illustrious|noob|xl(?![a-z])", clip=("sdxl",), note="Pony V6, Illustrious, NoobAI", loras=(DMD2,),
       kin={"Pony": r"pony", "Illustrious": r"illustrious", "NoobAI": r"noob"}),
     F("sd15", "SD1.5", r"sd[-_ ]?1\.?5|sd15|v1-5", clip=("stable_diffusion",)),
-    F("flux", "Flux", r"flux(?![-_ .]?[23])", line="flux", clip=("flux",), note="dev, schnell, Krea dev",
-      fits={"txt2img-schnell": r"schnell", "txt2img-krea": r"krea"}, loras=(FLUX_TURBO,)),
+    F("flux", "Flux", r"flux(?![-_ .]?[23])", line="flux", clip=("flux",), note="dev, schnell, Krea dev", loras=(FLUX_TURBO,)),
     F("flux2", "Flux.2", r"flux[-_ .]?2", line="flux", clip=("flux2",), encoder=r"mistral", note="dev", loras=(FLUX2_TURBO,)),
-    F("flux2_klein9b", "Flux.2 Klein 9B", r"klein.*9b", line="flux", clip=("flux2",), encoder=r"qwen[-_]?3[-_]?8b",
-      fits={"txt2img-base": r"base"}),
-    F("flux2_klein4b", "Flux.2 Klein 4B", r"klein.*4b", line="flux", clip=("flux2",), encoder=r"qwen[-_]?3[-_]?4b",
-      fits={"txt2img-base": r"base"}),
-    F("flux3_klein", "Flux 3 Klein", r"flux[-_ .]?3", line="flux", clip=("flux3",), fits={"txt2img-base": r"base"}),
+    F("flux2_klein9b", "Flux.2 Klein 9B", r"klein.*9b", line="flux", clip=("flux2",), encoder=r"qwen[-_]?3[-_]?8b"),
+    F("flux2_klein4b", "Flux.2 Klein 4B", r"klein.*4b", line="flux", clip=("flux2",), encoder=r"qwen[-_]?3[-_]?4b"),
+    F("flux3_klein", "Flux 3 Klein", r"flux[-_ .]?3", line="flux", clip=("flux3",)),
     F("chroma", "Chroma", r"chroma", line="chroma", clip=("chroma",), loras=(HYPER_CHROMA, RESCALED_CFG)),
     F("chroma_radiance", "Chroma Radiance", r"radiance", line="chroma", clip=("chroma",), marker=r"ChromaRadiance"),
-    F("zimage", "Z-Image", r"z[-_ ]?image|nitro[-_ ]?fusion", clip=("lumina2",), encoder=r"qwen", note="turbo, base, NitroFusion2",
-      fits={"txt2img-nf1": r"nitro[-_ ]?fusion|(?<![a-z])nf2", "txt2img-base": r"(?<![a-z])base(?![a-z])|^z_image_(bf16|fp8)"}),
-    F("qwen_image", "Qwen-Image", r"qwen[-_ ]?image", line="qwen", clip=("qwen_image",), encoder=r"qwen[-_]?2\.?5[-_]?vl", note="v1, 2512",
-      fits={"txt2img-2512": r"2512"}, loras=(QWEN_LIGHTNING, QWEN_LIGHTNING_2512)),
+    F("zimage", "Z-Image", r"z[-_ ]?image|nitro[-_ ]?fusion", clip=("lumina2",), encoder=r"qwen", note="turbo, base, NitroFusion2"),
+    F("qwen_image", "Qwen-Image", r"qwen[-_ ]?image", line="qwen", clip=("qwen_image",), encoder=r"qwen[-_]?2\.?5[-_]?vl", note="v1, 2512", loras=(QWEN_LIGHTNING, QWEN_LIGHTNING_2512)),
     F("qwen_image2", "Qwen-Image 2", r"qwen[-_ ]?(?:image[-_ ]?)?2(?:[._ -]?[01])?(?![\d.])", line="qwen", clip=("qwen_image",),
-      encoder=r"qwen[-_]?3[-_.]?vl", marker=r"QwenImage21", note="2.0, 2.1", fits={"txt2img-turbo": r"turbo"}),
+      encoder=r"qwen[-_]?3[-_.]?vl", marker=r"QwenImage21", note="2.0, 2.1"),
     F("krea2", "Krea2", r"krea[-_ ]?2", clip=("krea2",)),
     F("auraflow", "AuraFlow", r"aura[-_ ]?flow|pony[-_ ]?v?7", clip=("stable_diffusion",), encoder=r"pony|pile|aura", note="Pony V7"),
     F("sd35", "SD3.5", r"sd[-_ ]?3(?:\.?5)?(?!\d)|stable[-_ ]?diffusion[-_ ]?3", clip=("sd3",)),
-    F("hidream", "HiDream", r"hi[-_ ]?dream", line="hidream", clip=("hidream",), marker=r"QuadrupleCLIPLoader", note="I1 full, dev, fast",
-      fits={"txt2img-dev": r"dev", "txt2img-fast": r"fast"}),
-    F("hidream_o1", "HiDream O1", r"hi[-_ ]?dream[-_ ]?o1", line="hidream", marker=r"HiDreamO1", fits={"txt2img-dev": r"dev"}),
+    F("hidream", "HiDream", r"hi[-_ ]?dream", line="hidream", clip=("hidream",), marker=r"QuadrupleCLIPLoader", note="I1 full, dev, fast"),
+    F("hidream_o1", "HiDream O1", r"hi[-_ ]?dream[-_ ]?o1", line="hidream", marker=r"HiDreamO1"),
     F("lumina2", "Lumina 2", r"lumina|neta[-_ ]?yume", clip=("lumina2",), encoder=r"gemma", note="NetaYume"),
     F("newbie", "NewBie", r"newbie", clip=("newbie",)),
     F("anima", "Anima", r"(?<![a-z])anima(?![a-z])", clip=("stable_diffusion",), encoder=r"qwen[-_]?3[-_]?0?\.?6b", loras=(ANIMA_TURBO,)),
-    F("ernie", "ERNIE-Image", r"ernie", clip=("flux2",), encoder=r"ministral", fits={"txt2img-turbo": r"turbo"}),
+    F("ernie", "ERNIE-Image", r"ernie", clip=("flux2",), encoder=r"ministral"),
     F("ideogram4", "Ideogram 4", r"ideogram", clip=("ideogram4",)),
     # every MiniMax H3 file: its image model, its video models (fl2va, ref2va) and FastH3. P-H3, ComfyUI's template
     # for still pictures from the video model with a text encoder of its own, is the video model's image recipe
     F("minimax_h3", "MiniMax H3", r"minimax|fasth3|p[-_ ]?h3|p[-_]image|(?<![a-z])h3(?![a-z])", line="minimax", clip=("minimax",),
-      marker=r"MiniMaxH3Image|PH3Image", fits={"txt2img-p": r"fl2va|p[-_ ]?h3"}),
+      marker=r"MiniMaxH3Image|PH3Image"),
     F("moss", "MOSS-Image", r"moss[-_ ]?image|(?<![a-z])moss(?![a-z])", clip=("moss_image",)),
-    F("lens", "Lens", r"(?<![a-z])lens(?![a-z])", clip=("lens",), fits={"txt2img-turbo": r"turbo"}),
+    F("lens", "Lens", r"(?<![a-z])lens(?![a-z])", clip=("lens",)),
     F("boogu", "Boogu", r"boogu", clip=("boogu",)),
-    F("mage_flow", "Mage-Flow", r"mage[-_ ]?flow", clip=("mage",), fits={"txt2img-turbo": r"turbo"}),
+    F("mage_flow", "Mage-Flow", r"mage[-_ ]?flow", clip=("mage",)),
     F("ming", "Ming Image", r"ming[-_ ]?image", clip=("qwen_image",), encoder=r"ming|ling"),
     F("longcat", "LongCat", r"longcat", clip=("longcat_image",)),
     F("ovis", "Ovis", r"ovis", clip=("ovis",)),
@@ -294,7 +287,21 @@ def recipe(family: str, name: str) -> dict:
 
 @functools.cache
 def _graph(family: str, name: str) -> dict:
-    return json.loads((RECIPES / family / f"{name}.json").read_text())
+    g = json.loads((RECIPES / family / f"{name}.json").read_text())
+    if "of" not in g:
+        return g
+    out = copy.deepcopy(_graph(family, g["of"]))  # the same workflow with other settings: only those are written
+    for at, v in g["set"].items():
+        node, _, key = at.partition(".")
+        out[node]["inputs"][key] = v
+    return out
+
+
+def made_for(family: str, name: str, file: str) -> bool:
+    """Whether a recipe is made for a model (Flux schnell's, Z-Image base's...), by the file's name. False for a
+    recipe that is made for no model in particular."""
+    names = _index()["recipes"].get(f"{family}/{name}", {}).get("for")
+    return bool(names and re.search(names, file.replace("\\", "/").rsplit("/", 1)[-1].lower()))
 
 
 def recipe_model(family: str, name: str) -> str:

@@ -1,7 +1,7 @@
 # New task, redesigned: one shape for every workflow
 
 A design plan (2026-12-25). What the user sees and the "Decided" section come from the owner, who gave the go-ahead for
-the rest. Steps 1 and 2 are built; the "Done so far" section says how it came out. What it is for: choose whatever model you want, and it
+the rest. Steps 1 to 3 are built; the "Done so far" section says how it came out. What it is for: choose whatever model you want, and it
 just works; and a fix is made once, not in ten templates.
 
 ## What is wrong today
@@ -115,7 +115,7 @@ accident.
 
 **Step 1, traits.** `app/traits/`: sources `user`, `path`, `workflows` (what the templates and names say a model makes)
 and `images`. Precision, speed and merged LoRAs are not traits yet: nothing asks for them until the variants (step 3)
-do, and `Family.fits` is read in one place (`Book.recipes`) until then.
+do.
 
 Every known model name (468) was asked before and after. The only answers that changed are names whose words run
 together (`smoothMixWan2214B_t2vV40High`, `wan22RemixT2VI2V`), now read. What the user set in the Library also counts now
@@ -128,8 +128,15 @@ follows (the other passes' files, encoders, what is missing) is done once, and t
 place of the `app/contract.py` this plan named: what a workflow is made of was already read in one place, `Anatomy`.
 2,438 choices (every recipe, template and kind, with models of every family) give the same workflow as before.
 
-Still open, for step 3: a template with two families' models (Z-Image, then Wan) counts as its first model's, so
-Library says a Z-Image model makes videos from text. A workflow has to say which model does which part.
+**Step 3, variants.** Of 19 recipes beside a family's main one, 10 were the same workflow with other settings. They are
+now `{"of": "txt2img", "set": {"3.steps": 20, ...}}`. The other nine are built another way (an all-in-one file, two
+passes, another sampler) and keep a workflow of their own, as this plan's rule says. Which models a recipe is for is
+data beside it (`for` in `recipes/index.json`), no longer `Family.fits`. `tools/recipes.py` writes both, and a test fails
+when a recipe is a copy of another with other settings. The 56 recipes give the same jobs as before. The templates
+needed nothing: `tools/template_specs/` already builds them from shared parts.
+
+A template with two families' models (Z-Image, then Wan) now counts for its first model as what that model does in it, a
+picture. Library no longer says that Z-Image makes videos.
 
 ## What stays as it is
 

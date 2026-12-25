@@ -31,6 +31,7 @@ from .attributes import creation
 from .choosing import FILE, LISTS, NO_WORKFLOW, OWN, Choice, GenError, Offer, Source, choose, is_own, is_video  # noqa: F401 - named here too
 from .shelf import Shelf
 from .states import IMG, JOB, sql_in
+from .traits.workflows import own_kind
 
 MAX_JOBS = 1000     # automatic enhancement queues its images in parts of this many (auto.py)
 MAX_SEEDS = 10_000  # seeds for one image: a guard against a slip (1-1000000), not a limit of the queue
@@ -317,7 +318,8 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
               for g in families.grouped(mods, first=s.anatomy.family)]
     first = origin or (workflow if workflow and workflow.startswith(converting.KIND) else ch.name)
     kind = first[len(converting.KIND):] if first.startswith(converting.KIND) else converting.kind_of(ch.graph) if ch.graph else "t2i"
-    groups = [g | {"files": [x for x in g["files"] if x["file"] == ch.model or kind in (o.traits.of(x["file"]).kinds or [kind])]}
+    part = own_kind(ch.graph, o.traits) if ch.graph and first.startswith(converting.TEMPLATE) else kind  # what the model picked does there
+    groups = [g | {"files": [x for x in g["files"] if x["file"] == ch.model or part in (o.traits.of(x["file"]).kinds or [part])]}
               for g in groups]  # the models that make this kind (one nobody can tell about: offered); the chosen one always
     if len(a.passes) >= 2:  # a high- and low-noise pair runs in two passes: its low file comes with its high one, never alone
         every = [x["file"] for g in groups for x in g["files"]]

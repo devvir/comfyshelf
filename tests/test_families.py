@@ -46,6 +46,25 @@ def test_every_recipe_knows_its_family_prompt_size_and_model():
     assert Anatomy(filled("flux2")).text["negative"] is None  # a guider without a negative
 
 
+def test_a_recipe_that_only_differs_in_settings_is_written_as_those_settings():
+    """A copy of the whole workflow for each speed of a model had to be fixed as many times as there were copies."""
+    from tools.recipes import variant_of
+    index = families._index()["recipes"]
+    raw = {f"{p.parent.name}/{p.stem}": json.loads(p.read_text()) for p in families.RECIPES.glob("*/*.json")}
+    assert raw.keys() == index.keys()
+    for key, g in raw.items():
+        fam, name = key.split("/")
+        if "of" in g:
+            main = families.recipe(fam, g["of"])
+            assert g.keys() == {"of", "set"} and all(at.partition(".")[2] in main[at.partition(".")[0]]["inputs"] for at in g["set"]), key
+            assert variant_of(main, families.recipe(fam, name), g["of"]) == g, key
+        elif name != "txt2img":
+            assert variant_of(families.recipe(fam, "txt2img"), g, "txt2img") is None, f"{key} is its family's main recipe with other settings: write it as those"
+    base = {n["class_type"]: n["inputs"] for n in families.recipe("flux2_klein9b", "txt2img-base").values()}
+    assert (base["Flux2Scheduler"]["steps"], base["CFGGuider"]["cfg"]) == (20, 5)
+    assert families.recipe("flux2_klein9b", "txt2img") != families.recipe("flux2_klein9b", "txt2img-base")
+
+
 def test_family_told_by_the_text_encoder():
     def fam(t, enc, model="m.safetensors", extra=()):
         g = {"1": {"class_type": "UNETLoader", "inputs": {"unet_name": model}},

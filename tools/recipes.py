@@ -386,6 +386,32 @@ def check(comfy: str, models_dir: Path, g: dict, model: str) -> dict:
         return json.loads(e.read())
 
 
+def _links_of(n: dict) -> dict:
+    return {k: v for k, v in n["inputs"].items() if isinstance(v, list) and len(v) == 2}
+
+
+def variant_of(main: dict, g: dict, of: str) -> dict | None:
+    """g as its family's main recipe with a few inputs set, when that is all it is: {"of": the main one's name, "set":
+    {"node.input": value}}. None when it is built another way: it keeps a workflow of its own. The nodes are told
+    apart by what they are wired to, not by their numbers. A seed is no difference: every task has its own."""
+    same: dict[str, str] = {}
+
+    def walk(k: str, m: str) -> bool:
+        if k in same:
+            return same[k] == m
+        a, b = main[m], g[k]
+        if a["class_type"] != b["class_type"] or a["inputs"].keys() != b["inputs"].keys() or _links_of(a).keys() != _links_of(b).keys():
+            return False
+        same[k] = m
+        return all(v[1] == _links_of(a)[i][1] and walk(v[0], _links_of(a)[i][0]) for i, v in _links_of(b).items())
+
+    ends = [next(k for k, n in x.items() if n["class_type"] == "SaveImage") for x in (g, main)]
+    if not walk(*ends) or len(same) != len(g) or len(set(same.values())) != len(main):
+        return None
+    return {"of": of, "set": {f"{m}.{i}": v for k, m in sorted(same.items(), key=lambda x: int(x[1])) for i, v in g[k]["inputs"].items()
+                              if i not in _links_of(g[k]) and v != main[m]["inputs"][i] and i not in ("seed", "noise_seed")}}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("templates", type=Path)
@@ -406,8 +432,11 @@ def main():
             continue
         out = ROOT / "app" / "recipes" / fam / f"{name}.json"
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(g, indent=1) + "\n")
-        index["recipes"][f"{fam}/{name}"] = {"model": model, "template": spec["template"]}
+        first = out.with_name("txt2img.json")
+        short = variant_of(json.loads(first.read_text()), g, first.stem) if name != first.stem else None
+        out.write_text(json.dumps(short or g, indent=1) + "\n")
+        was = index["recipes"].get(f"{fam}/{name}", {})  # "for" (the models it is made for) is written by hand
+        index["recipes"][f"{fam}/{name}"] = {"model": model, "template": spec["template"], **({"for": was["for"]} if "for" in was else {})}
         index["files"].update(files)
         res = check(a.comfy, a.check, g, model) if a.check else {}
         print(f"{fam}/{name}: {model}", "" if not a.check else ("ok" if "ok" in res else json.dumps(res)[:600]))

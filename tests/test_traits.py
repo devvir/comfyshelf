@@ -54,6 +54,13 @@ def test_a_model_makes_what_its_templates_and_its_name_say_of_what_its_family_ma
     assert own.kinds_from == "family" and list(own.kinds) == workflows.of_family(None, "wan")
 
 
+def test_a_picture_model_that_starts_a_video_makes_pictures():
+    """Library said Z-Image makes videos from text: one template draws its first picture with it, and Wan does the rest."""
+    book = traits.Book(None)
+    assert not {"t2v", "i2v", "v2v"} & set(book.of("z_image_turbo_bf16.safetensors").kinds)
+    assert "t2v" not in workflows.of_family(None, "zimage") and "t2i" in book.of("z_image_turbo_bf16.safetensors").kinds
+
+
 def test_what_you_say_a_model_makes_is_kept_and_cleared(c):
     f = "Wan/my_own_finetune.safetensors"
     user.set_kinds(c, f, ["i2v"])
