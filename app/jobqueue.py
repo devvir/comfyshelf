@@ -1114,6 +1114,11 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             took = dispatch.pick(line, eng.id, policy=policy)
         else:
             where = eng.client.models_dir
+            if theirs:  # the line's first job, when it is another card's and runs alone: this card starts nothing before it (it is not among the rows)
+                first = next((r for r in c.execute(f"SELECT id, engine, pin, care FROM queue WHERE state = '{JOB.WAITING}'{lanes} ORDER BY position, created_at LIMIT ?",
+                                                   (len(_taking) + len(held) + 1,)) if r["id"] not in _taking and r["id"] not in held), None)
+                if first and care.ALONE in care.of(first["care"]) and (ok(first["engine"]) or ok(first["pin"])) not in (None, eng.id):
+                    rows = [r for r in rows if r["source"] == TEXT_ONLY]
             line = [dispatch.Job(r["id"], ok(r["engine"]), _models(c, r["id"]), ok(r["pin"]), r["skips"], _need(c, r["id"], where), _ram(c, r["id"], where),
                                  alone=care.ALONE in care.of(r["care"]), urgent=r["source"] == TEXT_ONLY) for r in rows]  # the prompt helper's: someone waits for the answer
             # each other engine: what it holds, and the job it runs or was just handed with what that job will take

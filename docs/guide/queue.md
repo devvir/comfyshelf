@@ -101,8 +101,24 @@ the job without waiting.
 
 When nothing is left to try, the job fails. Its error says what was tried. **Queue again** starts over.
 
-New task says before you queue when a job needs more memory than a card or the machine has, or when only one such job
-fits in the machine's memory at a time.
+New task, Enhance and the windows of the templates, such as Convert to video and Extend, say before you queue when a
+job needs more memory than a card or the machine has, or when only one such job fits in the machine's memory at a
+time. The message names the file that takes the most. When a version of the same model that takes less is installed,
+**Use the lighter file** puts it in the window.
+
+## What a model file costs
+
+Two files of the same model can need very different amounts of memory. ComfyShelf works this out before a file is used:
+
+- In **Tools > Models**, hold the pointer over a file's size to see how much card memory it takes, and how much of the
+  machine's memory.
+- A file that needs more than this machine has is marked **Needs more memory**, there and among a model's files in
+  **Explore**. The mark's tooltip says why. In Explore it also names a version of the model that takes less, when one
+  is listed.
+
+The amount for a file you have not downloaded is told from its name and size, so it is less exact than for a file you
+have. A marked file may still run, because the engine can move part of a model out of the card while it works. It is
+then slower.
 
 ## Failed jobs
 

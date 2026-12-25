@@ -63,6 +63,8 @@ export function useIdentify(source: string, on: boolean) {
 }
 export async function identify(source: string) {
   queryClient.setQueryData(['explore-identify', source], await ok(client.POST('/api/explore/identify', { params: { query: { source } } })));
+  // a few files are done before this answer is here: it still says running, and the event that it ended has passed
+  void queryClient.invalidateQueries({ queryKey: ['explore-identify', source] });
 }
 
 export async function download(f: ModelFile, folder: string) {

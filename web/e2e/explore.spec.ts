@@ -231,3 +231,15 @@ test('Explore keeps its search, filters and results when another tab is visited'
   await page.getByRole('tab', { name: 'Explore' }).click();
   await expect(page.getByLabel('Search models')).toHaveValue('street');
 });
+
+test('a file that needs more memory than this machine has is marked, with the version that takes less in its tooltip', async ({ page }) => {
+  await page.route('**/api/explore/model?*', async r => {
+    const res = await r.fetch(), body = await res.json();
+    Object.assign(body.versions[0].files[0], { heavy: true, cost: 'This model needs about 57 GB of card memory, and the largest card has 32 GB. cafe-Q8.gguf takes less.' });
+    await r.fulfill({ response: res, json: body });
+  });
+  await page.getByTitle('Cafe Style').click();
+  const mark = page.getByRole('dialog', { name: 'Cafe Style' }).getByText('Needs more memory', { exact: true });
+  await expect(mark).toBeVisible();
+  await expect(mark).toHaveAttribute('title', /cafe-Q8\.gguf takes less/);
+});

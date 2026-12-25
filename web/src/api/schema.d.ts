@@ -229,6 +229,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/apply/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan
+         * @description What the first file's job asks of the machine, with the settings as they are in the window.
+         */
+        post: operations["plan_api_apply_plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/apply/{iid}": {
         parameters: {
             query?: never;
@@ -1310,6 +1330,26 @@ export interface paths {
         put?: never;
         /** Enhance Submit */
         post: operations["enhance_submit_api_enhance_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/enhance/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enhance Plan
+         * @description What the first of these images' jobs asks of the machine (the others load the same models, or their own).
+         */
+        post: operations["enhance_plan_api_enhance_plan_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5527,10 +5567,17 @@ export interface components {
         };
         /** ExploreFile */
         ExploreFile: {
+            /** Cost */
+            cost?: string | null;
             /** Folder */
             folder: string;
             /** Format */
             format: string;
+            /**
+             * Heavy
+             * @default false
+             */
+            heavy?: boolean;
             /** Installed */
             installed: string | null;
             /** Kind */
@@ -6099,8 +6146,7 @@ export interface components {
             failed?: number | null;
             /** Images */
             images?: number | null;
-            /** Memory */
-            memory?: string | null;
+            memory?: components["schemas"]["MemoryNote"] | null;
             prompt_now?: components["schemas"]["PromptNow"] | null;
             /** Queued */
             queued: number;
@@ -7120,6 +7166,21 @@ export interface components {
             /** Ready */
             ready: number;
         };
+        /**
+         * MemoryNote
+         * @description What a job will ask of this machine, said before it is queued (forecast.py).
+         */
+        MemoryNote: {
+            /** Text */
+            text: string;
+            /**
+             * Use
+             * @default {}
+             */
+            use?: {
+                [key: string]: string;
+            };
+        };
         /** MergeIn */
         MergeIn: {
             /**
@@ -7245,6 +7306,8 @@ export interface components {
             chosen?: boolean;
             /** Complete */
             complete?: boolean | null;
+            /** Cost */
+            cost?: string | null;
             /**
              * Default For
              * @default []
@@ -7256,6 +7319,11 @@ export interface components {
             file: string;
             /** Folder */
             folder?: number | null;
+            /**
+             * Heavy
+             * @default false
+             */
+            heavy?: boolean;
             /** Images */
             images?: number | null;
             /**
@@ -7750,6 +7818,13 @@ export interface components {
         Pinned: {
             /** Pinned */
             pinned: number;
+        };
+        /**
+         * Planned
+         * @description What Queue would do, for the windows that only need to know what it asks of the machine.
+         */
+        Planned: {
+            memory?: components["schemas"]["MemoryNote"] | null;
         };
         /** PlannedMove */
         PlannedMove: {
@@ -9511,6 +9586,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Applied"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plan_api_apply_plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Planned"];
                 };
             };
             /** @description Validation Error */
@@ -11397,6 +11505,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnhanceResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enhance_plan_api_enhance_plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnhanceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Planned"];
                 };
             };
             /** @description Validation Error */

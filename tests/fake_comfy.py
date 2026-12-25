@@ -85,11 +85,19 @@ class FakeComfy:
         self.lock = threading.Lock()
         self.counter = 0
         self.interrupted: set[str] = set()
+        self.starts = 0  # how often it was started again (restart)
         self.state: dict | None = None  # /comfyshelf/state's answer (the card's memory, what is loaded)
         self.fails: str = ""  # every job fails with this error ("Allocation on device failed: out of memory")
         self.client_of: dict[str, str] = {}   # prompt_id -> client_id it was queued with
         self.sockets: dict[str, object] = {}  # client_id -> websocket connection
         threading.Thread(target=self._work, daemon=True).start()
+
+    def restart(self):
+        """The engine started again: what it ran, what waited in it and its history are gone, and nothing says so."""
+        with self.lock:
+            self.starts += 1
+            self.running, self.pending = None, []
+            self.history.clear()
 
     def _work(self):
         while True:
@@ -103,7 +111,10 @@ class FakeComfy:
             if self.running is None:
                 time.sleep(0.05)
                 continue
-            pid, graph = self.running
+            with self.lock:
+                if self.running is None:
+                    continue
+                (pid, graph), start = self.running, self.starts
             cid = self.client_of.get(pid)
             sid, ks = next(((k, n) for k, n in graph.items() if n.get("class_type", "").startswith("KSampler")), ("0", {"inputs": {}}))
             seed = ks["inputs"].get("seed", ks["inputs"].get("noise_seed")) or 0
@@ -117,9 +128,9 @@ class FakeComfy:
             self._emit(cid, {"type": "executing", "data": {"node": sid, "prompt_id": pid}})
             for i in range(steps):  # one preview per step, brighter as it goes
                 t0 = time.time()
-                while time.time() - t0 < self.run_seconds / steps and pid not in self.interrupted:
+                while time.time() - t0 < self.run_seconds / steps and pid not in self.interrupted and self.starts == start:
                     time.sleep(0.02)
-                if pid in self.interrupted:
+                if pid in self.interrupted or self.starts != start:
                     break
                 k = (i + 1) / steps
                 buf = io.BytesIO()
@@ -127,6 +138,8 @@ class FakeComfy:
                 self.preview = buf.getvalue()
                 self._emit(cid, {"type": "progress", "data": {"value": i + 1, "max": steps, "prompt_id": pid, "node": sid}})
                 self._emit(cid, (1).to_bytes(4, "big") + (2).to_bytes(4, "big") + self.preview)
+            if self.starts != start:
+                continue
             if pid in self.interrupted:  # like ComfyUI: an interrupted task ends in the history with an error
                 self._emit(cid, {"type": "execution_interrupted", "data": {"prompt_id": pid, "node_id": sid}})
                 with self.lock:

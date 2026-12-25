@@ -510,6 +510,38 @@ def _source_graph(c, iid: int) -> dict | None:
         return None
 
 
+def _start(c, base: dict, defs, iid: int, body: ApplyIn) -> tuple[list[dict], dict]:
+    """The settings on the box for this file, with the models it calls for, and their values by name."""
+    starting = _starting(c, base, defs, iid, body.artifact, body.retry)[0]
+    return starting, {s["name"]: s["value"] for s in starting if not s.get("random")}
+
+
+def _job(c, wf: dict, defs) -> dict:
+    """The job a filled-in template makes."""
+    try:
+        job = graph_mod.used(canvas.to_api(wf, defs), defs, None)
+    except canvas.CanvasError as e:
+        raise HTTPException(422, str(e)) from None
+    encoders.apply(c, context.comfy_client, job)  # the text encoders and VAEs you chose, in place of their other versions
+    return job
+
+
+@router.post("/api/apply/plan", response_model=S.Planned)
+def plan(body: ApplyIn):
+    """What the first file's job asks of the machine, with the settings as they are in the window."""
+    from .. import forecast, shelf
+    defs, c = _defs().get, db.connect()
+    template, kind = _template(body.path)
+    try:
+        iid = body.image_ids[0]
+        wf, _given = _with_file(c, _followed(c, copy.deepcopy(_for_file(c, template, iid, body.artifact)), iid, body.artifact, defs), kind, iid, body.artifact, upload=False)
+        _set(wf, {**_start(c, wf, defs, iid, body)[1], **body.values}, defs)
+        job = _job(c, wf, defs)
+    except (HTTPException, IndexError):  # it cannot be queued as it is: the window says why
+        return {"memory": None}
+    return {"memory": forecast.of(c, job, context.comfy_client.models_dir, shelf.model_files(context.comfy_client))}
+
+
 @router.post("/api/apply", response_model=S.Applied)
 def queue(body: ApplyIn):
     """The template queued, once for each picture or video chosen (those of another kind are skipped). Each job
@@ -535,19 +567,14 @@ def queue(body: ApplyIn):
         except HTTPException:
             skipped += 1
             continue
-        starting = _starting(c, base, defs.get, iid, body.artifact, body.retry)[0]  # with the models this file calls for
-        start = {s["name"]: s["value"] for s in starting if not s.get("random")}
+        starting, start = _start(c, base, defs.get, iid, body)
         unpicked = [s["name"] for s in starting if s.get("points") and not _points({**start, **body.values}.get(s["name"]))]
         if unpicked:
             raise HTTPException(422, f"Click where the {unpicked[0].lower()} is on the first frame.")
         for seed in seeds if seeded else [None]:
             wf = copy.deepcopy(base)
             _set(wf, {**start, **body.values, **({n: seed for n in seeded} if seed is not None else {})}, defs.get)
-            try:
-                job = graph_mod.used(canvas.to_api(wf, defs.get), defs.get, None)
-            except canvas.CanvasError as e:
-                raise HTTPException(422, str(e)) from None
-            encoders.apply(c, context.comfy_client, job)  # the text encoders and VAEs you chose, in place of their other versions
+            job = _job(c, wf, defs.get)
             problems = graph_mod.check(job, defs.get)
             if problems:
                 raise HTTPException(422, "; ".join(problems[:5]))

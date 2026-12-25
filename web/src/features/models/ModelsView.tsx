@@ -16,6 +16,7 @@ import { ArchiveStatus } from '../archive/ArchiveStatus';
 import { PrefsGroup } from '../settings/Settings';
 import { ModelMove } from '../archive/ModelMove';
 import { deleteStored } from '../archive/actions';
+import { Costs } from './Costs';
 
 function Alias({ kind, r }: { kind: string; r: ModelFile }) {
   return <InlineEdit value={r.alias} placeholder={r.short} save={alias => ok(client.PUT('/api/aliases', { body: { kind, name: r.short, alias } })).then(refresh.names)} />;
@@ -113,12 +114,12 @@ export function ModelsView() {
                 onClick={async () => { try { await ok(client.PUT('/api/models/use', { body: { file: r.file, on: !r.chosen } })); refresh.models(); } catch (e) { toastError(e); } }}>
                 {r.chosen ? 'Used by default' : 'Use by default'}</Button></div>}</td>
               {sub === 'others' ? <><td className={tableText.prompt} data-row data-label="Used by">{r.used_by?.join(', ') || <span className="muted">—</span>}</td>
-                <td className="mono" data-label="Size"><Size bytes={r.size} whole={r.complete} /></td></> : <>
+                <td className="mono" data-label="Size"><Size r={r} /></td></> : <>
                 {den && <td className="mono">{r.kind}</td>}<td data-label="Family"><Stack gap={4}><FamilyPick r={r} fams={fams} />
                   {den && r.family && m?.makes?.[r.family] && (root
                     ? <MakesPick r={r} kinds={m.makes[r.family]} labels={m.kind_labels ?? {}} />
                     : <Text size="xs" c="dimmed">{(r.makes ?? []).map(k => m.kind_labels?.[k] ?? k).join(', ')}</Text>)}</Stack></td><td className="mono" data-label="Made">{r.images}</td>
-                <td className="mono" data-label="Size"><Size bytes={r.size} whole={r.complete} /></td>
+                <td className="mono" data-label="Size"><Size r={r} /></td>
                 <td data-label="Last used">{r.last_used ? day(r.last_used) : <span className="muted">—</span>}</td>
                 {!den && <td data-label="Trigger words">{r.words?.length ? <CopyWords words={r.words} what="Trigger word" /> : <span className="muted">—</span>}</td>}</>}
               <td data-label="Short name"><Alias kind={g.kind} r={r} /></td><td data-label="Note"><NoteInput kind={g.kind} name={r.short} note={r.note} /></td>
@@ -131,7 +132,8 @@ export function ModelsView() {
   </TabView>;
 }
 
-/** A file's size; a file shorter than its own header says (a download or copy cut short) is marked. */
-function Size({ bytes: n, whole }: { bytes?: number | null; whole?: boolean | null }) {
-  return <>{bytes(n)}{whole === false && <Text span size="sm" c="red" title="Shorter than its own header says: download or copy it again"> ⚠ Incomplete</Text>}</>;
+/** A file's size, and what it costs here; a file shorter than its own header says (a download or copy cut short) is marked. */
+function Size({ r }: { r: ModelFile }) {
+  return <><span title={r.cost ?? undefined}>{bytes(r.size)}</span>{r.complete === false && <Text span size="sm" c="red" title="Shorter than its own header says: download or copy it again"> ⚠ Incomplete</Text>}
+    <Costs cost={r.cost} heavy={r.heavy} /></>;
 }

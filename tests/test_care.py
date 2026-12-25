@@ -105,9 +105,7 @@ def test_a_job_whose_engine_died_beside_another_job_runs_alone_the_next_time(two
     jobqueue.set_paused(c, False)
     jobqueue.tick(c, all_)
     until(c, all_, lambda: fcs[1].running is not None)
-    with fcs[1].lock:  # restarted: it knows nothing of the job
-        fcs[1].running, fcs[1].pending = None, []
-        fcs[1].history.clear()
+    fcs[1].restart()  # it knows nothing of the job
     until(c, all_, lambda: row(c, b)["care"] == "alone")
     jobqueue.tick(c, all_)
     assert row(c, b)["state"] == "waiting" and row(c, b)["why"] == care.ALONE_TEXT and row(c, d)["state"] == "waiting"
@@ -116,6 +114,35 @@ def test_a_job_whose_engine_died_beside_another_job_runs_alone_the_next_time(two
     for _ in range(3):
         jobqueue.tick(c, all_)
     assert row(c, d)["state"] == "waiting" and row(c, b)["why"] == "Runs on its own"
+    jobqueue.stop(c, all_)
+
+
+def test_a_job_that_runs_alone_on_one_card_is_not_overtaken_by_the_other(two, monkeypatch):  # noqa: F811
+    """Kept for one card, it is not among the jobs the other may take: that one starts nothing before it all the same."""
+    c, fcs, all_ = two
+    monkeypatch.setattr(jobqueue, "_memory", lambda policy_margin=0.0: None)
+    for fc in fcs:
+        fc.run_seconds = 30
+    first = jobqueue.add(c, graph(0))
+    jobqueue.set_paused(c, False)
+    until(c, all_, lambda: row(c, first)["state"] == "running")
+    ran = row(c, first)["engine"]
+    other = next(e.id for e in all_ if e.id != ran)
+    jobqueue.set_paused(c, True)
+    alone, behind = jobqueue.add(c, graph(1)), [jobqueue.add(c, graph(i)) for i in (2, 3)]
+    c.execute("UPDATE queue SET care = 'alone', pin = ? WHERE id = ?", (ran, alone))
+    c.commit()
+    jobqueue.set_paused(c, False)
+    for _ in range(10):  # the other card is free all along
+        jobqueue.tick(c, all_)
+    assert [row(c, j)["state"] for j in behind] == ["waiting"] * 2 and other != ran
+    until(c, all_, lambda: any(fc.running and fc.running[0] == first for fc in fcs))
+    jobqueue.cancel(c, all_, [first])
+    until(c, all_, lambda: row(c, alone)["state"] == "running")
+    assert row(c, alone)["engine"] == ran and [row(c, j)["state"] for j in behind] == ["waiting"] * 2
+    until(c, all_, lambda: any(fc.running and fc.running[0] == alone for fc in fcs))  # started, not only handed over: an interrupt is for the job at work
+    jobqueue.cancel(c, all_, [alone])
+    until(c, all_, lambda: all(row(c, j)["state"] == "running" for j in behind))  # then the rest, on both
     jobqueue.stop(c, all_)
 
 
@@ -138,4 +165,4 @@ def test_the_forecast_reads_what_the_models_were_seen_to_take(two, monkeypatch):
     g = graph(1)
     assert forecast.of(c, g, None) is None  # files not found, never run
     c.execute("INSERT INTO needs (models, peak, at, ram) VALUES (?, ?, 0, ?)", (jobqueue._key(dispatch.models_of(g)), 21 * GB, 41 * GB))
-    assert forecast.of(c, g, None) == "This job needs about 41 GB of the machine's 64 GB of memory. Only one such job runs at a time."
+    assert forecast.of(c, g, None) == {"text": "This job needs about 41 GB of the machine's 64 GB of memory. Only one such job runs at a time.", "use": {}}

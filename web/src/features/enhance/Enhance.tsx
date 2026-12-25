@@ -4,13 +4,15 @@
 // step and the upscaling on top are all set here. Ctrl+click in the menu queues at once (Shift+click: at
 // the top), unless ComfyUI lacks something: then the window opens to say what, with a Download or Install beside each.
 import { num, plural } from '../../lib/format';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Text } from '../../ui';
 import { client, errorText, ok } from '../../api/client';
 import { K } from '../../api/keys';
 import { queryClient, refresh, useEnhanceInfo } from '../../api/queries';
 import { whyBlocked } from '../task/blocked';
 import { OpenedWindows, openedWindows, useDraft } from '../task/opened';
+import { MemoryNote } from '../task/MemoryNote';
+import { usePlanned } from '../task/planned';
 import { TaskNotices } from '../task/TaskNotices';
 import { useInMore } from '../task/more';
 import type { EnhanceInfo, EnhanceStep } from '../../api/types';
@@ -111,17 +113,23 @@ function Form({ req, t, onClose }: { req: EnhanceRequest; t: EnhanceInfo; onClos
     ['cfg', <FormRow key="cfg" label="CFG"><NumberField kind="cfg" value={sampling.cfg} onChange={v => setSampling({ ...sampling, cfg: v })} placeholder={own(it.cfg)} aria-label="CFG" /></FormRow>,
       String(sampling.cfg) !== String(t.sampling.cfg ?? '')],
   ];
+  // the settings as they are sent
+  const key = JSON.stringify([opts, model, sampling, upscale, up]);
+  const settings = useMemo(() => {
+    const sent = (o: StepOpts) => ({ ...o, denoise: Number(o.denoise) || null, scale: Number(o.scale) || null });
+    const num = (v: number | string) => v === '' || v == null ? null : Number(v);
+    return { model, upscale: upscale && !!up, steps: Object.fromEntries([...Object.entries(opts).map(([k, o]) => [k, sent(o)]), ...(upscale && up ? [['upscale', sent(up)]] : [])]),
+      sampling: { sampler_name: sampling.sampler_name || null, scheduler: sampling.scheduler || null, steps: num(sampling.steps), cfg: num(sampling.cfg) } };
+  }, [key]);  // eslint-disable-line react-hooks/exhaustive-deps
+  // what a job of these asks of the machine
+  const asked = useMemo(() => ({ ...settings, image_ids: [it.id], kind: t.kind }), [settings, it.id, t.kind]);
+  const { plan } = usePlanned(asked, blocked(t), (body, signal) => ok(client.POST('/api/enhance/plan', { body, signal })));
   const send = async (front: boolean) => {
     if (sending || blocked(t)) return;
     setSending(true); setError(null);
     try {
       const ids = await scopeIds(scope, req.it.id, sel);
-      const sent = (o: StepOpts) => ({ ...o, denoise: Number(o.denoise) || null, scale: Number(o.scale) || null });
-      const steps = Object.fromEntries([...Object.entries(opts).map(([k, o]) => [k, sent(o)]), ...(upscale && up ? [['upscale', sent(up)]] : [])]);
-      const num = (v: number | string) => v === '' || v == null ? null : Number(v);
-      const how = { sampler_name: sampling.sampler_name || null, scheduler: sampling.scheduler || null, steps: num(sampling.steps), cfg: num(sampling.cfg) };
-      if (await submit(t, ids, { steps, model, sampling: how, upscale: upscale && !!up, seed: ids.length === 1 && seed !== '' ? Number(seed) : null,
-        keep_original: keep }, front)) onClose();
+      if (await submit(t, ids, { ...settings, seed: ids.length === 1 && seed !== '' ? Number(seed) : null, keep_original: keep }, front)) onClose();
     } catch (e) { setError(errorText(e)); }
     finally { setSending(false); }
   };
@@ -150,7 +158,8 @@ function Form({ req, t, onClose }: { req: EnhanceRequest; t: EnhanceInfo; onClos
     </DialogLayout></DialogBody>
     <QueueFooter label={n > 1 ? `Queue ${n}` : 'Queue'} busy={sending} onQueue={send} onClose={onClose}
       why={whyBlocked({ engine: t.comfy.ok, problem: t.problem, missing: t.missing.filter(m => !m.optional).length })}
-      status={error ? <span className="bad">{error}</span> : n > 1 ? <small>Finished images are skipped</small> : ''} />
+      status={error ? <span className="bad">{error}</span>
+        : plan?.memory ? <MemoryNote note={plan.memory} can={f => f === model} onUse={use => setModel(Object.values(use)[0])} /> : n > 1 ? <small>Finished images are skipped</small> : ''} />
   </>;
 }
 

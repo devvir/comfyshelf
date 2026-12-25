@@ -185,6 +185,8 @@ def pick(waiting: list[Job], engine: str, holds: frozenset[str] = frozenset(), o
         others_work = any(c.busy for c in cards.values())
         if any(c.busy and c.alone for c in cards.values()) or (mine[0].alone and others_work):
             return None
+        if may[0].alone and may[0] not in mine:  # first, and left for another card it fits: this one starts nothing before it
+            return None
         if mine[0].alone:
             return Picked(mine[0], "", tuple(x.id for x in may[:may.index(mine[0])]))
         mine = [j for j in mine if not j.alone]  # further down the line: its turn comes

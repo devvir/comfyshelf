@@ -58,7 +58,8 @@ def models():
         at = disk[rel]["folder"] if rel else None
         whole = model_check.complete_now(at.path / rel, disk[rel]["size"], disk[rel]["mtime"]) if at else None
         return {"rel": rel, "folder": at.slot if at else None, "size": disk[rel]["size"] if rel else None,
-                "last_used": last.get(archive._stem(f)), "kept": name in keep, "archived": bool(rel) and rel in held, "complete": whole}
+                "last_used": last.get(archive._stem(f)), "kept": name in keep, "archived": bool(rel) and rel in held, "complete": whole,
+                **_costs(rel, at.path / rel if at else None)}
     P = users.profile_id()
     used: dict[str, int] = {}  # how much this space uses each, by name: a file moved into another folder is the same model
     for f, n in c.execute(f"SELECT model_file, COUNT(*) FROM images WHERE missing = {IMG.PRESENT} AND profile=? AND model_file IS NOT NULL GROUP BY model_file", (P,)):
@@ -129,6 +130,18 @@ def models():
             "makes": {fam: k for fam, k in kinds.items() if len(k) > 1}, "kind_labels": converting.KINDS,
             "families": [[k, f.label] for k, f in families.FAMILIES.items()] + [[k, families.label(k)] for k in families.OTHER_NAMES],
             "unmoved": list(model_folders.unmoved)}
+
+
+def _costs(rel: str | None, path) -> dict:
+    """What this file costs here (costs.py), for the folders whose files are large enough to matter."""
+    from .. import costs, forecast
+    if not rel or path is None or rel.partition("/")[0] not in costs.FOLDERS:
+        return {}
+    try:
+        cost, heavy = forecast.of_file(costs.card(path), costs.ram_of(path))
+    except OSError:  # gone since the folder was read
+        return {}
+    return {"cost": cost, "heavy": heavy}
 
 
 def _makes(own: traits.Traits) -> dict:

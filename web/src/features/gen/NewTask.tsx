@@ -483,7 +483,9 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
       </DialogLayout>
     </DialogBody>
     <QueueFooter onClose={close} onQueue={f => { if (!done) void send(f); }} onEscape={() => { if (!useSession.getState().alias) close(); }} minWidth={150}
-      status={<PlanLine plan={plan} error={planError} checking={checking} />}
+      status={<PlanLine plan={plan} error={planError} checking={checking}
+        can={(f, use) => (!batch || batchModel) && f === tt.model && tt.models.some(g => g.files.some(m => m.file === use))}
+        onUse={use => reload({ model: Object.values(use)[0], by: 'model' })} />}
       why={t ? whyBlocked({ engine: t.comfy.ok, problem: t.problem, missing: t.missing.length + (t.nodes?.length ?? 0) + stepNeeds.filter(m => !m.optional).length }) : null}
       busy={sending} disabled={blocked || done || (!!plan && !plan.send) || (!plan && !checking)}
       label={done ? 'Nothing new' : plan && !checking ? plan.send ? `Queue ${plural(plan.send, 'job')}` : 'Nothing new' : 'Queue'} />

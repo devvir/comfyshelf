@@ -191,16 +191,12 @@ def needs(client: comfy.Client) -> dict[str, list[dict]]:
     return {st: check_step(client, st)["missing"] for st in ORDER}
 
 
-def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Client, which: str = "manual") -> dict:
-    """Upload each image and queue its enhancement (kind: a menu entry, or the steps; which: the settings that
-    fill what req leaves out, manual or auto). A batch uses each image's own seed; images without a workflow, or
-    whose job exists or is queued already, are skipped. {sent, exists, queued, failed, reasons, error, items:
-    [{id, status: sent | exists | queued | failed | not_sent, reason, prompt_id}]}"""
+def _asked(c, kind: str | list[str], req: dict, client: comfy.Client, which: str, one: bool) -> tuple[list[str], dict, dict | None, str]:
+    """What a request asks for, with the settings that fill what it leaves out: (the steps in order, build()'s
+    options, the nodes' definitions, how the result says it was enhanced)."""
     order = STEPS.get(kind) if isinstance(kind, str) else kind
     if not order or any(st not in LABELS for st in order):
         raise GenError(f"unknown enhancement {kind}")
-    if not ids:
-        raise GenError("No images are selected.")
     order = list(order)
     upscaled = bool(req.get("upscale")) and "upscale" not in order  # upscaling asked for on top of the rest
     have = check(client, kind if isinstance(kind, str) else order)
@@ -216,10 +212,35 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
     model = req.get("model") if req.get("model") is not None else prof["model"]
     # the sampling as the window has it (each field set, or none: each image's own); else the settings'
     sampling = {**prof["sampling"], **{k: v for k, v in (req.get("sampling") or {}).items() if k in OTHER_MODEL}}
-    opts = {"seed": req.get("seed") if len(ids) == 1 else None, "steps": steps, "model": model or None, "family": traits.of(c, model).family, "profile": which,
+    opts = {"seed": req.get("seed") if one else None, "steps": steps, "model": model or None, "family": traits.of(c, model).family, "profile": which,
             "loras": prof["loras"], "sampling": sampling}
     nodes = {n: client.node(n) for st in steps for n in BY_ID[st].nodes} or None
-    how_enhanced = how(kind, order, upscaled)
+    return order, opts, nodes, how(kind, order, upscaled)
+
+
+def first(c, ids: list[int], kind: str, req: dict, client: comfy.Client) -> dict | None:
+    """The job of the first of these images that has a workflow, not queued: what it loads is what is asked."""
+    order, opts, nodes, _how = _asked(c, kind, req, client, "manual", len(ids) == 1)
+    for iid in ids[:20]:
+        r = c.execute(f"SELECT * FROM images WHERE id=? AND missing != {IMG.QUEUED} AND profile = {users.profile_id()}", (iid,)).fetchone()
+        if r and r["graph_json"]:
+            graph = build(json.loads(r["graph_json"]), order, "x.png", (r["width"], r["height"]), opts, nodes)
+            encoders.apply(c, client, graph)
+            return graph
+    return None
+
+
+def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Client, which: str = "manual") -> dict:
+    """Upload each image and queue its enhancement (kind: a menu entry, or the steps; which: the settings that
+    fill what req leaves out, manual or auto). A batch uses each image's own seed; images without a workflow, or
+    whose job exists or is queued already, are skipped. {sent, exists, queued, failed, reasons, error, items:
+    [{id, status: sent | exists | queued | failed | not_sent, reason, prompt_id}]}"""
+    order = STEPS.get(kind) if isinstance(kind, str) else kind
+    if not order or any(st not in LABELS for st in order):
+        raise GenError(f"unknown enhancement {kind}")
+    if not ids:
+        raise GenError("No images are selected.")
+    order, opts, nodes, how_enhanced = _asked(c, kind, req, client, which, len(ids) == 1)
     what = KINDS.get(kind, kind) if isinstance(kind, str) else " and ".join(LABELS[st] for st in order)  # Face, Everything, Face and Textures
     out = {"sent": 0, "exists": 0, "queued": 0, "failed": 0, "reasons": [], "error": None, "items": []}
     reasons: Counter = Counter()

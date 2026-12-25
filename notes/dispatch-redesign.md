@@ -84,11 +84,12 @@ dimensions or the settings".
    job needs that memory and it would be enough (`dispatch.let_go`).
 5. Done: `app/care.py`. A failure for memory is tried again with the next measure that fits it, each once, kept on the
    job (`queue.care`). A job whose models just failed with everything tried is not taken through it all again.
-6. Done for New task: `app/forecast.py`, said beside the count of jobs. Not yet in Enhance and Apply.
+6. Done: `app/forecast.py`, said beside the Queue button of New task, Enhance and the templates' windows.
 7. Done, on evidence: a job waits for a card another program uses only after it ran out of memory there. Holding every
    job whose estimate does not fit was left out on purpose: ComfyUI often runs such a job by moving part of the model
    to the machine's memory, and on a small card with a desktop on it most jobs would then never start.
-8. A model file says what it will cost before it is used. The owner (2026-12-23): "if there are already solutions in
+8. Done: `app/costs.py`. A file's cost is shown in Tools > Models and in Explore, and a queueing window offers an
+   installed version that takes less. A file at a site is told by its name and size, not its header. The owner (2026-12-23): "if there are already solutions in
    the community that's a better approach (and it means we could try to automate this same argument and tell users
    something like 'this model will require more memory because X and it could work better if we find an alternative
    version Y')". From a file's header ComfyShelf knows its layout: scaled fp8 (read through the system's cache,

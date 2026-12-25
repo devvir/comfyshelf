@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useWorkflowFiles } from '../../api/queries';
 import type { GenPlan, GenTemplate } from '../../api/types';
 import { FormRow, IconButton, Segmented, SettingField, showMenuAt, Thumb } from '../../ui';
+import { MemoryNote } from '../task/MemoryNote';
 import { usePreviewUrl } from '../preview/LivePreview';
 import { plural } from '../../lib/format';
 
-export function PlanLine({ plan, error, checking }: { plan: GenPlan | null; error: string | null; checking: boolean }) {
+export function PlanLine({ plan, error, checking, can, onUse }: { plan: GenPlan | null; error: string | null; checking: boolean; can?: (file: string, use: string) => boolean; onUse?: (use: Record<string, string>) => void }) {
   if (error) return <div className="bad" title={error}>{error}</div>;
   if (checking || !plan) return <div>{checking ? 'checking…' : ''}</div>;
   const parts = [`${plural(plan.send, 'new job')}`];
@@ -16,7 +17,7 @@ export function PlanLine({ plan, error, checking }: { plan: GenPlan | null; erro
   if (plan.queued) parts.push(`${plan.queued} already queued`);
   if (plan.failed) parts.push(`${plan.failed} cannot be generated`);
   const more = plan.reasons?.length ? plan.reasons.join('; ') : plan.seeds.length ? `seeds ${plan.seeds.join(', ')}` : '';
-  return <><div><b>{parts[0]}</b>{parts.slice(1).map(p => ` · ${p}`)}</div>{plan.memory ? <small className="warn" data-memory title={plan.memory}>{plan.memory}</small> : <small title={more}>{more}</small>}</>;
+  return <><div><b>{parts[0]}</b>{parts.slice(1).map(p => ` · ${p}`)}</div>{plan.memory ? <MemoryNote note={plan.memory} can={can} onUse={onUse} /> : <small title={more}>{more}</small>}</>;
 }
 
 export function ThumbOrPreview({ src }: { src: string | null }) {

@@ -3804,6 +3804,17 @@
    "ExploreFile": {
     "additionalProperties": false,
     "properties": {
+     "cost": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cost"
+     },
      "folder": {
       "title": "Folder",
       "type": "string"
@@ -3811,6 +3822,11 @@
      "format": {
       "title": "Format",
       "type": "string"
+     },
+     "heavy": {
+      "default": false,
+      "title": "Heavy",
+      "type": "boolean"
      },
      "installed": {
       "anyOf": [
@@ -5704,13 +5720,12 @@
      "memory": {
       "anyOf": [
        {
-        "type": "string"
+        "$ref": "#/components/schemas/MemoryNote"
        },
        {
         "type": "null"
        }
-      ],
-      "title": "Memory"
+      ]
      },
      "prompt_now": {
       "anyOf": [
@@ -9073,6 +9088,29 @@
     "title": "Measure",
     "type": "object"
    },
+   "MemoryNote": {
+    "additionalProperties": false,
+    "description": "What a job will ask of this machine, said before it is queued (forecast.py).",
+    "properties": {
+     "text": {
+      "title": "Text",
+      "type": "string"
+     },
+     "use": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "default": {},
+      "title": "Use",
+      "type": "object"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "title": "MemoryNote",
+    "type": "object"
+   },
    "MergeIn": {
     "properties": {
      "fit": {
@@ -9419,6 +9457,17 @@
       ],
       "title": "Complete"
      },
+     "cost": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cost"
+     },
      "default_for": {
       "default": [],
       "items": {
@@ -9452,6 +9501,11 @@
        }
       ],
       "title": "Folder"
+     },
+     "heavy": {
+      "default": false,
+      "title": "Heavy",
+      "type": "boolean"
      },
      "images": {
       "anyOf": [
@@ -10895,6 +10949,24 @@
      "pinned"
     ],
     "title": "Pinned",
+    "type": "object"
+   },
+   "Planned": {
+    "additionalProperties": false,
+    "description": "What Queue would do, for the windows that only need to know what it asks of the machine.",
+    "properties": {
+     "memory": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MemoryNote"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "title": "Planned",
     "type": "object"
    },
    "PlannedMove": {
@@ -15596,6 +15668,45 @@
     "summary": "Queue"
    }
   },
+  "/api/apply/plan": {
+   "post": {
+    "description": "What the first file's job asks of the machine, with the settings as they are in the window.",
+    "operationId": "plan_api_apply_plan_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ApplyIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Planned"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Plan"
+   }
+  },
   "/api/apply/{iid}": {
    "get": {
     "description": "The template, for the canvas, with this picture or video (or one of its artifacts) in its loader.",
@@ -17965,6 +18076,45 @@
      }
     },
     "summary": "Enhance Submit"
+   }
+  },
+  "/api/enhance/plan": {
+   "post": {
+    "description": "What the first of these images' jobs asks of the machine (the others load the same models, or their own).",
+    "operationId": "enhance_plan_api_enhance_plan_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EnhanceIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Planned"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Enhance Plan"
    }
   },
   "/api/enhance/{kind}": {

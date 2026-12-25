@@ -73,7 +73,20 @@ def browse(source: str, q: str = "", type: str = "", base: str = "", sort: str =
 @router.get("/api/explore/model", response_model=S.ExploreModel)
 def model(source: str, id: str, nsfw: bool = False):
     s = _site(source)
-    return _ask(lambda: s.model(id, adult=_adult(nsfw)))
+    return _costed(_ask(lambda: s.model(id, adult=_adult(nsfw))))
+
+
+def _costed(m: dict) -> dict:
+    """The model with what each of its files costs on this machine and, for one that is too much, the version listed
+    here that is not (any version of the model: a site may list each precision as a version of its own)."""
+    from .. import costs, forecast
+    files = [f for v in m["versions"] for f in v["files"] if f["folder"].split("/")[0] in costs.FOLDERS and f["size"]]
+    for f in files:
+        f["cost"], f["heavy"] = forecast.of_file(f["size"], costs.listed(f["name"], f["folder"], f["size"]))
+    for f in files:
+        if f["heavy"] and (other := costs.lighter(f["name"], files)):
+            f["cost"] += f" {other} takes less."
+    return m
 
 
 @router.get("/api/explore/picture")

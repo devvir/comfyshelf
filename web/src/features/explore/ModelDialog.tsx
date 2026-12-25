@@ -3,6 +3,7 @@
 // A picture opens large over the window (Lightbox), with how it was made where that was shared: a new task
 // from it, or its workflow on the canvas (the whole one where the site or the file kept it, else a plain one
 // made from the prompt and settings).
+import { Costs } from '../models/Costs';
 import { DownloadEnd } from '../downloads/DownloadEnd';
 import { useEffect, useState } from 'react';
 import { Group, Loader, Text } from '../../ui';
@@ -20,6 +21,7 @@ function FileRow({ f, canDownload, downloads }: { f: ModelFile; canDownload: boo
   return <div className={s.file}>
     <span className={s.fileName} title={f.name}>{f.name}</span>
     <Text size="xs" c="dimmed">{[size(f.size), f.format].filter(Boolean).join(' · ')}</Text>
+    <Costs cost={f.cost} heavy={f.heavy} />
     <span className={s.gap} />
     {here ? <Tag tone="info" title={`In ${here}`}>Installed</Tag>
       : d && held(d) ? <span className={s.fileBar}><DownloadProgress d={d} /></span>

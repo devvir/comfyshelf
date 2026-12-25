@@ -103,6 +103,8 @@ class ExploreFile(Out):
     folder: str               # where it would go in the models folder
     installed: str | None     # the folder it is in already, by name
     path: str | None = None
+    cost: str | None = None   # what it takes of a card's memory and of the machine's, in words (costs.py)
+    heavy: bool = False       # more than this machine has
 
 
 class ExploreVersion(Out):

@@ -1,0 +1,5 @@
+.note { display: flex; align-items: center; gap: 8px; min-width: 0; }
+/* two lines at the most: the footer keeps its height, and the whole text is in the tooltip */
+.text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.25; min-width: 0; }
+.note button { flex: none; }
+@media (max-width: 48em) { .note { flex-wrap: wrap; } .text { display: block; } }  /* a phone has no tooltips: the whole text */

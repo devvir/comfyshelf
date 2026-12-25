@@ -142,6 +142,17 @@ class PromptNow(Out):
     images: int            # its images (in the trash and queued too)
 
 
+class MemoryNote(Out):
+    """What a job will ask of this machine, said before it is queued (forecast.py)."""
+    text: str
+    use: dict[str, str] = {}  # a model file it loads -> the version of the same model here that takes less
+
+
+class Planned(Out):
+    """What Queue would do, for the windows that only need to know what it asks of the machine."""
+    memory: MemoryNote | None = None
+
+
 class GenPlan(Out):
     send: int
     seeds: list[int]
@@ -154,7 +165,7 @@ class GenPlan(Out):
     failed: int | None = None
     reasons: list[str] | None = None
     prompt_now: PromptNow | None = None  # the edited prompt is another one already, with values of its own
-    memory: str | None = None  # what the jobs will ask of this machine, when that is worth knowing first (forecast.py)
+    memory: MemoryNote | None = None  # what the jobs will ask of this machine, when that is worth knowing first (forecast.py)
 
 
 class GenResult(Out):

@@ -73,3 +73,34 @@ test('several images selected are enhanced together: the menu counts them and on
   await expect(page.getByText(/^3 Textures jobs queued\./)).toBeVisible();
   await expect.poll(async () => (await waiting(request)).length).toBe(3);
 });
+
+const heavy = { text: 'This job needs about 80 GB of memory, and the machine has 64 GB. It may run slowly or fail.', use: {} as Record<string, string> };
+
+test('Enhance says what a job asks of the machine, for the settings as they stand', async ({ page }) => {
+  await page.route('**/api/enhance/plan', r => r.fulfill({ json: { memory: r.request().postDataJSON().sampling.steps === 77 ? heavy : null } }));
+  const sub = await enhanceMenu(page, 2);
+  await sub.getByRole('menuitem', { name: 'Textures...' }).click();
+  const win = page.getByRole('dialog', { name: /^Enhance · Textures/ }), note = win.locator('[data-memory]');
+  const steps = win.getByLabel('Steps', { exact: true });
+  await expect(steps).toBeVisible();
+  await expect(note).toHaveCount(0);
+  await steps.fill('77');
+  await expect(note).toHaveText(heavy.text);
+  await expect(win.getByRole('button', { name: 'Queue', exact: true })).toBeEnabled();  // said, not forbidden
+  await steps.fill('12');
+  await expect(note).toHaveCount(0);
+});
+
+test("a template's window offers the version of its model that takes less, and puts it in its field", async ({ page }) => {
+  const [big, small] = ['Wan/wan_high_fp16.safetensors', 'Wan/wan_high_fp8_scaled.safetensors'];
+  await page.route(/\/api\/apply\/\d+\/settings\?/, r => r.fulfill({ json: { title: 'Image to video', menu: 'Image to video', missing: [], seed: null, archived: [],
+    settings: [{ name: 'Model', kind: 'COMBO', value: big, options: [big, small] }, { name: 'Steps', kind: 'INT', value: 4 }] } }));
+  await page.route('**/api/apply/plan', r => r.fulfill({ json: { memory: r.request().postDataJSON().values.Model === small ? null : { ...heavy, use: { [big]: small } } } }));
+  const sub = await enhanceMenu(page, 2);
+  await sub.getByRole('menuitem', { name: 'Restore photograph...' }).click();
+  const win = page.getByRole('dialog').filter({ hasText: 'Image to video' });
+  await expect(win.locator('[data-memory]')).toContainText('80 GB');
+  await win.getByRole('button', { name: 'Use the lighter file' }).click();
+  await expect(win.getByLabel('Model', { exact: true })).toHaveValue(/fp8_scaled/);
+  await expect(win.locator('[data-memory]')).toHaveCount(0);
+});

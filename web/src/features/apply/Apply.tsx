@@ -2,16 +2,18 @@
 // box, to change before it is queued for the file, or for each file chosen, and the seeds as New task offers them.
 // Open in canvas shows the whole template with the file in it. The settings come from the template itself
 // (routes/applying.py). Built from the shared task pieces: TaskNotices, ValueField, SeedsPicker, QueueFooter.
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { queryClient } from '../../api/queries';
-import { errorText } from '../../api/client';
+import { client, errorText, ok } from '../../api/client';
 import type { ApplySetting } from '../../api/types';
 import { Dialog, DialogBody, DialogHeader, DialogLayout, FormGrid, FormRow, GhostButton, KeepOriginal, MoreSettings, PointPicker, QueueFooter, SeedsPicker, Thumb, type Point, type Seeds, useDirty, ValueField } from '../../ui';
 import { useStoredOnly } from '../archive/stored';
 import { openApplied } from '../canvas/actions';
 import { whyBlocked } from '../task/blocked';
 import { OpenedWindows, openedWindows, useDraft } from '../task/opened';
+import { MemoryNote } from '../task/MemoryNote';
+import { usePlanned } from '../task/planned';
 import { TaskNotices } from '../task/TaskNotices';
 import { usePicked } from './picked';
 import { useSeedDefaults } from '../task/seeds';
@@ -92,6 +94,13 @@ function Window({ req, close }: { req: ApplyRequest; close: () => void }) {
   const unpicked = fields.find(s => s.points && !pointsOf(s).length);  // where a person is, not clicked yet
   const pick = fields.find(s => s.points), clicked = pick && pointsOf(pick).length ? JSON.stringify(pointsOf(pick)) : null;
   const found = usePicked(req.it.id, req.artifact, blocked ? null : clicked);  // who that click picks (needs the files the window offers)
+  // what the first file's job asks of the machine, as the window stands
+  const ready = !!data && !unpicked;
+  const asked = useMemo(() => ready ? { path: req.path, image_ids: req.ids.slice(0, 1), artifact: req.artifact ?? null, retry: !!req.retry, values: edits } : null,
+    [ready, req, edits]);
+  const { plan } = usePlanned(asked, blocked, (body, signal) => ok(client.POST('/api/apply/plan', { body, signal })));
+  const holds = (f: string) => data?.settings.find(s => valueOf(s) === f);
+  const lighter = (use: Record<string, string>) => setEdits(x => ({ ...x, ...Object.fromEntries(Object.entries(use).flatMap(([f, u]) => { const s = holds(f); return s ? [[s.name, u]] : []; })) }));
   // a setting's row; those the user keeps in More settings are in its own window
   const row = (s: ApplySetting) => s.points
             ? <FormRow key={s.name} label={s.name} tip={s.tip}>
@@ -123,6 +132,7 @@ function Window({ req, close }: { req: ApplyRequest; close: () => void }) {
         busy={busy} onQueue={send} onClose={close}
         action={req.ids.length === 1 && <GhostButton size="compact-sm" onClick={() => { close(); void openApplied(req.it.id, req.path, req.artifact); }}>Open in canvas</GhostButton>}
         status={failed ? <span className="bad">{failed}</span>
+          : plan?.memory ? <MemoryNote note={plan.memory} can={(f, u) => !!holds(f)?.options?.includes(u)} onUse={lighter} />
           : req.ids.length > 1 ? <small>The same settings for each video</small>
           : req.artifact != null ? <small>{req.retry ? 'From the video before this extension' : 'From this earlier version'}</small> : null} />
   </>;

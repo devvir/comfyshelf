@@ -29,6 +29,8 @@ class ModelFile(Out):
     makes_source: str | None = None  # how that was told: set / template / name / family
     default_for: list[str] = []  # the kinds it is used by default for, in its family (defaults.py)
     can_default: bool = False    # it can be: its family is known, and it is no low-noise half of a pair
+    cost: str | None = None         # what it takes of a card's memory and of the machine's (costs.py), in words
+    heavy: bool = False             # more than this machine has
     complete: bool | None = None    # False: shorter than its own header says (a download or copy cut short); None: cannot tell
 
 

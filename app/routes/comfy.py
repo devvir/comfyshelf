@@ -184,6 +184,12 @@ def gen_template(image: int | None = None, prompt: str | None = None, task: str 
     return _errors(run)
 
 
+def _asks(c, graph: dict) -> dict | None:
+    """What a job asks of the machine (forecast.py), told from what the engine said before."""
+    client = context.comfy_client
+    return forecast.of(c, graph, client.models_dir, shelf.model_files(client.known(generate.LISTS)))
+
+
 def _worked(c, body: GenIn) -> dict:
     """The jobs a request asks for (generate.work_out). Nothing here waits on an engine: what it said before is what
     the jobs are checked against (comfy.Client.known). Only its model lists, never given yet, are asked for now."""
@@ -199,7 +205,7 @@ def gen_plan(body: GenIn):
         w = _worked(c, body)
         counts = {k: w[k] for k in ("send", "exist", "trashed", "queued")}
         first = next((p["send"][0]["graph"] for _, p in w["plans"] if p["send"]), None)  # a batch's jobs load the same models
-        counts["memory"] = forecast.of(c, first, context.comfy_client.models_dir) if first else None
+        counts["memory"] = _asks(c, first) if first else None
         if body.image_ids or body.task_ids:
             return {**counts, "seeds": [], "exist_seeds": [], "edits": [], "images": len(w["plans"]), "failed": w["failed"], "reasons": w["reasons"]}
         row, p = w["plans"][0]
@@ -242,6 +248,19 @@ def enhance_info(kind: str, image: int):
     def run():
         c = db.connect()
         return enhance.info(c, generate.template_row(c, image), kind, context.comfy_client)
+    return _errors(run)
+
+
+@router.post("/api/enhance/plan", response_model=S.Planned)
+def enhance_plan(body: EnhanceIn):
+    """What the first of these images' jobs asks of the machine (the others load the same models, or their own)."""
+    def run():
+        c = db.connect()
+        try:
+            graph = enhance.first(c, body.image_ids, body.kind, body.model_dump(exclude={"image_ids", "kind"}), context.comfy_client.known(generate.LISTS))
+        except (generate.GenError, comfymeta.ParseError, ValueError):  # it cannot be queued as it is: the window says why
+            graph = None
+        return {"memory": _asks(c, graph) if graph else None}
     return _errors(run)
 
 
