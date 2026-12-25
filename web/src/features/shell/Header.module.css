@@ -40,3 +40,8 @@
   .brand { font-size: 16px; }
   .space { max-width: 150px; padding: 0 6px; }
 }
+.avatar { position: relative; flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--cs-line); background: var(--cs-panel2); color: var(--cs-ink); cursor: pointer; padding: 0; }
+.avatar:hover { border-color: var(--cs-acc); }
+.initial { font-weight: 700; font-size: 15px; }
+.alert { position: absolute; right: -6px; top: -6px; font-size: 11px; line-height: 1; pointer-events: none; }
+.alert:empty { display: none; }

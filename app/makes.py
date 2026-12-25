@@ -3,7 +3,7 @@
 A family makes what its workflows make: its recipes (text to image) and the templates whose own model is of that
 family, each told by its nodes (converting.kind_of). A model makes what the templates made for it make (the same file
 in any precision, either of a high- and low-noise pair) and what its name says by the usual words (i2v, t2v, ti2v,
-fl2va...), of what its family makes; with neither, everything its family makes. You can say otherwise in Tools > Models, where a family makes more than one kind;
+fl2va...), of what its family makes; with neither, everything its family makes. You can say otherwise in Library > Models, where a family makes more than one kind;
 what you say is kept as a family you set is ("makes:" settings). New task offers the models that make its kind.
 
 Nothing here names a model: the families' kinds come from the workflows there are, and the words from how files

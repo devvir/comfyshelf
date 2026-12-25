@@ -5,6 +5,7 @@
 // app (a window of its own, where the browser lets a page have them): Ctrl+W and Ctrl+T do the same, Ctrl+Tab and
 // Ctrl+Shift+Tab move between tabs, and Ctrl+N does nothing. Alt+Tab and the system's keys are never the page's.
 import { BAR_TABS, TABS, tabOf } from '../../app/tabs';
+import { TOOLS, toolOf } from '../../app/tools';
 import { windowOpen } from '../../store/session';
 import { ui, useUi } from '../../store/ui';
 import { depth } from '../../lib/back';
@@ -28,7 +29,8 @@ function openAddress() {
   const asked = new URLSearchParams(location.hash.slice(1)), tab = asked.get('tab');
   if (!tab || !TABS.some(t => t.id === tab)) return;
   const k = placeOf(tab), v = k && asked.get(k);
-  ui().set({ tab, ...(k && v ? { [k]: v } : {}) });
+  const page = k === 'tool' && v && TOOLS.some(t => t.id === v) ? toolOf(v).page : tab;  // a tool's page (old links say tab=tools for all)
+  ui().set({ tab: page, ...(k && v ? { [k]: v } : {}) });
 }
 openAddress();
 history.replaceState({ ...history.state, ...here() }, '', address());

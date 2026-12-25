@@ -1,4 +1,4 @@
-// Tools > Clean up: what no image uses, by kind, deleted on demand.
+// Library > Clean up: what no image uses, by kind, deleted on demand.
 import { expect, test } from './fixtures';
 
 test('Clean up lists what no image uses, by kind, and deletes it on demand', async ({ page, request }) => {

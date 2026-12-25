@@ -1,4 +1,4 @@
-// Bringing in another ComfyUI's queue (Tools > Import): what waits there, in its own queue or its Queue Manager's,
+// Bringing in another ComfyUI's queue (Library > Import): what waits there, in its own queue or its Queue Manager's,
 // put in ComfyShelf's queue in its order.
 import { useState } from 'react';
 import { Group } from '../../ui';

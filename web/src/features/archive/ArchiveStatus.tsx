@@ -1,4 +1,4 @@
-// The model folders' state at the top of Tools > Models: a folder being set (or why it could not be), what the store
+// The model folders' state at the top of Library > Models: a folder being set (or why it could not be), what the store
 // (the archive or backup folder) holds, reachable or not, the move under way, moves waiting or failed, files that
 // could not be read, and a warning when the models marked Always keep alone are over a main's max size.
 import { useArchive } from '../../api/queries';

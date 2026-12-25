@@ -1,7 +1,7 @@
 """Model folders: where model files are kept, each with a role.
 
 - The built-in folder (models/ in ComfyShelf's folder) is always there, and always a main one.
-- Folders 2 and 3 are optional (./shelf folder N, set from Tools > Models through the builder), usually on other drives.
+- Folders 2 and 3 are optional (./shelf folder N, set from Library > Models through the builder), usually on other drives.
 
 Roles:
 - main: ComfyUI loads from it. Each main may have a max size.

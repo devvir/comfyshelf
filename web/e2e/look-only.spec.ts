@@ -26,6 +26,7 @@ async function userWithAnImage(request: APIRequestContext, browser: Browser): Pr
 async function into(page: Page, name: string) {
   await page.goto('/#tab=gallery');
   await page.getByRole('button', { name: 'Switch space' }).click();
+  await expect(page.getByRole('menu').getByText('View as')).toBeVisible();  // other users' own spaces: root's alone
   await page.getByRole('menuitem', { name: `${name}'s space` }).click();
   await expect(page.getByRole('button', { name: 'Switch space' })).toContainText('(view and delete)');
   await expect(page.getByText('1 image', { exact: true })).toBeVisible();

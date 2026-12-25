@@ -51,7 +51,7 @@ The first start asks three questions, each with a default you keep by pressing E
 
 ## Learn more
 
-The [documentation](docs/README.md) covers every feature and setting. The same pages are in the app, under Help.
+The [documentation](docs/README.md) covers every feature and setting. The same pages are in the app, under Documentation in the menu.
 
 - [Getting started](docs/guide/getting-started.md)
 - [Installing and running](docs/guide/install.md), on Linux, macOS and Windows

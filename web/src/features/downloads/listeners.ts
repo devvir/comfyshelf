@@ -1,6 +1,6 @@
 // Downloads as the server tells them: one started is listed at once, how far each is goes into the list as it is said
 // (download.progress, about once a second), and one that ended is read again, with what lists the models (the canvas's
-// loaders, Enhance's and New task's needs, Tools > Workflows, the models in Tools), whichever tab or window asked for
+// loaders, Enhance's and New task's needs, Library > Workflows, the models in Tools), whichever tab or window asked for
 // it. The list is also read now and then, slowly: a page whose events do not come through still catches up.
 import { K } from '../../api/keys';
 import { queryClient } from '../../api/queries';

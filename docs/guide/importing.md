@@ -12,13 +12,13 @@ your OK, and the source is never changed.
 ## Importing a ComfyUI install
 
 When ComfyShelf finds a ComfyUI install on this computer, the first visit offers to import it. To import one later,
-open Tools > Import and choose the install's folder. From a terminal, run `./shelf import FOLDER`.
+open Library > Import and choose the install's folder. From a terminal, run `./shelf import FOLDER`.
 
 - Models and images on the same disk are hard-linked. They use no extra space, and deleting the ComfyUI folder
   later removes nothing from ComfyShelf.
 - On another disk the files are copied, after a check that there is room.
 - Workflows and input images are copied too.
-- The install's node packs are added to the list in Tools > Node packs, to apply when you choose.
+- The install's node packs are added to the list in Library > Node packs, to apply when you choose.
 
 Nothing in the ComfyUI folder changes.
 
@@ -27,7 +27,7 @@ Nothing in the ComfyUI folder changes.
 Another ComfyShelf can be added to this one: a laptop's library brought to a new machine, or a friend's images and
 models. An import only adds. Nothing in this install is replaced, and nothing in the other one changes.
 
-Both installs must be running, and this machine must reach the other one's page. Open Tools > Import, enter the
+Both installs must be running, and this machine must reach the other one's page. Open Library > Import, enter the
 other install's page address and root's password there, then press Check.
 
 An address on your own network or on Tailscale is reached with http. Any other address is reached with https,
@@ -48,7 +48,7 @@ every kind that has something to bring, or clears them all:
 | Models | Yes | Into the same folders |
 | Workflows and templates | Yes | |
 | Uploads | Yes | The pictures uploaded to the engine |
-| Node packs | Yes | Added to the engine's list. Apply in Tools > Node packs builds them in |
+| Node packs | Yes | Added to the engine's list. Apply in Library > Node packs builds them in |
 | Generation times | Yes | They make the queue's time estimates better |
 | Queued jobs | No | Added at the end of this queue |
 | Images and videos in the trash | No | They stay in the trash here |

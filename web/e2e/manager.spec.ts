@@ -1,13 +1,13 @@
 // The engine's tools (Tools tab): its packs, one found in the list and added, the change applied (the engine rebuilt);
 // model downloads; importing a ComfyUI.
-import { expect, test } from './fixtures';
+import { expect, test, menu } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   page.on('dialog', d => { throw new Error(`native ${d.type()} dialog: ${d.message()}`); });
   page.on('pageerror', e => { throw e; });
   await page.goto('/');
   await expect(page.getByText('28 images')).toBeVisible();
-  await page.getByRole('tab', { name: 'Tools' }).click();
+  await menu(page, 'Library');
   await page.getByRole('navigation', { name: 'Sections' }).getByText('Node packs').click();
 });
 

@@ -6,15 +6,15 @@ order: 42
 
 # Settings
 
-The gear at the top right opens Settings. The settings of a tool, such as Enhance or Convert to video, are in the
-Tools tab, on that tool's own page.
+**Settings** in the menu behind the avatar, at the top right, opens Settings. The settings of a tool, such as
+Enhance or Convert to video, are on that tool's own page, in Tools.
 
 ## How settings work
 
 - A change is saved as soon as you make it. There is no Save button.
 - **Auto**, beside a changed setting, puts it back to its default.
 - Point at a setting's name, which is underlined with dots, to read what it does.
-- On a tool's page in the Tools tab, the search narrows the settings to those whose name or description has the
+- On a tool's page in Tools, the search narrows the settings to those whose name or description has the
   words.
 
 Most settings are the same for everyone, and only root can change them. A few are each user's own, such as the

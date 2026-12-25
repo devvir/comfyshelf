@@ -1,5 +1,5 @@
 // The downloads, behind one button in the top bar, on every tab: every model download goes through the same list
-// (Explore, the canvas's missing models, Enhance's missing files, Tools > Model downloads). The button shows while
+// (Explore, the canvas's missing models, Enhance's missing files, Library > Model downloads). The button shows while
 // a download is on its way, for a while after one ended (RECENT), and while one that failed is in the list.
 import { useDownloads } from '../../api/queries';
 import { bytes } from '../../lib/format';

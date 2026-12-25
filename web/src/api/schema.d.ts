@@ -2737,7 +2737,7 @@ export interface paths {
         };
         /**
          * Partials
-         * @description Downloads that stopped and were never finished: their .part files (Tools > Clean up).
+         * @description Downloads that stopped and were never finished: their .part files (Library > Clean up).
          */
         get: operations["partials_api_manager_partials_get"];
         put?: never;
@@ -3247,7 +3247,7 @@ export interface paths {
         put?: never;
         /**
          * Rewrites
-         * @description Many rewrites, queued at the front in their order (Tools > Prompts). Read them back with GET.
+         * @description Many rewrites, queued at the front in their order (Library > Prompts). Read them back with GET.
          */
         post: operations["rewrites_api_prompting_rewrites_post"];
         delete?: never;

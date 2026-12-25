@@ -1,4 +1,4 @@
-// Tools > Clean up, for root: downloads that stopped and were never finished. Their .part files stay in the models
+// Library > Clean up, for root: downloads that stopped and were never finished. Their .part files stay in the models
 // folder for a Retry, often several GB each; here they are listed and deleted.
 import { useQuery } from '@tanstack/react-query';
 import { client, ok } from '../../api/client';

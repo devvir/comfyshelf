@@ -45,3 +45,9 @@ export async function reaches(target: import('@playwright/test').Locator, x: num
   }, [x, y]);
   expect(top, `a press at (${Math.round(x)}, ${Math.round(y)}) would reach ${top} instead`).toBe('');
 }
+
+/** An entry of the menu behind the avatar at the top right (Tools, Library, Settings, Scan file system...). */
+export async function menu(page: import('@playwright/test').Page, entry: string) {
+  await page.getByRole('banner').getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('menuitem', { name: entry, exact: true }).click();
+}

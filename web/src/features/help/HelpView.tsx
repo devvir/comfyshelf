@@ -1,4 +1,4 @@
-// The Help tab: the documentation (docs/), a menu of its pages by group, a search over every page, and links that
+// Documentation (opened from the menu): the documentation (docs/), a menu of its pages by group, a search over every page, and links that
 // open the page they name. Where you are is the ui store's doc (page#heading), so Back and a bookmark return there.
 import { useEffect, useRef } from 'react';
 import { groups, imageUrl, pageOf, pages, search, slug, target } from '../../docs';

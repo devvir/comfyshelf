@@ -1,6 +1,6 @@
 // The Settings window: its pages, a change saved at once and used by the app, Auto putting the default back, a
 // change the server refuses, and the Tools search over a page of settings.
-import { expect, test, type Page } from './fixtures';
+import { expect, test, type Page, menu } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   page.on('dialog', d => { throw new Error(`native ${d.type()} dialog: ${d.message()}`); });
@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 
 const settings = (page: Page) => page.getByRole('dialog', { name: 'Settings' });
 async function openPage(page: Page, name: string) {
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await menu(page, 'Settings');
   await settings(page).getByRole('tab', { name }).click();
 }
 /** A setting's row: its label and its field. */
@@ -60,7 +60,7 @@ test('a switch shows its new state before the server answers; refused, it goes b
 });
 
 test('the pages of Settings: each opens its own settings; the window closes with Esc and with its close button', async ({ page }) => {
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await menu(page, 'Settings');
   const tabs = settings(page).getByRole('tab');
   for (const want of ['Library', 'Gallery', 'New task']) await expect(tabs.filter({ hasText: want }).first()).toBeVisible();  // (drawn as the window opens)
   await settings(page).getByRole('tab', { name: 'Gallery' }).click();
@@ -70,13 +70,13 @@ test('the pages of Settings: each opens its own settings; the window closes with
   await expect(settings(page).getByText('Full screen fills the monitor', { exact: true })).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(settings(page)).toBeHidden();
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await menu(page, 'Settings');
   await settings(page).getByRole('banner').getByRole('button').last().click();
   await expect(settings(page)).toBeHidden();
 });
 
 test('a page of settings in Tools narrows with the Tools search, and says when nothing matches', async ({ page }) => {
-  await page.getByRole('tab', { name: 'Tools' }).click();
+  await menu(page, 'Tools');
   await page.getByRole('navigation', { name: 'Sections' }).getByText('Auto enhance').click();
   const main = page.locator('main');
   await expect(main.getByRole('combobox', { name: 'Preset' })).toBeVisible();

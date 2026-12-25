@@ -1,4 +1,4 @@
-// How a model download ended, wherever downloads are listed (the top bar's Downloads, Tools > Model downloads): what went wrong in a
+// How a model download ended, wherever downloads are listed (the top bar's Downloads, Library > Model downloads): what went wrong in a
 // sentence, Retry and Remove, and when a site asked for an account key, where to make one and where it goes.
 import { client, errorText, ok } from '../../api/client';
 import { hopeful, over } from '../../api/hopeful';

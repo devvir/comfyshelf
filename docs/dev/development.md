@@ -105,12 +105,15 @@ cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot 
 |---|---|
 | An API area | `app/routes/<name>.py` with `router = APIRouter(dependencies=[may.anyone])`; a route for members or root only adds `dependencies=[may.member]` or `[may.root]` (`app/may.py`) |
 | Something that runs in the background | `app/background/<name>.py` exporting `worker`, a `workers.Loop` or a `workers.Process`; it starts and stops with the server, and `/api/workers` reports it |
-| A tab | `web/src/features/<name>/tab.tsx` exporting `tab: TabDef` (id, label, order, View, optional Badge, optional `place`: the ui store's field that says where in the tab you are, kept in the address and the history); `web/src/app/tabs.ts` finds it |
+| A tab | `web/src/features/<name>/tab.tsx` exporting `tab: TabDef` (id, label, order, View, optional Badge, optional `place`: the ui store's field that says where in the tab you are, kept in the address and the history, optional `opens`: the bar, an icon beside the menu, or the menu); `web/src/app/tabs.ts` finds it |
+| An entry of the menu (the avatar's) | `web/src/features/<name>/menu.tsx` exporting `menu: MenuDef[]` (id, label, section, order, run, optional `who`: root or signed in); `web/src/app/menu.ts` finds them |
+| An item of the status bar | `web/src/features/<name>/status.tsx` exporting `status: StatusDef[]` (id, order, side, View, optional `phone`: on the phone's line, its status page, or neither); `web/src/app/status.ts` finds them |
+| A log in the panel above the status bar | `web/src/features/<name>/log.tsx` exporting `logs: LogDef[]` (id, label, order, View, optional `root`); `web/src/app/logs.ts` finds them |
 | A page of the documentation | `docs/guide/<name>.md` (or `docs/dev/`) starting with front matter: `title`, `group` (its heading in the menu) and `order`; Help shows it, and `docs/README.md` lists it |
 | A kind of field in Settings | `web/src/features/settings/kinds/<name>.tsx` exporting `kind: KindDef` (the field, and how a value reads); the setting itself names its kind in `app/prefs.py` |
 | A window over the page | `web/src/features/<name>/window.tsx` exporting `window: WindowDef` (name, order, View); `web/src/app/windows.ts` finds it |
 | A way to compare two images | `web/src/features/compare/modes/<name>.tsx` exporting `mode: CompareMode` (id, label, order, View, optional Controls and options) |
-| A tool | `web/src/features/<name>/tool.tsx` exporting `tools: ToolDef[]` (id, label, group, order, View, optional Alert); `web/src/app/tools.ts` finds them |
+| A tool | `web/src/features/<name>/tool.tsx` exporting `tools: ToolDef[]` (id, label, page: Tools or Library, group, order, View, optional Alert); `web/src/app/tools.ts` finds them |
 | A settings page of its own | `web/src/features/<name>/settings.tsx` exporting `settingsPages` (like Access); a page of plain fields is a `Page` in `app/prefs.py` (`place="tools"` shows it as a tool instead) |
 | A prompt helper style | `app/prompting/styles/<name>.md`: `label`, `families` and `for` in its front matter, then the instructions the language model gets (yours: the data folder's `prompt_styles/`) |
 | A model source | `app/sources/<name>.py` with `SOURCE = Source(id, label, search)`; it shows in Settings and in every model search |
@@ -129,7 +132,7 @@ cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot 
 ### Documentation
 
 The user guide is `docs/guide/`, and this developer guide is `docs/dev/`. Both are Markdown, read on GitHub and shown
-in the app under Help. Design plans and reviews are in `notes/`, which is not documentation.
+in the app under Documentation, in the menu. Design plans and reviews are in `notes/`, which is not documentation.
 
 - `web/src/docs/` reads the pages at build time: their menu, links between them, pictures in `docs/images/`, and
   search. It is plain TypeScript with no React, so the website can use it as it is.

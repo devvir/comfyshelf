@@ -4,7 +4,7 @@ when ComfyShelf starts and when a download arrives. Files already in a folder st
 user's own order.
 
 The same file already in the family's folder (an import brought it, or it was downloaded twice): the copy in the
-kind's folder is removed. A different file of that name there: neither moves, and Tools > Models lists it.
+kind's folder is removed. A different file of that name there: neither moves, and Library > Models lists it.
 
 Workflows that name the file where it was find it under the same name (shelf.resolve, when a job is handed to the
 engine), so nothing made before the move stops working."""

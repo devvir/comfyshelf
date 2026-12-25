@@ -1,14 +1,18 @@
-// The Tools tab's tools: each feature with tools has a tool.tsx exporting `tools` (ToolDefs), found here by file
-// name. A new tool is one new file (or one more entry in its feature's tool.tsx); nothing else changes.
-// Tools work on your things (models, workflows, prompts, the engine); settings (the gear) are taste, and don't
-// depend on what you have.
+// The tools of the Tools and Library pages: each feature with tools has a tool.tsx exporting `tools` (ToolDefs),
+// found here by file name. A new tool is one new file (or one more entry in its feature's tool.tsx); nothing else
+// changes. Library holds what you have (models, workflows, prompts, node packs); Tools what works on it (Enhance,
+// Inspect, ComfyUI). Settings are taste, and don't depend on what you have.
 import type { ComponentType } from 'react';
 import { useUi } from '../store/ui';
+
+export type ToolPage = 'tools' | 'library';
 
 export interface ToolDef {
   id: string;
   label: string;
-  /** Its heading in the sidebar ("Your library", "Engine"). */
+  /** The page it is on: Tools or Library (each a tab, opened from the menu). */
+  page: ToolPage;
+  /** Its heading in the page's sidebar ("Your library", "Engine"). */
   group: string;
   /** Top to bottom, smallest first (groups by their first tool). */
   order: number;
@@ -31,9 +35,9 @@ export const TOOLS: ToolDef[] = Object.values(found).flatMap(m => m.tools).sort(
 /** The tool with this id (the first, for one that no longer exists). */
 export const toolOf = (id: string | null | undefined): ToolDef => TOOLS.find(t => t.id === id) ?? TOOLS[0];
 
-/** The tools by group, in order. */
-export function toolGroups(): { group: string; tools: ToolDef[] }[] {
+/** A page's tools by group, in order. */
+export function toolGroups(page: ToolPage): { group: string; tools: ToolDef[] }[] {
   const out: { group: string; tools: ToolDef[] }[] = [];
-  for (const t of TOOLS) (out.find(g => g.group === t.group) ?? out[out.push({ group: t.group, tools: [] }) - 1]).tools.push(t);
+  for (const t of TOOLS.filter(x => x.page === page)) (out.find(g => g.group === t.group) ?? out[out.push({ group: t.group, tools: [] }) - 1]).tools.push(t);
   return out;
 }

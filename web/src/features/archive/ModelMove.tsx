@@ -1,4 +1,4 @@
-// A model's own store controls, in its row of Tools > Models: Always keep, and moving it to the archive or backup
+// A model's own store controls, in its row of Library > Models: Always keep, and moving it to the archive or backup
 // folder, or back. A model with a move asked for shows that move instead, until it is done (the moves list is the
 // one source).
 import { useArchive } from '../../api/queries';

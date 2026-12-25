@@ -1,16 +1,16 @@
-// The Tools tab: your library (models, workflows, prompts) and the engine (node packs, downloads, ComfyUI, import),
-// a sidebar of the tools found in app/tools.ts.
-import { toolGroups, toolOf } from '../../app/tools';
+// The Tools and Library pages: a sidebar of their tools (app/tools.ts), and the open one. One search for the page
+// narrows the open tool's list (a tool without a list has nothing to search).
+import { toolGroups, toolOf, TOOLS, type ToolPage } from '../../app/tools';
 import { goTool } from '../../app/nav';
 import { useUi } from '../../store/ui';
 import { ErrorBoundary, NavLayout, TextField } from '../../ui';
 
-export function ToolsView() {
-  const tool = toolOf(useUi(u => u.tool));
-  const groups = toolGroups().map(g => ({ title: g.group, items: g.tools.map(t => ({ key: t.id, label: t.label, extra: t.Alert && <t.Alert /> })) }));
+export function ToolsView({ page }: { page: ToolPage }) {
+  const picked = toolOf(useUi(u => u.tool));
+  const tool = picked.page === page ? picked : TOOLS.find(t => t.page === page)!;  // the page's first, for one of the other page
+  const groups = toolGroups(page).map(g => ({ title: g.group, items: g.tools.map(t => ({ key: t.id, label: t.label, extra: t.Alert && <t.Alert /> })) }));
   const q = useUi(u => u.toolq), set = useUi(u => u.set);
-  // one search for the tab: it narrows the open tool's list (a tool without a list has nothing to search)
-  const search = <TextField size="xs" type="search" data-find="tools" aria-label="Search tools" value={q} onChange={v => set({ toolq: v })}
+  const search = <TextField size="xs" type="search" data-find="tools" aria-label={`Search ${page}`} value={q} onChange={v => set({ toolq: v })}
     placeholder={tool.search ? `Search ${tool.search}` : 'Nothing to search here'} disabled={!tool.search} />;
   return <NavLayout groups={groups} value={tool.id} onChange={goTool} top={search}>
     <ErrorBoundary key={tool.id} name={tool.label}><tool.View /></ErrorBoundary>

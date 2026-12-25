@@ -3,7 +3,11 @@
 import { useEffect, useRef } from 'react';
 import { create } from 'zustand';
 import type { JobState } from '../../api/types';
-import { toast } from '../../ui';
+import { K } from '../../api/keys';
+import { client, ok } from '../../api/client';
+import { queryClient } from '../../api/queries';
+import { useSession } from '../../store/session';
+import { toast, toastError } from '../../ui';
 
 export const LABEL: Record<string, string> = { scan: 'Scanning', move: 'Filing', 'scan+move': 'Rescanning', watch: 'Scanning' };
 const DONE: Record<string, string> = { scan: 'scan', move: 'filing', 'scan+move': 'rescan', watch: 'scan' };
@@ -51,4 +55,13 @@ export function useJobToasts(j: JobState | undefined): void {
 export function useJobShown(j: JobState | undefined): boolean {
   const lingering = linger(l => l.on);
   return !!j && !j.auto && (j.running || lingering);
+}
+
+/** Starts a shelf job (a scan, a move). dryRun: a move only planned, its plan shown in the library log. */
+export async function runJob(name: string, dryRun = false) {
+  try {
+    await ok(client.POST('/api/jobs/{name}', { params: { path: { name }, query: { dry_run: dryRun } } }));
+    if (dryRun) useSession.getState().set({ log: 'library' });
+    queryClient.invalidateQueries({ queryKey: [K.jobs] });
+  } catch (e) { toastError(e); }
 }

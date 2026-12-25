@@ -1,7 +1,7 @@
 // A phone: the tabs along the bottom, the filters as a sheet, Select mode and a long press in place of
 // Ctrl+click and right-click, the side panel and windows filling the screen, the canvas held back.
 import { devices } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, test, menu } from './fixtures';
 
 test.use({ ...devices['iPhone 13'], defaultBrowserType: 'chromium' });
 
@@ -129,7 +129,7 @@ test('the gallery on a phone: tab bar, filters sheet, Select mode, a long press,
   await expect(page.getByText('The canvas needs a large screen')).toBeVisible();
   await page.getByRole('button', { name: 'Open the canvas anyway' }).click();
   await expect(page.getByText('Empty workflow')).toBeVisible();
-  await page.getByRole('button', { name: 'Settings' }).click();  // windows fill the screen
+  await menu(page, 'Settings');  // windows fill the screen
   const win = page.getByRole('dialog');
   await expect(win).toBeVisible();
   expect((await win.boundingBox())!.width).toBe(390);

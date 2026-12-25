@@ -1,6 +1,6 @@
 # ComfyShelf documentation
 
-The same pages are in the app, under Help.
+The same pages are in the app, under Documentation in the menu.
 
 ## Start
 
@@ -26,7 +26,7 @@ The same pages are in the app, under Help.
 - [Models](guide/models.md)
 - [The queue and the GPUs](guide/queue.md)
 - [The canvas](guide/canvas.md)
-- [The Tools tab](guide/tools.md)
+- [The menu, Tools and Library](guide/tools.md)
 
 ## Setup
 

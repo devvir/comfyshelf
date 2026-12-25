@@ -1,4 +1,4 @@
-// Many prompts rewritten at once (Tools > Prompts): each one's result to read and correct, then kept, so the
+// Many prompts rewritten at once (Library > Prompts): each one's result to read and correct, then kept, so the
 // prompt helper learns from the corrections, and copied to be used elsewhere (one prompt per line).
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';

@@ -2789,7 +2789,7 @@ def test_waiting_jobs_are_read_for_the_gallery_only_when_asked():
 
 
 def test_a_model_is_deleted_from_the_models_folder_unless_the_queue_needs_it(tmp_path, monkeypatch):
-    """Tools > Models, Delete: the file goes from the models folder. Refused while a job in the queue loads it, and
+    """Library > Models, Delete: the file goes from the models folder. Refused while a job in the queue loads it, and
     for a name that points outside the folder."""
     import app.web as web
     from app import comfy, context, jobqueue
@@ -3279,7 +3279,7 @@ def test_the_model_archive_routes(monkeypatch, tmp_path):
     import app.web as web
     with TestClient(web.app) as c:
         r = c.post("/api/archive/move", json={"rels": ["checkpoints/SDXL/x.safetensors"], "action": "archive"})
-        assert r.status_code == 409 and "Tools > Models > Folders" in r.json()["detail"]
+        assert r.status_code == 409 and "Library > Models > Folders" in r.json()["detail"]
         from app import folders
         monkeypatch.setenv("MODELS2_ID", "abc")
         monkeypatch.setenv("MODELS2_DIR", "/mnt/archive/models")

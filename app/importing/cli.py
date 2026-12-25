@@ -1,5 +1,5 @@
 """./shelf import ADDRESS: the import of another ComfyShelf from the terminal (notes/design/import.md, section 7). It asks
-this install's own page to do it, as Tools > Import does, signed in as root (whoever runs it here runs ComfyShelf).
+this install's own page to do it, as Library > Import does, signed in as root (whoever runs it here runs ComfyShelf).
 The questions are asked here, each with its suggested answer as the default; without a terminal, those answers are
 taken."""
 from __future__ import annotations
@@ -101,7 +101,7 @@ def run(port: int, address: str, only: str | None, also: str | None) -> int:
     here = Here(port)
     now = here.call("GET", "/api/import")
     if now and now["stage"] in RUNNING:
-        raise SystemExit("An import is running already. Its progress is in Tools > Import.")
+        raise SystemExit("An import is running already. Its progress is in Library > Import.")
     password = getpass.getpass("Root's password on the other ComfyShelf (Enter if it has none): ") if sys.stdin.isatty() else sys.stdin.readline().rstrip("\n")
     print(f"Checking {address}...")
     here.call("POST", "/api/import/check", {"address": address, "password": password})

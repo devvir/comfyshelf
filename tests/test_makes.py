@@ -1,5 +1,5 @@
 """What a model makes (makes.py): told by the templates made for it and the words of its name, of what its family's
-workflows make; said otherwise in Tools > Models, and followed by New task's model list."""
+workflows make; said otherwise in Library > Models, and followed by New task's model list."""
 from app import db, makes
 from tests.test_generate import env  # noqa: F401 - the fixture
 

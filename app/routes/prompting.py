@@ -77,7 +77,7 @@ def rewrite(body: S.RewriteBody):
 
 @router.post("/api/prompting/rewrites", response_model=list[S.PromptRewrite], dependencies=[may.adds])
 def rewrites(body: S.RewritesBody):
-    """Many rewrites, queued at the front in their order (Tools > Prompts). Read them back with GET."""
+    """Many rewrites, queued at the front in their order (Library > Prompts). Read them back with GET."""
     if not _here():
         raise HTTPException(422, f"The prompt helper needs the model {prompting.MODEL}. Download it from the prompt helper.")
     texts = [t.strip() for t in body.texts if t.strip()][:200]

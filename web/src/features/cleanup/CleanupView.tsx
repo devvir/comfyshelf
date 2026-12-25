@@ -1,4 +1,4 @@
-// Tools > Clean up: what nothing in the space uses any more (no kept, trashed or queued image), listed by kind and
+// Library > Clean up: what nothing in the space uses any more (no kept, trashed or queued image), listed by kind and
 // deleted on demand (app/cleanup.py).
 import { useQuery } from '@tanstack/react-query';
 import { client, ok } from '../../api/client';

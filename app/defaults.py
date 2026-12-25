@@ -1,5 +1,5 @@
 """The model you use by default for a family and what it makes: "use this one when something needs a Wan 2.2 image to
-video model". Set in Tools > Models (Use by default). A template, a Convert to video entry, Extend or New task that
+video model". Set in Library > Models (Use by default). A template, a Convert to video entry, Extend or New task that
 needs a model of that family and kind starts on yours instead of the file the template names; the template is left
 as it is, and its list still offers every model.
 
@@ -49,7 +49,7 @@ def for_slot(c, file: str, have: list[str], picks: dict[tuple[str, str], str] | 
     if not picks:
         return None
     from . import shelf
-    fam = shelf.family_of(c, file)  # what the user set counts (Tools > Models)
+    fam = shelf.family_of(c, file)  # what the user set counts (Library > Models)
     if not fam:
         return None
     kinds, _how = makes.of(file, fam, makes.overrides(c))

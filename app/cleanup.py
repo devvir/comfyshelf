@@ -1,4 +1,4 @@
-"""Clean up: what a space keeps that no image uses any more, found and deleted on demand (Tools > Clean up).
+"""Clean up: what a space keeps that no image uses any more, found and deleted on demand (Library > Clean up).
 
 An image uses something while it is in the space at all: kept, in the trash, missing its file, being made, or
 waiting in the queue as a job. What none of them uses is unused:

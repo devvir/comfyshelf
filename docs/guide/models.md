@@ -28,7 +28,7 @@ Some common setups:
 - Two fast drives: the built-in folder and folder 2, both mains.
 - No room to spare: a main with a max size, and an archive on another drive.
 
-**Setting up a folder.** In Tools > Models, Folders, set the folder and its role under **Folder 2** or **Folder 3**.
+**Setting up a folder.** In Library > Models, Folders, set the folder and its role under **Folder 2** or **Folder 3**.
 Use a folder on the machine, such as `/mnt/storage/models`. ComfyShelf creates the folder when it is on a drive of
 its own. A folder on the system disk must exist already, because it could be where a drive that is not mounted
 belongs. Your user must be able to write to the folder. Saving restarts ComfyShelf, which takes a moment.
@@ -37,7 +37,7 @@ To stop using a folder, clear the field. Its models stay in the folder. Changing
 the new one. Between two drives this takes as long as copying them. A model the new folder already has is not copied
 again.
 
-| Setting (Tools > Models, Folders) | Default |
+| Setting (Library > Models, Folders) | Default |
 |---|---|
 | Built-in folder: Max size | 0 GB (no limit) |
 | Folder 2, Folder 3: Folder | empty (off) |
@@ -66,8 +66,8 @@ long, the larger moves first.
   downloaded is therefore among the last to move. The models that were already there when ComfyShelf first looked,
   on an install or an import, count as there long before.
 - Two kinds of model stay: those marked **Always keep**, and those a job in the queue needs, which move once the job
-  has run. When these alone keep a main over its max size, Tools > Models says so.
-- With no archive or backup folder, Tools > Models only warns that the main is full.
+  has run. When these alone keep a main over its max size, Library > Models says so.
+- With no archive or backup folder, Library > Models only warns that the main is full.
 
 **With a backup.** Every model in the mains gets a copy in the backup, made in the background. A model taken out of
 a full main is only deleted from the main, once the backup holds the same file. Bringing it back is a copy.
@@ -75,31 +75,31 @@ a full main is only deleted from the main, once the backup holds the same file. 
 **With an archive.** The space is divided. A model taken out of a main moves to the archive, and one brought back
 leaves the archive.
 
-**By hand.** Tools > Models lists every model in its family, wherever its file is. Each row shows the model's size,
+**By hand.** Library > Models lists every model in its family, wherever its file is. Each row shows the model's size,
 when it last made an image, and where it is: a main folder, also the archive or backup, or only the archive or
 backup. Root sees the moves that apply on each row: **Archive** (or **To backup**) for a model in a main folder, and
 **Restore** for one only in the archive or backup. A model that a queued job needs is not moved.
 
 **Always keep.** The pin in a model's row keeps it in its main, whatever the max size. Pinning a model that only the
 archive or backup has copies it back to a main at once. When the models marked Always
-keep alone take more than a main's max size, Tools > Models shows a warning.
+keep alone take more than a main's max size, Library > Models shows a warning.
 
 **Model folders of node packs.** Every folder in the built-in folder is a model folder, including those node
 packs make (such as `ipadapter`). Folders 2 and 3 use the same names. A models folder copied whole into the archive
 or backup (`backup/models/loras/...`) is shown with **Move into place**.
 
 **Checking files.** ComfyShelf reads the first few kilobytes of each stored file, where the file says how long it
-should be. A file shorter than that was cut short while being copied, and is never brought back. Tools > Models lists
+should be. A file shorter than that was cut short while being copied, and is never brought back. Library > Models lists
 it with **Find in Explore** and **Delete**. Before deleting a
 model from a main, ComfyShelf reads both copies whole to make sure they are the same file.
 
 **Verify stored files in the background** reads every stored file whole once, when nothing else is waiting. This
-takes hours for a large backup, so it is off by default. A file that cannot be read is shown in Tools > Models with
+takes hours for a large backup, so it is off by default. A file that cannot be read is shown in Library > Models with
 the reason.
 
 **When a drive is not there.** Folders 2 and 3 hold a marker file named `.comfyshelf-folder`. Do not delete it.
 ComfyShelf uses a folder only where it finds the marker, so a drive that is not mounted is never mistaken for an
-empty folder. Moves wait until the drive is back, and Tools > Models says the folder cannot be reached. Root also
+empty folder. Moves wait until the drive is back, and Library > Models says the folder cannot be reached. Root also
 gets a notification, once each time this happens while moves are waiting. The drive can be mounted after ComfyShelf
 has started.
 
@@ -114,7 +114,7 @@ HiDream, Lumina 2, Anima and Kandinsky 5. The Workflows tab shows the full list.
 ### A model's family, and what it makes
 
 ComfyShelf tells a model's family from its folder or its name. If it guesses wrong, or cannot tell, choose the family
-in Tools > Models, in the model's row.
+in Library > Models, in the model's row.
 
 Some families make more than one kind of thing. Wan, for example, has models for text to video and others for image
 to video. For a model of such a family, the row also says what the model makes: from the templates made for it, from
@@ -127,7 +127,7 @@ Many text encoders and VAEs come in several versions: the same file in another p
 or a remix of it. A workflow that names one version uses another one you have, without asking you to download
 anything.
 
-When you have more than one version, Tools > Models, under Others, shows **Use by default** on each of them. Press it
+When you have more than one version, Library > Models, under Others, shows **Use by default** on each of them. Press it
 on the one you want. Every workflow ComfyShelf builds then uses it in place of its other versions: New task, Convert
 to video, Enhance and the templates' windows. A workflow you open on the canvas is left as it is. New task also shows
 **Text encoder** and **VAE** settings, to pick another version for one job.
@@ -135,7 +135,7 @@ to video, Enhance and the templates' windows. A workflow you open on the canvas 
 ### A default model for a family
 
 A template names the model it was made with, such as Wan 2.2's own image to video files. To use another model
-instead, such as a finetune or a GGUF, press **Use by default** on its row in Tools > Models. Every template of that
+instead, such as a finetune or a GGUF, press **Use by default** on its row in Library > Models. Every template of that
 family that makes the same kind of thing then starts on your model: Convert to video, Extend, Enhance and the
 templates' windows, and New task with a template. The template itself is not changed, and its list still offers every
 model, so you can pick another one for a single job.
@@ -225,7 +225,7 @@ what it had fetched.
 Civitai which model has that fingerprint. Only the fingerprint is sent. An identified model shows its picture, its
 version and an Update mark when Civitai has a newer version. Its card opens the model, where the newer file can be
 downloaded. A file Civitai does not know stays listed by its name. Identified LoRAs also show their trigger words
-in Tools > Models.
+in Library > Models.
 
 Some files need an account at the site. Put the site's token in Settings > ComfyUI; both sites give one for free.
 

@@ -22255,7 +22255,7 @@
     "summary": "Delete Partials"
    },
    "get": {
-    "description": "Downloads that stopped and were never finished: their .part files (Tools > Clean up).",
+    "description": "Downloads that stopped and were never finished: their .part files (Library > Clean up).",
     "operationId": "partials_api_manager_partials_get",
     "responses": {
      "200": {
@@ -23671,7 +23671,7 @@
     "summary": "Read Many"
    },
    "post": {
-    "description": "Many rewrites, queued at the front in their order (Tools > Prompts). Read them back with GET.",
+    "description": "Many rewrites, queued at the front in their order (Library > Prompts). Read them back with GET.",
     "operationId": "rewrites_api_prompting_rewrites_post",
     "requestBody": {
      "content": {

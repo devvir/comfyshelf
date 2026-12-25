@@ -311,7 +311,7 @@ def download_cancel(did: str):
 
 @router.get("/api/manager/partials", response_model=list[S.PartialDownload], dependencies=[may.root])
 def partials():
-    """Downloads that stopped and were never finished: their .part files (Tools > Clean up)."""
+    """Downloads that stopped and were never finished: their .part files (Library > Clean up)."""
     return manager.partials()
 
 

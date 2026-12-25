@@ -4,7 +4,7 @@ With a backup, every model of the mains gets a copy there in the background: a m
 then only deleted from it, and bringing one back is a copy. With an archive, space is divided: a model pushed out
 leaves the main, and one brought back leaves the archive.
 
-Moves are asked for (Tools > Models, a missing model a job needs, a model a job loaded from the store, a full main)
+Moves are asked for (Library > Models, a missing model a job needs, a model a job loaded from the store, a full main)
 and done one at a time by the worker (background/archive.py), never inside a request. A move that finds the store
 unreachable waits for it; root is told once per outage. model_archive lists what the store holds, so a stored model
 is known while its drive cannot be read."""
@@ -533,7 +533,7 @@ def work() -> None:
     global _told_unreachable, _limit_checked
     from . import db
     c = db.connect()
-    _use_round(c)  # Last used, for Tools > Models and the max sizes: with or without a store
+    _use_round(c)  # Last used, for Library > Models and the max sizes: with or without a store
     _apply_folder(c)
     if not configured():
         return

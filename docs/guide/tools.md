@@ -1,21 +1,42 @@
 ---
-title: The Tools tab
+title: The menu, Tools and Library
 group: Engine
 order: 33
 ---
 
-# The Tools tab
+# The menu, Tools and Library
 
-Tools work on your own models, workflows, prompts and engine. Preferences are in Settings, behind the gear.
+The tabs along the top are Start, Gallery, Queue, Canvas and Explore. Everything else is in the menu behind the
+avatar at the top right. The film icon beside it opens the video editor.
 
-| Group | Tools |
+## The menu
+
+| Entry | What it does |
 |---|---|
-| Your library | Models, Workflows, Prompts, Clean up |
-| Image tools | Enhance, Auto enhance, Convert to video, Inspect |
-| The engine | Node packs, Model downloads, ComfyUI (Start, Stop, Restart), Import |
+| Tools | Opens the Tools page. |
+| Library | Opens the Library page. |
+| Settings | Opens Settings. |
+| Scan file system | Finds files added, moved or deleted outside ComfyShelf. Only root sees it. |
+| Restart engine | Restarts ComfyUI. Any running job is cancelled. Only root sees it. |
+| Update | Opens Tools > ComfyUI, to update ComfyUI. Only root sees it. |
+| Documentation | Opens this guide. |
+| Log out | Signs you out. Shown when ComfyShelf asks for a password. |
 
-The search above the tools narrows the open tool's list: models, workflows, prompts, node packs, downloads, or the
-settings of Enhance and Auto enhance. Every word typed must appear, as in every search (see
+A mark on the avatar means that a tool wants something looked at. The same mark shows beside that tool.
+
+## Tools and Library
+
+**Library** holds what you have. **Tools** holds what works on it.
+
+| Page | Group | Tools |
+|---|---|---|
+| Library | Your library | Models, Workflows, Prompts, Clean up |
+| Library | The engine | Node packs, Model downloads, Import |
+| Tools | Image tools | Enhance, Auto enhance, Convert to video, Inspect |
+| Tools | The engine | ComfyUI (Start, Stop, Restart) |
+
+The search above a page's tools narrows the open tool's list: models, workflows, prompts, node packs, downloads, or
+the settings of Enhance and Auto enhance. Every word typed must appear, as in every search (see
 [Typing to find](gallery.md#typing-to-find)). The search stays as you move between tools.
 
 The engine's tools share a bar. It shows the state of the build and its log, and has the Apply button.

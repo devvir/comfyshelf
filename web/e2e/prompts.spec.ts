@@ -1,4 +1,4 @@
-// Tools > Prompts: picking prompts to name them.
+// Library > Prompts: picking prompts to name them.
 import { expect, test } from './fixtures';
 
 test('prompts are picked as in any list: Shift+click a range, Select all, and named together', async ({ page }) => {

@@ -8,13 +8,19 @@ describe('tabs', () => {
     expect(new Set(TABS.map(t => t.id)).size).toBe(TABS.length);
   });
   it('an unknown one is the first', () => expect(tabOf('gone').id).toBe('start'));
+  it('the bar: Start, Gallery, Queue, Canvas, Explore; the rest from the menu or an icon', async () => {
+    const { BAR_TABS } = await import('../tabs');
+    expect(BAR_TABS.map(t => t.id)).toEqual(['start', 'gallery', 'queue', 'canvas', 'explore']);
+  });
 });
 
 describe('tools', async () => {
   const { TOOLS, toolGroups, toolOf } = await import('../tools');
-  it('are found from features/*/tool.tsx, grouped, each once', () => {
-    expect(toolGroups().map(g => [g.group, g.tools.map(t => t.id)])).toEqual([
-      ['Your library', ['models', 'workflows', 'prompts', 'cleanup']], ['Image tools', ['enhance', 'auto', 'convert', 'inspect']], ['Engine', ['packs', 'downloads', 'comfyui', 'import']]]);
+  it('are found from features/*/tool.tsx, each on its page, grouped, each once', () => {
+    expect(toolGroups('library').map(g => [g.group, g.tools.map(t => t.id)])).toEqual([
+      ['Your library', ['models', 'workflows', 'prompts', 'cleanup']], ['Engine', ['packs', 'downloads', 'import']]]);
+    expect(toolGroups('tools').map(g => [g.group, g.tools.map(t => t.id)])).toEqual([
+      ['Image tools', ['enhance', 'auto', 'convert', 'inspect']], ['Engine', ['comfyui']]]);
     expect(new Set(TOOLS.map(t => t.id)).size).toBe(TOOLS.length);
     expect(toolOf(undefined).id).toBe('models');
   });

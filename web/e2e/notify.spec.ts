@@ -1,6 +1,6 @@
 // The app on this device: installable (its manifest, its service worker), a notification's place opened from the
 // address, and Settings > App and notifications: what each user is told about.
-import { expect, test } from './fixtures';
+import { expect, test, menu } from './fixtures';
 
 test('installable: the manifest and the service worker', async ({ page, request }) => {
   const m = await (await request.get('/manifest.webmanifest')).json();
@@ -19,7 +19,7 @@ test("a notification's place: the address opens that tab, then reads as the tab'
 
 test('Settings > App and notifications: the events to be told about, kept', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await menu(page, 'Settings');
   const settings = page.getByRole('dialog', { name: 'Settings' });
   await settings.getByRole('tab', { name: 'App and notifications' }).click();
   await expect(settings.getByText('Notify me about')).toBeVisible();
@@ -31,7 +31,7 @@ test('Settings > App and notifications: the events to be told about, kept', asyn
   await expect(each).toBeChecked();  // at once, before the server answers
   await saved;  // kept: only then is a reload sure to find it
   await page.reload();
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await menu(page, 'Settings');
   await settings.getByRole('tab', { name: 'App and notifications' }).click();
   await expect(settings.getByLabel('Each job done')).toBeChecked();
   await settings.getByLabel('Each job done').click();
@@ -68,9 +68,9 @@ test('keys and the mouse stay in the app: Back goes to the tab before, never out
   const tab = (name: RegExp) => page.locator('#root').getByRole('tab', { name });
   await expect(tab(/Gallery/)).toHaveAttribute('aria-selected', 'true');
   await tab(/Queue/).click();
-  await page.keyboard.press('Alt+3');  // the third tab
-  const third = page.locator('#root').getByRole('tab').nth(2);
-  await expect(third).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Alt+4');  // the fourth tab
+  const fourth = page.locator('#root').getByRole('tab').nth(3);
+  await expect(fourth).toHaveAttribute('aria-selected', 'true');
   await page.goBack();  // the browser's Back: the tab before
   await expect(tab(/Queue/)).toHaveAttribute('aria-selected', 'true');
   await page.evaluate(() => document.body.dispatchEvent(new MouseEvent('mouseup', { button: 3, bubbles: true })));  // the mouse's Back button
@@ -79,7 +79,7 @@ test('keys and the mouse stay in the app: Back goes to the tab before, never out
   await expect(page).toHaveURL(/127\.0\.0\.1/);
   await expect(tab(/Gallery/)).toHaveAttribute('aria-selected', 'true');
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorX)).toBe('none');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await menu(page, 'Settings');
   const settings = page.getByRole('dialog', { name: 'Settings' });
   await settings.getByRole('tab', { name: 'App and notifications' }).click();
   await settings.getByLabel('Keep browser shortcuts inside ComfyShelf').click();  // off: the browser keeps its keys

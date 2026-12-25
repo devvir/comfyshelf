@@ -62,21 +62,21 @@ A Wan model starts either from text (T2V in its name) or from a picture (I2V). N
 workflow start from different things.
 
 **Families.** A model's family comes from its folder, such as `SDXL/`, `Pony/` or `Flux.2/`, then from its file
-name. Set it by hand in Tools > Models when ComfyShelf guesses wrong.
+name. Set it by hand in Library > Models when ComfyShelf guesses wrong.
 
 **Family folders.** Models are kept in a folder per family, such as `checkpoints/SDXL/` or `loras/Pony/`. When
 ComfyShelf starts, a model sitting directly in `checkpoints/`, `diffusion_models/` or `loras/` moves into its
 family's folder, if its family is known. Files you keep in folders of your own are left where they are.
 
-- A file whose family is unknown stays where it is. Set its family in Tools > Models and it moves at the next start.
+- A file whose family is unknown stays where it is. Set its family in Library > Models and it moves at the next start.
 - When the family's folder already holds the same file, the extra copy is removed.
-- When it holds a different file with the same name, neither moves. Tools > Models lists these files.
+- When it holds a different file with the same name, neither moves. Library > Models lists these files.
 - A file in `checkpoints/` that holds only a diffusion model, with no VAE and no text encoder, goes to
   `diffusion_models/` instead. Sites often label these files as checkpoints.
 
 Workflows and images made before a move keep working. ComfyShelf finds the file under the same name in its new folder.
 
-**Deleting a model.** Root can delete a model file in Tools > Models with the bin at the end of its row. The file is
+**Deleting a model.** Root can delete a model file in Library > Models with the bin at the end of its row. The file is
 removed from the models folder for good. Images made with it stay in the gallery. A model that queued jobs still
 need cannot be deleted until those jobs are cancelled or done.
 
@@ -153,7 +153,7 @@ The image's tags show in the empty field until you type.
 offers the first to download. A description takes a few seconds and says what is visible: the subject, the
 setting, the light and the style. For a video that starts from the picture, add what moves and how the camera moves.
 
-**For many prompts**, select them in Tools > Prompts and click **Rewrite...**. Each result can be corrected. **Keep
+**For many prompts**, select them in Library > Prompts and click **Rewrite...**. Each result can be corrected. **Keep
 all** keeps them, and **Copy all** copies them, one per line.
 
 **It learns from you.** Every prompt you use or keep is remembered with what you asked for. The next rewrites in

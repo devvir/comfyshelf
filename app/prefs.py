@@ -209,7 +209,7 @@ class Archiving(Section):
         ("auto", "First main with room"), ("1", "Built-in folder"), ("2", "Folder 2"), ("3", "Folder 3")), tip='The main folder new downloads go to. First main with room picks the first main folder under its max size.')
 
 
-class Models(Page):  # shown in Tools > Models, beside the models it acts on
+class Models(Page):  # shown in Library > Models, beside the models it acts on
     model_config = page("Models", "library", "tools")
     builtin: BuiltinFolder = section(BuiltinFolder, "Built-in folder")
     folder2: ExtraFolder = section(ExtraFolder, "Folder 2")
