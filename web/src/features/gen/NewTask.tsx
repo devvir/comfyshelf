@@ -25,7 +25,7 @@ import {
 } from '../../ui';
 import { galleryItems, useGalleryPage } from '../gallery/useGallery';
 import { isVideo, plural, shortName } from '../../lib/format';
-import { again as changesAgain, carry, filled, formFrom, keep, type Kept, lorasOut, promptChanged, sameLoras, type Form } from './form';
+import { again as changesAgain, carry, filled, formFrom, keep, slim, type Draft, type Kept, lorasOut, promptChanged, sameLoras, type Form } from './form';
 import { lengthened, workflowFor } from './length';
 import { LengthRow } from './LengthRow';
 import { OpenWorkflow, PassSettings, PlanLine, ThumbOrPreview } from './parts';
@@ -33,7 +33,7 @@ import { useInMore } from '../task/more';
 import { PromptPager } from '../detail/prompt';
 import { keepsOrChanges } from './promptNow';
 import { usePlan } from './usePlan';
-import { OpenedWindows, openedWindows } from '../task/opened';
+import { OpenedWindows, openedWindows, useDraft } from '../task/opened';
 
 /** The workflows to choose from: the image's own, ours, then the user's under Custom. */
 function workflowsOf(t: GenTemplate, name: (w: GenTemplate['workflows'][number]) => string) {
@@ -54,43 +54,44 @@ type Adds = Partial<Record<Field, { before?: string; after?: string }>>;
 
 function Window({ src, closer, onDone }: { src: GenSource; closer: React.MutableRefObject<() => void>; onDone: () => void }) {
   const seedDefaults = useSeedDefaults();
+  const [had, saveDraft] = useDraft<Draft>();  // this window as it was before the page was read again
   const total = useGalleryPage(p => p.total), inGallery = ui().tab === 'gallery';
   const sel = src.images || [];
   const withJobs = sel.length && src.tasks?.length ? src.tasks : [];  // images being made, picked with the images: their jobs
   const options = src.image != null && !src.task ? scopes(sel.length + withJobs.length, total, inGallery, isVideo(galleryItems().find(c => c.id === src.image)?.path) ? 'video' : 'image') : [];
-  const [scope, setScope] = useState<Scope>(sel.length > 1 || withJobs.length ? 'sel' : 'one');
+  const [scope, setScope] = useState<Scope>(had?.scope ?? (sel.length > 1 || withJobs.length ? 'sel' : 'one'));
   // what its images get (the attributes given at creation: collection, tags...): each takes its source's (an image's,
   // a job's); only what is changed here goes to all. From nothing: the gallery's, when its filters pick some
   const blank = src.image == null && !src.prompt && !src.task && !src.tasks?.length;
-  const [given, setGiven] = useState<Values>(() => (blank ? fromFilters(known(), ui().f) : {}));
+  const [given, setGiven] = useState<Values>(() => had?.given ?? (blank ? fromFilters(known(), ui().f) : {}));
   const jobs = !sel.length && (src.tasks?.length || 0) > 1 ? src.tasks! : null;  // jobs selected in the Queue tab
   const batch = scope !== 'one' || !!jobs;
 
-  const [pick, setPick] = useState({ model: '', workflow: src.workflow ?? '', shelfFirst: false, by: (src.workflow ? 'workflow' : null) as null | 'model' | 'workflow' });
+  const [pick, setPick] = useState(had?.pick ?? { model: '', workflow: src.workflow ?? '', shelfFirst: false, by: (src.workflow ? 'workflow' : null) as null | 'model' | 'workflow' });
   // the workflow the window first opened with: sent with each change, so the window keeps its kind and, for a
   // template (a menu entry), its family (generate.template_info)
-  const origin = useRef('');
+  const origin = useRef(had?.origin ?? '');
   const params = useMemo(() => ({ image: src.image, prompt: src.prompt, task: src.task, blank, model: pick.model, workflow: pick.workflow,
     shelf_first: pick.shelfFirst, origin: origin.current }), [src, pick, blank]);
   const tq = useGenTemplate(params);
   const t = tq.data && !tq.isPlaceholderData ? tq.data : null;  // the template for the current pick
   const shown = tq.data;                                         // what the window shows (the previous one while the next loads)
 
-  const [form, setForm] = useState<Form | null>(null);
+  const [form, setForm] = useState<Form | null>(had?.form ?? null);
   const inMore = useInMore();
   const [rewrite, setRewrite] = useState<'positive' | 'g' | null>(null);  // the prompt helper, open on this field
   const [describe, setDescribe] = useState<'positive' | 'g' | null>(null);  // the picture described, into this field
   const [start, setStart] = useState<string | null>(null);  // Start from's choice (null: the window's own)
   const [promptPage, setPromptAt] = useState(0);  // which of the workflow's prompts is shown (0: the main one)
   const [formOf, setFormOf] = useState<GenTemplate | null>(null);  // the template the form was last made to fit
-  const base = useRef<Form | null>(null), baseT = useRef<GenTemplate | null>(null), family = useRef('');
-  const kept = useRef(new Map<string, Kept>());   // what was changed for each model tried, while this task is open
-  const filledParts = useRef(new Set<string>());  // the parts whose words were filled in from the video's (length.ts)
+  const base = useRef<Form | null>(had?.base ?? null), baseT = useRef<GenTemplate | null>(had?.baseT ?? null), family = useRef(had?.family ?? '');
+  const kept = useRef(new Map<string, Kept>(had?.kept.map(([m, k]) => [m, { ...k, touched: new Set(k.touched) }])));   // what was changed for each model tried, while this task is open
+  const filledParts = useRef(new Set<string>(had?.filledParts));  // the parts whose words were filled in from the video's (length.ts)
   const secondsNext = useRef<number | null>(null);  // the length asked for, for the template that makes it in one go
-  const [group, setGroup] = useState(src.workflow?.split('?family=')[1] ?? '');          // the family (or a line of one) the models are narrowed to; '': any
-  const touched = useRef(new Set<string>()), seedPicked = useRef(false);
-  const [batchModel, setBatchModel] = useState(!!src.workflow);  // batch: one model for all (else each image's own); a template is for all
-  const [adds, setAdds] = useState<Adds>({});           // batch: text before and after each image's own prompt
+  const [group, setGroup] = useState(had?.group ?? src.workflow?.split('?family=')[1] ?? '');          // the family (or a line of one) the models are narrowed to; '': any
+  const touched = useRef(new Set<string>(had?.touched)), seedPicked = useRef(had?.seedPicked ?? false);
+  const [batchModel, setBatchModel] = useState(had?.batchModel ?? !!src.workflow);  // batch: one model for all (else each image's own); a template is for all
+  const [adds, setAdds] = useState<Adds>(had?.adds ?? {});           // batch: text before and after each image's own prompt
   // a batch made with a template (Convert to video): one workflow for all, of its own family, so the images' LoRAs are
   // not its own; it takes the LoRAs listed here
   const forAll = (x: GenTemplate) => batch && batchModel && x.workflow.startsWith('template:');
@@ -109,7 +110,7 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
       if (here && here.file !== t.model) setPick(p => ({ ...p, model: here.file, by: 'workflow' }));  // (the settings that came along are for that model: they stay)
     } else {
       const was = family.current;  // read now: by the time the form is worked out, it already names the new family
-      const byModel = pick.by === 'model', other = !!formOf && formOf.model !== t.model;
+      const byModel = pick.by === 'model' && !!formOf, other = !!formOf && formOf.model !== t.model;
       if (form && formOf && other) kept.current.set(formOf.model, keep(formOf, form, touched.current));
       const back = byModel && other ? kept.current.get(t.model) : undefined;
       if (form) {  // worked out here, once: it also says what is still changed by hand (touched)
@@ -202,8 +203,8 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
 
   // queueing; pressed while another model loads, it queues that one
   // sent: the form as it was when everything it asks for was queued. Until the form changes there is nothing more to queue
-  const [sending, setSending] = useState(false), [sentKey, setSentKey] = useState<string | null>(null);
-  const sent = useRef<string | null>(null), pending = useRef<boolean | null>(null);
+  const [sending, setSending] = useState(false), [sentKey, setSentKey] = useState<string | null>(had?.sentKey ?? null);
+  const sent = useRef<string | null>(had?.sentKey ?? null), pending = useRef<boolean | null>(null);
   const send = async (front: boolean) => {
     if (tq.isFetching) { pending.current = front; return; }
     if (blocked || sending || !body) return;
@@ -226,6 +227,14 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
   const done = !sending && !!body && sentKey === JSON.stringify(body);  // queued as it is: the button stays done while the plan is read again
   // ...once the form fits it: sent a render earlier, it would be the form of the model before
   useEffect(() => { if (!tq.isFetching && t && formOf === t && pending.current != null) { const f = pending.current; pending.current = null; send(f); } }, [tq.isFetching, t, formOf]);  // eslint-disable-line react-hooks/exhaustive-deps
+
+  // kept with the window, so it is as it was left when the browser unloads the page and reads it again (task/drafts.ts)
+  useEffect(() => {
+    if (!form || !base.current || !baseT.current) return;
+    saveDraft(!changed && !touched.current.size && !sentKey ? undefined : { scope, given, pick, origin: origin.current, form, base: base.current, baseT: slim(baseT.current),
+      family: family.current, kept: [...kept.current].map(([m, k]) => [m, { ...k, touched: [...k.touched] }]), filledParts: [...filledParts.current], group,
+      touched: [...touched.current], seedPicked: seedPicked.current, batchModel, adds, sentKey });
+  }, [form, changed, scope, given, pick, group, batchModel, adds, sentKey, saveDraft]);
 
   // closing by hand: changes made (prompt, model, settings...) would be lost, so ask first
   const close = async () => {

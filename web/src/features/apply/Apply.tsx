@@ -2,7 +2,7 @@
 // box, to change before it is queued for the file, or for each file chosen, and the seeds as New task offers them.
 // Open in canvas shows the whole template with the file in it. The settings come from the template itself
 // (routes/applying.py). Built from the shared task pieces: TaskNotices, ValueField, SeedsPicker, QueueFooter.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { queryClient } from '../../api/queries';
 import { errorText } from '../../api/client';
@@ -11,7 +11,7 @@ import { Dialog, DialogBody, DialogHeader, DialogLayout, FormGrid, FormRow, Ghos
 import { useStoredOnly } from '../archive/stored';
 import { openApplied } from '../canvas/actions';
 import { whyBlocked } from '../task/blocked';
-import { OpenedWindows, openedWindows } from '../task/opened';
+import { OpenedWindows, openedWindows, useDraft } from '../task/opened';
 import { TaskNotices } from '../task/TaskNotices';
 import { usePicked } from './picked';
 import { useSeedDefaults } from '../task/seeds';
@@ -43,19 +43,23 @@ export function Apply() {
   </OpenedWindows>;
 }
 
+type Draft = { edits: Record<string, unknown>; keep: boolean; seeds: Seeds; seedsSet: boolean };
+
 function Window({ req, close }: { req: ApplyRequest; close: () => void }) {
+  const [had, saveDraft] = useDraft<Draft>();  // as it was before the page was read again
   const { data, error } = useQuery({ queryKey: ['apply-settings', req.path, req.it.id, req.opened], gcTime: 0, queryFn: () => settingsOf(req) });
   // what was changed here; the rest as the template has it (a refresh, after a download, keeps the changes)
-  const [edits, setEdits] = useState<Record<string, unknown>>({}), [busy, setBusy] = useState(false), [failed, setFailed] = useState<string | null>(null);
+  const [edits, setEdits] = useState<Record<string, unknown>>(had?.edits ?? {}), [busy, setBusy] = useState(false), [failed, setFailed] = useState<string | null>(null);
   const inMore = useInMore();
-  const [keep, setKeep] = useState(false);  // the file it is applied to stays in the gallery too (the result's artifact either way)
+  const [keep, setKeep] = useState(had?.keep ?? false);  // the file it is applied to stays in the gallery too (the result's artifact either way)
   // a missing file a setting names is needed only while that setting still names it
   const missing = data?.missing.filter(m => !m.setting || (m.setting in edits ? edits[m.setting] : data.settings.find(s => s.name === m.setting)?.value) === m.name);
   const blocked = !!missing?.length;
   // loaded from the archive or backup: the template's own files while their setting still names them, and any file picked here
   const picked = useStoredOnly((data?.settings ?? []).map(s => { const v = s.name in edits ? edits[s.name] : s.value; return typeof v === 'string' ? v : null; }));
   const archived = [...new Set([...(data?.archived ?? []).filter(m => !m.setting || (m.setting in edits ? edits[m.setting] : data!.settings.find(s => s.name === m.setting)?.value) === m.name).map(m => m.name), ...picked])];
-  const start = useSeedDefaults(1), [chosenSeeds, setSeeds] = useState<Seeds>(start), [seedsSet, setSeedsSet] = useState(false);
+  const start = useSeedDefaults(1), [chosenSeeds, setSeeds] = useState<Seeds>(had?.seeds ?? start), [seedsSet, setSeedsSet] = useState(had?.seedsSet ?? false);
+  useEffect(() => { saveDraft(seedsSet || keep || Object.keys(edits).length ? { edits, keep, seeds: chosenSeeds, seedsSet } : undefined); }, [edits, keep, chosenSeeds, seedsSet, saveDraft]);
   // a try made again starts on its own seed; otherwise the seeds as New task starts them, until changed here
   const seeds = seedsSet || data?.seed == null ? chosenSeeds : { ...chosenSeeds, mode: 'same' as const };
   const seeded = !!data?.settings.some(s => s.random);  // a seed on the box: chosen below, as in New task

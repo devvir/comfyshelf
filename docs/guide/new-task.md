@@ -92,6 +92,10 @@ Workflows and images made before a move keep working. ComfyShelf finds the file 
 removed from the models folder for good. Images made with it stay in the gallery. A model that queued jobs still
 need cannot be deleted until those jobs are cancelled or done.
 
+**Put aside.** The **–** button in the window's header puts a task aside, and a pill at the bottom left brings it back.
+Tasks stay as you left them when the browser reloads the page, as it does with a tab left in the background. They are
+gone once you close them, or the browser's tab.
+
 **Your own workflows.** A workflow saved on the Canvas is offered in New task, under **Custom** in the Workflow list. It
 opens in the same form as ComfyShelf's own: the prompt, the size, the settings, the LoRAs and the seeds. The list shows
 the ones that suit the model's family and the kind of task, such as text to video. They are yours alone. Other users

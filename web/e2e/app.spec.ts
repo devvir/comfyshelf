@@ -3599,6 +3599,38 @@ test('a New task window put aside comes back from its pill as it was left, besid
   await expect(aside).toHaveCount(0);
 });
 
+test('task windows are still there, as they were left, when the browser reads the page again', async ({ page }) => {
+  // a browser unloads a tab in the background, and reads it again when its user is back: the windows were gone
+  await page.goto('/#tab=gallery');
+  const pills = page.getByRole('region', { name: 'Put aside' }), task = page.getByRole('dialog', { name: 'New task' });
+  const field = task.getByLabel('Prompt', { exact: true });
+  await cards(page).first().click({ button: 'right' });
+  await menu(page).getByText('New task...').click();
+  await field.fill('a lighthouse kept');
+  await task.getByRole('textbox', { name: 'Width' }).fill('640');
+  await task.getByRole('button', { name: 'Put aside' }).click();
+  // Enhance, changed and not put aside: kept too
+  await cards(page).first().click({ button: 'right' });
+  await menu(page).getByText('Enhance', { exact: true }).hover();
+  await menu(page).getByText('Face...', { exact: true }).click();
+  const enhance = page.getByRole('dialog', { name: /^Enhance/ });
+  await enhance.getByRole('textbox', { name: 'Add to prompt' }).fill('freckles');
+  await page.reload();
+  await expect(pills.getByRole('button', { name: /^(New task|Enhance)/ })).toHaveCount(2);
+  await pills.getByRole('button', { name: /^New task/ }).click();
+  await expect(field).toHaveValue('a lighthouse kept');
+  await expect(task.getByRole('textbox', { name: 'Width' })).toHaveValue('640');
+  await page.keyboard.press('Escape');  // its changes are still changes: asked first
+  await page.getByRole('dialog', { name: 'Discard your changes?' }).getByRole('button', { name: 'Discard' }).click();
+  await pills.getByRole('button', { name: /^Enhance/ }).click();
+  await expect(enhance.getByRole('textbox', { name: 'Add to prompt' })).toHaveValue('freckles');
+  await enhance.getByRole('button', { name: 'Close' }).last().click();
+  await page.getByRole('dialog', { name: 'Discard your changes?' }).getByRole('button', { name: 'Discard' }).click();
+  await page.reload();
+  await expect(cards(page).first()).toBeVisible();
+  await expect(pills).toHaveCount(0);  // closed: gone for good
+});
+
 test('a prompt being written: its task put aside, the pill says when the prompt is ready, and it comes back with it', async ({ page, request }) => {
   const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...q.running.map((j: { id: string }) => j.id), ...(await (await request.get('/api/queue/ids')).json()).ids]; };
   await request.post('/api/queue/cancel', { data: { ids: await all() } });

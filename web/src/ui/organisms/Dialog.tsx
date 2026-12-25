@@ -2,7 +2,7 @@
 // (DialogHeader, DialogBody), for a window whose title comes from what it loads. QueueFooter: the status, Close
 // and Queue (Ctrl+Enter queues at the end, Shift+Enter at the top; Esc: onEscape, unless a list is open).
 // useDirty: a window whose form was changed asks before it closes (a click outside, Esc, its X, Close).
-import { createContext, useContext, useEffect, useMemo, useRef } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { Modal, Text } from '@mantine/core';
 import { Button, IconButton } from '../atoms';
 import { HeldContext } from './Held';
@@ -35,26 +35,31 @@ const BASE_Z = 200, ON_TOP_Z = 400;  // Mantine's own for a window; a question a
 let listWasOpen = false;
 window.addEventListener('keydown', () => { listWasOpen = [...document.querySelectorAll('.mantine-Popover-dropdown')].some(x => x.checkVisibility()); }, true);
 
-function useEscape(opened: boolean, enabled: boolean, onClose: () => void) {
-  const close = useRef(onClose);
+/** Esc closes the window while it is the last one opened. Returns whether it is. */
+function useEscape(opened: boolean, enabled: boolean, onClose: () => void): () => boolean {
+  const mine = useRef<symbol | null>(null), close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
     if (!opened) return;
     const me = Symbol('window');
     stack.push(me);
+    mine.current = me;
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || stack[stack.length - 1] !== me || !enabled || listWasOpen) return;  // a question asked from a window is the last one opened
       e.preventDefault();
       close.current();
     };
     window.addEventListener('keydown', key);
-    return () => { window.removeEventListener('keydown', key); stack.splice(stack.indexOf(me), 1); };
+    return () => { window.removeEventListener('keydown', key); stack.splice(stack.indexOf(me), 1); mine.current = null; };
   }, [opened, enabled]);
+  return useCallback(() => mine.current !== null && stack[stack.length - 1] === mine.current, []);
 }
 
 // the window's form, changed and not yet queued or saved: closing it asks first
 interface Guard { dirty: React.MutableRefObject<boolean>; guard: (close: () => void) => () => void }
 const GuardOf = createContext<Guard | null>(null);
+/** Whether the window this is in is the last one opened: a window opened over it takes the keys. */
+const LastOf = createContext<() => boolean>(() => true);
 
 /** Marks the window this is in as holding changes that closing would lose (false once they are sent or saved). */
 export function useDirty(dirty: boolean): void {
@@ -92,16 +97,16 @@ export function Dialog({ opened: asked, onClose, title, subtitle, size = 620, fu
   const tryClose = useMemo(() => g.guard(() => latest.current()), [g]);
   useOverlay(opened, onClose);  // Back is a deliberate step back: it closes the window as it is
   const above = useMemo(() => opened ? stack.length : 0, [opened]);  // the windows already open when this one opened
-  useEscape(opened, closeOnEscape, tryClose);
+  const last = useEscape(opened, closeOnEscape, tryClose);
   const phone = usePhone();  // a phone: every window fills the screen
   fullScreen = fullScreen || phone;
-  return <GuardOf.Provider value={g}><Modal.Root opened={opened} onClose={tryClose} size={size} centered fullScreen={fullScreen} closeOnEscape={false} zIndex={(onTop ? ON_TOP_Z : BASE_Z) + above}
+  return <GuardOf.Provider value={g}><LastOf.Provider value={last}><Modal.Root opened={opened} onClose={tryClose} size={size} centered fullScreen={fullScreen} closeOnEscape={false} zIndex={(onTop ? ON_TOP_Z : BASE_Z) + above}
     keepMounted={!!scope.hold} keepMountedMode="display-none">  {/* (not React's Activity: a task put aside keeps running, its prompt still being written) */}
     <Modal.Overlay backgroundOpacity={0.55} blur={6} />
     <Modal.Content radius={fullScreen ? 0 : 'lg'}>
       {title != null ? <><DialogHeader title={title} subtitle={subtitle} onClose={onClose} />{flush ? children : <DialogBody>{children}</DialogBody>}</> : children}
     </Modal.Content>
-  </Modal.Root></GuardOf.Provider>;
+  </Modal.Root></LastOf.Provider></GuardOf.Provider>;
 }
 
 export function DialogHeader({ title, subtitle, onClose }: { title: React.ReactNode; subtitle?: React.ReactNode; onClose: () => void }) {
@@ -123,17 +128,16 @@ export function DialogBody({ children }: { children: React.ReactNode }) {
 export function QueueFooter({ status, why, action, onClose, label, disabled, busy, onQueue, onEscape, minWidth }: {
   status: React.ReactNode; why?: string | null; action?: React.ReactNode; onClose: () => void; label: string; disabled?: boolean; busy?: boolean /* queueing now */; onQueue: (front: boolean) => void;
   onEscape?: () => void; minWidth?: number }) {
-  const keys = useRef<(e: KeyboardEvent) => void>(() => {}), mine = useRef(0), close = guarded(useContext(GuardOf), onClose);
+  const keys = useRef<(e: KeyboardEvent) => void>(() => {}), last = useContext(LastOf), close = guarded(useContext(GuardOf), onClose);
   const { held } = useContext(HeldContext);
   keys.current = e => {
     if (held) return;      // put aside (Held.tsx): the window is not there to take keys. Esc is the page's, Ctrl+Enter queues nothing
     if (asking()) return;  // a question over the window: its keys
-    if (e.key === 'Escape' && stack.length > mine.current) return;  // a window opened over this one: its Esc
+    if (e.key === 'Escape' && !last()) return;  // a window opened over this one: its Esc
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || e.shiftKey)) { e.preventDefault(); onQueue(e.shiftKey); }  // the window decides (it may queue once a model loads)
     else if (e.key === 'Escape' && onEscape && !listWasOpen) { e.preventDefault(); onEscape(); }
   };
   useEffect(() => {
-    mine.current = stack.length;  // the windows open with this one, this one last
     const h = (e: KeyboardEvent) => keys.current(e); window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h);
   }, []);
   return <footer className={s.foot}>

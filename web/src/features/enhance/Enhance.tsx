@@ -10,7 +10,7 @@ import { client, errorText, ok } from '../../api/client';
 import { K } from '../../api/keys';
 import { queryClient, refresh, useEnhanceInfo } from '../../api/queries';
 import { whyBlocked } from '../task/blocked';
-import { OpenedWindows, openedWindows } from '../task/opened';
+import { OpenedWindows, openedWindows, useDraft } from '../task/opened';
 import { TaskNotices } from '../task/TaskNotices';
 import { useInMore } from '../task/more';
 import type { EnhanceInfo, EnhanceStep } from '../../api/types';
@@ -70,25 +70,32 @@ function StepFields({ st, o, set, size, prefix }: { st: EnhanceStep; o: StepOpts
 const OWN = "Each image's own";
 const withLoras = ({ loras }: EnhanceInfo) => loras.map(l => `${shortName(l.name)} ×${l.strength}`).join(' · ');
 
+type Draft = { scope: Scope; opts: Record<string, StepOpts>; model: EnhanceInfo['model']; sampling: { sampler_name: string; scheduler: string; steps: number | string; cfg: number | string };
+  upscale: boolean; up: StepOpts | null; seed: number | string; keep: boolean };
+
 function Form({ req, t, onClose }: { req: EnhanceRequest; t: EnhanceInfo; onClose: () => void }) {
+  const [had, saveDraft] = useDraft<Draft>();  // as it was before the page was read again
   const total = useGalleryPage(p => p.total);
   const sel = req.sel.length > 1 && req.sel.some(x => x.id === req.it.id) ? req.sel.map(x => x.id) : [];
   const options = scopes(sel.length, total, ui().tab === 'gallery');
-  const [scope, setScope] = useState<Scope>(sel.length ? 'sel' : 'one');
-  const [opts, setOpts] = useState<Record<string, StepOpts>>(() => Object.fromEntries(t.steps.map(st => [st.step, stepOpts(st)])));
-  const [model, setModel] = useState(t.model);
+  const [scope, setScope] = useState<Scope>(had?.scope ?? (sel.length ? 'sel' : 'one'));
+  const [start] = useState(() => ({ opts: Object.fromEntries(t.steps.map(st => [st.step, stepOpts(st)])) as Record<string, StepOpts>, model: t.model,
+    sampling: { sampler_name: t.sampling.sampler_name ?? '', scheduler: t.sampling.scheduler ?? '', steps: (t.sampling.steps ?? '') as number | string, cfg: (t.sampling.cfg ?? '') as number | string },
+    upscale: ui().enhUpscale, up: t.upscale ? stepOpts(t.upscale) : null as StepOpts | null, seed: (t.seed ?? '') as number | string, keep: ui().enhKeep }));
+  const [opts, setOpts] = useState(had?.opts ?? start.opts);
+  const [model, setModel] = useState(had ? had.model : start.model);
   // the sampling: each one set, or left empty for each image's own
-  const [sampling, setSampling] = useState({ sampler_name: t.sampling.sampler_name ?? '', scheduler: t.sampling.scheduler ?? '',
-    steps: (t.sampling.steps ?? '') as number | string, cfg: (t.sampling.cfg ?? '') as number | string });
+  const [sampling, setSampling] = useState(had?.sampling ?? start.sampling);
   // Upscale and Keep the originals open as last chosen: a person has their way, and is not asked each time
-  const [upscale, setUpscaleNow] = useState(() => ui().enhUpscale), [up, setUp] = useState<StepOpts | null>(() => t.upscale ? stepOpts(t.upscale) : null);
-  const [seed, setSeed] = useState<number | string>(t.seed ?? ''), [sending, setSending] = useState(false), [error, setError] = useState<string | null>(null);
-  const [keep, setKeepNow] = useState(() => ui().enhKeep);  // the original stays in the gallery too (the result's artifact either way)
+  const [upscale, setUpscaleNow] = useState(had?.upscale ?? start.upscale), [up, setUp] = useState(had ? had.up : start.up);
+  const [seed, setSeed] = useState(had?.seed ?? start.seed), [sending, setSending] = useState(false), [error, setError] = useState<string | null>(null);
+  const [keep, setKeepNow] = useState(had?.keep ?? start.keep);  // the original stays in the gallery too (the result's artifact either way)
   const setUpscale = (v: boolean) => { setUpscaleNow(v); ui().set({ enhUpscale: v }); }, setKeep = (v: boolean) => { setKeepNow(v); ui().set({ enhKeep: v }); };
   const n = options.find(o => o[0] === scope)?.[2] ?? 1;
   // changed here and not queued: closing the window asks first
-  const now = JSON.stringify([opts, model, sampling, upscale, up, seed, keep]), first = useRef(now);
-  useDirty(!sending && now !== first.current);
+  const now = { opts, model, sampling, upscale, up, seed, keep }, dirty = JSON.stringify(now) !== JSON.stringify(start);
+  useDirty(!sending && dirty);
+  useEffect(() => { saveDraft(dirty || had ? { scope, ...now } : undefined); }, [JSON.stringify(now), scope, dirty]);  // eslint-disable-line react-hooks/exhaustive-deps
   // left as it is: each image's own, or, for one image, what that image has
   const it = req.it, one = scope === 'one';
   const own = (v: unknown) => one ? (v == null || v === '' ? "The image's own" : `The image's own: ${typeof v === 'number' ? num(v) : v}`) : OWN;
@@ -166,7 +173,7 @@ function EnhanceWindow({ req, close }: { req: EnhanceRequest; close: () => void 
   const [direct, setDirect] = useState<boolean | null>(null);
   const handled = useRef<EnhanceRequest | null>(null);
   useEffect(() => {
-    if (error) { toastError(error); close(); return; }
+    if (error && !t) { toastError(error); close(); return; }  // (read again and refused, the server busy: the window stays as it is)
     if (!t || handled.current === req) return;
     handled.current = req;
     if (req.now && !blocked(t) && !t.missing.length) {

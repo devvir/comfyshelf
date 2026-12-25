@@ -2,6 +2,7 @@
 // workflow changes, and how it takes what came along from elsewhere. No window here: only the rules.
 import type { GenTemplate } from '../../api/types';
 import type { GenFill } from '../../store/session';
+import type { Scope } from '../../lib/scope';
 import type { Seeds } from '../../ui';
 
 export interface Form {
@@ -58,6 +59,16 @@ export function carry(t: GenTemplate, was: Form, wasFamily: string, byModel: boo
 export interface Kept { workflow: string; form: Form; touched: Set<string> }
 const OF_MODEL = (k: string) => k.startsWith('set:') || k === 'size' || k === 'loras';
 export const keep = (t: GenTemplate, form: Form, touched: Set<string>): Kept => ({ workflow: t.workflow, form, touched: new Set([...touched].filter(OF_MODEL)) });
+
+/** All a New task window holds, to be as it was left when the page is read again (task/drafts.ts). */
+export interface Draft {
+  scope: Scope; given: Record<string, any>; pick: { model: string; workflow: string; shelfFirst: boolean; by: null | 'model' | 'workflow' }; origin: string;
+  form: Form; base: Form; baseT: GenTemplate; family: string; kept: [string, Omit<Kept, 'touched'> & { touched: string[] }][]; filledParts: string[]; group: string;
+  touched: string[]; seedPicked: boolean; batchModel: boolean; adds: Record<string, { before?: string; after?: string }>; sentKey: string | null;
+}
+/** The template a window started from, with only what its form is compared with: the lists to choose from are large, and read again. */
+export const slim = (t: GenTemplate): GenTemplate => ({ model: t.model, workflow: t.workflow, prompt: t.prompt, loras: t.loras,
+  settings: t.settings.map(x => ({ key: x.key, value: x.value })) }) as unknown as GenTemplate;
 
 /** The form with a model's own changes back. The words and the seeds are the task's: as they are now. */
 export function again(t: GenTemplate, now: Form, kept: Kept, touched: Set<string>): Form {

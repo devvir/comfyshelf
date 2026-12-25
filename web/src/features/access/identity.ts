@@ -7,6 +7,7 @@ import { reconnect } from '../../lib/events';
 import { useSession } from '../../store/session';
 import { useUi } from '../../store/ui';
 import { keepFor } from '../../store/kept';
+import { draftsFor } from '../task/drafts';
 
 interface Identity { user: number | null; root: boolean; space: number | null }
 let now: Identity | null = null;
@@ -23,5 +24,6 @@ export function identity(next: Identity): void {
     if (was.user === next.user) useUi.getState().set({ f: {}, q: '', focus: { gallery: '', compare: null } });  // another space: its own collections, tags and prompts
     void queryClient.resetQueries({ predicate: q => q.queryKey[0] !== 'access' });
   }
+  if (next.user !== null) draftsFor(`${next.user}.${next.space}`);  // the task windows left open in this browser tab
   if (next.user !== null) reconnect();  // the stream is of one user in one space: opened for this one
 }
