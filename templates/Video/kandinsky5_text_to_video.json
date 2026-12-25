@@ -11,9 +11,9 @@
    ]
   },
   "shelf": {
-   "title": "Text to video (Kandinsky 5)",
+   "title": "Text to video (Kandinsky 5, 16 steps)",
    "purpose": "A video from words, with a small model.",
-   "description": "Kandinsky 5 Lite is a small 2B model that reads prompts in English or Russian. It makes 121 frames, 5 seconds at 24 frames a second, at 768×512, in 50 steps. Describe the light, the shot and the scene, then what moves.",
+   "description": "Kandinsky 5 Lite is a small 2B model that reads prompts in English or Russian. It makes 121 frames, 5 seconds at 24 frames a second, at 768×512, in 16 steps. Describe the light, the shot and the scene, then what moves.",
    "tags": [
     "Video",
     "Text to Video",
@@ -45,7 +45,7 @@
    "flags": {},
    "order": 1,
    "mode": 0,
-   "title": "Text to video (Kandinsky 5)",
+   "title": "Text to video (Kandinsky 5, 16 steps)",
    "inputs": [
     {
      "name": "Prompt",
@@ -117,7 +117,7 @@
    "widgets_values": [
     "Soft light, medium close-up, dusk, warm tones. A woman with curly brown hair stands by a window and turns to look outside as the curtains move in the breeze. The camera slowly pushes in.",
     "Static, 2D cartoon, cartoon, 2d animation, paintings, images, worst quality, low quality, ugly, deformed, walking backwards",
-    "kandinsky5lite_t2v_sft_5s.safetensors",
+    "kandinsky5lite_t2v_distilled16steps_5s.safetensors",
     121,
     768,
     512,
@@ -182,7 +182,7 @@
     "version": 1,
     "revision": 0,
     "config": {},
-    "name": "Text to video (Kandinsky 5)",
+    "name": "Text to video (Kandinsky 5, 16 steps)",
     "state": {
      "lastGroupId": 5,
      "lastNodeId": 12,
@@ -323,14 +323,14 @@
        "Node name for S&R": "UNETLoader",
        "models": [
         {
-         "name": "kandinsky5lite_t2v_sft_5s.safetensors",
-         "url": "https://huggingface.co/kandinskylab/Kandinsky-5.0-T2V-Lite-sft-5s/resolve/main/model/kandinsky5lite_t2v_sft_5s.safetensors",
+         "name": "kandinsky5lite_t2v_distilled16steps_5s.safetensors",
+         "url": "https://huggingface.co/kandinskylab/Kandinsky-5.0-T2V-Lite-distilled16steps-5s/resolve/main/model/kandinsky5lite_t2v_distilled16steps_5s.safetensors",
          "directory": "diffusion_models"
         }
        ]
       },
       "widgets_values": [
-       "kandinsky5lite_t2v_sft_5s.safetensors",
+       "kandinsky5lite_t2v_distilled16steps_5s.safetensors",
        "default"
       ],
       "title": "Kandinsky 5 model"
@@ -806,10 +806,10 @@
       "widgets_values": [
        0,
        "randomize",
-       50,
-       5,
-       "euler_ancestral",
-       "beta",
+       16,
+       1,
+       "euler",
+       "simple",
        1
       ]
      },

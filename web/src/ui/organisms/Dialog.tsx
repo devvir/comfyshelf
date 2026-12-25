@@ -31,9 +31,10 @@ export interface DialogProps {
 const stack: symbol[] = [];
 const BASE_Z = 200, ON_TOP_Z = 400;  // Mantine's own for a window; a question asked from one, over every window
 // a list was open when the key was pressed: Esc closes the list, not the window it is in. Looked at before anything
-// else hears the key: the list may have closed by the time the window does
+// else hears the key: the list may have closed by the time the window does. One closed already and still fading out
+// (its opacity on its way to 0: the menu the window was opened from) is not open, and does not take the key
 let listWasOpen = false;
-window.addEventListener('keydown', () => { listWasOpen = [...document.querySelectorAll('.mantine-Popover-dropdown')].some(x => x.checkVisibility()); }, true);
+window.addEventListener('keydown', () => { listWasOpen = [...document.querySelectorAll('.mantine-Popover-dropdown')].some(x => x.checkVisibility() && (x as HTMLElement).style.opacity !== '0'); }, true);
 
 /** Esc closes the window while it is the last one opened. Returns whether it is. */
 function useEscape(opened: boolean, enabled: boolean, onClose: () => void): () => boolean {

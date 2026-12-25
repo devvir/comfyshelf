@@ -200,6 +200,10 @@ frames are copied, never encoded again.
   model has not heard the video, so describe the voices, the place or the music again in the prompt.
 - **Motion.** The model sees the last frame alone, so it does not know which way things were moving. Say it in the
   prompt. **Extend, same person** also takes the last moments of the video, and goes on with their motion.
+- **Size.** The part is made at the size its model is made for, or at the video's own when that is smaller, and is then
+  enlarged to the video's. **megapixels** sets another size. Twice the pixels takes about four times as long.
+- **Speed.** The number of steps is in a workflow's name when it is far from the usual 20. Kandinsky 5 makes a video from
+  a picture in 50 steps, each worked out twice, and is the slowest. Wan 2.2 takes 4 steps and FastH3 takes 8.
 - **Frame rate.** A part made at another frame rate than the video gets frames in between, so its motion stays even.
   This uses the FILM model, which is offered for download when it is needed.
 

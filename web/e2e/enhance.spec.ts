@@ -104,3 +104,13 @@ test("a template's window offers the version of its model that takes less, and p
   await expect(win.getByLabel('Model', { exact: true })).toHaveValue(/fp8_scaled/);
   await expect(win.locator('[data-memory]')).toHaveCount(0);
 });
+
+test('Esc closes a window at once, also while the menu it was opened from is still fading out', async ({ page }) => {
+  await page.addStyleTag({ content: '[role="menu"] { transition-duration: 4s !important; }' });
+  const sub = await enhanceMenu(page, 2);
+  await sub.getByRole('menuitem', { name: 'Textures...' }).click();
+  const win = page.getByRole('dialog', { name: /^Enhance/ });
+  await expect(win).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(win).toHaveCount(0, { timeout: 2000 });
+});

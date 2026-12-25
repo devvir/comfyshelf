@@ -2,10 +2,10 @@ from .._kandinsky import MODELS, video  # noqa: F401 - MODELS: their download li
 from .._parts import save_video
 
 SPEC = {
-    "title": "Text to video (Kandinsky 5)",
+    "title": "Text to video (Kandinsky 5, 16 steps)",
     "purpose": "A video from words, with a small model.",
     "description": "Kandinsky 5 Lite is a small 2B model that reads prompts in English or Russian. It makes 121 frames, 5 seconds at "
-                   "24 frames a second, at 768×512, in 50 steps. Describe the light, the shot and the scene, then what moves.",
+                   "24 frames a second, at 768×512, in 16 steps. Describe the light, the shot and the scene, then what moves.",
     "tags": ["Video", "Text to Video", "Kandinsky 5"],
     "vram": 16,
 }

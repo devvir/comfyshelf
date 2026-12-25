@@ -14,10 +14,9 @@ from pathlib import Path
 from . import media
 
 PREFIX = "extend:"
-IDEAL = 1024 * 1024  # pixels: the largest a part is made at, unless its size is set by hand (it is brought to the video's after)
 TIPS = {"Prompt": "What happens in the new part. It starts as the video's latest prompt.",
         "colour strength": "How closely the new part's colours follow the colours the video ends on. 1 takes the jump at the seam out fully, and 0 leaves the new part as it was made.",
-        "megapixels": "The size the new part is made at. It starts as the video's own, up to 1. The part is brought to the video's size either way."}
+        "megapixels": "The size the new part is made at, in millions of pixels. It starts at the size the model is made for, or the video's own when that is smaller. A larger part takes much longer. The part is brought to the video's size either way."}
 SMOOTH = "film_net_fp16.safetensors"  # frames in between, for a part made at another frame rate than the video's
 SMOOTH_URL = "https://huggingface.co/Comfy-Org/frame_interpolation/resolve/main/frame_interpolation/film_net_fp16.safetensors"
 
@@ -158,8 +157,9 @@ def times(made: float, shown: float) -> int:
 
 
 def for_video(wf: dict, path: Path | None) -> dict:
-    """The workflow for this video: the part made at the video's size, and at its frame rate where the model takes
-    one. A part made at another rate gets frames in between, so its motion stays even at the video's."""
+    """The workflow for this video: the part made at the size the template has (what its model is made for: twice the
+    pixels is about four times the work), or the video's when that is smaller, and at its frame rate where the model
+    takes one. A part made at another rate gets frames in between, so its motion stays even at the video's."""
     if path is None or not path.exists():
         return wf
     wf = copy.deepcopy(wf)
@@ -171,7 +171,7 @@ def for_video(wf: dict, path: Path | None) -> dict:
         w = h = 0
     at = _setting(wf, "megapixels")
     if at and w and h:
-        at[0][at[1]] = round(min(w * h, IDEAL) / 1024 / 1024, 4)
+        at[0][at[1]] = min(at[0][at[1]], round(w * h / 1024 / 1024, 4))
     at = _setting(wf, "Frames per second")
     if at and shown and 20 <= shown <= 50:
         at[0][at[1]] = round(shown)

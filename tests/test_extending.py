@@ -69,7 +69,9 @@ def test_each_starts_from_the_videos_last_frame_and_goes_after_it(path, tmp_path
             todo += [v[0] for v in job[k]["inputs"].values() if isinstance(v, list) and len(v) == 2 and v[0] in job]
     assert next(k for k, n in job.items() if n is last) in seen
     scales = [n["inputs"]["megapixels"] for n in job.values() if n["class_type"] == "ImageScaleToTotalPixels" and not isinstance(n["inputs"]["megapixels"], list)]
-    assert scales and scales[0] == pytest.approx(832 * 480 / 1024 / 1024, abs=1e-3)  # made at the video's size
+    own = extending._setting(extending.template(extending.PREFIX + path, DEFS), "megapixels")
+    own = own[0][own[1]] if own else 1
+    assert scales and scales[0] == pytest.approx(min(own, 832 * 480 / 1024 / 1024), abs=1e-3)  # the size its model is made for, and never larger than the video
     meta = wf["extra"]["shelf"]
     assert meta["keeps_source"] and meta["applies_to"] == "videos" and "usual" not in meta
 
