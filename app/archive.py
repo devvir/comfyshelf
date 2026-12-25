@@ -531,6 +531,7 @@ def work() -> None:
         events.emit("archive.changed", None)
     _reconcile(c)
     _checked(c)
+    _follow_moves(c)
     if time.time() - _limit_checked > 600 and use_read(c):  # Last used whole first: else a model used yesterday looks unused
         _limit_checked = time.time()
         _limit_round(c)
@@ -559,6 +560,7 @@ _reconciled = 0.0
 misplaced: dict[str, list] = {}  # model files in the store outside the kinds' folders: by top folder, [count, bytes,
                                  # nested: a models folder copied whole into it (Move into place), the files in it
                                  # that differ from the store's file of the same name]
+_other_content: dict[str, int] = {}  # files in such a folder found to differ from the store's by content alone: their size
 _tidy: set[str] = set()  # such folders root asked to be moved into place: the worker does it
 
 
@@ -598,7 +600,7 @@ def _reconcile(c) -> None:
                 if len(rel.parts) > 2 and rel.parts[1] in kinds:  # a models folder copied whole into the store
                     top[2] = 1
                     dst = base.joinpath(*rel.parts[1:])
-                    if dst.is_file() and dst.stat().st_size != n:  # its file and the store's differ: root says which stays
+                    if dst.is_file() and (dst.stat().st_size != n or _other_content.get(rel.as_posix()) == n):  # its file and the store's differ: root says which stays
                         top[3].append(Path(*rel.parts[1:]).as_posix())
     misplaced.clear()
     misplaced.update(astray)
@@ -625,6 +627,99 @@ def _checked(c) -> None:
         if ok is not None:
             c.execute("UPDATE model_archive SET complete = ? WHERE rel = ?", (int(ok), rel))
     c.commit()
+
+
+def _follow_moves(c) -> None:
+    """The store kept in step with models that changed folder in a main (into their family's folder, or by hand): the
+    store's file goes to the same place, instead of staying where the model was beside a second copy of it. Where the
+    store has both already, the one no main has is removed. So is one left directly in a kind's folder when the store
+    has the same file in a folder of that kind. Only for the same name and the same content, by hash. Moves someone
+    waits for go first: this reads whole files."""
+    disk, have = on_disk(), archived(c)
+    name = lambda rel: rel.rsplit("/", 1)[-1]  # noqa: E731
+    stored: dict[tuple[str, int], list[str]] = {}
+    for rel, x in have.items():
+        stored.setdefault((name(rel), x["size"]), []).append(rel)
+    mains: dict[tuple[str, int], str] = {}
+    for rel, v in disk.items():
+        mains.setdefault((name(rel), v["size"]), rel)
+    moving = {r[0] for r in c.execute("SELECT rel FROM model_moves WHERE error IS NULL")}
+    for key, rels in stored.items():
+        old = next((r for r in rels if r not in disk and r not in moving and (key in mains or (r.count("/") == 1 and len(rels) > 1))), None)
+        if old is None:
+            continue
+        if c.execute(f"SELECT 1 FROM model_moves WHERE error IS NULL AND action != '{COPY}' LIMIT 1").fetchone() or not reachable():
+            return
+        now = mains.get(key)
+        kind = old.split("/", 1)[0]
+        there = now if now in have else None if now else next((r for r in rels if r.count("/") > 1 and r.split("/", 1)[0] == kind), None)
+        if not now and not there:
+            continue
+        if not _same_content(c, old, there, now, disk):
+            continue
+        if there:
+            _drop_copy(c, old, root() / there)
+            log.info("%s: removed %s, the same file as %s", store_name(), old, there)
+        elif copy_all():
+            _rename(c, old, now)
+            log.info("%s: %s is now at %s, as in the models folder", store_name(), old, now)
+        else:  # space divided: a main has it, so the archive need not
+            _drop_copy(c, old, disk[now]["folder"].path / now)
+            log.info("%s: removed %s, which is in the models folder at %s", store_name(), old, now)
+        _forget_lists()
+        events.emit("archive.changed", None)
+
+
+_unlike: set[tuple] = set()  # files of one name and size found to differ, as they were: not read again
+
+
+def _same_content(c, old: str, there: str | None, now: str | None, disk: dict) -> bool:
+    """Whether a stored file is the same, byte for byte, as the one that stays: the store's own at there, or else a
+    main's at now."""
+    from . import model_folders
+    base = root() if there else disk[now]["folder"].path
+    src, twin = root() / old, base / (there or now)
+    pair = tuple((str(p), p.stat().st_size, p.stat().st_mtime_ns) for p in (src, twin))
+    if pair in _unlike:
+        return False
+    if model_folders.same_file(src, twin) and _hash_of(c, old, src) == (_hash_of(c, there, twin) if there else _models_hash(twin, base)):
+        return True
+    _unlike.add(pair)
+    return False
+
+
+def _rename(c, old: str, new: str) -> None:
+    """A stored file, and what goes with it, to another place in the store."""
+    src, dst = root() / old, root() / new
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    for q in _companions(src):
+        if not (dst.parent / q.name).exists():
+            os.replace(q, dst.parent / q.name)
+    os.replace(src, dst)
+    c.execute("UPDATE OR REPLACE model_archive SET rel = ? WHERE rel = ?", (new, old))
+    c.commit()
+    _empty_folder(src.parent)
+
+
+def _drop_copy(c, old: str, twin: Path) -> None:
+    """A stored file that is a second copy of twin removed; a picture or info only it had goes beside twin."""
+    src = root() / old
+    for q in _companions(src):
+        if not (twin.parent / q.name).exists():
+            shutil.move(q, twin.parent / q.name)
+    src.unlink()
+    c.execute("DELETE FROM model_archive WHERE rel = ?", (old,))
+    c.commit()
+    _empty_folder(src.parent)
+
+
+def _empty_folder(d: Path) -> None:
+    """A folder in a kind's folder, removed once nothing is in it."""
+    if len(d.relative_to(root()).parts) > 1:
+        try:
+            d.rmdir()
+        except OSError:  # something is still in it
+            pass
 
 
 HASH_FOR = 60.0  # seconds of hashing in a round, when nothing else waits: a big archive is hashed over many rounds
@@ -876,9 +971,10 @@ def tidy(name: str) -> None:
 
 def _into_place(c, name: str) -> None:
     """store/<name>/loras/x moved to store/loras/x, file by file (the same drive: a rename). A file the store has
-    already with the same size is the same file: the copy in <name> is deleted. One that differs stays, said.
+    already with the same content is the same file: the copy in <name> is deleted. One that differs stays, said.
     Folders left empty go."""
     global _reconciled
+    from . import model_folders
     top = root() / name
     kept = []
     for p in sorted(top.rglob("*")):
@@ -888,9 +984,10 @@ def _into_place(c, name: str) -> None:
         if not dst.exists():
             dst.parent.mkdir(parents=True, exist_ok=True)
             os.replace(p, dst)
-        elif dst.is_file() and dst.stat().st_size == p.stat().st_size:
+        elif dst.is_file() and model_folders.same_file(p, dst, whole=True):
             p.unlink()
         else:
+            _other_content[p.relative_to(root()).as_posix()] = p.stat().st_size
             kept.append(p.relative_to(top).as_posix())
     for d in sorted((d for d in top.rglob("*") if d.is_dir()), key=lambda d: len(d.parts), reverse=True):
         try:

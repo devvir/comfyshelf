@@ -17,16 +17,20 @@ export function ComfySelect({ fullNames, ...p }: DropdownProps & { fullNames?: b
 
 const EXT = MODEL_FILE;
 /** File names shown without their extension (the value keeps it: it is the file). Two files that differ only by
- * their extension keep theirs, so they can be told apart. */
-function plainNames(data: DropdownProps['data']): DropdownProps['data'] {
+ * their extension keep theirs, and two of one name in different folders say their folder, so they can be told apart. */
+export function plainNames(data: DropdownProps['data']): DropdownProps['data'] {
   const names: string[] = [];
   const walk = (items: readonly any[], f: (value: string, label: string | undefined) => unknown): any[] => items.map(o =>
     typeof o === 'string' ? f(o, undefined) : 'group' in o ? { ...o, items: walk(o.items, f) } : { ...o, ...(f(o.value, o.label) as object) });
   walk(data as any[], v => { names.push(v.replace(EXT, '')); return {}; });
   const twice = new Set(names.filter((n, i) => names.indexOf(n) !== i));
+  const shown = (value: string, label: string | undefined) => { const plain = value.replace(EXT, ''); return label !== undefined && label !== value ? label : twice.has(plain) ? value : plain; };
+  const uses = new Map<string, Set<string>>();
+  walk(data as any[], (v, l) => { const t = shown(v, l); uses.set(t, (uses.get(t) ?? new Set()).add(v)); return {}; });
+  const folder = (v: string) => v.replace(/\\/g, '/').split('/').slice(0, -1).join('/') || 'no folder';
   return walk(data as any[], (value, label) => {
-    const plain = value.replace(EXT, '');
-    return { value, label: label !== undefined && label !== value ? label : twice.has(plain) ? value : plain };
+    const t = shown(value, label);
+    return { value, label: uses.get(t)!.size > 1 && MODEL_FILE.test(value) ? `${t} (${folder(value)})` : t };
   });
 }
 

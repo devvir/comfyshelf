@@ -71,6 +71,8 @@ long, the larger moves first.
 
 **With a backup.** Every model in the mains gets a copy in the backup, made in the background. A model taken out of
 a full main is only deleted from the main, once the backup holds the same file. Bringing it back is a copy.
+A model moved to another folder of a main is moved in the backup too. When the backup has the same file twice, the copy
+in the old place is removed, after every byte of both was compared.
 
 **With an archive.** The space is divided. A model taken out of a main moves to the archive, and one brought back
 leaves the archive.

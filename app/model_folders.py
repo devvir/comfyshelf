@@ -30,8 +30,9 @@ def folder_for(family: str, file: str) -> str:
     return families.kin(family, file) or families.label(family)
 
 
-def same_file(a: Path, b: Path) -> bool:
-    """The same file twice: the same size, start and end (a model file is too big to read whole for this)."""
+def same_file(a: Path, b: Path, whole: bool = False) -> bool:
+    """The same file twice: the same size, start and end. whole: every byte, before one of the two is deleted (two
+    versions of a model can share both ends)."""
     try:
         if os.path.samefile(a, b):
             return True
@@ -44,7 +45,15 @@ def same_file(a: Path, b: Path) -> bool:
                 return False
             x.seek(max(0, size - part))
             y.seek(max(0, size - part))
-            return x.read(part) == y.read(part)
+            if x.read(part) != y.read(part):
+                return False
+            if whole:
+                x.seek(0)
+                y.seek(0)
+                while piece := x.read(16 * part):
+                    if piece != y.read(16 * part):
+                        return False
+            return True
     except OSError:
         return False
 
@@ -73,7 +82,7 @@ def place(c, root: Path, kind: str, name: str, book: traits.Book | None = None) 
         to = "diffusion_models" if diffusion_only(src) else kind
     dest = root / to / rel
     if dest.exists():
-        if not same_file(src, dest):
+        if not same_file(src, dest, whole=True):
             unmoved.append(f"{kind}/{name}")
             return None
         for p in [src, *_companions(src)]:
@@ -134,7 +143,7 @@ def _diffusion_out_of_checkpoints(root: Path) -> int:
         dest = root / "diffusion_models" / rel
         try:
             if dest.exists():
-                if not same_file(src, dest):
+                if not same_file(src, dest, whole=True):
                     unmoved.append(f"checkpoints/{rel.as_posix()}")
                     continue
                 for p in _companions(src):

@@ -646,3 +646,61 @@ def test_models_there_when_comfyshelf_first_looked_move_at_once_and_a_text_encod
     archive.work()
     archive.work()
     assert list(archive.archived(c)) == ["text_encoders/big_encoder.safetensors"]  # the largest unused one: enough
+
+
+LOOSE, IN = "diffusion_models/fasth3.safetensors", "diffusion_models/MiniMax H3/fasth3.safetensors"
+
+
+def test_a_model_moved_in_a_main_moves_in_the_backup_too_without_a_second_copy(arch, monkeypatch):
+    """A loose model goes into its family's folder: the backup's copy goes there with its picture, not copied again."""
+    c, models, where, told = arch
+    monkeypatch.setattr(archive, "copy_all", lambda: True)
+    _mount(where)
+    _put(models / LOOSE)
+    archive.ask(c, [LOOSE], archive.COPY)
+    archive.work()
+    _put(where / "diffusion_models" / "fasth3.preview.png", b"p")
+    (models / IN).parent.mkdir()
+    (models / LOOSE).rename(models / IN)
+    archive.ask(c, [IN], archive.COPY)  # asked for already, before the backup was seen to have it
+    monkeypatch.setattr(archive, "_copy", lambda *a: pytest.fail("copied again"))
+    archive.work()
+    assert not (where / LOOSE).exists() and (where / IN).exists() and (where / "diffusion_models/MiniMax H3/fasth3.preview.png").exists()
+    assert set(archive.archived(c)) == {IN} and (models / IN).exists() and not archive.state(c)["moves"]
+
+
+def test_a_second_copy_left_in_the_backup_is_removed_only_when_every_byte_is_the_same(arch, monkeypatch):
+    c, models, where, told = arch
+    monkeypatch.setattr(archive, "copy_all", lambda: True)
+    monkeypatch.setattr(archive, "_unlike", set())
+    _mount(where)
+    a = bytearray(b"m" * (5 << 20))
+    _put(models / IN, bytes(a))
+    for rel in (IN, LOOSE, "diffusion_models/P-H3/fasth3.safetensors"):  # where the model was before, twice
+        _put(where / rel, bytes(a))
+    stored = "loras/only_stored.safetensors"  # in no main: the one in a folder stays
+    _put(where / stored)
+    _put(where / "loras/Wan/only_stored.safetensors")
+    a[len(a) // 2] = ord("x")
+    _put(models / "vae" / "Wan" / "v.safetensors", bytes(a))
+    a[len(a) // 2] = ord("y")
+    _put(where / "vae" / "v.safetensors", bytes(a))  # the same name, size and ends: another file
+    for _ in range(3):
+        archive.work()
+    left = {p.relative_to(where).as_posix() for p in where.rglob("*.safetensors")}
+    assert left - {"vae/Wan/v.safetensors"} == {IN, "loras/Wan/only_stored.safetensors", "vae/v.safetensors"}  # (vae/Wan: copied from the main)
+    assert set(archive.archived(c)) == left and not (where / "diffusion_models/P-H3").exists()
+
+
+def test_a_restore_someone_waits_for_goes_before_the_backup_is_tidied(arch, monkeypatch):
+    c, models, where, told = arch
+    monkeypatch.setattr(archive, "copy_all", lambda: True)
+    _mount(where)
+    _put(models / IN)
+    _put(where / LOOSE)
+    _put(where / REL)
+    archive.ask(c, [REL], archive.RESTORE)
+    archive.work()
+    assert (models / REL).exists() and (where / LOOSE).exists()
+    archive.work()
+    assert (where / IN).exists() and not (where / LOOSE).exists()
