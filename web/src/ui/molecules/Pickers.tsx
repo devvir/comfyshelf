@@ -7,12 +7,12 @@ import { Group, Popover, Stack, Text, UnstyledButton } from '@mantine/core';
 import { Button, Dropdown, GhostButton, Icon, IconButton, NumberField, Radio, RadioGroup, TextField, Tip, type DropdownProps } from '../atoms';
 import s from './Pickers.module.css';
 
-/** One of ComfyUI's files or names, searchable; auto: the "each image's own" entry. */
-export function ComfySelect(p: DropdownProps) {
+/** One of ComfyUI's files or names, searchable; auto: the "each image's own" entry. fullNames: files with their extension. */
+export function ComfySelect({ fullNames, ...p }: DropdownProps & { fullNames?: boolean }) {
   // a value the list no longer has (a file since removed) is shown like the others, without its extension
   const flat = (items: readonly any[]): string[] => items.flatMap(o => typeof o === 'string' ? [o] : 'group' in o ? flat(o.items) : [o.value]);
   const data = typeof p.value === 'string' && p.value && !flat(p.data as any[]).includes(p.value) ? [p.value, ...(p.data as any[])] : p.data;
-  return <Dropdown searchable nothingFoundMessage="No match" maxDropdownHeight={420} {...p} data={plainNames(data as DropdownProps['data'])} />;
+  return <Dropdown searchable nothingFoundMessage="No match" maxDropdownHeight={420} {...p} data={fullNames ? data as DropdownProps['data'] : plainNames(data as DropdownProps['data'])} />;
 }
 
 const EXT = MODEL_FILE;

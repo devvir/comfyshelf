@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MantineProvider } from '@mantine/core';
-import { AutoButton, ConfirmHost, Dropdown, FormRow, NumberField, QueueButton, ask, asking, dragGhost } from '..';
+import { AutoButton, ConfirmHost, Dropdown, FormRow, NodeField, NumberField, QueueButton, ValueField, ask, asking, dragGhost } from '..';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | null = null, host: HTMLDivElement;
@@ -143,6 +143,22 @@ describe('NumberField', () => {
     act(() => el.blur());
     expect(heard).toEqual([832, '']);
   });
+});
+
+describe('an input as ComfyUI declares it', () => {
+  for (const [look, Field] of [['in a window', ValueField], ['on a node', NodeField]] as const) {
+    it(`${look}: a number picked in a list stays a number`, () => {
+      const heard: unknown[] = [];
+      const el = render(<Field s={{ name: 'size', kind: 'COMBO', options: [512, 768] }} value={512} onChange={v => heard.push(v)} />);
+      act(() => el.querySelector('input')!.click());
+      act(() => ([...document.querySelectorAll('[role="option"]')].find(o => o.textContent === '768') as HTMLElement).click());
+      expect(heard).toEqual([768]);
+    });
+    it(`${look}: a switch says its own words`, () => {
+      const el = render(<Field s={{ name: 'tiled', kind: 'BOOLEAN', on: 'Tiled', off: 'Whole' }} value onChange={() => {}} />);
+      expect(el.querySelector('input')!.getAttribute('aria-label')).toBe('Tiled');
+    });
+  }
 });
 
 describe('API types', () => {

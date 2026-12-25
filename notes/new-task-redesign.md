@@ -1,0 +1,133 @@
+# New task, redesigned: one shape for every workflow
+
+A design plan (2026-12-25), not built yet. What the user sees and the "Decided" section come from the owner. The parts
+and the order of the steps are a proposal, not reviewed yet. What it is for: choose whatever model you want, and it
+just works; and a fix is made once, not in ten templates.
+
+## What is wrong today
+
+- **Three kinds of workflow, three code paths.** Recipes (`app/recipes/<family>/*.json`, 57 files), templates
+  (`templates/`, 72 files, written from `tools/template_specs/`) and an image's own workflow each reach New task
+  their own way (`generate.choose`, `_from_template`, `_for_kind`).
+- **Variants are copies.** A turbo, distilled or base model of a family has its own whole recipe. flux2_klein4b,
+  flux2_klein9b and lens share 13 of 15 nodes between two files, flux3_klein 8 of 9, mage_flow 6 of 7. Others differ
+  only in how their nodes are numbered, so the real repetition is higher than comparing files shows.
+- **The workflow decides, not the model.** The user picks a workflow by name ("Wan 2.2 + SVI, 4 steps") and the model
+  has to fit it. The list grows with every variant, and its names ask the user to know what SVI is.
+- **What a model needs is known in several places**: `families.py` (`fits`, `loras`), `makes.py`, `defaults.py`, the
+  recipe index and the template's own notes.
+
+## What the user sees
+
+1. **Family**, then **Model**. The family narrows the list; "Any" shows every model that makes the kind asked for.
+2. **The form is what the model can do.** Nothing about a workflow has to be chosen. Steps, CFG, the size and the LoRAs
+   start at what suits that model.
+3. **Length**, for a video: a number of seconds. What fits in one pass is made in one pass. A longer one is made in
+   parts, when the family has a way to. The choice, where there is one, is **In one go** or **In parts**; it is hidden
+   where the recipe has only one way. In parts offers a prompt per part.
+4. **Required LoRAs are locked.** A LoRA the recipe cannot work without is listed with a lock, its strength shown and
+   not removable. Every other LoRA is the user's.
+5. **Custom** entries, the user's own workflows, are offered below ours in the same form. They belong to the user's
+   own space.
+6. **Trying another model loses nothing.** While a task is open, what was edited is kept for each model: going to
+   another model and back brings the edits back. Closing the window forgets them. A value the user typed that means the
+   same for both models (the prompt, the seed, the picture) follows along.
+
+## The parts
+
+Each is one file per thing, found by its place, as everywhere else in ComfyShelf.
+
+### Traits: what a model is
+
+One answer per model file: family, kinds it makes, precision, guidance (CFG, distilled guidance, none), speed (full,
+or distilled to N steps), its pair (high and low noise), LoRAs already merged in.
+
+Asked in this order, the first that knows wins:
+
+1. what the user set in Library > Models;
+2. the file: its header and its tensors;
+3. Civitai or Hugging Face, by the file's hash, where it was looked up;
+4. the file's name.
+
+`app/traits/` holds one reader per source and `traits.of(c, file)` is the only thing the rest calls. It absorbs
+`shelf.family_of`, `makes.of` and the regexes in `Family.fits`. The Library shows each trait with where it came from,
+and lets the user correct it. Only what is very unlikely to change is written in code; the rest is data.
+
+### Recipes: how a family makes a kind
+
+One graph, and the variants as settings over it:
+
+```json
+{
+  "kind": "i2v",
+  "family": "wan22",
+  "graph": "graph.json",
+  "inputs": {"picture": {"node": "12", "input": "image"}, "length": {"node": "20", "input": "length", "step": 4}},
+  "length": {"one_go": {"max": 81, "fps": 16}, "parts": {"recipe": "wan22/i2v-parts", "each": 77}},
+  "variants": [
+    {"when": {"steps": "distilled"}, "set": {"steps": 4, "cfg": 1}},
+    {"when": {"steps": "full"}, "set": {"steps": 4, "cfg": 1}, "loras": [{"key": "lightx2v", "locked": true}]}
+  ]
+}
+```
+
+- `when` is matched against the model's traits. The most specific match wins; a tie is an error a test finds.
+- `inputs` names what the form can set. The form is drawn from it with the shared fields (`ValueField`), so a recipe
+  with a new input needs no page code.
+- The example shows the shape. Its numbers are to be taken from today's templates, not from here.
+
+### The contract: ours and the user's are the same thing
+
+A recipe, a template and a user's workflow answer the same questions: what kind, from what inputs, which files, which
+settings, which outputs. `app/contract.py` reads that from any of them:
+
+- **ours**: from the recipe file;
+- **the user's**: worked out from the graph (`anatomy.py`, `converting.kind_of`), with the user's corrections kept in
+  the workflow's `extra.shelf`.
+
+The rest (New task, Enhance, Extend, Convert to video, the + button, the Queue's names) asks the contract and never
+the graph. A user's workflow saved with the same shape is as good as one of ours.
+
+### Compatibility, one way only
+
+Everything that runs in ComfyUI must run in ComfyShelf. A recipe need not run in ComfyUI as it is: what is sent to the
+engine, or opened in the canvas, is always an ordinary workflow, filled in from the recipe in memory.
+
+## How to get there
+
+Each step ships on its own and leaves nothing half moved.
+
+| Step | What | Done when |
+| --- | --- | --- |
+| 1 | `traits.of` with today's sources behind it | No caller reads `makes`, `fits` or a family regex by itself |
+| 2 | The contract, read from today's recipes and templates | `generate` has one path; `_from_template` and `_for_kind` are gone |
+| 3 | Variants: recipes that differ in settings merged into one graph each | Each merged recipe plans, for each of its models, the same job as before |
+| 4 | The form: Family, Model, edits kept per model, locked LoRAs | The Workflow field is under More settings |
+| 5 | Length, In one go or In parts | The long video templates are recipes and not separate entries |
+| 6 | Traits from the file's header and from Civitai or Hugging Face | A model with a meaningless name gets its right recipe |
+| 7 | Custom entries in the user's space | A user's saved workflow opens in the same form |
+
+Step 3 needs a net first: for every recipe and every model it is for, the graph that is queued today, kept as a file
+and compared node by node (by what each node is wired to, not by its number). A difference is a decision, never an
+accident.
+
+## What stays as it is
+
+- Convert to video as a tool. Its rework is pinned, and comes after this: with the contract it is New task from a
+  picture to a video.
+- The canvas, and an image's own workflow: "This image's" still reuses all of it.
+- Files on disk that users have: their saved workflows are never rewritten.
+
+## Decided
+
+- Edits per model last while the task is open, and no longer.
+- "In one go" and "In parts" are the words, and the recipe decides which are offered.
+- Custom entries are in the user's own space for now. Sharing them between spaces is a later question.
+- Every family is supported, whatever hardware the owner or a user has today.
+
+## Risks
+
+- **Wrong traits are worse than none**: they pick a wrong recipe in silence. So each trait shows its source, and a
+  model with none keeps today's behaviour (its family's usual recipe).
+- **One graph with too many switches** is as hard to read as ten copies. Two models whose graphs really differ in
+  shape keep two recipes; only settings and LoRAs are variants.

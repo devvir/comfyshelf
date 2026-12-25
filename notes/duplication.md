@@ -105,7 +105,7 @@ LoRA (flux2 klein 4b and 9b, lens, mage_flow, qwen_image2, ernie, hidream, zimag
 the shared part has to be made in each copy. They should be one graph plus the settings each variant changes, which is
 what the New task redesign's single template contract is for (one configuration shape, ours and the user's).
 
-Status: open, with the New task redesign.
+Status: open, with the New task redesign (new-task-redesign.md, step 3).
 
 ## 10. A field drawn from a declared input, three times on the page
 
@@ -115,10 +115,9 @@ Status: open, with the New task redesign.
 - Not the same input shape, and the canvas's field keeps what is typed while the workflow updates, which the others
   lacked.
 
-Status: mostly done. The canvas's text field is now the shared `TextOf` (ui/molecules/TextOf.tsx: the browser's own
-undo, outside changes only while not typing, Ctrl+Up/Down to weigh), and `ValueField` (template windows) uses it.
-Inspect's options are drawn by `ValueField`. Left: the canvas's numbers and lists (`SpecField`: ScrubNumber, its own
-combo) beside `ValueField`'s. New task's prompt boxes are `TextOf` now too.
+Status: done. Owner: `ui/molecules/Fields.tsx`: one description of an input (`Input`) and its field in two looks,
+`ValueField` in a window and `NodeField` on a node, which share what a picked option is, a switch's words and the text
+field. The canvas (`Widget.tsx` `inputOf`) and Inspect only say what the input is.
 
 ## 11. New task's "the prompt is not the source's any more"
 
