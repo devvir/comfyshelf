@@ -92,7 +92,7 @@ test('the live preview opens and closes from its place in the status bar, which 
   await expect(pv).toBeVisible();
   await expect(anchor).toHaveAttribute('aria-pressed', 'true');
   expect(await anchor.boundingBox()).toEqual(at);
-  await expect(page.getByTitle('Show the live preview').and(page.locator(':not([data-preview-anchor])'))).toHaveCount(0);  // no pill of its own
+  await expect(page.locator("button[title='Show the live preview']:not([data-preview-anchor])")).toHaveCount(0);  // no pill of its own
   await anchor.click();
   await expect(pv).toBeHidden();
   expect(await anchor.boundingBox()).toEqual(at);

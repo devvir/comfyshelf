@@ -103,6 +103,7 @@ setup() {  # .env the first time (nothing to answer), the folders (an older inst
   folders_from_archive
   for f in $FOLDERS; do mkdir -p "$f"; done
   for f in $DATA; do mkdir -p "$(data)/$f"; done
+  mkdir -p "$(data)/output/.staging"   # mounted on its own into the editor (docker-compose.yml): made here, so it is yours, not Docker's
   mkdir -p "$(data)/.shelf/app/models"   # where the install's weights are mounted over it (docker-compose.yml)
   for f in $MODEL_FOLDERS; do mkdir -p "models/$f"; done
   # the engine's release and node packs: yours from the first run on (the Manager changes them)
