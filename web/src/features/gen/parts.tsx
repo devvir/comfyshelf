@@ -16,7 +16,7 @@ export function PlanLine({ plan, error, checking }: { plan: GenPlan | null; erro
   if (plan.queued) parts.push(`${plan.queued} already queued`);
   if (plan.failed) parts.push(`${plan.failed} cannot be generated`);
   const more = plan.reasons?.length ? plan.reasons.join('; ') : plan.seeds.length ? `seeds ${plan.seeds.join(', ')}` : '';
-  return <><div><b>{parts[0]}</b>{parts.slice(1).map(p => ` · ${p}`)}</div><small title={more}>{more}</small></>;
+  return <><div><b>{parts[0]}</b>{parts.slice(1).map(p => ` · ${p}`)}</div>{plan.memory ? <small className="warn" data-memory title={plan.memory}>{plan.memory}</small> : <small title={more}>{more}</small>}</>;
 }
 
 export function ThumbOrPreview({ src }: { src: string | null }) {

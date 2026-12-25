@@ -13,7 +13,6 @@ FRESH_MODEL = "Model on no other card"
 WAITED = "Waited long"
 PINNED = "Run on this card"
 FITS = "Fits this card"
-RETRIED = "Out of memory on another card"
 MEMORY = "Needs less memory"  # the job ahead waits for the machine's memory
 EVERY = "Alone in the queue"  # given every card (speed.py)
 URGENT = "Someone is waiting"  # the prompt helper's text, asked for in the middle of a task
@@ -41,6 +40,7 @@ class Job:
     skips: int = 0                     # how often a job behind it was taken first
     need: int | None = None            # bytes of a card's memory it takes (learned, else its files' sizes); None: not known
     ram: int | None = None             # bytes of the machine's memory an engine's process holds while running it: measured, else worked out from its files (ram.py); None: not known
+    alone: bool = False                # it runs with no other card at work (care.ALONE)
     urgent: bool = False               # someone waits for it in the middle of what they are doing (the prompt helper's text): the next free card takes it first
 
 
@@ -68,6 +68,7 @@ class Card:
     busy: bool = False
     usable: bool = True  # it takes jobs like this one: not stopped by root, set aside, silent, or kept for other work
     ram_now: int | None = None  # bytes of the machine's memory its engine's process holds now (its own; None: it does not say)
+    alone: bool = False  # the job it runs has the machine to itself (Job.alone): no other card is handed one
     ram_job: int | None = None  # what the job it runs, or is being handed, takes of the machine's memory (Job.ram); None: not known, or idle
 
 
@@ -163,6 +164,8 @@ def pick(waiting: list[Job], engine: str, holds: frozenset[str] = frozenset(), o
     2. Not a job too big for this card that another engine's card is known to have room for and would take
        (policy.fit; off: in order), until the job was passed over max_skips times. A job that fits no such card runs
        on whichever card is free (ComfyUI makes do with the machine's memory: slower, but it runs).
+       A job that must run alone (Job.alone) is waited for once it is first: no card starts another before it, nor
+       beside it while it runs.
     3. The machine's memory (fits_now). The first job left is the line's: if there is room for it now, only jobs
        there is room for are taken. If there is not, the line's first job is waited for: a job behind it is taken
        only if there is room for it now and there would still be room for the first one beside it (fits_beside).
@@ -177,6 +180,14 @@ def pick(waiting: list[Job], engine: str, holds: frozenset[str] = frozenset(), o
     mine = _mine(waiting, engine, cards, policy, room)
     if not mine:
         return None
+    hurry = next((j for j in mine if j.urgent), None)
+    if hurry is None:  # a job that has the machine to itself: nothing starts beside it, and once it is first nothing starts before it
+        others_work = any(c.busy for c in cards.values())
+        if any(c.busy and c.alone for c in cards.values()) or (mine[0].alone and others_work):
+            return None
+        if mine[0].alone:
+            return Picked(mine[0], "", tuple(x.id for x in may[:may.index(mine[0])]))
+        mine = [j for j in mine if not j.alone]  # further down the line: its turn comes
     head = mine[0]
     waits = not fits_now(head, engine, mem, cards, ram_held)  # the line's first job has no room yet: it is waited for
     if waits:

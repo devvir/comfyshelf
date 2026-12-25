@@ -3477,6 +3477,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/queue/anyway": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Anyway
+         * @description These jobs, waiting for a card free of other programs, run without waiting for that.
+         */
+        post: operations["send_anyway_api_queue_anyway_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/queue/cancel": {
         parameters: {
             query?: never;
@@ -6046,6 +6066,8 @@ export interface components {
             failed?: number | null;
             /** Images */
             images?: number | null;
+            /** Memory */
+            memory?: string | null;
             prompt_now?: components["schemas"]["PromptNow"] | null;
             /** Queued */
             queued: number;
@@ -8033,6 +8055,8 @@ export interface components {
         };
         /** QueueJob */
         QueueJob: {
+            /** Anyway */
+            anyway?: boolean | null;
             /** Card */
             card?: string | null;
             /** Card Id */
@@ -15152,6 +15176,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QueueData"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_anyway_api_queue_anyway_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__routes__queue__IdsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pinned"];
                 };
             };
             /** @description Validation Error */

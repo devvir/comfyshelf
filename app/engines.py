@@ -51,6 +51,8 @@ class Engine:
     free: int | None = None       # bytes free on its card now
     total: int | None = None      # the card's memory
     peak: int | None = None       # the most the job it last ran took
+    own: int = 0                  # bytes of its card's memory its own process holds
+    card_wide: bool = False       # free is the whole card's, other programs' use included
     ram: int | None = None        # bytes of the machine's memory its process holds; None: the engine does not say
     waits: bool = False           # idle with jobs it may take, none of which the machine's memory has room for now
     waits_for: str | None = None  # then, the job it waits for (that job's words say so: jobqueue._waits_said)
@@ -209,14 +211,30 @@ def look(eng: Engine, fresh: bool = False) -> None:
     s = eng.client.state(fresh)
     if not s:
         eng.room = eng.free = eng.peak = eng.total = eng.ram = None
+        eng.own, eng.card_wide = 0, False
         return
     card, loaded = s.get("card") or {}, s.get("loaded") or []
     held = sum(m.get("on_card") or 0 for m in loaded)
     eng.free, eng.peak, eng.total = card.get("free"), card.get("peak"), card.get("total")
     eng.room = eng.free + held if eng.free is not None else None
+    own = card.get("own")  # (an engine built before it said this: what others take of its card is not known)
+    eng.own, eng.card_wide = max(held, own or 0), bool(card.get("card_wide")) and isinstance(own, int)
     eng.ram = s.get("ram") if isinstance(s.get("ram"), int) else None
     if not loaded:
         eng.models = frozenset()
+
+
+A_PROCESS = 2 ** 29  # what an engine takes of its card's memory beside what it says it holds (its driver's part)
+
+
+def taken(eng: Engine, all_: Engines) -> int:
+    """The bytes of an engine's card that programs other than ComfyShelf's engines take, as it was last looked at; 0
+    where the card does not say. The card's side engines are ComfyShelf's: what they hold is not another program's."""
+    if eng.free is None or eng.total is None or not eng.card_wide:
+        return 0
+    at = next((i for i, e in enumerate(all_) if e is eng), None)
+    ours = [eng, *(e for e in all_.side or [] if at is not None and (side_of(e.id) or (0,))[0] == at + 1 and not e.silent_since)]
+    return max(0, eng.total - eng.free - sum(e.own + A_PROCESS for e in ours))
 
 
 def look_later(eng: Engine, index: int) -> None:

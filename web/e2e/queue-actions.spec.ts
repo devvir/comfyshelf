@@ -208,3 +208,23 @@ test('a row dragged onto another goes before it or after it, by the half it is l
   await page.reload();
   await expect.poll(() => seeds(page)).toEqual(['40101', '40102', '40103']);
 });
+
+test('a job waiting for a card another program uses says so, and is sent anyway', async ({ page, request }) => {
+  await queue(request, '43001');
+  const why = 'Another program uses 9 GB of the memory of Card 1. Close that program to run this job.';
+  let sent: string[] = [];
+  await page.route('**/api/queue?*', async r => {
+    const a = await r.fetch(), d = await a.json();
+    if (d.pending?.[0] && !sent.length) Object.assign(d.pending[0], { waits: why, anyway: true });
+    await r.fulfill({ response: a, json: d });
+  });
+  await page.route('**/api/queue/anyway', async r => { sent = r.request().postDataJSON().ids; await r.fulfill({ json: { pinned: 1 } }); });
+  await open(page);
+  const row = page.locator('tr[data-job]').first();
+  await expect(row.getByText('Waiting', { exact: true })).toBeVisible();
+  await row.getByRole('button', { name: 'Details' }).click();
+  await expect(page.getByText(why)).toBeVisible();
+  await page.getByRole('button', { name: 'Send anyway' }).click();
+  await expect(page.getByText(why)).toHaveCount(0);
+  await expect.poll(() => sent.length).toBe(1);
+});

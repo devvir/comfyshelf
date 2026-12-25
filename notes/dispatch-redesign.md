@@ -76,15 +76,18 @@ dimensions or the settings".
    `app/ram.py` works a job's figure out from its files.
    The card's is worked out from the graph (`app/card.py`, the review's formula for `card_peak`): the largest step, not
    the sum of the files. Its factors are ComfyUI's own, for the families where they could be read; others get 1 GB.
-3. Partly: the engine reports its own memory apart from the files it reads through the cache, and the figure kept
-   per set of models is the last run's. Not yet: the peak sampled in the engine itself (it is sampled by the server,
-   once a second, and lost when the server restarts mid-job).
+3. Done: the engine reports its own memory apart from the files it reads through the cache, and the figure kept
+   per set of models is the last run's. The engine samples its own peak four times a second while a job runs (`comfyshelf_live/state.py`),
+   so a restart of the server mid-job loses nothing.
 4. Done: one calculation with memory set aside for jobs still loading (`dispatch.fits_now`); the first job in line
    waited for (`fits_beside`); the reason on the job. An engine at rest is told to let go of what it holds when a
    job needs that memory and it would be enough (`dispatch.let_go`).
-5. Failures classified, the lesson stored with the job, retries with care, "impossible" only on evidence.
-6. At queueing: the window says when a job will need the machine to itself, or cannot run on it.
-7. Memory taken on a card by other programs: seen, said on the waiting job, with "Send it anyway".
+5. Done: `app/care.py`. A failure for memory is tried again with the next measure that fits it, each once, kept on the
+   job (`queue.care`). A job whose models just failed with everything tried is not taken through it all again.
+6. Done for New task: `app/forecast.py`, said beside the count of jobs. Not yet in Enhance and Apply.
+7. Done, on evidence: a job waits for a card another program uses only after it ran out of memory there. Holding every
+   job whose estimate does not fit was left out on purpose: ComfyUI often runs such a job by moving part of the model
+   to the machine's memory, and on a small card with a desktop on it most jobs would then never start.
 8. A model file says what it will cost before it is used. The owner (2026-12-23): "if there are already solutions in
    the community that's a better approach (and it means we could try to automate this same argument and tell users
    something like 'this model will require more memory because X and it could work better if we find an alternative

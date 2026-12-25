@@ -214,6 +214,7 @@ CREATE TABLE IF NOT EXISTS queue (   -- ComfyShelf's own queue (jobqueue.py): th
   skips       INTEGER NOT NULL DEFAULT 0,  -- how often a job behind it was taken first (dispatch.py)
   why         TEXT,                     -- why it was taken ahead of others, as the Queue says it
   retried     INTEGER NOT NULL DEFAULT 0,  -- it ran out of memory on one card and was given to another (once)
+  care        TEXT,                     -- what it was given to better its chances each time it was tried again, in order (care.py)
   inputs      TEXT,                     -- the pictures it needs: handed to the engine with it (JSON pairs of path and name)
   lane        TEXT,                     -- side: a quick job for the side engines (side.py); NULL: the cards'
   given       TEXT,                     -- a failed job: the values it was given (jobvalues.taken), its own again when it is queued again (failed.py)

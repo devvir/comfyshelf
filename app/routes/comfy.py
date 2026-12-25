@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from .. import comfy, comfymeta, context, db, enhance, generate, jobqueue, jobs, live, may, shelf, users
+from .. import comfy, comfymeta, context, db, enhance, forecast, generate, jobqueue, jobs, live, may, shelf, users
 
 from .. import schemas as S
 from ..traits import user
@@ -198,6 +198,8 @@ def gen_plan(body: GenIn):
         c = db.connect()
         w = _worked(c, body)
         counts = {k: w[k] for k in ("send", "exist", "trashed", "queued")}
+        first = next((p["send"][0]["graph"] for _, p in w["plans"] if p["send"]), None)  # a batch's jobs load the same models
+        counts["memory"] = forecast.of(c, first, context.comfy_client.models_dir) if first else None
         if body.image_ids or body.task_ids:
             return {**counts, "seeds": [], "exist_seeds": [], "edits": [], "images": len(w["plans"]), "failed": w["failed"], "reasons": w["reasons"]}
         row, p = w["plans"][0]

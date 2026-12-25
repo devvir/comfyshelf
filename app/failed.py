@@ -92,7 +92,7 @@ def again(c, ids_: list[str], front: bool = False) -> int:
             return 0
         at = jobqueue._top(c) - len(have) + 1 if front else jobqueue._bottom(c)
         c.executemany(f"""UPDATE queue SET state = '{JOB.WAITING}', position = ?, started_at = NULL, finished_at = NULL, engine = NULL, why = NULL,
-                          error = NULL, skips = 0, retried = 0, created_at = ? WHERE id = ? AND state = '{JOB.FAILED}'""",
+                          error = NULL, skips = 0, retried = 0, care = NULL, created_at = ? WHERE id = ? AND state = '{JOB.FAILED}'""",
                       [(at + i, time.time(), x) for i, x in enumerate(have)])
         for x, kept in [tuple(r) for ch in _chunks(have) for r in c.execute(f"SELECT id, given FROM queue WHERE given IS NOT NULL AND id IN ({','.join('?' * len(ch))})", ch)]:
             jobvalues.given_back(c, x, kept)

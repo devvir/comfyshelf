@@ -154,6 +154,7 @@ class GenPlan(Out):
     failed: int | None = None
     reasons: list[str] | None = None
     prompt_now: PromptNow | None = None  # the edited prompt is another one already, with values of its own
+    memory: str | None = None  # what the jobs will ask of this machine, when that is worth knowing first (forecast.py)
 
 
 class GenResult(Out):

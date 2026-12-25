@@ -22,6 +22,7 @@ import {
 import { SelectMode } from '../shell/SelectMode';
 import { hopeful, type Layer } from '../../api/hopeful';
 import { jobsGone, jobsMoved, queuePaused } from './hopeful';
+import { sendAnyway } from './moves';
 import { Held } from './Held';
 import { CardStrip, runOnEntries, useCards, useCardsComing } from './Cards';
 import { isRoot } from '../../app/who';
@@ -61,6 +62,7 @@ function Cells({ j, tags }: { j: QueueJob; tags?: React.ReactNode }) {
 
 function Details({ j }: { j: QueueJob }) {
   return <div className={s.details}>
+    {j.waits && <div className="warn">{j.waits}{j.anyway && <> <Button size="compact-sm" title="Do not wait for free memory" onClick={() => void sendAnyway([j.id])}>Send anyway</Button></>}</div>}
     <div>{j.positive}</div>
     <div className={`muted ${s.narrow}`}>{[j.model, lorasOf(j), j.size, settingsOf(j), j.seed != null && `seed ${j.seed}`, j.prompt_hash && `#${j.prompt_hash.slice(0, 8)}`,
       j.estimate != null && `takes ${dur(j.estimate)}`].filter(Boolean).join(' · ')}</div>
@@ -363,6 +365,7 @@ export function QueueView() {
     const n = useSel.getState().sel.size;
     showMenu(x, y, [
       ...(runsQueue() ? [{ label: 'Move to top', run: () => moveSelected('top') }, { label: 'Move to bottom', run: () => moveSelected('bottom') }, ...runOnEntries(selected()), '-' as const] : []),
+      ...(j.anyway ? [{ label: 'Send anyway', title: 'Do not wait for free memory', run: () => void sendAnyway(selected()) }] : []),
       // one entry, for what is selected (as in the gallery): the job alone, or every job picked
       // (a job that makes nothing, an Inspect job, has nothing New task could show)
       ...(!j.sampler ? [] : n > 1 ? [{ label: `New task for ${n} jobs...`, run: () => session().set({ gen: { task: j.id, tasks: selected() } }) }]

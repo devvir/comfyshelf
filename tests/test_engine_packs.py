@@ -89,7 +89,7 @@ def test_the_engine_says_what_it_holds(monkeypatch):
         pass
 
     resets = []
-    xpu = types.SimpleNamespace(mem_get_info=lambda d: (20 * 2**30, 32 * 2**30), max_memory_allocated=lambda d: 9 * 2**30,
+    xpu = types.SimpleNamespace(mem_get_info=lambda d: (20 * 2**30, 32 * 2**30), max_memory_allocated=lambda d: 9 * 2**30, memory_reserved=lambda d: 11 * 2**30,
                                 reset_peak_memory_stats=lambda d: resets.append(d))
     mm = types.SimpleNamespace(current_loaded_models=[Patcher(), Broken()], get_torch_device=lambda: Dev(),
                                get_free_memory=lambda d: 27 * 2**30, get_total_memory=lambda d: 32 * 2**30)
@@ -100,7 +100,7 @@ def test_the_engine_says_what_it_holds(monkeypatch):
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
     got = m.read()
-    assert got["card"] == {"kind": "xpu", "total": 32 * 2**30, "free": 20 * 2**30, "peak": 9 * 2**30, "card_wide": True}
+    assert got["card"] == {"kind": "xpu", "total": 32 * 2**30, "free": 20 * 2**30, "peak": 9 * 2**30, "own": 11 * 2**30, "card_wide": True}
     assert got["loaded"] == [{"name": "SDXL", "size": 5 * 2**30, "on_card": 4 * 2**30}, {"name": None, "size": None, "on_card": None}]
     m.new_job()
     assert len(resets) == 1
@@ -110,4 +110,4 @@ def test_the_engine_says_what_it_holds(monkeypatch):
     assert card["free"] == 27 * 2**30 and card["card_wide"] is False
     # the CPU: no card
     Dev.type = "cpu"
-    assert m.read()["card"] == {"kind": "cpu", "total": None, "free": None, "peak": None, "card_wide": False}
+    assert m.read()["card"] == {"kind": "cpu", "total": None, "free": None, "peak": None, "own": None, "card_wide": False}

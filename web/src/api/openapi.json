@@ -5652,6 +5652,17 @@
       ],
       "title": "Images"
      },
+     "memory": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Memory"
+     },
      "prompt_now": {
       "anyOf": [
        {
@@ -11882,6 +11893,17 @@
    "QueueJob": {
     "additionalProperties": false,
     "properties": {
+     "anyway": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Anyway"
+     },
      "card": {
       "anyOf": [
        {
@@ -24600,6 +24622,45 @@
      }
     },
     "summary": "Get Queue"
+   }
+  },
+  "/api/queue/anyway": {
+   "post": {
+    "description": "These jobs, waiting for a card free of other programs, run without waiting for that.",
+    "operationId": "send_anyway_api_queue_anyway_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/app__routes__queue__IdsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Pinned"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Send Anyway"
    }
   },
   "/api/queue/cancel": {

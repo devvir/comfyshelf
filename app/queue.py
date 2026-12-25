@@ -10,7 +10,7 @@ import json
 import statistics
 import time
 
-from . import db, events, families, jobdims, jobqueue, live, matching, workflow, users
+from . import care, db, events, families, jobdims, jobqueue, live, matching, workflow, users
 from .anatomy import Anatomy
 from .states import ACTIVE, ENDED, IMG, JOB, sql_in
 
@@ -506,6 +506,7 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
             return base | {"id": "other", "other": True}
         if state == "pending" and r["why"]:
             base["waits"] = r["why"]  # why it is not started though it is its turn (the machine's memory, a model coming back from the archive)
+            base["anyway"] = care.CLEAR in care.of(r["care"]) or None
         return base | _public(s, nm) if described else base
 
     runs, free_at = [], []  # free_at: when each engine at work is free again (None: not known)

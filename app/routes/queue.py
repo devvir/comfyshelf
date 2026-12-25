@@ -94,6 +94,12 @@ def pin(body: PinIn):
     return _run(lambda: jobqueue.pin(db.connect(), _own(body.ids), body.engine))
 
 
+@router.post("/api/queue/anyway", response_model=S.Pinned)
+def send_anyway(body: IdsIn):
+    """These jobs, waiting for a card free of other programs, run without waiting for that."""
+    return {"pinned": jobqueue.send_anyway(db.connect(), _own(body.ids))}
+
+
 class PausedIn(BaseModel):
     paused: bool
 

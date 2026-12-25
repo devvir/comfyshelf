@@ -13,7 +13,7 @@ def _card(torch, device) -> dict:
     use included, where the runtime knows it), and the most this process took since the last job began."""
     kind = getattr(device, "type", "cpu")
     backend = getattr(torch, kind, None) if kind not in ("cpu", "mps") else None
-    out: dict = {"kind": kind, "total": None, "free": None, "peak": None, "card_wide": False}
+    out: dict = {"kind": kind, "total": None, "free": None, "peak": None, "own": None, "card_wide": False}
     if backend is None:
         return out
     try:
@@ -27,6 +27,10 @@ def _card(torch, device) -> dict:
             pass
     try:
         out["peak"] = int(backend.max_memory_allocated(device))
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        out["own"] = int(backend.memory_reserved(device))  # what this process holds of the card, in use or kept for later
     except Exception:  # noqa: BLE001
         pass
     return out
@@ -82,6 +86,16 @@ def _note(own: int | None) -> None:
         _most.update(node=_node[0], ram=own)
 
 
+def _watch() -> None:
+    """While a job runs, what this process holds is looked at four times a second: a step can take memory and give it
+    back between two of the engine's events, and a job killed for memory leaves nothing else to learn from."""
+    import time
+    while True:
+        time.sleep(0.25)
+        if _node[0] is not None:
+            _note(_memory().get("own"))
+
+
 def read() -> dict:
     import torch
 
@@ -122,6 +136,8 @@ def serve(prompt_server) -> None:
         except Exception as e:  # noqa: BLE001
             return web.json_response({"error": str(e)}, status=500)
 
+    import threading
+    threading.Thread(target=_watch, daemon=True, name="comfyshelf-memory").start()
     send = prompt_server.send_sync
 
     def send_sync(event, data, sid=None):

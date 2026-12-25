@@ -250,7 +250,7 @@ def _legacy(path):
     import sqlite3
     sql = db.SCHEMA.replace(" AUTOINCREMENT", "")
     sql = re.sub(r"(graph_json  TEXT),(.*\n)  gen_sig .*\n  family .*\n  profile .*\n  gen_w .*\n  gen_h .*\n  job .*\n  kind        TEXT NOT NULL DEFAULT 'images'.*\n", r"\1\2", sql)
-    sql = re.sub(r"(error       TEXT),\n  profile .*\n  user .*\n  engine .*\n  pin .*\n  skips .*\n  why .*\n  retried .*\n  inputs .*\n  lane .*\n  --.*\n  summary .*\n  job_sig .*\n  k_model .*\n  as_image .*\n", r"\1\n", sql)  # the queue before spaces and engines
+    sql = re.sub(r"(error       TEXT),\n  profile .*\n  user .*\n  engine .*\n  pin .*\n  skips .*\n  why .*\n  retried .*\n  care .*\n  inputs .*\n  lane .*\n  --.*\n  summary .*\n  job_sig .*\n  k_model .*\n  as_image .*\n", r"\1\n", sql)  # the queue before spaces and engines
     sql = re.sub(r"CREATE INDEX IF NOT EXISTS ix_queue_(lane|unread|key|line|sig) .*\n", "", sql)  # its lanes and summaries came later
     sql = sql[:sql.index("CREATE TABLE IF NOT EXISTS users (")]  # no users or spaces yet
     sql = re.sub(r"(error      TEXT),\n  kind .*\n  batch .*\n  labels .*\n  profile .*\n", r"\1\n", sql)

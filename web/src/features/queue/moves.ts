@@ -4,6 +4,9 @@ import { client, ok } from '../../api/client';
 import { refresh } from '../../api/queries';
 import { isRoot } from '../../app/who';
 import { toast, toastError, type MenuEntry } from '../../ui';
+import { hopeful, over } from '../../api/hopeful';
+import { K } from '../../api/keys';
+import type { QueueData } from '../../api/types';
 import { runOnEntries } from './Cards';
 import { plural } from '../../lib/format';
 
@@ -15,6 +18,16 @@ export async function moveJobs(ids: string[], to: 'top' | 'bottom') {
     const where = to === 'top' ? 'to the top of the queue' : 'to the bottom of the queue';
     toast(r.moved ? `${n(r.moved)} moved ${where}.${r.skipped ? ` ${n(r.skipped)} had already started.` : ''}`
       : r.skipped ? `${ids.length === 1 ? 'This job has' : `The ${n(ids.length)} have`} already started.` : `Already ${to === 'top' ? 'at the top' : 'at the bottom'} of the queue.`);
+  } catch (e) { toastError(e); }
+  refresh.queue();
+}
+
+/** These jobs, waiting for a card free of other programs, run without waiting. Shown at once. */
+export async function sendAnyway(ids: string[]) {
+  const these = new Set(ids);
+  try {
+    await hopeful([over<QueueData | undefined>(K.queue, d => d && { ...d, pending: d.pending.map(j => these.has(j.id) && j.anyway ? { ...j, anyway: null, waits: null } : j) })],
+      () => ok(client.POST('/api/queue/anyway', { body: { ids } })));
   } catch (e) { toastError(e); }
   refresh.queue();
 }

@@ -81,6 +81,27 @@ to the top of the queue.
 By default 2 GB are kept free. Change it with **Keep free on the disk** in Settings, ComfyUI. Model downloads leave
 this much free too: a download that would not fit says so before it starts.
 
+## When a job runs out of memory
+
+A job that runs out of memory is not failed at once. ComfyShelf changes what may have caused it and runs the job again.
+Each of these is tried once, when it applies:
+
+| What is tried | When |
+|---|---|
+| The card with more free memory | Another card has more room than the one that failed |
+| Waiting for the card | Another program uses 2 GB or more of the card's memory |
+| An engine with nothing loaded | The job failed on the card's memory |
+| No other job running | The engine stopped while another card was working too |
+
+A job that waits for the card is marked *Waiting* in the Queue. Open its details to see how much memory the other
+program uses. Close that program and the job starts by itself. The jobs behind it run meanwhile. **Send anyway** runs
+the job without waiting.
+
+When nothing is left to try, the job fails. Its error says what was tried. **Queue again** starts over.
+
+New task says before you queue when a job needs more memory than a card or the machine has, or when only one such job
+fits in the machine's memory at a time.
+
 ## Failed jobs
 
 A job that fails is kept, with its workflow and its full error, until you have seen to it. A queue left running
@@ -144,7 +165,6 @@ run in the order shown:
 - A card with nothing of its own to run takes Inspect jobs, even when another card is kept for Inspect. This happens
   when no other job waits, or when the first job waits for memory and no job behind it fits. The waiting job still
   comes first: the card takes it as soon as there is room.
-- A job that runs out of memory on one card is tried once on a card with more room.
 - A job passed over many times is taken next.
 
 A job taken ahead of others says why in the Queue, for example *Same model*. A job being run again, because its

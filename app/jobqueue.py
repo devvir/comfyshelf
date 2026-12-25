@@ -21,7 +21,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import comfy, db, dispatch, engines, events, room
+from . import care, comfy, db, dispatch, engines, events, room
 from .states import ACTIVE, ENDED, IMG, JOB, sql_in
 
 KEEP_FINISHED = 300
@@ -277,7 +277,7 @@ def waiting(c) -> list[dict]:
     return _rows(c, (JOB.WAITING,))
 
 
-LIGHT = "id, position, state, source, created_at, started_at, finished_at, error, profile, user, engine, pin, why, retried"  # a job without its workflow
+LIGHT = "id, position, state, source, created_at, started_at, finished_at, error, profile, user, engine, pin, why, retried, care"  # a job without its workflow
 
 
 def listed(c, states: tuple[str, ...], profile: int | None = None, limit: int | None = None) -> list[dict]:
@@ -665,22 +665,41 @@ def _key(models: frozenset[str]) -> str:
 _cards: dict[str, int | None] = {}  # a job's estimate, worked out once: neither its graph nor its files change while it waits
 
 
+def _measured(c, models: frozenset[str], what: str) -> int | None:
+    """What these models were seen to take: of a card's memory (peak), or of the machine's (ram). None: not seen yet."""
+    r = c.execute(f"SELECT {what} FROM needs WHERE models = ?", (_key(models),)).fetchone()
+    return (r[0] or None) if r else None  # 0: only the other one was seen (_seen)
+
+
+def _worked_out(c, models: frozenset[str], graph: dict, models_dir) -> int | None:
+    """The card memory a workflow takes, from what it makes and its files (card.estimate). None: a file is not found."""
+    from . import card, traits
+    files = {m: _file(models_dir, m) for m in models}
+    if any(f is None for f in files.values()):
+        return None
+    book = traits.Book(c)
+    return card.estimate({f: book.family(m)[0] or None for m, f in files.items()}, graph)
+
+
+def needs_of(c, models: frozenset[str], graph: dict, models_dir) -> tuple[int | None, int | None]:
+    """(the card memory, the machine's memory) a workflow not queued yet takes: measured, else worked out."""
+    return (_measured(c, models, "peak") or _worked_out(c, models, graph, models_dir), _ram_of(c, models, models_dir))
+
+
 def _need(c, pid: str, models_dir) -> int | None:
     """The card memory a job takes: the most its models were seen to take (needs), else worked out from its workflow
     and its files (card.estimate); None when neither is known."""
     models = _models(c, pid)
     if not models:
         return None
-    r = c.execute("SELECT peak FROM needs WHERE models = ?", (_key(models),)).fetchone()
-    if r and r["peak"]:  # 0: only the machine's memory was seen (_seen)
-        return r["peak"]
+    if seen := _measured(c, models, "peak"):
+        return seen
     if pid not in _cards:
-        from . import card, traits
-        files = {m: _file(models_dir, m) for m in models}
-        if any(f is None for f in files.values()):
-            return None  # one not found here: looked for again the next time
-        book, g = traits.Book(c), c.execute("SELECT graph FROM queue WHERE id = ?", (pid,)).fetchone()
-        _cards[pid] = card.estimate({f: book.family(m)[0] or None for m, f in files.items()}, json.loads(g["graph"] or "{}") if g else {})
+        g = c.execute("SELECT graph FROM queue WHERE id = ?", (pid,)).fetchone()
+        size = _worked_out(c, models, json.loads(g["graph"] or "{}") if g else {}, models_dir)
+        if size is None:
+            return None  # a file not found here: looked for again the next time
+        _cards[pid] = size
         for k in list(_cards)[:-2000]:
             _cards.pop(k)
     return _cards[pid]
@@ -705,42 +724,60 @@ def _learn(c, s: dict | None, pid: str, ram_seen: int = 0) -> None:
     if peak and models:
         c.execute("INSERT INTO needs (models, peak, at) VALUES (?,?,?) ON CONFLICT(models) DO UPDATE SET peak = MAX(peak, excluded.peak), at = excluded.at",
                   (_key(models), int(peak), time.time()))
-    ram = (s or {}).get("ram")  # and of the machine's memory: what the engine's process holds with them loaded, or held at most meanwhile
-    _seen(c, pid, max(ram if isinstance(ram, int) else 0, ram_seen))
+    # and of the machine's memory: what the engine's process holds with them loaded, or held at most meanwhile, as the
+    # engine itself saw it (ram_most: also for a job this server did not watch from its start, after a restart)
+    ram = [x for x in ((s or {}).get("ram"), ((s or {}).get("ram_most") or {}).get("ram")) if isinstance(x, int)]
+    _seen(c, pid, max([*ram, ram_seen]))
+
+
+def _ram_of(c, models: frozenset[str], models_dir) -> int | None:
+    from . import ram
+    return _measured(c, models, "ram") or (ram.estimate([_file(models_dir, m) for m in sorted(models)]) if models_dir else None)
 
 
 def _ram(c, pid: str, models_dir=None) -> int | None:
     """What an engine's process holds of the machine's memory while running this job: as measured for its models
     (_seen), else worked out from its model files (ram.estimate). None: neither is known."""
-    from . import ram
     models = _models(c, pid)
-    if not models:
-        return None
-    r = c.execute("SELECT ram FROM needs WHERE models = ?", (_key(models),)).fetchone()
-    if r and r["ram"]:
-        return r["ram"]
-    return ram.estimate([_file(models_dir, m) for m in sorted(models)]) if models_dir else None
+    return _ram_of(c, models, models_dir) if models else None
 
 
-def _again(c, run: dict, eng: engines.Engine, all_: engines.Engines) -> bool:
-    """A job ran out of memory on this card: once, it goes back first in line for the card with the most room, if
-    that is more room than this card has. True when it did (it has not failed yet)."""
-    if c.execute("SELECT retried FROM queue WHERE id = ?", (run["id"],)).fetchone()[0]:
-        return False
-    better = max((e for e in all_ if e is not eng and e.room is not None and not e.aside), key=lambda e: e.room, default=None)
-    if better is None or eng.room is None or better.room <= eng.room:
-        return False
-    c.execute(f"UPDATE queue SET state = '{JOB.WAITING}', position=?, started_at=NULL, engine=NULL, why=NULL, pin=?, retried=1 WHERE id=?",
-              (_top(c), better.id, run["id"]))
-    c.commit()
-    return True
+def _with_care(c, run: dict, eng: engines.Engine, all_: engines.Engines) -> tuple[str, str | None] | None:
+    """A job ran out of memory on this card: what it is tried again with (care.py), and the card it is kept for then.
+    None: nothing would better its chances, so it has failed. The cards were just looked at (engines.look)."""
+    r = c.execute("SELECT care, pin FROM queue WHERE id = ?", (run["id"],)).fetchone()
+    kept = r["pin"] if care.OTHER not in care.of(r["care"]) else None  # the card root said (not the one chosen here the last time)
+    better = None if kept or eng.room is None else max(
+        (e for e in all_ if e is not eng and e.room is not None and not e.aside and e.room > eng.room), key=lambda e: e.room, default=None)
+    what = care.for_card(r["care"], better=better is not None, taken=engines.taken(eng, all_), hopeless=eng.short == _key(_models(c, run["id"])))
+    return (what, better.id if what == care.OTHER else kept or (r["pin"] if what == care.EMPTY else None)) if what else None
 
 
 def _worth_another(c, run: dict, error: str | None) -> bool:
-    """A job the card or its driver failed, not for want of memory (_again sees to that): run once more, on any card.
-    Such a fault often passes, and it says nothing about the job."""
+    """A job the card or its driver failed, not for want of memory (_with_care sees to that): run once more, on any
+    card. Such a fault often passes, and it says nothing about the job."""
     return (engines.its_own(error) and not engines.short_of_memory(error)
-            and not c.execute("SELECT retried FROM queue WHERE id = ?", (run["id"],)).fetchone()[0])
+            and care.AGAIN not in care.of(c.execute("SELECT care FROM queue WHERE id = ?", (run["id"],)).fetchone()[0]))
+
+
+def _try_again(c, run: dict, what: str, pin: str | None = None) -> None:
+    """The job first in line again, with this measure."""
+    kept = c.execute("SELECT care FROM queue WHERE id = ?", (run["id"],)).fetchone()[0]
+    c.execute(f"UPDATE queue SET state = '{JOB.WAITING}', position=?, started_at=NULL, engine=NULL, why=NULL, pin=?, retried=1, care=? WHERE id=?",
+              (_top(c), pin, care.plus(kept, what), run["id"]))
+    c.commit()
+    events.emit("queue.changed")
+
+
+def _emptied_for(eng: engines.Engine) -> None:
+    """An engine lets go of all it holds, and has done so when this returns (or was given five seconds): it does it
+    between two jobs, so a job sent right after asking could start first."""
+    from . import speed
+    speed.free(eng)
+    end = time.time() + 5
+    while (eng.client.state(fresh=True) or {}).get("loaded") and time.time() < end:
+        time.sleep(0.2)
+    eng.models = frozenset()
 
 
 INSPECT_LANE = "inspect"  # side.INSPECT (side.py imports this module)
@@ -758,8 +795,8 @@ def _waits_said(c, all_: engines.Engines) -> None:
     for e in all_:
         if e.id in off:
             e.waits, e.waits_for = False, None
-    c.execute(f"UPDATE queue SET why = NULL WHERE state = '{JOB.WAITING}' AND why LIKE ? AND id NOT IN ({','.join('?' * len(waited))})",
-              (MEMORY_WAIT + "%", *waited))
+    c.execute(f"UPDATE queue SET why = NULL WHERE state = '{JOB.WAITING}' AND (why LIKE ? OR why = ?) AND id NOT IN ({','.join('?' * len(waited))})",
+              (MEMORY_WAIT + "%", care.ALONE_TEXT, *waited))
 
 
 def _lost_text(held: int, others: int, node: str | None = None, graph: str | None = None) -> str:
@@ -951,11 +988,11 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
         said = None
         if ended and ended[0] == JOB.DONE and eng.room is not None:  # only an engine that says what it holds is asked
             said = client.state(fresh=True)
-        elif ended and ended[0] == JOB.FAILED and engines.its_own(ended[1]) and not alone:
-            for e in all_:  # as the cards are now, the failed job's memory given back (_again)
+        elif ended and ended[0] == JOB.FAILED and engines.its_own(ended[1]):
+            for e in all_:  # as the cards are now, the failed job's memory given back (_with_care)
                 if not e.silent_since:
                     engines.look(e, fresh=True)
-        no_room, once_more = None, False
+        no_room, once_more, with_care = None, False, None
         if ended and ended[0] == JOB.FAILED and run["source"] not in (TEXT_ONLY, PREVIEW) and (no_room := _no_room(ended[1])):
             try:
                 client.forget_run(run["id"])  # it runs again under its id
@@ -965,6 +1002,12 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             try:
                 client.forget_run(run["id"])
                 once_more = True
+            except comfy.ComfyError:
+                return
+        elif ended and ended[0] == JOB.FAILED and not no_room and not settle_only and lane is None and engines.short_of_memory(ended[1]) \
+                and (with_care := _with_care(c, run, eng, all_)):
+            try:
+                client.forget_run(run["id"])
             except comfy.ComfyError:
                 return
         with _lock:
@@ -979,9 +1022,13 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             if once_more:
                 eng.models = frozenset()
                 eng.fault(ended[1] or "", alone)
-                c.execute(f"UPDATE queue SET state = '{JOB.WAITING}', position=?, started_at=NULL, engine=NULL, why=NULL, retried=1 WHERE id=?", (_top(c), run["id"]))
-                c.commit()
-                events.emit("queue.changed")
+                _try_again(c, run, care.AGAIN, run["pin"])
+                return
+            if with_care:
+                eng.models = frozenset()
+                if with_care[0] == care.OTHER:
+                    eng.fault(ended[1] or "", alone)
+                _try_again(c, run, *with_care)
                 return
             if ended:
                 if ended[0] == JOB.DONE:
@@ -997,13 +1044,12 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
                         c.execute(f"UPDATE queue SET state = '{JOB.WAITING}', position=?, engine=NULL, why=NULL, started_at=NULL WHERE id=?", (_top(c), run["id"]))
                         c.commit()
                         return
-                    if lane is None and _again(c, run, eng, all_):  # given to a card with more room, once: this card was short of it
-                        eng.fault(ended[1] or "", alone)
-                        return
-                    if engines.short_of_memory(ended[1]):  # no card has more room: the job's, unless jobs of other models fail too
+                    if engines.short_of_memory(ended[1]):  # everything tried: the job's, unless jobs of other models fail too
                         eng.ran_short(_key(_models(c, run["id"])), ended[1] or "", alone)
                     else:
                         eng.fault(ended[1] or "", alone)
+                if ended[0] == JOB.FAILED and (told := care.told(c.execute("SELECT care FROM queue WHERE id = ?", (run["id"],)).fetchone()[0])):
+                    ended = (ended[0], ended[1], "\n".join(x for x in (ended[2] if len(ended) > 2 else None, told) if x))
                 _finish(c, run["id"], *ended)
                 c.commit()
                 if settle_only:  # the cards are their own engines' again
@@ -1032,7 +1078,10 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
                     _lost.pop(run["id"])
                     _finish(c, run["id"], JOB.FAILED, _lost_text(*_lost_ram.pop(run["id"]), graph=run["graph"]))
                 else:
-                    c.execute(f"UPDATE queue SET state = '{JOB.WAITING}', position=?, engine=NULL, why=NULL WHERE id=?", (_top(c), run["id"]))
+                    kept = c.execute("SELECT care FROM queue WHERE id = ?", (run["id"],)).fetchone()[0]
+                    if lane is None and busy & {e.id for e in all_} and care.ALONE not in care.of(kept):
+                        kept = care.plus(kept, care.ALONE)  # most likely the machine's memory, taken by two jobs at once: the next time it runs alone
+                    c.execute(f"UPDATE queue SET state = '{JOB.WAITING}', position=?, engine=NULL, why=NULL, care=? WHERE id=?", (_top(c), kept, run["id"]))
                 c.commit()
             else:
                 return
@@ -1043,13 +1092,14 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             if not e.silent_since:
                 engines.look(e)
                 engines.name(e, i)
+    clear = _wait_for_the_card(c, eng, all_) if lane is None and not on_hold(c) else set()
     with _lock:
         policy = _policy()
         lanes = _lanes(lane, all_, eng, c)
         if on_hold(c):  # nothing is handed over but what someone waits for at a window (a prompt rewritten, a preview): seconds of work, and held back it would keep its window waiting for as long as the queue is paused
             lanes += f" AND NOT ({MAKES_CARD})"
         from . import archive
-        held = archive.holding(c)  # waiting for a model to come back from the archive
+        held = archive.holding(c) | clear  # waiting for a model to come back from the archive, or for this card to be free of other programs
         # a job kept or held for a card that is stopped or not one of the machine's any more is any card's
         usable = {e.id for e in [*all_, *all_.side]} - (set() if alone else engines.stopped(c))
         ok = lambda v: v if v in usable else None  # noqa: E731
@@ -1057,7 +1107,7 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
         # the window (twenty jobs pinned to the other card first, and this card found nothing to do)
         theirs = sorted(usable - {eng.id})
         not_theirs = "".join(f" AND coalesce({col}, '') NOT IN ({','.join('?' * len(theirs))})" for col in ("engine", "pin")) if theirs else ""
-        rows = [r for r in c.execute(f"SELECT id, engine, pin, skips, source FROM queue WHERE state = '{JOB.WAITING}'{lanes}{not_theirs} ORDER BY position, created_at LIMIT ?",
+        rows = [r for r in c.execute(f"SELECT id, engine, pin, skips, source, care FROM queue WHERE state = '{JOB.WAITING}'{lanes}{not_theirs} ORDER BY position, created_at LIMIT ?",
                                      (*theirs, *theirs, policy.window + len(_taking) + len(held))).fetchall() if r["id"] not in _taking and r["id"] not in held][:policy.window]
         if alone or lane:  # one engine, or a side engine: the line's order, as ever
             line = [dispatch.Job(r["id"], ok(r["engine"]), pin=ok(r["pin"])) for r in rows]
@@ -1065,7 +1115,7 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
         else:
             where = eng.client.models_dir
             line = [dispatch.Job(r["id"], ok(r["engine"]), _models(c, r["id"]), ok(r["pin"]), r["skips"], _need(c, r["id"], where), _ram(c, r["id"], where),
-                                 urgent=r["source"] == TEXT_ONLY) for r in rows]  # the prompt helper's: someone waits for the answer
+                                 alone=care.ALONE in care.of(r["care"]), urgent=r["source"] == TEXT_ONLY) for r in rows]  # the prompt helper's: someone waits for the answer
             # each other engine: what it holds, and the job it runs or was just handed with what that job will take
             jobs_of = {all_.of(r).id: r["id"] for r in running_jobs(c)} | {e: p for p, e in _taking.items()}
             keep = _kept_for_inspect(all_, c)
@@ -1075,14 +1125,18 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             # as Inspect does, held back memory it never took, and the line's first job waited for nothing)
             now = time.time()
             others = {e.id: dispatch.Card(_holds(c, e), e.room, e.id in jobs_of, usable=not (e.id in away or e.aside or e.silent_since or e is keep),
-                                          ram_now=e.ram, ram_job=_ram(c, jobs_of[e.id], where) if e.id in jobs_of and e.loading_until > now else None)
+                                          alone=e.id in jobs_of and care.ALONE in _care(c, jobs_of[e.id]), ram_now=e.ram, ram_job=_ram(c, jobs_of[e.id], where) if e.id in jobs_of and e.loading_until > now else None)
                       for e in all_ if e is not eng}
             mem = _memory(policy_margin=_margin())
             took = dispatch.pick(line, eng.id, _holds(c, eng), others, policy, eng.room, mem, eng.ram)
             # nothing taken for want of memory: the card says so, and so does the job it waits for (it looks idle with jobs waiting)
-            wait = None if took else dispatch.waits_for_memory(line, eng.id, others, policy, eng.room, mem, eng.ram)
+            by_itself = next((j for j in line if j.alone), None) if not took and any(x.busy for x in others.values()) else None
+            wait = None if took or by_itself else dispatch.waits_for_memory(line, eng.id, others, policy, eng.room, mem, eng.ram)
             eng.waits = wait is not None
-            eng.waits_for = wait[0].id if wait else None
+            eng.waits_for = wait[0].id if wait else by_itself.id if by_itself else None
+            if by_itself:
+                c.execute("UPDATE queue SET why = ? WHERE id = ? AND coalesce(why, '') != ?", (care.ALONE_TEXT, by_itself.id, care.ALONE_TEXT))
+                c.commit()
             if wait:
                 say = f"{MEMORY_WAIT} It needs {_gb(wait[1])} GB and {_gb(wait[2])} GB are free."
                 c.execute("UPDATE queue SET why = ? WHERE id = ? AND coalesce(why, '') != ?", (say, wait[0].id, say))
@@ -1096,7 +1150,7 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
                 # with nothing to do takes Inspect jobs too, rather than leave them all to the card kept for them. The
                 # first jobs of their line, as far as the window goes; the job waited for still comes first, so one is
                 # taken only if the machine keeps room for that job
-                more = [r for r in c.execute(f"""SELECT id, engine, pin, skips, source FROM queue WHERE state = '{JOB.WAITING}' AND lane = ?{not_theirs}
+                more = [r for r in c.execute(f"""SELECT id, engine, pin, skips, source, care FROM queue WHERE state = '{JOB.WAITING}' AND lane = ?{not_theirs}
                                                  ORDER BY position, created_at LIMIT ?""", (INSPECT_LANE, *theirs, *theirs, policy.window + len(_taking) + len(held)))
                         if r["id"] not in _taking and r["id"] not in held][:policy.window]
                 if more and not on_hold(c):
@@ -1117,6 +1171,10 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
     def hand() -> None:  # the slow part (its pictures sent, the engine asked): run beside the other engines' (_each)
         sent = False
         try:
+            given = care.of(nxt.get("care"))
+            if given and given[-1] in (care.EMPTY, care.ALONE, care.CLEAR):
+                for e in [eng, *(e for e in all_ if e is not eng and care.ALONE in given and not e.silent_since)]:
+                    _emptied_for(e)
             sent = _hand(db.connect(), eng, all_, nxt, took, client)
         finally:
             with _lock:
@@ -1124,6 +1182,29 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
                 if not sent:
                     eng.models = held  # not handed over: it holds what it held
     return hand
+
+
+def _care(c, pid: str) -> tuple[str, ...]:
+    r = c.execute("SELECT care FROM queue WHERE id = ?", (pid,)).fetchone()
+    return care.of(r[0]) if r else ()
+
+
+def _wait_for_the_card(c, eng: engines.Engine, all_: engines.Engines) -> set[str]:
+    """The jobs that ran out of memory on a card another program was using, and wait for one that is free of it
+    (care.CLEAR): those this card must not take now, each saying why. Once the card is free they say nothing."""
+    jobs = [dict(r) for r in c.execute(f"SELECT id, why, pin FROM queue WHERE state = '{JOB.WAITING}' AND care IS NOT NULL AND (',' || care || ',') LIKE '%,{care.CLEAR},%'")]
+    if not jobs:
+        return set()
+    if len(all_) == 1:
+        engines.look(eng)  # (with several, each card was just looked at)
+    now = engines.taken(eng, all_)
+    say = care.waits_text(eng.label or "the card", now) if now >= care.TAKEN else None
+    with _lock:
+        for j in jobs:
+            if j["why"] != say and j["pin"] in (None, eng.id):
+                c.execute(f"UPDATE queue SET why = ? WHERE id = ? AND state = '{JOB.WAITING}'", (say, j["id"]))
+        c.commit()
+    return {j["id"] for j in jobs} if say else set()
 
 
 def _before(h: dict, queued_at: float) -> bool:
@@ -1250,7 +1331,7 @@ def _started(c, nxt, eng: engines.Engine) -> bool:
     """The job handed to the engine is running; False when it is no longer waiting (cancelled meanwhile)."""
     with _lock:
         n = c.execute(f"UPDATE queue SET state = '{JOB.RUNNING}', started_at=?, engine=?, why=? WHERE id=? AND state = '{JOB.WAITING}'",
-                      (time.time(), eng.id, (dispatch.RETRIED if nxt.get("retried") else nxt.get("why")) or None, nxt["id"])).rowcount
+                      (time.time(), eng.id, care.label(nxt.get("care")) or nxt.get("why") or None, nxt["id"])).rowcount
         c.commit()
     if n:
         events.emit("job.started", nxt["profile"], id=nxt["id"])
@@ -1321,6 +1402,22 @@ def pin(c, ids: list[str], engine: str | None) -> dict:
         c.commit()
     events.emit("queue.changed")
     return {"pinned": n}
+
+
+def send_anyway(c, ids: list[str]) -> int:
+    """These jobs no longer wait for a card free of other programs' work (care.CLEAR). How many."""
+    n = 0
+    with _lock:
+        for i in ids:
+            r = c.execute(f"SELECT care FROM queue WHERE id = ? AND state = '{JOB.WAITING}'", (i,)).fetchone()
+            if r and care.CLEAR in care.of(r["care"]):
+                now = ",".join(care.ANYWAY if m == care.CLEAR else m for m in care.of(r["care"]))
+                n += c.execute("UPDATE queue SET care = ?, why = NULL WHERE id = ?", (now, i)).rowcount
+        c.commit()
+    if n:
+        events.emit("queue.changed")
+        wake()
+    return n
 
 
 def cancel(c, client, ids: list[str], wait: bool = True) -> dict:

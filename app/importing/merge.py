@@ -361,7 +361,7 @@ class Merge:
     def queue(self) -> None:
         """Their waiting jobs, at the end of this queue, in their order."""
         from .. import jobqueue
-        cols = [c for c in self.columns("queue") if c not in ("engine", "pin", "skips", "why", "retried", "started_at", "finished_at", "error")]
+        cols = [c for c in self.columns("queue") if c not in ("engine", "pin", "skips", "why", "retried", "care", "started_at", "finished_at", "error")]
         last = self.c.execute("SELECT COALESCE(MAX(position), 0) FROM queue").fetchone()[0]
         root = users.root(self.c)["id"]
         rows = self.src.execute(f"SELECT {','.join(cols)} FROM queue WHERE state = ? ORDER BY position", (JOB.WAITING,)).fetchall()  # noqa: S608
