@@ -72,6 +72,8 @@ EXPOSED: list[Setting] = [
     Setting(3, ("WanCameraEmbedding",), "speed", "camera speed"),
     *[Setting(3, ("Canny",), w, w.replace("_", " ")) for w in ("low_threshold", "high_threshold")],
     *[Setting(3, ("ColorTransfer",), w, f"colour {w}", shared=True) for w in ("method", "strength")],
+    Setting(3, ("ShelfKeepPhoto",), "strength", "restoration strength"),  # how much of the restored colours a photograph takes
+    Setting(3, ("ShelfKeepPhoto",), "detail", "detail strength"),
     Setting(3, ("ShelfContinueColours",), "strength", "colour strength", shared=True),  # a new part given the colours its video ends on
     Setting(4, ("KSampler", "FaceDetailer"), "seed", "seed", shared=True),
     Setting(4, ("KSamplerAdvanced",), "noise_seed", "seed", when=lambda n, v: v.get("add_noise") == "enable", shared=True),

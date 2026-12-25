@@ -13,7 +13,7 @@
   "shelf": {
    "title": "Restore an old photograph (Qwen-Image-Edit)",
    "purpose": "Repair a scanned photograph: scratches, stains, fading.",
-   "description": "Qwen-Image-Edit restores the photograph: scratches, dust, stains and creases removed, faded contrast and colours fixed. With Colours only on, the photograph itself is kept, every pixel its own, and takes just the restored colours and contrast: nothing is redrawn, so faces stay the photograph's. Turn it off to keep the model's picture, which also repairs damage but draws everything again: on a soft or blurred photograph it invents the faces. Colourise colours a black and white photograph. Enlarge 2× makes a larger file with an upscale model, which sharpens edges. For more natural results with Colours only off, remove the 4-step LoRA and set 40 steps and CFG 4.",
+   "description": "Qwen-Image-Edit restores the photograph, and with Keep the photograph on only its colours and tones are used: each thing gets its restored colour and each area its restored light and dark, while every edge, face and grain stays the photograph's own, at the photograph's size. Nothing the model drew replaces a face. Turn it off to keep the model's picture instead, which also removes scratches and stains but draws everything again: on a soft or blurred photograph it invents the faces. Colourise colours a black and white photograph. Enlarge 2× makes a larger file with an upscale model, which sharpens edges.",
    "tags": [
     "Image",
     "Image Edit",
@@ -26,7 +26,7 @@
     "Photograph",
     "What to do",
     "Restore",
-    "Colours only",
+    "Keep the photograph",
     "Enlarge",
     "Save"
    ]
@@ -112,10 +112,10 @@
      "link": null
     },
     {
-     "name": "Colours only",
+     "name": "Keep the photograph",
      "type": "BOOLEAN",
      "widget": {
-      "name": "Colours only"
+      "name": "Keep the photograph"
      },
      "link": null
     },
@@ -144,18 +144,18 @@
      "link": null
     },
     {
-     "name": "colour method",
-     "type": "COMBO",
+     "name": "restoration strength",
+     "type": "FLOAT",
      "widget": {
-      "name": "colour method"
+      "name": "restoration strength"
      },
      "link": null
     },
     {
-     "name": "colour strength",
+     "name": "detail strength",
      "type": "FLOAT",
      "widget": {
-      "name": "colour strength"
+      "name": "detail strength"
      },
      "link": null
     },
@@ -185,8 +185,8 @@
     false,
     "",
     "qwen_image_edit_2511_fp8mixed.safetensors",
-    "mkl_lab",
     1.0,
+    0.5,
     0
    ]
   },
@@ -308,13 +308,13 @@
       "id": "6b2f5ee5-4565-5091-aba5-f59ead5fe714"
      },
      {
-      "name": "Colours only",
+      "name": "Keep the photograph",
       "type": "BOOLEAN",
       "linkIds": [
        40
       ],
-      "label": "Colours only",
-      "id": "8f28e6ca-4635-5657-99bf-75f0f76ad6e2"
+      "label": "Keep the photograph",
+      "id": "a2c138be-79da-5211-a0b2-00e92206cd8c"
      },
      {
       "name": "Enlarge 2×",
@@ -344,22 +344,22 @@
       "id": "a149bf11-8a3b-564e-8afb-c50fd4d032c0"
      },
      {
-      "name": "colour method",
-      "type": "COMBO",
+      "name": "restoration strength",
+      "type": "FLOAT",
       "linkIds": [
        44
       ],
-      "label": "colour method",
-      "id": "a229b4c6-5255-5ea5-a35b-9b7b8343d65c"
+      "label": "restoration strength",
+      "id": "da540148-5a26-5e19-91f9-37a1c62d0d24"
      },
      {
-      "name": "colour strength",
+      "name": "detail strength",
       "type": "FLOAT",
       "linkIds": [
        45
       ],
-      "label": "colour strength",
-      "id": "eccab44e-51f9-5db9-a6fe-4cd61cc59fa5"
+      "label": "detail strength",
+      "id": "72bc89f4-5985-58cf-86ce-a9ef2e3a9b42"
      },
      {
       "name": "seed",
@@ -1223,36 +1223,28 @@
      },
      {
       "id": 19,
-      "type": "ColorTransfer",
+      "type": "ShelfKeepPhoto",
       "pos": [
        5920,
        0
       ],
       "size": [
        340,
-       198
+       166
       ],
       "flags": {},
       "order": 7,
       "mode": 0,
       "inputs": [
        {
-        "name": "image_target",
+        "name": "photo",
         "type": "IMAGE",
         "link": 25
        },
        {
-        "name": "image_ref",
+        "name": "restored",
         "type": "IMAGE",
         "link": 26
-       },
-       {
-        "name": "method",
-        "type": "COMBO",
-        "widget": {
-         "name": "method"
-        },
-        "link": 44
        },
        {
         "name": "strength",
@@ -1260,12 +1252,20 @@
         "widget": {
          "name": "strength"
         },
+        "link": 44
+       },
+       {
+        "name": "detail",
+        "type": "FLOAT",
+        "widget": {
+         "name": "detail"
+        },
         "link": 45
        }
       ],
       "outputs": [
        {
-        "name": "image",
+        "name": "IMAGE",
         "type": "IMAGE",
         "links": [
          28
@@ -1274,12 +1274,11 @@
        }
       ],
       "properties": {
-       "Node name for S&R": "ColorTransfer"
+       "Node name for S&R": "ShelfKeepPhoto"
       },
       "widgets_values": [
-       "mkl_lab",
-       "per_frame",
-       1.0
+       1.0,
+       0.5
       ],
       "title": "The photograph in the restored colours"
      },
@@ -1334,7 +1333,7 @@
       "widgets_values": [
        true
       ],
-      "title": "Colours only"
+      "title": "Keep the photograph"
      },
      {
       "id": 22,
@@ -1519,12 +1518,12 @@
       "flags": {}
      },
      {
-      "title": "Colours only",
+      "title": "Keep the photograph",
       "bounding": [
        5890,
        -70,
        800,
-       308
+       276
       ],
       "color": "#3f789e",
       "font_size": 24,
@@ -1870,7 +1869,7 @@
       "origin_slot": 7,
       "target_id": 19,
       "target_slot": 2,
-      "type": "COMBO"
+      "type": "FLOAT"
      },
      {
       "id": 45,

@@ -9,13 +9,13 @@ COLOURS = "Colourise the photograph with natural, realistic colours and natural 
 SPEC = {
     "title": "Restore an old photograph (Qwen-Image-Edit)",
     "purpose": "Repair a scanned photograph: scratches, stains, fading.",
-    "description": "Qwen-Image-Edit restores the photograph: scratches, dust, stains and creases removed, faded contrast "
-                   "and colours fixed. With Colours only on, the photograph itself is kept, every pixel its own, and "
-                   "takes just the restored colours and contrast: nothing is redrawn, so faces stay the photograph's. "
-                   "Turn it off to keep the model's picture, which also repairs damage but draws everything again: on a "
-                   "soft or blurred photograph it invents the faces. Colourise colours a black and white photograph. "
-                   "Enlarge 2× makes a larger file with an upscale model, which sharpens edges. For more natural "
-                   "results with Colours only off, remove the 4-step LoRA and set 40 steps and CFG 4.",
+    "description": "Qwen-Image-Edit restores the photograph, and with Keep the photograph on only its colours and tones "
+                   "are used: each thing gets its restored colour and each area its restored light and dark, while "
+                   "every edge, face and grain stays the photograph's own, at the photograph's size. Nothing the model "
+                   "drew replaces a face. Turn it off to keep the model's picture instead, which also removes "
+                   "scratches and stains but draws everything again: on a soft or blurred photograph it invents the "
+                   "faces. Colourise colours a black and white photograph. Enlarge 2× makes a larger file with an "
+                   "upscale model, which sharpens edges.",
     "tags": ["Image", "Image Edit", "Qwen-Image", "Upscale"],
     "vram": 24,
 }
@@ -44,12 +44,11 @@ def build(b):
         s = b.add("KSampler", model=model[0], positive=pos, negative=neg, latent_image=lat[0], seed=0, steps=4, cfg=1.0,
                   sampler_name="euler", scheduler="simple", denoise=1.0)
         out = b.add("VAEDecode", samples=s[0], vae=vae)[0]
-    with b.stage("Colours only"):
-        # the photograph itself, every pixel its own, given the colours of the restored picture: nothing is redrawn,
-        # so no face is invented where the photograph holds none to restore
-        own = b.add("ColorTransfer", title="The photograph in the restored colours", image_target=photo, image_ref=out,
-                    method="mkl_lab", source_stats="per_frame", strength=1.0)[0]
-        out = b.add("ComfySwitchNode", title="Colours only", switch=True, on_false=out, on_true=own)[0]
+    with b.stage("Keep the photograph"):
+        # the photograph itself, its detail its own, given the colours and tones of the restored picture: nothing the
+        # model drew replaces a face (engine/comfyshelf_photo)
+        own = b.add("ShelfKeepPhoto", title="The photograph in the restored colours", photo=photo, restored=out, strength=1.0, detail=0.5)[0]
+        out = b.add("ComfySwitchNode", title="Keep the photograph", switch=True, on_false=out, on_true=own)[0]
     with b.stage("Enlarge"):
         out = b.add("ComfySwitchNode", title="Enlarge 2×", switch=False, on_false=out, on_true=model_upscale(b, out, 2))[0]
     save(b, out)
