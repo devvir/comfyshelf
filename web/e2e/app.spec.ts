@@ -1,6 +1,6 @@
 // The page in a real browser against a real server (tests/e2e_server.py: 28 demo images with metadata, a
 // stand-in ComfyUI whose queue holds still). Each test leaves the server as it found it.
-import { answered, expect, reaches, settledBox, test, type Locator, type Page, menu as openMenu } from './fixtures';
+import { answered, expect, reaches, reloadList, settledBox, test, type Locator, type Page, menu as openMenu } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   page.on('dialog', d => { throw new Error(`native ${d.type()} dialog: ${d.message()}`); });  // confirmations are the app's own
@@ -2773,7 +2773,7 @@ test("a picture's Enhance menu has Restore photograph, and its result offers Ret
     await r.fulfill({ json: { sent: 1, skipped: 0 } });
   });
   await page.goto('/#tab=gallery');
-  await page.reload();  // the list read again, through the answers above
+  await reloadList(page);  // the list read again, through the answers above
   const enhance = async () => {
     await cards(page).first().click({ button: 'right' });
     await menu(page).getByText('Enhance', { exact: true }).hover();
@@ -3404,7 +3404,7 @@ test('videos selected are merged from a window: their order by drag or arrows, e
   });
   let sent: { parts: { id: number; start?: number; end?: number }[]; fit: string } | null = null;
   await page.route(/\/api\/images\/merge$/, r => { sent = r.request().postDataJSON(); return r.fulfill({ json: { id: 1 } }); });
-  await page.reload();
+  await reloadList(page);
   await expect(cards(page).first().getByLabel('Video')).toBeVisible();
   for (const i of [0, 1, 2]) await cards(page).nth(i).click({ modifiers: ['Control'] });
   await cards(page).nth(1).click({ button: 'right' });

@@ -18,6 +18,13 @@ export async function answered(r: import('@playwright/test').Route): Promise<{ r
   try { const res = await r.fetch(); return { res, body: await res.json() }; } catch { await r.abort().catch(() => {}); return null; }
 }
 
+/** The gallery opened again with only what the server answers: the page keeps the last list and shows it first, and a
+ * test that changes the answers would act on the list from before them. */
+export async function reloadList(page: import('@playwright/test').Page) {
+  await page.addInitScript(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('comfyshelf.gallery.last')) localStorage.removeItem(k); });
+  await page.reload();
+}
+
 /** Where an element is once it has stopped moving (a scroll, a canvas fitting itself into view, a picture loading):
  * a press aimed at it lands on it, however slow the machine. */
 export async function settledBox(target: import('@playwright/test').Locator) {
