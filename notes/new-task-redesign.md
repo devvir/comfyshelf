@@ -1,7 +1,7 @@
 # New task, redesigned: one shape for every workflow
 
 A design plan (2026-12-25). What the user sees and the "Decided" section come from the owner, who gave the go-ahead for
-the rest. Steps 1 to 3 are built; the "Done so far" section says how it came out. What it is for: choose whatever model you want, and it
+the rest. Steps 1 to 5 are built; the "Done so far" section says how it came out. What it is for: choose whatever model you want, and it
 just works; and a fix is made once, not in ten templates.
 
 ## What is wrong today
@@ -158,3 +158,13 @@ picture. Library no longer says that Z-Image makes videos.
   model with none keeps today's behaviour (its family's usual recipe).
 - **One graph with too many switches** is as hard to read as ten copies. Two models whose graphs really differ in
   shape keep two recipes; only settings and LoRAs are variants.
+
+**Step 4, the form.** Family and Model come first, and a model brings its own workflow. Edits are kept per model while
+the task is open, so going back to a model finds it as it was left. A LoRA the workflow needs is locked. The Workflow
+field is under More settings, and comes up to the form only when there is a problem with it or a file was opened.
+
+**Step 5, length.** A template says it in its own data: `"length": {"one_go": 5, "parts": "wan22_long_video_svi"}` is
+"good for 5 seconds in one go, longer with that one". `converting.length_of` reads the pair from either end, and
+`Anatomy.length` turns seconds into frames. Wan 2.2, LTX-2.5 and MiniMax H3 from a picture have a pair; a family gets
+one by adding that line. LTX-2.5's 10 seconds is our pick and has not been measured. The long templates are still
+entries of their own in Convert to video, until that menu is redone.

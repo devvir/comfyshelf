@@ -46,6 +46,24 @@ class Slot:
     key: str
 
 
+@dataclass(frozen=True)
+class Length:
+    """How long a video is, where a workflow counts it in frames: the setting that says how many, how many are shown
+    a second, and the steps the model takes (4 x n + 1 frames for most, 8 x n + 1 for LTX)."""
+    slot: Slot
+    fps: float
+    step: int
+
+    def seconds(self, frames: int) -> float:
+        return round((frames - 1) / self.fps, 2)
+
+    def frames(self, seconds: float) -> int:
+        return max(1, round(float(seconds) * self.fps / self.step)) * self.step + 1
+
+
+# what writes a video's file, and its input that says how many frames are shown a second
+SHOWS = {"CreateVideo": "fps", "VHS_VideoCombine": "frame_rate", "SaveWEBM": "fps", "SaveAnimatedWEBP": "fps"}
+BETWEEN = re.compile(r"rife|film|interpol", re.I)  # nodes that draw frames in between: more frames than were made
 # the inputs that carry the picture itself (a latent, an image): followed back from the sampler to find its sizes
 PICTURE_INPUTS = ("latent_image", "samples", "latent", "latents", "pixels", "image", "images")
 
@@ -106,6 +124,9 @@ class Anatomy:
         if seconds:  # a video's length, where a template sets it once (LTX, MiniMax H3): a setting of its own
             self.slots["seconds"] = Slot(seconds, "value")
             self.free.add("seconds")
+        self.length = None if seconds else self._length()  # counted in frames: said and set in seconds all the same
+        if self.length:
+            self.free.add("seconds")
         self._file_slots()
         self.size = self._size()
         self.family = self._family()
@@ -117,6 +138,21 @@ class Anatomy:
                     if not any(sl == m for m in (self.text["positive"] or {}).values()) and not any(sl == m for m in (self.text["negative"] or {}).values()):
                         self.slots[text_key(sl, part)] = sl
                         self.free.add(text_key(sl, part))
+
+    def _length(self) -> Length | None:
+        """The video's length, when one node makes its empty frames from a number that is written in the workflow. A
+        video made in parts has a length for each: that is what its number of parts is for."""
+        makes = [k for k, n in self.nodes.items() if {"length", "width", "height"} <= n.get("inputs", {}).keys()]
+        slots = {self.slot(k, "length") for k in makes}  # (a camera's path beside the video's own: the same number)
+        slot = slots.pop() if len(slots) == 1 else None
+        shows = [s for k, n in self.nodes.items() if n["class_type"] in SHOWS and (s := self.slot(k, SHOWS[n["class_type"]]))]
+        if not slot or len({self.value_of(s) for s in shows}) != 1 or any(BETWEEN.search(n["class_type"]) for n in self.nodes.values()):
+            return None
+        frames, fps = self.value_of(slot), self.value_of(shows[0])
+        step = 8 if "LTXV" in self.nodes[makes[0]]["class_type"] else 4
+        if not isinstance(frames, int) or not isinstance(fps, (int, float)) or fps <= 0 or frames <= 1 or (frames - 1) % step:
+            return None
+        return Length(slot, float(fps), step)
 
     def _file_slots(self) -> None:
         """The text encoders and the VAE the workflow loads, as settings (text_encoder, text_encoder_2..., vae): the
@@ -460,6 +496,8 @@ class Anatomy:
         return self.nodes[s.node]["inputs"][s.key]
 
     def value(self, name: str):
+        if name == "seconds" and self.length:
+            return self.length.seconds(self.value_of(self.length.slot))
         s = self.slots.get(name) or (self.groups.get(name) or [None])[0]
         return self.nodes[s.node]["inputs"][s.key] if s else None
 
@@ -552,6 +590,9 @@ class Anatomy:
 
     def set(self, graph: dict, name: str, value) -> None:
         """Write a setting into a graph with this anatomy (a copy of the analysed one)."""
+        if name == "seconds" and self.length:
+            graph[self.length.slot.node]["inputs"][self.length.slot.key] = self.length.frames(value)
+            return
         if name in self.groups:  # every pass: the steps (a last pass running to the end keeps doing so), the switch
             if name == "steps":
                 last = self.slot(self.passes[-1], "end_at_step")

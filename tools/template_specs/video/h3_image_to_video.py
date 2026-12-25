@@ -6,6 +6,7 @@ SPEC = {
     "purpose": 'Bring a still picture to life, with its stereo sound.',
     "description": "The picture is the first frame, and MiniMax H3 makes the motion and the sound together. Describe what happens in order, the camera and the audio, not what the picture already shows. The video takes the picture's shape at about 0.4 megapixels and 24 frames a second, in 20 steps. Seconds sets the length, 5 to 15 seconds.",
     "tags": ["Video", 'Image to Video', "MiniMax H3"],
+    "length": {"one_go": 15, "parts": "h3_long_video"},  # longer: in parts
     "vram": 32,
 }
 

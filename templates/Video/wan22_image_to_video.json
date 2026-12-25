@@ -19,6 +19,10 @@
     "Image to Video",
     "Wan 2.2"
    ],
+   "length": {
+    "one_go": 5,
+    "parts": "wan22_long_video_svi"
+   },
    "vram": 24,
    "stages": [
     "Models",

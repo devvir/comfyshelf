@@ -8,6 +8,7 @@ SPEC = {
                    "shows. A LoRA on each of Wan's two models brings "
                    "the video down to 4 steps.",
     "tags": ["Video", "Image to Video", "Wan 2.2"],
+    "length": {"one_go": 5, "parts": "wan22_long_video_svi"},  # longer: in parts
     "vram": 24,
 }
 

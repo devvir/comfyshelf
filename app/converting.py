@@ -196,6 +196,33 @@ def parts_of(wf: dict, chosen: int | None) -> dict | None:
     return {**ch, "value": value}
 
 
+_ways: tuple[float, dict[str, dict]] = (0.0, {})
+
+
+def length_of(name: str) -> dict | None:
+    """The ways to a video's length, for a template that has two: made in one go, or in parts by another template (its
+    shelf's length: {one_go: the seconds one go is good for, parts: that template}). {way: "one_go" or "parts", the
+    one this template is; one_go, parts: each one's name; most: seconds; in_parts: parts_of the other}. None: one way."""
+    global _ways
+    if not name.startswith(TEMPLATE):
+        return None
+    if time.time() - _ways[0] > KEEP:
+        found: dict[str, dict] = {}
+        for g in templates.index():
+            for t in g["templates"]:
+                try:
+                    said = ((json.loads(templates.file(t["path"]).read_text()).get("extra") or {}).get("shelf") or {}).get("length")
+                    if not said:
+                        continue
+                    other = t["path"].rsplit("/", 1)[0] + f"/{said['parts']}.json"
+                    both = {"one_go": TEMPLATE + t["path"], "parts": TEMPLATE + other, "most": said["one_go"], "in_parts": parts_of(read(other), None)}
+                except (OSError, ValueError, KeyError, AttributeError):
+                    continue
+                found[t["path"]], found[other] = {"way": "one_go", **both}, {"way": "parts", **both}
+        _ways = (time.time(), found)
+    return _ways[1].get(split(name[len(TEMPLATE):])[0])
+
+
 def workflow(rest: str, defs) -> tuple[dict, dict | None]:
     """A template's workflow as New task uses it: built again in the parts chosen, when it is one made in parts the
     user chooses (its own spec, a few milliseconds). (workflow, parts as parts_of says)."""

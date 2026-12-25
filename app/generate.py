@@ -129,8 +129,8 @@ def _settings(a: Anatomy) -> list[dict]:
             out += [{"key": f"{k}@{i}", "label": lbl, "type": t, "value": a.value(f"{k}@{i}"), "of_pass": i}
                     for k, lbl, t in SETTINGS if f"{k}@{i}" in a.free]
     if "seconds" in a.free:  # a video's length: whole seconds where the template counts them so
-        s = a.slots["seconds"]
-        out.append({"key": "seconds", "label": "Seconds", "type": "int" if a.nodes[s.node]["class_type"] == "PrimitiveInt" else "float",
+        whole = not a.length and a.nodes[a.slots["seconds"].node]["class_type"] == "PrimitiveInt"
+        out.append({"key": "seconds", "label": "Seconds", "type": "int" if whole else "float",
                     "value": a.value("seconds")})
     for k in a.files:  # the text encoders and the VAE: their choices are the files that fit (file_choices)
         n = k.rsplit("_", 1)[-1]
@@ -344,7 +344,7 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
         "attributes": creation.inherited(c, row, users.profile_id()),  # what its new images take from it
         "source_family": s.anatomy.family, "source_video": is_video(row), "family": ch.family, "family_label": families.label(ch.family),
         "model": ch.model, "models": groups,
-        "workflow": ch.name, "workflows": ch.workflows, "missing": ch.missing, "problem": ch.problem, "parts": ch.parts,
+        "workflow": ch.name, "workflows": ch.workflows, "missing": ch.missing, "problem": ch.problem, "parts": ch.parts, "length": converting.length_of(ch.name),
         # Then enhance: offered for a picture made from text; what each step lacks, how much it enlarges, and the
         # steps the source image was enhanced with (As the image was)
         **_enhancing(c, row, ch, client if opts else None),

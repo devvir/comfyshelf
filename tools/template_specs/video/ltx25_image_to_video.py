@@ -9,6 +9,7 @@ SPEC = {
                    "the picture's shape at about 1280×720 and 24 frames a second. It is made at half the size, enlarged 2× by its "
                    "upscale model and finished at full size. Seconds sets the length.",
     "tags": ["Video", "Image to Video", "LTX-2.5"],
+    "length": {"one_go": 10, "parts": "ltx25_long_video"},  # longer: in parts
     "vram": 32,
 }
 

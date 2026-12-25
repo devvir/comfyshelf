@@ -33,6 +33,18 @@ The other LTX and MiniMax H3 templates make the sound themselves from the prompt
 Some templates write their prompts for you. A story in 3 parts has one box, **Your words**: write the whole story
 there, in any language. The prompt helper splits it into parts and writes a prompt for each part.
 
+### How long the video is
+
+New task has a **Length** in seconds for the videos made with Wan 2.2, LTX-2.5 and MiniMax H3 from a picture. A short
+video is made **In one go**. A longer one is made **In parts**, each part going on from the one before. New task picks
+the way that suits the length: Wan 2.2 makes up to 5 seconds in one go, LTX-2.5 up to 10, and MiniMax H3 up to 15.
+
+Choose **In one go** or **In parts** yourself to decide otherwise. A video of more seconds in one go needs more memory
+on the graphics card, and Wan 2.2 tends to repeat its motion.
+
+A video in parts can be set by its seconds or by its number of parts. The length is rounded up to whole parts. What
+you typed as the prompt goes to every part, and each part's prompt can then be changed.
+
 ### Long videos
 
 | Template | Sound | Keeps the same person | Prompts | Each part |
@@ -47,7 +59,7 @@ video is made in parts of about five seconds. Each part continues the motion of 
 picture, so faces and clothes stay the same even when they are out of view between parts. These templates use Wan 2.2
 with the Stable Video Infinity 2.0 Pro LoRAs, which are offered for download like any missing file.
 
-New task shows **Parts** for these templates, with the length of the video beside it. Four parts make 19 seconds, and
+New task shows the number of parts beside the length for these templates. Four parts make 19 seconds, and
 twelve make about a minute. The first template has a prompt for each part: describe what happens in that part. The
 second splits your story into as many parts as chosen. Each part takes about as long as one Wan 2.2 video.
 

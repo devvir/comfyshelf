@@ -6016,6 +6016,16 @@
       "title": "Kind Label",
       "type": "string"
      },
+     "length": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/VideoLength"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "lora_clip": {
       "title": "Lora Clip",
       "type": "boolean"
@@ -14451,6 +14461,43 @@
      "group"
     ],
     "title": "VideoCandidate",
+    "type": "object"
+   },
+   "VideoLength": {
+    "additionalProperties": false,
+    "properties": {
+     "in_parts": {
+      "$ref": "#/components/schemas/PartsChoice"
+     },
+     "most": {
+      "title": "Most",
+      "type": "number"
+     },
+     "one_go": {
+      "title": "One Go",
+      "type": "string"
+     },
+     "parts": {
+      "title": "Parts",
+      "type": "string"
+     },
+     "way": {
+      "enum": [
+       "one_go",
+       "parts"
+      ],
+      "title": "Way",
+      "type": "string"
+     }
+    },
+    "required": [
+     "way",
+     "one_go",
+     "parts",
+     "most",
+     "in_parts"
+    ],
+    "title": "VideoLength",
     "type": "object"
    },
    "Which": {

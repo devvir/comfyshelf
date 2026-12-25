@@ -6168,6 +6168,7 @@ export interface components {
              * @default
              */
             kind_label?: string;
+            length?: components["schemas"]["VideoLength"] | null;
             /** Lora Clip */
             lora_clip: boolean;
             /** Lora Names */
@@ -8838,6 +8839,21 @@ export interface components {
             path: string;
             /** Title */
             title: string;
+        };
+        /** VideoLength */
+        VideoLength: {
+            in_parts: components["schemas"]["PartsChoice"];
+            /** Most */
+            most: number;
+            /** One Go */
+            one_go: string;
+            /** Parts */
+            parts: string;
+            /**
+             * Way
+             * @enum {string}
+             */
+            way: "one_go" | "parts";
         };
         /** Which */
         Which: {

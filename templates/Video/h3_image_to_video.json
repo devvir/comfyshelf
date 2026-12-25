@@ -19,6 +19,10 @@
     "Image to Video",
     "MiniMax H3"
    ],
+   "length": {
+    "one_go": 15,
+    "parts": "h3_long_video"
+   },
    "vram": 32,
    "stages": [
     "Models",

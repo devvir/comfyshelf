@@ -96,6 +96,9 @@ def for_model(name: str, model: str | None, origin: str | None, c=None) -> str:
     found = converting.made_for(model, [{"path": first}] if first else []) or converting.made_for(model, converting.of_kind(converting.kind_of(wf), c))
     if found:
         return TEMPLATE + found
+    ways = converting.length_of(name)
+    if ways and first in (_path(ways["one_go"]), _path(ways["parts"])):
+        return name  # the longer or shorter way of the window's own template, picked by its length
     # none made for this model: the window's first template, if another model brought this one (a template here
     # changes only with the model). Staying would keep a template made for that model, which may load another kind
     # of file (a checkpoint's template, then a diffusion model picked).

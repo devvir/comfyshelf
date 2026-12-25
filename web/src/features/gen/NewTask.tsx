@@ -26,6 +26,8 @@ import {
 import { galleryItems, useGalleryPage } from '../gallery/useGallery';
 import { isVideo, plural, shortName } from '../../lib/format';
 import { again as changesAgain, carry, filled, formFrom, keep, type Kept, lorasOut, promptChanged, sameLoras, type Form } from './form';
+import { lengthened, workflowFor } from './length';
+import { LengthRow } from './LengthRow';
 import { OpenWorkflow, PassSettings, PlanLine, ThumbOrPreview } from './parts';
 import { useInMore } from '../task/more';
 import { PromptPager } from '../detail/prompt';
@@ -75,6 +77,8 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
   const [formOf, setFormOf] = useState<GenTemplate | null>(null);  // the template the form was last made to fit
   const base = useRef<Form | null>(null), baseT = useRef<GenTemplate | null>(null), family = useRef('');
   const kept = useRef(new Map<string, Kept>());   // what was changed for each model tried, while this task is open
+  const filledParts = useRef(new Set<string>());  // the parts whose words were filled in from the video's (length.ts)
+  const secondsNext = useRef<number | null>(null);  // the length asked for, for the template that makes it in one go
   const [group, setGroup] = useState('');          // the family (or a line of one) the models are narrowed to; '': any
   const touched = useRef(new Set<string>()), seedPicked = useRef(false);
   const [batchModel, setBatchModel] = useState(!!src.workflow);  // batch: one model for all (else each image's own); a template is for all
@@ -102,7 +106,11 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
       const back = byModel && other ? kept.current.get(t.model) : undefined;
       if (form) {  // worked out here, once: it also says what is still changed by hand (touched)
         const next = carry(t, form, was, byModel, touched.current, formOf);
-        setForm(back ? changesAgain(t, next, back, touched.current) : next);
+        const made = back ? changesAgain(t, next, back, touched.current) : next;
+        const moved = t.length && formOf?.length && t.workflow !== formOf.workflow;
+        if (moved && secondsNext.current != null && 'seconds' in made.settings) { made.settings.seconds = secondsNext.current; touched.current.add('set:seconds'); }
+        secondsNext.current = null;
+        setForm(moved ? lengthened(t, made, touched.current, filledParts.current) : made);
       }
     }
     family.current = t.family;
@@ -307,7 +315,7 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
   // a workflow with more than one prompt (two passes, a video's parts): one at a time; the others' words are settings
   // of type text, by prompt, so a batch shares or varies them as any setting
   const names = tt.prompt_names ?? [], promptAt = Math.min(promptPage, Math.max(0, names.length - 1));
-  const numbers = tt.settings.filter(x => x.type !== 'text');  // the Settings section's: the prompts' words are shown with the prompt
+  const numbers = tt.settings.filter(x => x.type !== 'text' && !(tt.length && x.key === 'seconds'));  // the Settings section's: the prompts' words are shown with the prompt
   // the settings as fields: a split schedule's by pass. Those the user keeps in More settings are in its own window.
   const fields = (list: typeof numbers) => !list.length ? null : (tt.passes ?? 1) > 1
     ? <PassSettings settings={list} passes={tt.passes!}
@@ -321,7 +329,7 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
     const v = shownSetting(x.key);
     return <Fragment key={x.key}><SectionTitle as="h4">{x.label}</SectionTitle>
       <TextOf multiline weighs size="sm" minRows={x.role === 'negative' ? 2 : 4} maxRows={x.role === 'negative' ? 6 : 10} value={v ?? ''} placeholder={v == null ? 'Varies' : undefined}
-        name={`${name}: ${x.label}`} onChange={t => { touch('set:' + x.key); setF(f => ({ ...f, settings: { ...f.settings, [x.key]: t } })); }} /></Fragment>;
+        name={`${name}: ${x.label}`} onChange={t => { touch('set:' + x.key); filledParts.current.delete(name); setF(f => ({ ...f, settings: { ...f.settings, [x.key]: t } })); }} /></Fragment>;
   });
   const aside = <Stack gap={6}>
     <Group align="flex-start" gap="sm" wrap="nowrap" display={blank ? 'none' : undefined}>
@@ -406,7 +414,14 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
               onChange={v => pickModel(v)} />
           </FormRow>
           {!workflowInMore && workflowRow}
-          {tt.parts && (() => {
+          {tt.length && !own && <LengthRow key={tt.length.one_go} length={tt.length} parts={tt.parts?.value ?? null} seconds={shownSetting('seconds') as number | null}
+            onChange={(way, s) => {
+              const next = workflowFor(tt.length!, way, s);
+              if (next === tt.workflow) { touch('set:seconds'); setF(f => ({ ...f, settings: { ...f.settings, seconds: s } })); return; }
+              secondsNext.current = way === 'one_go' ? s : null;
+              reload({ model: pick.model || tt.model, workflow: next, by: 'workflow' });
+            }} />}
+          {tt.parts && !tt.length && (() => {
             // a long video made in parts: their number makes its length (the template is built again with them)
             const ps = tt.parts, base = tt.workflow.split('?parts=')[0];
             const seconds = Math.round((ps.first + (ps.value - 1) * ps.step) / ps.fps);

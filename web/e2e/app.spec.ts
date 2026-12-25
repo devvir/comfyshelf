@@ -2511,14 +2511,33 @@ test('Convert to video: a picture\'s menu offers your templates; New task opens 
   await menu(page).getByText('Long video, a prompt per part...', { exact: true }).click();
   const parts = task.getByRole('textbox', { name: 'Parts' });
   await expect(parts).toHaveValue('4');
-  await expect(task.getByText('19 s', { exact: true })).toBeVisible();
+  const seconds = task.getByRole('textbox', { name: 'Seconds' }), how = task.getByRole('radiogroup', { name: 'How it is made' });
+  await expect(seconds).toHaveValue('19.3');
   await parts.fill('12');
-  await expect(task.getByText('57 s', { exact: true })).toBeVisible();  // 81 frames, then 76 more for each part, at 16 a second
+  await expect(seconds).toHaveValue('57.3');  // 81 frames, then 76 more for each part, at 16 a second
   await expect(task.getByText(/Long video, a prompt per part/)).toBeVisible();
   await expect(task.getByLabel('Negative', { exact: true })).toBeVisible();
   await task.getByRole('button', { name: 'Next prompt' }).click();
   await expect(task.getByText('2 of 12')).toBeVisible();
   await expect(task.getByLabel('Negative', { exact: true })).toBeVisible();  // every part's: the one negative they share
+  // in one go, the window is the short template's; more seconds than that is good for, and it is made in parts again
+  await how.getByText('In one go').click();
+  await expect(task.getByText('Image to video (Wan 2.2, 4 steps)')).toBeVisible();
+  await expect(seconds).toHaveValue('5');
+  await expect(parts).toHaveCount(0);
+  await page.reload();
+  await cards(page).first().click({ button: 'right' });
+  await menu(page).getByText('Convert to video', { exact: true }).hover();
+  await menu(page).getByText('Wan 2.2, 4 steps...', { exact: true }).click();
+  await task.getByLabel('Prompt', { exact: true }).fill('a dog runs');
+  await expect(seconds).toHaveValue('5');
+  await seconds.fill('12');
+  await seconds.press('Enter');
+  await expect(parts).toHaveValue('3');
+  await expect(task.getByText(/Long video, a prompt per part/)).toBeVisible();
+  await task.getByRole('button', { name: 'Next prompt' }).click();
+  await expect(task.getByText('2 of 3')).toBeVisible();
+  await expect(task.locator('textarea:visible').first()).toHaveValue('a dog runs');  // not the template's own example
   await page.goto('/#tab=tools&tool=convert');
   await page.reload();  // New task closed
   // Tools: the entries, in order; a template that fits added, named and described; one removed

@@ -19,6 +19,10 @@
     "Image to Video",
     "LTX-2.5"
    ],
+   "length": {
+    "one_go": 10,
+    "parts": "ltx25_long_video"
+   },
    "vram": 32,
    "stages": [
     "Models",

@@ -79,3 +79,20 @@ def test_a_kind_no_workflow_makes_says_so(videos, monkeypatch):
     monkeypatch.setattr(converting, "of_kind", lambda kind, c=None: [])
     info = generate.template_info(db.connect(), generate.blank_row(videos), videos, workflow="kind:t2v")
     assert "no text to video workflow" in info["problem"]
+
+
+def test_a_longer_video_is_the_same_window_made_in_parts(videos):
+    """New task from a picture: more seconds than one go is good for brings the template that makes it in parts, and a
+    length in seconds is the workflow's in frames."""
+    c, row, way = db.connect(), _template(), "template:local:shelf/Video/wan22_image_to_video.json"
+    info = generate.template_info(c, row, videos, workflow=way)
+    assert (info["length"]["way"], info["length"]["most"], info["origin"]) == ("one_go", 5, way)
+    assert next(s for s in info["settings"] if s["key"] == "seconds")["value"] == 5.0
+    longer = generate.template_info(c, row, videos, None, info["model"], info["length"]["parts"] + "?parts=3", origin=way)
+    assert longer["workflow"].endswith("wan22_long_video_svi.json?parts=3") and longer["parts"]["value"] == 3 and longer["length"]["way"] == "parts"
+    assert longer["model"] == info["model"] and not longer["problem"]
+    from app.choosing import template  # a model of the user's own, no template made for it: the way stays too
+    assert template.for_model(longer["workflow"], "Wan/my_i2v_high.safetensors", way) == longer["workflow"]
+    p = generate.plan(c, row, {"model": info["model"], "workflow": way, "settings": {"seconds": 7}, "seed_mode": "list", "seed_spec": "7", "prompt": {"positive": "x", "negative": ""}}, videos)
+    lengths = {v for n in p["send"][0]["graph"].values() for v in n["inputs"].values() if v in (81, 113) and isinstance(v, int)}
+    assert lengths == {113}  # 7 s at 16 a second, on Wan's 4 x n + 1

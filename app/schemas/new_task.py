@@ -85,6 +85,14 @@ class PartsChoice(Out):  # a template made in as many parts as chosen (a long vi
     written: bool = False  # the prompt is written in parts, a numbered one for each (app/prompt_parts)
 
 
+class VideoLength(Out):  # a template with another way to a longer video: in one go, or in parts
+    way: Literal["one_go", "parts"]  # this template's
+    one_go: str    # each way's template, by its workflow name
+    parts: str
+    most: float    # seconds one go is good for: longer, and the window goes over to parts
+    in_parts: PartsChoice
+
+
 class GenTemplate(Out):
     archived: list[str] = []  # model files it would load from the model archive (slower this time, restored after)
     image_id: int | None
@@ -110,6 +118,7 @@ class GenTemplate(Out):
     problem: str | None
     warning: str | None
     parts: PartsChoice | None = None
+    length: VideoLength | None = None
     prompt: GenPrompt
     size: list[int]  # width, height
     resizable: bool
