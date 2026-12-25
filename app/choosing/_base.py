@@ -44,6 +44,7 @@ class Way:
     problem: str | None = None    # ...and as a sentence, where that is the whole answer
     parts: dict | None = None     # made in parts the user chooses (converting.parts_of)
     upload: tuple | None = None   # (path, name): the picture put into the engine's input folder when its jobs are queued
+    needs: frozenset = frozenset()  # the LoRAs it is built on (file names): without one it makes noise, or needs other settings
     links: dict | None = None     # file name -> where its workflow says to get it. None: it does not say
 
     @functools.cached_property
@@ -93,6 +94,17 @@ class Choice:
     warning: str | None = None
     parts: dict | None = None
     upload: tuple | None = None
+    needs: frozenset = frozenset()  # the LoRAs the workflow is built on (file names, without folder)
+
+
+def loras_in(graph: dict) -> frozenset:
+    """The LoRAs a workflow names, without their folders."""
+    return frozenset(base_name(n["inputs"]["lora_name"]) for n in graph.values()
+                     if isinstance(n, dict) and isinstance((n.get("inputs") or {}).get("lora_name"), str))
+
+
+def base_name(file: str) -> str:
+    return file.replace("\\", "/").rsplit("/", 1)[-1]
 
 
 class Source:

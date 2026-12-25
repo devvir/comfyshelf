@@ -2,7 +2,7 @@
 // comes along from elsewhere.
 import { describe, expect, it } from 'vitest';
 import type { GenTemplate } from '../../../api/types';
-import { carry, filled, formFrom, lorasOut, sameLoras, type Form } from '../form';
+import { again, carry, filled, formFrom, keep, lorasOut, sameLoras, type Form } from '../form';
 
 const template = (over: Partial<GenTemplate> = {}): GenTemplate => ({
   family: 'sdxl', resizable: true, seedable: true, size: [896, 1152],
@@ -21,27 +21,35 @@ describe('the New task form', () => {
     expect(f.lorasMode).toBe('own');
   });
 
-  it('keeps what was changed by hand when another workflow arrives, and takes the rest from it', () => {
-    const was: Form = { ...formFrom(template(), seeds), settings: { steps: 30, sampler: 'euler' }, size: [512, 512],
-      loras: [{ name: 'mine.safetensors', strength: 0.7, clip: 0.5 }] };
-    const next = template({ family: 'flux', size: [1024, 1024], loras: [],
-      settings: [{ key: 'steps', label: 'Steps', type: 'int', value: 20 }, { key: 'sampler', label: 'Sampler', type: 'select', value: 'euler', options: ['euler'] }] } as Partial<GenTemplate>);
-    const untouched = carry(next, was, 'sdxl', true, new Set());
-    expect(untouched.settings).toEqual({ steps: 20, sampler: 'euler' });  // another family: its own
-    expect(untouched.size).toEqual([1024, 1024]);
-    expect(untouched.loras).toEqual([]);
-    const touched = carry(next, was, 'sdxl', true, new Set(['set:steps', 'size', 'loras']));
-    expect(touched.settings.steps).toBe(30);
-    expect(touched.size).toEqual([512, 512]);
-    expect(touched.loras).toEqual([]);  // even LoRAs chosen by hand: an SDXL LoRA does nothing on Flux
-    const kin = carry(template({ family: 'sdxl', size: [1024, 1024], loras: [] }), was, 'sdxl', true, new Set(['loras']));
-    expect(kin.loras).toEqual(was.loras);  // the same family: kept
+  const steps = (value: number) => [{ key: 'steps', label: 'Steps', type: 'int', value }, { key: 'sampler', label: 'Sampler', type: 'select', value: 'euler', options: ['euler'] }];
+  const mine: Form = { ...formFrom(template(), seeds), settings: { steps: 30, sampler: 'lcm' }, size: [512, 512], loras: [{ name: 'mine.safetensors', strength: 0.7, clip: 0.5 }] };
+
+  it('takes from a model what suits it, and keeps the size typed', () => {
+    const next = template({ family: 'flux', workflow: 'txt2img', size: [1024, 1024], loras: [], settings: steps(20) } as Partial<GenTemplate>);
+    const untouched = carry(next, mine, 'sdxl', true, new Set());
+    expect([untouched.settings, untouched.size, untouched.loras]).toEqual([{ steps: 20, sampler: 'euler' }, [1024, 1024], []]);
+    const touched = new Set(['set:steps', 'size', 'loras']), f = carry(next, mine, 'sdxl', true, touched);
+    expect([f.settings.steps, f.size, f.loras]).toEqual([20, [512, 512], []]);  // steps typed for SDXL are not Flux's
+    expect([...touched]).toEqual(['size']);  // a batch sends what is changed by hand: only what still is
   });
 
-  it('keeps the settings for another model of the same family, but not a choice the new workflow lacks', () => {
-    const was: Form = { ...formFrom(template(), seeds), settings: { steps: 12, sampler: 'lcm' } };
-    const next = template({ settings: [{ key: 'steps', label: 'Steps', type: 'int', value: 20 }, { key: 'sampler', label: 'Sampler', type: 'select', value: 'euler', options: ['euler'] }] } as Partial<GenTemplate>);
-    expect(carry(next, was, 'sdxl', true, new Set()).settings).toEqual({ steps: 12, sampler: 'euler' });
+  it('keeps the changes for another model in the same workflow, and for another workflow with the same model', () => {
+    const before = template({ workflow: 'own' } as Partial<GenTemplate>), touched = () => new Set(['set:steps', 'set:sampler', 'loras']);
+    const same = carry(template({ workflow: 'own', settings: steps(8), loras: [] } as Partial<GenTemplate>), mine, 'sdxl', true, touched(), before);
+    expect([same.settings, same.loras]).toEqual([{ steps: 30, sampler: 'euler' }, mine.loras]);  // not a sampler it does not offer
+    const turbo = template({ workflow: 'txt2img-turbo', settings: steps(4) } as Partial<GenTemplate>);
+    expect(carry(turbo, mine, 'sdxl', true, touched(), before).settings.steps).toBe(4);  // a model that brought its own
+    expect(carry(turbo, mine, 'sdxl', false, touched(), before).settings.steps).toBe(30);  // picked by hand
+  });
+
+  it('gives a model back the changes made for it, with the words and seeds as they are now', () => {
+    const a = template({ workflow: 'txt2img', model: 'a' } as Partial<GenTemplate>), b = template({ family: 'flux', workflow: 'txt2img', model: 'b', settings: steps(20), loras: [] } as Partial<GenTemplate>);
+    const touched = new Set(['set:steps', 'size', 'loras']), kept = keep(a, mine, touched);
+    const onB = carry(b, mine, 'sdxl', true, touched, a);
+    const typed: Form = { ...onB, prompt: { ...onB.prompt, positive: 'a harbour', g: 'a harbour', l: 'a harbour' }, size: [640, 640] };
+    const f = again(a, carry(a, typed, 'flux', true, touched, b), kept, touched);
+    expect([f.settings.steps, f.size, f.loras, f.prompt.positive]).toEqual([30, [512, 512], mine.loras, 'a harbour']);
+    expect([...touched].sort()).toEqual(['loras', 'set:steps', 'size']);
   });
 
   it('keeps each part\'s prompt when the workflow is built again with more parts (its prompts under new keys)', () => {

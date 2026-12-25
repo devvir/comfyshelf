@@ -6,9 +6,9 @@ from __future__ import annotations
 import random
 from pathlib import Path
 
-from .. import canvas, comfymeta, converting, defaults, families, media
+from .. import canvas, comfymeta, converting, defaults, families, media, templates
 from ..anatomy import Anatomy
-from ._base import Ask, Offered, Way
+from ._base import Ask, Offered, Way, loras_in
 
 ORDER = 10
 KIND, TEMPLATE = converting.KIND, converting.TEMPLATE
@@ -75,6 +75,8 @@ def _way(ask: Ask, name: str) -> Way:
         for n in pictures:
             n["inputs"]["image"] = way.upload[1]
     way.graph = graph
+    if templates.ours(_path(name)):  # (a template of the user's: nothing says what its LoRAs are for)
+        way.needs = loras_in(graph)
     way.links = {m.get("name"): m for n in converting.nodes_of(wf) for m in (n.get("properties") or {}).get("models") or [] if isinstance(m, dict)}
     return way
 

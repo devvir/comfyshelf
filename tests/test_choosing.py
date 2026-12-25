@@ -30,3 +30,15 @@ def test_choosing_twice_with_one_offer_gives_the_same_answer(videos):  # noqa: F
     ask("Wan/wan2.2_t2v_high_noise_14B_fp8_scaled.safetensors")
     again = ask(None)
     assert (first.name, first.workflows, first.graph) == (again.name, again.workflows, again.graph) and first.own
+
+
+def test_the_loras_our_workflows_are_built_on_are_said_and_the_user_s_own_are_not(videos):  # noqa: F811
+    """A 4-step template without its Lightning LoRA makes noise: New task shows such a LoRA locked."""
+    c, row, offer = db.connect(), _template(), choosing.Offer(db.connect(), videos, None)
+    way = "template:local:shelf/Video/wan22_text_to_video.json"
+    ch = choosing.choose(c, generate.blank_row(videos), videos, None, name=way, offer=offer, origin=way)
+    assert any("lightx2v_4steps" in n for n in ch.needs)
+    loras = generate._fields(offer.source(row), ch)["loras"]
+    assert loras and all(x["needed"] for x in loras)
+    own = choosing.choose(c, row, videos, None, offer=offer)
+    assert own.own and not own.needs and not any(x["needed"] for x in generate._loras(own.anatomy, own.needs))

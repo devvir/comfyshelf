@@ -5560,6 +5560,11 @@
       "title": "Name",
       "type": "string"
      },
+     "needed": {
+      "default": false,
+      "title": "Needed",
+      "type": "boolean"
+     },
      "strength": {
       "title": "Strength",
       "type": "number"
@@ -9637,13 +9642,18 @@
      "label": {
       "title": "Label",
       "type": "string"
+     },
+     "start": {
+      "title": "Start",
+      "type": "string"
      }
     },
     "required": [
      "key",
      "family",
      "label",
-     "files"
+     "files",
+     "start"
     ],
     "title": "ModelGroup",
     "type": "object"

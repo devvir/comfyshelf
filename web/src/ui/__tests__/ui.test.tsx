@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MantineProvider } from '@mantine/core';
-import { AutoButton, ConfirmHost, Dropdown, FormRow, NodeField, NumberField, QueueButton, ValueField, ask, asking, dragGhost } from '..';
+import { AutoButton, ConfirmHost, Dropdown, FormRow, LoraList, NodeField, NumberField, QueueButton, ValueField, ask, asking, dragGhost } from '..';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | null = null, host: HTMLDivElement;
@@ -142,6 +142,17 @@ describe('NumberField', () => {
     type('');
     act(() => el.blur());
     expect(heard).toEqual([832, '']);
+  });
+});
+
+describe('LoraList', () => {
+  it('locks a LoRA the workflow needs, until its lock is opened', () => {
+    const heard: unknown[] = [];
+    const el = render(<LoraList names={['a', 'b']} value={[{ name: 'a', strength: 1, needed: true }, { name: 'b', strength: 1 }]} onChange={v => heard.push(v)} onCommit={v => heard.push(v)} />);
+    expect(el.querySelectorAll('[aria-label="Remove"]').length).toBe(1);
+    expect([...el.querySelectorAll<HTMLInputElement>('input[aria-label="LoRA"]')].map(i => i.disabled)).toEqual([true, false]);
+    act(() => el.querySelector<HTMLElement>('[aria-label="Unlock"]')!.click());
+    expect(heard).toEqual([[{ name: 'a', strength: 1, needed: false }, { name: 'b', strength: 1 }]]);
   });
 });
 

@@ -7,7 +7,7 @@ from dataclasses import replace
 from .. import families, loading, media, users
 from .. import shelf as shelf_mod
 from ..anatomy import Anatomy
-from ._base import FILE, NO_WORKFLOW, OWN, Ask, GenError, Offered, Way, is_own, is_video
+from ._base import FILE, NO_WORKFLOW, OWN, Ask, GenError, Offered, Way, is_own, is_video, loras_in
 
 ORDER = 100  # asked last: it takes whatever no other origin does
 
@@ -25,7 +25,7 @@ def offer(ask: Ask) -> Offered:
     if family not in families.FAMILIES and family != s.anatomy.family:
         family = s.anatomy.family  # a model of no known family: it can only go into the image's own workflow
     kind = o.files[model][2] if model in o.files else None
-    ways = [replace(w) for w in o.flows(family)]
+    ways = [replace(w, needs=loras_in(families.recipe(family, w.name)) if w.name in families.recipes(family) else frozenset()) for w in o.flows(family)]
     order = o.traits.recipes(model, family, [w.name for w in ways])  # Flux schnell's, Z-Image base's... first
     ways.sort(key=lambda w: order.index(w.name))
     if family == s.anatomy.family:

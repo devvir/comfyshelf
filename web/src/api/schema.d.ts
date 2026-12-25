@@ -5997,6 +5997,11 @@ export interface components {
             clip: number | null;
             /** Name */
             name: string;
+            /**
+             * Needed
+             * @default false
+             */
+            needed?: boolean;
             /** Strength */
             strength: number;
         };
@@ -7260,6 +7265,8 @@ export interface components {
             key: string;
             /** Label */
             label: string;
+            /** Start */
+            start: string;
         };
         /** ModelSearch */
         ModelSearch: {

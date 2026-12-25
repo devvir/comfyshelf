@@ -319,14 +319,14 @@ class SeedPrefs(Section):
 
 # The settings of the windows that queue work (New task, Enhance), as More settings groups them (web/src/features/
 # task/more.ts): each one shown in the window itself, or in More settings, the same for every workflow that has it
-TASK_FIELDS = (("steps", "Steps"), ("cfg", "CFG"), ("guidance", "Guidance"), ("seconds", "Seconds"), ("sampler", "Sampler"),
+TASK_FIELDS = (("workflow", "Workflow"), ("steps", "Steps"), ("cfg", "CFG"), ("guidance", "Guidance"), ("seconds", "Seconds"), ("sampler", "Sampler"),
                ("scheduler", "Scheduler"), ("shift", "Shift"), ("switch", "Second pass from step"), ("encoders", "Text encoders"),
                ("vae", "VAE"), ("colour", "Colour matching"))
 TaskFields = Annotated[list[str], BeforeValidator(lambda v: [x for x in _names(v) if x in dict(TASK_FIELDS)])]
 
 
 class TaskWindow(Section):
-    more: TaskFields = S(["sampler", "scheduler", "shift", "switch", "encoders", "vae", "colour"], "In More settings", "checks", options=TASK_FIELDS,
+    more: TaskFields = S(["workflow", "sampler", "scheduler", "shift", "switch", "encoders", "vae", "colour"], "In More settings", "checks", options=TASK_FIELDS,
                          tip="The settings New task, Enhance and the template windows keep in their More settings window, to keep those windows short. "
                              "The others are always shown, in the same place for every model.")
 

@@ -22,13 +22,13 @@ from concurrent.futures import Future
 
 from pathlib import Path
 
-from . import archive, canvas, comfy, comfymeta, converting, db, families, jobqueue, jobvalues, prompt_parts, nodes_needed, traits, workflow, users
+from . import archive, canvas, comfy, comfymeta, converting, db, defaults, families, jobqueue, jobvalues, prompt_parts, nodes_needed, traits, workflow, users
 from . import made as made_mod
 from . import graph as graph_mod
 from . import shelf as shelf_mod
 from .anatomy import Anatomy, text_key
 from .attributes import creation
-from .choosing import FILE, LISTS, NO_WORKFLOW, OWN, Choice, GenError, Offer, Source, choose, is_own, is_video  # noqa: F401 - named here too
+from .choosing import FILE, LISTS, NO_WORKFLOW, OWN, Choice, GenError, Offer, Source, base_name, choose, is_own, is_video  # noqa: F401 - named here too
 from .shelf import Shelf
 from .states import IMG, JOB, sql_in
 from .traits.workflows import own_kind
@@ -178,9 +178,9 @@ def _native_size(family: str, w: int, h: int) -> tuple[int, int]:
 
 
 
-def _loras(a: Anatomy) -> list[dict]:
-    """The workflow's LoRAs as the window lists them."""
-    return [{"name": l["name"], "strength": l["strength"], "clip": l["clip"]} for l in workflow.loras_of(a)]
+def _loras(a: Anatomy, needs: frozenset = frozenset()) -> list[dict]:
+    """The workflow's LoRAs as the window lists them. needs: those it is built on (Choice.needs), shown locked."""
+    return [{"name": l["name"], "strength": l["strength"], "clip": l["clip"], "needed": base_name(l["name"]) in needs} for l in workflow.loras_of(a)]
 
 
 def _lora_offer(c, client: comfy.Client, family: str, a: Anatomy, o: Offer | None = None) -> dict:
@@ -250,7 +250,7 @@ def _fields(s: Source, ch: Choice) -> dict:
         "settings": _settings(a), "passes": max(1, len(a.passes)),
         "prompt_label": _own_label(a),
         "prompt_names": [ps["label"] for ps in a.prompts] if len(a.prompts) > 1 else [],  # the main prompt's first
-        "loras": _loras(a),
+        "loras": _loras(a, ch.needs),
         "seed": sm["seed"], "seedable": "seed" in a.slots,
     }
 
@@ -325,7 +325,8 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
         every = [x["file"] for g in groups for x in g["files"]]
         lows = {families.low_partner(f, every) for f in every} - {None, ch.model}
         groups = [g | {"files": [x for x in g["files"] if x["file"] not in lows]} for g in groups]
-    groups = [g for g in groups if g["files"]]
+    picks = defaults.chosen(c)  # start: the model a family begins with when it is picked by itself
+    groups = [g | {"start": next((x["file"] for x in g["files"] if x["file"] == picks.get((g["family"], part))), g["files"][0]["file"])} for g in groups if g["files"]]
     if first.startswith(converting.KIND):  # opened for a kind: every family with a workflow of that kind
         can = {t["family"] for t in converting.of_kind(kind, c)}
         groups = [g for g in groups if g["family"] in can]

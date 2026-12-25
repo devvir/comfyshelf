@@ -23,6 +23,7 @@ class GenLora(Out):
     name: str
     strength: float
     clip: float | None  # None: this loader changes the model only
+    needed: bool = False  # the workflow is built on it: shown locked
 
 
 class GenLoraSuggested(Out):
@@ -41,6 +42,7 @@ class ModelGroup(Out):
     family: str
     label: str
     files: list[ModelFileChoice]
+    start: str  # the model to begin with when the family is picked: its default, else the first
 
 
 class WorkflowChoice(Out):

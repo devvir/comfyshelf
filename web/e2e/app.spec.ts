@@ -2487,7 +2487,7 @@ test('Convert to video: a picture\'s menu offers your templates; New task opens 
   await expect(menu(page).getByRole('menuitem', { name: 'Wan 2.2, 4 steps...' })).toHaveAttribute('title', /Describe what moves/);  // its description on hover
   await entry.click();
   const task = page.getByRole('dialog', { name: 'New task' });
-  await expect(task.getByRole('combobox', { name: 'Image to video (Wan 2.2, 4 steps)' })).toBeVisible();  // the template, named by its title
+  await expect(task.getByText('Image to video (Wan 2.2, 4 steps)')).toBeVisible();  // the template, named by its title
   await expect(task.getByText(/wan2\.2_i2v_high_noise_14B_fp8_scaled/).first()).toBeVisible();  // this engine has no Wan: its files offered
   // the picture's prompt is SDXL tags, which Wan does not read: the prompt starts empty, the tags shown in it until typed over
   const field = task.getByLabel('Prompt', { exact: true });
@@ -2500,8 +2500,8 @@ test('Convert to video: a picture\'s menu offers your templates; New task opens 
   await cards(page).nth(1).click({ button: 'right' });
   await menu(page).getByText('Convert 2 to video', { exact: true }).hover();
   await menu(page).getByText('Wan 2.2, a story in 3 parts...', { exact: true }).click();
-  await expect(task.getByRole('combobox', { name: /A story in 3 parts/ })).toBeVisible();
-  await expect(task.getByRole('combobox', { name: /wan2\.2_i2v_high_noise/ })).toBeVisible();  // the template's model, not the pictures'
+  await expect(task.getByText(/A story in 3 parts/)).toBeVisible();
+  await expect(task.getByRole('combobox', { name: 'Model' })).toHaveValue(/wan2\.2_i2v_high_noise/);  // the template's model, not the pictures'
   await expect(task.getByText('Your words', { exact: true })).toBeVisible();  // one story: the prompt helper writes each part's prompt from it
   await expect(task.getByText("Each image's own")).toHaveCount(0);  // the pictures' LoRAs are not the video model's: only those listed here
   // a long video: Parts, with its length, and a prompt for each part
@@ -2514,7 +2514,7 @@ test('Convert to video: a picture\'s menu offers your templates; New task opens 
   await expect(task.getByText('19 s', { exact: true })).toBeVisible();
   await parts.fill('12');
   await expect(task.getByText('57 s', { exact: true })).toBeVisible();  // 81 frames, then 76 more for each part, at 16 a second
-  await expect(task.getByRole('combobox', { name: /Long video, a prompt per part/ })).toBeVisible();
+  await expect(task.getByText(/Long video, a prompt per part/)).toBeVisible();
   await expect(task.getByLabel('Negative', { exact: true })).toBeVisible();
   await task.getByRole('button', { name: 'Next prompt' }).click();
   await expect(task.getByText('2 of 12')).toBeVisible();
@@ -3053,7 +3053,7 @@ test('New task with a template the busy engine could not read yet: it says so, t
   await menu(page).getByText('Wan 2.2, 4 steps...', { exact: true }).click();
   const task = page.getByRole('dialog', { name: 'New task' });
   await expect(task.getByText(/could not be read\. Trying again/)).toBeVisible();
-  await expect(task.getByRole('combobox', { name: 'Image to video (Wan 2.2, 4 steps)' })).toBeVisible({ timeout: 10_000 });  // the template, never the picture's own
+  await expect(task.getByText('Image to video (Wan 2.2, 4 steps)')).toBeVisible({ timeout: 10_000 });  // the template, never the picture's own
 });
 
 for (const grouped of [false, true]) test(`the gallery keeps its order through a reload while the attributes are still being read (an update restarting the server)${grouped ? ', grouped' : ''}`, async ({ page }) => {

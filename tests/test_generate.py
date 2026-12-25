@@ -176,7 +176,7 @@ def test_template_info_lists_options(env):
     root, fc, client = env
     info = generate.template_info(db.connect(), _template(), client)
     sched = next(s for s in info["settings"] if s["key"] == "scheduler")
-    assert info["comfy"]["ok"] and "karras" in sched["options"] and info["loras"] == [{"name": "dmd2_sdxl_4step_lora_fp16.safetensors", "strength": 1.0, "clip": None}]
+    assert info["comfy"]["ok"] and "karras" in sched["options"] and info["loras"] == [{"name": "dmd2_sdxl_4step_lora_fp16.safetensors", "strength": 1.0, "clip": None, "needed": False}]
     assert info["lora_suggested"] == [{"label": "DMD2", "file": "dmd2_sdxl_4step_lora_fp16.safetensors", "strength": 1.0}] and info["lora_clip"]
     assert "dmd2_sdxl_4step_lora_fp16.safetensors" in info["lora_names"]
     assert info["family"] == "sdxl" and info["models"][0]["label"] == "SDXL" and info["workflow"] == "own"

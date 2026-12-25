@@ -14,9 +14,9 @@ import pkgutil
 from .. import comfy
 from ..anatomy import Anatomy
 from ..shelf import Shelf
-from ._base import FILE, LISTS, NO_WORKFLOW, OWN, Ask, Choice, GenError, Offer, Offered, Source, Way, companions, is_own, is_video
+from ._base import FILE, LISTS, NO_WORKFLOW, OWN, Ask, Choice, GenError, Offer, Offered, Source, Way, base_name, companions, is_own, is_video
 
-__all__ = ["FILE", "LISTS", "NO_WORKFLOW", "OWN", "Choice", "GenError", "Offer", "Source", "Way", "choose", "is_own", "is_video"]
+__all__ = ["FILE", "LISTS", "NO_WORKFLOW", "OWN", "Choice", "GenError", "Offer", "Source", "Way", "base_name", "choose", "is_own", "is_video"]
 
 
 @functools.cache
@@ -41,7 +41,7 @@ def _ready(ask: Ask, got: Offered) -> Choice:
                  problem=got.problem, warning=got.warning)
     if way is None:
         return out
-    out.graph, out.anatomy, out.parts, out.upload = way.graph, way.anatomy, way.parts, way.upload
+    out.graph, out.anatomy, out.parts, out.upload, out.needs = way.graph, way.anatomy, way.parts, way.upload, way.needs
     a = way.anatomy
     if way.problem or way.error:
         out.problem = way.problem or f"{way.name.removeprefix(FILE)}: {way.error}"

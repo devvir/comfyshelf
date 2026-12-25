@@ -55,6 +55,11 @@ def index() -> list[dict]:
     return groups
 
 
+def ours(path: str | None) -> bool:
+    """A template that comes with ComfyShelf."""
+    return bool(path and path.startswith("local:shelf/"))
+
+
 def file(path: str) -> Path | None:
     """A local template's file (local:ROOT/rel), None when it's not one of ours or not there."""
     rid, _, rel = path.removeprefix("local:").partition("/")

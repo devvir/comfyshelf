@@ -23,8 +23,9 @@ image, and every field can be changed:
 
 | Field | What it offers |
 |---|---|
+| Family | Narrows the models to one family, and starts on one of its models. **Any** lists them all |
 | Model | Every checkpoint and diffusion model the engine has, GGUF files too, grouped by family |
-| Workflow | The workflows that fit the model. "This image's" reuses the image's whole workflow |
+| Workflow | The workflows that fit the model, in **More settings**. It follows the model, so it rarely needs changing. "This image's" reuses the image's whole workflow |
 | Prompt | The image's prompt. A negative prompt shows only where the workflow uses one. A workflow for another family keeps its own negative prompt |
 | Size | The image's size. For a model of another family, the same shape at that family's usual size. A workflow that sets sizes in more than one place, such as an upscale or a resize, changes them all in step |
 | Settings | Only the ones the workflow has: steps, CFG, guidance, a video's length |
@@ -67,7 +68,7 @@ second pass that adds no new noise does not use a seed.
 high noise file as the model, and the second pass uses its low noise file. The two files must have the same name
 except for the word that tells them apart, such as `High` and `Low`, `H` and `L`, or `high_noise` and `low_noise`.
 Without a low noise file of that name, the second pass keeps the workflow's own. Some finetunes have the 4-step
-speed LoRA merged in. With those, remove the workflow's lightx2v LoRAs in New task.
+speed LoRA merged in. With those, unlock and remove the workflow's lightx2v LoRAs in New task.
 
 A Wan model starts either from text (T2V in its name) or from a picture (I2V). New task warns when the model and the
 workflow start from different things.
@@ -97,7 +98,11 @@ family's own.
 
 **LoRAs.** Each LoRA has a strength for the model. In a workflow that loads a checkpoint, a LoRA also has a
 strength for the text encoder, shown as CLIP. A family's own speed and quality LoRAs, such as DMD2 for SDXL, are
-offered as buttons beside **Add LoRA**.
+offered as buttons beside **Add LoRA**. A LoRA with a lock is one the workflow is built on, such as the speed LoRA of
+a 4-step video. Click the lock to be able to change or remove it.
+
+**Trying other models.** Each model starts with the steps, CFG and LoRAs that suit it. Your prompt, size and seeds go
+along. What you changed for a model is kept while the window is open: pick the model again and your changes are back.
 
 **Nothing is generated twice.** A job that would generate an image that already exists is skipped, whether the
 image is in the library or in the trash. So is a job that is already queued. The line beside **Queue** counts each

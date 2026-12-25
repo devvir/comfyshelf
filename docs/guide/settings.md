@@ -238,7 +238,7 @@ In Settings, New task.
 
 | Setting | Default | What it does |
 |---|---|---|
-| In More settings | Sampler, Scheduler, Shift, Second pass from step, Text encoders, VAE, Colour matching | The settings New task, Enhance and the template windows keep in their More settings window, to keep those windows short. The others are always shown, in the same place for every model. |
+| In More settings | Workflow, Sampler, Scheduler, Shift, Second pass from step, Text encoders, VAE, Colour matching | The settings New task, Enhance and the template windows keep in their More settings window, to keep those windows short. The others are always shown, in the same place for every model. |
 
 ### Enhance
 

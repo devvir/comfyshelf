@@ -39,12 +39,12 @@ function Strength({ value, label, disabled, onChange, onCommit }: { value: numbe
     onCommit={() => { setTyped(null); onCommit(); }} />;
 }
 
-export interface LoraValue { name: string; strength: number; clip?: number | null }
+export interface LoraValue { name: string; strength: number; clip?: number | null; needed?: boolean }
 export interface LoraQuick { label: string; name: string | null; strength: number }
 /** LoRAs, each with a strength: picked, changed and removed in place. onChange: as you edit; onCommit: when
  * done (picked, removed, left the strength). clip: a second strength, for the text encoder (a LoRA whose clip is
  * null changes the model only: its field stays empty). quick: LoRAs added at a click (one without a file is not
- * downloaded yet). */
+ * downloaded yet). needed: the workflow is built on it, so it is locked until its lock is opened. */
 export function LoraList({ value, names, onChange, onCommit, disabled, clip, quick = [] }: {
   value: LoraValue[]; names: string[]; onChange: (v: LoraValue[]) => void; onCommit: (v: LoraValue[]) => void; disabled?: boolean;
   clip?: boolean; quick?: LoraQuick[] }) {
@@ -57,13 +57,14 @@ export function LoraList({ value, names, onChange, onCommit, disabled, clip, qui
       <Text size="xs" c="dimmed" style={{ flex: 1 }}>LoRA</Text><Text size="xs" c="dimmed" w={84}>Model</Text><Text size="xs" c="dimmed" w={84}>CLIP</Text><span className={s.loraGap} />
     </Group>}
     {value.map((l, i) => <Group key={i} gap={6} wrap="nowrap">
-      <ComfySelect style={{ flex: 1 }} value={l.name || null} placeholder="LoRA" data={l.name && !names.includes(l.name) ? [l.name, ...names] : names} disabled={disabled} aria-label="LoRA"
+      <ComfySelect style={{ flex: 1 }} value={l.name || null} placeholder="LoRA" data={l.name && !names.includes(l.name) ? [l.name, ...names] : names} disabled={disabled || l.needed} aria-label="LoRA"
         onChange={x => onCommit(edit(i, { name: x }))} />
       <Strength value={l.strength} disabled={disabled} label={clip ? 'Model strength' : 'Strength'}
         onChange={x => onChange(edit(i, { strength: x }))} onCommit={() => onCommit(value)} />
       {clip && <Strength value={l.clip ?? ''} disabled={disabled || l.clip == null} label="CLIP strength"
         onChange={x => onChange(edit(i, { clip: x }))} onCommit={() => onCommit(value)} />}
-      <IconButton icon="close" iconSize={16} label="Remove" tip={false} disabled={disabled} onClick={() => onCommit(value.filter((_, j) => j !== i))} />
+      {l.needed ? <IconButton icon="lock" iconSize={16} label="Unlock" tip="Needed by this workflow. Click to unlock" disabled={disabled} onClick={() => onChange(edit(i, { needed: false }))} />
+        : <IconButton icon="close" iconSize={16} label="Remove" tip={false} disabled={disabled} onClick={() => onCommit(value.filter((_, j) => j !== i))} />}
     </Group>)}
     <Group gap="sm">
       <GhostButton leftSection={<Icon name="plus" size={14} />} disabled={disabled}

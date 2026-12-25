@@ -25,7 +25,7 @@ import {
 } from '../../ui';
 import { galleryItems, useGalleryPage } from '../gallery/useGallery';
 import { isVideo, plural, shortName } from '../../lib/format';
-import { carry, filled, formFrom, lorasOut, promptChanged, sameLoras, type Form } from './form';
+import { again as changesAgain, carry, filled, formFrom, keep, type Kept, lorasOut, promptChanged, sameLoras, type Form } from './form';
 import { OpenWorkflow, PassSettings, PlanLine, ThumbOrPreview } from './parts';
 import { useInMore } from '../task/more';
 import { PromptPager } from '../detail/prompt';
@@ -74,6 +74,8 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
   const [promptPage, setPromptAt] = useState(0);  // which of the workflow's prompts is shown (0: the main one)
   const [formOf, setFormOf] = useState<GenTemplate | null>(null);  // the template the form was last made to fit
   const base = useRef<Form | null>(null), baseT = useRef<GenTemplate | null>(null), family = useRef('');
+  const kept = useRef(new Map<string, Kept>());   // what was changed for each model tried, while this task is open
+  const [group, setGroup] = useState('');          // the family (or a line of one) the models are narrowed to; '': any
   const touched = useRef(new Set<string>()), seedPicked = useRef(false);
   const [batchModel, setBatchModel] = useState(!!src.workflow);  // batch: one model for all (else each image's own); a template is for all
   const [adds, setAdds] = useState<Adds>({});           // batch: text before and after each image's own prompt
@@ -92,10 +94,16 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
       setForm(src.fill ? filled(t, f, src.fill, touched.current) : f);
       // the model a picture names, when a model here has that name (with or without its folder and extension)
       const named = src.fill?.model?.toLowerCase(), here = named ? t.models.flatMap(g => g.files).find(m => shortName(m.file).toLowerCase() === named || m.file.toLowerCase() === named) : null;
-      if (here && here.file !== t.model) setPick(p => ({ ...p, model: here.file, by: 'model' }));
+      if (here && here.file !== t.model) setPick(p => ({ ...p, model: here.file, by: 'workflow' }));  // (the settings that came along are for that model: they stay)
     } else {
       const was = family.current;  // read now: by the time the form is worked out, it already names the new family
-      setForm(f => f && carry(t, f, was, pick.by === 'model', touched.current, formOf));
+      const byModel = pick.by === 'model', other = !!formOf && formOf.model !== t.model;
+      if (form && formOf && other) kept.current.set(formOf.model, keep(formOf, form, touched.current));
+      const back = byModel && other ? kept.current.get(t.model) : undefined;
+      if (form) {  // worked out here, once: it also says what is still changed by hand (touched)
+        const next = carry(t, form, was, byModel, touched.current, formOf);
+        setForm(back ? changesAgain(t, next, back, touched.current) : next);
+      }
     }
     family.current = t.family;
     setFormOf(t);
@@ -349,39 +357,55 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
       ? <Text size="sm" c="dimmed">{common?.loras ? (common.loras.length ? common.loras.map(l => `${shortName(l.name)} ×${l.strength}`).join(', ') : 'None') : 'Varies'}</Text>
       : <LoraList value={form.loras} names={tt.lora_names} clip={tt.lora_clip}
           quick={tt.lora_suggested.map(q => ({ label: q.label, name: q.file ?? null, strength: q.strength }))}
-          onChange={v => { touch('loras'); setF(f => ({ ...f, loras: v.map(l => ({ name: l.name, strength: l.strength, clip: l.clip ?? null })) })); }}
-          onCommit={v => { touch('loras'); setF(f => ({ ...f, loras: v.map(l => ({ name: l.name, strength: l.strength, clip: l.clip ?? null })) })); }} />}
+          onChange={v => { touch('loras'); setF(f => ({ ...f, loras: v.map(l => ({ name: l.name, strength: l.strength, clip: l.clip ?? null, needed: l.needed })) })); }}
+          onCommit={v => { touch('loras'); setF(f => ({ ...f, loras: v.map(l => ({ name: l.name, strength: l.strength, clip: l.clip ?? null, needed: l.needed })) })); }} />}
   </Stack>;
-  const own = batch && !batchModel;
+  const own = batch && !batchModel, modelNow = own ? common?.model ?? '' : tt.model;
+  const groupNow = tt.models.some(g => g.key === group) ? group : '';
+  const pickModel = (v: string | null) => {
+    const stays = /^(file|template):/.test(tt.workflow) ? tt.workflow : '';  // an opened file or a template stays: the model goes into it
+    if (!v) { setBatchModel(false); reload({ model: '', workflow: stays, by: 'model' }); return; }
+    setBatchModel(true);
+    // another model may mean another family and workflow; away from the image's own workflow, stay away. One tried
+    // before comes back with the workflow it had
+    reload({ model: v, workflow: kept.current.get(v)?.workflow ?? stays, shelfFirst: tt.workflow !== 'own', by: 'model' });
+  };
+  // the workflow follows the model, so it waits in More settings (a choice in Settings), but not where it is what is
+  // wrong, or a file opened here, which can be saved
+  const workflowInMore = inMore('workflow') && !tt.problem && !tt.workflow.startsWith('file:');
+  const template = tt.workflow.startsWith('template:') ? tt.workflows.find(w => w.name === tt.workflow)?.label : null;  // which one the window is of
+  const workflowRow = <FormRow label="Workflow">
+    <Group gap={4} wrap="nowrap">
+      <Dropdown aria-label="Workflow" style={{ flex: 1 }} disabled={own || tt.workflows.length < 2} value={own ? 'own' : tt.workflow}
+        data={tt.workflows.map(w => ({ value: w.name, label: own && w.name === 'own' ? OWN : blank && w.name === 'own' ? 'Plain' : wfLabel(w, word), disabled: !!w.error && w.name !== tt.workflow }))}
+        onChange={v => reload({ model: pick.model || tt.model, workflow: v, shelfFirst: false, by: 'workflow' })} />
+      {!batch && <OpenWorkflow onPick={path => reload({ model: pick.model || tt.model, workflow: 'file:' + path, by: 'workflow' })} />}
+      {tt.workflow.startsWith('file:') && !tt.problem && <GhostButton
+        onClick={async () => { try { const r = await ok(client.PUT('/api/workflows/shelve', { body: { path: tt.workflow.slice(5), family: tt.family } })); toast(`Workflow saved to ${tt.family_label}.`); refresh.workflows(); reload({ workflow: r.name }); } catch (e) { toastError(e); } }}>
+        Save to {tt.family_label} workflows</GhostButton>}
+    </Group>
+  </FormRow>;
   return <>
-    <DialogHeader title="New task" subtitle={sub} onClose={close} />
+    <DialogHeader title="New task" subtitle={template ? `${sub} · ${template}` : sub} onClose={close} />
     <DialogBody>
       <DialogLayout aside={aside} asideWidth="1fr" mainWidth="1.1fr">
         <FormGrid>
           <TaskNotices engine={tt.comfy} problem={tt.problem} warning={tt.warning} missing={[...tt.missing.map(neededModel), ...(tt.nodes ?? []), ...stepNeeds]} archived={[...new Set([...(tt.archived ?? []), ...storedLoras])]} onFilesChanged={() => refresh.workflows()} />
           <CreateRows shown={sourceValues} varies={varies} changed={given} onChange={setGiven} locked={!promptEdited} />
-          <FormRow label="Model">
-            <ComfySelect value={own ? common?.model ?? '' : tt.model} auto={batch && !tt.workflow.startsWith('template:') ? OWN : undefined}
-              data={tt.models.map(g => ({ group: g.label, items: g.files.map(f => ({ value: f.file, label: f.label })) }))}
+          {tt.models.length > 1 && <FormRow label="Family">
+            <Dropdown aria-label="Family" value={groupNow} data={[{ value: '', label: 'Any' }, ...tt.models.map(g => ({ value: g.key, label: g.label }))]}
               onChange={v => {
-                const kept = /^(file|template):/.test(tt.workflow) ? tt.workflow : '';  // an opened file or a template stays: the model goes into it
-                if (!v) { setBatchModel(false); reload({ model: '', workflow: kept, by: 'model' }); return; }
-                setBatchModel(true);
-                // another model may mean another family and workflow; away from the image's own workflow, stay away
-                reload({ model: v, workflow: kept, shelfFirst: tt.workflow !== 'own', by: 'model' });
+                setGroup(v ?? '');
+                const g = tt.models.find(x => x.key === v);
+                if (g && !g.files.some(f => f.file === modelNow)) pickModel(g.files.find(f => kept.current.has(f.file))?.file ?? g.start);  // the one tried in it, else its own first
               }} />
+          </FormRow>}
+          <FormRow label="Model">
+            <ComfySelect aria-label="Model" value={modelNow} auto={batch && !tt.workflow.startsWith('template:') ? OWN : undefined}
+              data={tt.models.filter(g => !groupNow || g.key === groupNow).map(g => ({ group: g.label, items: g.files.map(f => ({ value: f.file, label: f.label })) }))}
+              onChange={v => pickModel(v)} />
           </FormRow>
-          <FormRow label="Workflow">
-            <Group gap={4} wrap="nowrap">
-              <Dropdown style={{ flex: 1 }} disabled={own || tt.workflows.length < 2} value={own ? 'own' : tt.workflow}
-                data={tt.workflows.map(w => ({ value: w.name, label: own && w.name === 'own' ? OWN : blank && w.name === 'own' ? 'Plain' : wfLabel(w, word), disabled: !!w.error && w.name !== tt.workflow }))}
-                onChange={v => reload({ model: pick.model || tt.model, workflow: v, shelfFirst: false, by: 'workflow' })} />
-              {!batch && <OpenWorkflow onPick={path => reload({ model: pick.model || tt.model, workflow: 'file:' + path, by: 'workflow' })} />}
-              {tt.workflow.startsWith('file:') && !tt.problem && <GhostButton
-                onClick={async () => { try { const r = await ok(client.PUT('/api/workflows/shelve', { body: { path: tt.workflow.slice(5), family: tt.family } })); toast(`Workflow saved to ${tt.family_label}.`); refresh.workflows(); reload({ workflow: r.name }); } catch (e) { toastError(e); } }}>
-                Save to {tt.family_label} workflows</GhostButton>}
-            </Group>
-          </FormRow>
+          {!workflowInMore && workflowRow}
           {tt.parts && (() => {
             // a long video made in parts: their number makes its length (the template is built again with them)
             const ps = tt.parts, base = tt.workflow.split('?parts=')[0];
@@ -418,7 +442,7 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
             </FormRow>;
           })()}
           {fields(numbers.filter(x => !inMore(x.key)))}
-          <FormRow full><MoreSettings changed={changedMore}>{fields(numbers.filter(x => inMore(x.key)))}</MoreSettings></FormRow>
+          <FormRow full><MoreSettings changed={changedMore}>{[workflowInMore && <Fragment key="workflow">{workflowRow}</Fragment>, fields(numbers.filter(x => inMore(x.key)))].filter(Boolean)}</MoreSettings></FormRow>
           <FormRow full>{tt.seedable
             ? <SeedsPicker value={form.seeds} each={batch} note={`Finished ${word}s are skipped`} same={batch ? `This same seed (${common?.seed ?? 'various'})` : blank ? '' : `This same seed (${tt.seed})`}
                 onPick={() => { seedPicked.current = true; }} onChange={v => setF(f => ({ ...f, seeds: v }))} />

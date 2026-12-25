@@ -128,7 +128,7 @@ test("where the prompt starts: Empty, then the image's prompt again", async ({ p
 
 test('another model picked in the window is the queued job\'s; Then enhance adds its steps to the same job', async ({ page, request }) => {
   await openTask(page);
-  await task(page).getByRole('combobox', { name: 'juggernautXL_ragnarok' }).click();
+  await task(page).getByRole('combobox', { name: 'Model' }).click();
   await page.getByRole('listbox').last().getByRole('option', { name: /cyberrealisticXL_v60/ }).click();
   await expect(task(page).getByText(/new jobs?/)).toBeVisible();
   await task(page).getByRole('group', { name: 'Then enhance' }).getByText('Upscale', { exact: true }).click();  // a chip
@@ -139,4 +139,29 @@ test('another model picked in the window is the queued job\'s; Then enhance adds
   await expect.poll(async () => (await (await request.get('/api/queue')).json()).pending.map((j: { model: string; task: string }) => j.model)).toEqual(['cyberrealisticXL_v60']);
   const job = (await (await request.get('/api/queue')).json()).pending[0];
   expect(job.task).toMatch(/Upscale/);
+});
+
+test('a family narrows the models and starts on one of its own; the first model comes back as it was changed', async ({ page }) => {
+  await openTask(page);
+  const field = (name: string) => task(page).getByRole('combobox', { name, exact: true });
+  const steps = task(page).getByRole('textbox', { name: 'Steps', exact: true }), was = await steps.inputValue(), model = await field('Model').inputValue();
+  await expect(field('Family')).toHaveValue('Any');
+  await expect(field('Workflow')).toHaveCount(0);  // it follows the model: in More settings
+  await steps.fill('13');
+  await field('Family').click();
+  const families = page.getByRole('listbox').last().getByRole('option');
+  await expect(families.first()).toHaveText('Any');
+  const other = (await families.allTextContents()).find(f => /^(Z-Image|Flux)/.test(f))!;
+  await families.filter({ hasText: other }).first().click();
+  await expect(field('Model')).not.toHaveValue(model);
+  await expect(steps).not.toHaveValue('13');  // steps typed for one family are not the other's
+  await field('Family').click();
+  await families.filter({ hasText: /^Any$/ }).click();
+  await field('Model').click();
+  await families.filter({ hasText: new RegExp(`^${model}$`) }).click();
+  await expect(field('Model')).toHaveValue(model);
+  await expect(steps).toHaveValue('13');
+  expect(was).not.toBe('13');
+  await task(page).getByRole('button', { name: /More settings/ }).click();
+  await expect(page.getByRole('dialog', { name: 'More settings' }).getByRole('combobox', { name: 'Workflow' })).toBeVisible();
 });
