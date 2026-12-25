@@ -147,13 +147,32 @@ def parts_for(frames: int | None, part: dict) -> int:
     return 1 + -(-(frames - part["frames"]) // part["step"])
 
 
-def _for_file(c, wf: dict, iid: int, artifact: int | None = None) -> dict:
+def _together(wf: dict) -> dict | None:
+    """A template that makes one result from several pictures: how many it takes ({min, max, names})."""
+    return ((wf.get("extra") or {}).get("shelf") or {}).get("together")
+
+
+def _groups(wf: dict, ids: list[int]) -> list[list[int]]:
+    """The files of each job: every file its own, or all of them in one (a template for several pictures together)."""
+    both = _together(wf)
+    if not both:
+        return [[i] for i in ids]
+    if not both["min"] <= len(ids) <= both["max"]:
+        many = str(both["min"]) if both["min"] == both["max"] else f"{both['min']} to {both['max']}"
+        raise HTTPException(422, f"This template works on {many} pictures.")
+    return [ids]
+
+
+def _for_file(c, wf: dict, iid: int, artifact: int | None = None, pictures: int = 1) -> dict:
     """The template as this file needs it: one made in parts of a video (its shelf says how long a part is, and the
     spec it is built from) is built again with as many parts as the video needs, so any length is done whole."""
     meta = (wf.get("extra") or {}).get("shelf") or {}
     if meta.get("extends"):
         return extending.for_video(wf, _path_of(c, iid, artifact))
-    part, spec = meta.get("parts"), meta.get("spec")
+    part, spec, both = meta.get("parts"), meta.get("spec"), _together(wf)
+    if both and spec and both["max"] > both["min"]:  # a loader for each picture
+        from tools import templates as builder
+        return builder.build(spec, _defs().get, pictures=max(both["min"], min(both["max"], pictures)))[1]
     if not part or not spec:
         return wf
     path = _path_of(c, iid, artifact)
@@ -162,7 +181,12 @@ def _for_file(c, wf: dict, iid: int, artifact: int | None = None) -> dict:
     return builder.build(spec, _defs().get, parts=k)[1]
 
 
-def _with_file(c, wf: dict, kind: str, iid: int, artifact: int | None = None, upload: bool = True) -> tuple[dict, tuple[str, str]]:
+def _with_files(c, wf: dict, kind: str, ids: list[int], artifact: int | None = None, upload: bool = True) -> tuple[dict, list[tuple[str, str]]]:
+    """The workflow with each file in a loader of its own, in order, and what the engine is given ((path, name) each)."""
+    return wf, [_with_file(c, wf, kind, iid, artifact, upload, n)[1] for n, iid in enumerate(ids)]
+
+
+def _with_file(c, wf: dict, kind: str, iid: int, artifact: int | None = None, upload: bool = True, at_loader: int = 0) -> tuple[dict, tuple[str, str]]:
     """The workflow with the file set in its first loader (the top level's), and (its path, its name on the engine).
     upload: put on the engine now (the canvas opens it); a queued job's is handed in with it (jobqueue.hand_in).
     artifact: one of the image's artifacts instead (an earlier version of a video)."""
@@ -177,7 +201,8 @@ def _with_file(c, wf: dict, kind: str, iid: int, artifact: int | None = None, up
     path = Path(r["path"])
     if not path.exists():
         raise HTTPException(404, "The file was not found. Rescan the library.")
-    loader = next((n for n in wf["nodes"] if n["type"] == LOADERS[kind]), None)
+    loaders = sorted((n for n in wf["nodes"] if n["type"] == LOADERS[kind]), key=lambda n: n["id"])
+    loader = loaders[at_loader] if at_loader < len(loaders) else None
     if loader is None:
         raise HTTPException(422, f"This template has no {LOADERS[kind]} node.")
     uploaded = inpaint.upload_name(r["sha256"], path)
@@ -195,7 +220,7 @@ def _with_file(c, wf: dict, kind: str, iid: int, artifact: int | None = None, up
 @router.get("/api/apply", response_model=list[S.Applicable])
 def applicable():
     """The templates that work on a picture or a video, for the Enhance and Extend menus."""
-    ours = [{"path": t["path"], "menu": t["menu"], "applies_to": t["applies_to"], "keeps_source": bool(t.get("keeps_source"))}
+    ours = [{"path": t["path"], "menu": t["menu"], "applies_to": t["applies_to"], "keeps_source": bool(t.get("keeps_source")), "together": t.get("together")}
             for g in templates.index() for t in g["templates"] if t.get("applies_to") in LOADERS]
     # and every workflow that starts from a picture, starting from a video's last frame (app/extending.py)
     return ours + [{"path": extending.PREFIX + t["path"], "menu": f"Extend: {t['title']}", "label": t["title"], "applies_to": "videos", "keeps_source": True,
@@ -281,12 +306,22 @@ def _set(wf: dict, values: dict, defs) -> None:
     box, sub = found
     for j, i in enumerate([i for i in box["inputs"] if i.get("widget")]):
         if i["name"] in values:
-            box["widgets_values"][j] = values[i["name"]]
+            box["widgets_values"][j] = _tagged(wf, values[i["name"]]) if i["name"] == "Prompt" else values[i["name"]]
         elif _randomized(sub, i["name"], defs):
             box["widgets_values"][j] = random_seeds(1)[0]
     join = _join(wf)
     if join and COLOURS in values:
         join["widgets_values"][0] = values[COLOURS]
+
+
+_CALLED = re.compile(r"<?\b(?:picture|image|photo|imagen|foto)\s*#?(\d+)\b>?", re.I)
+
+
+def _tagged(wf: dict, prompt):
+    """A prompt that calls the pictures by their numbers ("the man in picture 1"), as the template's model is told of
+    them (together's tag: <Picture 1>). A number no picture has is left as written."""
+    tag, n = (_together(wf) or {}).get("tag"), sum(x["type"] == LOADERS["images"] for x in wf["nodes"])
+    return _CALLED.sub(lambda m: tag.format(n=m[1]) if 1 <= int(m[1]) <= n else m[0], prompt) if tag and isinstance(prompt, str) else prompt
 
 
 def _randomized(sub: dict, name: str, defs) -> bool:
@@ -375,7 +410,9 @@ def _starting(c, wf: dict, defs, iid: int, artifact: int | None, retry: bool, te
             same = was.get(s["name"]) if retry else None
             s["value"], s["random"] = None, True
     prompt = next((s for s in out if s["name"] == "Prompt"), None)
-    if prompt and "Prompt" not in was:
+    if prompt and _together(wf):  # a scene of its own: no picture's prompt describes it. The template's is an example
+        prompt["placeholder"], prompt["value"] = re.sub(r"<(picture) (\d+)>", r"picture \2", prompt["value"], flags=re.I), ""
+    elif prompt and "Prompt" not in was:
         prompt["value"] = _latest_prompt(c, iid, None if retry else artifact) or prompt["value"]
     return out, same
 
@@ -450,11 +487,13 @@ def settings(iid: int, path: str, artifact: int | None = None, retry: bool = Fal
 
 
 @router.get("/api/apply/{iid}", response_model=S.Json)
-def on_canvas(iid: int, path: str, artifact: int | None = None):
-    """The template, for the canvas, with this picture or video (or one of its artifacts) in its loader."""
+def on_canvas(iid: int, path: str, artifact: int | None = None, others: str = ""):
+    """The template, for the canvas, with this picture or video (or one of its artifacts) in its loader. others: the
+    rest of the pictures, for a template that takes several together (their ids, by commas)."""
     wf, kind = _template(path)
     c = db.connect()
-    out = _as_workflow(_with_file(c, _for_file(c, wf, iid, artifact), kind, iid, artifact)[0])
+    ids = _groups(wf, [iid, *(int(x) for x in others.split(",") if x.isdigit())])[0]
+    out = _as_workflow(_with_files(c, _for_file(c, wf, iid, artifact, len(ids)), kind, ids, artifact)[0])
     c.commit()
     return out
 
@@ -482,7 +521,8 @@ def _followed(c, wf: dict, iid: int, artifact: int | None, defs) -> dict:
     """The template with the models this file calls for (app/follow.py): the source's own finetune, else ones the
     engine has."""
     from .. import defaults, follow
-    picks = defaults.chosen(c) if c is not None else {}
+    fixed = ((wf.get("extra") or {}).get("shelf") or {}).get("own_model")  # its model is no version of the family's others
+    picks = defaults.chosen(c) if c is not None and not fixed else {}
     default = (lambda f, have: defaults.for_slot(c, f, have, picks)) if picks else None
     return follow.apply(wf, follow.choose(wf, defs, _source_of(c, iid, artifact), default, traits.Book(c)))
 
@@ -533,8 +573,9 @@ def plan(body: ApplyIn):
     defs, c = _defs().get, db.connect()
     template, kind = _template(body.path)
     try:
-        iid = body.image_ids[0]
-        wf, _given = _with_file(c, _followed(c, copy.deepcopy(_for_file(c, template, iid, body.artifact)), iid, body.artifact, defs), kind, iid, body.artifact, upload=False)
+        ids = _groups(template, body.image_ids)[0]
+        iid = ids[0]
+        wf, _given = _with_files(c, _followed(c, copy.deepcopy(_for_file(c, template, iid, body.artifact, len(ids))), iid, body.artifact, defs), kind, ids, body.artifact, upload=False)
         _set(wf, {**_start(c, wf, defs, iid, body)[1], **body.values}, defs)
         job = _job(c, wf, defs)
     except (HTTPException, IndexError):  # it cannot be queued as it is: the window says why
@@ -559,12 +600,16 @@ def queue(body: ApplyIn):
                  parse_seed_spec(body.seeds.spec) if body.seeds.mode == "list" else [None])
     except GenError as e:
         raise HTTPException(422, str(e)) from None
-    for iid in body.image_ids:
+    both = _together(template)
+    for ids in _groups(template, body.image_ids):
+        iid = ids[0]
         try:
             # the file goes to the engine with each job (jobqueue.hand_in): queueing asks the engine nothing
-            base, given = _with_file(c, _followed(c, copy.deepcopy(_for_file(c, template, iid, body.artifact)), iid, body.artifact, defs.get),
-                                     kind, iid, body.artifact, upload=False)
+            base, given = _with_files(c, _followed(c, copy.deepcopy(_for_file(c, template, iid, body.artifact, len(ids))), iid, body.artifact, defs.get),
+                                      kind, ids, body.artifact, upload=False)
         except HTTPException:
+            if both:  # one result from all of them: none without one
+                raise
             skipped += 1
             continue
         starting, start = _start(c, base, defs.get, iid, body)
@@ -579,11 +624,13 @@ def queue(body: ApplyIn):
             if problems:
                 raise HTTPException(422, "; ".join(problems[:5]))
             # a retry: the try made again is the source too, kept or sent to the trash once the new one is made (keep_source)
-            sub = (workflow.signature(job), iid if body.retry or not body.artifact else None, body.artifact, time.time(), "extend" if keeps else "apply", profile,
+            # task: several pictures it is made from, which stay in the gallery, and not a new version of one
+            how = "extend" if keeps else "task" if both else "apply"
+            sub = (workflow.signature(job), iid if body.retry or not body.artifact else None, body.artifact, time.time(), how, profile,
                    int(body.keep_original), (template.get("extra") or {}).get("shelf", {}).get("menu") or None)
             # a template with no prompt of its own (Fix colours, Smoother motion): its result is described as its source
             like = made.like_extra(_source_graph(c, iid)) if not body.artifact and not creation.has_prompt(job) else {}
-            after = jobqueue.add(c, job, workflow=wf, extra=like, inputs=[given], front=body.front, after=after if body.front else None, task=sub[-1] or (template.get("extra") or {}).get("shelf", {}).get("title") or "Template",
+            after = jobqueue.add(c, job, workflow=wf, extra=like, inputs=given, front=body.front, after=after if body.front else None, task=sub[-1] or (template.get("extra") or {}).get("shelf", {}).get("title") or "Template",
                                  also=lambda pid, sub=sub: c.execute(
                 "INSERT INTO submissions(prompt_id, gen_sig, source_id, source_artifact, created, kind, profile, keep_source, what) VALUES (?,?,?,?,?,?,?,?,?)",
                 (pid, *sub)))

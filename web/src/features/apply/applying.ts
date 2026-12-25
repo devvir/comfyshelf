@@ -15,7 +15,9 @@ const KEY = ['applying'];
 
 /** The window's request: the template, and the files it is for (the first one is the card asked on). artifact: one of
  * the card's artifacts instead (an earlier version of a video); retry: the card is a try, made again from it. */
-export interface ApplyRequest { path: string; menu: string; it: Card; ids: number[]; artifact?: number; retry?: boolean; opened?: number }
+export interface ApplyRequest { path: string; menu: string; it: Card; ids: number[]; artifact?: number; retry?: boolean; opened?: number;
+  /** One result from several pictures (a template with together): the pictures, and how the template names each. */
+  together?: { pictures: { id: number; thumb: string | null }[]; names: string[] } }
 export const useApply = create<{ req: ApplyRequest | null }>()(() => ({ req: null }));
 
 /** The templates, asked once and kept: the menu reads them as it opens. */
@@ -85,6 +87,19 @@ export function extendEntries(list: Applicable[], it: Card, ids: number[], artif
 }
 const OURS = 'wan';  // the family of the templates made to extend a video: they stand for it, first
 
+/** One video from all the pictures chosen: the templates that take that many. One that takes any number up to a limit
+ * is there past it too, saying so. */
+export function togetherEntries(pictures: Card[]): MenuEntry[] {
+  const n = pictures.length;
+  return applicableNow().flatMap((t): MenuEntry[] => {
+    const both = t.together;
+    if (!both || n < both.min || (both.min === both.max && n > both.max)) return [];
+    const over = n > both.max;
+    return [{ label: `${t.menu}...`, disabled: over, title: over ? `Up to ${both.max} pictures` : undefined, run: () => openApply({ path: t.path, menu: t.menu, it: pictures[0], ids: pictures.map(p => p.id),
+      together: { pictures: pictures.map(p => ({ id: p.id, thumb: p.thumb })), names: both.names ?? [] } }) }];
+  });
+}
+
 /** The menu's entries for this card (and the others chosen with it, of the same kind), in two groups: extend, the
  * templates that make a video longer (with Retry extension and Undo extension after them, when the card has a version
  * before its last extension: before), and enhance, the rest, with Retry after them for a file one of them made. */
@@ -92,7 +107,7 @@ export function applyEntries(list: Applicable[], it: Card, sel: Card[], before?:
   const kind = isVideo(it.path) ? 'videos' : 'images';
   const same = sel.filter(c => isVideo(c.path) === (kind === 'videos')).map(c => c.id), many = same.length > 1 && same.includes(it.id);
   const ids = many ? [it.id, ...same.filter(x => x !== it.id)] : [it.id];
-  const mine = list.filter(t => t.applies_to === kind);
+  const mine = list.filter(t => t.applies_to === kind && !t.together);  // (those for several pictures together: Convert to video)
   // an extension is tried again with ours, and with the workflow that made it; Undo is said once
   const extend = before != null && !many ? mine.filter(t => t.keeps_source && (!t.family || t.menu === it.applied_with)) : [];
   const entry = (t: Applicable): MenuEntry => ({ label: `${t.menu}...`, title: QUICK, run: go({ path: t.path, menu: t.menu, it, ids }) });

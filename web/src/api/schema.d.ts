@@ -258,7 +258,8 @@ export interface paths {
         };
         /**
          * On Canvas
-         * @description The template, for the canvas, with this picture or video (or one of its artifacts) in its loader.
+         * @description The template, for the canvas, with this picture or video (or one of its artifacts) in its loader. others: the
+         *     rest of the pictures, for a template that takes several together (their ids, by commas).
          */
         get: operations["on_canvas_api_apply__iid__get"];
         put?: never;
@@ -4348,6 +4349,7 @@ export interface components {
             menu: string;
             /** Path */
             path: string;
+            together?: components["schemas"]["Together"] | null;
         };
         /** Applied */
         Applied: {
@@ -4425,6 +4427,8 @@ export interface components {
             name: string;
             /** Options */
             options?: unknown[] | null;
+            /** Placeholder */
+            placeholder?: string | null;
             /**
              * Points
              * @default false
@@ -8932,6 +8936,23 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /**
+         * Together
+         * @description A template that makes one result from several pictures picked together.
+         */
+        Together: {
+            /** Max */
+            max: number;
+            /** Min */
+            min: number;
+            /**
+             * Names
+             * @default []
+             */
+            names?: string[];
+            /** Tag */
+            tag?: string | null;
+        };
         /** TrashIn */
         TrashIn: {
             /**
@@ -9707,6 +9728,7 @@ export interface operations {
             query: {
                 path: string;
                 artifact?: number | null;
+                others?: string;
             };
             header?: never;
             path: {

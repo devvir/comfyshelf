@@ -20,6 +20,24 @@
     "LTX-2.3"
    ],
    "vram": 32,
+   "applies_to": "images",
+   "menu": "First to last frame (LTX-2.3)",
+   "together": {
+    "min": 2,
+    "max": 2,
+    "names": [
+     "First frame",
+     "Last frame"
+    ]
+   },
+   "tips": {
+    "Prompt": "What happens between the two pictures, and how the camera moves.",
+    "megapixels": "The size of the video, in millions of pixels. It takes the first picture's shape. A larger video takes much longer.",
+    "Negative prompt": "What to keep out of the video.",
+    "LTX-2.3 model": "The model that makes the motion and the sound.",
+    "Seconds": "The length of the video. A longer one takes longer to make.",
+    "Frames per second": "How many frames each second has. 24 looks like film."
+   },
    "stages": [
     "Models",
     "Prompt",
@@ -27,7 +45,8 @@
     "Size and length",
     "Generate",
     "Save"
-   ]
+   ],
+   "spec": "video/ltx23_first_last_frame"
   }
  },
  "version": 0.4,

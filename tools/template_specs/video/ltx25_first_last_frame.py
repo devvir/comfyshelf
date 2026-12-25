@@ -10,6 +10,16 @@ SPEC = {
                    "the length.",
     "tags": ["Video", "Image to Video", "LTX-2.5"],
     "vram": 32,
+    "applies_to": "images", "menu": "First to last frame (LTX-2.5)",  # Convert to video, with two pictures picked
+    "together": {"min": 2, "max": 2, "names": ["First frame", "Last frame"]},
+    "tips": {
+        "Prompt": "What happens between the two pictures, and how the camera moves.",
+        "megapixels": "The size of the video, in millions of pixels. It takes the first picture's shape. A larger video takes much longer.",
+        "Negative prompt": "What to keep out of the video.",
+        "LTX-2.5 model": "The model that makes the motion and the sound.",
+        "Seconds": "The length of the video. A longer one takes longer to make.",
+        "Frames per second": "How many frames each second has. 24 looks like film.",
+    },
 }
 
 PROMPT = 'The camera moves smoothly from the first view to the last, keeping the subject centred. Sound: soft ambient music.'

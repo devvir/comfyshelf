@@ -1,11 +1,12 @@
 // A picture's Convert to video submenu: the model families that make a video from a picture, and Custom, the user's own
 // saved workflows that do. Each opens New task on that family or workflow, for the picture or for every picture
-// selected. Which are shown, and in what order: Tools > Convert to video (the setting convert.menu.families).
+// selected. With several, first of all: one video from all of them (togetherEntries). Which families are shown, and in what order: Tools > Convert to video (the setting convert.menu.families).
 import { client, ok } from '../../api/client';
 import { K, queryClient } from '../../api/queries';
 import type { Card, Pref, VideoMenuEntry } from '../../api/types';
 import { isVideo } from '../../lib/format';
 import { reading, type MenuEntry } from '../../ui';
+import { applicable, applicableRead, togetherEntries } from '../apply/applying';
 import { newTask } from '../gallery/actions';
 
 export const CUSTOM = 'custom';  // the user's own workflows, as the setting names them
@@ -35,7 +36,7 @@ export function convertMenu(it: Card, picked: Card[]): MenuEntry | null {
   if (it.making || isVideo(it.path)) return null;
   const pictures = picked.includes(it) ? picked.filter(c => !c.making && !isVideo(c.path)) : [it], n = pictures.length, label = n > 1 ? `Convert ${n} to video` : 'Convert to video';
   // not read yet (the page just opened): the entry is there, and its families come while the menu is open
-  if (!queryClient.getQueryData(familiesQuery.queryKey)) return reading(label, queryClient.fetchQuery(familiesQuery).then(() => submenu(it, pictures)));
+  if (!queryClient.getQueryData(familiesQuery.queryKey) || (n > 1 && !applicableRead())) return reading(label, Promise.all([queryClient.ensureQueryData(familiesQuery), applicable()]).then(() => submenu(it, pictures)));
   readMenu();
   const sub = submenu(it, pictures);
   return sub.length ? { label, sub } : null;
@@ -45,8 +46,10 @@ function submenu(it: Card, pictures: Card[]): MenuEntry[] {
   const families = queryClient.getQueryData<VideoMenuEntry[]>(familiesQuery.queryKey) ?? [], own = queryClient.getQueryData<VideoMenuEntry[]>(customQuery.queryKey) ?? [];
   const setting = queryClient.getQueryData<Pref[]>([K.prefs])?.find(p => p.key === 'convert.menu.families')?.value as string[] | undefined;
   const entry = (e: VideoMenuEntry): MenuEntry => ({ label: `${e.label}...`, run: () => newTask(it, pictures, e.workflow) });
-  return arranged(setting ?? [], [...families.map(f => f.key), CUSTOM]).filter(x => x.shown).flatMap((x): MenuEntry[] => {
+  const each = arranged(setting ?? [], [...families.map(f => f.key), CUSTOM]).filter(x => x.shown).flatMap((x): MenuEntry[] => {
     if (x.key === CUSTOM) return own.length ? [{ label: 'Custom', sub: own.map(entry) }] : [];
     return families.filter(f => f.key === x.key).map(entry);
   });
+  const all = pictures.length > 1 ? togetherEntries(pictures) : [];
+  return all.length ? [{ h: 'One video from all' }, ...all, ...(each.length ? ['-' as const, { h: 'A video of each' }, ...each] : [])] : each;
 }

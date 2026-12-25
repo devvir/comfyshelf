@@ -28,6 +28,21 @@ model rarely suits a video model. In a batch, a prompt typed once goes to every 
 files the template needs are offered for download. A hundred pictures of one collection are a hundred videos from
 one prompt, queued at once. Every picture uses the video model chosen, whatever model made the picture.
 
+### One video from several pictures
+
+Select two or more pictures and open the menu of one of them. **Convert to video** then starts with **One video from
+all**:
+
+| Entry | Pictures | What it makes |
+|---|---|---|
+| Characters in a new scene (MiniMax H3) | 2 to 9 | A new scene with the people, objects or places in the pictures, with sound |
+| First to last frame (Wan 2.2, MiniMax H3 or LTX) | 2 | A video that starts on one picture and ends on the other |
+
+The window shows the pictures in order. Drag one to change its place. For a new scene, the prompt calls each picture by
+its number: "The man in picture 1 walks into the cafe in picture 2 and orders a coffee."
+
+The pictures stay in the gallery, and the video's artifacts list them.
+
 ### Templates that need a sound file
 
 Some templates take a sound you give as well as the picture: a voice to speak in, a recording to lip-sync, a song.

@@ -993,6 +993,24 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                     listed = c.post("/api/apply", json={"path": extend, "image_ids": [vid["id"]], "values": {"Prompt": "a dog"}, "seeds": {"mode": "list", "spec": "5-6"}}).json()
                     assert listed["sent"] == 2
                     assert c.post("/api/apply", json={"path": extend, "image_ids": [vid["id"]], "seeds": {"mode": "list", "spec": "x"}}).status_code == 422
+                # several pictures picked: one job of them all, for each seed, which keeps them in the gallery
+                pics = [i["id"] for i in c.get("/api/images", params={"limit": 50, "kind": "images"}).json()["items"]][:3]
+                with mock.patch("app.routes.applying.graph_mod.check", lambda job, defs: []):  # an engine with H3
+                    scene = {"path": "local:shelf/Video/h3_reference_to_video.json", "values": {"Prompt": "the man in picture 3"}}
+                    first = next(x for x in c.get(f"/api/apply/{pics[2]}/settings", params={"path": scene["path"]}).json()["settings"] if x["name"] == "Prompt")
+                    assert first["value"] == "" and "picture 1" in first["placeholder"]  # a new scene: no picture's own prompt
+                    assert c.post("/api/apply", json={**scene, "image_ids": [pics[2], pics[0], pics[1]]}).json() == {"sent": 1, "skipped": 0}
+                    assert c.post("/api/apply", json={**scene, "image_ids": pics[:1]}).status_code == 422
+                    onto = c.get(f"/api/apply/{pics[2]}", params={"path": scene["path"], "others": f"{pics[0]},{pics[1]}"}).json()
+                    assert len({n["widgets_values"][0] for n in onto["nodes"] if n["type"] == "LoadImage"}) == 3
+                job = next(j for j in c.get("/api/queue").json()["pending"] if j.get("positive") == "the man in <Picture 3>")
+                con = db_mod.connect()
+                files = [Path(con.execute("SELECT path FROM images WHERE id = ?", (i,)).fetchone()["path"]).name for i in (pics[2], pics[0], pics[1])]
+                given = con.execute("SELECT inputs FROM queue WHERE id = ?", (job["id"],)).fetchone()["inputs"]
+                assert sorted(files, key=given.index) == files  # each picture goes with it, in the order asked
+                assert con.execute("SELECT kind FROM submissions WHERE prompt_id = ?", (job["id"],)).fetchone()["kind"] == "task"
+                assert len(c.get(f"/api/queue/{job['id']}/artifacts").json()) == 3  # what it is made from, all three
+                c.post("/api/queue/cancel", json={"ids": [job["id"]]})
                 # the prompt left as the window showed it (the video's latest): the job has that, never the template's sample
                 from tests import samples as smp
                 said = write_mp4(TMP / "images" / "apply-said.mp4", smp.graph(ckpt="juggernautXL_ragnarok.safetensors", loras=()), frames=6)

@@ -14,6 +14,7 @@ export { Lightbox } from './Lightbox';
 export { frameAt, mediaKey, stepFrame } from './media';
 export { ErrorBoundary } from './ErrorBoundary';
 export { Tour, type TourStep } from './Tour';
+export { PictureOrder } from './PictureOrder';
 export { useSortable, SortHandle, type Sorting } from './Sortable';
 export { useFlip } from './flip';
 export { Markdown, type MarkdownProps } from './Markdown';

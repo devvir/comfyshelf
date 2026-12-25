@@ -314,3 +314,34 @@ def test_a_restored_photographs_prompt_is_the_one_its_switch_chose():
     assert said[False].startswith("Restore this old photograph.") and "Colourise" not in said[False]
     assert said[True].startswith("Restore this old photograph.") and said[True].endswith("natural skin tones.")
     assert comfymeta.normalize_text(True) == "" and comfymeta.normalize_text(None) == "" and comfymeta.normalize_text(" a  b ") == "a b"
+
+
+def test_a_template_for_several_pictures_has_a_loader_for_each_and_calls_them_as_its_model_does(monkeypatch):
+    """Characters in a new scene: built again with as many pictures as were picked, each in a loader of its own and
+    given to the model in that order. "picture 2" in the prompt is written as the model's tag."""
+    from types import SimpleNamespace
+
+    import pytest
+    monkeypatch.setattr(applying, "_defs", lambda fresh=False: SimpleNamespace(get=DEFS))
+    two = json.loads((ROOT / "Video" / "h3_reference_to_video.json").read_text())
+    wf = applying._for_file(None, two, 1, pictures=4)
+    loaders = sorted((n for n in wf["nodes"] if n["type"] == "LoadImage"), key=lambda n: n["id"])
+    assert [n["title"] for n in loaders] == [f"Picture {i}" for i in range(1, 5)]
+    for i, n in enumerate(loaders):
+        n["widgets_values"][0] = f"{i + 1}.png"
+    applying._set(wf, {"Prompt": "The man in picture 1 waves at <Picture 2>. Imagen 3 is the street, and picture 7 is nobody."}, DEFS)
+    job = canvas.to_api(wf, DEFS, random.Random(0))
+    assert any("The man in <Picture 1> waves at <Picture 2>. <Picture 3> is the street, and picture 7 is nobody." in map(str, n["inputs"].values()) for n in job.values())
+    node = next(n for n in job.values() if n["class_type"] == "MiniMaxH3ReferenceToVideo")
+    refs = [v for k, v in sorted(node["inputs"].items()) if "ref_image" in k and isinstance(v, list)]
+
+    def loaded(ref):  # the picture a link comes from, through what scales it
+        n = job[ref[0]]
+        return n["inputs"]["image"] if n["class_type"] == "LoadImage" else loaded(next(v for v in n["inputs"].values() if isinstance(v, list)))
+    assert [loaded(r) for r in refs] == ["1.png", "2.png", "3.png", "4.png"]
+    assert applying._groups(two, [5, 3, 9]) == [[5, 3, 9]]  # one job of them all, in the order given
+    ends = json.loads((ROOT / "Video" / "wan22_first_last_frame.json").read_text())
+    for wf, ids, says in ((ends, [1, 2, 3], "works on 2 pictures"), (two, [1], "works on 2 to 9 pictures"), (two, list(range(10)), "2 to 9")):
+        with pytest.raises(applying.HTTPException, match=says) as e:
+            applying._groups(wf, ids)
+        assert e.value.status_code == 422

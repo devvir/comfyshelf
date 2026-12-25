@@ -7,6 +7,14 @@ SPEC = {
     "description": "Give the first and the last frame and describe the path between them. Pika's Flex LoRA on MiniMax H3 pins both pictures and makes the motion and the sound in 6 steps. The video takes the first picture's shape at about 0.4 megapixels and 24 frames a second. Seconds sets the length.",
     "tags": ["Video", 'Image to Video', "MiniMax H3"],
     "vram": 32,
+    "applies_to": "images", "menu": "First to last frame (MiniMax H3)",  # Convert to video, with two pictures picked
+    "together": {"min": 2, "max": 2, "names": ["First frame", "Last frame"]},
+    "tips": {
+        "Prompt": "What happens between the two pictures, and how the camera moves.",
+        "megapixels": "The size of the video, in millions of pixels. It takes the first picture's shape. A larger video takes much longer.",
+        "MiniMax H3 model": "The model that makes the motion and the sound.",
+        "Seconds": "The length of the video. H3 was made for 5 to 15 seconds.",
+    },
 }
 
 

@@ -13,13 +13,28 @@
   "shelf": {
    "title": "Characters from pictures to video (MiniMax H3)",
    "purpose": "A new scene with the people or things in your pictures.",
-   "description": "Give pictures of the characters, objects or places, and describe a new scene with them. Call them by their pictures in the prompt: the man from picture 1, the woman from picture 2. MiniMax H3's reference model keeps how they look and makes the video and its sound. The video is 864×480 at 24 frames a second, in 20 steps. Seconds sets the length.",
+   "description": "Give up to nine pictures of the characters, objects or places, and describe a new scene with them. Call each one by its picture's tag in the prompt: the man in <Picture 1>, the cafe in <Picture 2>. MiniMax H3's reference model keeps how they look and makes the video and its sound. The video is 864×480 at 24 frames a second, in 20 steps. Seconds sets the length.",
    "tags": [
     "Video",
     "Image to Video",
     "MiniMax H3"
    ],
    "vram": 32,
+   "applies_to": "images",
+   "menu": "Characters in a new scene (MiniMax H3)",
+   "together": {
+    "min": 2,
+    "max": 9,
+    "tag": "<Picture {n}>"
+   },
+   "own_model": true,
+   "tips": {
+    "Prompt": "The new scene. Call each picture by its number, such as the man in picture 1, then say what they do and what is heard.",
+    "MiniMax H3 reference model": "The model that keeps how the people and things in the pictures look.",
+    "Width": "The video's width in pixels.",
+    "Height": "The video's height in pixels.",
+    "Seconds": "The length of the video. H3 was made for 5 to 15 seconds, and a longer video takes longer to make."
+   },
    "stages": [
     "Models",
     "Prompt",
@@ -27,7 +42,8 @@
     "Size and length",
     "Generate",
     "Save"
-   ]
+   ],
+   "spec": "video/h3_reference_to_video"
   }
  },
  "version": 0.4,
@@ -198,7 +214,7 @@
    ],
    "properties": {},
    "widgets_values": [
-    "The man from picture 1 and the woman from picture 2 sit across a small table in a cafe. He slides a gift box toward her; she opens it and laughs. The camera moves from a wide shot to a close-up of her face. Audio: soft jazz, cups clinking.",
+    "The man in <Picture 1> and the woman in <Picture 2> sit across a small table in a cafe. He slides a gift box toward her; she opens it and laughs. The camera moves from a wide shot to a close-up of her face. Audio: soft jazz, cups clinking.",
     "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
     864,
     480,
@@ -605,7 +621,7 @@
        "Node name for S&R": "PrimitiveStringMultiline"
       },
       "widgets_values": [
-       "The man from picture 1 and the woman from picture 2 sit across a small table in a cafe. He slides a gift box toward her; she opens it and laughs. The camera moves from a wide shot to a close-up of her face. Audio: soft jazz, cups clinking."
+       "The man in <Picture 1> and the woman in <Picture 2> sit across a small table in a cafe. He slides a gift box toward her; she opens it and laughs. The camera moves from a wide shot to a close-up of her face. Audio: soft jazz, cups clinking."
       ],
       "title": "Prompt"
      },

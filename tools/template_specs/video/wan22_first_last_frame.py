@@ -10,6 +10,15 @@ SPEC = {
                    "same scene.",
     "tags": ["Video", "Image to Video", "Wan 2.2"],
     "vram": 24,
+    "applies_to": "images", "menu": "First to last frame (Wan 2.2)",  # Convert to video, with two pictures picked
+    "together": {"min": 2, "max": 2, "names": ["First frame", "Last frame"]},
+    "tips": {
+        "Prompt": "What happens between the two pictures, and how the camera moves.",
+        "megapixels": "The size of the video, in millions of pixels. It takes the first picture's shape. A larger video takes much longer.",
+        "Wan high-noise model": "The Wan 2.2 model that lays out the motion.",
+        "Wan low-noise model": "The Wan 2.2 model that draws the detail. It is a pair with the high-noise one.",
+        "length": "The number of frames, at 16 a second. 81 is 5 seconds, which is what Wan was made for.",
+    },
 }
 
 

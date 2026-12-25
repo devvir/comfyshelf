@@ -197,6 +197,16 @@
      "path": {
       "title": "Path",
       "type": "string"
+     },
+     "together": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Together"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "required": [
@@ -367,6 +377,17 @@
        }
       ],
       "title": "Options"
+     },
+     "placeholder": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Placeholder"
      },
      "points": {
       "default": false,
@@ -14375,6 +14396,45 @@
     "title": "TemplateIn",
     "type": "object"
    },
+   "Together": {
+    "additionalProperties": false,
+    "description": "A template that makes one result from several pictures picked together.",
+    "properties": {
+     "max": {
+      "title": "Max",
+      "type": "integer"
+     },
+     "min": {
+      "title": "Min",
+      "type": "integer"
+     },
+     "names": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Names",
+      "type": "array"
+     },
+     "tag": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tag"
+     }
+    },
+    "required": [
+     "min",
+     "max"
+    ],
+    "title": "Together",
+    "type": "object"
+   },
    "TrashIn": {
     "properties": {
      "all": {
@@ -15803,7 +15863,7 @@
   },
   "/api/apply/{iid}": {
    "get": {
-    "description": "The template, for the canvas, with this picture or video (or one of its artifacts) in its loader.",
+    "description": "The template, for the canvas, with this picture or video (or one of its artifacts) in its loader. others: the\nrest of the pictures, for a template that takes several together (their ids, by commas).",
     "operationId": "on_canvas_api_apply__iid__get",
     "parameters": [
      {
@@ -15838,6 +15898,16 @@
         }
        ],
        "title": "Artifact"
+      }
+     },
+     {
+      "in": "query",
+      "name": "others",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Others",
+       "type": "string"
       }
      }
     ],

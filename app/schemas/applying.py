@@ -7,6 +7,14 @@ from ._base import Out
 from .enhance import Missing
 
 
+class Together(Out):
+    """A template that makes one result from several pictures picked together."""
+    min: int
+    max: int
+    tag: str | None = None  # how its model is told of one ("<Picture {n}>"): the prompt says picture 1, and is given that
+    names: list[str] = []  # what each is, in order (First frame, Last frame); none: Picture 1, Picture 2...
+
+
 class Applicable(Out):
     path: str
     menu: str        # its name in the Enhance menu
@@ -14,6 +22,7 @@ class Applicable(Out):
     label: str | None = None  # its name under its family (a workflow that starts from a picture, extending: app/extending.py)
     family: str | None = None
     family_label: str | None = None
+    together: Together | None = None
     keeps_source: bool = False  # its source becomes an artifact of the result (Extend): it can be undone and tried again
 
 
@@ -23,6 +32,7 @@ class ApplySetting(Out):
     value: Any = None
     options: list[Any] | None = None  # a COMBO's choices
     multiline: bool = False
+    placeholder: str | None = None   # an example, shown while the field is empty
     min: float | None = None
     max: float | None = None
     step: float | None = None

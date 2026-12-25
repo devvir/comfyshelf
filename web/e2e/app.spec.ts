@@ -2547,6 +2547,61 @@ test('Convert to video: a family opens New task on it, for one picture or severa
   await expect(parts).toHaveCount(0);
 });
 
+test('Convert to video, several pictures: one video from all of them, in the order they are put', async ({ page }) => {
+  await page.goto('/#tab=gallery');
+  const pick = async (n: number) => { for (let i = 0; i < n; i++) await cards(page).nth(i).click({ modifiers: ['Control'] }); };
+  await pick(3);
+  await cards(page).nth(1).click({ button: 'right' });
+  await menu(page).getByText('Convert 3 to video', { exact: true }).hover();
+  await expect(menu(page).getByText('A video of each', { exact: true })).toBeVisible();
+  await expect(menu(page).getByText(/^First to last frame/)).toHaveCount(0);  // those take two
+  await menu(page).getByText('Characters in a new scene (MiniMax H3)...', { exact: true }).click();
+  const w = page.getByRole('dialog', { name: /Characters from pictures/ });
+  const pictures = w.getByRole('listitem').filter({ has: page.getByRole('button', { name: /^Move picture/ }) });
+  await expect(pictures).toHaveCount(3);
+  await expect(pictures.nth(2)).toContainText('Picture 3');
+  const prompt = w.getByLabel('Prompt', { exact: true });
+  await expect(prompt).toHaveValue('');
+  await expect(prompt).toHaveAttribute('placeholder', /The man in picture 1/);
+  // moved: the pictures change places, the names stay
+  const srcs = () => pictures.locator('img').evaluateAll(l => l.map(i => i.getAttribute('src')));
+  const [a, b, c] = await srcs();
+  await w.getByRole('button', { name: 'Move picture 1' }).press('ArrowRight');
+  await expect.poll(srcs).toEqual([b, a, c]);
+  const from = (await pictures.nth(2).locator('img').boundingBox())!, to = (await pictures.nth(0).locator('img').boundingBox())!;
+  await page.mouse.move(from.x + 40, from.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 60, to.y + 40, { steps: 4 });
+  await page.mouse.move(to.x + 10, to.y + 40, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(srcs).toEqual([c, b, a]);
+  await expect(pictures.nth(0)).toContainText('Picture 1');
+  // queued as they now stand, once
+  await page.route(/\/api\/apply\/\d+\/settings/, async r => { const x = await r.fetch(); await r.fulfill({ response: x, json: { ...await x.json(), missing: [] } }); });
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Discard' }).click();
+  await cards(page).nth(1).click({ button: 'right' });
+  await menu(page).getByText('Convert 3 to video', { exact: true }).hover();
+  await menu(page).getByText('Characters in a new scene (MiniMax H3)...', { exact: true }).click();
+  await expect(w.getByText('Write the prompt first.')).toBeVisible();
+  await w.getByRole('button', { name: 'Move picture 1' }).press('ArrowRight');
+  await expect.poll(srcs).toEqual([b, a, c]);
+  await prompt.fill('The man in picture 1 waves.');
+  let sent: { image_ids: number[] } | null = null;
+  await page.route('**/api/apply', async r => { if (r.request().method() !== 'POST') return r.fallback(); sent = r.request().postDataJSON(); await r.fulfill({ json: { sent: 1, skipped: 0 } }); });
+  await w.getByRole('button', { name: 'Queue', exact: true }).click();
+  await expect(w).toHaveCount(0);
+  const { items } = await (await page.request.get('/api/images?limit=200')).json() as { items: { id: number; thumb: string }[] };
+  expect(sent!.image_ids).toEqual([b, a, c].map(src => items.find(i => i.thumb === src)!.id));
+  // two: a video from the first to the last is offered too
+  await page.reload();
+  await pick(2);
+  await cards(page).nth(1).click({ button: 'right' });
+  await menu(page).getByText('Convert 2 to video', { exact: true }).hover();
+  await menu(page).getByText('First to last frame (Wan 2.2)...', { exact: true }).click();
+  await expect(page.getByRole('dialog', { name: /First frame to last frame/ }).getByRole('listitem').filter({ hasText: 'Last frame' })).toBeVisible();
+});
+
 test('Convert to video, in Tools: a family hidden or moved is so in the menu; your own workflows are under Custom', async ({ page, request }) => {
   const template = await (await request.get('/api/canvas/template?path=local:shelf/Video/wan22_image_to_video.json')).json();
   expect((await request.put('/api/canvas/workflow', { data: { path: 'my camera', workflow: template } })).ok()).toBe(true);
