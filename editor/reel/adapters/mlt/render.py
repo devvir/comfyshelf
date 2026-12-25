@@ -13,6 +13,7 @@ from ...domain.model import Clip, Project
 from ...ports import Cancel, Cancelled, Preparation, Progress, Target
 from .compile import Lumas, measuring_xml, to_xml
 from .effects import FILTERS, MEASURES
+from .idle import Idle
 from .motion import Motion
 from .transitions import BUILDERS
 
@@ -21,6 +22,11 @@ FINAL = {"vcodec": "libx264", "crf": "18", "preset": "medium", "pix_fmt": "yuv42
 PREVIEW = {"vcodec": "libx264", "crf": "26", "preset": "ultrafast", "pix_fmt": "yuv420p", "acodec": "aac", "ab": "128k"}
 PERCENT = re.compile(rb"percentage:\s*(\d+)")
 NOISE = (b"LADSPA", b"Current Frame", b"deprecated pixel format")
+# melt can fail to begin. Up to MLT 7.30 its encoder's thread is started before the encoder is marked as running, and a
+# thread that looks first takes itself for stopped: melt then ends at once with nothing written, or waits for ever.
+# Such a run has made no progress and is started again, this many times in all. (Fixed in MLT after 7.30.)
+STARTS = 6
+STUCK = 3.0  # seconds without any work, before the first frame, that mean melt is waiting for ever
 
 
 # melt's environment. Qt's filters (Transform) draw off screen, with no display; MLT's Qt module still refuses to load
@@ -120,28 +126,10 @@ class MeltRenderer:
             f.write(document)
         args = [self.melt, "-progress", xml, f"in={first}", f"out={last}", "-consumer", consumer,
                 f"real_time=-{threads}", *(f"{k}={v}" for k, v in settings.items())]
-        err = bytearray()
         try:
-            proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-                                    env=MELT_ENV)
-            os.set_blocking(proc.stderr.fileno(), False)
-            while True:
-                chunk = proc.stderr.read() or b""
-                if chunk:
-                    err += chunk
-                    found = PERCENT.findall(chunk)
-                    if found:
-                        progress(min(int(found[-1]), 100) / 100)
-                if cancel.cancelled:
-                    proc.terminate()
-                    proc.wait(10)
-                    raise Cancelled()
-                if proc.poll() is not None:
-                    err += proc.stderr.read() or b""
+            for left in reversed(range(STARTS)):
+                if self._attempt(args, out, progress, cancel, last_try=not left):
                     break
-                time.sleep(0.05)
-            if proc.returncode != 0 or not os.path.exists(out) or os.path.getsize(out) == 0:
-                raise RuntimeError(self._failure(err))
             progress(1.0)
         except BaseException:
             if os.path.exists(out):
@@ -150,11 +138,56 @@ class MeltRenderer:
         finally:
             os.remove(xml)
 
+    def _attempt(self, args: list[str], out: str, progress: Progress, cancel: Cancel, last_try: bool) -> bool:
+        """One run of melt. True: rendered. False: melt never began (see STARTS) and can be started again."""
+        err = bytearray()
+        began = False
+        proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                                env=MELT_ENV)
+        idle = Idle(proc.pid)
+        try:
+            os.set_blocking(proc.stderr.fileno(), False)
+            while True:
+                chunk = proc.stderr.read() or b""
+                if chunk:
+                    err += chunk
+                    found = PERCENT.findall(chunk)
+                    if found:
+                        began = True
+                        progress(min(int(found[-1]), 100) / 100)
+                if cancel.cancelled:
+                    raise Cancelled()
+                if proc.poll() is not None:
+                    err += proc.stderr.read() or b""
+                    break
+                if not began and not last_try and idle.seconds() > STUCK:
+                    return False
+                time.sleep(0.05)
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
+            proc.stderr.close()
+        if proc.returncode == 0 and os.path.exists(out) and os.path.getsize(out):
+            return True
+        if proc.returncode == 0 and not began and not last_try and not self._said(err):
+            return False
+        raise RuntimeError(self._failure(err))
+
     @staticmethod
-    def _failure(err: bytes) -> str:
+    def _said(err: bytes) -> list[str]:
+        """What melt wrote that is about this render."""
         lines = [x.strip() for x in err.replace(b"\r", b"\n").split(b"\n")]
-        useful = [x.decode(errors="replace") for x in lines if x and not any(n in x for n in NOISE)]
-        return "The render failed: " + (useful[-1] if useful else "melt stopped without saying why.")
+        return [x.decode(errors="replace") for x in lines if x and not any(n in x for n in NOISE)]
+
+    @classmethod
+    def _failure(cls, err: bytes) -> str:
+        said = cls._said(err)
+        return "The render failed: " + (said[-1] if said else "melt stopped without saying why.")
 
 
 class _Never:
