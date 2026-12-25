@@ -2672,7 +2672,7 @@ test("a video's Extend and Enhance menus: the templates that work on a video, ea
   };
   const enhance = open('Enhance'), extend = open('Extend');
   await enhance();
-  for (const name of ['Smoother motion...', 'Slower...', 'Upscale 2×...']) await expect(menu(page).getByText(name, { exact: true })).toBeVisible();
+  for (const name of ['Smoother motion...', 'Slower...', 'Upscale 2×...', 'Upscale 2×, more detail...']) await expect(menu(page).getByText(name, { exact: true })).toBeVisible();
   await expect(menu(page).getByText('Face...', { exact: true })).toHaveCount(0);  // a picture's steps: not for a video
   await expect(menu(page).getByText('Extend...', { exact: true })).toHaveCount(0);  // making it longer: a menu of its own
   await page.keyboard.press('Escape');

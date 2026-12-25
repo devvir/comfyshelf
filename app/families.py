@@ -367,8 +367,9 @@ def alike(file: str) -> str:
     return "^" + "[-_. ]?".join(parts) if len(stem) >= 4 else ""
 
 
-# a model's companion for one pass of a two-pass workflow (NitroFusion2: <main>_step1, the de-distillation LoRA merged in)
-COMPANION = re.compile(r"[-_]step1(?=\.\w+$)", re.I)
+# a model's companion for one pass of a two-pass workflow (NitroFusion2: <main>_step1, the de-distillation LoRA merged in),
+# and one that only restores what is there (SeedVR2): neither makes a picture from words, so New task does not offer them
+COMPANION = re.compile(r"[-_]step1(?=\.\w+$)|(?:^|[\\/])seedvr2?[-_]", re.I)
 
 # Wan 2.2's two models: high noise for the first pass, low noise for the second. A pair's files have the same name but
 # for that word: high_noise / low_noise, High / Low, H / L, HN / LN, Hi / Lo (each finetune names them its way).

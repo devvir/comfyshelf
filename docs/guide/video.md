@@ -176,9 +176,21 @@ how it looks. The picture enhancements are not there, since they do not work on 
 | Smoother motion | Twice the frames, at twice the frame rate |
 | Slower | Slow motion without stutter, up to four times slower |
 | Upscale 2× | The video twice as large, nothing drawn again |
+| Upscale 2×, more detail | The video twice as large, with its fine detail drawn by SeedVR2 |
 
-Upscale 2× makes the video larger but adds no detail. Redraw adds detail and keeps the video's size and every frame.
-For a larger, sharper video, upscale it first and redraw the larger one. Redraw needs a low-noise Wan 2.2 model, the
+**A video that looks good on a phone and soft on a desktop** is a small one stretched. An 832×480 video has about a fifth of
+the pixels of a full HD screen. Three entries help, from the fastest to the slowest:
+
+- **Upscale 2×** enlarges each frame on its own and sharpens its edges. It adds no detail.
+- **Upscale 2×, more detail** reads the frames together and draws the detail a larger video would have, in one step.
+  The people, the motion, the length and the sound stay. Start with this one. It takes a few minutes for each clip, and
+  more for a long one.
+- **Redraw** draws the video again with Wan 2.2 at its own size. It adds the most, and can change small things such as a
+  face. For a larger video, upscale it first and redraw the larger one.
+
+It is quicker to make several small videos, keep the best one, and upscale only that one.
+
+Redraw needs a low-noise Wan 2.2 model, the
 kind that draws detail. For a video whose colours faded, use Fix colours before Redraw.
 
 Each entry opens a window with the settings on the template's box. Change any of them, then **Queue**. The result is
