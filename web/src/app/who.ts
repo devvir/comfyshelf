@@ -7,6 +7,7 @@ export const accessQuery = { queryKey: ['access'], queryFn: () => ok(client.GET(
 export const useAccess = () => useQuery(accessQuery);
 
 export type Access = Awaited<ReturnType<typeof accessQuery.queryFn>>;
+export const accessNow = () => queryClient.getQueryData<Access>(['access']);
 const rootOf = (a: Access | undefined) => !a?.user || a.user.role === 'root';
 
 /** Root, or a ComfyShelf without sign-in (everyone is root there). */

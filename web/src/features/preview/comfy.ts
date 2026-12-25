@@ -3,7 +3,7 @@ import { client, ok } from '../../api/client';
 import { queryClient, refresh } from '../../api/queries';
 import { K } from '../../api/keys';
 import type { ComfyStatus } from '../../api/types';
-import { ask, showMenu, toast, toastError } from '../../ui';
+import { ask, showMenu, toast, toastError, type MenuEntry } from '../../ui';
 import { session } from '../../store/session';
 import { openJob } from '../canvas/actions';
 import { jobEntries } from '../attributes/Edit';
@@ -11,7 +11,7 @@ import { queueEntries } from '../queue/moves';
 
 /** The running job, as the live preview acts on it: its side panel (a click, Enter), a new task from it (a double
  *  click, Space). */
-const runningId = () => queryClient.getQueryData<ComfyStatus>([K.status])?.running_id ?? null;
+export const runningId = () => queryClient.getQueryData<ComfyStatus>([K.status])?.running_id ?? null;
 export function showRunning() { const id = runningId(); if (id) session().set({ detail: { kind: 'task', id } }); else toast('No job is running.'); }
 export function newTaskFromRunning() { const id = runningId(); if (id) session().set({ gen: { task: id } }); else toast('No job is running.'); }
 
@@ -28,10 +28,13 @@ export async function cancelTask(id: string | null | undefined) {
 
 /** The running task's menu (inPanel: it's the side panel's already): what any job gets. */
 export function taskMenu(id: string | null, x: number, y: number, inPanel = false) {
-  if (!id) return showMenu(x, y, [{ h: 'No job is running.' }]);
-  showMenu(x, y, [{ label: 'New task...', run: () => session().set({ gen: { task: id } }) },
+  showMenu(x, y, id ? taskActions(id, inPanel) : [{ h: 'No job is running.' }]);
+}
+/** Its entries. */
+export function taskActions(id: string, inPanel = false): MenuEntry[] {
+  return [{ id: 'image.new_task', label: 'New task...', run: () => session().set({ gen: { task: id } }) },
     ...queueEntries([id]), ...jobEntries([id]),
-    { label: 'Open in canvas', run: () => openJob(id) },
+    { id: 'image.canvas', label: 'Open in canvas', run: () => openJob(id) },
     ...(inPanel ? [] : [{ label: 'Show in side panel', run: () => session().set({ detail: { kind: 'task', id } }) }]), '-',
-    { label: 'Cancel this job', danger: true, run: () => cancelTask(id) }]);
+    { id: 'image.trash', label: 'Cancel this job', danger: true, run: () => cancelTask(id) }];
 }

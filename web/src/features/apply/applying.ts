@@ -68,13 +68,15 @@ const go = (req: ApplyRequest) => (ev: MenuEvent) => {
   if (ev.shiftKey || ev.ctrlKey || ev.metaKey) quick(req, ev.shiftKey).catch(toastError);
   else openApply(req);
 };
+/** A template's entry, as a command. */
+export const idOf = (path: string) => `image.apply.${path}`;
 const QUICK = 'Ctrl+click: queue now · Shift+click: at the top';
 
 /** Every way to extend a video, each under its model's family: the templates made for it, then the workflows that make
  * a video from a picture (starting from the video's last frame), and the user's own. First of all, the family the
  * video was made with: its look, and its sound, go on. artifact: extended from an earlier version of the video. */
 export function extendEntries(list: Applicable[], it: Card, ids: number[], artifact?: number): MenuEntry[] {
-  const entry = (t: Applicable, label: string): MenuEntry => ({ label: `${label}...`, title: QUICK, run: go({ path: t.path, menu: t.menu, it, ids, artifact }) });
+  const entry = (t: Applicable, label: string): MenuEntry => ({ id: idOf(t.path), label: `${label}...`, title: QUICK, run: go({ path: t.path, menu: t.menu, it, ids, artifact }) });
   const ways = list.filter(t => t.keeps_source), families = [...new Map(ways.filter(t => t.family).map(t => [t.family!, t.family_label ?? t.family!]))];
   const family = ([key, label]: [string, string]): MenuEntry => {
     const of = ways.filter(t => t.family === key);
@@ -87,7 +89,7 @@ export function extendEntries(list: Applicable[], it: Card, ids: number[], artif
 }
 
 /** The user's saved workflows, as ways to extend a video. */
-const customWays = () => customNow().map(w => ({ path: `extend:${w.key}`, menu: `Extend: ${w.label}`, label: w.label, applies_to: 'videos', keeps_source: true }) as Applicable);
+export const customWays = () => customNow().map(w => ({ path: `extend:${w.key}`, menu: `Extend: ${w.label}`, label: w.label, applies_to: 'videos', keeps_source: true }) as Applicable);
 
 /** The way a video's last extension was made, to try again; one that no longer says: those made for extending. */
 function extendedWith(ways: Applicable[], it: Card): Applicable[] {
@@ -103,7 +105,7 @@ export function togetherEntries(pictures: Card[]): MenuEntry[] {
     const both = t.together;
     if (!both || n < both.min || (both.min === both.max && n > both.max)) return [];
     const over = n > both.max;
-    return [{ label: `${t.menu}...`, disabled: over, title: over ? `Up to ${both.max} pictures` : undefined, run: () => openApply({ path: t.path, menu: t.menu, it: pictures[0], ids: pictures.map(p => p.id),
+    return [{ id: idOf(t.path), label: `${t.menu}...`, disabled: over, title: over ? `Up to ${both.max} pictures` : undefined, run: () => openApply({ path: t.path, menu: t.menu, it: pictures[0], ids: pictures.map(p => p.id),
       together: { pictures: pictures.map(p => ({ id: p.id, thumb: p.thumb })), names: both.names ?? [] } }) }];
   });
 }
@@ -117,15 +119,15 @@ export function applyEntries(list: Applicable[], it: Card, sel: Card[], before?:
   const ids = many ? [it.id, ...same.filter(x => x !== it.id)] : [it.id];
   const mine = list.filter(t => t.applies_to === kind && !t.together);  // (those for several pictures together: Convert to video)
   const extend = before != null && !many ? extendedWith(mine.filter(t => t.keeps_source), it) : [];
-  const entry = (t: Applicable): MenuEntry => ({ label: `${t.menu}...`, title: QUICK, run: go({ path: t.path, menu: t.menu, it, ids }) });
+  const entry = (t: Applicable): MenuEntry => ({ id: idOf(t.path), label: `${t.menu}...`, title: QUICK, run: go({ path: t.path, menu: t.menu, it, ids }) });
   const longer = mine.filter(t => t.keeps_source);
   const again: MenuEntry[] = extend.length ? ['-',
-    ...extend.map((t): MenuEntry => ({ label: extend.length > 1 ? `Retry extension: ${t.menu}...` : 'Retry extension...', title: QUICK,
+    ...extend.map((t): MenuEntry => ({ id: 'image.retry_extension', label: extend.length > 1 ? `Retry extension: ${t.menu}...` : 'Retry extension...', title: QUICK,
       run: go({ path: t.path, menu: t.menu, it, ids: [it.id], artifact: before, retry: true }) })),
-    { label: 'Undo extension', title: 'To the trash', run: () => void undoExtension(it.id).catch(toastError) }] : [];
+    { id: 'image.undo_extension', label: 'Undo extension', title: 'To the trash', run: () => void undoExtension(it.id).catch(toastError) }] : [];
   // a file one of these was applied to: the same again from the file it started from, its settings as this try's
   const made = !many && it.applied_from != null ? mine.find(t => !t.keeps_source && t.menu === it.applied_with) : undefined;
-  const retry: MenuEntry[] = made ? [{ label: `Retry: ${made.menu}...`, title: `From the original, with other settings · ${QUICK}`,
+  const retry: MenuEntry[] = made ? [{ id: 'image.retry', label: `Retry: ${made.menu}...`, title: `From the original, with other settings · ${QUICK}`,
     run: go({ path: made.path, menu: made.menu, it, ids: [it.id], artifact: it.applied_from!, retry: true }) }] : [];
   return { extend: longer.length ? [...extendEntries(longer, it, ids), ...again] : [], enhance: [...mine.filter(t => !t.keeps_source).map(entry), ...retry] };
 }

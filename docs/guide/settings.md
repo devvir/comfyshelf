@@ -27,34 +27,6 @@ These tables list every setting with its default.
 
 <!-- settings: written by tools/docs_settings.py -->
 
-### Access
-
-In Settings, Access.
-
-**Where from**
-
-| Setting | Default | What it does |
-|---|---|---|
-| Reach | This machine only | Who can open ComfyShelf: only this machine, devices on your home network, or anyone with the address. |
-
-**Guest**
-
-| Setting | Default | What it does |
-|---|---|---|
-| Guest | Off | Anyone who opens ComfyShelf can use a shared space without a password, within the limits below. |
-| Jobs waiting at once | 3 | How many jobs a guest can have waiting at the same time. |
-| Jobs per day | 50 | How many jobs a guest can queue in a day. |
-
-### Notifications
-
-In Settings, Notifications.
-
-**Push**
-
-| Setting | Default | What it does |
-|---|---|---|
-| Push services | On | Sends notifications to your phone or browser through the push service of Google, Apple or Mozilla. They are encrypted, so the service cannot read them. |
-
 ### ComfyUI
 
 In Settings, ComfyUI.

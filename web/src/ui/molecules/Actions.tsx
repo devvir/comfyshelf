@@ -4,18 +4,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { Group, List, Text } from '@mantine/core';
 import { Button, Code, GhostButton, Icon, IconButton, Link, Notice, Suggest, TextField, Tip } from '../atoms';
+import { useKeysOf } from '../../lib/shortcuts';
 import { toastError } from '../notify';
 import s from './Actions.module.css';
 
+const QUEUE = { end: 'window.queue', top: 'window.queue_top' };
 /** The window's main button: queues at the end. The button beside it queues at the top (so does Shift+click).
  *  busy: the request is on its way. The button shows it is working (a spinner), which is not how it looks with
  *  nothing to do (disabled). A second press meanwhile does nothing. */
-export function QueueButton({ label, disabled, busy, onQueue, minWidth = 110 }: { label: string; disabled?: boolean; busy?: boolean; onQueue: (front: boolean) => void; minWidth?: number }) {
+export function QueueButton({ label, disabled, busy, onQueue, minWidth = 110, commands = QUEUE }: { label: string; disabled?: boolean; busy?: boolean; onQueue: (front: boolean) => void; minWidth?: number;
+  commands?: { end: string; top: string } /* whose keys it shows: a window's, or the canvas's */ }) {
+  const keysOf = useKeysOf(), front = keysOf(commands.top);
   return <Group gap={2} wrap="nowrap">
-    <Tip label="Ctrl+Enter">
+    <Tip label={keysOf(commands.end) ?? 'Queue at the end'}>
       <Button tone="primary" miw={minWidth} data-autofocus disabled={disabled && !busy} loading={busy} aria-busy={busy || undefined} className={s.queue} onClick={e => onQueue(e.shiftKey)}>{label}</Button>
     </Tip>
-    <Tip label="Queue at the top (Shift+Enter)">
+    <Tip label={`Queue at the top${front ? ` (${front})` : ''}`}>
       <Button tone="primary" px={9} aria-label="Queue at the top" disabled={disabled || busy} className={s.front} onClick={() => onQueue(true)}><Icon name="top" size={18} /></Button>
     </Tip>
   </Group>;
@@ -27,12 +31,12 @@ export function AutoButton({ active, title, onClick, disabled }: { active: boole
 }
 
 /** ‹ label ›: previous and next (pages, prompts). */
-export function Pager({ label, onPrev, onNext, canPrev, canNext, what = 'page', size = 30, keys }: {
-  label: React.ReactNode; onPrev: () => void; onNext: () => void; canPrev: boolean; canNext: boolean; what?: string; size?: number; keys?: string }) {
-  return <Group gap={6} c="dimmed" wrap="nowrap" title={keys}>
-    <IconButton icon="prev" tone="default" size={size} label={`Previous ${what}`} tip={false} disabled={!canPrev} onClick={onPrev} />
+export function Pager({ label, onPrev, onNext, canPrev, canNext, what = 'page', size = 30, commands }: {
+  label: React.ReactNode; onPrev: () => void; onNext: () => void; canPrev: boolean; canNext: boolean; what?: string; size?: number; commands?: [previous: string, next: string] }) {
+  return <Group gap={6} c="dimmed" wrap="nowrap">
+    <IconButton icon="prev" tone="default" size={size} label={`Previous ${what}`} command={commands?.[0]} tip={commands ? undefined : false} disabled={!canPrev} onClick={onPrev} />
     {label}
-    <IconButton icon="next" tone="default" size={size} label={`Next ${what}`} tip={false} disabled={!canNext} onClick={onNext} />
+    <IconButton icon="next" tone="default" size={size} label={`Next ${what}`} command={commands?.[1]} tip={commands ? undefined : false} disabled={!canNext} onClick={onNext} />
   </Group>;
 }
 

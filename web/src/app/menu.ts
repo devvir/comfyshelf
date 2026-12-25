@@ -14,6 +14,8 @@ export interface MenuDef {
   /** Who sees it: root only, or only someone signed in with a password (none: everyone). */
   who?: 'root' | 'signed-in';
   title?: string;
+  /** Its keys as it comes (it is a command, menu.<id>: features/shell/commands.ts). */
+  keys?: string[];
 }
 
 const found = import.meta.glob<{ menu: MenuDef[] }>('../features/*/menu.tsx', { eager: true });

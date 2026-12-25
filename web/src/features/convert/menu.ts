@@ -36,16 +36,16 @@ export function convertMenu(it: Card, picked: Card[]): MenuEntry | null {
   if (it.making || isVideo(it.path)) return null;
   const pictures = picked.includes(it) ? picked.filter(c => !c.making && !isVideo(c.path)) : [it], n = pictures.length, label = n > 1 ? `Convert ${n} to video` : 'Convert to video';
   // not read yet (the page just opened): the entry is there, and its families come while the menu is open
-  if (!queryClient.getQueryData(familiesQuery.queryKey) || (n > 1 && !applicableRead())) return reading(label, Promise.all([queryClient.ensureQueryData(familiesQuery), applicable()]).then(() => submenu(it, pictures)));
+  if (!queryClient.getQueryData(familiesQuery.queryKey) || (n > 1 && !applicableRead())) return reading('image.convert', label, Promise.all([queryClient.ensureQueryData(familiesQuery), applicable()]).then(() => submenu(it, pictures)));
   readMenu();
   const sub = submenu(it, pictures);
-  return sub.length ? { label, sub } : null;
+  return sub.length ? { id: 'image.convert', label, sub } : null;
 }
 
 function submenu(it: Card, pictures: Card[]): MenuEntry[] {
   const families = queryClient.getQueryData<VideoMenuEntry[]>(familiesQuery.queryKey) ?? [], own = queryClient.getQueryData<VideoMenuEntry[]>(customQuery.queryKey) ?? [];
   const setting = queryClient.getQueryData<Pref[]>([K.prefs])?.find(p => p.key === 'convert.menu.families')?.value as string[] | undefined;
-  const entry = (e: VideoMenuEntry): MenuEntry => ({ label: `${e.label}...`, run: () => newTask(it, pictures, e.workflow) });
+  const entry = (e: VideoMenuEntry): MenuEntry => ({ id: `image.convert.${e.key}`, label: `${e.label}...`, run: () => newTask(it, pictures, e.workflow) });
   const each = arranged(setting ?? [], [...families.map(f => f.key), CUSTOM]).filter(x => x.shown).flatMap((x): MenuEntry[] => {
     if (x.key === CUSTOM) return own.length ? [{ label: 'Custom', sub: own.map(entry) }] : [];
     return families.filter(f => f.key === x.key).map(entry);

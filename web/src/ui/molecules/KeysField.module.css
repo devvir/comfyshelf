@@ -1,0 +1,7 @@
+.field { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 28px; }
+.one { display: inline-flex; align-items: center; gap: 2px; }
+.keys { padding: 2px 7px; border: 1px solid var(--cs-line); border-bottom-width: 2px; border-radius: 5px; background: rgba(255, 255, 255, .05); font: 12px/1.4 var(--mantine-font-family); white-space: nowrap; }
+.one[data-note] .keys { border-style: dashed; }
+.add { min-width: 92px; padding: 2px 8px; border: 1px dashed transparent; border-radius: 5px; color: var(--cs-muted); font-size: 12px; line-height: 1.5; }
+.add:hover, .add:focus-visible { border-color: var(--cs-line); color: var(--cs-text); }
+.add[data-waiting] { border-color: var(--cs-acc2); color: var(--cs-acc2); }

@@ -37,6 +37,7 @@ interface Session {
   compare: { a: Card; b: Card | null } | null;  // two images compared (b: still to pick)
   edit: { attr?: string; images: Card[] } | null;  // attributes being given to images, generated or not (features/attributes/Edit); attr: that one alone
   settings: boolean;
+  shortcuts: boolean;        // the Shortcuts window
   settingsPage: string | null;   // the page Settings opens on, once (a notice's button sends you to it)
   alias: AliasRequest | null;
   creating: boolean; // the New task button's window: from what, to what (features/create)
@@ -55,7 +56,7 @@ interface Session {
 
 export const useSession = create<Session>()(set => ({
   picked: new Set(), pickedAll: false, except: new Set(), stale: new Set(), anchor: null, current: null, detail: null, full: false, stack: null, stackZoom: null,
-  gen: null, enhance: null, inspect: null, compare: null, edit: null, settings: false, settingsPage: null, filters: false, selecting: false, clean: false, alias: null, creating: false, updates: false, log: '', logEngine: '',
+  gen: null, enhance: null, inspect: null, compare: null, edit: null, settings: false, shortcuts: false, settingsPage: null, filters: false, selecting: false, clean: false, alias: null, creating: false, updates: false, log: '', logEngine: '',
   preview: { active: false }, previewJob: null,
   // another selection: not "all" any more (a few cards taken out of everything, or put back, say so: gallery/actions.ts repick)
   set: p => set('picked' in p && !('pickedAll' in p) ? { ...p, pickedAll: false, except: new Set() } : p.pickedAll === false ? { ...p, except: new Set() } : p),

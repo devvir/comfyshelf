@@ -24,10 +24,10 @@ export function Toolbox() {
       <IconButton icon="palette" size="md" label="Color" onClick={e => showMenuAt(e.currentTarget, colorMenu(ids))} />
       {many && <IconButton icon="align" size="md" label="Align" onClick={e => showMenuAt(e.currentTarget,
         (['top', 'bottom', 'left', 'right'] as const).map(side => ({ label: side[0].toUpperCase() + side.slice(1), run: () => alignNodes(ids, side) })))} />}
-      {many && <IconButton icon="frame" size="md" label="Group" keys="Ctrl+G" onClick={() => drawn.box && groupNodes(ids, drawn.box)} />}
-      <IconButton icon="subgraph" size="md" label="Convert to subgraph" keys="Ctrl+Shift+E" onClick={() => convertToSubgraph(ids)} />
+      {many && <IconButton icon="frame" size="md" label="Group" command="canvas.group" onClick={() => drawn.box && groupNodes(ids, drawn.box)} />}
+      <IconButton icon="subgraph" size="md" label="Convert to subgraph" command="canvas.subgraph" onClick={() => convertToSubgraph(ids)} />
       <span className={s.toolSep} />
-      <IconButton icon="bypass" size="md" label="Bypass" keys="Ctrl+B" onClick={() => toggleMode(ids, BYPASSED)} />
+      <IconButton icon="bypass" size="md" label="Bypass" command="canvas.bypass" onClick={() => toggleMode(ids, BYPASSED)} />
       {outs.length > 0 && <IconButton icon="play" size="md" label="Run the selected outputs" onClick={() => void run(false, outs.map(id => [...path, id].join(':')))} />}
       <IconButton icon="more" size="md" label="More" onClick={e => showMenuAt(e.currentTarget, nodeMenu(canvas().picked[0] ?? ids[0]))} />
     </div>

@@ -15,7 +15,7 @@ export function Avatar() {
     for (const m of menuFor(a, root)) {
       if (part !== -1 && m.section !== part) entries.push('-');
       part = m.section;
-      entries.push({ label: m.label, run: m.run, title: m.title });
+      entries.push({ id: `menu.${m.id}`, label: m.label, run: m.run, title: m.title });
     }
     showMenuAt(el, entries);
   };

@@ -19,7 +19,7 @@ const KEY = ['similar', 'measures'];
 const query = { queryKey: KEY, queryFn: () => ok(client.GET('/api/similar/measures')), staleTime: 15_000, gcTime: Infinity };
 export const useMeasures = () => useQuery(query);
 /** As the page has them, for a menu built at once; none yet: asked for now, for the next menu. */
-const measures = () => {
+export const measures = () => {
   const have = queryClient.getQueryData<Measure[]>(KEY);
   if (!have) void queryClient.prefetchQuery(query);
   return have ?? [];
@@ -43,7 +43,7 @@ export const closeSimilar = () => ui().set({ like: null });
 export function similarEntries(id: number): MenuEntry[] {
   const all = measures();
   if (!all.length) return [];
-  return [{ label: 'Similar', sub: all.map(m => ({
-    label: m.label, title: m.ready ? m.about : 'Nothing to compare yet', disabled: !m.ready, run: () => showSimilar(id, m.id),
+  return [{ id: 'image.similar', label: 'Similar', sub: all.map(m => ({
+    id: `image.similar.${m.id}`, label: m.label, title: m.ready ? m.about : 'Nothing to compare yet', disabled: !m.ready, run: () => showSimilar(id, m.id),
   })) }];
 }

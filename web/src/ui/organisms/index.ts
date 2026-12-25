@@ -11,7 +11,7 @@ export { ContextMenuHost, showMenu, showMenuAt, menuOpen, closeMenu, reading, ty
 export { SelectionBar, type BarAction, type BarOffer } from './SelectionBar';
 export { Zoomable, type ZoomApi, type Beside } from './Zoomable';
 export { Lightbox } from './Lightbox';
-export { frameAt, mediaKey, stepFrame } from './media';
+export { frameAt, player, stepFrame } from './media';
 export { ErrorBoundary } from './ErrorBoundary';
 export { Tour, type TourStep } from './Tour';
 export { PictureOrder } from './PictureOrder';

@@ -16,6 +16,7 @@ avatar at the top right. The film icon beside it opens the video editor.
 | Tools | Opens the Tools page. |
 | Library | Opens the Library page. |
 | Settings | Opens Settings. |
+| Shortcuts | Lists every [keyboard shortcut](shortcuts.md), and changes them. |
 | Scan file system | Finds files added, moved or deleted outside ComfyShelf. Only root sees it. |
 | Restart engine | Restarts ComfyUI. Any running job is cancelled. Only root sees it. |
 | Update | Opens the [Update window](#updating). Only root sees it. |

@@ -10,6 +10,7 @@ import { HeldContext } from './Held';
 import { QueueButton } from '../molecules';
 import { asking, useOverlay } from './overlay';
 import { ask } from './Confirm';
+import { pressed, recording } from '../../lib/shortcuts';
 import { usePhone } from '../phone';
 import s from './Dialog.module.css';
 
@@ -141,7 +142,9 @@ export function QueueFooter({ status, why, action, onClose, label, disabled, bus
     if (held) return;      // put aside (Held.tsx): the window is not there to take keys. Esc is the page's, Ctrl+Enter queues nothing
     if (asking()) return;  // a question over the window: its keys
     if (e.key === 'Escape' && !last()) return;  // a window opened over this one: its Esc
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || e.shiftKey)) { e.preventDefault(); onQueue(e.shiftKey); }  // the window decides (it may queue once a model loads)
+    if (recording.on) return;
+    const front = pressed(e, 'window.queue_top');
+    if (front || pressed(e, 'window.queue')) { e.preventDefault(); onQueue(front); }  // the window decides (it may queue once a model loads)
     else if (e.key === 'Escape' && onEscape && !listWasOpen) { e.preventDefault(); onEscape(); }
   };
   useEffect(() => {

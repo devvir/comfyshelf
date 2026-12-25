@@ -9,6 +9,7 @@ export function editEntry(it: Card, picked: Card[]): MenuEntry | null {
   if (it.making || !isVideo(it.path)) return null;
   const videos = (picked.includes(it) ? picked : [it]).filter(c => !c.making && isVideo(c.path));
   return {
+    id: 'image.edit',
     label: videos.length > 1 ? `Edit these ${videos.length}...` : 'Edit...',
     title: 'In the video editor',
     run: async () => {

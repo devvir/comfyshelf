@@ -343,7 +343,7 @@ export function Flow() {
       onConnect={onConnect} isValidConnection={valid} onConnectEnd={onConnectEnd}
       edgesReconnectable onReconnectStart={() => { reconnected.current = false; }} onReconnect={onReconnect}
       onReconnectEnd={(_, edge) => { if (!reconnected.current) edit(w => disconnect(w, +edge.id)); reconnected.current = true; }}
-      deleteKeyCode={['Delete', 'Backspace']} multiSelectionKeyCode={typing ? ['Control', 'Meta'] : ['Control', 'Meta', 'Shift']}
+      deleteKeyCode={null /* a command: canvas.delete */} multiSelectionKeyCode={typing ? ['Control', 'Meta'] : ['Control', 'Meta', 'Shift']}
       selectionKeyCode={typing || hand ? null : ['Control', 'Meta', 'Shift']} selectionMode={SelectionMode.Partial}
       nodesDraggable={!hand} nodesConnectable={!hand} elementsSelectable={!hand}>
       <Background gap={20} size={1} color="#2a303a" />

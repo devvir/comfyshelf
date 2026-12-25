@@ -19,7 +19,7 @@ import { Button, Dialog, FormGrid, FormRow, Notice, Tag, toast, toastError } fro
 import { known, useAttributes, type Attribute } from './api';
 import { EditorOf, hintOf } from './ui';
 
-type Entry = { label: string; run: () => void };  // a menu's entry, or a selection bar's
+type Entry = { id?: string; label: string; run: () => void };  // a menu's entry, or a selection bar's
 type Shared = Record<string, { value?: unknown; mixed?: boolean }>;
 /** A field's change: a value for the prompt (or the image) or an override; or the override removed. */
 type Change = { value?: unknown; dropOverride?: boolean };
@@ -34,8 +34,8 @@ export const inWindow = (all: Attribute[]) => all.filter(a => a.settable && a.sh
 export const inMenu = (all: Attribute[]) => all.filter(a => a.settable && a.show.menu != null).sort((a, b) => a.show.menu! - b.show.menu!);
 
 const entries = (all: Attribute[], go: (attr?: string) => void): Entry[] => [
-  ...(inWindow(all).length ? [{ label: 'Attributes...', run: () => go() }] : []),
-  ...inMenu(all).map(a => ({ label: `${a.label}...`, run: () => go(a.id) })),
+  ...(inWindow(all).length ? [{ id: 'image.attributes', label: 'Attributes...', run: () => go() }] : []),
+  ...inMenu(all).map(a => ({ id: `image.attribute.${a.id}`, label: `${a.label}...`, run: () => go(a.id) })),
 ];
 
 /** A menu's entries for images (those not generated yet too: a job's card is an image): Attributes, then the shortcuts. */

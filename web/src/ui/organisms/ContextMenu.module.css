@@ -1,0 +1,3 @@
+/* an entry's keys, at its end: drawn, and not part of its name (aria-keyshortcuts says them) */
+.keys { margin-left: 14px; color: var(--cs-muted); font-size: 11px; }
+.keys::after { content: attr(data-keys); }

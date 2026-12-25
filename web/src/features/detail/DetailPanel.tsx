@@ -255,7 +255,7 @@ export function DetailPanel() {
         onSwipeUpDown={target.kind === 'image' ? to => walk(to === 'up' ? 'down' : 'up', false) : undefined}  // swept up: the one below, as the arrows
         beside={beside} placeholder={phone && here ? here.thumb : undefined} bare={phone && bare}
         tools={file && <>
-          <IconButton icon="fullscreen" iconSize={15} size="sm" label={full ? 'Exit full screen' : 'Full screen'} keys="F" onClick={toggleFull} />
+          <IconButton icon="fullscreen" iconSize={15} size="sm" label={full ? 'Exit full screen' : 'Full screen'} command="panel.full" onClick={toggleFull} />
           <IconButton icon="external" iconSize={15} size="sm" label="Open in a new tab" href={file} />
         </>}
         onDoubleClick={e => {
@@ -266,8 +266,8 @@ export function DetailPanel() {
         onContextMenu={e => { if (menu(e.clientX, e.clientY, heldForMore(e))) e.preventDefault(); }}>
         {!(phone && bare) && <Group gap={6} className={s.nav} data-nozoom>
           {target.kind === 'image' && <>
-            <IconButton icon="prev" tone="default" size={34} label="Previous" keys="←" onClick={() => walk('left', false)} />
-            <IconButton icon="next" tone="default" size={34} label="Next" keys="→" onClick={() => walk('right', false)} />
+            <IconButton icon="prev" tone="default" size={34} label="Previous" command="gallery.left" onClick={() => walk('left', false)} />
+            <IconButton icon="next" tone="default" size={34} label="Next" command="gallery.right" onClick={() => walk('right', false)} />
             <Place id={imageId} />
           </>}
           <IconButton icon="more" tone="default" size={34} label="More actions" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); menu(r.left, r.bottom + 4); }} />

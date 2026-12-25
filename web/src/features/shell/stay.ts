@@ -1,16 +1,14 @@
 // Keeping you in ComfyShelf (a setting, on unless turned off: ui's stay). The browser's Back and Forward move
 // between ComfyShelf's tabs (each tab is a step in the browser's history), and never past the first one: the mouse's
 // side buttons and Alt+Left/Right go back and forward here, and a sideways swipe does not leave the page.
-// Keys: Alt+1...9 opens a tab; on the canvas, Alt+W closes its workflow and Alt+T opens a new one. In the installed
-// app (a window of its own, where the browser lets a page have them): Ctrl+W and Ctrl+T do the same, Ctrl+Tab and
-// Ctrl+Shift+Tab move between tabs, and Ctrl+N does nothing. Alt+Tab and the system's keys are never the page's.
+// Keys: the tabs' are commands (commands.ts, the canvas's own for its workflows). In the installed app, a window of its
+// own, the browser lets a page have Ctrl+W, Ctrl+T, Ctrl+N and Ctrl+Tab. The system's keys are never the page's.
 import { BAR_TABS, TABS, tabOf } from '../../app/tabs';
 import { TOOLS, toolOf } from '../../app/tools';
-import { windowOpen } from '../../store/session';
 import { ui, useUi } from '../../store/ui';
 import { depth } from '../../lib/back';
 
-const on = () => ui().stay !== false;
+export const staying = () => ui().stay !== false;
 const installed = () => window.matchMedia('(display-mode: standalone)').matches;
 
 // ---------------------------------------------------------------- the tabs in the browser's history
@@ -36,7 +34,7 @@ openAddress();
 history.replaceState({ ...history.state, ...here() }, '', address());
 useUi.subscribe((s, was) => {
   const k = placeOf(s.tab);
-  if (!on() || from || (s.tab === was.tab && (!k || s[k] === was[k]))) return;
+  if (!staying() || from || (s.tab === was.tab && (!k || s[k] === was[k]))) return;
   step += 1;
   history.pushState(here(), '', address());
 });
@@ -55,6 +53,7 @@ window.addEventListener('popstate', e => {
 });
 
 /** Back or forward within ComfyShelf: never past its first step. */
+export const goBack = () => go(-1), goForward = () => go(1);
 function go(dir: -1 | 1) {
   if (dir < 0 && step <= 0) return;
   history.go(dir);
@@ -65,12 +64,12 @@ const SIDE: Record<number, -1 | 1> = { 3: -1, 4: 1 };
 for (const type of ['mousedown', 'mouseup', 'auxclick'] as const) {
   window.addEventListener(type, e => {
     const dir = SIDE[e.button];
-    if (!dir || !on()) return;
+    if (!dir || !staying()) return;
     e.preventDefault();
     if (type === 'mouseup') go(dir);
   }, true);
 }
-const swipes = () => document.documentElement.classList.toggle('cs-stay', on());
+const swipes = () => document.documentElement.classList.toggle('cs-stay', staying());
 swipes();
 useUi.subscribe((s, was) => { if (s.stay !== was.stay) swipes(); });
 
@@ -82,30 +81,13 @@ function tabAt(i: number) {
   if (t) ui().set({ tab: t.id });
 }
 
-function nextTab(dir: 1 | -1) {
+export function nextTab(dir: 1 | -1) {
   const i = BAR_TABS.findIndex(t => t.id === ui().tab);
   tabAt(i < 0 ? (dir > 0 ? 0 : BAR_TABS.length - 1) : (i + dir + BAR_TABS.length) % BAR_TABS.length);
 }
 
-async function canvasTab(what: 'close' | 'new') {
-  if (ui().tab !== 'canvas') return;
-  const { close, openNew } = await import('../canvas/actions');
-  const { canvas } = await import('../canvas/store');
-  if (what === 'close') await close(canvas().id); else await openNew();
-}
-
-function onKey(e: KeyboardEvent) {
-  if (!on()) return;
-  const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
-  if (e.altKey && !ctrl && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); return go(e.key === 'ArrowLeft' ? -1 : 1); }
-  if (windowOpen()) return;
-  const typing = e.target instanceof Element && !!e.target.closest('input, textarea, select, [contenteditable]');  // Option+key types a letter on a Mac
-  if (e.altKey && !ctrl && !typing && /^Digit[1-9]$/.test(e.code)) { e.preventDefault(); return tabAt(Number(e.code.slice(5)) - 1); }
-  if (e.altKey && !ctrl && !typing && (e.code === 'KeyW' || e.code === 'KeyT')) { e.preventDefault(); void canvasTab(e.code === 'KeyW' ? 'close' : 'new'); return; }
-  if (!installed() || !ctrl || e.altKey) return;
-  if (k === 'tab') { e.preventDefault(); return nextTab(e.shiftKey ? -1 : 1); }
-  if (k === 'w' && !e.shiftKey) { e.preventDefault(); void canvasTab('close'); return; }
-  if (k === 't' && !e.shiftKey) { e.preventDefault(); void canvasTab('new'); return; }
-  if (k === 'n' && !e.shiftKey) e.preventDefault();
-}
-window.addEventListener('keydown', onKey, true);
+// the installed app's keys that would close or open its window are kept from the browser, whether or not a command has
+// them here (Ctrl+W on another tab than the canvas)
+window.addEventListener('keydown', e => {
+  if (staying() && installed() && (e.ctrlKey || e.metaKey) && !e.altKey && /^(tab|w|t|n)$/i.test(e.key) && (e.key === 'Tab' || !e.shiftKey)) e.preventDefault();
+}, true);

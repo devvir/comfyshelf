@@ -15,10 +15,10 @@ import { FailedButton } from '../failed/FailedButton';
 import { JobButtons, jobEntries } from '../attributes/Edit';
 import { taskMenu } from '../preview/comfy';
 import { FullGraph } from '../detail/FullGraph';
-import { session, windowOpen } from '../../store/session';
+import { session } from '../../store/session';
 import { useUi } from '../../store/ui';
 import {
-  AliasText, ask, Button, EngineNotice, dragGhost, Dropdown, ExpandButton, IconButton, menuOpen, Pager, ProgressBar, SectionTitle, SelectionBar, showMenu, SortControl, Table, tableText, TabView, Tag, TextField, Tip, toast, toastError, ToolbarField, usePhone } from '../../ui';
+  AliasText, ask, Button, EngineNotice, dragGhost, Dropdown, ExpandButton, IconButton, Pager, ProgressBar, SectionTitle, SelectionBar, showMenu, type MenuEntry, SortControl, Table, tableText, TabView, Tag, TextField, Tip, toast, toastError, ToolbarField, usePhone } from '../../ui';
 import { SelectMode } from '../shell/SelectMode';
 import { hopeful, type Layer } from '../../api/hopeful';
 import { jobsGone, jobsMoved, queuePaused } from './hopeful';
@@ -26,6 +26,7 @@ import { sendAnyway } from './moves';
 import { Held } from './Held';
 import { CardStrip, runOnEntries, useCards, useCardsComing } from './Cards';
 import { isRoot } from '../../app/who';
+import { runEntry } from '../../app/entries';
 import { onEvent } from '../../lib/events';
 import s from './QueueView.module.css';
 
@@ -133,6 +134,21 @@ function Playback({ d }: { d: QueueData }) {
     <IconButton icon="stop" label="Stop" tip="Stop now" disabled={!d.running.length}
       onClick={() => run(queuePaused(true), () => ok(client.POST('/api/queue/stop')))} />
   </Group>;
+}
+
+/** What can be done with the jobs selected: their menu's entries. One with an id is a command too (commands.ts). */
+function actionsFor(j: QueueJob): MenuEntry[] {
+  const n = useSel.getState().sel.size;
+  return [
+    ...(runsQueue() ? [{ id: 'queue.top', label: 'Move to top', run: () => moveSelected('top') }, { id: 'queue.bottom', label: 'Move to bottom', run: () => moveSelected('bottom') }, ...runOnEntries(selected()), '-' as const] : []),
+    ...(j.anyway ? [{ id: 'queue.anyway', label: 'Send anyway', title: 'Do not wait for free memory', run: () => void sendAnyway(selected()) }] : []),
+    // one entry, for what is selected (as in the gallery): the job alone, or every job picked
+    // (a job that makes nothing, an Inspect job, has nothing New task could show)
+    ...(!j.sampler ? [] : n > 1 ? [{ id: 'queue.new_task', label: `New task for ${n} jobs...`, run: () => session().set({ gen: { task: j.id, tasks: selected() } }) }]
+      : [{ id: 'queue.new_task', label: 'New task...', run: () => session().set({ gen: { task: j.id } }) }]),
+    ...jobEntries(selected()),
+    { id: 'queue.canvas', label: 'Open in canvas', run: () => openJob(j.id) },
+    { id: 'queue.cancel', label: `Cancel ${n > 1 ? `${n} jobs` : 'this job'}`, danger: true, run: () => cancel(selected()) }];
 }
 
 /** root runs the queue (its order, pausing, stopping); a user adds, sees and removes their own jobs. */
@@ -309,7 +325,7 @@ export function QueueView() {
   // searched or grouped otherwise: what was selected may not be listed
   useEffect(() => { useSel.setState({ sel: new Set() }); }, [u.qq, u.qgroup]);
 
-  // keys: Space a new task (as in the gallery), Delete cancels, Esc clears, Ctrl+A every page, arrows move the selection (Shift: grow it), Alt+arrows move the jobs
+  // the arrows' walk through the list, another page included: the commands' (commands.ts)
   useEffect(() => {
     const walk = (by: number, extend: boolean) => {
       const all = order(), x = useSel.getState(), sel = selected();
@@ -326,21 +342,8 @@ export function QueueView() {
       else useSel.setState({ focus: id, sel: new Set([id]), anchor: id });
       requestAnimationFrame(() => table.current?.querySelector(`[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' }));
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (!qState.data || windowOpen() || menuOpen() || (e.target instanceof Element && e.target.closest('input, textarea, select'))) return;
-      const x = useSel.getState();
-      if (e.key === ' ' && x.sel.size && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target instanceof Element && e.target.closest('button, a, summary, [role=button]'))) {
-        e.preventDefault();  // for the selection: the job in focus first
-        const sel = selected(), task = x.focus && x.sel.has(x.focus) ? x.focus : sel[0];
-        session().set({ gen: sel.length > 1 ? { task, tasks: sel } : { task } });
-      } else if (e.key === 'Delete' && x.sel.size) { e.preventDefault(); cancel(selected()); }
-      else if (e.key === 'Escape' && x.sel.size) useSel.setState({ sel: new Set() });
-      else if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'a') { e.preventDefault(); void selectAll(); }
-      else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && x.sel.size) { e.preventDefault(); moveSelected(e.key === 'ArrowUp' ? 'up' : 'down'); }
-      else if (!e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && x.sel.size) { e.preventDefault(); walk(e.key === 'ArrowUp' ? -1 : 1, e.shiftKey); }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    walkTo = walk;
+    return () => { if (walkTo === walk) walkTo = null; };
   }, [offset]);
 
   // nothing to show yet (the first time here): the tab as it will be, the cards as they are, and a line that says it is being read
@@ -362,17 +365,7 @@ export function QueueView() {
   };
   const menu = (j: QueueJob, x: number, y: number) => {
     if (!st.sel.has(j.id)) useSel.setState({ sel: new Set([j.id]), anchor: j.id, focus: j.id });
-    const n = useSel.getState().sel.size;
-    showMenu(x, y, [
-      ...(runsQueue() ? [{ label: 'Move to top', run: () => moveSelected('top') }, { label: 'Move to bottom', run: () => moveSelected('bottom') }, ...runOnEntries(selected()), '-' as const] : []),
-      ...(j.anyway ? [{ label: 'Send anyway', title: 'Do not wait for free memory', run: () => void sendAnyway(selected()) }] : []),
-      // one entry, for what is selected (as in the gallery): the job alone, or every job picked
-      // (a job that makes nothing, an Inspect job, has nothing New task could show)
-      ...(!j.sampler ? [] : n > 1 ? [{ label: `New task for ${n} jobs...`, run: () => session().set({ gen: { task: j.id, tasks: selected() } }) }]
-        : [{ label: 'New task...', run: () => session().set({ gen: { task: j.id } }) }]),
-      ...jobEntries(selected()),
-      { label: 'Open in canvas', run: () => openJob(j.id) },
-      { label: `Cancel ${n > 1 ? `${n} jobs` : 'this job'}`, danger: true, run: () => cancel(selected()) }]);
+    showMenu(x, y, actionsFor(j));
   };
 
   let last: string | null = null;
@@ -473,3 +466,25 @@ export function QueueView() {
     </TabView>
   );
 }
+
+// ---------------------------------------------------------------- by keys (commands.ts)
+let walkTo: ((by: number, extend: boolean) => void) | null = null;  // set while the list is on the page
+/** The selected job the keys act on: the one in focus, else the first. */
+const chosen = () => { const x = useSel.getState(), id = x.focus && x.sel.has(x.focus) ? x.focus : selected()[0]; return qState.data?.pending.find(j => j.id === id); };
+const some = () => useSel.getState().sel.size > 0;
+export const queueKeys = {
+  walk: (by: number, extend: boolean) => some() && walkTo ? walkTo(by, extend) : false,
+  move: (to: 'top' | 'up' | 'down' | 'bottom') => some() && runsQueue() ? void moveSelected(to) : false,
+  selectAll: () => void selectAll(),
+  clear: () => { useSel.setState({ sel: new Set() }); },
+  some,
+  details: () => { const j = chosen(); return j ? session().set({ detail: { kind: 'task', id: j.id } }) : false; },
+  /** An action of the jobs' menu. */
+  act: (id: string) => {
+    const j = chosen();
+    if (!j) return false;
+    const r = document.querySelector(`[data-id="${CSS.escape(j.id)}"]`)?.getBoundingClientRect();
+    void runEntry(actionsFor(j), id, () => r ? { x: r.left + 120, y: r.bottom } : { x: innerWidth / 3, y: innerHeight / 3 });
+  },
+  pause: () => { const d = qState.data; return d && runsQueue() ? void act(queuePaused(!d.paused), () => ok(client.PUT('/api/queue/paused', { body: { paused: !d.paused } }))) : false; },
+};

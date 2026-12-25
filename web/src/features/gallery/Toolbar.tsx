@@ -58,9 +58,9 @@ function LayerBar() {
   if (!z.length || layers.length < 2) return null;
   const k = layer ? layers.indexOf(layer) : -1;
   return <ToolbarField label="Layer" title="Show one layer">
-    <IconButton icon="‹" label="Layer below" keys="PageDown" disabled={k === 0} onClick={() => set({ layer: k < 0 ? layers[layers.length - 1] : layers[k - 1] })} />
+    <IconButton icon="‹" label="Layer below" command="gallery.layer_down" disabled={k === 0} onClick={() => set({ layer: k < 0 ? layers[layers.length - 1] : layers[k - 1] })} />
     <Tip label="Show all layers"><Button size="compact-xs" tone="quiet" aria-label={`Layer ${k < 0 ? 'all' : layer}: show all`} onClick={() => set({ layer: null })}>{k < 0 ? 'all' : layer}</Button></Tip>
-    <IconButton icon="›" label="Layer above" keys="PageUp" disabled={k === layers.length - 1} onClick={() => set({ layer: layers[k + 1] })} />
+    <IconButton icon="›" label="Layer above" command="gallery.layer_up" disabled={k === layers.length - 1} onClick={() => set({ layer: layers[k + 1] })} />
     <small className="muted">{k < 0 ? layers.length : `${k + 1}/${layers.length}`}</small>
   </ToolbarField>;
 }
@@ -106,7 +106,7 @@ export function Pager({ size, rows }: { size: number; rows?: boolean }) {
   const page = useGalleryPage(p => p.page), pages = useGalleryPage(p => p.pages), n = useGalleryPage(p => p.items.length);
   if (pages < 2) return null;
   const a = page * size + 1, b = a + Math.max(0, n - 1);  // the cards on this page
-  return <PagerUi label={<>page {page + 1} of {pages}{rows ? null : <> <small>({a}–{b})</small></>}</>} canPrev={!!page} canNext={page + 1 < pages} onPrev={() => turnPage(-1)} onNext={() => turnPage(1)} keys="Ctrl+← / →" />;
+  return <PagerUi label={<>page {page + 1} of {pages}{rows ? null : <> <small>({a}–{b})</small></>}</>} canPrev={!!page} canNext={page + 1 < pages} onPrev={() => turnPage(-1)} onNext={() => turnPage(1)} commands={['gallery.previous_page', 'gallery.next_page']} />;
 }
 
 /** A phone: the filters (a sheet) and Select mode (a tap picks), in place of the sidebar and Ctrl+click; the tools

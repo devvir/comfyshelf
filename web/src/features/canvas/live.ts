@@ -11,6 +11,8 @@ import s from './Canvas.module.css';
 export const live = {
   view: null as { zoom: (by: 1 | -1) => void; fit: () => void } | null,
   groupKey: null as (() => void) | null,
+  center: null as (() => [number, number]) | null,  // the middle of what is shown, where a node goes when the mouse has not been there
+  remove: null as (() => false | void) | null,       // the selected nodes and links deleted
   pointer: null as [number, number] | null,
 };
 

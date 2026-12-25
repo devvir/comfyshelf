@@ -6,7 +6,7 @@ test('the bar has Start, Gallery, Queue, Canvas and Explore; the menu has the re
   await expect(page.getByRole('banner').getByRole('tab')).toHaveText(['Start', 'Gallery', 'Queue', 'Canvas', 'Explore']);
   await page.getByRole('banner').getByRole('button', { name: 'Menu' }).click();
   const m = page.getByRole('menu');
-  await expect(m.getByRole('menuitem')).toHaveText(['Tools', 'Library', 'Settings', 'Scan file system', 'Restart engine', 'Update', 'Documentation']);
+  await expect(m.getByRole('menuitem')).toHaveText(['Tools', 'Library', 'Settings', 'Shortcuts', 'Scan file system', 'Restart engine', 'Update', 'Documentation']);
   await expect(m.locator('.mantine-Menu-divider')).toHaveCount(2);  // three parts: no Log out without a password
   await page.keyboard.press('Escape');
 });

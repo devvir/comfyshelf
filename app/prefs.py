@@ -514,6 +514,25 @@ class Notify(Page):  # drawn by its own page (web/src/features/notify), not the 
     push: Push = section(Push, "Push")
 
 
+def _keys(v) -> list[str]:
+    """Each command once: its id, then the keys it answers to, apart by tabs (the id alone: none)."""
+    out: dict[str, str] = {}
+    for line in v if isinstance(v, list) else []:
+        name, *keys = line.split("\t") if isinstance(line, str) else [""]
+        if 0 < len(name) <= 200:
+            out[name] = "\t".join([name, *dict.fromkeys(k for k in keys if 0 < len(k) <= 40)][:9])
+    return list(out.values())[:1000]
+
+
+class ShortcutKeys(Section):
+    keys: Annotated[list[str], BeforeValidator(_keys)] = S([], "Keys", "shortcuts", tip="The keys you changed. Set them in the menu's Shortcuts window.")
+
+
+class Shortcuts(Page):
+    model_config = page("Shortcuts", "keyboard", "shortcuts")  # a window of its own (web/src/features/shortcuts)
+    window: ShortcutKeys = section(ShortcutKeys, "")
+
+
 class Prefs(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
     access: Access = Field(default_factory=Access)
@@ -527,6 +546,7 @@ class Prefs(BaseModel):
     auto: Auto = Field(default_factory=Auto)
     convert: Convert = Field(default_factory=Convert)
     inspect: Inspect = Field(default_factory=Inspect)
+    shortcuts: Shortcuts = Field(default_factory=Shortcuts)
 
 
 def _walk():
@@ -690,7 +710,7 @@ def put(path: str, value: Any) -> Any:
 
 
 # ---------------------------------------------------------------- a user's own settings
-USER = ("new_task.", "gallery.pages.", "gallery.prompts.", "gallery.similar.", "convert.")  # these belong to each user and affect only that user; every other setting is the system's (root's)
+USER = ("new_task.", "gallery.pages.", "gallery.prompts.", "gallery.similar.", "convert.", "shortcuts.")  # these belong to each user and affect only that user; every other setting is the system's (root's)
 
 
 def own(path: str) -> bool:

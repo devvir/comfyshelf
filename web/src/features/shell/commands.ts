@@ -1,0 +1,34 @@
+// The commands that work on every tab: going to a tab or a tool, back and forward, the search, a new task, and the
+// entries of the menu behind the avatar.
+import type { Command } from '../../app/commands';
+import { findInTab } from '../../app/find';
+import { menuFor } from '../../app/menu';
+import { goTab, goTool } from '../../app/nav';
+import { BAR_TABS, TOOL_TABS } from '../../app/tabs';
+import { TOOLS } from '../../app/tools';
+import { accessNow, isRoot } from '../../app/who';
+import { comboOf } from '../../lib/shortcuts';
+import { lookOnly } from '../../api/queries';
+import { session } from '../../store/session';
+import { goBack, goForward, nextTab, staying } from './stay';
+
+/** Keys that are the browser's too (Alt+←, Alt+1): left to it when the user asked for that (Keep browser shortcuts
+ *  inside ComfyShelf, off). Other keys the user chose are never the browser's. */
+const kept = (keys: string[], act: () => unknown) => ({ keys, run: (e: KeyboardEvent) => staying() || !keys.includes(comboOf(e) ?? '') ? act() : false });
+const all = (group: string, list: Omit<Command, 'area' | 'group'>[]): Command[] => list.map(c => ({ ...c, group, area: 'everywhere' }));
+
+export const commands = (): Command[] => [
+  ...all('Page', [
+    { id: 'page.new_task', label: 'New task', keys: ['N'], run: () => lookOnly() ? false : session().set({ creating: true }) },
+    { id: 'page.find', label: 'Search in the tab', keys: ['Ctrl+F', '/'], also: 'typing', run: e => (e.key === '/' && typing(e)) ? false : findInTab() },
+    { id: 'page.back', label: 'Back', ...kept(['Alt+ArrowLeft'], goBack), also: 'always' },
+    { id: 'page.forward', label: 'Forward', ...kept(['Alt+ArrowRight'], goForward), also: 'always' },
+    { id: 'page.next_tab', label: 'Next tab of the bar', ...kept(['Ctrl+Tab'], () => nextTab(1)) },
+    { id: 'page.previous_tab', label: 'Previous tab of the bar', ...kept(['Ctrl+Shift+Tab'], () => nextTab(-1)) },
+  ]),
+  ...all('Go to', [...BAR_TABS.map((t, i) => ({ id: `go.${t.id}`, label: t.label, ...kept(i < 9 ? [`Alt+${i + 1}`] : [], () => goTab(t.id)) })),
+    ...TOOL_TABS.map(t => ({ id: `go.${t.id}`, label: t.label, run: () => goTab(t.id) }))]),
+  ...all('Menu', menuFor(accessNow(), isRoot()).map(m => ({ id: `menu.${m.id}`, label: m.label, keys: m.keys, run: () => m.run() }))),
+  ...all('Tools and Library', TOOLS.map(t => ({ id: `tool.${t.id}`, label: t.label, run: () => goTool(t.id) }))),
+];
+const typing = (e: KeyboardEvent) => e.target instanceof Element && !!e.target.closest('input, textarea, select, [contenteditable]');

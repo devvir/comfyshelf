@@ -89,7 +89,7 @@ class Pref(Out):
     key: str
     group: str
     icon: str
-    place: str  # settings, or tools (a tool shows its page)
+    place: str  # settings, tools (a tool shows its page), or a window of its own (shortcuts)
     section: str
     label: str
     kind: str

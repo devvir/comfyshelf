@@ -33,6 +33,7 @@ The same pages are in the app, under Documentation in the menu.
 - [Phone and desktop app](guide/phone.md)
 - [Access and users](guide/access.md)
 - [Settings](guide/settings.md)
+- [Keyboard shortcuts](guide/shortcuts.md)
 - [Command line](guide/command-line.md)
 - [Limits](guide/limits.md)
 

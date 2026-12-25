@@ -180,9 +180,9 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full
   const incoming = (dx: number) => dx < 0 ? beside?.right : beside?.left;  // swept to the left: the one on the right comes in
 
   const controls = src && !bare && <div className={s.tools} data-ztools onDoubleClick={e => e.stopPropagation()}>
-    <IconButton icon="minus" iconSize={15} size="sm" label="Zoom out" keys="−" onClick={api.out} />
+    <IconButton icon="minus" iconSize={15} size="sm" label="Zoom out" command="panel.zoom_out" onClick={api.out} />
     <span className={s.pct}>{pct}</span>
-    <IconButton icon="plus" iconSize={15} size="sm" label="Zoom in" keys="+" onClick={api.in} />
+    <IconButton icon="plus" iconSize={15} size="sm" label="Zoom in" command="panel.zoom_in" onClick={api.in} />
     <Button tone="quiet" size="compact-xs" title="Reset (0)" onClick={api.reset}>Reset</Button>
     {tools && <><span className={s.sep} />{tools}</>}
   </div>;

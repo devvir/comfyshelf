@@ -25,7 +25,8 @@ import { PASS } from './Stack';
 import { settle } from '../../app/settle';
 import { destroyImages } from '../../app/destroy';
 import { openImage, openInpaint, openJob } from '../canvas/actions';
-import { taskMenu } from '../preview/comfy';
+import { runEntry } from '../../app/entries';
+import { taskActions, taskMenu } from '../preview/comfy';
 import { cellBeyond, cellOf, line, neighbour, rect, scrollToCard } from './nav';
 
 const indexOf = (id: number | null) => galleryItems().findIndex(x => x.id === id);
@@ -335,13 +336,13 @@ export function workOn(it: Card, sel: Card[]): { extend: MenuEntry[]; enhance: M
   const applied = applyEntries(applicableNow(), it, sel, video ? it.extended_from ?? undefined : undefined);  // templates that work on it
   if (video || !(it.has_meta && it.prompt_hash)) return applied;
   const step = (kind: 'all' | 'face' | 'hands' | 'people' | 'textures' | 'upscale', label: string): MenuEntry => ({
-    label, title: 'Ctrl+click: queue now · Shift+click: at the top',
+    id: `image.enhance.${kind}`, label, title: 'Ctrl+click: queue now · Shift+click: at the top',
     run: ev => session().set({ enhance: { kind, it, sel, now: ev.shiftKey ? 'top' : ev.ctrlKey || ev.metaKey ? 'end' : null } }),
   });
   return { extend: [], enhance: [
     step('face', 'Face...'), step('hands', 'Hands...'), step('people', 'People...'), step('textures', 'Textures...'), step('upscale', 'Upscale...'), '-',
     step('all', 'Everything...'),
-    ...(many ? [] : ['-' as const, { label: 'Inpaint...', title: 'Opens in the canvas', run: () => void openInpaint(it.id) }]),
+    ...(many ? [] : ['-' as const, { id: 'image.inpaint', label: 'Inpaint...', title: 'Opens in the canvas', run: () => void openInpaint(it.id) }]),
     ...(applied.enhance.length ? ['-' as const, ...applied.enhance] : [])] };
 }
 
@@ -351,7 +352,10 @@ export function workOn(it: Card, sel: Card[]): { extend: MenuEntry[]; enhance: M
  * screen always, as it has no Shift. */
 /** An image's menu, built at once from what the page has: the card, and the templates (asked for as the page
  * loads). It never waits on the server to open. */
-export function imageMenu(it: Card, picked: Card[], x: number, y: number, more = false) {
+export const imageMenu = (it: Card, picked: Card[], x: number, y: number, more = false) => showMenu(x, y, actionsFor(it, picked, more));
+
+/** What can be done with an image: its menu's entries. One with an id is a command too (commands.ts). */
+function actionsFor(it: Card, picked: Card[], more: boolean): MenuEntry[] {
   const all = picked, sel = picked.filter(c => !c.making);  // New task takes an image being made too (its job); the rest act on files
   const ids = sel.map(s => s.id), n = ids.length, many = n > 1 && ids.includes(it.id), E: MenuEntry[] = [];
   const look = lookOnly();  // root in another user's own space: nothing here that changes it, except deleting
@@ -359,7 +363,7 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number, more =
   const applied = workOn(it, sel);
   // the templates not read yet (the page just opened): the entries are there, and fill in while the menu is open
   const wait = !look && !it.making && !applicableRead(), what = (w: 'extend' | 'enhance', label: string): MenuEntry[] =>
-    wait ? [reading(label, applicable().then(() => workOn(it, sel)[w]))] : applied[w].length ? [{ label, sub: applied[w] }] : [];
+    wait ? [reading(`image.${w}`, label, applicable().then(() => workOn(it, sel)[w]))] : applied[w].length ? [{ id: `image.${w}`, label, sub: applied[w] }] : [];
   const files = many ? `${n} ${video ? 'videos' : 'images'}` : '', enhance = `Enhance ${files}`.trim();
   if (video) {
     const both = [...what('extend', `Extend ${files}`.trim()), ...what('enhance', enhance)];  // (a picture's steps don't apply)
@@ -372,59 +376,59 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number, more =
   if (it.has_meta && it.prompt_hash) {
     const cat = it.prompt_alias?.includes('/') ? it.prompt_alias.split('/')[0] : null;
     const forAll = all.length > 1 && all.includes(it);
-    if (!look) E.push({ label: forAll ? `New task for ${things(all)}...` : 'New task...', run: () => newTask(it, forAll ? all : [it]) },
-      ...(video ? [] : [{ label: enhance, sub: applied.enhance }]),
+    if (!look) E.push({ id: 'image.new_task', label: forAll ? `New task for ${things(all)}...` : 'New task...', run: () => newTask(it, forAll ? all : [it]) },
+      ...(video ? [] : [{ id: 'image.enhance', label: enhance, sub: applied.enhance }]),
       ...(toVideo ? [toVideo] : []),
       '-');
     E.push(
-      { label: 'Show only', sub: [
-        ...(cat ? [{ label: `Category “${cat}”`, run: only({ prompt: ['cat:' + cat] }) }] : []),
-        ...(it.prompt_alias ? [{ label: `Prompt group “${it.prompt_alias}”`, run: only({ prompt: ['alias:' + it.prompt_alias] }) }] : []),
-        { label: `${it.prompt_alias ? 'Exact prompt' : 'Prompt'} #${it.prompt_hash.slice(0, 8)}`, run: only({ prompt: [it.prompt_hash] }) }, '-',
-        { label: `Model ${it.model_alias || it.model}`, run: only({ model: [String(it.model)] }) },
-        ...(it.loras.length ? it.loras.map(l => ({ label: `LoRA ${l.alias || l.name}`, run: only({ lora: [l.name] }) })) : [{ label: 'No LoRA', run: only({ lora: ['(none)'] }) }]),
-        { label: `Seed ${it.seed}`, run: only({ seed: [String(it.seed)] }) },
-        { label: `CFG ${num(it.cfg)} · steps ${it.steps}`, run: only({ cfg: [String(it.cfg)], steps: [String(it.steps)] }) },
-        { label: `Sampler ${it.sampler} | ${it.scheduler}`, run: only({ sampler: [String(it.sampler)], scheduler: [String(it.scheduler)] }) }, '-',
-        { label: 'Clear all filters', run: () => setFilters({}, '') }] },
-      { label: 'Prompt', sub: [
-        { label: 'Copy hash', run: () => copy(shortHash(it.prompt_hash), 'Hash') },
-        { label: 'Copy positive prompt', run: async () => copy((await ok(client.GET('/api/images/{iid}', { params: { path: { iid: it.id } } }))).positive || '', 'Prompt') },
-        { label: 'Copy seed', run: () => copy(it.seed, 'Seed') }] },
+      { id: 'image.only', label: 'Show only', sub: [
+        ...(cat ? [{ id: 'image.only.category', label: `Category “${cat}”`, run: only({ prompt: ['cat:' + cat] }) }] : []),
+        ...(it.prompt_alias ? [{ id: 'image.only.group', label: `Prompt group “${it.prompt_alias}”`, run: only({ prompt: ['alias:' + it.prompt_alias] }) }] : []),
+        { id: 'image.only.prompt', label: `${it.prompt_alias ? 'Exact prompt' : 'Prompt'} #${it.prompt_hash.slice(0, 8)}`, run: only({ prompt: [it.prompt_hash] }) }, '-',
+        { id: 'image.only.model', label: `Model ${it.model_alias || it.model}`, run: only({ model: [String(it.model)] }) },
+        ...(it.loras.length ? it.loras.map(l => ({ id: 'image.only.lora', label: `LoRA ${l.alias || l.name}`, run: only({ lora: [l.name] }) })) : [{ id: 'image.only.lora', label: 'No LoRA', run: only({ lora: ['(none)'] }) }]),
+        { id: 'image.only.seed', label: `Seed ${it.seed}`, run: only({ seed: [String(it.seed)] }) },
+        { id: 'image.only.steps', label: `CFG ${num(it.cfg)} · steps ${it.steps}`, run: only({ cfg: [String(it.cfg)], steps: [String(it.steps)] }) },
+        { id: 'image.only.sampler', label: `Sampler ${it.sampler} | ${it.scheduler}`, run: only({ sampler: [String(it.sampler)], scheduler: [String(it.scheduler)] }) }, '-',
+        { id: 'gallery.clear_filters', label: 'Clear all filters', run: () => setFilters({}, '') }] },
+      { id: 'image.prompt', label: 'Prompt', sub: [
+        { id: 'image.copy_hash', label: 'Copy hash', run: () => copy(shortHash(it.prompt_hash), 'Hash') },
+        { id: 'image.copy_prompt', label: 'Copy positive prompt', run: async () => copy((await ok(client.GET('/api/images/{iid}', { params: { path: { iid: it.id } } }))).positive || '', 'Prompt') },
+        { id: 'image.copy_seed', label: 'Copy seed', run: () => copy(it.seed, 'Seed') }] },
       '-');
   }
   const other = n === 2 && ids.includes(it.id) ? sel.find(x => x.id !== it.id)! : null;
-  if (!look) E.push({ label: many ? `Inspect ${things(sel)}...` : 'Inspect...', title: 'Look for flaws', run: () => session().set({ inspect: { it, sel } }) });
+  if (!look) E.push({ id: 'image.inspect', label: many ? `Inspect ${things(sel)}...` : 'Inspect...', title: 'Look for flaws', run: () => session().set({ inspect: { it, sel } }) });
   const merging = mergeEntry(it, sel);
   if (merging) E.push(merging);
   const editing = look ? null : editEntry(it, sel);
   if (editing) E.push(editing);
   // comparing is of pictures (a slider between two, their differences): a video has no one picture to lay over another
-  if (!isVideo(it.path) && !(other && isVideo(other.path))) E.push(other ? { label: 'Compare these 2', run: () => compareWith(it, other) }
-    : { label: 'Compare with...', title: 'Choose the second image', run: () => compareWith(it) });
+  if (!isVideo(it.path) && !(other && isVideo(other.path))) E.push(other ? { id: 'image.compare', label: 'Compare these 2', run: () => compareWith(it, other) }
+    : { id: 'image.compare', label: 'Compare with...', title: 'Choose the second image', run: () => compareWith(it) });
   E.push(
     ...(it.making ? [] : similarEntries(it.id)),  // by how it looks: any image that has a picture, whatever is known of how it was made
     '-');
   if (!look) E.push(...imageEntries(many ? sel : [it]), '-');
-  E.push({ label: 'Select all', title: 'Ctrl+A', run: selectAll }, '-',
-    ...(it.making ? [{ label: 'Open in canvas', run: () => openJob(it.making!) }]  // being made: its job, followed as it runs
-      : it.has_meta ? [{ label: 'Open in canvas', run: () => openImage(it.id) }] : []),
-    { label: 'Open full size', run: () => window.open(it.file, '_blank', 'noopener') },
-    ...(video || it.making ? [] : [{ label: 'Copy image', run: () => void copyPicture(it.file) }]),
-    { label: 'Copy file path', run: async () => copy((await ok(client.GET('/api/images/{iid}', { params: { path: { iid: it.id } } }))).full_path, 'Path') },
+  E.push({ id: 'gallery.select_all', label: 'Select all', run: selectAll }, '-',
+    ...(it.making ? [{ id: 'image.canvas', label: 'Open in canvas', run: () => openJob(it.making!) }]  // being made: its job, followed as it runs
+      : it.has_meta ? [{ id: 'image.canvas', label: 'Open in canvas', run: () => openImage(it.id) }] : []),
+    { id: 'image.open_file', label: 'Open full size', run: () => window.open(it.file, '_blank', 'noopener') },
+    ...(video || it.making ? [] : [{ id: 'image.copy_image', label: 'Copy image', run: () => void copyPicture(it.file) }]),
+    { id: 'image.copy_path', label: 'Copy file path', run: async () => copy((await ok(client.GET('/api/images/{iid}', { params: { path: { iid: it.id } } }))).full_path, 'Path') },
     '-',
-    ...(inTrash(sel) ? [{ label: n > 1 ? `Restore ${things(sel)}` : `Restore ${noun(sel)}`, run: () => restoreImages(sel) }]
-      : [{ label: n > 1 ? `Move ${things(sel)} to trash...` : 'Move to trash...', title: 'Delete', danger: true, run: (e: MenuEvent) => deleteImages(sel, e.shiftKey) }]),  // Shift held on it: deleted, as in a file manager
-    ...(more || isTouch() || inTrash(sel) ? [{ label: n > 1 ? `Delete ${things(sel)}...` : 'Delete...', title: 'Shift+Delete', danger: true, run: () => deleteImages(sel, true) }] : []));
-  showMenu(x, y, E);
+    ...(inTrash(sel) ? [{ id: 'image.restore', label: n > 1 ? `Restore ${things(sel)}` : `Restore ${noun(sel)}`, run: () => restoreImages(sel) }]
+      : [{ id: 'image.trash', label: n > 1 ? `Move ${things(sel)} to trash...` : 'Move to trash...', danger: true, run: (e: MenuEvent) => deleteImages(sel, e.shiftKey) }]),  // Shift held on it: deleted, as in a file manager
+    ...(more || isTouch() || inTrash(sel) ? [{ id: 'image.delete', label: n > 1 ? `Delete ${things(sel)}...` : 'Delete...', danger: true, run: () => deleteImages(sel, true) }] : []));
+  return E;
 }
 
 /** The menu of several cards not generated yet: what the queue's menu does for several jobs. */
-function jobsMenu(it: Card, cards: Card[], x: number, y: number) {
+function jobsActions(it: Card, cards: Card[]): MenuEntry[] {
   const ids = cards.map(c => c.making!), n = `${ids.length} jobs`;
-  showMenu(x, y, [{ label: `New task for ${n}...`, run: () => session().set({ gen: { task: it.making!, tasks: ids } }) },
+  return [{ id: 'image.new_task', label: `New task for ${n}...`, run: () => session().set({ gen: { task: it.making!, tasks: ids } }) },
     ...queueEntries(ids), ...jobEntries(ids), '-',
-    { label: `Cancel ${n}...`, danger: true, run: () => cancelJobs(cards) }]);
+    { id: 'image.trash', label: `Cancel ${n}...`, danger: true, run: () => cancelJobs(cards) }];
 }
 
 /** Right-click on card i: an unselected card is selected alone first. */
@@ -433,9 +437,27 @@ export function cardMenu(i: number, x: number, y: number, more = false) {
   if (!it) return;
   if (it.making) {  // not generated yet: its job's menu; selected with other such cards, for all their jobs
     const jobs = s.picked.has(it.id) ? items.filter(c => c.making && s.picked.has(c.id)) : [it];
-    return jobs.length > 1 ? jobsMenu(it, jobs, x, y) : taskMenu(it.making, x, y);
+    return jobs.length > 1 ? showMenu(x, y, jobsActions(it, jobs)) : taskMenu(it.making, x, y);
   }
   if (!s.picked.has(it.id)) s.set({ picked: new Set([it.id]), anchor: i });
   const picked = session().picked;
   onPicked(items.filter(c => picked.has(c.id)), all => imageMenu(it, all, x, y, more))();  // everything selected: once read
+}
+
+/** One of the menu's actions by its keys, on what they act on (targets): the current card, or the selection. A submenu
+ *  opens over the card. */
+export function runImageAction(id: string): boolean {
+  const on = targets(), it = on.find(x => x.id === session().current) ?? on[0];
+  if (!it) return false;
+  const at = () => {
+    const r = document.querySelector(`[data-gallery] [data-i="${indexOf(it.id)}"]`)?.getBoundingClientRect(), seen = r && r.bottom > 0 && r.top < innerHeight && !session().detail;
+    return seen ? { x: r.left + r.width / 3, y: Math.max(60, r.top + r.height / 4) } : { x: innerWidth / 3, y: innerHeight / 4 };
+  };
+  // these take images and ones still being made together: a selection of both is one new task, and one question
+  const both: Record<string, (all: Card[]) => unknown> = { 'image.new_task': all => newTask(it, all), 'image.trash': all => deleteImages(all), 'image.delete': all => deleteImages(all, true) };
+  if (both[id] && !lookOnly()) { onPicked(on, both[id])(); return true; }
+  const jobs = on.filter(x => x.making);
+  if (it.making) void runEntry(jobs.length > 1 ? jobsActions(it, jobs) : taskActions(it.making), id, at);
+  else onPicked(on, all => runEntry(actionsFor(it, all, true), id, at))();
+  return true;
 }

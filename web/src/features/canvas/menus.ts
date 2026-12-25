@@ -61,7 +61,7 @@ export function pasteNodes(at: [number, number], keepInputs = false) {
 
 export const canPaste = () => { try { return !!localStorage.getItem(CLIP); } catch { return false; } };
 
-async function rename(id: number) {
+export async function rename(id: number) {
   const n = graph().nodes.find(x => x.id === id);
   if (!n) return;
   const t = await askText({ title: 'Rename node', action: 'Rename', input: { label: 'Title', value: n.title || n.type } });
@@ -131,23 +131,23 @@ export function nodeMenu(id: number): MenuEntry[] {
   const ids = targets(id), n = ids.length, node = graph().nodes.find(x => x.id === id);
   const many = n > 1 ? ` ${n} nodes` : '', isSub = !!node && definitions(canvas().wf).has(node.type);
   return [
-    ...(n === 1 ? [{ label: 'Rename...', run: () => rename(id) }] : []),
-    { label: `Copy${many}`, title: 'Ctrl+C', run: () => copyNodes(ids) },
-    { label: `Duplicate${many}`, title: 'Ctrl+D', run: () => duplicate(ids) },
+    ...(n === 1 ? [{ id: 'canvas.rename', label: 'Rename...', run: () => rename(id) }] : []),
+    { id: 'canvas.copy', label: `Copy${many}`, run: () => copyNodes(ids) },
+    { id: 'canvas.duplicate', label: `Duplicate${many}`, run: () => duplicate(ids) },
     '-',
-    { label: node?.flags?.pinned ? `Unpin${many}` : `Pin${many}`, title: 'P', run: () => toggleFlag(ids, 'pinned') },
-    { label: node?.mode === BYPASSED ? `Remove bypass${many}` : `Bypass${many}`, title: 'Ctrl+B', run: () => toggleMode(ids, BYPASSED) },
-    { label: node?.mode === MUTED ? `Unmute${many}` : `Mute${many}`, title: 'Ctrl+M', run: () => toggleMode(ids, MUTED) },
+    { id: 'canvas.pin', label: node?.flags?.pinned ? `Unpin${many}` : `Pin${many}`, run: () => toggleFlag(ids, 'pinned') },
+    { id: 'canvas.bypass', label: node?.mode === BYPASSED ? `Remove bypass${many}` : `Bypass${many}`, run: () => toggleMode(ids, BYPASSED) },
+    { id: 'canvas.mute', label: node?.mode === MUTED ? `Unmute${many}` : `Mute${many}`, run: () => toggleMode(ids, MUTED) },
     '-',
-    { label: `Convert${many || ''} to subgraph`, title: 'Ctrl+Shift+E', run: () => convertToSubgraph(ids) },
-    ...(isSub && n === 1 ? [{ label: 'Open subgraph', run: () => enter(id) }, { label: 'Unpack subgraph', run: () => unpackSubgraph(id) }] : []),
-    ...(n > 1 ? [{ label: 'Align', sub: (['top', 'bottom', 'left', 'right'] as const).map(side => ({ label: side[0].toUpperCase() + side.slice(1), run: () => alignNodes(ids, side) })) }] : []),
-    { label: node?.flags?.collapsed ? `Expand${many}` : `Collapse${many}`, title: 'Alt+C', run: () => toggleFlag(ids, 'collapsed') },
+    { id: 'canvas.subgraph', label: `Convert${many || ''} to subgraph`, run: () => convertToSubgraph(ids) },
+    ...(isSub && n === 1 ? [{ id: 'canvas.enter', label: 'Open subgraph', run: () => enter(id) }, { id: 'canvas.unpack', label: 'Unpack subgraph', run: () => unpackSubgraph(id) }] : []),
+    ...(n > 1 ? [{ label: 'Align', sub: (['top', 'bottom', 'left', 'right'] as const).map(side => ({ id: `canvas.align_${side}`, label: side[0].toUpperCase() + side.slice(1), run: () => alignNodes(ids, side) })) }] : []),
+    { id: 'canvas.collapse', label: node?.flags?.collapsed ? `Expand${many}` : `Collapse${many}`, run: () => toggleFlag(ids, 'collapsed') },
     '-',
     { label: 'Color', sub: colorMenu(ids) },
     '-',
     ...(n === 1 ? pictureMenu(id) : []),
-    { label: `Delete${many}`, title: 'Delete', danger: true, run: () => deleteNodes(ids) },
+    { id: 'canvas.delete', label: `Delete${many}`, danger: true, run: () => deleteNodes(ids) },
   ];
 }
 

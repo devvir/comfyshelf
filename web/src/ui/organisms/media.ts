@@ -1,19 +1,12 @@
-// The keys every video player has, for the video on screen: Space or K play and pause, M turns the sound on and off,
-// Shift+← and Shift+→ go a second back and forward, , and . a frame back and forward (paused), Home goes to the
-// start. Plain arrows are left to the page (in a gallery they go to the next picture). fps: the video's frame rate.
-export function mediaKey(e: KeyboardEvent, v: HTMLVideoElement | null | undefined, fps?: number | null): boolean {
-  if (!v || e.ctrlKey || e.metaKey || e.altKey) return false;
-  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  const seek = (by: number) => { v.currentTime = Math.min(Math.max(0, v.currentTime + by), v.duration || 0); };
-  if ((k === ' ' || k === 'k') && !e.shiftKey) { if (v.paused) void v.play().catch(() => {}); else v.pause(); }
-  else if (k === 'm' && !e.shiftKey) v.muted = !v.muted;
-  else if (e.shiftKey && (k === 'ArrowLeft' || k === 'ArrowRight')) seek(k === 'ArrowLeft' ? -1 : 1);
-  else if ((k === ',' || k === '.') && fps) stepFrame(v, fps, k === ',' ? -1 : 1);
-  else if (k === 'Home' && !e.shiftKey) seek(-Infinity);
-  else return false;
-  e.preventDefault();
-  return true;
-}
+// What every video player does by keys, for the video on screen: play and pause, sound, a second or a frame back and
+// forward, the start. Which keys: the side panel's commands (features/detail/commands.ts).
+const seek = (v: HTMLVideoElement, by: number) => { v.currentTime = Math.min(Math.max(0, v.currentTime + by), v.duration || 0); };
+export const player = {
+  toggle: (v: HTMLVideoElement) => { if (v.paused) void v.play().catch(() => {}); else v.pause(); },
+  mute: (v: HTMLVideoElement) => { v.muted = !v.muted; },
+  second: (v: HTMLVideoElement, by: 1 | -1) => seek(v, by),
+  start: (v: HTMLVideoElement) => seek(v, -Infinity),
+};
 
 /** One frame back or forward, paused: to stop on the exact frame. The time lands in the middle of the frame, so
  * the browser shows that one and not its neighbour. */

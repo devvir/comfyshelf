@@ -360,24 +360,8 @@ Hold Alt while dropping an image to get a Load Image node instead.
 
 ## Keys
 
-Every key has a control on screen as well.
-
-| Key | Action |
-|---|---|
-| Arrows | Move the current card. → past a page's last card goes to the next page, ← before its first to the page before |
-| Shift+arrows | Select |
-| Enter | Open the side panel |
-| F | Full screen, or back to the panel |
-| Space | Open New task. With a video in the side panel: play or pause |
-| K | Play or pause a video |
-| M | Turn a video's sound on or off |
-| Shift+← and Shift+→ | With a video in the side panel: a second back or forward |
-| Home | Back to the start of a video |
-| Delete | Delete |
-| 1 to 5 | Give stars |
-| PageUp, PageDown | Next or previous layer of the stacks |
-| Alt+N | A new gallery tab |
-| Ctrl+Enter, Shift+Enter in New task | Queue at the end, or at the top |
+The arrows move through the cards, Enter opens the side panel and Space opens New task. Every key can be changed, and
+most actions of the menus can be given one: see [Shortcuts](shortcuts.md).
 
 ## Where the files go
 

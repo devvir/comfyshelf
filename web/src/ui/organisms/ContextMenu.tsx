@@ -7,17 +7,19 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Menu } from '@mantine/core';
 import { create } from 'zustand';
+import { useKeysOf } from '../../lib/shortcuts';
 import { isPhone } from '../phone';
+import s from './ContextMenu.module.css';
 
 export type MenuEvent = { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean };
 export type MenuEntry =
-  | { label: string; run: (e: MenuEvent) => void; danger?: boolean; on?: boolean; title?: string; disabled?: boolean; keep?: boolean }
-  | { label: string; sub: MenuEntry[]; title?: string; later?: Promise<MenuEntry[]> }  // later: what sub becomes once it is known (reading() meanwhile), the entry in its place from the start
+  | { id?: string /* the command it is (lib/shortcuts.ts): its keys show beside it, and run it */; label: string; run: (e: MenuEvent) => void; danger?: boolean; on?: boolean; title?: string; disabled?: boolean; keep?: boolean }
+  | { id?: string; label: string; sub: MenuEntry[]; title?: string; later?: Promise<MenuEntry[]> }  // later: what sub becomes once it is known (reading() meanwhile), the entry in its place from the start
   | { h: string }
   | '-';
 
 /** An entry whose submenu is still being read: it is there at once, and fills in while the menu is open. */
-export const reading = (label: string, later: Promise<MenuEntry[]>): MenuEntry => ({ label, sub: [{ h: 'Reading…' }], later });
+export const reading = (id: string, label: string, later: Promise<MenuEntry[]>): MenuEntry => ({ id, label, sub: [{ h: 'Reading…' }], later });
 
 const OPEN_DELAY = 220, CLOSE_DELAY = 150;  // ms: passing over an entry doesn't open its submenu
 
@@ -33,7 +35,7 @@ const inLevels = (entries: MenuEntry[]) => hasSub(entries) && (isPhone() || entr
 
 /** onLevel: how an entry with a submenu opens it in place (none: it opens beside the menu). */
 function Entries({ entries, onLevel }: { entries: MenuEntry[]; onLevel?: (e: { label: string; sub: MenuEntry[] }) => void }) {
-  const off = useClosed();
+  const off = useClosed(), keysOf = useKeysOf();
   return <>{entries.map((e, i) => e === '-' ? <Menu.Divider key={i} />
     : 'h' in e ? <Menu.Label key={i}>{e.h}</Menu.Label>
     : 'sub' in e && onLevel ? <Menu.Item key={i} closeMenuOnClick={false} aria-haspopup="menu" rightSection="›" onClick={() => onLevel(e)}>{e.label}</Menu.Item>
@@ -41,7 +43,7 @@ function Entries({ entries, onLevel }: { entries: MenuEntry[]; onLevel?: (e: { l
         <Menu.Sub.Target><Menu.Sub.Item title={e.title || e.label}>{e.label}</Menu.Sub.Item></Menu.Sub.Target>
         <Menu.Sub.Dropdown data-context-menu miw={200} style={{ ...scroll(e.sub), ...off }}><Entries entries={e.sub} /></Menu.Sub.Dropdown>
       </Menu.Sub>
-    : <Menu.Item key={i} title={e.title || e.label} disabled={e.disabled} data-danger={e.danger || undefined} closeMenuOnClick={!e.keep}
+    : <Menu.Item key={i} title={e.title || e.label} disabled={e.disabled} rightSection={keysOf(e.id) && <span aria-hidden className={s.keys} data-keys={keysOf(e.id)} />} aria-keyshortcuts={keysOf(e.id)} data-danger={e.danger || undefined} closeMenuOnClick={!e.keep}
         color={e.on ? 'amber' : undefined} leftSection={e.on ? '●' : undefined}
         onClick={ev => e.run(ev)}
         onKeyDown={ev => {
@@ -62,7 +64,7 @@ export function showMenu(x: number, y: number, entries: MenuEntry[]) {
   useMenu.setState({ at, entries });
   for (const e of entries) if (typeof e === 'object' && 'sub' in e && e.later) void e.later.catch(() => []).then(sub => {
     const now = useMenu.getState();
-    if (now.at === at) useMenu.setState({ entries: now.entries.map(x => x === e ? { label: e.label, title: e.title, sub: sub.length ? sub : [{ h: 'None' }] } : x) });
+    if (now.at === at) useMenu.setState({ entries: now.entries.map(x => x === e ? { id: e.id, label: e.label, title: e.title, sub: sub.length ? sub : [{ h: 'None' }] } : x) });
   });
 }
 /** Under an element (a toolbar button). */

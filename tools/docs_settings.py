@@ -56,6 +56,8 @@ def _default(path: str, f) -> str:
 def tables() -> str:
     out, page, sec = [], None, None
     for path, (pcls, sf, _n, f) in prefs.FIELDS.items():
+        if pcls.model_config["json_schema_extra"]["place"] not in ("settings", "tools"):
+            continue  # set in a window of its own, which has a page of the guide (Shortcuts)
         if pcls.model_config["title"] != page:
             page, sec = pcls.model_config["title"], None
             where = "Tools" if pcls.model_config["json_schema_extra"]["place"] == "tools" else "Settings"

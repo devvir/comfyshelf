@@ -1,4 +1,5 @@
 // Molecules: a few atoms that work as one unit (a form row, a picker, the queue button).
+export { KeysField } from './KeysField';
 export { FormGrid, FormRow, type FormRowProps } from './Form';
 export { Collapsible } from './Collapsible';
 export { EngineNotice, type EngineConn } from './EngineNotice';

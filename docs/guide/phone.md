@@ -132,3 +132,5 @@ notifications, **Keep browser shortcuts inside ComfyShelf**, is on unless you tu
 Some keys only reach the page in the installed app, in its own window. There, Ctrl+W and Ctrl+T do what Alt+W and
 Alt+T do, Ctrl+Tab and Ctrl+Shift+Tab move between tabs, and Ctrl+N does nothing. In a browser tab these keys stay
 the browser's. Alt+Tab and your system's own keys are never the page's.
+
+All of these can be changed in [Shortcuts](shortcuts.md).
