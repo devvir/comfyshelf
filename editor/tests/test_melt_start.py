@@ -40,12 +40,18 @@ def test_a_run_that_never_begins_is_started_again(tmp_path, monkeypatch, dud):
     assert os.path.exists(out) and runs() == 3
 
 
+def test_a_notice_from_a_run_that_never_began_does_not_end_the_render(tmp_path):
+    go, out, _ = melt(tmp_path, "error", "work")
+    go()
+    assert os.path.exists(out)
+
+
 @pytest.mark.parametrize("fault, says", [("error", "No such filter"), ("crash", "without saying why")])
-def test_a_run_that_fails_for_a_reason_is_not_repeated(tmp_path, fault, says):
+def test_a_run_that_fails_for_a_reason_says_it(tmp_path, fault, says):
     go, _, runs = melt(tmp_path, fault)
     with pytest.raises(RuntimeError, match=says):
         go()
-    assert runs() == 1
+    assert runs() == render.STARTS  # what a run says may be a library's notice, not why it did not begin: the last one's word counts
 
 
 def test_runs_that_never_begin_end_in_an_error(tmp_path):

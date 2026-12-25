@@ -1,6 +1,7 @@
 """The renderer port made with `melt`: the project is compiled to MLT XML in a working folder and rendered by a melt
 process, whose progress lines are read as it goes. Encoding settings are given by whoever builds it, so a host can
 choose a hardware encoder."""
+import logging
 import os
 import re
 import subprocess
@@ -17,6 +18,8 @@ from .idle import Idle
 from .motion import Motion
 from .transitions import BUILDERS
 
+log = logging.getLogger(__name__)
+
 FINAL = {"vcodec": "libx264", "crf": "18", "preset": "medium", "pix_fmt": "yuv420p", "acodec": "aac", "ab": "192k",
          "movflags": "+faststart"}
 PREVIEW = {"vcodec": "libx264", "crf": "26", "preset": "ultrafast", "pix_fmt": "yuv420p", "acodec": "aac", "ab": "128k"}
@@ -24,7 +27,7 @@ PERCENT = re.compile(rb"percentage:\s*(\d+)")
 NOISE = (b"LADSPA", b"Current Frame", b"deprecated pixel format")
 # melt can fail to begin. Up to MLT 7.30 its encoder's thread is started before the encoder is marked as running, and a
 # thread that looks first takes itself for stopped: melt then ends at once with nothing written, or waits for ever.
-# Such a run has made no progress and is started again, this many times in all. (Fixed in MLT after 7.30.)
+# Any run that made no progress is started again, this many times in all. (Fixed in MLT after 7.30.)
 STARTS = 6
 STUCK = 3.0  # seconds without any work, before the first frame, that mean melt is waiting for ever
 
@@ -174,8 +177,11 @@ class MeltRenderer:
             proc.stderr.close()
         if proc.returncode == 0 and os.path.exists(out) and os.path.getsize(out):
             return True
-        if proc.returncode == 0 and not began and not last_try and not self._said(err):
+        # nothing rendered: started again, whatever was said meanwhile. A run that never began can still have written a
+        # library's notice, which says nothing about it; an error of the project's own is said again by the last run
+        if not began and not last_try:
             return False
+        log.warning("melt ended with %s and no file: %s", proc.returncode, " | ".join(self._said(err)[-20:]) or "nothing said")
         raise RuntimeError(self._failure(err))
 
     @staticmethod
@@ -187,7 +193,7 @@ class MeltRenderer:
     @classmethod
     def _failure(cls, err: bytes) -> str:
         said = cls._said(err)
-        return "The render failed: " + (said[-1] if said else "melt stopped without saying why.")
+        return "The render failed: " + (" ".join(said[-3:]) if said else "melt stopped without saying why.")
 
 
 class _Never:
