@@ -633,6 +633,13 @@ def connect() -> sqlite3.Connection:
     return c
 
 
+def begin(c: sqlite3.Connection) -> None:
+    """The turn to write, taken before reading what a write is decided by: nobody else changes it in between. Until
+    the caller commits. A connection that is already writing has it."""
+    if not c.in_transaction:
+        c.execute("BEGIN IMMEDIATE")
+
+
 META_COLS = ("family", "model", "model_file", "seed", "steps", "cfg", "sampler", "scheduler", "denoise",
              "positive", "positive_g", "positive_l", "negative", "prompt_hash", "gen_w", "gen_h")
 

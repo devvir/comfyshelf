@@ -102,6 +102,7 @@ def new_image(c: sqlite3.Connection, path: Path, sha: str, st, profile: int, tol
     vals.update(sha256=sha, size=st.st_size, mtime_ns=st.st_mtime_ns, path=str(path), missing=IMG.PRESENT, width=w, height=h,
                 made_at=st.st_mtime, first_seen=now, last_seen=now, parse_error=err, graph_json=graph_json, gen_sig=sig, profile=profile,
                 job=job_of(c, path), kind=media.kind(path), duration=media.duration(path))
+    db.begin(c)  # whether a queued row waits for it, and what is written then: one step (placeholders.sync adds and drops those rows)
     iid = placeholders.arrived(c, sig, profile, vals)  # its job's queued row, which becomes it, values and all
     ours = iid is not None
     if not ours:

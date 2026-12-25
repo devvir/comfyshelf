@@ -71,38 +71,60 @@ def _insert(c: sqlite3.Connection, row) -> int:
     return cur.lastrowid
 
 
-def sync(c: sqlite3.Connection) -> bool:
-    """The rows as the running jobs are now: one for each job running (or done less than ARRIVES_WITHIN ago, its
-    file on its way), none for anything else. True when something changed."""
-    from . import events
+def _due(c: sqlite3.Connection) -> tuple[list, list]:
+    """(the running jobs that need a row, the rows with nothing left to wait for)."""
+    from .jobqueue import MAKES_CARD
+    # a job of a second or two may have its file in before its first tick: its image is there, and needs no row
+    add = c.execute(f"""SELECT q.rowid AS card, q.*, {SIG} FROM queue q WHERE q.state = '{JOB.RUNNING}' AND {MAKES_CARD}
+                        AND NOT EXISTS (SELECT 1 FROM images i WHERE i.sha256 = '{PREFIX}' || q.id)
+                        AND NOT EXISTS (SELECT 1 FROM images i WHERE i.job = q.id AND i.missing != {QUEUED})""").fetchall()
+    drop = c.execute(f"""SELECT i.id, i.profile, i.sha256, (SELECT q.state FROM queue q WHERE q.id = substr(i.sha256, {len(PREFIX) + 1})) AS state,
+                         (SELECT q.rowid FROM queue q WHERE q.id = substr(i.sha256, {len(PREFIX) + 1})) AS card
+                         FROM images i WHERE i.missing = {QUEUED} AND (NOT EXISTS (
+                           SELECT 1 FROM queue q WHERE q.id = substr(i.sha256, {len(PREFIX) + 1})
+                           AND (q.state = '{JOB.RUNNING}' OR (q.state = '{JOB.DONE}' AND q.finished_at > ?)))
+                         OR EXISTS (SELECT 1 FROM images j WHERE j.job = substr(i.sha256, {len(PREFIX) + 1}) AND j.missing != {QUEUED}))""",
+                     (time.time() - ARRIVES_WITHIN,)).fetchall()  # (the last: its job's image came in some other way)
+    return add, drop
+
+
+def _apply(c: sqlite3.Connection, add: list, drop: list) -> tuple[dict, dict, dict, dict]:
+    """The rows added and dropped, for each space, and the cards they had and have (what sync says of them)."""
     # was: [the card it had, the card it has now] for each job that changed card: a waiting job's (waiting.py) and the
     # row of the image it is generating. The page moves its side panel and its selection from one to the other
     added: dict[int, list[int]] = {}
     was: dict[int, list[list[int]]] = {}
-    from .jobqueue import MAKES_CARD
-    # a job of a second or two may have its file in before its first tick: its image is there, and needs no row
-    for row in c.execute(f"""SELECT q.rowid AS card, q.*, {SIG} FROM queue q WHERE q.state = '{JOB.RUNNING}' AND {MAKES_CARD}
-                             AND NOT EXISTS (SELECT 1 FROM images i WHERE i.sha256 = '{PREFIX}' || q.id)
-                             AND NOT EXISTS (SELECT 1 FROM images i WHERE i.job = q.id AND i.missing != {QUEUED})""").fetchall():
+    for row in add:
         new = _insert(c, row)
         added.setdefault(row["profile"], []).append(new)
         was.setdefault(row["profile"], []).append([-row["card"], new])
     gone: dict[int, list[int]] = {}
     back: dict[int, list[list[int]]] = {}
-    for r in c.execute(f"""SELECT i.id, i.profile, i.sha256, (SELECT q.state FROM queue q WHERE q.id = substr(i.sha256, {len(PREFIX) + 1})) AS state,
-                           (SELECT q.rowid FROM queue q WHERE q.id = substr(i.sha256, {len(PREFIX) + 1})) AS card
-                           FROM images i WHERE i.missing = {QUEUED} AND (NOT EXISTS (
-                             SELECT 1 FROM queue q WHERE q.id = substr(i.sha256, {len(PREFIX) + 1})
-                             AND (q.state = '{JOB.RUNNING}' OR (q.state = '{JOB.DONE}' AND q.finished_at > ?)))
-                           OR EXISTS (SELECT 1 FROM images j WHERE j.job = substr(i.sha256, {len(PREFIX) + 1}) AND j.missing != {QUEUED}))""",
-                           (time.time() - ARRIVES_WITHIN,)).fetchall():  # its job's image came in some other way: the row has nothing to wait for
+    for r in drop:
         _drop(c, r["id"], r["sha256"], r["profile"], waits=r["state"] == JOB.WAITING)
         gone.setdefault(r["profile"], []).append(r["id"])
         if r["state"] == JOB.WAITING and r["card"] is not None:  # back in line: its card is the waiting job's again
             back.setdefault(r["profile"], []).append([r["id"], -r["card"]])
+    return added, was, gone, back
+
+
+def sync(c: sqlite3.Connection) -> bool:
+    """The rows as the running jobs are now: one for each job running (or done less than ARRIVES_WITHIN ago, its
+    file on its way), none for anything else. True when something changed."""
+    from . import db, events
+    if not any(_due(c)):  # nearly every tick: nothing to write, so nobody's turn is taken
+        return False
+    # read again with the turn to write: a job's file that arrived meanwhile (the scanner's, on another thread) has
+    # turned the row into its image, which must not be dropped, nor given a second row
+    db.begin(c)
+    try:
+        added, was, gone, back = _apply(c, *_due(c))
+        c.commit()
+    except BaseException:
+        c.rollback()
+        raise
     if not added and not gone:
         return False
-    c.commit()
     told = events.origin.set(None)  # the queue's doing, whoever's request ran this: every page reads its gallery again
     try:
         for profile, ids in added.items():
