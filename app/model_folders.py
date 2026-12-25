@@ -14,7 +14,8 @@ import logging
 import os
 from pathlib import Path
 
-from . import db, families, media, shelf
+from . import db, families, media, traits
+from .traits import user
 
 log = logging.getLogger("comfyshelf.models")
 
@@ -55,13 +56,12 @@ def _companions(src: Path) -> list[Path]:
             and p.suffix.lower() not in MODEL]
 
 
-def place(c, root: Path, kind: str, name: str, over: dict | None = None, known: dict | None = None) -> str | None:
+def place(c, root: Path, kind: str, name: str, book: traits.Book | None = None) -> str | None:
     """One file directly in a kind's folder, into its family's folder when its family is known: its new path in the
     models folder (diffusion_models/Wan/x.safetensors), or None when it stays."""
-    over = shelf.family_overrides(c) if over is None else over
-    known = shelf.known_families(c) if known is None else known
-    family, _how = shelf.family_source(name, over, known)
-    if not family or family == shelf.NOT_A_MODEL:
+    book = book or traits.Book(c)
+    family, how = book.family(name)
+    if not family or family == traits.NOT_A_MODEL:
         return None
     rel = f"{folder_for(family, name)}/{name}"
     src = root / kind / name
@@ -88,9 +88,9 @@ def place(c, root: Path, kind: str, name: str, over: dict | None = None, known: 
                 os.replace(p, dest.parent / p.name)
         os.replace(src, dest)
         log.info("moved %s/%s into %s", kind, name, rel)
-    if name in over:  # the family you said goes with the file (each kind's files are named from their kind's folder)
-        shelf.set_family(c, rel, over[name])
-        shelf.set_family(c, name, None)
+    if how == "set":  # the family you said goes with the file (each kind's files are named from their kind's folder)
+        user.set_family(c, rel, family)
+        user.set_family(c, name, None)
     return f"{to}/{rel}"
 
 
@@ -101,7 +101,7 @@ def tidy(root: Path | None, c=None) -> int:
     if not root or not root.is_dir():
         return 0
     c = c or db.connect()
-    over, known = shelf.family_overrides(c), shelf.known_families(c)
+    book = traits.Book(c)
     n = 0
     for kind in KINDS:
         top = root / kind
@@ -110,7 +110,7 @@ def tidy(root: Path | None, c=None) -> int:
         for p in sorted(top.iterdir()):
             if p.is_file() and not p.is_symlink() and p.suffix.lower() in MODEL:
                 try:
-                    if place(c, root, kind, p.name, over, {} if kind == "loras" else known):  # images tell a model's family, not a LoRA's
+                    if place(c, root, kind, p.name, book):
                         n += 1
                 except OSError as e:  # a file in use elsewhere, a read-only folder: it stays where it is
                     log.warning("could not move %s/%s: %s", kind, p.name, e)

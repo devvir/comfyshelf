@@ -1,5 +1,6 @@
 """What a template's window offers for its model settings (routes/applying.py)."""
 from app.routes import applying
+from app.traits import user
 
 
 def test_a_low_noise_setting_follows_the_high_noise_one_and_files_go_by_their_aliases(monkeypatch):
@@ -12,8 +13,6 @@ def test_a_low_noise_setting_follows_the_high_noise_one_and_files_go_by_their_al
     assert "follows" not in s[0] and "follows" not in s[2]
     assert s[1]["follows"] == {"setting": "Wan high-noise model", "pairs": {files[0]: files[1], files[2]: files[3]}}  # none for the one alone
     monkeypatch.setattr(applying.db, "aliases", lambda c: {("model", "Remix_high_v3"): "Remix High", ("lora", "x"): "X"})
-    monkeypatch.setattr(applying.shelf_mod, "family_overrides", lambda c: {})
-    monkeypatch.setattr(applying.shelf_mod, "known_families", lambda c: {})
     applying._named(None, s)
     assert s[0]["labels"] == {files[2]: "Remix High"} and "labels" not in s[2]
 
@@ -21,8 +20,7 @@ def test_a_low_noise_setting_follows_the_high_noise_one_and_files_go_by_their_al
 def test_a_model_setting_offers_its_family_s_models_only(monkeypatch):
     """A Wan template's model setting listed every diffusion model the engine has (Kandinsky, LTX, Krea...)."""
     monkeypatch.setattr(applying.db, "aliases", lambda c: {})
-    monkeypatch.setattr(applying.shelf_mod, "family_overrides", lambda c: {"odd name.safetensors": applying.shelf_mod.family_source("Wan/x.safetensors", {}, {})[0]})
-    monkeypatch.setattr(applying.shelf_mod, "known_families", lambda c: {})
+    monkeypatch.setattr(user, "families", lambda c: {"odd name.safetensors": "wan"})
     files = ["Kandinsky 5/kandinsky5lite_i2v_5s.safetensors", "LTX/ltx-2.5-22b-distilled.safetensors", "Wan/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors",
              "Wan2.2-Remix-HIGH-Q6_K.gguf", "odd name.safetensors", "who knows.safetensors"]
     s = [{"name": "Wan high-noise model", "kind": "COMBO", "value": files[2], "options": list(files), "_model": True},

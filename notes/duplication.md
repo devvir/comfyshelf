@@ -59,10 +59,9 @@ the Queue's task names said before, so New task saw a ControlNet picture as imag
   `pipeline.py`, `model_folders.py`, `routes/applying.py`. Some read the user's corrections in Tools > Models and
   some do not.
 
-Status: done. `families.guess` is the one guess by path (folder, name, then Wan's patterns, which three callers
-added by hand and two forgot); `shelf.family_source` adds what the user set and what the images say, and
-`shelf.family_of(c, file)` asks it. Callers with the database use the second (New task's defaults now follow a
-family the user set); the rest use the guess. `tests/test_family_guess.py` pins it.
+Status: done. Owner: `app/traits`, for all of what a model file is (its family, what it makes, what a video model starts
+from, which of a pair it is), with one file per source: what the user set, the path (`families.guess`), the workflows,
+the images. `tests/test_traits.py` pins it, and fails when something else tells these from a name.
 
 ## 5. Counting and naming things in sentences, on the page
 

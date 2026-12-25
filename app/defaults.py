@@ -3,7 +3,7 @@ video model". Set in Library > Models (Use by default). A template, a Convert to
 needs a model of that family and kind starts on yours instead of the file the template names; the template is left
 as it is, and its list still offers every model.
 
-What a model makes is makes.of (what you said, else what its templates and name say): a model is the default for
+What a model makes is its traits' (app/traits: what you said, else what its templates and name say): a model is the default for
 each kind it makes, and a slot is filled by the default for the first kind its own file makes that has one. For a
 Wan 2.2 pair the high-noise file is chosen; its low-noise file comes with it (families.low_partner).
 
@@ -11,7 +11,7 @@ The order, where a template's model is chosen (follow.choose, generate.choose): 
 to was made with (extending a video: the same model), then your default, then the template's own file."""
 from __future__ import annotations
 
-from . import db, families
+from . import db, families, traits
 
 SET = "default:"  # settings key prefix: "default:<family>:<kind>" -> the model file
 
@@ -44,17 +44,15 @@ def choose(c, file: str, family: str, kinds: list[str], on: bool) -> None:
 def for_slot(c, file: str, have: list[str], picks: dict[tuple[str, str], str] | None = None) -> str | None:
     """The default to use in place of a template's own model file: of its family, for the first kind it makes that has
     one, and among the engine's files (have). None: no default, or it is that file already."""
-    from . import makes
     picks = chosen(c) if picks is None else picks
     if not picks:
         return None
-    from . import shelf
-    fam = shelf.family_of(c, file)  # what the user set counts (Library > Models)
-    if not fam:
+    book = traits.Book(c)
+    own = book.of(file)
+    if not own.family:
         return None
-    kinds, _how = makes.of(file, fam, makes.overrides(c))
-    for k in kinds:
-        pick = picks.get((fam, k))
-        if pick and pick != file and families.present(pick, have) and families.noise_role(pick) == families.noise_role(file):
+    for k in own.kinds:
+        pick = picks.get((own.family, k))
+        if pick and pick != file and families.present(pick, have) and book.of(pick).half == own.half:
             return pick
     return None

@@ -93,11 +93,12 @@ def encode(g: Graph, clip: Out, src: dict, size: tuple[int, int]) -> tuple[Out, 
     return pos[0], g.add("CLIPTextEncode", text=m["negative"] or "", clip=clip)[0]
 
 
-def other_model(g: Graph, src: dict, p: Parts, file: str, loras: list[dict], sampling: dict, size: tuple[int, int]) -> Parts:
+def other_model(g: Graph, src: dict, p: Parts, file: str, loras: list[dict], sampling: dict, size: tuple[int, int],
+                family: str) -> Parts:
     """Another checkpoint does the pass: its model, its encoder typing the image's prompt, its VAE, its sampling."""
     model, clip, vae = checkpoint(g, file, loras)
     pos, neg = encode(g, clip, src, size)
-    return replace(p, model=model, clip=clip, vae=vae, positive=pos, negative=neg, family=families.of_file(file) or "sdxl",
+    return replace(p, model=model, clip=clip, vae=vae, positive=pos, negative=neg, family=family or "sdxl",
                    sampling={**p.sampling, **sampling})
 
 

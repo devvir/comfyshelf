@@ -194,8 +194,8 @@ def refine(folder_family: str, file: str) -> str:
 def guess(name: str | None) -> tuple[str | None, str | None]:
     """A model or LoRA file's family as its path tells it, and how: (family, "folder" or "name"), (None, None) when
     it does not. A folder that names one first (Chroma/, SDXL/, Pony/...), then the file name; then the families
-    without picture recipes (Wan), by folder or name. The one guess by name: shelf.family_source adds what the user
-    set and what the images say."""
+    without picture recipes (Wan), by folder or name. The one guess by name: app/traits adds what the user set and what
+    the images say."""
     parts = (name or "").replace("\\", "/").split("/")
     for folder in parts[:-1]:
         fam = match(folder)
@@ -302,13 +302,6 @@ def recipe_model(family: str, name: str) -> str:
     return _index()["recipes"][f"{family}/{name}"]["model"]
 
 
-def fitting(family: str, model: str | None, names: list[str]) -> list[str]:
-    """Workflow names with the ones meant for this model file first (Flux schnell, Z-Image base...)."""
-    fits = FAMILIES[family].fits if family in FAMILIES else {}
-    base = (model or "").replace("\\", "/").rsplit("/", 1)[-1].lower()
-    return sorted(names, key=lambda n: not (n in fits and re.search(fits[n], base)))
-
-
 def native_area(family: str) -> int:
     """Pixels per image the family's main recipe makes."""
     from .anatomy import Anatomy
@@ -383,24 +376,6 @@ def _as_low(word: str) -> str:
     if key == "highnoise" and not sep:
         low = "low" + ("Noise" if word[4].isupper() else "noise")
     return low.upper() if word.isupper() and len(word) > 1 else low.capitalize() if word[0].isupper() else low
-
-
-def video_kind(file: str | None) -> str | None:
-    """What a Wan video model starts from, told by its file name: "t2v" (text), "i2v" (a picture), or None when the
-    name does not say or says both (a page for both kinds, the 5B TI2V model)."""
-    s = (file or "").replace("\\", "/").rsplit("/", 1)[-1].lower().replace("ti2v", "")
-    kinds = {k for k in ("t2v", "i2v") if k in s}
-    return kinds.pop() if len(kinds) == 1 else None
-
-
-def video_kind_warning(model: str | None, workflow_model: str | None) -> str | None:
-    """A warning when the model and the workflow start from different things (text, a picture)."""
-    m, w = video_kind(model), video_kind(workflow_model)
-    if not m or not w or m == w:
-        return None
-    if m == "t2v":
-        return "This model makes videos from text only. This workflow starts from a picture. Pick a model with I2V in its name."
-    return "This model makes videos from a picture. This workflow starts from text only. Pick a model with T2V in its name."
 
 
 _LOW_WORD = re.compile(r"low[-_ ]?noise|low|ln|lo|l", re.I)

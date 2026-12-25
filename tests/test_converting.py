@@ -195,17 +195,18 @@ def test_a_batch_makes_each_picture_s_own_video(env, monkeypatch):  # noqa: F811
 
 
 def test_a_wan_high_noise_model_brings_its_own_low_noise_file(env, monkeypatch):  # noqa: F811
-    from app import families
+    from app import families, traits
     have = ["wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors", "smoothMixWan2214B_i2vV20Low.safetensors", "wan22Enhanced_nsfwFASTMOVEV2Q8L.gguf"]
     assert families.low_partner("smoothMixWan2214B_i2vV20High.safetensors", have) == "smoothMixWan2214B_i2vV20Low.safetensors"
     assert families.low_partner("wan22Enhanced_nsfwFASTMOVEV2Q8H.gguf", have) == "wan22Enhanced_nsfwFASTMOVEV2Q8L.gguf"
     assert families.low_partner("NSFW V2 Q8 High.gguf", ["NSFW V2 Q8 Low.gguf"]) == "NSFW V2 Q8 Low.gguf"
     assert families.low_partner("model_hot.safetensors", ["model_lot.safetensors"]) is None  # a word, not a pair
     # a model for text in a workflow that starts from a picture (or the other way): told by the file names
-    assert families.video_kind("smoothMixWan2214B_t2vV40High.safetensors") == "t2v" and families.video_kind("wan22RemixT2VI2V_x.safetensors") is None
-    assert families.video_kind_warning("smoothMixWan2214B_t2vV40High.safetensors", "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors")
-    assert not families.video_kind_warning("smoothMixWan2214B_i2vV20High.safetensors", "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors")
-    assert not families.video_kind_warning("wan2.2_ti2v_5B_fp16.safetensors", "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors")
+    book = traits.Book(None)
+    assert book.of("smoothMixWan2214B_t2vV40High.safetensors").starts_from == "t2v" and book.of("wan22RemixT2VI2V_x.safetensors").starts_from is None
+    assert book.mismatch("smoothMixWan2214B_t2vV40High.safetensors", "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors")
+    assert not book.mismatch("smoothMixWan2214B_i2vV20High.safetensors", "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors")
+    assert not book.mismatch("wan2.2_ti2v_5B_fp16.safetensors", "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors")
     root, fc, client = env
     _has_wan(monkeypatch)
     real = client.combo

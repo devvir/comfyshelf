@@ -16,9 +16,8 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import anatomy, canvas, comfy, nodes_needed, comfymeta, context, db, encoders, engine_files, families, inpaint, jobqueue, jobvalues, loading, made, may, media, templates, users, workflow
+from .. import anatomy, canvas, comfy, nodes_needed, comfymeta, context, db, encoders, engine_files, families, inpaint, jobqueue, jobvalues, loading, made, may, media, templates, traits, users, workflow
 from .. import graph as graph_mod
-from .. import shelf as shelf_mod
 from .. import schemas as S
 from ..states import IMG
 from ..generate import MAX_JOBS, GenError, parse_seed_spec, random_seeds
@@ -212,11 +211,11 @@ def _field(node: dict | None, name: str) -> str:
     return "vae" if node["type"] in anatomy.VAE_LOADERS else _FIELDS.get(name, "")
 
 
-def _settings(wf: dict, defs, template: dict | None = None) -> list[dict]:
+def _settings(wf: dict, defs, template: dict | None = None, book: traits.Book | None = None) -> list[dict]:
     """The settings on the box: each one's name, kind and value, with what its widget inside allows. template: the
     template as written, when wf has other models in it (the file's own, app/follow.py): a model setting offers the
     files of the kind the template's own model is (text or picture to video), whatever the value now is."""
-    found = _box(wf)
+    found, book = _box(wf), book or traits.Book(None)
     if not found:
         return []
     box, sub = found
@@ -236,12 +235,12 @@ def _settings(wf: dict, defs, template: dict | None = None) -> list[dict]:
             more = dict(canvas.input_specs(defs(gguf))).get(node["inputs"][link["target_slot"]]["name"])
             more = (more[0] if more and isinstance(more[0], list) else canvas._spec_options(more).get("options") or []) if more else []
             options = [*options, *(x for x in more if x not in options)]
-        role = families.noise_role(value) if options is not None and node and node["type"] in ("UNETLoader", "UnetLoaderGGUF") else None
+        role = book.of(value).half if options is not None and node and node["type"] in ("UNETLoader", "UnetLoaderGGUF") else None
         if role:  # one of a Wan 2.2 pair: only the files of that role (a low-noise step draws detail; a high-noise model cannot),
             # and of the same kind when the name says it (an image-to-video model takes a picture a text-to-video step has not)
             # (a file for both kinds, such as a T2V_I2V finetune, says nothing: the template's own file does)
-            makes = families.video_kind(value) or families.video_kind(written.get(i["name"]))
-            options = [x for x in options if x == value or (families.noise_role(str(x)) == role and (makes is None or families.video_kind(str(x)) in (makes, None)))]
+            starts = book.of(value).starts_from or book.of(written.get(i["name"])).starts_from
+            options = [x for x in options if x == value or (book.of(str(x)).half == role and (starts is None or book.of(str(x)).starts_from in (starts, None)))]
         out.append({"name": i["name"], "kind": kind, "value": value, "options": options, "multiline": bool(o.get("multiline")),
                     "min": o.get("min"), "max": o.get("max"), "step": o.get("step"),
                     "field": _field(node, node["inputs"][link["target_slot"]]["name"] if node else ""),
@@ -332,7 +331,7 @@ def _starting(c, wf: dict, defs, iid: int, artifact: int | None, retry: bool, te
     """The settings as they start for this file, and the seed of the try made again (Retry: This same seed). The
     window shows these; queueing uses them for every setting the window did not change, so what was shown is what
     runs: the file's latest prompt (each file's own, for several), a try's own values when it is made again."""
-    out = _settings(wf, defs, template)
+    out = _settings(wf, defs, template, traits.Book(c))
     found = _box(wf)
     was = _box_values(c, iid, found[0]["type"]) if retry and found else {}
     picked = ((wf.get("extra") or {}).get("shelf") or {}).get("points") or []
@@ -359,7 +358,7 @@ def _named(c, settings: list[dict]) -> None:
     everywhere else."""
     al = db.aliases(c)
     by = {comfymeta.strip_ext(str(name)).replace("\\", "/").rsplit("/", 1)[-1]: alias for (_kind, name), alias in al.items() if alias}
-    over, known = shelf_mod.family_overrides(c), shelf_mod.known_families(c)
+    book = traits.Book(c)
     for s in settings:
         model = s.pop("_model", False)
         if s["kind"] != "COMBO":
@@ -367,9 +366,9 @@ def _named(c, settings: list[dict]) -> None:
         if model and isinstance(s.get("value"), str):
             # a model's setting offers the models of the family the template is for (and those whose family cannot
             # be told): a Wan template does not list every diffusion model the engine has
-            fam = shelf_mod.family_source(s["value"], over, known)[0]
+            fam = book.family(s["value"])[0]
             if fam:
-                s["options"] = [o for o in s.get("options") or [] if o == s["value"] or shelf_mod.family_source(str(o), over, known)[0] in (fam, "")]
+                s["options"] = [o for o in s.get("options") or [] if o == s["value"] or book.family(str(o))[0] in (fam, "")]
         labels = {str(o): by[k] for o in s.get("options") or [] if (k := comfymeta.strip_ext(str(o)).replace("\\", "/").rsplit("/", 1)[-1]) in by}
         if labels:
             s["labels"] = labels
@@ -456,7 +455,7 @@ def _followed(c, wf: dict, iid: int, artifact: int | None, defs) -> dict:
     from .. import defaults, follow
     picks = defaults.chosen(c) if c is not None else {}
     default = (lambda f, have: defaults.for_slot(c, f, have, picks)) if picks else None
-    return follow.apply(wf, follow.choose(wf, defs, _source_of(c, iid, artifact), default))
+    return follow.apply(wf, follow.choose(wf, defs, _source_of(c, iid, artifact), default, traits.Book(c)))
 
 
 def _source_of(c, iid: int, artifact: int | None) -> dict | None:

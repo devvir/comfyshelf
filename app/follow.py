@@ -11,7 +11,7 @@ In order, for each model a template's loader names:
 What is left is missing, and the window offers it for download."""
 from __future__ import annotations
 
-from . import canvas, families, loading, media
+from . import canvas, families, loading, media, traits
 
 UNET = ("UNETLoader", "UnetLoaderGGUF")
 MODEL_FILE = media.MODEL_EXT  # (media.py)
@@ -36,21 +36,19 @@ def _pair(files: list[str]) -> tuple[str, str] | None:
     return None
 
 
-def _family(f: str) -> str | None:
-    return families.of_file(f)
-
-
-def _same_kind(a: str, b: str) -> bool:
+def _same_kind(book: traits.Book, a: str, b: str) -> bool:
     """Both of one family, neither made for what the other is not (a text-to-video model for a picture's template)."""
-    return _family(a) is not None and _family(a) == _family(b) and not families.video_kind_warning(a, b)
+    return bool(book.of(a).family) and book.of(a).family == book.of(b).family and not book.mismatch(a, b)
 
 
 MODEL_SLOTS = (*UNET, "CheckpointLoaderSimple")  # the loaders of a main model, whose file a default can take (defaults.py)
 
 
-def choose(wf: dict, defs, source: dict | None, default=None) -> dict[str, str]:
+def choose(wf: dict, defs, source: dict | None, default=None, book: traits.Book | None = None) -> dict[str, str]:
     """{template's file: the file to use instead}, for the template's model loaders (see the module's order).
-    default(file, have): your default in place of a template's own model file (defaults.for_slot), or None."""
+    default(file, have): your default in place of a template's own model file (defaults.for_slot), or None.
+    book: what the models are; without one, told by their paths alone."""
+    book = book or traits.Book(None)
     slots = []  # (file, the engine's files for that input)
     for n in _nodes(wf):
         d = defs(n.get("type")) or {}
@@ -69,19 +67,19 @@ def choose(wf: dict, defs, source: dict | None, default=None) -> dict[str, str]:
     theirs = _pair(_source_unets(source))
     have_unets = sorted({h for _, hv in unets for h in hv})
     # a template with one half of a pair only (Redraw: the low-noise model draws detail): that half of the file's own pair
-    half = [f for f, _ in unets if families.noise_role(f)] if not mine else []
+    half = [f for f, _ in unets if book.of(f).half] if not mine else []
     if len(half) == 1:
-        role = families.noise_role(half[0])
-        same = next((x for x in _source_unets(source) if families.noise_role(x) == role), None)
-        if same and same != half[0] and _same_kind(same, half[0]) and families.present(same, have_unets):
+        role = book.of(half[0]).half
+        same = next((x for x in _source_unets(source) if book.of(x).half == role), None)
+        if same and same != half[0] and _same_kind(book, same, half[0]) and families.present(same, have_unets):
             out[half[0]] = same
     picked = default(mine[0], have_unets) if mine and default else None
-    if mine and theirs and _same_kind(theirs[0], mine[0]) and all(families.present(f, have_unets) for f in theirs):
+    if mine and theirs and _same_kind(book, theirs[0], mine[0]) and all(families.present(f, have_unets) for f in theirs):
         out = {mine[0]: theirs[0], mine[1]: theirs[1]}
     elif picked and (low := families.low_partner(picked, have_unets)):  # your default pair, its low-noise file with it
         out = {mine[0]: picked, mine[1]: low}
     elif mine and not all(families.present(f, have_unets) for f in mine):
-        other = next((p for p in (_pair_of(f, have_unets) for f in have_unets) if p and _same_kind(p[0], mine[0])), None)
+        other = next((p for p in (_pair_of(f, have_unets) for f in have_unets) if p and _same_kind(book, p[0], mine[0])), None)
         if other:
             out = {mine[0]: other[0], mine[1]: other[1]}
     paired = set(mine or ())
@@ -95,7 +93,7 @@ def choose(wf: dict, defs, source: dict | None, default=None) -> dict[str, str]:
         if f in out or f in have:
             continue
         alt = families.find(f, have)  # the same name in another folder, the same file in another precision, a look-alike
-        if alt and families.noise_role(alt) == families.noise_role(f) and families.video_kind(alt) in (families.video_kind(f), None):
+        if alt and book.of(alt).half == book.of(f).half and book.of(alt).starts_from in (book.of(f).starts_from, None):
             out[f] = alt  # never the other half of a Wan pair, nor a model of the other kind, in its place
     return out
 

@@ -113,10 +113,11 @@ def test_pony_and_kin_are_groups_of_their_own():
 
 
 def test_the_workflow_meant_for_a_model_comes_first():
-    names = families.recipes("flux")
-    assert families.fitting("flux", "Flux/flux1-schnell-Q4.gguf", names)[0] == "txt2img-schnell"
-    assert families.fitting("flux", "Flux/flux1-dev.safetensors", names)[0] == "txt2img"
-    assert families.fitting("flux2_klein9b", "Klein/flux-2-klein-base-9b.safetensors", families.recipes("flux2_klein9b"))[0] == "txt2img-base"
+    from app import traits
+    names, book = families.recipes("flux"), traits.Book(None)
+    assert book.recipes("Flux/flux1-schnell-Q4.gguf", "flux", names)[0] == "txt2img-schnell"
+    assert book.recipes("Flux/flux1-dev.safetensors", "flux", names)[0] == "txt2img"
+    assert book.recipes("Klein/flux-2-klein-base-9b.safetensors", "flux2_klein9b", families.recipes("flux2_klein9b"))[0] == "txt2img-base"
     assert families.find("qwen_3_8b_fp8mixed.safetensors", ["Qwen3-8B-Q6_K.gguf", "qwen_3_4b.safetensors"]) == "Qwen3-8B-Q6_K.gguf"
 
 
@@ -362,8 +363,8 @@ def test_every_recipe_lora_can_be_downloaded_directly():
 
 
 def test_video_families_without_picture_recipes_are_told_by_folder_and_name():
-    from app import shelf
-    got = {f: shelf.family_source(f, {}, {}) for f in ("LTX/ltx-2-19b-distilled.safetensors", "ltxv-13b-0.9.8.safetensors",
+    from app import traits
+    got = {f: traits.Book(None).family(f) for f in ("LTX/ltx-2-19b-distilled.safetensors", "ltxv-13b-0.9.8.safetensors",
                                                          "hunyuan_video_t2v_720p_bf16.safetensors", "Wan/remix.safetensors")}
     assert got == {"LTX/ltx-2-19b-distilled.safetensors": ("ltx", "folder"), "ltxv-13b-0.9.8.safetensors": ("ltx", "name"),
                    "hunyuan_video_t2v_720p_bf16.safetensors": ("hunyuan_video", "name"), "Wan/remix.safetensors": ("wan", "folder")}

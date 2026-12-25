@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from .. import comfy, comfymeta, context, db, enhance, generate, jobqueue, jobs, live, may, shelf, users
 
 from .. import schemas as S
+from ..traits import user
 from ..states import ACTIVE, JOB, sql_in
 
 router = APIRouter(dependencies=[may.anyone])
@@ -134,7 +135,7 @@ def shelve(body: ShelveIn):
 @router.put("/api/models/family", response_model=S.Ok, dependencies=[may.root])
 def model_family(body: FamilyIn):
     """Say which family a model or LoRA file is (or that it's not a model)."""
-    shelf.set_family(db.connect(), body.file, body.family)
+    user.set_family(db.connect(), body.file, body.family)
     return {"ok": True}
 
 

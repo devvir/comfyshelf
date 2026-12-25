@@ -25,7 +25,7 @@ class ModelFile(Out):
     stored_at: float | None = None  # only the store has it (folder None): since when
     versions: bool = False          # a text encoder or VAE with other versions or remixes on disk (encoders.py)
     chosen: bool = False            # the one used wherever a workflow names another of its versions
-    makes: list[str] = []           # what it makes: t2i, i2i, t2v, i2v, v2v (makes.py)
+    makes: list[str] = []           # what it makes: t2i, i2i, t2v, i2v, v2v (app/traits)
     makes_source: str | None = None  # how that was told: set / template / name / family
     default_for: list[str] = []  # the kinds it is used by default for, in its family (defaults.py)
     can_default: bool = False    # it can be: its family is known, and it is no low-noise half of a pair

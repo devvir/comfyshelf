@@ -10,10 +10,9 @@ from __future__ import annotations
 
 import json
 import re
-import time
 from pathlib import Path
 
-from . import comfy, db, families, loading, media, whole
+from . import comfy, db, families, loading, media, traits, whole
 from .anatomy import Anatomy
 from .families import FAMILIES
 from .graph import Graph
@@ -132,56 +131,6 @@ def add_to_shelf(shelf: Shelf, rel: str, family: str) -> str:
 
 
 # ---------------------------------------------------------------- your files
-FAMILY_SET = "family:"  # settings key prefix: a model or LoRA file -> the family you said it is
-NOT_A_MODEL = "none"     # ...or that it isn't a model to generate with (a detector in diffusion_models...)
-
-
-_families: tuple[float, object, dict[str, str]] = (0.0, None, {})  # when read, from which database, what
-
-
-def known_families(c) -> dict[str, str]:
-    """Model file -> family, from the images made with it (the most common family wins). Read from the library at
-    most every few seconds: a batch of a thousand images asks a few thousand times."""
-    global _families
-    at, path, out = _families
-    if path == db._path and time.time() - at < 10:
-        return out
-    out = {}
-    for r in c.execute("""SELECT model_file, family FROM images WHERE model_file IS NOT NULL AND family IS NOT NULL
-                          GROUP BY model_file, family ORDER BY COUNT(*)"""):
-        out[r["model_file"]] = r["family"]
-    _families = (time.time(), db._path, out)
-    return out
-
-
-def family_overrides(c) -> dict[str, str]:
-    return {r["key"][len(FAMILY_SET):]: r["value"] for r in c.execute("SELECT key, value FROM settings WHERE key LIKE ?", (FAMILY_SET + "%",))}
-
-
-def set_family(c, file: str, family: str | None) -> None:
-    if family:
-        db.set_setting(c, FAMILY_SET + file, family)
-    else:
-        c.execute("DELETE FROM settings WHERE key=?", (FAMILY_SET + file,))
-    c.commit()
-
-
-def family_source(file: str, overrides: dict, known: dict) -> tuple[str, str | None]:
-    """(family or "", how it was told: set / folder / name / images)."""
-    if file in overrides:
-        return overrides[file], "set"
-    f, how = families.guess(file)
-    if f:
-        return f, how
-    if file in known:
-        return known[file], "images"
-    return "", None
-
-
-def family_of(c, file: str) -> str:
-    """A model file's family, as the Library says it (what the user set, else its path, else its images): "" when
-    nobody can tell."""
-    return family_source(file, family_overrides(c), known_families(c))[0]
 
 
 def model_files(client: comfy.Client) -> dict[str, tuple[str, str, str]]:
@@ -195,13 +144,13 @@ def model_files(client: comfy.Client) -> dict[str, tuple[str, str, str]]:
 
 def models(c, client: comfy.Client) -> dict[str, list[str]]:
     """Model files by family ("" = can't tell)."""
-    over, known = family_overrides(c), known_families(c)
+    book = traits.Book(c)
     out: dict[str, list[str]] = {}
     for f in model_files(client):
         if families.COMPANION.search(f):  # a pass of a two-pass workflow, not a model to pick
             continue
-        fam = family_source(f, over, known)[0]
-        if fam != NOT_A_MODEL:
+        fam = book.family(f)[0]
+        if fam != traits.NOT_A_MODEL:
             out.setdefault(fam, []).append(f)
     return {k: sorted(v, key=str.casefold) for k, v in out.items()}
 
@@ -238,7 +187,8 @@ def create(c, client: comfy.Client, shelf: Shelf, family: str, name: str) -> Pat
     a = Anatomy(g)
     files = model_files(client)
     mine = [f for f in models(c, client).get(family, []) if files[f][2] == a.loader_kind]
-    meant = [f for f in mine if families.fitting(family, f, families.recipes(family))[0] == name]  # NitroFusion2's own...
+    book = traits.Book(c)
+    meant = [f for f in mine if book.recipes(f, family, families.recipes(family))[0] == name]  # NitroFusion2's own...
     model = _last_model(c, family, meant) or _last_model(c, family, mine) or families.recipe_model(family, name)
     a.set_model(g, model, files[model][0] if model in files else None)
     for n in g.values():

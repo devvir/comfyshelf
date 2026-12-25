@@ -7,8 +7,9 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from .. import comfy, context, converting, db, families, may, model_folders, shelf, users
+from .. import comfy, context, converting, db, families, may, model_folders, shelf, traits, users
 from ..explore import mine
+from ..traits import user, workflows
 from ..comfymeta import strip_ext
 
 from .. import schemas as S
@@ -27,9 +28,9 @@ def _group(rows: list[dict]) -> list[dict]:
     fams: dict[str, list] = {}
     for r in rows:
         fams.setdefault(r["family"], []).append(r["file"])
-    groups = families.grouped({f: v for f, v in fams.items() if f != shelf.NOT_A_MODEL})
-    if shelf.NOT_A_MODEL in fams:
-        groups.append({"key": shelf.NOT_A_MODEL, "family": shelf.NOT_A_MODEL, "label": "Not a model", "files": sorted(fams[shelf.NOT_A_MODEL], key=str.casefold)})
+    groups = families.grouped({f: v for f, v in fams.items() if f != traits.NOT_A_MODEL})
+    if traits.NOT_A_MODEL in fams:
+        groups.append({"key": traits.NOT_A_MODEL, "family": traits.NOT_A_MODEL, "label": "Not a model", "files": sorted(fams[traits.NOT_A_MODEL], key=str.casefold)})
     return [g | {"files": [by_file[f] for f in g["files"]]} for g in groups]
 
 
@@ -42,7 +43,7 @@ def models():
         others = {k: sorted({f for cls, key in loaders for f in client.combo(cls, key)}, key=str.casefold) for k, (_l, loaders) in OTHERS.items()}
     except comfy.ComfyError as e:
         raise HTTPException(502, str(e))
-    over, known, al, notes = shelf.family_overrides(c), shelf.known_families(c), db.aliases(c), db.notes(c)
+    book, al, notes = traits.Book(c), db.aliases(c), db.notes(c)
     from .. import archive, model_check
     disk, held, keep, last = archive.on_disk(), archive.archived(c), archive.kept(c), archive.last_used(c)
 
@@ -67,19 +68,20 @@ def models():
         for x in (r["lora_names"] or "").split("|"):
             if x:
                 lora_used[x] = lora_used.get(x, 0) + r["n"]
-    from .. import defaults, makes
-    said, picks = makes.overrides(c), defaults.chosen(c)
+    from .. import defaults
+    picks = defaults.chosen(c)
     den = []
     for f, (cls, _key, kind) in files.items():
-        fam, src = shelf.family_source(f, over, known)
+        own = book.of(f)
+        fam, src = own.family, own.family_from
         den.append({"file": f, "kind": shelf.KIND_LABEL[kind], "loader": cls, "family": fam, "source": src, "images": used.get(strip_ext(f), 0),
                     "short": strip_ext(f), "alias": al.get(("model", strip_ext(f)), ""), "note": notes.get(("model", strip_ext(f)), ""),
                     "default_for": [k for (pf, k), v in picks.items() if v == f and pf == fam],
-                    "can_default": bool(fam) and families.noise_role(f) != "low",  # a low-noise file comes with its high one
-                    **_makes(f, fam, said), **facts("model", f)})
+                    "can_default": bool(fam) and own.half != "low",  # a low-noise file comes with its high one
+                    **_makes(own), **facts("model", f)})
     lo, words = [], mine.words()
     for f in loras:
-        fam, src = shelf.family_source(f, over, {})
+        fam, src = book.family(f)
         lo.append({"file": f, "family": fam, "source": src, "images": lora_used.get(strip_ext(f), 0),
                    "short": strip_ext(f), "alias": al.get(("lora", strip_ext(f)), ""), "note": notes.get(("lora", strip_ext(f)), ""),
                    "words": words.get(f.replace("\\", "/").rsplit("/", 1)[-1]), **facts("lora", f)})
@@ -91,12 +93,13 @@ def models():
         if rel in disk or f in listed:
             continue
         if top in FOLDERS["model"] and f:
-            fam, src = shelf.family_source(f, over, known)
+            own = book.of(f)
+            fam, src = own.family, own.family_from
             den.append({"file": f, "kind": shelf.KIND_LABEL[families.DIFFUSION if top != "checkpoints" else families.CHECKPOINT], "family": fam,
                         "source": src, "images": used.get(strip_ext(f), 0), "short": strip_ext(f), "alias": al.get(("model", strip_ext(f)), ""),
-                        "note": notes.get(("model", strip_ext(f)), ""), **_makes(f, fam, said), **_stored(rel, x, f, keep, last)})
+                        "note": notes.get(("model", strip_ext(f)), ""), **_makes(own), **_stored(rel, x, f, keep, last)})
         elif top in FOLDERS["lora"] and f:
-            fam, src = shelf.family_source(f, over, {})
+            fam, src = book.family(f)
             lo.append({"file": f, "family": fam, "source": src, "images": lora_used.get(strip_ext(f), 0), "short": strip_ext(f),
                        "alias": al.get(("lora", strip_ext(f)), ""), "note": notes.get(("lora", strip_ext(f)), ""),
                        "words": words.get(f.rsplit("/", 1)[-1]), **_stored(rel, x, f, keep, last)})
@@ -121,18 +124,16 @@ def models():
                                           for rel, x in held.items() if rel not in disk and rel.partition("/")[0] in FOLDERS[k]
                                           and rel.partition("/")[2] not in others[k]]}
            for k, (label, _l) in OTHERS.items()]
-    kinds = {fam: makes.of_family(fam) for fam in {r["family"] for r in den} if fam}
+    kinds = {fam: workflows.of_family(c, fam) for fam in {r["family"] for r in den} if fam}
     return {"denoisers": _group(den), "loras": _group(lo), "others": oth,
             "makes": {fam: k for fam, k in kinds.items() if len(k) > 1}, "kind_labels": converting.KINDS,
             "families": [[k, f.label] for k, f in families.FAMILIES.items()] + [[k, families.label(k)] for k in families.OTHER_NAMES],
             "unmoved": list(model_folders.unmoved)}
 
 
-def _makes(f: str, family: str | None, said: dict) -> dict:
-    """What a model makes (makes.of), and how that was told."""
-    from .. import makes
-    kinds, how = makes.of(f, family, said)
-    return {"makes": kinds, "makes_source": how}
+def _makes(own: traits.Traits) -> dict:
+    """What a model makes, and how that was told."""
+    return {"makes": list(own.kinds), "makes_source": own.kinds_from}
 
 
 class UseIn(BaseModel):
@@ -164,7 +165,7 @@ class DefaultIn(BaseModel):
 @router.put("/api/models/default", response_model=S.Ok, dependencies=[may.root])
 def model_default(body: DefaultIn):
     """A model used by default for its family and each kind it makes, wherever a template names another (defaults.py)."""
-    from .. import defaults, makes
+    from .. import defaults
     c, client = db.connect(), context.comfy_client
     try:
         files = shelf.model_files(client)
@@ -175,13 +176,12 @@ def model_default(body: DefaultIn):
     if not body.on:
         defaults.choose(c, body.file, "", [], False)
         return {"ok": True}
-    fam, _src = shelf.family_source(body.file, shelf.family_overrides(c), shelf.known_families(c))
-    if not fam:
+    own = traits.of(c, body.file)
+    if not own.family:
         raise HTTPException(422, "This model's family is not known. Set its family first.")
-    if families.noise_role(body.file) == "low":
+    if own.half == "low":
         raise HTTPException(422, "A low-noise model comes with its high-noise model. Use the high-noise model by default instead.")
-    kinds, _how = makes.of(body.file, fam, makes.overrides(c))
-    defaults.choose(c, body.file, fam, kinds or ["t2i"], True)
+    defaults.choose(c, body.file, own.family, list(own.kinds) or ["t2i"], True)
     return {"ok": True}
 
 
@@ -193,11 +193,10 @@ class MakesIn(BaseModel):
 @router.put("/api/models/makes", response_model=S.Ok, dependencies=[may.root])
 def model_makes(body: MakesIn):
     """Say what a model makes (text to image, image to video...), where its family makes more than one kind."""
-    from .. import makes
     bad = [k for k in body.makes or [] if k not in converting.KINDS]
     if bad:
         raise HTTPException(400, f"There is no kind of task called {bad[0]!r}.")
-    makes.put(db.connect(), body.file, body.makes)
+    user.set_kinds(db.connect(), body.file, body.makes)
     return {"ok": True}
 
 

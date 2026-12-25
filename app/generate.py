@@ -24,7 +24,7 @@ from concurrent.futures import Future
 
 from pathlib import Path
 
-from . import archive, canvas, comfy, comfymeta, converting, db, encoders, families, jobqueue, jobvalues, loading, media, prompt_parts, nodes_needed, workflow, users
+from . import archive, canvas, comfy, comfymeta, converting, db, encoders, families, jobqueue, jobvalues, loading, media, prompt_parts, nodes_needed, traits, workflow, users
 from . import made as made_mod
 from . import graph as graph_mod
 from . import shelf as shelf_mod
@@ -251,8 +251,13 @@ class Offer:
         return shelf_mod.models(self.c, self.client)
 
     @functools.cached_property
-    def family_of(self) -> dict[str, str]:
-        return {f: k for k, fs in self.models.items() for f in fs}
+    def traits(self) -> traits.Book:
+        return traits.Book(self.c)
+
+    def family_of(self, model: str | None) -> str:
+        """"" when nobody can tell, or it is not a model."""
+        family = self.traits.of(model).family
+        return "" if family == traits.NOT_A_MODEL else family
 
     @functools.cached_property
     def options(self) -> dict:
@@ -298,7 +303,7 @@ def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None 
     if kind and (not name or name.startswith((converting.KIND, converting.TEMPLATE))):
         return _for_kind(c, row, client, kind, name, model, o)
     if name and name.startswith(converting.TEMPLATE):
-        return _from_template(c, row, client, _template_for(name, model, origin), model, o)
+        return _from_template(c, row, client, _template_for(name, model, origin, c), model, o)
     if isinstance(row, dict) and row.get(NO_WORKFLOW):
         raise GenError("This file has no ComfyUI workflow to start from.")
     s = o.source(row)
@@ -307,12 +312,12 @@ def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None 
     model = model or sa.model_file
     if model and files and model not in files:  # the same file in another folder (moved into its family's folder)
         model = families.find(model, list(files), pattern="") or model
-    family = o.family_of.get(model) or families.of_file(model) or sa.family  # a name the lists don't have: told by its name
+    family = o.family_of(model) or sa.family
     if family not in families.FAMILIES and family != sa.family:
         family = sa.family  # a model of no known family: it can only go into the image's own workflow
     kind = files[model][2] if model in files else None
     flows = [dict(w) for w in o.flows(family)]
-    order = families.fitting(family, model, [w["name"] for w in flows])  # Flux schnell's, Z-Image base's... first
+    order = o.traits.recipes(model, family, [w["name"] for w in flows])  # Flux schnell's, Z-Image base's... first
     flows.sort(key=lambda w: order.index(w["name"]))
     if family == sa.family:
         gen = s.generation  # an enhanced image: its generation is its own workflow (Then enhance repeats the steps, when asked)
@@ -360,7 +365,7 @@ def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None 
     return out
 
 
-def _template_for(name: str, model: str | None, origin: str | None) -> str:
+def _template_for(name: str, model: str | None, origin: str | None, c=None) -> str:
     """The template to use for a model picked in a template's window: this one, unless it was made for another model
     and one was made for this one (the window's first template first, then the others of its kind): FastH3 picked
     in MiniMax H3's window opens FastH3's template, and the base model back brings back the first."""
@@ -374,7 +379,7 @@ def _template_for(name: str, model: str | None, origin: str | None) -> str:
     if not model or not own or families.form_key(own) == families.form_key(model):
         return name
     first = converting.split(origin[len(converting.TEMPLATE):])[0] if origin and origin.startswith(converting.TEMPLATE) else None
-    found = converting.made_for(model, [{"path": first}] if first else []) or converting.made_for(model, converting.of_kind(converting.kind_of(wf)))
+    found = converting.made_for(model, [{"path": first}] if first else []) or converting.made_for(model, converting.of_kind(converting.kind_of(wf), c))
     if found:
         return converting.TEMPLATE + found
     # none made for this model: the window's first template, if another model brought this one (a template here
@@ -386,9 +391,9 @@ def _template_for(name: str, model: str | None, origin: str | None) -> str:
 def _for_kind(c, row, client: comfy.Client, kind: str, name: str | None, model: str | None, o: Offer) -> dict:
     """New task opened for a kind (text to video, image to image...) rather than from a template: the family is free.
     The template is the best one of that kind for the model (converting.by_kind), and the others that suit it are offered."""
-    family = (o.family_of.get(model) or families.of_file(model)) if model else None
+    family = o.family_of(model) or None
     asked = converting.split(name[len(converting.TEMPLATE):])[0] if name and name.startswith(converting.TEMPLATE) else None
-    pick, mine = converting.by_kind(kind, model, family, asked, list(o.files))
+    pick, mine = converting.by_kind(kind, model, family, asked, list(o.files), c)
     if not pick:
         what = converting.KINDS.get(kind, kind).lower()
         out = _from_template(c, row, client, converting.TEMPLATE, None, o)
@@ -466,8 +471,8 @@ def lora_names_for(c, names: list[str], family: str | None) -> list[str]:
     family's LoRA would do nothing, or harm: DMD2, an SDXL LoRA, is not offered for Z-Image."""
     if not family:
         return names
-    over = shelf_mod.family_overrides(c) if c is not None else {}
-    return [n for n in names if shelf_mod.family_source(n, over, {})[0] in ("", family)]
+    book = traits.Book(c)
+    return [n for n in names if book.family(n)[0] in ("", family)]
 
 
 def _same_loras(want: list[dict], have: list[dict]) -> bool:
@@ -587,9 +592,7 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
               for g in families.grouped(mods, first=s.anatomy.family)]
     first = origin or (workflow if workflow and workflow.startswith(converting.KIND) else ch["name"])
     kind = first[len(converting.KIND):] if first.startswith(converting.KIND) else converting.kind_of(ch["graph"]) if ch.get("graph") else "t2i"
-    from . import makes
-    said = makes.overrides(c)
-    groups = [g | {"files": [x for x in g["files"] if x["file"] == ch["model"] or kind in (makes.of(x["file"], g["family"] or None, said)[0] or [kind])]}
+    groups = [g | {"files": [x for x in g["files"] if x["file"] == ch["model"] or kind in (o.traits.of(x["file"]).kinds or [kind])]}
               for g in groups]  # the models that make this kind (one nobody can tell about: offered); the chosen one always
     if len(a.passes) >= 2:  # a high- and low-noise pair runs in two passes: its low file comes with its high one, never alone
         every = [x["file"] for g in groups for x in g["files"]]
@@ -597,7 +600,7 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
         groups = [g | {"files": [x for x in g["files"] if x["file"] not in lows]} for g in groups]
     groups = [g for g in groups if g["files"]]
     if first.startswith(converting.KIND):  # opened for a kind: every family with a workflow of that kind
-        can = {t["family"] for t in converting.of_kind(kind)}
+        can = {t["family"] for t in converting.of_kind(kind, c)}
         groups = [g for g in groups if g["family"] in can]
     elif first.startswith(converting.TEMPLATE):  # a menu entry's template: its family, whatever model is picked
         groups = [g for g in groups if g["family"] == ch["family"]]
@@ -620,7 +623,7 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
         # nodes the engine lacks (asked only of an engine that answered: one that did not has no definitions to go by)
         "nodes": nodes_needed.needs(nodes_needed.unknown_in_job(ch["graph"], o.defs.get)) if opts and ch.get("graph") else [],
         "archived": [r.rsplit("/", 1)[-1] for r in archive.from_archive(c, _as_chosen(ch))] if ch.get("graph") else [],
-        "warning": ch.get("warning") or families.video_kind_warning(ch["model"], ch["anatomy"].model_file if ch.get("anatomy") else None),
+        "warning": ch.get("warning") or o.traits.mismatch(ch["model"], ch["anatomy"].model_file if ch.get("anatomy") else None),
         **f,
         **(_lora_offer(c, client, ch["family"], a, o) if opts is not None else {"lora_names": [], "lora_suggested": [], "lora_clip": False}),
         "comfy": {"ok": opts is not None, "error": err, "starting": starting, "url": client.url},

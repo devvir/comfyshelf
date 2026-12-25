@@ -1,7 +1,7 @@
 # New task, redesigned: one shape for every workflow
 
-A design plan (2026-12-25), not built yet. What the user sees and the "Decided" section come from the owner. The parts
-and the order of the steps are a proposal, not reviewed yet. What it is for: choose whatever model you want, and it
+A design plan (2026-12-25). What the user sees and the "Decided" section come from the owner, who gave the go-ahead for
+the rest. Step 1 is built; the "Done so far" section says how it came out. What it is for: choose whatever model you want, and it
 just works; and a fix is made once, not in ten templates.
 
 ## What is wrong today
@@ -110,6 +110,20 @@ Each step ships on its own and leaves nothing half moved.
 Step 3 needs a net first: for every recipe and every model it is for, the graph that is queued today, kept as a file
 and compared node by node (by what each node is wired to, not by its number). A difference is a decision, never an
 accident.
+
+## Done so far
+
+**Step 1, traits.** `app/traits/`: sources `user`, `path`, `workflows` (what the templates and names say a model makes)
+and `images`. Precision, speed and merged LoRAs are not traits yet: nothing asks for them until the variants (step 3)
+do, and `Family.fits` is read in one place (`Book.recipes`) until then.
+
+Every known model name (468) was asked before and after. The only answers that changed are names whose words run
+together (`smoothMixWan2214B_t2vV40High`, `wan22RemixT2VI2V`), now read. What the user set in the Library also counts now
+where a template follows a file's model, in its window's model list, in the warning about text and picture models, and
+in Enhance with another model. Those went by the file's name alone.
+
+Found on the way, for step 2: a template with two families' models (Z-Image, then Wan) counts as its first model's, so
+Library says a Z-Image model makes videos from text. The contract has to say which model does which part.
 
 ## What stays as it is
 

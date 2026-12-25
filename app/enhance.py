@@ -22,7 +22,7 @@ from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
-from . import comfy, comfymeta, db, encoders, jobqueue, jobvalues, made, pipeline, prefs, workflow, users
+from . import comfy, comfymeta, db, encoders, jobqueue, jobvalues, made, pipeline, prefs, traits, workflow, users
 from .generate import GenError, _taken
 from .graph import Graph, check as check_graph
 from .states import IMG
@@ -91,7 +91,7 @@ def build(src: dict, kind: str | list[str], image: str | None, size: tuple[int, 
     None: the steps start from the picture the image's own workflow makes, which gives the workflow that makes the
     enhanced image in one go (made.py: what the file is described by; the job itself starts from the upload);
     size: its width and height. opts: seed (None: the image's), model (a checkpoint for the pass, with loras:
-    [{name, strength}] and sampling: {sampler_name, scheduler, steps, cfg}; none: the image's own model and
+    [{name, strength}] and sampling: {sampler_name, scheduler, steps, cfg}, and its family, told by its path when not given; none: the image's own model and
     sampling), steps: {step: {denoise, add (words added to the prompt), face: detector; textures: scale,
     upscaler (None: a plain resize); upscale: scale, upscaler}}, profile: which settings fill what steps leaves
     out (manual, auto). nodes: ComfyUI's definitions of FaceDetailer (for its other inputs' defaults)."""
@@ -104,7 +104,8 @@ def build(src: dict, kind: str | list[str], image: str | None, size: tuple[int, 
         p = replace(p, sampling={**p.sampling, "seed": int(opts["seed"])})
     set_ = {k: v for k, v in (opts.get("sampling") or {}).items() if v not in (None, "")}  # what is set; the rest is the image's own
     if opts.get("model"):
-        p = pipeline.other_model(g, src, p, opts["model"], opts.get("loras") or [], {**OTHER_MODEL, **set_}, size)
+        p = pipeline.other_model(g, src, p, opts["model"], opts.get("loras") or [], {**OTHER_MODEL, **set_}, size,
+                                 opts["family"] if "family" in opts else traits.of(None, opts["model"]).family)
     elif set_:
         p = replace(p, sampling={**p.sampling, **set_})
     img = pipeline.load_image(g, image) if image is not None else made.source(g)
@@ -215,7 +216,7 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
     model = req.get("model") if req.get("model") is not None else prof["model"]
     # the sampling as the window has it (each field set, or none: each image's own); else the settings'
     sampling = {**prof["sampling"], **{k: v for k, v in (req.get("sampling") or {}).items() if k in OTHER_MODEL}}
-    opts = {"seed": req.get("seed") if len(ids) == 1 else None, "steps": steps, "model": model or None, "profile": which,
+    opts = {"seed": req.get("seed") if len(ids) == 1 else None, "steps": steps, "model": model or None, "family": traits.of(c, model).family, "profile": which,
             "loras": prof["loras"], "sampling": sampling}
     nodes = {n: client.node(n) for st in steps for n in BY_ID[st].nodes} or None
     how_enhanced = how(kind, order, upscaled)

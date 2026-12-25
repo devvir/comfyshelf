@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import time
 
-from . import media, templates
+from . import db, media, templates, traits
 from .media import IMAGE_IN, VIDEO_IN, VIDEO_OUT  # noqa: F401 (the tables are media's; named here too)
 
 KIND = "kind:"          # New task opened for a kind alone ("kind:i2v"): the best template of that kind, any family (by_kind)
@@ -111,16 +111,18 @@ def _painted(wf: dict) -> bool:
                for n in [*wf["nodes"], *(x for s in subs for x in s.get("nodes") or [])])
 
 
-_kinds: tuple[float, dict[str, list[dict]]] = (0.0, {})
+_kinds: tuple[float, object, dict[str, list[dict]]] = (0.0, None, {})  # when, from which database, what
 KEEP = 60.0  # seconds the list by kind is good for
 
 
-def of_kind(kind: str) -> list[dict]:
+def of_kind(kind: str, c=None) -> list[dict]:
     """The templates New task can open for a kind, ours and yours: {path, title, model, family}. Only those with a
-    model (its family is what they are offered by), and not those that have a window of their own in the Enhance menu."""
+    model (its family is what they are offered by), and not those that have a window of their own in the Enhance menu.
+    c: the database, for the families the user set."""
     global _kinds
-    if time.time() - _kinds[0] > KEEP:
-        from . import families
+    where = c and db._path
+    if time.time() - _kinds[0] > KEEP or _kinds[1] != where:
+        book = traits.Book(c)
         found: dict[str, list[dict]] = {}
         for g in templates.index():
             for t in g["templates"]:
@@ -130,20 +132,20 @@ def of_kind(kind: str) -> list[dict]:
                 except (OSError, ValueError):
                     continue
                 models = own_models(wf) if isinstance(wf, dict) else []
-                model, made_with = (models[0] if models else None), {families.of_file(m) for m in models}
+                model, made_with = (models[0] if models else None), {book.family(m)[0] for m in models}
                 family = made_with.pop() if len(made_with) == 1 else None  # two families' models: a picker of one cannot offer it
                 if family and not t.get("applies_to") and usable(wf):
                     found.setdefault(kind_of(wf), []).append({"path": t["path"], "title": t["title"], "model": model, "family": family})
-        _kinds = (time.time(), found)
-    return _kinds[1].get(kind, [])
+        _kinds = (time.time(), where, found)
+    return _kinds[2].get(kind, [])
 
 
-def by_kind(kind: str, model: str | None, family: str | None, asked: str | None, files: list[str]) -> tuple[dict | None, list[dict]]:
+def by_kind(kind: str, model: str | None, family: str | None, asked: str | None, files: list[str], c=None) -> tuple[dict | None, list[dict]]:
     """The template New task uses for a kind, and those it offers beside it (made for the same model, or its family's). model and family: the
     model picked, if one was; asked: the template picked, kept while it suits the model. With no model picked: the
     first template whose own model you have, else the first there is (its files are offered for download)."""
     from .families import form_key
-    every = of_kind(kind)
+    every = of_kind(kind, c)
     here = {form_key(f) for f in files}
     pick = next((t for t in every if t["path"] == asked), None)
     if not model:

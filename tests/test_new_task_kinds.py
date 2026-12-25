@@ -76,6 +76,6 @@ def test_a_photograph_without_a_workflow_can_become_a_video_or_be_redrawn(videos
 
 
 def test_a_kind_no_workflow_makes_says_so(videos, monkeypatch):
-    monkeypatch.setattr(converting, "of_kind", lambda kind: [])
+    monkeypatch.setattr(converting, "of_kind", lambda kind, c=None: [])
     info = generate.template_info(db.connect(), generate.blank_row(videos), videos, workflow="kind:t2v")
     assert "no text to video workflow" in info["problem"]
