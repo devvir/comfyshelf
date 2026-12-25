@@ -80,3 +80,20 @@ test.describe('on a phone', () => {
     await expect(sheet).toBeHidden();
   });
 });
+
+test('the live preview opens and closes from its place in the status bar, which never moves', async ({ page }) => {
+  await page.goto('/');
+  const anchor = page.getByRole('contentinfo', { name: 'Status' }).getByRole('button', { name: /Preview/ });
+  const pv = page.getByLabel('Live preview');
+  if (await pv.isVisible()) await anchor.click();
+  await expect(pv).toBeHidden();
+  const at = await anchor.boundingBox();
+  await anchor.click();
+  await expect(pv).toBeVisible();
+  await expect(anchor).toHaveAttribute('aria-pressed', 'true');
+  expect(await anchor.boundingBox()).toEqual(at);
+  await expect(page.getByTitle('Show the live preview').and(page.locator(':not([data-preview-anchor])'))).toHaveCount(0);  // no pill of its own
+  await anchor.click();
+  await expect(pv).toBeHidden();
+  expect(await anchor.boundingBox()).toEqual(at);
+});

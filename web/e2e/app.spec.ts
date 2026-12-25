@@ -1,6 +1,6 @@
 // The page in a real browser against a real server (tests/e2e_server.py: 28 demo images with metadata, a
 // stand-in ComfyUI whose queue holds still). Each test leaves the server as it found it.
-import { answered, expect, reaches, settledBox, test, type Locator, type Page, menu } from './fixtures';
+import { answered, expect, reaches, settledBox, test, type Locator, type Page, menu as openMenu } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   page.on('dialog', d => { throw new Error(`native ${d.type()} dialog: ${d.message()}`); });  // confirmations are the app's own
@@ -393,12 +393,12 @@ test('queued jobs are in the gallery as the images they will be; trashed images 
 });
 
 test("settings are taste; Auto enhance's are a tool: a preset sets its page, a number field selects its value", async ({ page, request }) => {
-  await menu(page, 'Settings');
+  await openMenu(page, 'Settings');
   const settings = page.getByRole('dialog', { name: 'Settings' });
   await expect(settings.getByRole('tab', { name: 'Library' })).toBeVisible();
   await expect(settings.getByRole('tab', { name: 'Auto enhance' })).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await menu(page, 'Tools');
+  await openMenu(page, 'Tools');
   await page.getByRole('navigation', { name: 'Sections' }).getByText('Auto enhance').click();
   const dialog = page.locator('main');
   await dialog.getByRole('combobox', { name: 'Preset' }).click();
@@ -592,7 +592,7 @@ test('the server away for a few seconds (an update): a list being loaded arrives
     refused++;
     return r.fulfill({ status: 502, contentType: 'text/html', body: '<html><body>502 Bad Gateway</body></html>' });
   });
-  await menu(page, 'Tools');  // a view not loaded yet: what it reads is asked for while the server is away
+  await openMenu(page, 'Tools');  // a view not loaded yet: what it reads is asked for while the server is away
   await expect(page.getByRole('status').filter({ hasText: 'The server is restarting' })).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: 'The server is restarting' })).toHaveCount(0, { timeout: 15_000 });
   expect(refused).toBeGreaterThan(0);
@@ -1001,7 +1001,7 @@ test('Ctrl+F goes to the open tab\'s own search; Tools has one that narrows the 
   await expect(page.locator('[data-count]')).toHaveText('0 of 0');  // nothing matches: said, not left blank
   await page.getByPlaceholder('Filter: text, seed or #hash').fill('');
   await expect(page.locator('[data-short]')).toHaveCount(0);
-  await menu(page, 'Library');
+  await openMenu(page, 'Library');
   await page.getByRole('button', { name: 'Models' }).click();
   await page.keyboard.press('Control+f');
   const search = page.getByLabel('Search library');
@@ -1022,7 +1022,7 @@ test('Dimensions and LoRA strength as gallery filters, and what a card shows: ea
   const total = await cards(page).count();
   const cap = cards(page).first();
   await expect(cap).toContainText('S=');
-  await menu(page, 'Settings');
+  await openMenu(page, 'Settings');
   const settings = page.getByRole('dialog', { name: 'Settings' });
   await settings.getByRole('tab', { name: 'Attributes', exact: true }).click();
   const tick = async (label: string, on: boolean) => {  // the box follows the click a moment later (it is saved, then drawn)
@@ -1051,7 +1051,7 @@ test('Dimensions and LoRA strength as gallery filters, and what a card shows: ea
   await strength.fill('');
   await expect(cards(page)).toHaveCount(total);
   // back as it was, for the tests after this one
-  await menu(page, 'Settings');
+  await openMenu(page, 'Settings');
   await settings.getByRole('tab', { name: 'Attributes', exact: true }).click();
   await tick('Dimensions: Gallery filters', false);
   await tick('LoRA strength: Gallery filters', false);
@@ -1061,7 +1061,7 @@ test('Dimensions and LoRA strength as gallery filters, and what a card shows: ea
 
 test('an attribute of your own: defined in Settings, given from the image menu, filtered in the sidebar, then deleted', async ({ page }) => {
   test.slow();  // a long walk through Settings, the menu and the sidebar: near the default limit on a busy runner
-  await menu(page, 'Settings');
+  await openMenu(page, 'Settings');
   const settings = page.getByRole('dialog', { name: 'Settings' });
   await settings.getByRole('tab', { name: 'Attributes', exact: true }).click();
   await expect(settings.getByText('Generation')).toBeVisible();  // the modules, the one the app needs always on
@@ -1092,7 +1092,7 @@ test('an attribute of your own: defined in Settings, given from the image menu, 
   await page.getByLabel('Group by').first().click();
   await page.getByRole('option', { name: 'none', exact: true }).click();
 
-  await menu(page, 'Settings');  // switched off for everyone: gone from the menu and the sidebar
+  await openMenu(page, 'Settings');  // switched off for everyone: gone from the menu and the sidebar
   await settings.getByRole('tab', { name: 'Attributes', exact: true }).click();
   await expect(settings.getByLabel('Use Collection')).toBeDisabled();  // the app needs it
   await settings.getByLabel('Use Style').click();  // checked again once the server has it
@@ -1105,7 +1105,7 @@ test('an attribute of your own: defined in Settings, given from the image menu, 
   await expect(win.getByLabel('Style')).toHaveCount(0);
   await win.getByRole('button', { name: 'Cancel' }).click();
 
-  await menu(page, 'Settings');
+  await openMenu(page, 'Settings');
   await settings.getByRole('tab', { name: 'Attributes', exact: true }).click();
   await settings.getByLabel('Use Style').click();
   await expect(settings.getByLabel('Use Style')).toBeChecked();
@@ -1128,7 +1128,7 @@ test('an attribute of your own: defined in Settings, given from the image menu, 
     .filter(x => !x.fixed).map(x => x.id).indexOf('style');
   await expect.poll(saved).toBe(at - 3);
   await page.reload();
-  await menu(page, 'Settings');
+  await openMenu(page, 'Settings');
   await settings.getByRole('tab', { name: 'Attributes', exact: true }).click();
   await expect.poll(async () => (await names()).indexOf('style')).toBe(at - 3);
   await settings.getByRole('button', { name: 'Move Style' }).focus();
@@ -1144,7 +1144,7 @@ test('an attribute of your own: defined in Settings, given from the image menu, 
 test('a module installed from a file: a new type with its own look, then removed', async ({ page }) => {
   const { execSync } = await import('child_process');
   const zip = execSync('cd ../examples/modules/palette && python3 -c "import io,zipfile,os,sys;b=io.BytesIO();z=zipfile.ZipFile(b,\'w\');[z.write(f) for f in os.listdir(\'.\')];z.close();sys.stdout.buffer.write(b.getvalue())"');
-  await menu(page, 'Settings');
+  await openMenu(page, 'Settings');
   const settings = page.getByRole('dialog', { name: 'Settings' });
   await settings.getByRole('tab', { name: 'Attributes', exact: true }).click();
   const chooser = page.waitForEvent('filechooser');
@@ -1166,7 +1166,7 @@ test('a module installed from a file: a new type with its own look, then removed
   await swatch.click();
   await expect(page.getByText('28 images')).toBeVisible();
 
-  await menu(page, 'Settings');
+  await openMenu(page, 'Settings');
   await settings.getByRole('tab', { name: 'Attributes', exact: true }).click();
   await settings.getByRole('row', { name: /Palette/ }).getByRole('button', { name: 'Remove' }).click();
   await page.getByRole('dialog', { name: 'Remove Palette?' }).getByRole('button', { name: 'Remove' }).click();
@@ -1358,7 +1358,7 @@ test('Flaws: several can be picked, each taken out on its own, and all cleared; 
 });
 
 test('Tools > Inspect: each checker by default, its options kept per user', async ({ page }) => {
-  await menu(page, 'Tools');
+  await openMenu(page, 'Tools');
   await page.getByRole('navigation', { name: 'Sections' }).getByText('Inspect', { exact: true }).click();
   const counts = page.locator('[data-checker="counts"]');
   await expect(counts.getByLabel('Counts by default')).toHaveValue('Auto: on');
@@ -1367,7 +1367,7 @@ test('Tools > Inspect: each checker by default, its options kept per user', asyn
   await page.getByRole('option', { name: 'Never' }).click();
   await expect(counts.getByLabel('Counts by default')).toHaveValue('Never');
   await page.reload();
-  await menu(page, 'Tools');
+  await openMenu(page, 'Tools');
   await page.getByRole('navigation', { name: 'Sections' }).getByText('Inspect', { exact: true }).click();
   await expect(page.locator('[data-checker="counts"]').getByLabel('Counts by default')).toHaveValue('Never');
 });
@@ -3225,7 +3225,7 @@ test('the top bar shows the machine\'s CPU and memory, kept by what the server s
 
 test('a setting says what it does on its label: on hovering it, and on focusing it with the keyboard', async ({ page }) => {
   await page.goto('/#tab=gallery');
-  await menu(page, 'Settings');
+  await openMenu(page, 'Settings');
   const settings = page.getByRole('dialog', { name: 'Settings' });
   await settings.getByRole('tab', { name: 'ComfyUI', exact: true }).click();
   const label = settings.getByText('Look ahead', { exact: true });

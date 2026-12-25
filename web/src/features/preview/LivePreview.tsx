@@ -1,6 +1,7 @@
-// The live preview: the running task's latest frame (zoomable), its settings on hover, step progress.
-// Minimised, it's a pill in the corner, and stays one (also over a reload) until you open it. Never touched, it
-// opens by itself the first time tasks from here run.
+// The live preview: the running task's latest frame (zoomable), its settings on hover, step progress. It opens and
+// closes from its item in the status bar (on a phone, a pill above the tabs), and stays as left (also over a
+// reload). Never touched, it opens by itself the first time tasks from here run. Its frame keeps the job's shape
+// from the start, so the box does not change size under the pointer as frames arrive.
 import { useEffect, useRef, useState } from 'react';
 import { useFrame, useFramePolling, useLatestFrame } from './frames';
 import { K } from '../../api/keys';
@@ -10,7 +11,8 @@ import { clockDur, num, speed } from '../../lib/format';
 import { dragToComfy, jobWorkflowUrl } from '../../lib/comfy';
 import { autoOpenPreview, closePreview, openPreview, previewActive, usePreviewOpen, useSession } from '../../store/session';
 import { useUi } from '../../store/ui';
-import { IconButton, KeyValues, Pager, Resizer, Text, Zoomable, clamp, dragGhost } from '../../ui';
+import { IconButton, KeyValues, Pager, Resizer, Text, Zoomable, clamp, dragGhost, usePhone } from '../../ui';
+import { aspectOf, usePreviewDoing } from './doing';
 import { newTaskFromRunning, showRunning, taskMenu } from './comfy';
 import s from './LivePreview.module.css';
 
@@ -26,6 +28,8 @@ function Info({ t }: { t: LiveTask | null }) {
   return <div className={s.info}><KeyValues compact rows={rows.filter(([, v]) => v != null && v !== '').map(([k, v]) => [k, String(v)])} />
     {t.positive && <p>{t.positive}</p>}</div>;
 }
+
+const FILL: React.CSSProperties = { width: '100%', height: '100%', objectFit: 'contain' };
 
 export function LivePreview() {
   const { data: st } = useStatus();
@@ -49,8 +53,7 @@ export function LivePreview() {
   const own = useFrame(runs.length > 1 ? st?.running_id : null);
   const url = runs.length > 1 ? own : latest;
   const steps = pr && pr.max ? `${pr.value}/${pr.max}` : '';
-  // the box closed: what the engine is doing now, so a glance tells where the job is (Sampling 4/20, VAE decode...)
-  const doing = t?.running && pr ? [pr.stage ?? pr.node_title, steps].filter(Boolean).join(' ') : t?.running ? 'Running' : '';
+  const { doing } = usePreviewDoing(), phone = usePhone();
   let line = '';
   if (t?.running && pr) line = [pr.node_title, steps, speed(pr.sec_per_step ?? undefined), pr.left != null ? `${clockDur(pr.left)} left` : ''].filter(Boolean).join(' · ');
   else if (t?.running) line = `Running ${clockDur(t.elapsed)}${t.ours ? '' : ' · queued in ComfyUI'}`;
@@ -61,19 +64,23 @@ export function LivePreview() {
   // the whole box at most 80% of the window high: a taller frame shrinks to fit
   const fit = () => { const b = box.current, im = b?.querySelector('img'); if (b && im) setMaxH(Math.max(80, innerHeight * 0.8 - (b.offsetHeight - im.offsetHeight))); };
   useEffect(() => { addEventListener('resize', fit); return () => removeEventListener('resize', fit); }, []);
-  if (!open) return (
+  const width = clamp(pvw, 200, Math.min(1400, innerWidth - 32)), aspect = aspectOf(t?.size);
+  // the frame's height from the job's shape, at most what fits in 80% of the window (the frame then fits inside it)
+  const cap = maxH ?? innerHeight * 0.8 - 64;  // (before a frame has been measured: about the header and footer)
+  const frameH = aspect ? Math.min(width / aspect, cap) : null;
+  if (!open) return phone && (
     <button className={s.pill} data-busy={q > 0 || undefined} onClick={openPreview} title="Show the live preview">
       ▴ Preview {doing && <span>· {doing}</span>} {q > 0 && <span>· {q} queued</span>}
     </button>
   );
   return (
-    <div ref={box} className={s.pv} style={{ width: clamp(pvw, 200, Math.min(1400, innerWidth - 32)) }} aria-label="Live preview"
+    <div ref={box} className={s.pv} style={{ width }} aria-label="Live preview"
       data-active={active || undefined} onPointerDownCapture={() => previewActive(true)}>
       <Resizer corner label="Resize preview" get={() => box.current?.offsetWidth || pvw} set={w => set({ pvw: clamp(w, 200, Math.min(1400, innerWidth - 32)) })} reset={300} sign={-1} />
       <header className={s.head}><b>Live preview</b><span className="muted">{q ? `· ${q} queued` : '· idle'}</span><span style={{ flex: 1 }} />
         {runs.length > 1 && <Pager size={22} what="job" label={<Text span size="xs" c="dimmed">{at + 1} of {runs.length}</Text>} canPrev canNext onPrev={() => turn(-1)} onNext={() => turn(1)} />}
         <IconButton icon="minus" iconSize={15} size="sm" label="Minimise preview" tip="Minimize" onClick={closePreview} /></header>
-      <Zoomable src={msg ? null : url} alt="Latest preview" className={s.img} imgStyle={{ width: '100%', maxHeight: maxH }} onImgLoad={fit} draggable
+      <Zoomable src={msg ? null : url} alt="Latest preview" className={s.img} imgStyle={frameH ? FILL : { width: '100%', maxHeight: cap }} style={frameH ? { height: frameH } : undefined} onImgLoad={fit} draggable
         onDragStart={e => {  // dragged out (onto ComfyUI's canvas), it carries its task's workflow
           if (!t?.prompt_id || (e.target as Element).closest('[data-ztools]')) return e.preventDefault();
           dragToComfy(e, jobWorkflowUrl(t.prompt_id, t.prompt_alias));

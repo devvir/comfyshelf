@@ -13,3 +13,5 @@
 .dot[data-tone="busy"] { background: var(--cs-acc); }
 .dot[data-tone="bad"] { background: var(--cs-bad, #e5484d); }
 .page { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 4px 0; font-size: 13px; }
+.link[aria-pressed="true"] { color: var(--cs-ink); }
+.dim { color: var(--cs-muted); overflow: hidden; text-overflow: ellipsis; }
