@@ -38,6 +38,7 @@ EVENTS: dict[str, str] = {
     "image.restored": "Images came back from the trash. ids.",
     "image.followed": "An image was made from another, which it now stands for (an enhancement, an extension, a template's result): what shows the other one shows this one. was, now (image ids).",
     "artifact.kept": "Pictures were kept as artifacts of the images of these jobs (artifacts.py). jobs.",
+    "artifact.deleted": "Artifacts of these jobs were deleted (artifacts.py: the user trimmed an image's history). jobs.",
     "prompt.rewritten": "The prompt helper's language model answered a rewrite, or could not (app/prompting). id.",
     "output.changed": "The output folder's state changed (output_folder.py): its drive came or went, a new file waits for it, or its setting is being applied. reachable: whether files can be filed into it now, when that is what changed.",
     "machine.disks": "The disks ComfyShelf uses changed (disks.py). disks: [{holds, total, free}], fullest first.",

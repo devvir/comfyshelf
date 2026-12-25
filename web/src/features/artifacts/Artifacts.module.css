@@ -4,5 +4,5 @@
 .pick { display: flex; flex-direction: column; gap: 3px; text-align: left; }
 .pick img { width: 96px; height: 96px; object-fit: cover; border-radius: 6px; border: 1px solid var(--cs-line); background: #0f1318; display: block; }
 .pick:hover img, .pick:focus-visible img { border-color: var(--cs-acc); }
-.pick span { font-size: 11px; color: var(--cs-muted); line-height: 1.25; overflow-wrap: anywhere; }
-.actions { display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
+.foot { display: flex; align-items: flex-start; gap: 2px; }
+.label { flex: 1; font-size: 11px; color: var(--cs-muted); line-height: 1.25; overflow-wrap: anywhere; padding-top: 2px; }

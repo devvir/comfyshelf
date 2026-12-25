@@ -285,6 +285,7 @@ def restore(c: sqlite3.Connection, settings, aid: int) -> int:
     """A kept original or video before an extension back in the gallery, where its file was, with the artifacts
     that came before it. Its id there. A file another artifact also uses (a second try's) is copied, not moved."""
     from . import arrival, events
+    settings.need_output()
     a = c.execute("SELECT * FROM artifacts WHERE id = ?", (aid,)).fetchone()
     if a is None or a["kind"] not in ("original", "extended") or not Path(a["path"]).is_file():
         raise ValueError("This artifact cannot go back to the gallery.")
@@ -330,24 +331,44 @@ def of_image(c: sqlite3.Connection, image_id: int) -> list[sqlite3.Row]:
     return c.execute("SELECT * FROM artifacts WHERE job = ? ORDER BY ord, id", (r["job"],)).fetchall()
 
 
+def _let_go(c: sqlite3.Connection, rows: list) -> None:
+    """The files of artifact rows just deleted, removed where no other artifact uses them (a chain copied into a later
+    job names the same file), with their thumbnails and their job's folder once it is empty."""
+    for r in rows:
+        if not c.execute("SELECT 1 FROM artifacts WHERE path = ? LIMIT 1", (r["path"],)).fetchone():
+            p = Path(r["path"])
+            p.unlink(missing_ok=True)
+            _thumb(p).unlink(missing_ok=True)
+            try:
+                p.parent.rmdir()
+            except OSError:
+                pass
+
+
 def forget(c: sqlite3.Connection, jobs: list[str]) -> int:
     """The artifacts of these jobs deleted: rows, and each file no other artifact uses. How many."""
     n = 0
     for job in jobs:
         rows = c.execute("SELECT id, path FROM artifacts WHERE job = ?", (job,)).fetchall()
         c.execute("DELETE FROM artifacts WHERE job = ?", (job,))
-        for r in rows:
-            if not c.execute("SELECT 1 FROM artifacts WHERE path = ? LIMIT 1", (r["path"],)).fetchone():
-                p = Path(r["path"])
-                p.unlink(missing_ok=True)
-                _thumb(p).unlink(missing_ok=True)
-                try:
-                    p.parent.rmdir()  # its job's folder, once empty
-                except OSError:
-                    pass
+        _let_go(c, rows)
         n += len(rows)
     c.commit()
     return n
+
+
+def delete(c: sqlite3.Connection, settings, ids: list[int], profile: int) -> list[str]:
+    """Artifacts the user no longer wants (their image keeps the rest), deleted for good: rows, and each file no other
+    artifact uses. Only this space's. The jobs whose artifacts changed."""
+    settings.need_output()  # (their files are in the output folder)
+    q = ",".join("?" * len(ids))
+    rows = c.execute(f"SELECT id, path, job FROM artifacts WHERE id IN ({q}) AND profile = ?", (*ids, profile)).fetchall() if ids else []
+    if not rows:
+        return []
+    c.execute(f"DELETE FROM artifacts WHERE id IN ({','.join('?' * len(rows))})", [r["id"] for r in rows])
+    _let_go(c, rows)
+    c.commit()
+    return sorted({r["job"] for r in rows})
 
 
 GRACE = 3600  # s: an artifact whose job is neither in line nor in the library is let go after this (its image may still be on its way)

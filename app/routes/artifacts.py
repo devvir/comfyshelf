@@ -6,6 +6,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 
 from .. import artifacts, db, may, users
 from .. import schemas as S
@@ -62,6 +63,21 @@ def restore(aid: int):
         return {"id": artifacts.restore(c, context.settings, aid)}
     except ValueError as e:
         raise HTTPException(422, str(e)) from None
+
+
+class DeleteIn(BaseModel):
+    ids: list[int]
+
+
+@router.post("/api/artifacts/delete", response_model=S.ArtifactsDeleted, dependencies=[may.adds])
+def delete(body: DeleteIn):
+    """Artifacts deleted for good (an image's history, trimmed): their files go where nothing else uses them."""
+    from .. import context, events
+    c, profile = db.connect(), users.profile_id()
+    jobs = artifacts.delete(c, context.settings, body.ids, profile)
+    if jobs:
+        events.emit("artifact.deleted", profile, jobs=jobs)
+    return {"jobs": jobs}
 
 
 @router.post("/api/images/{iid}/undo-extension", response_model=S.BackInGallery, dependencies=[may.adds])

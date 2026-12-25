@@ -2136,8 +2136,8 @@ test('an enhanced image is described as its original, and stacks with it by Enha
   await expect.poll(() => panel.locator('[data-i]').count()).toBeGreaterThanOrEqual(2);
 });
 
-test("an enhanced image's original leaves the gallery and is its first artifact, and Restore puts it back", async ({ page, request }) => {
-  test.setTimeout(60_000);
+test("an enhanced image's original leaves the gallery and is its first artifact; its menu restores it, or deletes it for good", async ({ page, request }) => {
+  test.setTimeout(90_000);
   const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...q.running.map((j: { id: string }) => j.id), ...(await (await request.get('/api/queue/ids')).json()).ids]; };
   await request.post('/api/queue/cancel', { data: { ids: await all() } });
   await request.put('/api/queue/paused', { data: { paused: false } });
@@ -2154,7 +2154,7 @@ test("an enhanced image's original leaves the gallery and is its first artifact,
     await page.goto('/#tab=gallery');
     await details(cards(page).first());
     const panel = page.getByRole('complementary', { name: 'Details' });
-    await expect(panel.getByRole('button', { name: 'Restore' })).toHaveCount(0);  // no earlier version yet
+    await expect(panel.locator('[data-artifact]')).toHaveCount(0);  // no earlier version yet
     const sent = await (await request.post('/api/enhance', { data: { image_ids: [original.id], kind: 'textures', seed: 7 } })).json();
     expect(sent.sent, JSON.stringify(sent)).toBe(1);
     await expect.poll(async () => (await request.get(`/api/images/${original.id}`)).status(), { timeout: 30_000 }).toBe(404);  // out of the gallery
@@ -2163,9 +2163,27 @@ test("an enhanced image's original leaves the gallery and is its first artifact,
     const kept = await (await request.get(`/api/images/${made.id}/artifacts`)).json();
     expect(kept.map((a: { label: string; kind: string }) => [a.label, a.kind])).toEqual([['Before textures', 'original']]);  // what it was used for
     expect((await request.get(kept[0].file)).ok()).toBe(true);
-    await panel.getByRole('button', { name: 'Restore' }).click();  // the enhanced image's, in the panel that was open, not opened again
+    // the artifact's menu: from its ⋯ button, or a right click on it (the enhanced image's, in the panel that was open)
+    const art = panel.locator(`[data-artifact="${kept[0].id}"]`);
+    await art.getByRole('button', { name: 'Before textures: more' }).click();
+    await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Compare with the image', 'Restore', 'Delete']);
+    await page.keyboard.press('Escape');
+    await art.click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Restore' }).click();
     await expect(page.getByText('The earlier version is back in the gallery.')).toBeVisible();
     await expect.poll(total, { timeout: 15_000 }).toBe(before + 2);  // the original back, beside the enhanced one
+    // enhanced again: its artifact deleted for good, after asking, and gone from the panel at once
+    await request.post('/api/enhance', { data: { image_ids: [made.id], kind: 'textures', seed: 8 } });
+    await expect.poll(async () => (await request.get(`/api/images/${made.id}`)).status(), { timeout: 30_000 }).toBe(404);
+    const again = (await (await request.get('/api/images', { params: { limit: 1, meta: 'with' } })).json()).items[0];
+    const its = await (await request.get(`/api/images/${again.id}/artifacts`)).json();
+    await details(cards(page).first());
+    await panel.locator(`[data-artifact="${its[0].id}"]`).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+    await expect(panel.locator('[data-artifact]')).toHaveCount(0);
+    expect(await (await request.get(`/api/images/${again.id}/artifacts`)).json()).toEqual([]);
+    expect((await request.get(its[0].file)).status()).toBe(404);
   } finally {
     await request.post('/api/test/engine?paused=true');
     await request.post('/api/queue/cancel', { data: { ids: await all() } });

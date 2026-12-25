@@ -17,3 +17,7 @@ class Artifact(Out):
 
 class BackInGallery(Out):
     id: int  # the image back in the gallery
+
+
+class ArtifactsDeleted(Out):
+    jobs: list[str]  # the jobs whose artifacts were deleted (their images' lists change)

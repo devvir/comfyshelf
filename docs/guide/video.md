@@ -122,7 +122,7 @@ want. It is the way to make a video end on its best frame before extending it.
 The line beside the buttons says how long the kept part is.
 
 The trimmed video takes the original's place in the gallery, with its stars, tags and prompt. The original is kept
-as its artifact, **Before trimming**, so **Restore** brings it back.
+as its artifact, **Before trimming**, so **Restore** in the artifact's menu brings it back.
 
 ## Merging videos
 

@@ -704,6 +704,23 @@
     "title": "Artifact",
     "type": "object"
    },
+   "ArtifactsDeleted": {
+    "additionalProperties": false,
+    "properties": {
+     "jobs": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Jobs",
+      "type": "array"
+     }
+    },
+    "required": [
+     "jobs"
+    ],
+    "title": "ArtifactsDeleted",
+    "type": "object"
+   },
    "AttrValue": {
     "additionalProperties": false,
     "properties": {
@@ -14503,6 +14520,22 @@
     "title": "MoveIn",
     "type": "object"
    },
+   "app__routes__artifacts__DeleteIn": {
+    "properties": {
+     "ids": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Ids",
+      "type": "array"
+     }
+    },
+    "required": [
+     "ids"
+    ],
+    "title": "DeleteIn",
+    "type": "object"
+   },
    "app__routes__attributes__IdsIn": {
     "properties": {
      "ids": {
@@ -15636,6 +15669,45 @@
      }
     },
     "summary": "Tidy"
+   }
+  },
+  "/api/artifacts/delete": {
+   "post": {
+    "description": "Artifacts deleted for good (an image's history, trimmed): their files go where nothing else uses them.",
+    "operationId": "delete_api_artifacts_delete_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/app__routes__artifacts__DeleteIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ArtifactsDeleted"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete"
    }
   },
   "/api/artifacts/{aid}/file": {

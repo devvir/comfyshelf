@@ -441,6 +441,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/artifacts/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete
+         * @description Artifacts deleted for good (an image's history, trimmed): their files go where nothing else uses them.
+         */
+        post: operations["delete_api_artifacts_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/artifacts/{aid}/file": {
         parameters: {
             query?: never;
@@ -4297,6 +4317,11 @@ export interface components {
             thumb: string;
             /** Width */
             width?: number | null;
+        };
+        /** ArtifactsDeleted */
+        ArtifactsDeleted: {
+            /** Jobs */
+            jobs: string[];
         };
         /** AttrValue */
         AttrValue: {
@@ -8731,6 +8756,11 @@ export interface components {
             /** Rels */
             rels: string[];
         };
+        /** DeleteIn */
+        app__routes__artifacts__DeleteIn: {
+            /** Ids */
+            ids: number[];
+        };
         /** IdsIn */
         app__routes__attributes__IdsIn: {
             /**
@@ -9552,6 +9582,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_api_artifacts_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__routes__artifacts__DeleteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtifactsDeleted"];
                 };
             };
             /** @description Validation Error */

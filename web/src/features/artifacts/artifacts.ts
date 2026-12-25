@@ -20,6 +20,19 @@ export async function restoreArtifact(aid: number) {
   refresh.images();
   toast('The earlier version is back in the gallery.');
 }
+/** Artifacts deleted for good: gone from the image's list at once, then from the server (put back if it refuses). */
+export async function deleteArtifacts(iid: number, ids: number[]) {
+  const key = [ARTIFACTS, iid], was = queryClient.getQueryData<Artifact[]>(key);
+  queryClient.setQueryData<Artifact[]>(key, l => l?.filter(a => !ids.includes(a.id)));
+  try {
+    await ok(client.POST('/api/artifacts/delete', { body: { ids } }));
+  } catch (e) {
+    queryClient.setQueryData(key, was);
+    throw e;
+  }
+  void queryClient.invalidateQueries({ queryKey: [ARTIFACTS] });
+  refresh.images();
+}
 /** An extension undone: the video before back in the gallery, this one in the trash. */
 export async function undoExtension(iid: number) {
   await ok(client.POST('/api/images/{iid}/undo-extension', { params: { path: { iid } } }));

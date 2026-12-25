@@ -37,3 +37,36 @@ def test_artifacts_without_an_image_or_a_job_in_line_go_after_a_while(tmp_path):
     assert not gone.exists() and not gone.parent.exists() and not stray.parent.exists()
     assert held.exists() and waiting.exists() and fresh.exists()
     assert sorted(r[0] for r in c.execute("SELECT job FROM artifacts")) == ["fresh", "kept", "waiting"]
+
+
+def test_an_artifact_deleted_takes_its_file_unless_another_job_s_chain_uses_it(tmp_path, monkeypatch):
+    """Deleting artifacts (an image's history trimmed): the rows go, each file goes once no artifact names it, and
+    only the space's own; nothing changes while the output folder cannot be reached."""
+    import pytest
+
+    from app import artifacts, db
+    from app.config import MARKER, OutputAway, Settings
+    db._local.__dict__.clear()
+    db.init(tmp_path / "t.sqlite")
+    out = tmp_path / "out"
+    (out / ".artifacts" / "j1").mkdir(parents=True)
+    f = out / ".artifacts" / "j1" / "a.png"
+    f.write_bytes(b"a")
+    g = out / ".artifacts" / "j1" / "b.png"
+    g.write_bytes(b"b")
+    c = db.connect()
+    add = "INSERT INTO artifacts(job, kind, label, ord, path, profile) VALUES (?, 'original', 'Original', 0, ?, ?)"
+    a1 = c.execute(add, ("j1", str(f), 0)).lastrowid
+    a2 = c.execute(add, ("j2", str(f), 0)).lastrowid  # the same file in a later job's chain
+    b1 = c.execute(add, ("j1", str(g), 0)).lastrowid
+    other = c.execute(add, ("j3", str(g), 7)).lastrowid  # another space's
+    c.commit()
+    s = Settings(scan_dirs=[out])
+    assert artifacts.delete(c, s, [a1, other], 0) == ["j1"]
+    assert f.exists() and c.execute("SELECT COUNT(*) FROM artifacts").fetchone()[0] == 3  # j2 still names it; j3 is not this space's
+    assert artifacts.delete(c, s, [a2, b1], 0) == ["j1", "j2"]
+    assert not f.exists() and g.exists()  # g: still j3's
+    away = Settings(scan_dirs=[out], output_id="x")
+    with pytest.raises(OutputAway):
+        artifacts.delete(c, away, [other], 7)
+    assert not (out / MARKER).exists()

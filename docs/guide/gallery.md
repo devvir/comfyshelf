@@ -435,7 +435,17 @@ Every window that changes a file, such as Enhance, Extend, Smoother motion or Tr
 off by default: the original leaves the gallery and stays as the result's artifact. Turned on, the original stays in
 the gallery too. Auto enhance has the same choice in Tools > Auto enhance, **Keep the originals**.
 
-An original or an earlier video has **Restore** under it, which puts it back in the gallery where it was. A video
-before an extension also has **Extend from here**, which extends that version again with a new prompt.
+Right-click an artifact, or click the **⋯** under it, for what it can do:
+
+| Entry | What it does |
+|---|---|
+| Compare with the image | Opens Compare with the artifact beside the image. A click on the artifact does the same. |
+| Retry | For the original a template started from: applies the template again, with other settings. |
+| Extend from here | For a video before an extension: extends that version again with a new prompt. |
+| Restore | For an original or an earlier video: puts it back in the gallery, where it was. |
+| Delete | Deletes the artifact for good. The image and its other artifacts stay. |
+| Delete all artifacts | Deletes every artifact of the image for good, to keep only the result. |
+
+A deleted artifact's file goes too, unless another image's artifacts still use it.
 
 A picture kept outside ComfyShelf, on ComfyUI's own page, is saved like any image.
