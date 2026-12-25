@@ -4906,6 +4906,31 @@
     "title": "Facets",
     "type": "object"
    },
+   "Fact": {
+    "additionalProperties": false,
+    "description": "Something chosen for a file or a job, as the side panel shows it (app/facts.py).",
+    "properties": {
+     "group": {
+      "title": "Group",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "value": {
+      "title": "Value",
+      "type": "string"
+     }
+    },
+    "required": [
+     "group",
+     "label",
+     "value"
+    ],
+    "title": "Fact",
+    "type": "object"
+   },
    "FailedDone": {
     "additionalProperties": false,
     "properties": {
@@ -6611,6 +6636,14 @@
        }
       ],
       "title": "Extended From"
+     },
+     "facts": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/Fact"
+      },
+      "title": "Facts",
+      "type": "array"
      },
      "family": {
       "anyOf": [
@@ -13072,6 +13105,14 @@
       ],
       "title": "End"
      },
+     "loras": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/Lora"
+      },
+      "title": "Loras",
+      "type": "array"
+     },
      "model": {
       "anyOf": [
        {
@@ -14132,6 +14173,14 @@
        }
       ],
       "title": "Denoise"
+     },
+     "facts": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/Fact"
+      },
+      "title": "Facts",
+      "type": "array"
      },
      "family": {
       "anyOf": [

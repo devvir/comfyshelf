@@ -993,6 +993,19 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                     listed = c.post("/api/apply", json={"path": extend, "image_ids": [vid["id"]], "values": {"Prompt": "a dog"}, "seeds": {"mode": "list", "spec": "5-6"}}).json()
                     assert listed["sent"] == 2
                     assert c.post("/api/apply", json={"path": extend, "image_ids": [vid["id"]], "seeds": {"mode": "list", "spec": "x"}}).status_code == 422
+                # its details say what was chosen for a video, and what was done to one since (Slower)
+                import random
+                from app import canvas as canvas_mod
+                from tests.test_templates import DEFS
+                job_of = lambda name: canvas_mod.to_api(json.loads(Path(f"templates/Video/{name}.json").read_text()), DEFS, random.Random(0))  # noqa: E731
+                h3 = write_mp4(TMP / "images" / "facts-h3.mp4", job_of("h3_image_to_video"), frames=6)
+                jobs_mod.run_now("scan", context.settings)
+                one = next(i for i in c.get("/api/images", params={"limit": 500, "kind": "videos"}).json()["items"] if i["path"].endswith("facts-h3.mp4"))
+                rows = {(f["group"], f["label"]): f["value"] for f in c.get(f"/api/images/{one['id']}").json()["facts"]}
+                assert rows[("model", "kind")] == "Image to video" and rows[("video", "sound")] == "made with the video" and rows[("video", "made")] == "in one go"
+                assert rows[("settings", "megapixels")] == "0.4"
+                h3.unlink()
+                jobs_mod.run_now("scan", context.settings)
                 # several pictures picked: one job of them all, for each seed, which keeps them in the gallery
                 pics = [i["id"] for i in c.get("/api/images", params={"limit": 50, "kind": "images"}).json()["items"]][:3]
                 with mock.patch("app.routes.applying.graph_mod.check", lambda job, defs: []):  # an engine with H3
@@ -1002,6 +1015,7 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                     assert c.post("/api/apply", json={**scene, "image_ids": [pics[2], pics[0], pics[1]]}).json() == {"sent": 1, "skipped": 0}
                     assert c.post("/api/apply", json={**scene, "image_ids": pics[:1]}).status_code == 422
                     onto = c.get(f"/api/apply/{pics[2]}", params={"path": scene["path"], "others": f"{pics[0]},{pics[1]}"}).json()
+                    assert "nodes" in onto, onto
                     assert len({n["widgets_values"][0] for n in onto["nodes"] if n["type"] == "LoadImage"}) == 3
                 job = next(j for j in c.get("/api/queue").json()["pending"] if j.get("positive") == "the man in <Picture 3>")
                 con = db_mod.connect()

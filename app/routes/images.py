@@ -225,6 +225,7 @@ def image_detail(iid: int):
                      prompts=m["prompts"])
         except Exception:
             pass
+    d["facts"] = _facts(c, r, d.get("making"))
     if media.is_video(r["path"]) and not d.get("making"):  # its frames, side by side in the side panel
         d["frames"] = [db.media_url("thumb", r["id"], r["sha256"]).replace(f"/thumb/{r['id']}", f"/frame/{r['id']}/{i}") for i in range(thumbs.FRAMES)]
         d["fps"], d["frame_count"] = media.timing(r["path"])  # its frames, one by one (Trim, the , and . keys)
@@ -238,6 +239,25 @@ def image_detail(iid: int):
     if not d.get("making"):  # a job's image, not generated yet, has no file to place
         d["target"] = rel(str(naming.place(prefs.sorted_dir(settings), Path(r["path"]), r["collection"]) / naming.file_name(r["sha256"], Path(r["path"]).suffix)))
     return d
+
+
+def _facts(c, r, making: str | None) -> list[dict]:
+    """What else was chosen for the file (facts.py). One described as its source (a template with no prompt of its own:
+    Slower, Upscale) also has what was done to it, from its own job."""
+    from .. import facts, jobqueue
+    from ..attributes import creation
+    if not r["graph_json"]:
+        return []
+    out = facts.of(json.loads(r["graph_json"]))
+    own = jobqueue.graph_of(c, making or r["job"]) if making or ("job" in r.keys() and r["job"]) else None
+    if own is None and r["applied_with"]:  # its job is no longer in the queue's history: the file keeps it
+        try:
+            own = comfymeta.read_png(r["path"])[0]
+        except (OSError, comfymeta.ParseError):
+            pass
+    if own and not creation.has_prompt(own):
+        out += facts.applied(own)
+    return out
 
 
 @router.get("/api/images/{iid}/graph", response_model=S.Json | None)

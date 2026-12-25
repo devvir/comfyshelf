@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from ._base import Out
-from .images import Lora
+from .images import Fact, Lora
 
 
 class Progress(Out):
@@ -74,6 +74,7 @@ class InspectJob(Out):
 class TaskDetail(Task):
     """The side panel's view of a ComfyUI job."""
     negative: str | None = None
+    facts: list[Fact] = []          # what else was chosen for it, in groups (app/facts.py)
     state: str | None = None        # waiting | running | done | failed | cancelled
     image_id: int | None = None     # its image: a row of the gallery from the moment the job is queued, generated or not
     task: str | None = None         # what it does (Inspect, Extend...)

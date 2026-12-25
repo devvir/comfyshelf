@@ -2547,6 +2547,19 @@ test('Convert to video: a family opens New task on it, for one picture or severa
   await expect(parts).toHaveCount(0);
 });
 
+test("a video's details say how it was made: its files, its length, its parts, its sound and its workflow's settings", async ({ page }) => {
+  const facts = [['model', 'kind', 'Image to video'], ['model', 'workflow', 'Image to video with sound (MiniMax H3)'], ['model', 'text encoder', 'qwen3vl_32b'], ['model', 'audio VAE', 'h3_audio'],
+    ['video', 'made', 'in 2 parts'], ['video', 'sound', 'made with the video'], ['settings', 'megapixels', '0.4'], ['applied', 'how much slower', '2']].map(([group, label, value]) => ({ group, label, value }));
+  await page.route(/\/api\/images\/\d+$/, async r => { const x = await r.fetch(); await r.fulfill({ response: x, json: { ...await x.json(), facts, fps: 24, frame_count: 124, cfg: null, applied_with: 'Slower' } }); });
+  await page.goto('/#tab=gallery');
+  await details(cards(page).first());
+  const panel = page.getByRole('complementary', { name: 'Details' });
+  await expect(panel.locator('h4 button')).toHaveText([/Frames/, /Attributes/, /Model/, /Sampling/, /Video/, /Settings/, /Enhancement/, /Prompt/, /Similar/, /File/]);
+  for (const text of ['Image to video with sound (MiniMax H3)', 'h3_audio', '5.2 s · 124 frames · 24 fps', 'in 2 parts', 'made with the video', '0.4', 'how much slower'])
+    await expect(panel.getByText(text, { exact: true })).toBeVisible();
+  await expect(panel.getByText('cfg', { exact: true })).toHaveCount(0);  // nothing to say: no row
+});
+
 test('Convert to video, several pictures: one video from all of them, in the order they are put', async ({ page }) => {
   await page.goto('/#tab=gallery');
   const pick = async (n: number) => { for (let i = 0; i < n; i++) await cards(page).nth(i).click({ modifiers: ['Control'] }); };

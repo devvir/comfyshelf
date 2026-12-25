@@ -5,7 +5,7 @@ import { errorText } from '../../api/client';
 import { bytes } from '../../lib/format';
 import { session } from '../../store/session';
 import { Button, Dialog, Group, KeyValues, Notice, SectionTitle, Text, toastError } from '../../ui';
-import { modelKv, samplingKv } from '../detail/facts';
+import { factsKv, modelKv, samplingKv, videoKv } from '../detail/facts';
 import { FileHash, Prompts } from '../detail/prompt';
 import { addToGallery, useArtifact, useShownArtifact } from './artifacts';
 import s from './Artifacts.module.css';
@@ -28,6 +28,8 @@ export function ArtifactWindow() {
         {a.made ? <>
           <SectionTitle as="h4">Model</SectionTitle><KeyValues rows={modelKv(a.made)} />
           <SectionTitle as="h4">Sampling</SectionTitle><KeyValues rows={samplingKv(a.made)} />
+          {videoKv(a.made).length > 0 && <><SectionTitle as="h4">Video</SectionTitle><KeyValues rows={videoKv(a.made)} /></>}
+          {factsKv(a.made, 'settings').length > 0 && <><SectionTitle as="h4">Settings</SectionTitle><KeyValues rows={factsKv(a.made, 'settings')} /></>}
           <SectionTitle as="h4">Prompt</SectionTitle><Prompts positive={a.made.positive || '—'} negative={a.made.negative || '—'} />
         </> : <Text size="sm" c="dimmed">The file does not say how it was made.</Text>}
         <Group mt="md" gap="sm">

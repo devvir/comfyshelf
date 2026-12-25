@@ -57,7 +57,7 @@ def details(aid: int):
     """One artifact: its file's hash and size, and the model, settings and prompt it was made with, where it says."""
     import json
 
-    from .. import arrival, comfymeta, hashes, live, shelf
+    from .. import arrival, comfymeta, facts, hashes, live, shelf
     c, path = db.connect(), _path(aid)
     r = c.execute("SELECT * FROM artifacts WHERE id = ?", (aid,)).fetchone()
     made = None
@@ -65,7 +65,7 @@ def details(aid: int):
         graph = json.loads(r["graph_json"] or arrival.parse_file(path)[1] or "null")
         if graph:
             m = comfymeta.parse_graph(graph)
-            made = {**live.summary(c, graph), "positive": m["positive"], "negative": m["negative"], "denoise": m["denoise"], "family_label": shelf.families.label(m["family"])}
+            made = {**live.summary(c, graph), "facts": facts.of(graph), "positive": m["positive"], "negative": m["negative"], "denoise": m["denoise"], "family_label": shelf.families.label(m["family"])}
     except (comfymeta.ParseError, ValueError, OSError):
         pass  # a photograph, or a workflow that makes nothing this reads
     sha = r["sha256"] or hashes.of_file(path)

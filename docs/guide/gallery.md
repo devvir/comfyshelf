@@ -268,8 +268,11 @@ groups, each of which you can fold:
 | Group | What it shows |
 | --- | --- |
 | Attributes | The prompt's attributes, then the image's own |
-| Model | Family, model and LoRAs |
-| Sampling | Seed, steps, CFG, sampler. For a workflow with two passes, each pass's steps, sampler, CFG and model |
+| Model | What it does (such as Image to video), its workflow, family, model and LoRAs, and the text encoder, VAE and other files it used |
+| Sampling | Seed, steps, CFG, sampler. For a workflow with two passes, each pass's steps, sampler, CFG, model and LoRAs |
+| Video | A video's length, frames and frame rate, whether it was made in one go or in parts, and where its sound is from |
+| Settings | The other settings of its workflow, such as the megapixels a video was made at |
+| Enhancement | What was done to it since, such as Slower or Upscale, with its settings |
 | Prompt | Hash, positive and negative text, filters by this prompt |
 | Artifacts | What the image was made from, and the pictures kept on the way (see [Artifacts](#artifacts)) |
 | Similar | How many images look like this one |

@@ -99,9 +99,17 @@ class NamedPrompt(Out):
     negative: str | None = None
 
 
+class Fact(Out):
+    """Something chosen for a file or a job, as the side panel shows it (app/facts.py)."""
+    group: str   # model | sampling | video | settings | applied
+    label: str
+    value: str
+
+
 class SamplingPass(Out):
     """One pass of a split schedule: its model, the steps it runs, how it samples, and whether it adds noise."""
     model: str | None = None
+    loras: list[Lora] = []
     start: int | None = None
     end: int | None = None
     sampler: str | None = None
@@ -128,6 +136,7 @@ class ImageDetail(Card):
     graph_nodes: int
     guidance: float | None = None
     shift: float | None = None
+    facts: list[Fact] = []  # what else was chosen for it, in groups
     passes: list[SamplingPass] = []  # a schedule split in passes (Wan 2.2's high and low noise): each one
     frames: list[str] = []
     fps: float | None = None  # a video's frame rate

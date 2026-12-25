@@ -26,7 +26,7 @@ import { setDetailZoom } from './zoomRef';
 import { useJobArtifacts } from '../artifacts/artifacts';
 import { JobArtifacts } from '../artifacts/panel';
 import { PANEL_SECTIONS } from '../../app/panelSections';
-import { modelKv, samplingKv } from './facts';
+import { factsKv, modelKv, samplingKv, videoKv } from './facts';
 
 import { heldForMore } from '../../lib/held';
 import { useLookOnly } from '../access/AccessGate';
@@ -142,6 +142,8 @@ function TaskMeta({ id, onClose }: { id: string; onClose?: () => void }) {
     <div style={{ height: 8 }} />
     <Part id="model" title="Model"><KeyValues rows={modelKv(t)} /></Part>
     <Part id="sampling" title="Sampling"><KeyValues rows={[...samplingKv(t), ['size', t.size || '—']]} /></Part>
+    {videoKv(t).length > 0 && <Part id="video" title="Video"><KeyValues rows={videoKv(t)} /></Part>}
+    {factsKv(t, 'settings').length > 0 && <Part id="settings" title="Settings"><KeyValues rows={factsKv(t, 'settings')} /></Part>}
     <Part id="prompt" title="Prompt">
       {t.prompt_hash && <KeyValues rows={[['hash', <HashRow key="h" hash={t.prompt_hash} alias={t.prompt_alias ?? null} />]]} />}
       <Prompts positive={t.positive ?? ''} negative={t.negative || '—'} />

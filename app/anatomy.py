@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from .comfymeta import CONDITIONING_FOLLOW, STRING_KEYS, Graph, ParseError, _is_link
+from .comfymeta import CONDITIONING_FOLLOW, STRING_KEYS, Graph, ParseError, _is_link, strip_ext
 from .families import CHECKPOINT, DIFFUSION, detect, label, loader_kind, of_file as family_of_file  # noqa: F401 (re-exported)
 
 SAMPLERS = ("KSampler", "KSamplerAdvanced", "SamplerCustomAdvanced", "SamplerCustom")
@@ -320,15 +320,16 @@ class Anatomy:
         for i, nid in enumerate(self.passes, 1):
             inp = self.nodes[nid]["inputs"]
             end = inp.get("end_at_step")
-            loader = None
+            loader, loras = None, []
             cur, seen = inp.get("model"), set()
             while _is_link(cur) and self._id(cur) not in seen and loader is None:
                 m = self._id(cur)
                 seen.add(m)
                 mi = self.nodes.get(m, {}).get("inputs", {})
                 loader = next((mi[k] for k in MODEL_KEYS if isinstance(mi.get(k), str)), None)
+                loras[0:0] = self.g._loras_at(mi)
                 cur = mi.get("model")
-            out.append({"model": loader, "start": inp.get("start_at_step"),
+            out.append({"model": loader, "loras": [{"name": strip_ext(x["name"]), "strength": x["strength_model"]} for x in loras], "start": inp.get("start_at_step"),
                         "end": min(end, steps) if isinstance(end, int) and isinstance(steps, int) else end,
                         "sampler": self.value(f"sampler@{i}"), "scheduler": self.value(f"scheduler@{i}"),
                         "cfg": self.value(f"cfg@{i}"), "shift": self.value(f"shift@{i}"),

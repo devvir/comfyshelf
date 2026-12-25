@@ -5934,6 +5934,18 @@ export interface components {
                 [key: string]: components["schemas"]["SearchFacet"];
             };
         };
+        /**
+         * Fact
+         * @description Something chosen for a file or a job, as the side panel shows it (app/facts.py).
+         */
+        Fact: {
+            /** Group */
+            group: string;
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
         /** FailedDone */
         FailedDone: {
             /** N */
@@ -6488,6 +6500,11 @@ export interface components {
             duration?: number | null;
             /** Extended From */
             extended_from?: number | null;
+            /**
+             * Facts
+             * @default []
+             */
+            facts?: components["schemas"]["Fact"][];
             /** Family */
             family: string | null;
             /** Family Label */
@@ -8479,6 +8496,11 @@ export interface components {
             cfg?: number | null;
             /** End */
             end?: number | null;
+            /**
+             * Loras
+             * @default []
+             */
+            loras?: components["schemas"]["Lora"][];
             /** Model */
             model?: string | null;
             /**
@@ -8877,6 +8899,11 @@ export interface components {
             cfg?: number | null;
             /** Denoise */
             denoise?: number | null;
+            /**
+             * Facts
+             * @default []
+             */
+            facts?: components["schemas"]["Fact"][];
             /** Family */
             family?: string | null;
             /** Family Label */

@@ -330,7 +330,7 @@ def flatten(wf: dict) -> dict:
                 io = {"id": f"{me}:in:{i}", "type": "Reroute", "mode": 0, "_io": True, "inputs": [{"name": "", "type": s.get("type"), "link": None}],
                       "outputs": [{"name": "", "type": s.get("type"), "links": []}], "_order": (*chain, n.get("order", 0), "")}
                 if host_in.get("link") is None and by_input.get(s.get("name")) is not None:
-                    io["_value"] = by_input[s.get("name")]
+                    io["_value"], io["_name"] = by_input[s.get("name")], s.get("label") or s.get("name")
                 nodes.append(io)
             for i, s in enumerate(sub.get("outputs") or []):
                 nodes.append({"id": f"{me}:out:{i}", "type": "Reroute", "mode": 0, "_io": True, "inputs": [{"name": "", "type": s.get("type"), "link": None}],
@@ -470,11 +470,13 @@ def _primitives(g: _Graph) -> None:
                 if not target:
                     continue
                 if target.get("_io"):  # into a subgraph inside (its nodes come later in the list)
-                    target["_value"] = value
+                    target["_value"], target["_name"] = value, p.get("_name")
                     continue
                 slot = (target.get("inputs") or [])[link["target_slot"]]
                 name = (slot.get("widget") or {}).get("name") or slot.get("name")
                 target.setdefault("_set", {})[name] = value
+                if p.get("_name"):  # a setting the box shows, by its name there: the job says so (facts.py)
+                    target.setdefault("_offered", {})[name] = p["_name"]
 
 
 def gguf_loaders(job: dict, defs: Defs | None = None) -> None:
@@ -509,7 +511,8 @@ def to_api(workflow: dict, defs: Defs, rng: random.Random = random) -> dict:
                 inputs[slot["name"]] = [str(src[0]), src[1]]
         pack = {k: v for k, v in (n.get("properties") or {}).items() if k in ("cnr_id", "aux_id", "ver") and isinstance(v, str)}
         out[str(n["id"])] = {"inputs": inputs, "class_type": n["type"],
-                             "_meta": {"title": n.get("title") or d.get("display_name") or n["type"], **pack, **({"in": n["_in"]} if n.get("_in") else {})}}
+                             "_meta": {"title": n.get("title") or d.get("display_name") or n["type"], **pack, **({"in": n["_in"]} if n.get("_in") else {}),
+                                       **({"set": n["_offered"]} if n.get("_offered") else {})}}
     for node in out.values():  # wired to a node that isn't sent: dropped
         for k, v in list(node["inputs"].items()):
             if isinstance(v, list) and len(v) == 2 and v[0] not in out:

@@ -154,6 +154,7 @@ def comfy_task(prompt_id: str):
         if not g:
             raise generate.GenError("That job is no longer in the queue.")
         row = c.execute("SELECT * FROM queue WHERE id = ?", (prompt_id,)).fetchone()
+        from .. import facts
         try:
             m = comfymeta.parse_graph(g)
         except comfymeta.ParseError:
@@ -163,7 +164,7 @@ def comfy_task(prompt_id: str):
             seen = context.monitor.run(prompt_id) if context.monitor else None  # as far as it got: the node at work, what was answered
             return {**live.summary(c, g), "state": row["state"] if row else None, "image_id": None,
                     "task": (row["task"] if row else None) or "A job", "inspect": inspecting.detail(c, prompt_id, seen)}
-        return {**live.summary(c, g), "positive": m["positive"], "negative": m["negative"], "denoise": m["denoise"],
+        return {**live.summary(c, g), "facts": facts.of(g), "positive": m["positive"], "negative": m["negative"], "denoise": m["denoise"],
                 "family_label": shelf.families.label(m["family"]), "state": row["state"] if row else None,
                 "image_id": jobqueue.image_of(c, row, g) if row else None, "task": row["task"] if row else None}
     return _errors(run)
