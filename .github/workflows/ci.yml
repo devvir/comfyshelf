@@ -105,6 +105,7 @@ jobs:
     # (tools/e2e), against the page as it ships: built once per job, then served
     strategy: { fail-fast: false, matrix: { part: "${{ fromJSON(needs.changes.outputs.browser_parts) }}" } }
     concurrency: { group: "ci-browser-${{ matrix.part }}-${{ github.ref }}-${{ needs.changes.outputs.browser == 'true' && github.event_name == 'push' && 'push' || github.run_id }}", cancel-in-progress: true }
+    timeout-minutes: 12
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: web } }
     steps:
@@ -114,7 +115,9 @@ jobs:
       - run: sed -E '/^(open_clip|torch)/d' ../requirements.txt > /tmp/req.txt && pip install -r /tmp/req.txt $([ -f ../requirements.lock ] && echo -c ../requirements.lock)
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends melt frei0r-plugins ffmpeg   # the video editor renders: its tests run
+      - name: The video editor's renderer (its tests run)
+        # a package mirror that stalls is given up and asked again, not waited for: it held a job for a quarter of an hour
+        run: for i in 1 2 3; do sudo timeout 90 apt-get -o Acquire::http::Timeout=15 update && sudo timeout 150 apt-get install -y --no-install-recommends melt frei0r-plugins ffmpeg && exit 0; done; exit 1
       - run: cd ../editor/web && npm ci --omit=dev
       - run: npm ci
       - run: npx playwright install --with-deps chromium
