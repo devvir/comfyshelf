@@ -311,6 +311,36 @@ def restore(c: sqlite3.Connection, settings, aid: int) -> int:
     return iid
 
 
+def in_gallery(c: sqlite3.Connection, sha: str | None, profile: int) -> int | None:
+    """The image of the gallery (its trash too) with this content, if one is there."""
+    r = c.execute(f"SELECT id FROM images WHERE sha256 = ? AND profile = ? AND missing = {IMG.PRESENT} ORDER BY trashed, id LIMIT 1", (sha, profile)).fetchone() if sha else None
+    return r["id"] if r else None
+
+
+def to_gallery(c: sqlite3.Connection, settings, aid: int) -> int:
+    """An artifact's file in the gallery as an image of its own, to do with as with any other. The artifact stays.
+    Its id there; the one already there, when the gallery has the same file."""
+    from . import arrival, events
+    settings.need_output()
+    a = c.execute("SELECT * FROM artifacts WHERE id = ?", (aid,)).fetchone()
+    if a is None or not Path(a["path"]).is_file():
+        raise ValueError("The artifact's file was not found.")
+    src = Path(a["path"])
+    sha = a["sha256"] or hashes.of_file(src)
+    if (there := in_gallery(c, sha, a["profile"])) is not None:
+        return there
+    first = Path(a["source_path"]) if a["source_path"] and FOLDER not in Path(a["source_path"]).parts else folder(settings).parent / src.name
+    dest, k = first, 2
+    while dest.exists():
+        dest, k = first.with_name(f"{first.stem} ({k}){first.suffix}"), k + 1
+    fork(src, dest)
+    told = events.Batch()
+    iid, _ = arrival.new_image(c, dest, sha, dest.stat(), a["profile"], told)
+    c.commit()
+    told.flush()
+    return iid
+
+
 def undo_extension(c: sqlite3.Connection, settings, image_id: int) -> int:
     """An extension undone: the video before it back in the gallery, the extension in the trash. The video's id."""
     from . import trash

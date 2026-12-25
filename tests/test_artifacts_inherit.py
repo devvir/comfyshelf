@@ -99,3 +99,29 @@ def test_a_job_in_line_shows_what_it_is_made_from_as_its_result_will(tmp_path):
     artifacts.keep_original(c, settings, 5, "a", "original", artifacts.before("enhance", "Textures"), stay=True)
     assert [label for label, _kind, _name in _list(c, "a")] == ["Before face", "Before textures"]
     assert [label for _what, _r, label in artifacts.ahead(c, "a")] == ["Before face", "Before textures"]  # nor twice, while both are there
+
+
+def test_an_artifact_put_in_the_gallery_is_an_image_of_its_own_and_stays_an_artifact(tmp_path):
+    from PIL import Image
+
+    from app import hashes
+    from app.attributes.filtering import Filter
+    c, settings, out = _setup(tmp_path)
+    settings.need_output = lambda: None
+    p = out / ".artifacts" / "vid" / "input-1.png"
+    p.parent.mkdir(parents=True)
+    Image.new("RGB", (8, 8), "red").save(p)
+    sha = hashes.of_file(p)
+    c.execute("INSERT INTO artifacts (job, kind, label, ord, path, sha256, profile, source_path) VALUES ('vid', 'input', 'Started from', 1, ?, ?, 0, ?)", (str(p), sha, str(out / "gone.png")))
+    result = c.execute("INSERT INTO images (sha256, size, mtime_ns, path, job) VALUES ('v', 1, 1, '/x/v.mp4', 'vid')").lastrowid
+    aid = c.execute("SELECT id FROM artifacts").fetchone()[0]
+
+    def found(q):
+        w, a = Filter(q=q, extra={"kind": "all"}).where()
+        return [r[0] for r in c.execute(f"SELECT id FROM images WHERE {w} ORDER BY id", a)]
+
+    assert artifacts.in_gallery(c, sha, 0) is None and found(sha) == [result]  # what was made from it is found by its hash
+    iid = artifacts.to_gallery(c, settings, aid)
+    assert (out / "gone.png").is_file() and p.is_file()  # where its source was; the artifact stays
+    assert artifacts.in_gallery(c, sha, 0) == iid == artifacts.to_gallery(c, settings, aid)  # once
+    assert found(sha) == found(sha[:8]) == [result, iid]

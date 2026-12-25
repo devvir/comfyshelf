@@ -93,6 +93,8 @@ class Filter:
             m, ways = HASH_RE.fullmatch(q), []
             if m:  # a hash or its start: a file's own (sha256), or its prompt's
                 ways += [_starts(col, m.group(2).lower()) for col in ("sha256", "prompt_hash")]
+                sql, vals = _starts("a.sha256", m.group(2).lower())  # or one of the files it was made from (artifacts.py)
+                ways.append((f"id IN (SELECT i.id FROM artifacts a JOIN images i ON i.job = a.job WHERE {sql})", vals))
             if not m or not (m.group(1) or len(m.group(2)) >= SURELY):  # (a few hex letters may be a word too)
                 ways.append(("fold(positive) LIKE ? OR fold(negative) LIKE ? OR fold(path) LIKE ?",  # in any case, accented letters too
                              [matching.like(q)] * 3))  # "out/dre": the parts of a path (matching.py)

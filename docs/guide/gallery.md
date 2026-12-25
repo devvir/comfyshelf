@@ -174,7 +174,8 @@ Every prompt has a short hash. The side panel shows the hash of the image's prom
 prompt's images, or type a hash in the search box.
 
 The search box also takes the hash of a file. The side panel lists it as **sha256**, under the file's details. Type or
-paste all of it, or six characters or more from its start, and the image or video is found whatever its name.
+paste all of it, or six characters or more from its start, and the image or video is found whatever its name. The
+results that keep that file as an artifact are listed too.
 
 A prompt can be given a name. Double-click the prompt in the Prompt filter, or press F2 on it. Prompts without a name
 are marked "unnamed" and counted at the top of the Prompt filter. In the Queue tab, a waiting job's prompt can be
@@ -465,9 +466,12 @@ Right-click an artifact, hold a finger on it, or use the **⋯** under it, for w
 
 | Entry | What it does |
 |---|---|
-| Compare with the image | Opens Compare with the artifact beside the image. A click on the artifact does the same. |
+| Compare with the image | Opens Compare with the artifact beside the image. A click on the artifact does the same. Only for a picture beside a picture, or a video beside a video. |
+| Show details | Shows the artifact's size, hash, model, settings and prompt. When the gallery has the same file, that image opens in the side panel. A click does the same where there is nothing to compare, such as the picture a video was made from. |
 | Open in a new tab | Opens the artifact's own file in a new browser tab. |
+| Copy hash | Copies the hash of the artifact's file. Typed in the gallery's search, it finds that file and everything made from it. |
 | Copy image | Copies the picture to the clipboard, to paste in another app. Not for videos. |
+| Add to gallery | For a file the gallery does not have: adds it as an image of its own, to use like any other. The artifact stays. |
 | Retry | For the original a template started from: applies the template again, with other settings. |
 | Extend from here | For a video before an extension: extends that version again with a new prompt. |
 | Restore | For an original or an earlier video: puts it back in the gallery, where it was. |

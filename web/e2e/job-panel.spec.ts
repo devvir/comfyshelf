@@ -1,6 +1,6 @@
 // A job's side panel, before its image exists: opened from its queued card in the gallery or from its row in the
 // Queue; it says where the job is, opens New task for it, and cancels it after asking.
-import { expect, test, type APIRequestContext, type Page } from './fixtures';
+import { answered, expect, test, type APIRequestContext, type Page } from './fixtures';
 
 test.beforeEach(async ({ page, request }) => {
   page.on('dialog', d => { throw new Error(`native ${d.type()} dialog: ${d.message()}`); });
@@ -69,10 +69,35 @@ test('a job in line shows what it is made from, under Artifacts, before there is
   await expect(art).toContainText('Before textures');
   await expect.poll(() => art.locator('img').evaluate((e: HTMLImageElement) => e.naturalWidth)).toBeGreaterThan(0);
   await art.click({ button: 'right' });
-  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Show details', 'Open in a new tab', 'Copy image']);
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Show details', 'Open in a new tab', 'Copy hash', 'Copy image']);
   await page.keyboard.press('Escape');
   await art.locator('img').click();  // the image it is made from, in the panel
   await expect(panel(page).getByRole('button', { name: 'Cancel job' })).toHaveCount(0);
   await expect(panel(page).locator('[data-main]')).toBeVisible();
   expect((await request.get(`/api/images/${it.id}`)).ok()).toBe(true);
+});
+
+test('a click on the picture a video was made from shows that picture, not Compare', async ({ page, request }) => {
+  const it = (await (await request.get('/api/images', { params: { limit: 1, meta: 'with' } })).json()).items[0];
+  await page.route(/\/api\/images\?/, async r => {  // the second card is a video, made from the first
+    const got = await answered(r); if (!got) return; const { res, body } = got;
+    if (body.items?.[1]) body.items[1] = { ...body.items[1], path: 'videos/clip.webm', file: '/clip.webm' };
+    await r.fulfill({ response: res, json: body });
+  });
+  await page.route(/\/api\/images\/\d+$/, async r => {
+    const got = await answered(r); if (!got) return; const { res, body } = got;
+    await r.fulfill({ response: res, json: body.id === it.id ? body : { ...body, path: 'videos/clip.webm', file: '/clip.webm', artifacts: 1 } });
+  });
+  await page.route(/\/api\/images\/\d+\/artifacts$/, r => r.fulfill({ json: [
+    { id: 55, kind: 'input', label: 'Started from', ord: 1, file: it.file, thumb: it.thumb, width: 64, height: 64, video: false, image: it.id, sha256: 'ab'.repeat(32) }] }));
+  await page.goto('/#tab=gallery');
+  await page.locator('[data-i]').nth(1).click({ position: { x: 24, y: 24 } });
+  const art = panel(page).locator('[data-artifact="55"]');
+  await art.click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: /^Compare/ })).toHaveCount(0);
+  await expect(page.getByRole('menuitem', { name: 'Copy hash' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await art.locator('img').click();
+  await expect(page.getByRole('dialog', { name: 'Compare' })).toHaveCount(0);
+  await expect(panel(page).locator('img[data-main]')).toHaveAttribute('src', new RegExp(`/${it.id}\\b`));
 });

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from ._base import Out
+from .tasks import TaskDetail
 
 
 class Artifact(Out):
@@ -15,7 +16,22 @@ class Artifact(Out):
     height: int | None = None
     video: bool = False  # a video, else a picture
     given: bool = False  # what a job not done yet is made from: its result will keep it. Nothing to undo or delete yet
-    image: int | None = None  # given, and an image of the gallery: which (id is then its own, below zero)
+    image: int | None = None  # the image of the gallery with the same content (given: id is then its own, below zero)
+    sha256: str | None = None
+
+
+class ArtifactDetail(Out):
+    """One artifact with what is known of it: its file, and how it was made."""
+    file: str
+    thumb: str
+    label: str
+    sha256: str
+    size: int
+    width: int | None = None
+    height: int | None = None
+    video: bool = False
+    image: int | None = None          # the image of the gallery with the same content
+    made: TaskDetail | None = None    # its model, sampling and prompt (none: the file does not say)
 
 
 class BackInGallery(Out):

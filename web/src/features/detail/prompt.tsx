@@ -34,6 +34,12 @@ export function HashRow({ hash, alias }: { hash: string; alias?: string | null }
   </Group>;
 }
 
+/** A file's own hash, cut short, with a button that copies all of it (the gallery's search finds the file by it). */
+export const FileHash = ({ sha }: { sha: string }) => <Group gap={6} component="span">
+  <span title={sha}>{sha.slice(0, 16)}…</span>
+  <IconButton icon="copy" iconSize={15} size="sm" label="Copy the file's hash" onClick={() => copy(sha, 'Hash')} />
+</Group>;
+
 /** An image's prompt: what the Prompt group shows. A workflow with more than one prompt (two passes, a video's
  *  parts, a face fix's own) shows one at a time, by name, the main one first. */
 export function PromptOf({ d }: { d: ImageDetail }) {

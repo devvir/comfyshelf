@@ -761,6 +761,17 @@
       "title": "Ord",
       "type": "integer"
      },
+     "sha256": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sha256"
+     },
      "thumb": {
       "title": "Thumb",
       "type": "string"
@@ -791,6 +802,89 @@
      "thumb"
     ],
     "title": "Artifact",
+    "type": "object"
+   },
+   "ArtifactDetail": {
+    "additionalProperties": false,
+    "description": "One artifact with what is known of it: its file, and how it was made.",
+    "properties": {
+     "file": {
+      "title": "File",
+      "type": "string"
+     },
+     "height": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Height"
+     },
+     "image": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Image"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "made": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TaskDetail"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "sha256": {
+      "title": "Sha256",
+      "type": "string"
+     },
+     "size": {
+      "title": "Size",
+      "type": "integer"
+     },
+     "thumb": {
+      "title": "Thumb",
+      "type": "string"
+     },
+     "video": {
+      "default": false,
+      "title": "Video",
+      "type": "boolean"
+     },
+     "width": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Width"
+     }
+    },
+    "required": [
+     "file",
+     "thumb",
+     "label",
+     "sha256",
+     "size"
+    ],
+    "title": "ArtifactDetail",
     "type": "object"
    },
    "ArtifactsDeleted": {
@@ -16242,6 +16336,46 @@
     "summary": "Delete"
    }
   },
+  "/api/artifacts/{aid}": {
+   "get": {
+    "description": "One artifact: its file's hash and size, and the model, settings and prompt it was made with, where it says.",
+    "operationId": "details_api_artifacts__aid__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "aid",
+      "required": true,
+      "schema": {
+       "title": "Aid",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ArtifactDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Details"
+   }
+  },
   "/api/artifacts/{aid}/file": {
    "get": {
     "operationId": "file_api_artifacts__aid__file_get",
@@ -16287,6 +16421,46 @@
      }
     },
     "summary": "File"
+   }
+  },
+  "/api/artifacts/{aid}/gallery": {
+   "post": {
+    "description": "The artifact's file in the gallery too, as an image of its own (the one there already, if it is).",
+    "operationId": "to_gallery_api_artifacts__aid__gallery_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "aid",
+      "required": true,
+      "schema": {
+       "title": "Aid",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BackInGallery"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "To Gallery"
    }
   },
   "/api/artifacts/{aid}/restore": {

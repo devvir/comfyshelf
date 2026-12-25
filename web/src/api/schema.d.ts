@@ -481,6 +481,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/artifacts/{aid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Details
+         * @description One artifact: its file's hash and size, and the model, settings and prompt it was made with, where it says.
+         */
+        get: operations["details_api_artifacts__aid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/artifacts/{aid}/file": {
         parameters: {
             query?: never;
@@ -492,6 +512,26 @@ export interface paths {
         get: operations["file_api_artifacts__aid__file_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/artifacts/{aid}/gallery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * To Gallery
+         * @description The artifact's file in the gallery too, as an image of its own (the one there already, if it is).
+         */
+        post: operations["to_gallery_api_artifacts__aid__gallery_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4517,6 +4557,36 @@ export interface components {
             label: string;
             /** Ord */
             ord: number;
+            /** Sha256 */
+            sha256?: string | null;
+            /** Thumb */
+            thumb: string;
+            /**
+             * Video
+             * @default false
+             */
+            video?: boolean;
+            /** Width */
+            width?: number | null;
+        };
+        /**
+         * ArtifactDetail
+         * @description One artifact with what is known of it: its file, and how it was made.
+         */
+        ArtifactDetail: {
+            /** File */
+            file: string;
+            /** Height */
+            height?: number | null;
+            /** Image */
+            image?: number | null;
+            /** Label */
+            label: string;
+            made?: components["schemas"]["TaskDetail"] | null;
+            /** Sha256 */
+            sha256: string;
+            /** Size */
+            size: number;
             /** Thumb */
             thumb: string;
             /**
@@ -10023,6 +10093,37 @@ export interface operations {
             };
         };
     };
+    details_api_artifacts__aid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                aid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtifactDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     file_api_artifacts__aid__file_get: {
         parameters: {
             query?: {
@@ -10043,6 +10144,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    to_gallery_api_artifacts__aid__gallery_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                aid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackInGallery"];
                 };
             };
             /** @description Validation Error */

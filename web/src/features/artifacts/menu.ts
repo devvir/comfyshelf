@@ -1,22 +1,27 @@
 // What can be done with an artifact, as one menu: opened by a right click on the artifact, or by its ⋯ button,
-// wherever an artifact is shown with its image. Compare it with the image; for an earlier version, Retry (a
+// wherever an artifact is shown with its image. Compare it with the image (of the same kind), see its details, copy its
+// hash, put it in the gallery; for an earlier version, Retry (a
 // template applied again from the original), Extend from here (a video before an extension), Restore (back to the
 // gallery); and delete it, or every artifact of the image, for good.
-import { ask, copyPicture, showMenu, toastError, type MenuEntry } from '../../ui';
+import { ask, copy, copyPicture, toast, showMenu, toastError, type MenuEntry } from '../../ui';
 import type { ImageDetail } from '../../api/types';
 import { compareWith, session } from '../../store/session';
 import { noun } from '../../lib/format';
 import { applicable, extendEntries, openApply } from '../apply/applying';
-import { asCard, deleteArtifacts, restoreArtifact, type Artifact } from './artifacts';
+import { addToGallery, asCard, comparable, deleteArtifacts, restoreArtifact, showArtifact, type Artifact } from './artifacts';
 
-/** One a job not done yet is made from, opened: in the side panel when it is an image of the gallery. There is no
- *  result to compare it with yet. */
-export const openGiven = (a: Artifact) => { if (a.image != null) session().set({ detail: { kind: 'image', id: a.image } }); else window.open(a.file, '_blank', 'noopener'); };
-const given = (a: Artifact): MenuEntry[] => [
-  ...(a.image != null ? [{ label: 'Show details', run: () => openGiven(a) }] : []),
+/** What can be done with any artifact, whatever it is the artifact of. */
+const always = (a: Artifact, restores = false): MenuEntry[] => [
+  { label: 'Show details', run: () => showArtifact(a) },
   { label: 'Open in a new tab', run: () => void window.open(a.file, '_blank', 'noopener') },
+  ...(a.sha256 ? [{ label: 'Copy hash', title: 'Search the gallery by it', run: () => copy(a.sha256!, 'Hash') }] : []),
   ...(a.video ? [] : [{ label: 'Copy image', run: () => void copyPicture(a.file) }]),
+  ...(a.image == null && !restores ? [{ label: 'Add to gallery', title: 'As an image of its own', run: () => void put(a) }] : []),
 ];
+const put = async (a: Artifact) => {
+  try { const id = await addToGallery(a.id); session().set({ detail: { kind: 'image', id } }); toast(`The ${a.video ? 'video' : 'image'} was added to the gallery.`); }
+  catch (e) { toastError(e); }
+};
 
 async function entries(d: ImageDetail, a: Artifact, all: Artifact[]): Promise<MenuEntry[]> {
   const earlier = a.kind === 'extended' || a.kind === 'original';
@@ -24,9 +29,8 @@ async function entries(d: ImageDetail, a: Artifact, all: Artifact[]): Promise<Me
   const extend = a.kind === 'extended' ? extendEntries(list, d, [d.id], a.id) : [];
   const again = a.kind === 'original' && d.applied_from === a.id ? list.find(t => !t.keeps_source && t.menu === d.applied_with) : undefined;
   return [
-    { label: 'Compare with the image', run: () => compareWith(asCard(d, a), d) },
-    { label: 'Open in a new tab', run: () => void window.open(a.file, '_blank', 'noopener') },
-    ...(a.video ? [] : [{ label: 'Copy image', run: () => void copyPicture(a.file) }]),
+    ...(comparable(d, a) ? [{ label: `Compare with the ${noun([d])}`, run: () => compareWith(asCard(d, a), d) }] : []),
+    ...always(a, earlier),
     ...(again ? [{ label: 'Retry', title: `${again.menu} again from this file, with other settings`,
       run: () => openApply({ path: again.path, menu: again.menu, it: d, ids: [d.id], artifact: a.id, retry: true }) }] : []),
     ...(extend.length ? [{ label: 'Extend from here', sub: extend }] : []),
@@ -47,6 +51,6 @@ async function confirmDelete(d: ImageDetail, gone: Artifact[]) {
 
 /** The artifact's menu at a point (a right click), or under the control that opened it. */
 export async function showArtifactMenu(at: { x: number; y: number } | Element, d: ImageDetail | null, a: Artifact, all: Artifact[]) {
-  const list = a.given || !d ? given(a) : await entries(d, a, all);
+  const list = a.given || !d ? always(a) : await entries(d, a, all);
   if (at instanceof Element) { const r = at.getBoundingClientRect(); showMenu(r.left, r.bottom + 4, list); } else showMenu(at.x, at.y, list);
 }

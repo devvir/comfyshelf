@@ -163,6 +163,7 @@ test.describe('with a finger', () => {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await page.waitForTimeout(400);  // the finger lifted is not a press beside the menu: it stays
     await expect(menu(page).getByRole('menuitem', { name: 'Compare with the image' })).toBeVisible();
+    await expect(menu(page).getByRole('menuitem', { name: 'Add to gallery' })).toBeVisible();
     const [opened] = await Promise.all([page.context().waitForEvent('page'), menu(page).getByRole('menuitem', { name: 'Open in a new tab' }).tap()]);
     expect(opened.url()).toContain('/thumb/');
   });

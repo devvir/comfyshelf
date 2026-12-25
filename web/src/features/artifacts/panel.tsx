@@ -1,12 +1,13 @@
 // The side panel's Artifacts group: the pictures kept on the way to the image (app/artifacts.py), in order. A click
-// compares one with the image; its menu (a right click, or its ⋯ button: menu.ts) has the rest: Retry, Extend from
+// compares one with the image, or shows its details when they are not of one kind (the picture a video was made from); its menu (a right click, or its ⋯ button: menu.ts) has the rest: Retry, Extend from
 // here, Restore, and Delete.
 import type { PanelSection } from '../../app/panelSections';
 import { compareWith } from '../../store/session';
 import { Clickable, Hint, IconButton } from '../../ui';
 import type { ImageDetail } from '../../api/types';
-import { asCard, useArtifacts, useJobArtifacts, type Artifact } from './artifacts';
-import { openGiven, showArtifactMenu } from './menu';
+import { noun } from '../../lib/format';
+import { asCard, comparable, showArtifact, useArtifacts, useJobArtifacts, type Artifact } from './artifacts';
+import { showArtifactMenu } from './menu';
 import s from './Artifacts.module.css';
 
 const Strip = ({ d }: { d: ImageDetail }) => d.making ? <JobArtifacts job={d.making} /> : <Kept d={d} />;
@@ -21,7 +22,7 @@ function Pictures({ d, data }: { d: ImageDetail | null; data?: Artifact[] }) {
   return <div className={s.strip}>{data.map(a =>
     <div key={a.id} className={s.item} data-artifact={a.id}
       onContextMenu={e => { e.preventDefault(); e.stopPropagation(); void showArtifactMenu({ x: e.clientX, y: e.clientY }, d, a, data); }}>
-      <Clickable className={s.pick} title={d ? 'Compare with the image' : a.image != null ? 'Show details' : 'Open in a new tab'} onClick={() => d ? compareWith(asCard(d, a), d) : openGiven(a)}>
+      <Clickable className={s.pick} title={d && comparable(d, a) ? `Compare with the ${noun([d])}` : 'Show details'} onClick={() => d && comparable(d, a) ? compareWith(asCard(d, a), d) : showArtifact(a)}>
         <img src={a.thumb} alt={a.label} loading="lazy" />
       </Clickable>
       <span className={s.foot}><span className={s.label}>{a.label}</span>

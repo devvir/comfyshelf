@@ -26,7 +26,9 @@ def _ahead(c, job: str) -> list[dict]:
         out.append({"id": -r["id"] if mine else r["id"], "image": r["id"] if mine else None, "given": True, "kind": "input" if mine else r["kind"], "label": label, "ord": n,
                     "file": db.media_url("file", r["id"], r["sha256"]) if mine else _url(r["id"], r["sha256"], "file"),
                     "thumb": db.media_url("thumb", r["id"], r["sha256"]) if mine else _url(r["id"], r["sha256"], "thumb"),
-                    "width": r["width"], "height": r["height"], "video": media.is_video(r["path"])})
+                    "width": r["width"], "height": r["height"], "video": media.is_video(r["path"]), "sha256": r["sha256"]})
+    for a in out:
+        a["image"] = a["image"] if a["image"] is not None else artifacts.in_gallery(c, a["sha256"], users.profile_id())
     return out
 
 
@@ -46,7 +48,41 @@ def of_image(iid: int):
     if not c.execute("SELECT 1 FROM images WHERE id = ? AND profile = ?", (iid, users.profile_id())).fetchone():
         return []
     return [{"id": r["id"], "kind": r["kind"], "label": r["label"], "ord": r["ord"], "file": _url(r["id"], r["sha256"], "file"),
-             "thumb": _url(r["id"], r["sha256"], "thumb"), "width": r["width"], "height": r["height"], "video": media.is_video(r["path"])} for r in artifacts.of_image(c, iid)]
+             "thumb": _url(r["id"], r["sha256"], "thumb"), "width": r["width"], "height": r["height"], "video": media.is_video(r["path"]),
+             "sha256": r["sha256"], "image": artifacts.in_gallery(c, r["sha256"], users.profile_id())} for r in artifacts.of_image(c, iid)]
+
+
+@router.get("/api/artifacts/{aid}", response_model=S.ArtifactDetail)
+def details(aid: int):
+    """One artifact: its file's hash and size, and the model, settings and prompt it was made with, where it says."""
+    import json
+
+    from .. import arrival, comfymeta, hashes, live, shelf
+    c, path = db.connect(), _path(aid)
+    r = c.execute("SELECT * FROM artifacts WHERE id = ?", (aid,)).fetchone()
+    made = None
+    try:
+        graph = json.loads(r["graph_json"] or arrival.parse_file(path)[1] or "null")
+        if graph:
+            m = comfymeta.parse_graph(graph)
+            made = {**live.summary(c, graph), "positive": m["positive"], "negative": m["negative"], "denoise": m["denoise"], "family_label": shelf.families.label(m["family"])}
+    except (comfymeta.ParseError, ValueError, OSError):
+        pass  # a photograph, or a workflow that makes nothing this reads
+    sha = r["sha256"] or hashes.of_file(path)
+    return {"file": _url(aid, sha, "file"), "thumb": _url(aid, sha, "thumb"), "label": r["label"], "sha256": sha, "size": path.stat().st_size, "width": r["width"],
+            "height": r["height"], "video": media.is_video(path), "image": artifacts.in_gallery(c, sha, users.profile_id()), "made": made}
+
+
+@router.post("/api/artifacts/{aid}/gallery", response_model=S.BackInGallery, dependencies=[may.adds])
+def to_gallery(aid: int):
+    """The artifact's file in the gallery too, as an image of its own (the one there already, if it is)."""
+    from .. import context
+    c = db.connect()
+    _path(aid)
+    try:
+        return {"id": artifacts.to_gallery(c, context.settings, aid)}
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
 
 
 def _path(aid: int) -> Path:

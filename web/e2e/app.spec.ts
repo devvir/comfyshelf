@@ -2166,7 +2166,7 @@ test("an enhanced image's original leaves the gallery and is its first artifact;
     // the artifact's menu: from its ⋯ button, or a right click on it (the enhanced image's, in the panel that was open)
     const art = panel.locator(`[data-artifact="${kept[0].id}"]`);
     await art.getByRole('button', { name: 'Before textures: more' }).click();
-    await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Compare with the image', 'Open in a new tab', 'Copy image', 'Restore', 'Delete']);
+    await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Compare with the image', 'Show details', 'Open in a new tab', 'Copy hash', 'Copy image', 'Restore', 'Delete']);
     await page.keyboard.press('Escape');
     await art.click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Restore' }).click();
@@ -2382,6 +2382,22 @@ test("an image's artifacts: what its job kept on the way, in the side panel, eac
     const compare = page.getByRole('dialog', { name: 'Compare' });
     await expect(compare.locator('img').first()).toBeVisible();
     await expect(compare.locator('img[src*="/api/artifacts/"]').first()).toBeAttached();  // the artifact, beside the image
+    await page.keyboard.press('Escape');
+    await expect(compare).toHaveCount(0);
+    // its details, in a window of its own: the gallery does not have this picture
+    const [artifact] = await (await request.get(`/api/images/${made.id}/artifacts`)).json() as { sha256: string; image: number | null }[];
+    expect(artifact.image).toBeNull();
+    await kept.click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Show details' }).click();
+    const own = page.getByRole('dialog', { name: 'Before hires pass' });
+    await expect(own.getByText(artifact.sha256.slice(0, 16))).toBeVisible();
+    await expect(own.getByRole('button', { name: "Copy the file's hash" })).toBeVisible();
+    await own.getByRole('button', { name: 'Add to gallery' }).click();  // now an image like any other: in the side panel
+    await expect(own).toHaveCount(0);
+    await expect(panel.getByText(artifact.sha256.slice(0, 16))).toHaveCount(0);  // (its File group is closed until opened)
+    const found = await (await request.get('/api/images', { params: { q: artifact.sha256, meta: 'all' } })).json();
+    expect(found.items.length).toBe(2);  // found by its hash: itself, and the image it is an artifact of
+    await request.post('/api/images/delete', { data: { items: found.items.filter((x: { id: number }) => x.id !== made.id).map((x: { id: number; v: string }) => ({ id: x.id, v: x.v })), for_good: true } });
   } finally {
     await request.post('/api/test/engine?paused=true');
     await request.post('/api/test/unmake');
