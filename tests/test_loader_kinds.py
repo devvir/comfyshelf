@@ -2,8 +2,9 @@
 just works, and a template brought by one model gives way when another model is picked."""
 import pytest
 
-from app import converting, generate
+from app import converting
 from app.anatomy import Anatomy
+from app.choosing import template
 
 GRAPH = {
     "1": {"class_type": "UNETLoader", "inputs": {"unet_name": "LTX/ltx-2-19b-dev-fp8.safetensors", "weight_dtype": "default"}},
@@ -50,6 +51,6 @@ def test_a_template_brought_by_a_model_gives_way_to_the_first_when_another_is_pi
     monkeypatch.setattr(converting, "kind_of", lambda wf: "i2v")
     monkeypatch.setattr(converting, "of_kind", lambda kind, c=None: [{"path": p} for p in own])
     first = "template:ltx_dev.json"
-    assert generate._template_for(first, "LTX/ltxv-13b-0.9.8-dev.safetensors", first) == "template:ltx_ckpt.json"  # the checkpoint's own
-    assert generate._template_for("template:ltx_ckpt.json", "LTX/ltx-2-19b-distilled-fp8.safetensors", first) == first  # back to the first
-    assert generate._template_for(first, "LTX/ltx-2-19b-distilled-fp8.safetensors", first) == first  # the first stays the first
+    assert template.for_model(first, "LTX/ltxv-13b-0.9.8-dev.safetensors", first) == "template:ltx_ckpt.json"  # the checkpoint's own
+    assert template.for_model("template:ltx_ckpt.json", "LTX/ltx-2-19b-distilled-fp8.safetensors", first) == first  # back to the first
+    assert template.for_model(first, "LTX/ltx-2-19b-distilled-fp8.safetensors", first) == first  # the first stays the first

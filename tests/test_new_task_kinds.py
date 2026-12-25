@@ -1,5 +1,5 @@
 """New task opened for a kind (text to video, image to image...): the best template of that kind for the models there
-are, any family's model to pick, each bringing its own family's template (converting.by_kind, generate._for_kind)."""
+are, any family's model to pick, each bringing its own family's template (converting.by_kind, choosing/template.py)."""
 import pytest
 
 from app import converting, db, generate

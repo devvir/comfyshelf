@@ -1,7 +1,7 @@
 """Convert to video: a picture's menu offers templates that make a video from one picture (its submenu's entries
 are each user's: prefs convert.menu.entries). A template is one when it takes a single picture and saves a video,
 ours or one of yours; it is found by its nodes, with no word of New task in it. New task opens with the template
-(generate.choose, workflow "template:<path>"), each picture in its picture input."""
+(choosing/template.py, workflow "template:<path>"), each picture in its picture input."""
 from __future__ import annotations
 
 import json
@@ -38,15 +38,18 @@ def own_model(wf: dict) -> str | None:
     return next(iter(own_models(wf)), None)
 
 
+def nodes_of(wf: dict) -> list[dict]:
+    """Every node of a workflow file, its subgraphs' too."""
+    return [*(wf.get("nodes") or []), *(n for s in (wf.get("definitions") or {}).get("subgraphs") or [] for n in s.get("nodes") or [])]
+
+
 def own_models(wf: dict) -> list[str]:
     """Every file a workflow's model loaders load, in order."""
     out = []
     from .families import MODEL_LOADERS
     loaders = {cls for cls, _key, _kind in MODEL_LOADERS}
-    nodes = wf.get("nodes") if isinstance(wf.get("nodes"), list) else None
-    if nodes is not None:
-        subs = ((wf.get("definitions") or {}).get("subgraphs") or [])
-        for n in [*nodes, *(x for s in subs for x in s.get("nodes") or [])]:
+    if isinstance(wf.get("nodes"), list):
+        for n in nodes_of(wf):
             vals = n.get("widgets_values")
             if n.get("type") in loaders and isinstance(vals, list) and vals and isinstance(vals[0], str):
                 out.append(vals[0])

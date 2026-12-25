@@ -298,12 +298,13 @@ def test_a_workflow_is_told_by_what_it_makes_from_what():
 def test_a_model_picked_in_a_templates_window_brings_the_template_made_for_it():
     """In MiniMax H3's window, FastH3 brings FastH3's own template (its 8 steps), and the base model back brings back
     the window's first template, not another of the same model. A model no template was made for stays in this one."""
+    from app.choosing import template
     h3, fast = "template:local:shelf/Video/h3_image_to_video.json", "template:local:shelf/Video/fasth3_image_to_video.json"
     f = "fastvideo_fasth3_8step_v2_pruned_int8_convrot.safetensors"
-    assert generate._template_for(h3, f, h3) == fast
-    assert generate._template_for(fast, "minimax_h3_fl2va_pruned_int8_convrot.safetensors", h3) == h3
-    assert generate._template_for(h3, "minimax_h3_fl2va_bf16.safetensors", h3) == h3  # its own model, in another precision
-    assert generate._template_for(h3, "some_h3_finetune.safetensors", h3) == h3
+    assert template.for_model(h3, f, h3) == fast
+    assert template.for_model(fast, "minimax_h3_fl2va_pruned_int8_convrot.safetensors", h3) == h3
+    assert template.for_model(h3, "minimax_h3_fl2va_bf16.safetensors", h3) == h3  # its own model, in another precision
+    assert template.for_model(h3, "some_h3_finetune.safetensors", h3) == h3
 
 
 def test_a_template_is_of_the_family_of_the_encoder_of_its_prompt_not_of_a_story_writer():

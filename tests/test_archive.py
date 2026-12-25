@@ -589,9 +589,9 @@ def test_the_new_task_note_is_about_the_model_chosen_not_the_workflow_s_own():
     from app import generate
     graph = {"1": {"class_type": "UNETLoader", "inputs": {"unet_name": "wan_high.safetensors"}}}
     a = SimpleNamespace(loader=SimpleNamespace(node="1", key="unet_name"))
-    chosen = generate._as_chosen({"graph": graph, "anatomy": a, "model": "Wan/remix_high.safetensors"})
+    chosen = generate._as_chosen(generate.Choice("Wan/remix_high.safetensors", "wan", "own", graph, a))
     assert chosen["1"]["inputs"]["unet_name"] == "Wan/remix_high.safetensors" and graph["1"]["inputs"]["unet_name"] == "wan_high.safetensors"
-    assert generate._as_chosen({"graph": graph, "anatomy": a, "model": None}) is graph
+    assert generate._as_chosen(generate.Choice(None, "wan", "own", graph, a)) is graph
 
 
 def test_a_model_copied_in_with_an_old_date_counts_as_used_when_it_was_first_seen(arch, monkeypatch):

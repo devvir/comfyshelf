@@ -11,14 +11,10 @@ In order, for each model a template's loader names:
 What is left is missing, and the window offers it for download."""
 from __future__ import annotations
 
-from . import canvas, families, loading, media, traits
+from . import canvas, converting, families, loading, media, traits
 
 UNET = ("UNETLoader", "UnetLoaderGGUF")
 MODEL_FILE = media.MODEL_EXT  # (media.py)
-
-
-def _nodes(wf: dict) -> list[dict]:
-    return [*(wf.get("nodes") or []), *(n for s in (wf.get("definitions") or {}).get("subgraphs") or [] for n in s.get("nodes") or [])]
 
 
 def _source_unets(graph: dict | None) -> list[str]:
@@ -50,7 +46,7 @@ def choose(wf: dict, defs, source: dict | None, default=None, book: traits.Book 
     book: what the models are; without one, told by their paths alone."""
     book = book or traits.Book(None)
     slots = []  # (file, the engine's files for that input)
-    for n in _nodes(wf):
+    for n in converting.nodes_of(wf):
         d = defs(n.get("type")) or {}
         for w, v in zip(canvas.widgets(d, n.get("widgets_values")), n.get("widgets_values") or []):
             spec = w.get("spec")
@@ -107,7 +103,7 @@ def apply(wf: dict, use: dict[str, str]) -> dict:
     """The template with its model files replaced (in place, and returned)."""
     if not use:
         return wf
-    for n in _nodes(wf):
+    for n in converting.nodes_of(wf):
         vals = n.get("widgets_values")
         if isinstance(vals, list):
             n["widgets_values"] = [use.get(v, v) if isinstance(v, str) else v for v in vals]

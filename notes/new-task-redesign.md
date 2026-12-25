@@ -1,7 +1,7 @@
 # New task, redesigned: one shape for every workflow
 
 A design plan (2026-12-25). What the user sees and the "Decided" section come from the owner, who gave the go-ahead for
-the rest. Step 1 is built; the "Done so far" section says how it came out. What it is for: choose whatever model you want, and it
+the rest. Steps 1 and 2 are built; the "Done so far" section says how it came out. What it is for: choose whatever model you want, and it
 just works; and a fix is made once, not in ten templates.
 
 ## What is wrong today
@@ -122,8 +122,14 @@ together (`smoothMixWan2214B_t2vV40High`, `wan22RemixT2VI2V`), now read. What th
 where a template follows a file's model, in its window's model list, in the warning about text and picture models, and
 in Enhance with another model. Those went by the file's name alone.
 
-Found on the way, for step 2: a template with two families' models (Z-Image, then Wan) counts as its first model's, so
-Library says a Z-Image model makes videos from text. The contract has to say which model does which part.
+**Step 2, one path.** `app/choosing/` in place of `generate`'s three. An origin (`template.py`; `family.py` for the
+image's own workflow, the recipes and a file of yours) says which workflows there are and which to use, as `Way`s; what
+follows (the other passes' files, encoders, what is missing) is done once, and the answer is a `Choice`. It took the
+place of the `app/contract.py` this plan named: what a workflow is made of was already read in one place, `Anatomy`.
+2,438 choices (every recipe, template and kind, with models of every family) give the same workflow as before.
+
+Still open, for step 3: a template with two families' models (Z-Image, then Wan) counts as its first model's, so
+Library says a Z-Image model makes videos from text. A workflow has to say which model does which part.
 
 ## What stays as it is
 

@@ -627,7 +627,7 @@ def test_new_task_from_an_enhanced_image_starts_from_its_generation_and_enhances
     c.commit()
     row = c.execute("SELECT * FROM images WHERE id = ?", (row["id"],)).fetchone()
     ch = generate.choose(c, row, client, None)
-    assert ch["name"] == generate.OWN and not any(n["class_type"] == "FaceDetailer" for n in ch["graph"].values())  # its generation
+    assert ch.name == generate.OWN and not any(n["class_type"] == "FaceDetailer" for n in ch.graph.values())  # its generation
     info = generate.template_info(c, row, client)
     assert info["can_enhance"] and "face" in info["enhance_needs"]
     plain = generate.work_out(c, {"image_id": row["id"], "workflow": "own", "seed_mode": "list", "seed_spec": "5"}, lambda: row, client, None)

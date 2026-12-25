@@ -11,8 +11,6 @@ on the engine but its model lists, and those only before it first gave them (com
 """
 from __future__ import annotations
 
-import copy
-import functools
 import json
 import random
 import re
@@ -24,12 +22,13 @@ from concurrent.futures import Future
 
 from pathlib import Path
 
-from . import archive, canvas, comfy, comfymeta, converting, db, encoders, families, jobqueue, jobvalues, loading, media, prompt_parts, nodes_needed, traits, workflow, users
+from . import archive, canvas, comfy, comfymeta, converting, db, families, jobqueue, jobvalues, prompt_parts, nodes_needed, traits, workflow, users
 from . import made as made_mod
 from . import graph as graph_mod
 from . import shelf as shelf_mod
 from .anatomy import Anatomy, text_key
 from .attributes import creation
+from .choosing import FILE, LISTS, NO_WORKFLOW, OWN, Choice, GenError, Offer, Source, choose, is_own, is_video  # noqa: F401 - named here too
 from .shelf import Shelf
 from .states import IMG, JOB, sql_in
 
@@ -37,10 +36,6 @@ MAX_JOBS = 1000     # automatic enhancement queues its images in parts of this m
 MAX_SEEDS = 10_000  # seeds for one image: a guard against a slip (1-1000000), not a limit of the queue
 DONE_GRACE = 30 * 60
 SEED_MAX = 2**50  # the ceiling of random seeds, as ComfyUI's page randomizes, within what every engine accepts
-
-
-class GenError(Exception):
-    pass
 
 
 # ---------------------------------------------------------------- template
@@ -68,7 +63,6 @@ def template_row(c, image_id: int | None = None, prompt: str | None = None, any_
     return r
 
 
-NO_WORKFLOW = "no_workflow"  # a source row's mark: its file carries no workflow (the plain one stands in for its settings)
 
 
 def _plain(file: str) -> str:
@@ -108,11 +102,6 @@ def blank_row(client: comfy.Client) -> dict:
 
 
 # ---------------------------------------------------------------- the task's workflow
-OWN = "own"  # the workflow name for "this image's workflow"
-
-
-def is_own(name: str | None) -> bool:
-    return name == OWN
 SETTINGS = [("sampler", "Sampler", "select"), ("scheduler", "Scheduler", "select"), ("cfg", "CFG", "float"),
             ("guidance", "Guidance", "float"), ("steps", "Steps", "int"), ("shift", "Shift", "float")]
 PASS_SETTINGS = [("steps", "Steps", "int", None), ("switch", "Second pass from step", "int", None)]  # a split schedule's whole
@@ -186,269 +175,6 @@ def _native_size(family: str, w: int, h: int) -> tuple[int, int]:
     return max(16, round(w * k / 16) * 16), max(16, round(h * k / 16) * 16)
 
 
-FILE = "file:"  # a workflow opened from ComfyUI's workflows folder: "file:<path in it>"
-LISTS = (*dict.fromkeys(cls for cls, _, _ in families.MODEL_LOADERS), shelf_mod.LORA_LIST[0])  # the engine's lists a job is worked out from (Client.known)
-
-
-class Source:
-    """An image or job a new task starts from, read once: its workflow, what the workflow is made of, what it says."""
-
-    def __init__(self, row):
-        self.row = row
-        self.graph = json.loads(row["graph_json"])
-
-    @functools.cached_property
-    def generation(self) -> dict | None:
-        """An enhanced image's generation alone (None for any other): its workflow (graph) makes it in one go, the
-        generation and then each enhancement (made.py), and New task starts a new image from the generation, at the
-        size typed in the window. The workflow of the first original before it is that generation (its artifact)."""
-        keys = self.row.keys() if hasattr(self.row, "keys") else ()
-        job = self.row["job"] if "job" in keys else None
-        if not job or not self.row["id"]:
-            return None
-        for r in db.connect().execute("SELECT graph_json FROM artifacts WHERE job = ? AND kind = 'original' AND graph_json IS NOT NULL ORDER BY ord, id", (job,)):
-            try:
-                g = json.loads(r[0])
-            except ValueError:
-                continue
-            if made_mod.from_text(g) and g != self.graph:
-                return g
-        return None
-
-    @functools.cached_property
-    def anatomy(self) -> Anatomy:
-        return Anatomy(self.graph)
-
-    @functools.cached_property
-    def meta(self) -> dict:
-        return comfymeta.parse_graph(self.graph)
-
-
-class Offer:
-    """What the engine and the shelf offer, worked out once for a request: the model files and their families, each
-    family's workflows, each workflow made ready for a model. A batch asks the same of each of its images.
-    client: the engine as the request may ask it. New task's check and queueing use client.known(LISTS), which
-    waits only for the model and LoRA lists, and only when the engine never gave them (it just started)."""
-
-    def __init__(self, c, client: comfy.Client | None, shelf: Shelf | None):
-        self.c, self.client, self.shelf = c, client, shelf
-        self._sources: dict[int, tuple] = {}
-        self._flows: dict[str, list[dict]] = {}
-        self._ready: dict[tuple, tuple] = {}
-
-    def source(self, row) -> Source:
-        k = id(row)
-        if k not in self._sources:
-            self._sources[k] = (row, Source(row))  # the row is held: its id stays its own while the offer lives
-        return self._sources[k][1]
-
-    @functools.cached_property
-    def files(self) -> dict:
-        return shelf_mod.model_files(self.client)
-
-    @functools.cached_property
-    def models(self) -> dict[str, list[str]]:
-        return shelf_mod.models(self.c, self.client)
-
-    @functools.cached_property
-    def traits(self) -> traits.Book:
-        return traits.Book(self.c)
-
-    def family_of(self, model: str | None) -> str:
-        """"" when nobody can tell, or it is not a model."""
-        family = self.traits.of(model).family
-        return "" if family == traits.NOT_A_MODEL else family
-
-    @functools.cached_property
-    def options(self) -> dict:
-        return self.client.options()
-
-    @functools.cached_property
-    def defs(self) -> dict:
-        """Every node's definition (a template is read with them)."""
-        return self.client.object_info(cache_s=300) if self.client else {}
-
-    def flows(self, family: str) -> list[dict]:
-        """A family's shelf workflows, each with what it is made of (its recipes written first, when missing)."""
-        if family not in self._flows:
-            if self.shelf and self.shelf.root:
-                shelf_mod.ensure(self.c, self.client, self.shelf, family)
-            self._flows[family] = [{"name": w["name"], "graph": w["graph"], "error": w["error"], "anatomy": Anatomy(w["graph"]) if w["graph"] else None}
-                                   for w in (shelf_mod.workflows(self.client, self.shelf, family) if self.shelf else [])]
-        return self._flows[family]
-
-    def ready(self, w: dict, model: str | None) -> tuple[dict, Anatomy, list[dict]]:
-        """A workflow made ready for a model: (graph, what it is made of, the files it names that ComfyUI lacks)."""
-        key = (id(w["graph"]), model)
-        if key not in self._ready:
-            g, a = w["graph"], w["anatomy"]
-            if model and a.loader:
-                g = _companions(g, a, model, self.client)
-            mine = copy.deepcopy(g)
-            if encoders.apply(self.c, self.client, mine):  # the text encoders and VAEs you chose, in place of their other versions
-                g = mine
-            a = a if g is w["graph"] else Anatomy(g)
-            self._ready[key] = (g, a, shelf_mod.missing(self.client, g), w["graph"])  # the workflow is held: its id stays its own
-        return self._ready[key][:3]
-
-
-def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None = None, name: str | None = None,
-           prefer_shelf: bool = False, offer: Offer | None = None, origin: str | None = None) -> dict:
-    """The model, family and workflow of a task: the named one (also an opened file), else the image's
-    own workflow for a model of its family (unless prefer_shelf), else that family's first shelf
-    workflow that can load the model. {model, loader, family, workflows, name, graph, anatomy, own, missing,
-    problem, warning}"""
-    o = offer or Offer(c, client, shelf)
-    kind = next((x[len(converting.KIND):] for x in (name, origin) if x and x.startswith(converting.KIND)), None)
-    if kind and (not name or name.startswith((converting.KIND, converting.TEMPLATE))):
-        return _for_kind(c, row, client, kind, name, model, o)
-    if name and name.startswith(converting.TEMPLATE):
-        return _from_template(c, row, client, _template_for(name, model, origin, c), model, o)
-    if isinstance(row, dict) and row.get(NO_WORKFLOW):
-        raise GenError("This file has no ComfyUI workflow to start from.")
-    s = o.source(row)
-    src, sa = s.graph, s.anatomy
-    files = o.files
-    model = model or sa.model_file
-    if model and files and model not in files:  # the same file in another folder (moved into its family's folder)
-        model = families.find(model, list(files), pattern="") or model
-    family = o.family_of(model) or sa.family
-    if family not in families.FAMILIES and family != sa.family:
-        family = sa.family  # a model of no known family: it can only go into the image's own workflow
-    kind = files[model][2] if model in files else None
-    flows = [dict(w) for w in o.flows(family)]
-    order = o.traits.recipes(model, family, [w["name"] for w in flows])  # Flux schnell's, Z-Image base's... first
-    flows.sort(key=lambda w: order.index(w["name"]))
-    if family == sa.family:
-        gen = s.generation  # an enhanced image: its generation is its own workflow (Then enhance repeats the steps, when asked)
-        flows.insert(0, {"name": OWN, "graph": gen or src, "error": None, "anatomy": Anatomy(gen) if gen else sa,
-                         "label": f"This {'video' if _is_video_row(row) else 'image'}'s generation" if gen else None})
-        if gen or src:  # the window keeps to what its source is: a video is offered no picture workflow, and back
-            makes = media.kind_of_graph(gen or src)
-            flows = [w for w in flows if w["name"] == OWN or not w["graph"] or media.kind_of_graph(w["graph"]) == makes]
-
-    warning = None
-    if name and name.startswith(FILE) and shelf and shelf.root and users.is_root():  # opened by you (root's own folder): it must be for this family
-        w = shelf_mod.open_file(shelf, name[len(FILE):])
-        w["anatomy"] = Anatomy(w["graph"]) if w["graph"] else None
-        if w["graph"]:
-            wf = w["anatomy"].family
-            if wf in families.FAMILIES and wf != family:
-                w["error"] = f"This workflow is for {families.label(wf)}. The model is {families.label(family)}."
-            elif wf not in families.FAMILIES:
-                warning = f"ComfyShelf could not tell which family this workflow is for. Check that the workflow is for {families.label(family)}."
-        flows.append({"name": name, "graph": w["graph"], "error": w["error"], "anatomy": w["anatomy"]})
-    for w in flows:  # a workflow that cannot load this kind of model file (loading.py)
-        a_ = w["anatomy"]
-        if not w["error"] and kind and a_ and a_.loader and not loading.can_load(a_.nodes[a_.loader.node]["class_type"], kind):
-            w["error"] = f"for {shelf_mod.KIND_LABEL[a_.loader_kind]}"
-    usable = [w for w in flows if not w["error"]]
-    # a workflow made for this kind of file first (an all-in-one checkpoint: the one that loads checkpoints)
-    usable.sort(key=lambda w: bool(kind and w["anatomy"] and w["anatomy"].loader_kind != kind))
-    if prefer_shelf and len(usable) > 1 and is_own(usable[0]["name"]):
-        usable = [w for w in usable if not is_own(w["name"])] + [w for w in usable if is_own(w["name"])]
-    pick = next((w for w in flows if w["name"] == name), None) or (usable[0] if usable else None) or (flows[0] if flows else None)
-    out = {"model": model, "loader": files[model][0] if model in files else None, "family": family,
-           "workflows": [{"name": w["name"], "error": w["error"], "label": w.get("label")} for w in flows],
-           "name": pick["name"] if pick else "", "graph": pick["graph"] if pick else None, "anatomy": pick["anatomy"] if pick else None,
-           "own": bool(pick and is_own(pick["name"])), "missing": [], "problem": None, "warning": warning}
-    if not pick:
-        out["problem"] = f"no {families.label(family)} workflow" + ("" if shelf and shelf.root else ": set COMFYUI_DIR")
-    elif pick["error"]:
-        out["problem"] = f"{pick['name'].removeprefix(FILE)}: {pick['error']}"
-    elif not out["own"]:
-        out["graph"], out["anatomy"], out["missing"] = o.ready(pick, model)
-    elif model and sa.loader and model != sa.model_file:  # the image's own workflow with another model: its other passes' files too
-        g = _companions(src, sa, model, client)
-        if g is not src:
-            out["graph"], out["anatomy"] = g, Anatomy(g)
-    return out
-
-
-def _template_for(name: str, model: str | None, origin: str | None, c=None) -> str:
-    """The template to use for a model picked in a template's window: this one, unless it was made for another model
-    and one was made for this one (the window's first template first, then the others of its kind): FastH3 picked
-    in MiniMax H3's window opens FastH3's template, and the base model back brings back the first."""
-    rest = name[len(converting.TEMPLATE):]
-    path = converting.split(rest)[0]
-    try:
-        wf = converting.read(path)
-        own = converting.own_model(wf)
-    except (OSError, ValueError):
-        return name
-    if not model or not own or families.form_key(own) == families.form_key(model):
-        return name
-    first = converting.split(origin[len(converting.TEMPLATE):])[0] if origin and origin.startswith(converting.TEMPLATE) else None
-    found = converting.made_for(model, [{"path": first}] if first else []) or converting.made_for(model, converting.of_kind(converting.kind_of(wf), c))
-    if found:
-        return converting.TEMPLATE + found
-    # none made for this model: the window's first template, if another model brought this one (a template here
-    # changes only with the model). Staying would keep a template made for that model, which may load another kind
-    # of file (a checkpoint's template, then a diffusion model picked).
-    return origin if first and first != path else name
-
-
-def _for_kind(c, row, client: comfy.Client, kind: str, name: str | None, model: str | None, o: Offer) -> dict:
-    """New task opened for a kind (text to video, image to image...) rather than from a template: the family is free.
-    The template is the best one of that kind for the model (converting.by_kind), and the others that suit it are offered."""
-    family = o.family_of(model) or None
-    asked = converting.split(name[len(converting.TEMPLATE):])[0] if name and name.startswith(converting.TEMPLATE) else None
-    pick, mine = converting.by_kind(kind, model, family, asked, list(o.files), c)
-    if not pick:
-        what = converting.KINDS.get(kind, kind).lower()
-        out = _from_template(c, row, client, converting.TEMPLATE, None, o)
-        return {**out, "model": model, "family": family, "workflows": [], "name": converting.KIND + kind,
-                "problem": f"ComfyShelf has no {what} workflow for {families.label(family) if family else 'any model'}."}
-    out = _from_template(c, row, client, name if pick["path"] == asked else converting.TEMPLATE + pick["path"], model, o)
-    now = out["workflows"][0]
-    out["workflows"] = [now if t["path"] == pick["path"] else {"name": converting.TEMPLATE + t["path"], "error": None, "label": t["title"]} for t in mine]
-    return out
-
-
-def _from_template(c, row, client: comfy.Client, name: str, model: str | None, o: Offer) -> dict:
-    """A template (converting.py), with this picture in its picture input when it has one: the template's model (or
-    the one picked, of its family), workflow and settings; the picture's prompt to start from.
-    upload: the picture, put into the engine's input folder when its jobs are queued (_hand_in)."""
-    out = {"model": model, "loader": None, "family": None, "workflows": [{"name": name, "error": None, "label": None}], "name": name, "graph": None,
-           "anatomy": None, "own": False, "missing": [], "problem": None, "warning": None, "upload": None, "parts": None}
-    keys = row.keys() if hasattr(row, "keys") else ()
-    path = Path(row["path"]) if "path" in keys and row["path"] else None  # a task (a job, no file yet) has none
-    try:
-        wf, out["parts"] = converting.workflow(name[len(converting.TEMPLATE):], o.defs.get)
-        graph = canvas.to_api(wf, o.defs.get, random.Random(0))
-    except (ValueError, canvas.CanvasError) as e:
-        out["problem"] = str(e)
-        return out
-    upload = None
-    if any(n.get("class_type") in converting.IMAGE_IN for n in graph.values()):
-        if not row["id"] or path is None or media.is_video(path):
-            out["problem"] = "This template works on pictures."
-            return out
-        from .inpaint import upload_name  # inpaint uses this module
-        upload = upload_name(row["sha256"], path)
-    shelf = (wf.get("extra") or {}).get("shelf") or {}
-    out["workflows"][0]["label"] = shelf.get("title") or Path(name).stem.replace("_", " ")
-    for n in graph.values():
-        if n.get("class_type") in converting.IMAGE_IN:
-            n["inputs"]["image"] = upload
-    a = Anatomy(graph)
-    files = o.files
-    if not model and a.model_file and files:  # none picked: your default for its family and kind, else the template's own (defaults.py)
-        from . import defaults
-        model = defaults.for_slot(c, a.model_file, list(files))
-    model = model or a.model_file
-    if model and files and model not in files:  # yours under the same name in a folder of its own (diffusion_models/Wan/...)
-        model = families.find(model, list(files), pattern="") or model
-    out.update(model=model, loader=files[model][0] if model in files else None, family=a.family, upload=(str(path), upload) if upload else None)
-    out["graph"], out["anatomy"], missing = o.ready({"graph": graph, "anatomy": a}, model)
-    # the template says where its files come from (its nodes' models); the model is one of them here: it comes with it
-    links = {m.get("name"): m for n in [*wf.get("nodes", []), *(x for sg in (wf.get("definitions") or {}).get("subgraphs") or [] for x in sg.get("nodes", []))]
-             for m in (n.get("properties") or {}).get("models") or [] if isinstance(m, dict)}
-    if model and files and model not in files and a.loader:
-        missing = [{"node": a.loader.node, "key": a.loader.key, "file": model, "kind": "model", "folder": None, "url": None, "have": []}, *missing]
-    out["missing"] = [m if m.get("url") or m["file"] not in links else {**m, "url": links[m["file"]].get("url"), "folder": links[m["file"]].get("directory")}
-                      for m in missing]
-    return out
 
 
 def _loras(a: Anatomy) -> list[dict]:
@@ -494,20 +220,25 @@ def _own_label(a: Anatomy) -> str | None:
     return title if n.get("class_type", "").startswith("PrimitiveString") and title else None
 
 
-def _fields(s: Source, ch: dict) -> dict:
+def _as_made(s: Source) -> Choice:
+    """The source's own workflow and model, with nothing picked."""
+    return Choice(s.anatomy.model_file, s.anatomy.family, OWN, s.graph, s.anatomy, own=True)
+
+
+def _fields(s: Source, ch: Choice) -> dict:
     """What a task's fields hold for this source with this choice of model and workflow: its prompt, size,
     settings, LoRAs and seed (the window's fields, and what a batch keeps of each image)."""
     sa, sm = s.anatomy, s.meta
-    a = ch.get("anatomy") or Anatomy(ch["graph"] or s.graph)
+    a = ch.anatomy or Anatomy(ch.graph or s.graph)
     # the image's own workflow: the words as typed there (editing replaces those; a fixed part before them stays);
     # another workflow: all of the image's prompt
-    pos = _typed(a, "positive") if ch["own"] else _words(sa, "positive")
+    pos = _typed(a, "positive") if ch.own else _words(sa, "positive")
     # the negative: a negative prompt is written for one family's model (Wan's, LTX's, SDXL's quirks), so a workflow of
     # another family, a video template's above all, keeps its own; one of the image's family takes the image's
-    neg_typed = _typed(a, "negative") if ch["own"] or ch["family"] != sa.family else {}
+    neg_typed = _typed(a, "negative") if ch.own or ch.family != sa.family else {}
     row = s.row
     w, h = sa.latent_size() or ((row["width"], row["height"]) if row["id"] and row["width"] else (1024, 1024))
-    size = (w, h) if ch["family"] == sa.family else _native_size(ch["family"], w, h)
+    size = (w, h) if ch.family == sa.family else _native_size(ch.family, w, h)
     return {
         "anatomy": a,
         "prompt": {"kind": "gl" if _gl(a) else "text",
@@ -523,31 +254,25 @@ def _fields(s: Source, ch: dict) -> dict:
     }
 
 
-def _is_video_row(row) -> bool:
-    """The image New task opened from is a video (its picture cannot be described)."""
-    keys = row.keys() if hasattr(row, "keys") else ()
-    return bool("path" in keys and row["path"] and media.is_video(Path(row["path"])))
-
-
-def _start_prompt(p: dict, source_family: str | None, ch: dict) -> None:
+def _start_prompt(p: dict, source_family: str | None, ch: Choice) -> None:
     """Where New task's prompt starts, in place. from_image: the image's own words, for Start from's "The image's
     prompt". A prompt written as tags (SDXL, SD 1.5) means little to a model that reads sentences (a video model,
     Flux): there the field starts empty, the tags shown under it, unless the workflow is the image's own."""
     from . import prompting
     p["from_image"] = p["positive"] if p["kind"] != "gl" else joined(p["g"], p["l"]) if p["g"] != p["l"] else p["g"]
     tags = lambda fam: prompting.style_for(fam).id == "tags"  # noqa: E731
-    p["starts_empty"] = bool(p["editable"] and not ch.get("own") and p["from_image"] and tags(source_family) and not tags(ch.get("family")))
+    p["starts_empty"] = bool(p["editable"] and not ch.own and p["from_image"] and tags(source_family) and not tags(ch.family))
     if p["starts_empty"]:
         p.update(positive="", g="", l="")
 
 
-def _enhancing(c, row, ch: dict, client: comfy.Client | None) -> dict:
+def _enhancing(c, row, ch: Choice, client: comfy.Client | None) -> dict:
     """What New task's Then enhance row needs: whether the workflow can be enhanced in the same job (a picture made
     from text), each step's missing files and nodes, the scale of the steps that enlarge, and the steps the source
     image was enhanced with."""
     from . import enhance
     from .attributes import storage
-    can = bool(ch.get("graph")) and made_mod.from_text(ch["graph"])  # a picture made from noise (made.py: what Enhance can follow)
+    can = bool(ch.graph) and made_mod.from_text(ch.graph)  # a picture made from noise (made.py: what Enhance can follow)
     keys = row.keys() if hasattr(row, "keys") else ()
     was = storage.image_values(c, "enhanced", users.profile_id(), row["sha256"]) if can and "sha256" in keys and row["sha256"] else None
     steps = enhance.profile("manual")["steps"]
@@ -572,9 +297,9 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
     except comfy.ComfyError as e:
         opts, err, starting, mods = None, str(e), e.starting, {}
         asked = workflow if workflow and workflow != OWN else None  # a template or workflow asked for stays asked for: never another in its place
-        ch = {"model": model or s.anatomy.model_file, "family": s.anatomy.family, "workflows": [{"name": asked or OWN, "error": None}],
-              "name": asked or OWN, "graph": s.graph, "anatomy": s.anatomy, "own": asked is None, "missing": [],
-              "problem": "ComfyUI did not answer in time, so this workflow could not be read." if asked else None}
+        ch = Choice(model or s.anatomy.model_file, s.anatomy.family, asked or OWN, s.graph, s.anatomy, own=asked is None,
+                    workflows=[{"name": asked or OWN, "error": None}],
+                    problem="ComfyUI did not answer in time, so this workflow could not be read." if asked else None)
     f = _fields(s, ch)
     _start_prompt(f["prompt"], s.anatomy.family, ch)
     a = f.pop("anatomy")
@@ -590,55 +315,55 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
     shown = lambda f: al.get(("model", comfymeta.strip_ext(f))) or comfymeta.strip_ext(f)  # noqa: E731
     groups = [g | {"files": sorted(({"file": f, "label": shown(f)} for f in g["files"]), key=lambda x: comfymeta.natural(x["label"]))}
               for g in families.grouped(mods, first=s.anatomy.family)]
-    first = origin or (workflow if workflow and workflow.startswith(converting.KIND) else ch["name"])
-    kind = first[len(converting.KIND):] if first.startswith(converting.KIND) else converting.kind_of(ch["graph"]) if ch.get("graph") else "t2i"
-    groups = [g | {"files": [x for x in g["files"] if x["file"] == ch["model"] or kind in (o.traits.of(x["file"]).kinds or [kind])]}
+    first = origin or (workflow if workflow and workflow.startswith(converting.KIND) else ch.name)
+    kind = first[len(converting.KIND):] if first.startswith(converting.KIND) else converting.kind_of(ch.graph) if ch.graph else "t2i"
+    groups = [g | {"files": [x for x in g["files"] if x["file"] == ch.model or kind in (o.traits.of(x["file"]).kinds or [kind])]}
               for g in groups]  # the models that make this kind (one nobody can tell about: offered); the chosen one always
     if len(a.passes) >= 2:  # a high- and low-noise pair runs in two passes: its low file comes with its high one, never alone
         every = [x["file"] for g in groups for x in g["files"]]
-        lows = {families.low_partner(f, every) for f in every} - {None, ch["model"]}
+        lows = {families.low_partner(f, every) for f in every} - {None, ch.model}
         groups = [g | {"files": [x for x in g["files"] if x["file"] not in lows]} for g in groups]
     groups = [g for g in groups if g["files"]]
     if first.startswith(converting.KIND):  # opened for a kind: every family with a workflow of that kind
         can = {t["family"] for t in converting.of_kind(kind, c)}
         groups = [g for g in groups if g["family"] in can]
     elif first.startswith(converting.TEMPLATE):  # a menu entry's template: its family, whatever model is picked
-        groups = [g for g in groups if g["family"] == ch["family"]]
+        groups = [g for g in groups if g["family"] == ch.family]
     elif kind != "t2i":  # only text to image has a workflow in every family: the others stay in theirs
-        groups = [g for g in groups if g["family"] in (ch["family"], s.anatomy.family)]
+        groups = [g for g in groups if g["family"] in (ch.family, s.anatomy.family)]
     else:
         # every family with a picture workflow, and models of no known family (they go into the picture's own workflow)
-        groups = [g for g in groups if g["family"] in families.FAMILIES or g["family"] in ("", ch["family"], s.anatomy.family)]
+        groups = [g for g in groups if g["family"] in families.FAMILIES or g["family"] in ("", ch.family, s.anatomy.family)]
     return {
         "origin": first, "kind": kind, "kind_label": converting.KINDS.get(kind, kind),
         "image_id": row["id"], "thumb": db.media_url("thumb", row["id"], row["sha256"]) if row["id"] else None,
         "task_id": row.get("prompt_id") if isinstance(row, dict) else None,
         "attributes": creation.inherited(c, row, users.profile_id()),  # what its new images take from it
-        "source_family": s.anatomy.family, "source_video": _is_video_row(row), "family": ch["family"], "family_label": families.label(ch["family"]),
-        "model": ch["model"], "models": groups,
-        "workflow": ch["name"], "workflows": ch["workflows"], "missing": ch["missing"], "problem": ch["problem"], "parts": ch.get("parts"),
+        "source_family": s.anatomy.family, "source_video": is_video(row), "family": ch.family, "family_label": families.label(ch.family),
+        "model": ch.model, "models": groups,
+        "workflow": ch.name, "workflows": ch.workflows, "missing": ch.missing, "problem": ch.problem, "parts": ch.parts,
         # Then enhance: offered for a picture made from text; what each step lacks, how much it enlarges, and the
         # steps the source image was enhanced with (As the image was)
         **_enhancing(c, row, ch, client if opts else None),
         # nodes the engine lacks (asked only of an engine that answered: one that did not has no definitions to go by)
-        "nodes": nodes_needed.needs(nodes_needed.unknown_in_job(ch["graph"], o.defs.get)) if opts and ch.get("graph") else [],
-        "archived": [r.rsplit("/", 1)[-1] for r in archive.from_archive(c, _as_chosen(ch))] if ch.get("graph") else [],
-        "warning": ch.get("warning") or o.traits.mismatch(ch["model"], ch["anatomy"].model_file if ch.get("anatomy") else None),
+        "nodes": nodes_needed.needs(nodes_needed.unknown_in_job(ch.graph, o.defs.get)) if opts and ch.graph else [],
+        "archived": [r.rsplit("/", 1)[-1] for r in archive.from_archive(c, _as_chosen(ch))] if ch.graph else [],
+        "warning": ch.warning or o.traits.mismatch(ch.model, ch.anatomy.model_file if ch.anatomy else None),
         **f,
-        **(_lora_offer(c, client, ch["family"], a, o) if opts is not None else {"lora_names": [], "lora_suggested": [], "lora_clip": False}),
+        **(_lora_offer(c, client, ch.family, a, o) if opts is not None else {"lora_names": [], "lora_suggested": [], "lora_clip": False}),
         "comfy": {"ok": opts is not None, "error": err, "starting": starting, "url": client.url},
     }
 
 
 # ---------------------------------------------------------------- seeds
-def _as_chosen(ch: dict) -> dict:
+def _as_chosen(ch: Choice) -> dict:
     """The workflow as it would be queued with the model chosen: its loader names that model (its other passes'
     files follow it already). What the window's notes are about."""
-    g, a = ch["graph"], ch.get("anatomy")
-    if not (a and a.loader and ch.get("model")) or g.get(a.loader.node, {}).get("inputs", {}).get(a.loader.key) == ch["model"]:
+    g, a = ch.graph, ch.anatomy
+    if not (a and a.loader and ch.model) or g.get(a.loader.node, {}).get("inputs", {}).get(a.loader.key) == ch.model:
         return g
     g = json.loads(json.dumps(g))
-    g[a.loader.node]["inputs"][a.loader.key] = ch["model"]
+    g[a.loader.node]["inputs"][a.loader.key] = ch.model
     return g
 
 
@@ -694,44 +419,23 @@ def _taken(c, sigs: list[str]) -> tuple[set[str], set[str]]:
     return {s for s, w in t.items() if w == "kept"}, {s for s, w in t.items() if w == "queued"}
 
 
-def _companions(graph: dict, a: Anatomy, model: str, client: comfy.Client) -> dict:
-    """The other passes of a two-pass workflow load the chosen model's own file for them when ComfyUI has it: its
-    step-1 file, or a Wan 2.2 high-noise model's low-noise file (a GGUF one through the GGUF loader)."""
-    out, main = None, a.model_file or ""
-    for nid, n in graph.items():
-        f = n.get("inputs", {}).get("unet_name")
-        if nid == a.loader.node or not isinstance(f, str):
-            continue
-        if families.COMPANION.search(f):
-            mine = families.companion(model, client.combo(n["class_type"], "unet_name"))
-        elif main and families.low_partner(main, [f]):  # this pass loads the low-noise file of the workflow's own model
-            have = [*client.combo("UNETLoader", "unet_name"), *client.combo(loading.gguf_of("UNETLoader"), "unet_name")]
-            mine = families.low_partner(model, have)
-        else:
-            continue
-        if mine and mine != f:
-            out = out or json.loads(json.dumps(graph))
-            loading.put(out[nid], mine, "unet_name")
-    return out or graph
-
-
 def _prepare(c, row, req: dict, client: comfy.Client | None, o: Offer) -> dict:
     """What a request makes of one source, before any seed: the workflow with every change but the seed, and the
     seeds to try first. Raises GenError when it cannot be done."""
     s = o.source(row)
     if client is None:  # tests and old callers: the image's own workflow
-        ch = {"family": s.anatomy.family, "graph": s.graph, "anatomy": s.anatomy, "own": True, "missing": [], "problem": None, "name": OWN}
+        ch = _as_made(s)
     else:
         ch = choose(c, row, client, o.shelf, req.get("model"), req.get("workflow"), offer=o)
-    if ch["problem"]:
-        raise GenError(ch["problem"])
-    if ch["missing"]:
-        if ch["name"].startswith(converting.TEMPLATE):
-            raise GenError("This template needs files that ComfyUI does not have: " + ", ".join(_plain(m["file"]) for m in ch["missing"])
+    if ch.problem:
+        raise GenError(ch.problem)
+    if ch.missing:
+        if ch.name.startswith(converting.TEMPLATE):
+            raise GenError("This template needs files that ComfyUI does not have: " + ", ".join(_plain(m["file"]) for m in ch.missing)
                            + ". New task offers them for download.")
-        raise GenError(f"The workflow {families.label(ch['family'])}/{ch['name']} needs files that ComfyUI does not have: "
-                       + ", ".join(_plain(m["file"]) for m in ch["missing"]) + ". The Workflows tool has the download links.")
-    graph, a = ch["graph"], ch["anatomy"]
+        raise GenError(f"The workflow {families.label(ch.family)}/{ch.name} needs files that ComfyUI does not have: "
+                       + ", ".join(_plain(m["file"]) for m in ch.missing) + ". The Workflows tool has the download links.")
+    graph, a = ch.graph, ch.anatomy
     edits: dict = {}
     sets = {k: v for k, v in (req.get("settings") or {}).items()  # a prompt's words may be emptied; a number may not
             if k in a.free and v is not None and (v != "" or k.startswith("text:")) and v != a.value(k)}
@@ -739,7 +443,7 @@ def _prepare(c, row, req: dict, client: comfy.Client | None, o: Offer) -> dict:
         edits["settings"] = sets
     if req.get("model") and a.loader and req["model"] != a.model_file:
         edits["model"] = req["model"]
-        edits["model_loader"] = ch.get("loader")
+        edits["model_loader"] = ch.loader
     p = req.get("prompt")
     if p and a.text["positive"]:  # only what differs from the workflow, so an untouched prompt changes nothing
         pos = {"g": p.get("g", ""), "l": p.get("l", "")} if _gl(a) else {"text": p.get("positive", p.get("g", ""))}
@@ -750,11 +454,11 @@ def _prepare(c, row, req: dict, client: comfy.Client | None, o: Offer) -> dict:
             edits["prompt"] = {"positive": pos}
             if neg is not None:
                 edits["prompt"]["negative"] = {"g": neg, "l": neg} if "g" in a.text["negative"] else {"text": neg}
-    elif p and not ch["own"]:
+    elif p and not ch.own:
         raise GenError("The prompt of this workflow cannot be changed.")
-    if (ch.get("parts") or {}).get("written"):  # a prompt in parts: every part there before a job is made of it
+    if (ch.parts or {}).get("written"):  # a prompt in parts: every part there before a job is made of it
         words = (p or {}).get("positive") if p and a.text["positive"] else _typed(a, "positive").get("text", "")
-        wrong = prompt_parts.problem(words or "", ch["parts"]["value"])
+        wrong = prompt_parts.problem(words or "", ch.parts["value"])
         if wrong:
             raise GenError(wrong)
     if req.get("size") and a.size:
@@ -791,7 +495,7 @@ def _prepare(c, row, req: dict, client: comfy.Client | None, o: Offer) -> dict:
             dyn = canvas.dynamic_inputs(built, o.defs.get)
         except comfy.ComfyError:
             pass  # the engine's node definitions not to be had: the text as written
-    out = {"built": built, "slot": a.slots.get("seed"), "seedable": seedable, "edits": sorted(edits), "mode": mode, "upload": ch.get("upload"), "dyn": dyn,
+    out = {"built": built, "slot": a.slots.get("seed"), "seedable": seedable, "edits": sorted(edits), "mode": mode, "upload": ch.upload, "dyn": dyn,
            "count": max(1, min(int(req.get("count") or 1), MAX_SEEDS)), "next": (s.meta["seed"] or 0) + 1, "tried": 0,
            "send": [], "exist": [], "trashed": [], "queued": []}
     if mode == "same":
@@ -1112,7 +816,7 @@ def batch_req(c, row, req: dict, client: comfy.Client, shelf: Shelf | None, offe
         raise GenError("The prompt of this workflow cannot be changed.")
     size = (req.get("size") or t["size"]) if t["resizable"] else None
     has = {s["key"] for s in t["settings"]}
-    return {"model": ch["model"], "workflow": ch["name"], "prompt": prompt, "size": size,
+    return {"model": ch.model, "workflow": ch.name, "prompt": prompt, "size": size,
             "settings": {k: v for k, v in (req.get("settings") or {}).items() if k in has and v not in (None, "")},
             "loras": req.get("loras"), "loras_mode": req.get("loras_mode"),
             "seed_mode": req.get("seed_mode", "same"), "seed_spec": req.get("seed_spec", ""), "count": req.get("count", 1)}
@@ -1177,12 +881,12 @@ def common(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
                 ch = choose(c, r, client, shelf, req.get("model") or None, req.get("workflow") or None,
                             prefer_shelf=bool(req.get("model")) and not is_own(req.get("workflow")), offer=o)
             except comfy.ComfyError:  # the engine not answering: each image's own workflow, as its window shows it then
-                ch = {"model": s.anatomy.model_file, "family": s.anatomy.family, "graph": s.graph, "anatomy": s.anatomy, "own": True}
+                ch = _as_made(s)
             t = _fields(s, ch)
         except (GenError, comfymeta.ParseError, ValueError):
             continue
         p = t["prompt"]
-        one = {"model": ch["model"], "seed": t["seed"], "size": list(t["size"]) if t["resizable"] else None,
+        one = {"model": ch.model, "seed": t["seed"], "size": list(t["size"]) if t["resizable"] else None,
                "positive": p["positive"] if p["editable"] and p["kind"] != "gl" else (p["g"] if p["editable"] and p["g"] == p["l"] else None),
                "g": p["g"] if p["editable"] else None, "l": p["l"] if p["editable"] else None,
                "negative": p["negative"] if p["editable"] else None}

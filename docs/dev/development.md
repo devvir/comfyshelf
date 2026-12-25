@@ -117,6 +117,7 @@ cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot 
 | A settings page of its own | `web/src/features/<name>/settings.tsx` exporting `settingsPages` (like Access); a page of plain fields is a `Page` in `app/prefs.py` (`place="tools"` shows it as a tool instead) |
 | A prompt helper style | `app/prompting/styles/<name>.md`: `label`, `families` and `for` in its front matter, then the instructions the language model gets (yours: the data folder's `prompt_styles/`) |
 | A model source | `app/sources/<name>.py` with `SOURCE = Source(id, label, search)`; it shows in Settings and in every model search |
+| A place New task's workflows come from | `app/choosing/<name>.py` with `ORDER`, `takes(ask)` and `offer(ask)` (`app/choosing/_base.py`): the requests that are its own, and the workflows it has for them |
 | A way to tell what a model file is | `app/traits/<name>.py` with `SOURCE = <a Source>` (`app/traits/_base.py`): its rank, and what it can say of a file. The first source that knows wins |
 | A template | a workflow `.json` in `templates/` (a subfolder is a group; a same-name picture its thumbnail), or in the data folder's `templates/` for yours. A shipped multi-stage template is best written as `tools/template_specs/<group>/<name>.py` (a `SPEC` and `build(b)` from the shared parts in `_parts.py`), then built with `python -m tools.templates`, which packs all but Basics into one subgraph (`tools/subgraphs.py`: a new kind of setting on the box is one entry in `EXPOSED`) |
 | A type of image attribute | `app/attributes/types/<id>.py` with `TYPE = Type(...)`, and `web/src/features/attributes/types/<id>.tsx` exporting `ui: TypeUI` (its filter and editor) |
@@ -162,6 +163,7 @@ in the app under Documentation, in the menu. Design plans and reviews are in `no
 | `app/traits/` | What a model file is: its family, what it makes, which of a pair it is. Whatever needs to know asks `traits.of(c, file)` |
 | `app/recipes/` | Each family's workflows, and the download links, from `python -m tools.recipes <workflow_templates>/templates --comfy <url> --check <ComfyUI>/models`, which converts ComfyUI's templates and has a ComfyUI validate each one |
 | `app/shelf.py` | The shelf workflows |
+| `app/choosing/` | Which workflow a task uses: `choose()` gives New task, a batch and the queue the same answer, whatever the workflow comes from |
 | `app/generate.py` | New tasks |
 | `app/queue.py` | The Queue tab: moving jobs, estimates |
 | `app/scores.py` | Automatic scores |

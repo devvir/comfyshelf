@@ -7,7 +7,7 @@ What a model makes is its traits' (app/traits: what you said, else what its temp
 each kind it makes, and a slot is filled by the default for the first kind its own file makes that has one. For a
 Wan 2.2 pair the high-noise file is chosen; its low-noise file comes with it (families.low_partner).
 
-The order, where a template's model is chosen (follow.choose, generate.choose): the model the file it is applied
+The order, where a template's model is chosen (follow.choose, choosing/template.py): the model the file it is applied
 to was made with (extending a video: the same model), then your default, then the template's own file."""
 from __future__ import annotations
 
