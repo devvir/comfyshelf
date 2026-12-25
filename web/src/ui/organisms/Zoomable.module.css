@@ -11,8 +11,20 @@
 .box:hover .tools, .tools:focus-within { opacity: 1; }
 .pct { font: 12px var(--cs-mono); color: #ccc; min-width: 34px; text-align: center; }
 @media (hover: none) { .tools { opacity: .75; } }  /* touch: always there, a little see-through */
-/* a narrow screen: at the bottom, where nothing else sits (the top has the page's own buttons over the picture) */
-@media (max-width: 48em) { .tools { top: auto; bottom: 8px; } }
+/* docked (a phone): the buttons in a row of their own over the picture, the controls in one under it. Nothing lies on
+   the picture, nor on a video's own controls. Sideways, with room for both: one row, over the picture */
+.dock { container-type: inline-size; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-width: 0; min-height: 0; }
+.frame { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); min-width: 0; min-height: 0; }
+.frame > .box { grid-row: 2; }
+.top { grid-row: 1; display: flex; padding: 6px 8px; overflow-x: auto; scrollbar-width: none; }
+.frame > .tools { grid-row: 3; position: static; justify-content: flex-end; padding: 4px 8px; border-radius: 0; background: none; backdrop-filter: none; opacity: 1; }
+@media (pointer: coarse) and (max-height: 32em) and (min-width: 35em) {
+  @container (min-width: 400px) {
+    .frame { grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr); }
+    .frame > .box { grid-column: 1 / -1; }
+    .frame > .tools { grid-row: 1; grid-column: 2; }
+  }
+}
 /* a swipe: the image follows the finger (--dx), its neighbour beside it; let go, and they slide to rest */
 .box[data-slide] > [data-main] { translate: var(--dx) 0; }
 .box[data-slide="fade"] > img[data-main] { translate: none; }  /* in place, under the neighbour's layer */

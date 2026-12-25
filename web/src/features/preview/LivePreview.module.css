@@ -14,16 +14,9 @@
 .bar { height: 3px; background: transparent; }
 .bar[data-on] { background: linear-gradient(90deg, var(--cs-acc) calc(var(--p) * 100%), rgba(255,255,255,.06) 0); }
 .foot { padding: 5px 10px; font-size: 12px; color: var(--cs-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 26px; }
-.pill {
-  position: fixed; right: calc(var(--dright, 0px) + 16px); bottom: calc(16px + var(--cs-status)); z-index: 110; display: flex; gap: 6px; align-items: center;
-  border-radius: 999px; padding: 4px 14px; min-height: 32px; font: inherit; font-size: 13px; color: var(--cs-ink); cursor: pointer;
-  background: var(--cs-gloss), #171b22; border: 1px solid #323946; box-shadow: 0 6px 18px rgba(0,0,0,.5);
-}
-.pill[data-busy] { border-color: var(--cs-acc); color: var(--cs-acc); box-shadow: 0 0 14px rgba(255, 178, 36, .25); }
-
 @media (max-width: 48em), (pointer: coarse) and (max-height: 32em) {  /* above the tab bar; out of the way while the selection bar shows */
-  .pv, .pill { bottom: calc(72px + var(--cs-status) + env(safe-area-inset-bottom)); right: 10px; }
-  :global(body[data-selection]) .pv, :global(body[data-selection]) .pill { display: none; }
+  .pv { bottom: calc(72px + var(--cs-status) + env(safe-area-inset-bottom)); right: 10px; }
+  :global(body[data-selection]) .pv { display: none; }
 }
 
 .pv[data-active] { outline: 2px solid var(--cs-acc); outline-offset: -1px; }  /* takes Esc, Enter and Space */

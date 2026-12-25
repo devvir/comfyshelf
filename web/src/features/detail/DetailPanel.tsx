@@ -9,7 +9,7 @@ import { dateTime, isVideo, light } from '../../lib/format';
 import { session, usePanelSubject, useSession } from '../../store/session';
 import { ui, useUi } from '../../store/ui';
 import {
-  Button, Collapsible, GhostButton, Icon, IconButton, KeyValues, Resizer, StarRating, Zoomable, clamp, isPhone, toast, usePhone,
+  Button, Collapsible, GhostButton, Icon, IconButton, KeyValues, Resizer, StarRating, Zoomable, clamp, isPhone, toast, usePhone, useSideways,
   toastError,
 } from '../../ui';
 import { InspectJobView } from '../inspect/JobView';
@@ -159,7 +159,7 @@ function useNeighboursLoaded(id: number | null) {
 export function DetailPanel() {
   const target = usePanelSubject(), set = useSession(x => x.set), look = useLookOnly();
   useBackCloses(!!target, closeDetail);  // the browser's Back closes the panel
-  const dw = useUi(u => u.dw), mw = useUi(u => u.mw), dh = useUi(u => u.dh), setUi = useUi(u => u.set), phone = usePhone();
+  const dw = useUi(u => u.dw), mw = useUi(u => u.mw), dh = useUi(u => u.dh), setUi = useUi(u => u.set), phone = usePhone(), sideways = useSideways();
   const imageId = target?.kind === 'image' ? target.id : null;
   const { data: d, error: unread } = useImage(imageId);
   const items = useGalleryPage(p => p.items);
@@ -237,9 +237,12 @@ export function DetailPanel() {
   );
   return (
     <aside ref={panel} className={s.panel} aria-label="Details" data-bare={phone && bare ? true : undefined} data-full={full || undefined}
-      style={phone ? { gridTemplateRows: bare ? '100dvh 0 0' : `${dh}dvh auto minmax(0, 1fr)` } : { width, gridTemplateColumns: `minmax(0,1fr) 6px ${metaW}px` }}>
+      style={phone ? bare ? { gridTemplateRows: '100dvh 0 0' }
+        : sideways ? { gridTemplate: 'minmax(0, 1fr) / minmax(0, 3fr) minmax(220px, 2fr)' }  // the picture beside its details
+          : { gridTemplateRows: `min(${dh}dvh + 80px, 100dvh - 90px) auto minmax(0, 1fr)` }  // (80: the rows of buttons over and under the picture)
+        : { width, gridTemplateColumns: `minmax(0,1fr) 6px ${metaW}px` }}>
       <Resizer className={s.edge} label="Resize panel" get={() => panel.current?.offsetWidth || dw} set={w => setUi({ dw: clamp(w, 560, innerWidth) })} reset={980} sign={-1} />
-      <Zoomable ref={zoom} data-viewer src={src} video={video} play={viewer} full={phone && !video ? file : undefined} className={s.img} data-trashed={trashed || undefined} imgStyle={{ maxHeight: phone && !full && !bare ? `${dh}dvh` : '100dvh' }}
+      <Zoomable ref={zoom} data-viewer src={src} video={video} play={viewer} full={phone && !video ? file : undefined} className={s.img} data-trashed={trashed || undefined} imgStyle={phone ? undefined : { maxHeight: '100dvh' }} docked={phone}
         onSingleClick={phone && (bare || (full && !video)) ? () => setBare(b => !b) : undefined}  // a tap: the buttons back; in full screen, away again too
         onSwipe={target.kind === 'image' ? to => walk(to === 'left' ? 'right' : 'left', false) : undefined}  // swept away to the left: the next one
         onSwipeUpDown={target.kind === 'image' ? to => walk(to === 'up' ? 'down' : 'up', false) : undefined}  // swept up: the one below, as the arrows
@@ -264,7 +267,7 @@ export function DetailPanel() {
             : <Button size="sm" onClick={closeDetail} title="Close (Esc)">Close</Button>}
         </Group>}
       </Zoomable>
-      {phone ? <Resizer axis="y" label="Resize details" get={() => innerHeight * dh / 100} set={h => setUi({ dh: clamp(h / innerHeight * 100, 20, 80) })} reset={innerHeight / 2} sign={1} />
+      {phone ? !sideways && <Resizer axis="y" label="Resize details" get={() => innerHeight * dh / 100} set={h => setUi({ dh: clamp(h / innerHeight * 100, 20, 80) })} reset={innerHeight / 2} sign={1} />
         : <Resizer label="Resize details" get={() => metaW} set={w => setUi({ mw: clamp(w, 240, width - 240) })} reset={340} sign={-1} />}
       <div className={s.meta}>{meta}</div>
     </aside>

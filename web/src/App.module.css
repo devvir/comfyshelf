@@ -1,3 +1,8 @@
 .app { height: 100%; display: grid; grid-template-rows: auto 1fr auto; }  /* the status bar along the bottom */
-.app[data-phone] { grid-template-rows: auto 1fr auto auto; }  /* and the tab bar under it */
+.app[data-phone] { display: flex; flex-direction: column; }  /* and, under it, the windows put aside (when there are any), the status line and the tabs */
+.app[data-phone] > .main { flex: 1; }
+/* a phone with something selected: the selection's bar has the place of what is at the bottom */
+:global(body[data-selection]) .app[data-phone] { padding-bottom: var(--cs-selection, 0); }
+:global(body[data-selection]) .app[data-phone] > .foot { display: none; }
+.foot { flex: none; min-width: 0; }
 .main { min-height: 0; display: flex; overflow: hidden; position: relative; }  /* the side panel floats over it */

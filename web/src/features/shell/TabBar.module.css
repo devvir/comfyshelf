@@ -9,3 +9,5 @@
 .tab[aria-selected="true"] { color: var(--cs-acc); }
 .icon { position: relative; display: inline-flex; }
 .badge { position: absolute; left: 100%; top: -6px; margin-left: -4px; font-size: 10px; line-height: 1; }
+/* sideways: one low row, each name beside its icon */
+@media (pointer: coarse) and (max-height: 32em) and (min-width: 35em) { .bar { padding: 2px 4px calc(2px + env(safe-area-inset-bottom)); } .tab { flex-direction: row; justify-content: center; gap: 6px; padding: 4px 2px; } }

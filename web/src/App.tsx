@@ -31,11 +31,11 @@ export function App() {
         <ErrorBoundary name="The side panel"><DetailPanel /></ErrorBoundary>
         <ErrorBoundary name="The logs"><LogDock /></ErrorBoundary>
       </main>
-      <ErrorBoundary name="The status bar"><StatusBar /></ErrorBoundary>
-      {phone && <TabBar />}
+      {phone ? <div className={s.foot}><HeldBar /><ErrorBoundary name="The status bar"><StatusBar /></ErrorBoundary><TabBar /></div>
+        : <ErrorBoundary name="The status bar"><StatusBar /></ErrorBoundary>}
       <ErrorBoundary name="The live preview"><LivePreview /></ErrorBoundary>
       {WINDOWS.map(w => <ErrorBoundary key={w.name} name={w.name} window onClose={w.close}><w.View /></ErrorBoundary>)}
-      <HeldBar />
+      {!phone && <HeldBar />}
       <ContextMenuHost />
       <ConfirmHost />
     </div>

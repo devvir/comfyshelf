@@ -26,5 +26,6 @@
 .title { font-weight: 600; }
 .status { color: var(--mantine-color-dimmed); }
 .pill[data-ready] .status { color: var(--mantine-color-orange-4); }
-/* a phone: a window fills the screen, so the pills stay under it */
-.bar[data-phone] { z-index: 150; }
+/* a phone: a row of their own over the status line. A window fills the screen, over them */
+.bar[data-phone] { position: static; max-width: none; flex-wrap: nowrap; overflow-x: auto; padding: 5px 8px; border-top: 1px solid var(--cs-line); background: rgba(21, 25, 32, .92); pointer-events: auto; scrollbar-width: none; }
+.bar[data-phone] .pill { flex: none; box-shadow: none; }

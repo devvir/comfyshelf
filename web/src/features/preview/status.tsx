@@ -1,4 +1,4 @@
-// The live preview's anchor in the status bar (not on a phone, where it is a pill above the tabs): it never moves,
+// The live preview's anchor in the status bar (on a phone, at the end of its line): it never moves,
 // so showing and hiding the preview is one click in the same place, whatever the preview's size. What the engine is
 // doing comes before the word, so the word stays where it is as that text changes.
 import type { StatusDef } from '../../app/status';
@@ -14,4 +14,4 @@ function PreviewAnchor() {
   </button>;
 }
 
-export const status: StatusDef[] = [{ id: 'preview', order: 40, side: 'end', View: PreviewAnchor, phone: 'off' }];
+export const status: StatusDef[] = [{ id: 'preview', order: 40, side: 'end', View: PreviewAnchor, phone: 'button' }];

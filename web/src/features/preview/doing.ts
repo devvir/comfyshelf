@@ -1,5 +1,5 @@
-// What the engine is doing now, in a few words, for the preview's closed forms (the status bar's item, a phone's
-// pill): a glance tells where the job is (Sampling 4/20, VAE decode...).
+// What the engine is doing now, in a few words, for the preview's item in the status
+// bar: a glance tells where the job is (Sampling 4/20, VAE decode...).
 import { useStatus } from '../../api/queries';
 
 export function usePreviewDoing(): { queued: number; doing: string } {

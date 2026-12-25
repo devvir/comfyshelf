@@ -3,6 +3,9 @@
 import { useMediaQuery } from '@mantine/hooks';
 
 export const PHONE = '(max-width: 48em), (pointer: coarse) and (max-height: 32em)';
+/** A phone held sideways: little height, so what is stacked upright goes side by side. The CSS modules repeat this one too. */
+export const SIDEWAYS = '(pointer: coarse) and (max-height: 32em) and (min-width: 35em)';
+export const useSideways = () => !!useMediaQuery(SIDEWAYS);
 export const usePhone = () => !!useMediaQuery(PHONE);
 export const isPhone = () => window.matchMedia(PHONE).matches;
 

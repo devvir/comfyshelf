@@ -9,8 +9,8 @@ export interface StatusDef {
   /** start: what is happening (jobs, downloads); end: the machine (load, disks) and the logs. */
   side: 'start' | 'end';
   View: ComponentType;
-  /** On a phone: on its single line (and its status page), on the status page only (the default), or not at all. */
-  phone?: 'line' | 'page' | 'off';
+  /** On a phone: on its single line (and its status page), a button beside that line (button), on the status page only (the default), or not at all. */
+  phone?: 'line' | 'button' | 'page' | 'off';
 }
 
 const found = import.meta.glob<{ status: StatusDef[] }>('../features/*/status.tsx', { eager: true });

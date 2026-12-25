@@ -5,7 +5,7 @@
 }
 .edge { position: absolute; left: -3px; top: 0; bottom: 0; width: 7px; z-index: 3; border: 0; background: transparent; }
 .img { background: #08090c; min-height: 0; }
-.img[data-trashed] img[data-main] { filter: grayscale(1); transition: filter .15s; }  /* in the trash: greyed, as on its card */
+.img[data-trashed] img[data-main], .img [data-trashed] img[data-main] { filter: grayscale(1); transition: filter .15s; }  /* in the trash: greyed, as on its card */
 .img[data-trashed]:hover img[data-main] { filter: none; }
 .nav { position: absolute; top: 10px; left: 10px; z-index: 2; }
 .meta { overflow: auto; padding: 14px 16px 30px; scrollbar-gutter: stable; }
@@ -17,7 +17,7 @@
 @media (max-width: 48em), (pointer: coarse) and (max-height: 32em) {
   .panel { position: fixed; inset: 0; width: auto; max-width: none; grid-template-columns: minmax(0, 1fr); box-shadow: none; border: 0;
     z-index: 160; }  /* the whole screen: over a selection's bar (150), under menus and windows */
-  .nav { opacity: .75; }
+  .nav { position: static; flex-wrap: nowrap; }  /* in its own row over the picture (ui/Zoomable, docked) */
   .edge { display: none; }
   .meta { padding: 12px 14px 40px; }
   .panel { touch-action: pan-x pan-y; }  /* a pinch on the details is the panel's (the picture alone), not the page zoomed */

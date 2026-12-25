@@ -26,6 +26,12 @@ The page lays itself out for a narrow screen, and the tabs sit along the bottom.
 
 Images show two across unless changed. The side panel and every window fill the screen.
 
+The line above the tabs says what the queue is doing. A tap on it opens the status page, and **Preview** at its end
+opens the live preview. While something is selected, the actions for the selection take the place of that line and the
+tabs. **Clear selection** brings them back.
+
+Held sideways, the side panel shows the picture beside its details, and the gallery's toolbar scrolls with the images.
+
 In the side panel:
 
 - Swipe left or right across the picture for the next or previous image.

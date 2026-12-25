@@ -136,7 +136,7 @@ export function GalleryView() {
   }, [phone]);
   useEffect(() => {  // the compare table's headers stick below the toolbar
     const el = tools.current; if (!el) return;
-    const ro = new ResizeObserver(() => view.current?.style.setProperty('--toolbar-h', el.offsetHeight + 'px'));
+    const ro = new ResizeObserver(() => view.current?.style.setProperty('--toolbar-h', (getComputedStyle(el).position === 'sticky' ? el.offsetHeight : 0) + 'px'));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);

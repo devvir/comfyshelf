@@ -6,3 +6,4 @@
 .phone { display: flex; flex-direction: column; gap: 6px; color: var(--cs-muted); }
 @media (max-width: 48em), (pointer: coarse) and (max-height: 32em) { .cur { min-width: 0; } }
 .arrange { padding: 6px; border-radius: 6px; border: 1px solid var(--cs-line); }
+@media (pointer: coarse) and (max-height: 32em) and (min-width: 35em) { .phone { flex-direction: row; flex-wrap: wrap; column-gap: 14px; } .phone > * { flex: 1 0 auto; } }  /* sideways: the rows beside each other, as they fit */

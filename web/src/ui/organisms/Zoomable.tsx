@@ -24,6 +24,7 @@ interface Props extends React.HTMLAttributes<HTMLDivElement> {
   onSingleClick?: () => void;  // a click on the image that isn't a pan, nor the first of a double-click (that's onDoubleClick's)
   bare?: boolean;  // the picture alone: no zoom controls
   tools?: React.ReactNode;  // more controls for this picture, in the bar with the zoom's (top right)
+  docked?: boolean;  // a phone: the children in a row over the picture and the controls in one under it, so neither covers it (nor a video's own controls)
   video?: boolean;  // src is a video: it plays, with its own controls; it fits, zooms and pans as an image does
   play?: { autoplay: boolean; loop: boolean };  // a video: whether it starts at once, and loops
 }
@@ -35,7 +36,7 @@ const FADE_MS = 160;  // the neighbour's layer fading off the image that has bec
 interface Slide { dx: number; settle?: boolean; taken?: 'left' | 'right'; from?: string | null; fade?: boolean;
   nb?: Beside }  // taken: the neighbour that came in, kept as it was then (beside moves on to the new image's neighbours)
 
-export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full, alt = '', imgStyle, onImgLoad, onSingleClick, onSwipe, onSwipeUpDown, beside, placeholder, bare, tools, video, play = { autoplay: true, loop: true }, children, className, ...rest }, ref) {
+export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full, alt = '', imgStyle, onImgLoad, onSingleClick, onSwipe, onSwipeUpDown, beside, placeholder, bare, tools, docked, video, play = { autoplay: true, loop: true }, children, className, ...rest }, ref) {
   const down = useRef<{ x: number; y: number } | null>(null), sweep = useRef<{ x: number; y: number; t: number } | null>(null), single = useRef<ReturnType<typeof setTimeout>>(undefined);
   const edge = useRef({ dx: 0, t: 0 });  // zoomed in: how far a finger has pulled past the image's edge, and since when
   const box = useRef<HTMLDivElement>(null), img = useRef<HTMLImageElement>(null);
@@ -178,8 +179,15 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full
   };
   const incoming = (dx: number) => dx < 0 ? beside?.right : beside?.left;  // swept to the left: the one on the right comes in
 
-  return (
-    <div ref={box} className={`${s.box} ${className || ''}`} data-zoomed={zoomed || undefined} data-panning={panning || undefined} {...rest}
+  const controls = src && !bare && <div className={s.tools} data-ztools onDoubleClick={e => e.stopPropagation()}>
+    <IconButton icon="minus" iconSize={15} size="sm" label="Zoom out" keys="−" onClick={api.out} />
+    <span className={s.pct}>{pct}</span>
+    <IconButton icon="plus" iconSize={15} size="sm" label="Zoom in" keys="+" onClick={api.in} />
+    <Button tone="quiet" size="compact-xs" title="Reset (0)" onClick={api.reset}>Reset</Button>
+    {tools && <><span className={s.sep} />{tools}</>}
+  </div>;
+  const picture = (
+    <div ref={box} className={`${s.box} ${docked ? '' : className || ''}`} data-zoomed={zoomed || undefined} data-panning={panning || undefined} {...rest}
       data-slide={slide ? (slide.fade ? 'fade' : slide.settle ? 'settle' : 'drag') : undefined} data-holder={holder && !slide ? '' : undefined}
       style={{ ...rest.style, '--dx': (slide?.dx ?? 0) + 'px', ...(holder && !slide ? { background: `#000 url("${holder}") center / contain no-repeat` } : {}) } as React.CSSProperties}
       onPointerDown={e => {
@@ -255,14 +263,12 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full
           <img src={b.src} referrerPolicy="no-referrer" alt="" draggable={false} style={imgStyle} />
         </div>;
       })()}
-      {children}
-      {src && !bare && <div className={s.tools} data-ztools onDoubleClick={e => e.stopPropagation()}>
-        <IconButton icon="minus" iconSize={15} size="sm" label="Zoom out" keys="−" onClick={api.out} />
-        <span className={s.pct}>{pct}</span>
-        <IconButton icon="plus" iconSize={15} size="sm" label="Zoom in" keys="+" onClick={api.in} />
-        <Button tone="quiet" size="compact-xs" title="Reset (0)" onClick={api.reset}>Reset</Button>
-        {tools && <><span className={s.sep} />{tools}</>}
-      </div>}
+      {!docked && children}
+      {!docked && controls}
     </div>
   );
+  if (!docked) return picture;
+  return <div className={`${s.dock} ${className || ''}`}><div className={s.frame}>
+    {children && <div className={s.top}>{children}</div>}{picture}{controls}
+  </div></div>;
 });

@@ -1,5 +1,5 @@
 // The live preview: the running task's latest frame (zoomable), its settings on hover, step progress. It opens and
-// closes from its item in the status bar (on a phone, a pill above the tabs), and stays as left (also over a
+// closes from its item in the status bar (on a phone too, at the end of the status line), and stays as left (also over a
 // reload). Never touched, it opens by itself the first time tasks from here run. Its frame keeps the job's shape
 // from the start, so the box does not change size under the pointer as frames arrive.
 import { useEffect, useRef, useState } from 'react';
@@ -9,10 +9,10 @@ import { queryClient, useStatus } from '../../api/queries';
 import type { LiveTask } from '../../api/types';
 import { clockDur, num, speed } from '../../lib/format';
 import { dragToComfy, jobWorkflowUrl } from '../../lib/comfy';
-import { autoOpenPreview, closePreview, openPreview, previewActive, usePreviewOpen, useSession } from '../../store/session';
+import { autoOpenPreview, closePreview, previewActive, usePreviewOpen, useSession } from '../../store/session';
 import { useUi } from '../../store/ui';
-import { IconButton, KeyValues, Pager, Resizer, Text, Zoomable, clamp, dragGhost, usePhone } from '../../ui';
-import { aspectOf, usePreviewDoing } from './doing';
+import { IconButton, KeyValues, Pager, Resizer, Text, Zoomable, clamp, dragGhost } from '../../ui';
+import { aspectOf } from './doing';
 import { newTaskFromRunning, showRunning, taskMenu } from './comfy';
 import s from './LivePreview.module.css';
 
@@ -53,7 +53,6 @@ export function LivePreview() {
   const own = useFrame(runs.length > 1 ? st?.running_id : null);
   const url = runs.length > 1 ? own : latest;
   const steps = pr && pr.max ? `${pr.value}/${pr.max}` : '';
-  const { doing } = usePreviewDoing(), phone = usePhone();
   let line = '';
   if (t?.running && pr) line = [pr.node_title, steps, speed(pr.sec_per_step ?? undefined), pr.left != null ? `${clockDur(pr.left)} left` : ''].filter(Boolean).join(' · ');
   else if (t?.running) line = `Running ${clockDur(t.elapsed)}${t.ours ? '' : ' · queued in ComfyUI'}`;
@@ -68,11 +67,7 @@ export function LivePreview() {
   // the frame's height from the job's shape, at most what fits in 80% of the window (the frame then fits inside it)
   const cap = maxH ?? innerHeight * 0.8 - 64;  // (before a frame has been measured: about the header and footer)
   const frameH = aspect ? Math.min(width / aspect, cap) : null;
-  if (!open) return phone && (
-    <button className={s.pill} data-busy={q > 0 || undefined} onClick={openPreview} title="Show the live preview">
-      ▴ Preview {doing && <span>· {doing}</span>} {q > 0 && <span>· {q} queued</span>}
-    </button>
-  );
+  if (!open) return null;  // opened from the status bar (status.tsx)
   return (
     <div ref={box} className={s.pv} style={{ width }} aria-label="Live preview"
       data-active={active || undefined} onPointerDownCapture={() => previewActive(true)}>

@@ -1,5 +1,6 @@
 // What lives only while the page is open: the gallery's selection and current card, the side panel,
 // which window is open.
+import { isPhone } from '../ui/phone';
 import { create } from 'zustand';
 import type { Card } from '../api/types';
 import type { Pin } from '../lib/stack';
@@ -77,7 +78,7 @@ export const usePreviewOpen = () => useUi(u => u.preview === 'open');
 export const previewOpen = () => ui().preview === 'open';
 export function openPreview() { ui().set({ preview: 'open' }); session().set({ preview: { active: true } }); }
 export function closePreview() { ui().set({ preview: 'closed' }); session().set({ preview: { active: false } }); }
-export function autoOpenPreview() { if (ui().preview === '') ui().set({ preview: 'open' }); }  // opened by itself, once, and only if you never minimised it: not taking your keys
+export function autoOpenPreview() { if (ui().preview === '' && !isPhone()) ui().set({ preview: 'open' }); }  // opened by itself, once, and only if you never minimised it: not taking your keys (nor on a phone, where it would lie over most of the page: its button is in the status line)
 export function previewActive(active: boolean) { if (session().preview.active !== active) session().set({ preview: { active } }); }
 
 /** The Compare window open on image a, and b beside it (null: b still to pick). */

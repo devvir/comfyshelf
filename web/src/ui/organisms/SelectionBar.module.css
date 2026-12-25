@@ -5,11 +5,19 @@
   background: var(--cs-gloss), rgba(42, 33, 18, .92); backdrop-filter: blur(8px); box-shadow: 0 10px 30px rgba(0, 0, 0, .6), var(--cs-hi);
 }
 
-@media (max-width: 48em), (pointer: coarse) and (max-height: 32em) { .bar { width: auto; left: 8px; right: 8px; bottom: calc(76px + var(--cs-status) + env(safe-area-inset-bottom)); transform: none; max-width: none; justify-content: center; } }  /* above the tab bar, across */
-
 /* a message above the bar (a whole page selected: everything listed offered), floating: nothing moves for it */
 .offer {
   position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); white-space: nowrap;
   display: flex; align-items: center; gap: 10px; padding: 5px 6px 5px 12px; border-radius: 10px; font-size: var(--mantine-font-size-sm);
   background: rgba(30, 30, 34, .95); border: 1px solid var(--mantine-color-dark-4); box-shadow: 0 6px 20px rgba(0, 0, 0, .5);
+}
+
+/* a phone: along the bottom, in the place of the status line and the tabs (App.module.css hides them and keeps the
+   room this takes), so it covers no card and no page button */
+@media (max-width: 48em), (pointer: coarse) and (max-height: 32em) {
+  .bar {
+    width: auto; max-width: none; max-height: 45dvh; overflow-y: auto; left: 0; right: 0; bottom: 0; transform: none; justify-content: center;
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 0; box-shadow: none;
+  }
+  .offer { position: static; transform: none; flex: 1 0 100%; justify-content: center; white-space: normal; padding: 4px 6px; background: none; border: 0; box-shadow: none; }
 }

@@ -8,3 +8,5 @@
 @media (max-width: 760px) {
   .body { grid-template-columns: minmax(0, 1fr); grid-template-rows: 60dvh auto; height: auto; }
 }
+/* a phone: in a row of their own over the picture (Zoomable, docked) */
+@media (max-width: 48em), (pointer: coarse) and (max-height: 32em) { .prev, .next { position: static; transform: none; margin-right: 6px; } }

@@ -173,7 +173,7 @@ family.
 models and LoRAs by family, then the VAEs and text encoders. A model's family and short name are set there. Both
 tabs take a short note for each prompt or file.
 
-**The live preview** opens at the bottom right the first time your jobs run. Once minimised, it stays minimised
+**The live preview** opens at the bottom right the first time your jobs run (on a phone, only from its button). Once minimised, it stays minimised
 until you open it again, also after a reload. Minimised, it still says what the engine is doing, such as Loading
 model, Sampling 4/20, or Saving.
 
