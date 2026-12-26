@@ -18,6 +18,8 @@ export { isVideo } from '../lib/format';
 export type { Card, ImageDetail } from '../api/types';
 export type { ImageAction } from '../app/imageMenu';                       // imageMenu
 export type { PanelSection } from '../app/panelSections';                  // sections
+export type { AppDef, AppProps } from '../app/work';                        // apps
+export { openWork } from '../app/work';                                    // openWork('movies', '12', 'Paula and George'): its work tab
 export type { ToolDef } from '../app/tools';                               // tools
 export type { WindowDef } from '../app/windows';                           // windows
 export type { StatusDef } from '../app/status';                            // status

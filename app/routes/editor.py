@@ -12,10 +12,14 @@ The editor names media "<folder>:<path in it>"; its folder "output" is ComfyShel
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import functools
 import http.client
 import json
 import os
+import socket
 import urllib.parse
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PurePosixPath
 
 from fastapi import APIRouter, HTTPException, Request
@@ -27,6 +31,7 @@ router = APIRouter(dependencies=[may.member])
 OUTPUT = "output"   # the editor's name for the output folder (REEL_FOLDERS in docker-compose.yml)
 PASSED = {"content-type", "cache-control", "content-length"}
 TIMEOUT_S = 300     # a frame or a preview section can take a few seconds to render
+WAITING = ThreadPoolExecutor(64, "editor")  # threads that wait for the editor: its own, so a slow render or open event streams hold up nothing else
 DELIVERS = {"export", "frames"}  # the editor's requests that hand a file over (POST .../export, POST .../frames)
 
 
@@ -106,18 +111,23 @@ async def editor(path: str, request: Request):
     headers = {"X-Reel-Space": str(profile), **({"Authorization": f"Bearer {token}"} if token else {}),
                **({"Content-Type": "application/json"} if body else {})}
     target = "/" + path + (f"?{request.url.query}" if request.url.query else "")
+    ask = functools.partial(asyncio.get_running_loop().run_in_executor, WAITING)
     try:
-        await asyncio.to_thread(conn.request, request.method, target, body or None, headers)
-        answer = await asyncio.to_thread(conn.getresponse)
+        await ask(functools.partial(conn.request, request.method, target, body or None, headers))
+        line = conn.sock  # (the answer takes it over)
+        answer = await ask(conn.getresponse)
     except OSError:
         conn.close()
         raise HTTPException(503, "The video editor is not running. Start ComfyShelf again with ./shelf.") from None
 
     async def stream():  # as it comes: a file, or the event stream
         try:
-            while chunk := await asyncio.to_thread(answer.read1, 65536):
+            while chunk := await ask(answer.read1, 65536):
                 yield chunk
-        finally:
+        finally:  # the page closed it, maybe: the thread waiting for the editor's next event is let go, not left there
+            with contextlib.suppress(OSError):
+                line.shutdown(socket.SHUT_RDWR)
+            answer.close()
             conn.close()
     return StreamingResponse(stream(), status_code=answer.status,
                              headers={k: v for k, v in answer.getheaders() if k.lower() in PASSED})

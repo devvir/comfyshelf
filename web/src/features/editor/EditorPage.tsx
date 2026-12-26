@@ -1,10 +1,10 @@
-// The video editor (editor/web, a module of its own) in a tab. This file is ComfyShelf's side of it: the editor's API
-// through ComfyShelf's (/api/editor), the gallery to pick media from, ComfyShelf's colours, and the open project kept
-// in the address (ui's edit), so Back and a link reach it.
+// The video editor (editor/web, a module of its own) in a work tab, one for each project open. This file is ComfyShelf's side of it: the editor's API
+// through ComfyShelf's (/api/editor), the gallery to pick media from, ComfyShelf's colours, and the open project's
+// name as the tab's.
 import { type EditorHost, type EditorTheme, VideoEditor } from '@reel/editor';
 import { useMemo } from 'react';
 import { toast } from '../../ui';
-import { ui, useUi } from '../../store/ui';
+import type { AppProps } from '../../app/work';
 import { pickMedia } from './picking';
 import s from './Editor.module.css';
 
@@ -23,8 +23,7 @@ const THEME: Partial<EditorTheme> = {
   radius: 'var(--mantine-radius-sm)',
 };
 
-export default function EditorPage() {
-  const project = useUi(x => x.edit) || null;
+export default function EditorPage({ item, turn, rename }: AppProps) {
   const host = useMemo<EditorHost>(() => ({
     api: '/api/editor',
     pickMedia,
@@ -33,6 +32,6 @@ export default function EditorPage() {
     onFrameSaved: () => toast('The frame was saved. It is in the gallery.'),
   }), []);
   return <div className={s.page}>
-    <VideoEditor host={host} project={project} onProject={id => ui().set({ edit: id ?? '' })} theme={THEME} />
+    <VideoEditor host={host} project={item || null} onProject={id => turn(id ?? '')} onName={rename} theme={THEME} />
   </div>;
 }

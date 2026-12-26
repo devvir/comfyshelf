@@ -5,6 +5,7 @@
 // own, the browser lets a page have Ctrl+W, Ctrl+T, Ctrl+N and Ctrl+Tab. The system's keys are never the page's.
 import { BAR_TABS, TABS, tabOf } from '../../app/tabs';
 import { toolOf, tools } from '../../app/tools';
+import { idOfWork, workNow, workOf } from '../../app/work';
 import { ui, useUi } from '../../store/ui';
 import { depth } from '../../lib/back';
 
@@ -20,12 +21,18 @@ const here = () => ({ cs: true, step, tab: ui().tab, ...where(), layers: depth()
 // the address names the tab (and the place in it), so a reload, a bookmark or a link opens there
 const address = () => {
   const k = placeOf(ui().tab), v = k ? ui()[k] : '';
-  return `#tab=${ui().tab}${k && v ? `&${k}=${encodeURIComponent(v).replace(/%2F/g, '/')}` : ''}`;
+  return `#tab=${encodeURIComponent(ui().tab).replace(/%2F/g, '/')}${k && v ? `&${k}=${encodeURIComponent(v).replace(/%2F/g, '/')}` : ''}`;
 };
 /** Opens what the address names, if it names a tab. */
 function openAddress() {
   const asked = new URLSearchParams(location.hash.slice(1)), tab = asked.get('tab');
-  if (!tab || !TABS.some(t => t.id === tab)) return;
+  if (!tab) return;
+  const old = tab === 'editor' && asked.get('edit');  // the video editor's project, as links said it before work tabs
+  if (old) return ui().set({ tab: `editor/${old}` });
+  if (!TABS.some(t => t.id === tab)) {  // a work tab. Its app may not be there yet: an extension's comes a moment after the page (App.tsx waits for it)
+    if (workOf(tab) || /^[a-z][a-z0-9_]*(\/.+)?$/.test(tab)) ui().set({ tab });
+    return;
+  }
   const k = placeOf(tab), v = k && asked.get(k);
   const page = k === 'tool' && v && tools.all().some(t => t.id === v) ? toolOf(v).page : tab;  // a tool's page (old links say tab=tools for all)
   ui().set({ tab: page, ...(k && v ? { [k]: v } : {}) });
@@ -39,7 +46,7 @@ useUi.subscribe((s, was) => {
   history.pushState(here(), '', address());
 });
 window.addEventListener('popstate', e => {
-  const st = e.state as ({ cs?: boolean; step?: number; tab?: string } & Partial<Record<'tool' | 'doc' | 'gtab' | 'edit', string>>) | null;
+  const st = e.state as ({ cs?: boolean; step?: number; tab?: string } & Partial<Record<'tool' | 'doc' | 'gtab', string>>) | null;
   if (!st?.cs) {  // not a step of ours: an address typed in, or a link to one. It opens, and is a step from now on
     step += 1; from = true; openAddress(); from = false;
     history.replaceState(here(), '', address());
@@ -74,16 +81,10 @@ swipes();
 useUi.subscribe((s, was) => { if (s.stay !== was.stay) swipes(); });
 
 // ---------------------------------------------------------------- keys
-// the tabs of the bar only (a view opened from an icon, the video editor, is not one of them): Ctrl+Tab and the
-// number keys go through what the bar shows, in its order
-function tabAt(i: number) {
-  const t = BAR_TABS[i];
-  if (t) ui().set({ tab: t.id });
-}
-
+// Ctrl+Tab goes through what the bar shows, in its order: the fixed tabs, then the work tabs
 export function nextTab(dir: 1 | -1) {
-  const i = BAR_TABS.findIndex(t => t.id === ui().tab);
-  tabAt(i < 0 ? (dir > 0 ? 0 : BAR_TABS.length - 1) : (i + dir + BAR_TABS.length) % BAR_TABS.length);
+  const all = [...BAR_TABS.map(t => t.id), ...workNow().map(idOfWork)], i = all.indexOf(ui().tab);
+  ui().set({ tab: all[i < 0 ? (dir > 0 ? 0 : all.length - 1) : (i + dir + all.length) % all.length] });
 }
 
 // the installed app's keys that would close or open its window are kept from the browser, whether or not a command has

@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useMemo } from 'react';
+import { type CSSProperties, useEffect, useMemo, useRef } from 'react';
 import { Client } from './api/client';
 import { DARK, type EditorHost, type EditorTheme } from './host';
 import { Inspector } from './inspector/Inspector';
@@ -20,11 +20,13 @@ export interface VideoEditorProps {
   project: string | null;
   /** Asked to open another project, or none (back to the list). */
   onProject: (id: string | null) => void;
+  /** The open project's name, once it is read and each time it changes. */
+  onName?: (name: string) => void;
   theme?: Partial<EditorTheme>;
 }
 
 /** The video editor's page. Everything it needs comes in through its props. */
-export function VideoEditor({ host, project, onProject, theme }: VideoEditorProps) {
+export function VideoEditor({ host, project, onProject, onName, theme }: VideoEditorProps) {
   const editor = useMemo<Editor>(() => {
     const store = new Store();
     const client = new Client(host);
@@ -38,6 +40,15 @@ export function VideoEditor({ host, project, onProject, theme }: VideoEditorProp
   useEffect(() => {
     if (!project) return;
     editor.actions.open(project).catch((e) => editor.actions.say(e instanceof Error ? e.message : String(e), 'error'));
+  }, [editor, project]);
+
+  const named = useRef(onName);
+  named.current = onName;
+  useEffect(() => {
+    let last = '';
+    const tell = () => { const p = editor.store.get().shown; if (p && p.id === project && p.name !== last) named.current?.(last = p.name); };
+    tell();
+    return editor.store.subscribe(tell);
   }, [editor, project]);
 
   useEffect(() => {  // the editor's keys, wherever the focus is (keys.ts says which are left alone)

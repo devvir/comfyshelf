@@ -1,9 +1,10 @@
-// The top bar: the tabs, the video editor's icon, and the avatar with the menu (Tools, Library, Settings, a scan of
+// The top bar: the tabs, the work tabs beside them, the apps' icons, and the avatar with the menu (Tools, Library, Settings, a scan of
 // the file system...). What is happening is in the status bar along the bottom.
-import { BAR_TABS, TOOL_TABS } from '../../app/tabs';
+import { BAR_TABS } from '../../app/tabs';
 import { useAccess, useRoot } from '../../app/who';
+import { apps, closeWork, openApp, useWork, workOf } from '../../app/work';
 import { useUi } from '../../store/ui';
-import { IconButton, showMenuAt, type MenuEntry } from '../../ui';
+import { Icon, IconButton, showMenuAt, type MenuEntry } from '../../ui';
 import { switchProfile } from '../access/AccessGate';
 import { NewTaskButton } from '../create/NewTaskButton';
 import { Avatar } from './Avatar';
@@ -26,9 +27,18 @@ function Space() {
   </button>;
 }
 
+/** What is being worked on in an app of its own (app/work.ts): a tab each, closed with its cross or a middle click. */
+function WorkTabs() {
+  const tab = useUi(u => u.tab), set = useUi(u => u.set);
+  return useWork().map((w, i) => <span key={w.id} className={s.work} data-first={!i || undefined} data-on={tab === w.id || undefined}>
+    <button role="tab" data-tab={w.id} className={s.tab} aria-selected={tab === w.id} title={w.title === w.def.label ? w.title : `${w.title} (${w.def.label})`}
+      onClick={() => set({ tab: w.id })} onAuxClick={e => { if (e.button === 1) closeWork(w.id); }}><Icon name={w.def.icon} size={15} /><span className={s.title}>{w.title}</span></button>
+    <button type="button" className={s.shut} aria-label={`Close ${w.title}`} onClick={() => closeWork(w.id)}>×</button>
+  </span>);
+}
 
 export function Header() {
-  const tab = useUi(u => u.tab), set = useUi(u => u.set);
+  const tab = useUi(u => u.tab), set = useUi(u => u.set), programs = apps.use();
   return (
     <header className={s.header}>
       <h1 className={s.brand}>ComfyShelf</h1>
@@ -37,12 +47,13 @@ export function Header() {
         {BAR_TABS.map(({ id, label, Badge }) => <button key={id} role="tab" data-tab={id} className={s.tab} aria-selected={tab === id} onClick={() => set({ tab: id })}>
           {label}{Badge && <Badge />}
         </button>)}
+        <WorkTabs />
       </nav>
       <span className={s.spacer} />
       <Space />
       <span className={s.tools}>
-        {TOOL_TABS.map(t => <IconButton key={t.id} icon={t.icon} iconSize={20} size={36} label={t.label} data-tab={t.id}
-          aria-pressed={tab === t.id} onClick={() => set({ tab: t.id })} />)}
+        {programs.map(a => <IconButton key={a.id} icon={a.icon} iconSize={20} size={36} label={a.label} data-tab={a.id}
+          aria-pressed={workOf(tab)?.app.id === a.id} onClick={() => openApp(a.id)} />)}
       </span>
       <Avatar />
     </header>

@@ -23,6 +23,15 @@
   color: var(--cs-ink); background: var(--cs-gloss), var(--cs-panel2); border-color: var(--cs-line);
   box-shadow: var(--cs-hi), inset 0 -2px 0 var(--cs-acc);
 }
+/* a work tab: narrower than the fixed ones, its name cut short, with a cross. A line keeps them apart from those */
+.work { position: relative; flex: none; display: inline-flex; align-items: center; max-width: 220px; }
+.work[data-first] { margin-left: 9px; }
+.work[data-first]::before { content: ""; position: absolute; left: -6px; top: 8px; bottom: 8px; width: 1px; background: var(--cs-line); }
+.work .tab { max-width: 100%; padding: 0 26px 0 9px; font-size: 13px; }
+.work .tab svg { flex: none; }
+.title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shut { position: absolute; right: 5px; width: 20px; height: 20px; border: 0; border-radius: 5px; background: none; color: var(--cs-muted); font-size: 15px; line-height: 1; padding: 0; cursor: pointer; opacity: .7; }
+.shut:hover { opacity: 1; color: var(--cs-ink); background: var(--cs-line); }
 .spacer { flex: 1; }
 .tools { display: flex; gap: 2px; flex: none; }
 .space { display: inline-flex; align-items: center; gap: 2px; height: 30px; padding: 0 10px; border: 1px solid var(--cs-line); border-radius: 8px; background: none; color: var(--cs-muted); font: inherit; font-size: 13px; cursor: pointer; max-width: 260px; white-space: nowrap; overflow: hidden; flex: 0 20 auto; min-width: 0; }

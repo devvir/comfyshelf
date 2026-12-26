@@ -1,6 +1,8 @@
 // The page: the top bar, the current tab, the side panel, the status bar and its logs, the live preview, and the windows.
 import { useUi } from './store/ui';
 import { TABS, tabOf } from './app/tabs';
+import { apps, renameWork, settle, turnWork, watchWork, workOf } from './app/work';
+import { useExtensions } from './extension/run';
 import { tools } from './app/tools';
 import { windows } from './app/windows';
 import { goTool } from './app/nav';
@@ -20,14 +22,18 @@ import s from './App.module.css';
 
 export function App() {
   const id = useUi(u => u.tab), known = tools.use(), over = windows.use();
+  useEffect(watchWork, []);
   useEffect(longPressIsRightClick, []);  // a finger held still: the menu a right click shows
   useEffect(() => { if (!TABS.some(t => t.id === id) && known.some(t => t.id === id)) goTool(id); }, [id, known]);  // a tab that became a tool
-  const tab = tabOf(id), phone = usePhone();
+  apps.use();  // an extension's arrives a moment after the page
+  const extended = !!useExtensions(), work = workOf(id), tab = tabOf(id), phone = usePhone();
+  useEffect(() => { if (work) settle(); }, [id, !!work]);  // eslint-disable-line react-hooks/exhaustive-deps -- once its app is there
   return (
     <div className={s.app} data-phone={phone || undefined}>
       <Header />
       <main className={s.main}>
-        <ErrorBoundary key={tab.id} name="This tab"><tab.View /></ErrorBoundary>
+        {work ? <ErrorBoundary key={id} name="This tab"><work.app.View item={work.item} turn={(item, title) => turnWork(id, item, title)} rename={title => renameWork(id, title)} /></ErrorBoundary>
+          : tab.id === id || extended ? <ErrorBoundary key={tab.id} name="This tab"><tab.View /></ErrorBoundary> : null}
         <ErrorBoundary name="The side panel"><DetailPanel /></ErrorBoundary>
         <ErrorBoundary name="The logs"><LogDock /></ErrorBoundary>
       </main>

@@ -101,6 +101,7 @@ MIGRATIONS = [first]
 |---|---|
 | `imageMenu` | Entries of the menu of a picture or video, and buttons of the bar under a selection |
 | `sections` | Groups of the side panel |
+| `apps` | A program of its own, which opens as work tabs beside ComfyShelf's (below) |
 | `tools` | Pages under Tools or Library |
 | `windows` | Windows over the page |
 | `status` | Items of the status bar |
@@ -124,6 +125,25 @@ function Count() {
 
 export const sections: PanelSection[] = [{ id: 'notes', title: 'Notes', order: 40, View: Count }];
 ```
+
+### An app with tabs of its own
+
+`apps` is for something people work in for a while, such as a video editor. Each thing open in it has a tab beside
+ComfyShelf's own. ComfyShelf keeps the tabs, over a reload too, and closes them when asked.
+
+```tsx
+import { openWork, type AppDef, type AppProps } from 'comfyshelf';
+
+// item: what this tab is on, '' for the app's first page
+function Notes({ item, turn, rename }: AppProps) {
+  return item ? <Note id={item} onTitle={rename} onBack={() => turn('')} /> : <AllNotes onOpen={id => turn(id)} />;
+}
+
+export const apps: AppDef[] = [{ id: 'notes', label: 'Notes', icon: 'log', order: 50, View: Notes }];
+```
+
+`turn(item, title)` takes this tab on to something else. `openWork('notes', '12', 'Shopping')` opens one from anywhere,
+or goes to its tab when it is open already. An app has an icon beside the menu.
 
 `web/src/extension/index.ts` lists everything `comfyshelf` gives, with its types. `call(method, path, body)` asks the
 server and throws a refusal with a sentence to show. Without a build step, the same things are on

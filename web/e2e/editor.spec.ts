@@ -26,7 +26,7 @@ test.afterEach(async ({ request }) => { await request.post('/api/test/unmake'); 
 test('the video editor: a project from two videos, cut, sped up, coloured, undone, and exported to the gallery', async ({ page, request }) => {
   const videos = await twoVideos(request);
   await page.goto('/#tab=gallery');
-  await expect(page.getByRole('tab', { name: /editor/i })).toHaveCount(0);  // not a tab: an icon beside Settings
+  await expect(page.getByRole('tab', { name: /editor/i })).toHaveCount(0);  // no tab until it is used: an icon beside the menu
   await page.getByRole('button', { name: 'Video editor' }).click();
   await expect(page).toHaveURL(/#tab=editor/);
   await page.getByRole('button', { name: 'New project' }).click();
@@ -38,7 +38,7 @@ test('the video editor: a project from two videos, cut, sped up, coloured, undon
   await items.nth(1).click();
   await expect(picker.getByText('2 chosen, placed in this order')).toBeVisible();
   await picker.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(page).toHaveURL(/#tab=editor&edit=project_/);  // the project is in the address: Back and links reach it
+  await expect(page).toHaveURL(/#tab=editor\/project_/);  // the project is in the address: Back and links reach it
   await expect(clips(page)).toHaveCount(2);
   expect((await page.locator('.reel').boundingBox())!.width).toBeGreaterThan(page.viewportSize()!.width - 20);  // it has the whole page
   await expect(page.locator('img.reel-frame')).toBeVisible({ timeout: 20_000 });  // the frame under the playhead, rendered (the renderer starts cold)
@@ -124,34 +124,92 @@ test("a video's menu opens it, or the videos selected with it, in the editor", a
   }
   await video.nth(0).click({ button: 'right' });
   await page.getByRole('menu').getByText('Edit these 2...').click();
-  await expect(page).toHaveURL(/#tab=editor&edit=project_/);
+  await expect(page).toHaveURL(/#tab=editor\/project_/);
   await expect(clips(page)).toHaveCount(2);
 });
 
 test('a link to a project that is gone says so, and leads back to the projects', async ({ page }) => {
-  await page.goto('/#tab=editor&edit=project_gone');
+  await page.goto('/#tab=editor&edit=project_gone');  // (as links were before work tabs)
   await expect(page.getByText('This project is not there any more.')).toBeVisible();
   await page.locator('.reel-loading').getByRole('button', { name: 'All projects' }).click();
   await expect(page).toHaveURL(/#tab=editor$/);
   await expect(page.getByRole('heading', { name: 'Video projects' })).toBeVisible();
 });
 
-test('Ctrl+Tab goes round the tabs of the bar, never into the video editor (a view opened from its icon)', async ({ page }) => {
+const bar = (page: Page) => page.getByRole('banner').getByRole('tablist');
+const project = async (request: APIRequestContext, name: string) => (await (await request.post('/api/editor/v1/projects', { data: { name, sources: [] } })).json()).project.id as string;
+
+test('work tabs: each project has its own beside the fixed ones; going elsewhere keeps it, a reload too, its cross closes it', async ({ page, request }) => {
+  const [a, b] = [await project(request, 'Harbour'), await project(request, 'A walk by the river at night')];
+  await page.goto(`/#tab=editor/${a}`);
+  const harbour = bar(page).getByRole('tab', { name: 'Harbour' }), river = bar(page).getByRole('tab', { name: /^A walk/ });
+  await expect(harbour).toHaveAttribute('aria-selected', 'true');  // named as its project
+  // the list of projects from it, then the other project: the same tab goes on, and Back turns it back
+  await page.getByRole('button', { name: /All projects|Projects/ }).first().click();
+  await expect(bar(page).getByRole('tab', { name: 'Video editor' })).toHaveAttribute('aria-selected', 'true');
+  await expect(harbour).toHaveCount(0);
+  await page.goBack();
+  await expect(harbour).toHaveAttribute('aria-selected', 'true');
+  await expect(bar(page).locator('[data-tab^=editor]')).toHaveCount(1);
+  await page.goto(`/#tab=editor/${b}`);
+  await expect(river).toHaveAttribute('aria-selected', 'true');
+  await expect(harbour).toHaveAttribute('aria-selected', 'false');  // each its own
+  if (process.env.SHOT) await page.screenshot({ path: '/tmp/work-tabs.png' });
+
+  await bar(page).getByRole('tab', { name: 'Queue' }).click();
+  await expect(river).toHaveAttribute('aria-selected', 'false');  // still there
+  await page.reload();
+  await expect(river).toBeVisible();
+  await page.getByRole('button', { name: 'Video editor' }).click();  // its icon: the one used last
+  await expect(page).toHaveURL(new RegExp(`tab=editor/${b}$`));
+  await page.getByRole('button', { name: 'Close A walk by the river at night' }).click();
+  await expect(river).toHaveCount(0);
+  await expect(page).not.toHaveURL(/tab=editor\/project_/);
+  // closed, not deleted
+  expect((await (await request.get('/api/editor/v1/projects')).json()).some((p: { id: string }) => p.id === b)).toBe(true);
+  for (const id of [a, b]) await request.delete(`/api/editor/v1/projects/${id}`);
+});
+
+test('on a phone, what is being worked on is behind one more button of the tab bar', async ({ page, request }) => {
+  const [a, b] = [await project(request, 'Harbour'), await project(request, 'River')];
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#tab=gallery');
+  const tabs = page.getByRole('tablist', { name: 'Tabs', exact: true }), work = tabs.locator('[data-tab=work]');
+  await expect(tabs).toBeVisible();
+  await expect(work).toHaveCount(0);
+  await page.goto(`/#tab=editor/${a}`);
+  await expect(work).toContainText('Harbour');
+  await page.goto(`/#tab=editor/${b}`);
+  await expect(work).toContainText('River');
+  await tabs.getByRole('tab', { name: 'Queue' }).click();
+  await work.click();
+  if (process.env.SHOT) await page.screenshot({ path: '/tmp/work-phone.png' });
+  await page.getByRole('menu').getByText('Harbour', { exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`tab=editor/${a}$`));
+  await work.click();
+  await page.getByRole('menu').getByText('Close Harbour').click();
+  await expect(work).toContainText('River');
+  for (const id of [a, b]) await request.delete(`/api/editor/v1/projects/${id}`);
+});
+
+test('Ctrl+Tab goes round the tabs of the bar, the work tabs too', async ({ page, request }) => {
+  const id = await project(request, 'Harbour');
   // Ctrl+Tab is the page's only in the installed app (a browser keeps it for its own tabs): that, as the page sees it
   await page.addInitScript(() => {
     const real = window.matchMedia.bind(window);
     window.matchMedia = (q: string) => q.includes('display-mode: standalone') ? { ...real(q), matches: true, media: q } as MediaQueryList : real(q);
   });
-  await page.goto('/#tab=gallery');
-  await expect(page.locator('[data-gallery]')).toBeVisible();
-  const bar = await page.getByRole('tablist').first().getByRole('tab').count();
-  const seen: string[] = [];
-  for (let i = 0; i < bar + 1; i++) {
+  await page.goto(`/#tab=editor/${id}`);
+  await expect(bar(page).getByRole('tab', { name: 'Harbour' })).toBeVisible();
+  const n = await bar(page).getByRole('tab').count(), seen: (string | null)[] = [];
+  const now = async () => new URLSearchParams((await page.evaluate(() => location.hash)).slice(1)).get('tab');
+  for (let i = 0; i < n; i++) {
+    const was = await now();
     await page.keyboard.press('Control+Tab');
-    const was = seen[seen.length - 1] ?? 'tab=gallery';
-    await expect.poll(async () => new URLSearchParams((await page.evaluate(() => location.hash)).slice(1)).get('tab')).not.toBe(new URLSearchParams(was).get('tab'));
-    seen.push((await page.evaluate(() => location.hash)).slice(1));
+    await expect.poll(now).not.toBe(was);
+    seen.push(await now());
   }
-  expect(seen.some(h => h.includes('tab=editor'))).toBe(false);
-  expect(new URLSearchParams(seen[bar - 1]).get('tab')).toBe('gallery');  // round once: back where it started
+  expect(new Set(seen).size).toBe(n);  // each once
+  expect(seen[n - 1]).toBe(`editor/${id}`);  // round: back where it started
+  await request.delete(`/api/editor/v1/projects/${id}`);
 });

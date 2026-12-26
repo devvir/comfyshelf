@@ -24,6 +24,12 @@ def editor(monkeypatch):
                 self.send_header("content-type", "text/event-stream")
                 self.end_headers()
                 self.wfile.write(b"event: job\ndata: {}\n\n")
+                if self.headers.get("x-reel-space") == "7":  # a stream that stays open, with nothing more to say
+                    self.connection.settimeout(20)
+                    try:
+                        self.connection.recv(1)
+                    except OSError:
+                        pass
                 return
             self.send_response(200 if "missing" not in self.path else 404)
             self.send_header("content-type", "application/json")
@@ -84,3 +90,32 @@ def test_without_the_editor_running_the_page_is_told(monkeypatch):
     with TestClient(web.app) as client:
         r = client.get("/api/editor/v1/projects")
     assert r.status_code == 503 and "not running" in r.json()["detail"]
+
+
+def test_a_closed_event_stream_leaves_no_thread_waiting(editor, monkeypatch):
+    """Each time a project was closed, the thread that waited for the editor's next event stayed; soon none was left,
+    and whatever was asked of the editor waited for ever."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from app.routes import editor as route
+    monkeypatch.setattr(route, "db", SimpleNamespace(connect=lambda: None))
+    monkeypatch.setattr(route, "users", SimpleNamespace(profile_id=lambda: 7))
+    monkeypatch.setattr(route, "WAITING", route.ThreadPoolExecutor(2, "few"))
+
+    class Asked:
+        method, headers, url = "GET", {}, SimpleNamespace(query="")
+
+        async def body(self):
+            return b""
+
+    async def go():
+        for _ in range(6):  # three times the threads there are
+            stream = (await asyncio.wait_for(route.editor("v1/events", Asked()), 5)).body_iterator
+            assert b"event: job" in await asyncio.wait_for(anext(stream), 5)
+            waiting = asyncio.ensure_future(anext(stream))  # the page listens, and closes it
+            await asyncio.sleep(0.05)
+            waiting.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await waiting
+    asyncio.run(go())

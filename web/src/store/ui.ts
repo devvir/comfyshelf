@@ -13,8 +13,12 @@ export type Filters = Record<string, string[]>;
 export type Params = Record<string, string>;
 export interface Axes { x: string[]; y: string[]; z?: string[] }
 
+/** Something open in a work tab (app/work.ts): of which app, what, its name, and the space it is in. */
+export interface OpenWork { app: string; item: string; title: string; space: number | null }
+
 export interface UiState {
   tab: Tab;
+  work: OpenWork[];         // the work tabs open, in the bar's order
   gtab: string;             // the gallery's open tab (features/gallery/tabs.ts): what follows, down to the view, is that tab's
   // the gallery's filters (sidebar): the values picked per attribute (f, by its key), the other values attributes'
   // filters read (p: seed ranges, all or any tags, whose stars, which images, made between two days...), the search
@@ -43,7 +47,6 @@ export interface UiState {
   modelsTab: 'denoisers' | 'loras' | 'others' | 'folders';
   tool: string;                                   // the Tools tab's tool
   doc: string;                                    // Help's page, and a heading in it: guide/install#the-gpu
-  edit: string;                                   // the video editor's open project
   docq: string;                                   // Help's search
   qq: string; qgroup: string; qsort: string; qdesc: boolean;
   toolq: string;                                  // the Tools tab's search: the open tool's list narrowed to it
@@ -65,13 +68,13 @@ const axList = (v: unknown): string[] => [...new Set(Array.isArray(v) ? v : v ? 
   .filter(a => typeof a === 'string' && (AXES.some(([x]) => x === a) || FIELD.test(a))).slice(0, MAX_AXES) as string[];
 
 export const useUi = create<UiState>()(persist(set => ({
-  tab: 'start', gtab: '1', enhUpscale: false, enhKeep: false,
+  tab: 'start', work: [], gtab: '1', enhUpscale: false, enhKeep: false,
   f: {}, p: { meta: 'with' }, q: '',
   mode: 'gallery', x: ['model'], y: ['seed'], z: [], layer: null, axes: {}, group: '', focus: { gallery: '', compare: null },
   sort: 'made', desc: true, thumb: 200, across: 2, arranging: false, like: null, preview: '', rowOrder: {}, colOrder: {},
   side: 300, dw: 980, mw: 340, pvw: 300, dh: 50, logh: 50, openRunning: {},
   openCats: [], openGroups: [], openPromptGroups: [], shutDetail: ['file'],
-  modelsTab: 'denoisers', tool: '', doc: '', docq: '', edit: '',
+  modelsTab: 'denoisers', tool: '', doc: '', docq: '',
   qq: '', qgroup: '', qsort: '', qdesc: false, toolq: '',
   stay: true, shift: 'block',
   set: p => set(p),
@@ -84,6 +87,8 @@ export const useUi = create<UiState>()(persist(set => ({
     const s = { ...cur, ...old };
     for (const k of LEGACY) if (typeof old[k] === 'string') { s.p = { ...s.p, [k]: old[k] as string }; delete (s as Record<string, unknown>)[k]; }  // kept by an earlier version, beside f
     if (s.p.like || s.p.likeby || s.p.likecut) { const { like: _a, likeby: _b, likecut: _c, ...rest } = s.p; s.p = rest; }  // Similar, while it was one of the filters
+    if (old.tab === 'editor' && typeof old.edit === 'string' && old.edit) s.tab = `editor/${old.edit}`;  // the video editor's project, before work tabs
+    delete (s as Record<string, unknown>).edit;
     s.x = axList(s.x); if (!s.x.length) s.x = ['model'];
     s.y = axList(s.y).filter(a => !s.x.includes(a));
     if (s.sort === 'new' || s.sort === 'old') { s.desc = s.sort === 'new'; s.sort = 'made'; }

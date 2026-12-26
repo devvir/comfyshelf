@@ -4,9 +4,11 @@ import type { Command } from '../../app/commands';
 import { findInTab } from '../../app/find';
 import { menuFor } from '../../app/menu';
 import { goTab, goTool } from '../../app/nav';
-import { BAR_TABS, TOOL_TABS } from '../../app/tabs';
+import { BAR_TABS } from '../../app/tabs';
 import { tools } from '../../app/tools';
 import { accessNow, isRoot } from '../../app/who';
+import { apps, closeWork, openApp, workOf } from '../../app/work';
+import { ui } from '../../store/ui';
 import { comboOf } from '../../lib/shortcuts';
 import { lookOnly } from '../../api/queries';
 import { session } from '../../store/session';
@@ -23,11 +25,12 @@ export const commands = (): Command[] => [
     { id: 'page.find', label: 'Search in the tab', keys: ['Ctrl+F', '/'], also: 'typing', run: e => (e.key === '/' && typing(e)) ? false : findInTab() },
     { id: 'page.back', label: 'Back', ...kept(['Alt+ArrowLeft'], goBack), also: 'always' },
     { id: 'page.forward', label: 'Forward', ...kept(['Alt+ArrowRight'], goForward), also: 'always' },
+    { id: 'page.close_tab', label: 'Close the work tab', keys: ['Alt+W'], run: () => workOf(ui().tab) ? closeWork(ui().tab) : false },
     { id: 'page.next_tab', label: 'Next tab of the bar', ...kept(['Ctrl+Tab'], () => nextTab(1)) },
     { id: 'page.previous_tab', label: 'Previous tab of the bar', ...kept(['Ctrl+Shift+Tab'], () => nextTab(-1)) },
   ]),
   ...all('Go to', [...BAR_TABS.map((t, i) => ({ id: `go.${t.id}`, label: t.label, ...kept(i < 9 ? [`Alt+${i + 1}`] : [], () => goTab(t.id)) })),
-    ...TOOL_TABS.map(t => ({ id: `go.${t.id}`, label: t.label, run: () => goTab(t.id) }))]),
+    ...apps.all().map(a => ({ id: `go.${a.id}`, label: a.label, run: () => openApp(a.id) }))]),
   ...all('Menu', menuFor(accessNow(), isRoot()).map(m => ({ id: `menu.${m.id}`, label: m.label, keys: m.keys, run: () => m.run() }))),
   ...all('Tools and Library', tools.all().map(t => ({ id: `tool.${t.id}`, label: t.label, run: () => goTool(t.id) }))),
 ];
