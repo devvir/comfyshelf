@@ -4,12 +4,11 @@ and one engine job per image with every chosen checker (submit). What the jobs f
 from __future__ import annotations
 
 import json
-import time
 import uuid
 from collections import Counter
 from pathlib import Path
 
-from .. import comfy, db, jobqueue, manager, prefs, users, workflow
+from .. import comfy, db, manager, prefs, sending, users, workflow
 from ..generate import GenError
 from . import ALL, BY_ID, FAILED, Checker, Model, Result
 from .fit import best, fit, hardware
@@ -49,11 +48,11 @@ def last_run() -> dict | None:
     return out
 
 
-def _save_last(plan_: list[dict], rule: str) -> None:
-    c = db.connect()
-    db.set_setting(c, _last_key(), json.dumps({"rule": rule, "checkers": {
-        p["checker"].id: {"model": p["model"].id if p["model"] else None, "options": {k: v for k, v in p["options"].items() if k != "model"}}
-        for p in plan_}}))
+def save_last(req: dict) -> None:
+    """What the window starts from next time."""
+    c, chosen = db.connect(), _chosen(req)
+    db.set_setting(c, _last_key(), json.dumps({"rule": _rule(req), "checkers": {
+        ch.id: {"model": m.id if m else None, "options": {k: v for k, v in opts.items() if k != "model"}} for ch, m, opts in chosen}}))
     c.commit()
 
 
@@ -225,32 +224,71 @@ def plan(req: dict, client: comfy.Client) -> tuple[list[dict], str]:
     """The checkers asked for, each checked: [{checker, model, options, device}], and the rule. A checker that cannot
     run here, a model not downloaded, or an engine without the nodes: a GenError saying so."""
     hw, slow = hardware(client), _slow_ok()
-    asked = [x for x in req.get("checkers") or [] if isinstance(x, dict)]
-    if not asked:
-        raise GenError("Pick at least one checker.")
-    out, seen = [], set()
-    for x in asked:
-        c = BY_ID.get(x.get("id"))
-        if not c or c.id in seen:
-            continue
-        seen.add(c.id)
-        m = next((m for m in c.models if m.id == x.get("model")), c.models[0] if c.models else None)
+    out = []
+    for c, m, options in _chosen(req):
         f = fit(c, m, hw, slow)
         if not f["ok"]:
             raise GenError(f"{c.label} cannot run here. {f['why']}")
         if m and not installed(m):
             raise GenError(f"{c.label} needs {m.label}, which is not downloaded yet.")
-        missing = [n for n in c.nodes if client.node(n, 0) is None]
-        if missing:
+        if any(client.node(n, 0) is None for n in c.nodes):
             raise GenError("The engine is older than ComfyShelf and lacks the checkers. Run ./shelf up to rebuild it.")
+        out.append({"checker": c, "model": m, "options": options, "device": f["device"]})
+    return out, _rule(req)
+
+
+def _rule(req: dict) -> str:
+    return req.get("rule") if req.get("rule") in RULES else "any"
+
+
+def _chosen(req: dict) -> list[tuple[Checker, Model | None, dict]]:
+    """The checkers a request asks for, each with its model and options. No engine is asked."""
+    out: dict[str, tuple] = {}
+    for x in req.get("checkers") or []:
+        c = BY_ID.get(x.get("id")) if isinstance(x, dict) else None
+        if not c or c.id in out:
+            continue
+        m = next((m for m in c.models if m.id == x.get("model")), c.models[0] if c.models else None)
         opts = _clean_options(c, x.get("options") or {})
         if c.models and len(c.models) > 1:
             opts["model"] = m.id
-        out.append({"checker": c, "model": m, "options": opts, "device": f["device"]})
+        out[c.id] = (c, m, opts)
     if not out:
         raise GenError("Pick at least one checker.")
-    rule = req.get("rule") if req.get("rule") in RULES else "any"
-    return out, rule
+    return list(out.values())
+
+
+def _wanted(req: dict) -> dict[str, str]:
+    """The settings each checker asked for runs with, as a result keeps them: {checker: settings}."""
+    from .store import settings_of
+    return {c.id: settings_of(m.id if m else None, opts) for c, m, opts in _chosen(req)}
+
+
+def _looked(c, ids: list[int], wanted: dict[str, str]) -> dict[int, dict[str, str | None]]:
+    """What the checkers asked for did on these images already: {image: {checker: the settings it looked with}}. One
+    that could not look has not looked: it is not here."""
+    out: dict[int, dict] = {}
+    for i in range(0, len(ids), 500):
+        part = ids[i:i + 500]
+        for r in c.execute(f"""SELECT i.id, x.checker, x.settings FROM images i JOIN inspections x ON x.sha256 = i.sha256 AND x.profile = i.profile
+                               WHERE i.profile = ? AND i.id IN ({','.join('?' * len(part))}) AND x.verdict != '{FAILED}' AND x.checker IN ({','.join('?' * len(wanted))})""",
+                           (users.profile_id(), *part, *wanted)):
+            out.setdefault(r["id"], {})[r["checker"]] = r["settings"]
+    return out
+
+
+def asks(c, ids: list[int], req: dict) -> dict | None:
+    """The one question for a whole run, before anything is queued: some of these images were looked at with other
+    settings, or before settings were kept (unknown). {images, unknown, checkers}, None: nothing to ask."""
+    if req.get("again") is not None:
+        return None
+    wanted, images, unknown, by = _wanted(req), 0, 0, set()
+    for had in _looked(c, ids, wanted).values():
+        other = [k for k, was in had.items() if was != wanted[k]]
+        images += bool(other)
+        unknown += bool(other) and all(had[k] is None for k in other)
+        by.update(BY_ID[k].label for k in other)
+    return {"images": images, "unknown": unknown, "checkers": sorted(by)} if images else None
 
 
 def build(plan_: list[dict], image: str, prompt: str) -> tuple[dict, dict]:
@@ -281,39 +319,21 @@ def build(plan_: list[dict], image: str, prompt: str) -> tuple[dict, dict]:
 
 
 def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
-    """Queue one job per image with the checkers asked for that have not looked at it yet. A checker that looked at
-    an image with the same settings is left out for it (its result stands); one that looked with other settings (or
-    before settings were kept) runs again only when req["again"] says so: with again unset and such images, nothing
-    is queued and the answer asks (ask: how many images, which checkers). An image with nothing left to run is
-    counted as checked; one whose same job is queued, as queued.
-    {sent, exists, queued, checked, failed, reasons, error, not_sent, ask}"""
-    if not ids:
-        raise GenError("No files are selected.")
+    """Queue one job per image (or a few images: side.per_job) with the checkers asked for that have not looked at it
+    yet. A checker that looked at an image with the same settings is left out for it (its result stands); one that
+    looked with other settings runs again when req["again"] says so (asks() is the question). An image with nothing
+    left to run is counted as checked; one whose same job is queued, as queued.
+    {sent (images), queued, checked, failed, why, prompt_ids}"""
     p, rule = plan(req, client)
-    _save_last(p, rule)  # the window starts from this run next time, whatever happens to its jobs
-    out = {"sent": 0, "jobs": 0, "exists": 0, "queued": 0, "checked": 0, "failed": 0, "reasons": [], "error": None, "not_sent": 0, "ask": None}
+    out = {"sent": 0, "queued": 0, "checked": 0, "failed": 0, "prompt_ids": []}
     reasons: Counter = Counter()
     jobs, seen = [], set()
-    P = users.profile_id()
-    from .store import settings_of
-    wanted = {x["checker"].id: settings_of(x["model"].id if x["model"] else None, x["options"]) for x in p}
-    again = req.get("again")
+    P, wanted = users.profile_id(), _wanted(req)
+    looked = _looked(c, ids, wanted)
     todo: dict[int, list[dict]] = {}  # each image's checkers still to run
-    changed, unknown, changed_by = 0, 0, set()
     for iid in ids:
-        r = c.execute(f"SELECT sha256 FROM images WHERE id=? AND profile = {P}", (iid,)).fetchone()
-        had = {row["checker"]: row["settings"] for row in c.execute(
-            f"SELECT checker, settings FROM inspections WHERE sha256 = ? AND profile = ? AND verdict != '{FAILED}' AND checker IN ({','.join('?' * len(wanted))})",
-            (r["sha256"], P, *wanted))} if r else {}  # (one that could not look has not looked: it runs)
-        other = [x for x in p if x["checker"].id in had and had[x["checker"].id] != wanted[x["checker"].id]]
-        if other:
-            changed += 1
-            unknown += all(had[x["checker"].id] is None for x in other)  # looked before settings were kept: not known to differ
-            changed_by.update(x["checker"].label for x in other)
-        todo[iid] = [x for x in p if x["checker"].id not in had or (x in other and again)]
-    if changed and again is None:  # one question for the whole run, before anything is queued
-        out["ask"] = {"images": changed, "unknown": unknown, "checkers": sorted(changed_by)}
-        return out
+        had = looked.get(iid, {})
+        todo[iid] = [x for x in p if (k := x["checker"].id) not in had or (had[k] != wanted[k] and req.get("again"))]
     for iid in ids:
         r = c.execute(f"SELECT * FROM images WHERE id=? AND missing != {IMG.QUEUED} AND profile = {P}", (iid,)).fetchone()  # a queued one has no file
         try:
@@ -337,32 +357,27 @@ def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
             continue
         seen.add(sig)
         jobs.append((r, path, name, graph, outs))
-    out["reasons"] = [f"{n} × {why}" if n > 1 else why for why, n in reasons.most_common(4)]
-    front, batch = bool(req.get("front")), uuid.uuid4().hex
+    out["why"] = dict(reasons)
+    front, batch = bool(req.get("front")), req.get("batch") or uuid.uuid4().hex
     from .. import side
     groups = _grouped(jobs, side.per_job())
-    with jobqueue.batch(c) as breathe:  # few writes for them all; each picture goes to the engine with its job (jobqueue.hand_in)
-        for group in (reversed(groups) if front else groups):
-            graph, items, subs, inputs = {}, [], [], []
-            for k, (r, path, name, one, outs) in enumerate(group):
-                pre = f"{k}." if len(group) > 1 else ""  # each image's nodes apart in the job's graph
-                graph.update(_prefixed(one, pre))
-                items.append([r["sha256"], {pre + key: v for key, v in outs.items()}])
-                subs.append((_signature(one, outs), r["id"], None, time.time(), "inspect", batch, P))  # each image's own: what a later run compares
-                inputs.append((str(path), name))
-            job = (items[0][0], P, json.dumps(items[0][1]), rule, json.dumps(items) if len(items) > 1 else None)
+    send = []
+    for group in groups:
+        graph, items, subs, inputs = {}, [], [], []
+        for n, (r, path, name, one, outs) in enumerate(group):
+            pre = f"{n}." if len(group) > 1 else ""  # each image's nodes apart in the job's graph
+            graph.update(_prefixed(one, pre))
+            items.append([r["sha256"], {pre + key: v for key, v in outs.items()}])
+            subs.append((_signature(one, outs), r["id"]))  # each image's own: what a later run compares
+            inputs.append((str(path), name))
+        job = (items[0][0], P, json.dumps(items[0][1]), rule, json.dumps(items) if len(items) > 1 else None)
 
-            def also(pid, subs=subs, job=job):
-                c.executemany("INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, profile) VALUES (?,?,?,?,?,?,?,?)", [(pid, *s) for s in subs])
-                c.execute("INSERT OR REPLACE INTO inspect_jobs (prompt_id, sha256, profile, checkers, rule, items) VALUES (?,?,?,?,?,?)", (pid, *job))
-            jobqueue.add(c, graph, front=front, also=also, inputs=inputs, lane=side.LANE if _quick(group[0][4]) else side.INSPECT, task="Inspect")
-            out["sent"] += len(group)
-            out["jobs"] += 1
-            breathe()
-    out["not_sent"] = len(jobs) - out["sent"]
-    if out["sent"]:
-        c.commit()
-        jobqueue.queued(c)  # the worker hands them over; queueing asks the engine nothing
+        def also(pid, job=job):
+            c.execute("INSERT OR REPLACE INTO inspect_jobs (prompt_id, sha256, profile, checkers, rule, items) VALUES (?,?,?,?,?,?)", (pid, *job))
+        send.append(sending.Job(graph, *subs[0][:1], "inspect", subs[0][1], "Inspect", inputs=inputs, lane=side.LANE if _quick(group[0][4]) else side.INSPECT,
+                                also=also, more=subs[1:], twice=True))  # (what is waiting already was left out above)
+    ids, _ = sending.queue(c, send, front, batch)
+    out["prompt_ids"], out["sent"] = list(ids.values()), sum(len(g) for g in groups)
     return out
 
 

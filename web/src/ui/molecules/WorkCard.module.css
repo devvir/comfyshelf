@@ -1,0 +1,32 @@
+.card { border: 1px solid rgba(255, 178, 36, .35); border-radius: 10px; margin-bottom: 8px; background: rgba(255, 178, 36, .04); overflow: hidden; }
+.card[data-inner] { margin: 6px 0 0; border-color: var(--cs-line); }
+.head { position: relative; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+.head:hover { background: rgba(255, 255, 255, .03); }
+.head:focus-visible { outline: 2px solid var(--mantine-color-sky-4); outline-offset: -2px; border-radius: 10px; }
+.head > :not(.track) { position: relative; }
+
+/* the progress: as wide as the card, slid in from the left. Moved, never resized: the browser draws nothing again */
+.track { position: absolute; inset: 0; overflow: hidden; }
+.fill { position: absolute; inset: 0; transition: transform 1s linear; border-right: 2px solid rgba(255, 178, 36, .75);
+  background: linear-gradient(90deg, rgba(255, 178, 36, .08), rgba(255, 178, 36, .32)); }
+.fill::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%); animation: slide 2.8s ease-in-out infinite;
+  background: linear-gradient(90deg, transparent, rgba(255, 210, 130, .16), transparent); }
+.fill[data-unknown] { border: 0; background: rgba(255, 178, 36, .08); }
+@keyframes slide { to { transform: translateX(100%); } }
+
+.title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.says { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 13px; }
+.mark { flex: none; display: inline-flex; color: var(--cs-muted); }
+.mark[data-warn] { color: var(--mantine-color-yellow-5); }
+.caret { flex: none; width: 10px; font-size: 10px; color: var(--cs-muted); transition: transform .2s; transform: rotate(-90deg); }
+.card[data-open] > .head > .caret { transform: none; }
+
+/* opened and closed at the height of what is in it */
+.more { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .2s ease, visibility .2s; }  /* closed: nothing in it is there to reach */
+.card[data-open] > .more { grid-template-rows: 1fr; visibility: visible; }
+.room { overflow: hidden; min-height: 0; }
+.body { padding: 8px 12px 10px; }
+@media (prefers-reduced-motion: reduce) {
+  .fill, .caret, .more { transition: none; }
+  .fill::after { animation: none; }
+}

@@ -10,6 +10,7 @@ import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app import db, prefs  # noqa: E402
+from tests.asking import ask  # noqa: E402
 from tests.samples import label, make_demo  # noqa: E402
 
 
@@ -277,7 +278,7 @@ def _batch(c, fc):
     p = c.post("/api/gen/plan", json=body).json()
     assert p["send"] == 6 and p["failed"] == 1 and p["reasons"] == ["This file has no ComfyUI workflow."]
     n = len(fc.received)
-    r = c.post("/api/gen/submit", json=body).json()
+    r = ask(c, "/api/gen/submit", body)
     assert r["sent"] == 6 and len(fc.received) <= n + 1  # queued here; the engine is handed one at a time
     # each job, read as its image-to-be, carries the job's signature (kept from when it was sent): the same as its graph's
     from app import waiting, workflow as _wf
@@ -302,8 +303,8 @@ def _batch(c, fc):
     assert (twice["send"], twice["exist"], twice["queued"]) == (once["send"], once["exist"], once["queued"]) and once["send"] + once["exist"] + once["queued"] == 3
     # text added before and after each one's own prompt, a negative and a size set for all: as if each were opened alone
     two = ids[:2]
-    r2 = c.post("/api/gen/submit", json={"image_ids": two, "seed_mode": "same", "prompt_add": {"positive": {"before": "masterpiece", "after": "golden hour"}},
-                                        "prompt": {"negative": "blurry"}, "size": [640, 512]}).json()
+    r2 = ask(c, "/api/gen/submit", {"image_ids": two, "seed_mode": "same", "prompt_add": {"positive": {"before": "masterpiece", "after": "golden hour"}},
+                                        "prompt": {"negative": "blurry"}, "size": [640, 512]})
     assert r2["sent"] == 2, r2
     for pid, iid in zip(r2["prompt_ids"], two):
         g = json.loads(db.connect().execute("SELECT graph FROM queue WHERE id = ?", (pid,)).fetchone()[0])
@@ -345,7 +346,7 @@ def _twice(c, fc, iid):
         first = c.post("/api/gen/submit", json={"image_id": iid, "seed_mode": "list", "seed_spec": "8801-8803"}).json()
         assert first["sent"] == 3, first
         again = c.post("/api/gen/submit", json={"task_id": first["prompt_ids"][0], "seed_mode": "list", "seed_spec": "8801-8803"}).json()
-        assert again["sent"] == 0 and again["skipped_queued"] == 3, again
+        assert again["sent"] == 0 and again["skipped"] == 3, again
         # one written another way (a number as 1.0, the nodes numbered otherwise) that got in anyway: a repeat
         from app import jobqueue
         g = jobqueue.graph_of(db.connect(), first["prompt_ids"][-1])
@@ -386,11 +387,11 @@ def _inherit(c, two):
     assert c.post("/api/gen/common", json={"image_ids": two}).json()["attributes"] == {"collection": None, "tags": None}  # they differ
     assert c.post("/api/gen/common", json={"image_ids": [a, a]}).json()["attributes"] == {"collection": "inherit/one", "tags": ["red"]}
     edit = lambda w: {"seed_mode": "same", "prompt_add": {"positive": {"after": w}}}  # noqa: E731 - each its own seed: two jobs
-    r = c.post("/api/gen/submit", json={"image_ids": two, **edit("inherited")}).json()
+    r = ask(c, "/api/gen/submit", {"image_ids": two, **edit("inherited")})
     assert _carried(r["prompt_ids"]) == [None, None]
     same = len({c.get(f"/api/images/{x}").json()["prompt_hash"] for x in two}) == 1  # one prompt: one new prompt, the first source's values
     assert [_prompt_of(p) for p in r["prompt_ids"]] == [("inherit/one", ["red"]), ("inherit/one", ["red"]) if same else ("inherit/two", [])]
-    r = c.post("/api/gen/submit", json={"image_ids": two, **edit("changed"), "attributes": {"tags": ["blue"], "collection": ""}}).json()
+    r = ask(c, "/api/gen/submit", {"image_ids": two, **edit("changed"), "attributes": {"tags": ["blue"], "collection": ""}})
     assert [_prompt_of(p) for p in r["prompt_ids"]] == [(None, ["blue"]), (None, ["blue"])] and _carried(r["prompt_ids"]) == [None, None]
     # its own prompt kept: the prompt takes the source's where it has none, and New task shows what the images get
     from app import labels as labels_mod, users as users_mod
@@ -474,11 +475,11 @@ def _enhance(c, fc, it):
     assert c.post("/api/enhance", json={"keep_original": True, "image_ids": [it["id"]], "kind": "face"}).status_code == 400
     fc.impact = True
     r = c.post("/api/enhance", json={"keep_original": True, "image_ids": [it["id"]], "kind": "face", "steps": {"face": {"add": "detailed eyes"}}}).json()
-    assert r["sent"] == 1 and len(_inputs()) == 1 and not fc.uploads, r["items"]  # its picture goes with the job, when it is handed over
-    assert c.post("/api/enhance", json={"keep_original": True, "image_ids": [it["id"]], "kind": "face", "steps": {"face": {"add": "detailed eyes"}}}).json()["queued"] == 1
+    assert r["sent"] == 1 and len(_inputs()) == 1 and not fc.uploads, r  # its picture goes with the job, when it is handed over
+    assert c.post("/api/enhance", json={"keep_original": True, "image_ids": [it["id"]], "kind": "face", "steps": {"face": {"add": "detailed eyes"}}}).json()["skipped"] == 1
     shown = {"ids": _files(c)}  # files: an image being generated has none yet
     ids = shown["ids"][:3]
-    r = c.post("/api/enhance", json={"keep_original": True, "image_ids": ids, "kind": "textures", "seed": 5}).json()
+    r = ask(c, "/api/enhance", {"keep_original": True, "image_ids": ids, "kind": "textures", "seed": 5})
     assert r["sent"] == 3 and r["failed"] == 0 and len(_inputs()) == len({it["id"], *ids})  # one picture per image
     seeds = [n["inputs"]["seed"] for g in _queued(3) for n in g.values() if n["class_type"] == "KSampler"]
     assert len(seeds) == 3 and 5 not in seeds  # a batch: each image's own seed
@@ -502,7 +503,7 @@ def _enhance(c, fc, it):
     assert (fd["steps"], fd["cfg"], fd["sampler_name"]) == (6, 1, own) and "segm_detector_opt" in fd
     assert any(n["class_type"] == "ImageScale" for n in g.values())
     from app import jobvalues
-    given = jobvalues.of(db.connect(), r["items"][-1]["prompt_id"])
+    given = jobvalues.of(db.connect(), r["prompt_ids"][0])
     assert given == {"enhanced": "people-upscaled"}, given  # its own; collection and tags are its prompt's
     # hands: this engine has no detector for them. Asked for alone, that is said; in Everything they are left out
     assert c.post("/api/enhance", json={"keep_original": True, "image_ids": [shown["ids"][6]], "kind": "hands"}).status_code == 400
@@ -964,10 +965,10 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                 assert c.get(f"/api/apply/{img['id']}", params={"path": slower}).status_code == 422  # a picture: not for it
                 assert c.get(f"/api/apply/{vid['id']}", params={"path": "local:shelf/Basics/simple_image.json"}).status_code == 422
                 r = c.post("/api/apply", json={"path": slower, "image_ids": [vid["id"]]})  # the engine lacks its model
-                assert r.status_code == 422 and "film_net_fp16" in r.json()["detail"]
+                assert (r.json()["sent"], r.json()["failed"]) == (0, 1) and "film_net_fp16" in r.json()["reasons"][0]
                 before = set(fc.uploads)
-                r = c.post("/api/apply", json={"path": "local:shelf/Upscale/upscale_video.json", "image_ids": [vid["id"], img["id"]]})
-                assert r.status_code == 200 and r.json() == {"sent": 1, "skipped": 1}, r.json()
+                r = ask(c, "/api/apply", {"path": "local:shelf/Upscale/upscale_video.json", "image_ids": [vid["id"], img["id"]]})
+                assert (r["sent"], r["skipped"], r["failed"]) == (1, 1, 0), r
                 # queueing asks the engine nothing: the video goes with its job, handed in when the job runs
                 from app import db as db_mod
                 got = db_mod.connect().execute("SELECT inputs FROM queue ORDER BY created_at DESC LIMIT 1").fetchone()["inputs"]
@@ -1012,7 +1013,7 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                     scene = {"path": "local:shelf/Video/h3_reference_to_video.json", "values": {"Prompt": "the man in picture 3"}}
                     first = next(x for x in c.get(f"/api/apply/{pics[2]}/settings", params={"path": scene["path"]}).json()["settings"] if x["name"] == "Prompt")
                     assert first["value"] == "" and "picture 1" in first["placeholder"]  # a new scene: no picture's own prompt
-                    assert c.post("/api/apply", json={**scene, "image_ids": [pics[2], pics[0], pics[1]]}).json() == {"sent": 1, "skipped": 0}
+                    assert c.post("/api/apply", json={**scene, "image_ids": [pics[2], pics[0], pics[1]]}).json()["sent"] == 1
                     assert c.post("/api/apply", json={**scene, "image_ids": pics[:1]}).status_code == 422
                     onto = c.get(f"/api/apply/{pics[2]}", params={"path": scene["path"], "others": f"{pics[0]},{pics[1]}"}).json()
                     assert "nodes" in onto, onto

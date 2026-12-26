@@ -218,9 +218,7 @@ export interface paths {
         put?: never;
         /**
          * Queue
-         * @description The template queued, once for each picture or video chosen (those of another kind are skipped). Each job
-         *     remembers the file it started from: an extension keeps that video as an artifact (listeners/artifacts.py), and
-         *     every result goes where its source is, with its tags.
+         * @description The template queued, once for each picture or video chosen (those of another kind are skipped).
          */
         post: operations["queue_api_apply_post"];
         delete?: never;
@@ -1897,7 +1895,7 @@ export interface paths {
         put?: never;
         /**
          * Gen Submit
-         * @description Queue the new jobs of a request. Pressed while the same check is under way, it takes that check's jobs.
+         * @description Queue the new jobs of a form. Pressed while the same check is under way, it takes that check's jobs.
          */
         post: operations["gen_submit_api_gen_submit_post"];
         delete?: never;
@@ -3558,6 +3556,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/queue/adding/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Adding
+         * @description Files asked for whose jobs are still being added: no more of them. The jobs already added stay. root: every
+         *     space's. A user: their space's.
+         */
+        post: operations["stop_adding_api_queue_adding_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/queue/anyway": {
         parameters: {
             query?: never;
@@ -4313,6 +4332,11 @@ export interface components {
             /** Id */
             id: number | null;
         };
+        /** AddingStopped */
+        AddingStopped: {
+            /** Stopped */
+            stopped: number;
+        };
         /** AliasIn */
         AliasIn: {
             /**
@@ -4350,13 +4374,6 @@ export interface components {
             /** Path */
             path: string;
             together?: components["schemas"]["Together"] | null;
-        };
-        /** Applied */
-        Applied: {
-            /** Sent */
-            sent: number;
-            /** Skipped */
-            skipped: number;
         };
         /** ApplyIn */
         ApplyIn: {
@@ -5226,6 +5243,11 @@ export interface components {
         /** ComfyStatus */
         ComfyStatus: {
             /**
+             * Adding
+             * @default 0
+             */
+            adding?: number;
+            /**
              * Elsewhere
              * @default false
              */
@@ -5530,36 +5552,6 @@ export interface components {
             /** Thumb */
             thumb: string;
             upscale: components["schemas"]["EnhanceStep"] | null;
-        };
-        /** EnhanceItem */
-        EnhanceItem: {
-            /** Id */
-            id: number;
-            /** Prompt Id */
-            prompt_id: string | null;
-            /** Reason */
-            reason: string | null;
-            /** Status */
-            status: string;
-        };
-        /** EnhanceResult */
-        EnhanceResult: {
-            /** Error */
-            error: string | null;
-            /** Exists */
-            exists: number;
-            /** Failed */
-            failed: number;
-            /** Items */
-            items: components["schemas"]["EnhanceItem"][];
-            /** Not Sent */
-            not_sent: number;
-            /** Queued */
-            queued: number;
-            /** Reasons */
-            reasons: string[];
-            /** Sent */
-            sent: number;
         };
         /** EnhanceSampling */
         EnhanceSampling: {
@@ -6277,27 +6269,6 @@ export interface components {
              */
             starts_empty?: boolean;
         };
-        /** GenResult */
-        GenResult: {
-            /** Error */
-            error: string | null;
-            /** Failed */
-            failed?: number | null;
-            /** Not Sent */
-            not_sent: number;
-            /** Prompt Ids */
-            prompt_ids: string[];
-            /** Reasons */
-            reasons?: string[] | null;
-            /** Sent */
-            sent: number;
-            /** Skipped Existing */
-            skipped_existing: number;
-            /** Skipped Queued */
-            skipped_queued: number;
-            /** Skipped Trashed */
-            skipped_trashed: number;
-        };
         /** GenSetting */
         GenSetting: {
             /** Key */
@@ -6976,25 +6947,19 @@ export interface components {
         };
         /** InspectResult */
         InspectResult: {
+            /** Adding */
+            adding: number;
             ask: components["schemas"]["InspectAsk"] | null;
-            /** Checked */
-            checked: number;
-            /** Error */
-            error: string | null;
-            /** Exists */
-            exists: number;
             /** Failed */
             failed: number;
-            /** Jobs */
-            jobs: number;
-            /** Not Sent */
-            not_sent: number;
-            /** Queued */
-            queued: number;
+            /** Prompt Ids */
+            prompt_ids: string[];
             /** Reasons */
             reasons: string[];
             /** Sent */
             sent: number;
+            /** Skipped */
+            skipped: number;
         };
         /**
          * Inspection
@@ -8387,6 +8352,21 @@ export interface components {
             /** Unknown */
             unknown: number;
         };
+        /** Queued */
+        Queued: {
+            /** Adding */
+            adding: number;
+            /** Failed */
+            failed: number;
+            /** Prompt Ids */
+            prompt_ids: string[];
+            /** Reasons */
+            reasons: string[];
+            /** Sent */
+            sent: number;
+            /** Skipped */
+            skipped: number;
+        };
         /** RateIn */
         RateIn: {
             /** Ids */
@@ -9703,7 +9683,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Applied"];
+                    "application/json": components["schemas"]["Queued"];
                 };
             };
             /** @description Validation Error */
@@ -11685,7 +11665,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EnhanceResult"];
+                    "application/json": components["schemas"]["Queued"];
                 };
             };
             /** @description Validation Error */
@@ -12575,7 +12555,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GenResult"];
+                    "application/json": components["schemas"]["Queued"];
                 };
             };
             /** @description Validation Error */
@@ -15552,6 +15532,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_adding_api_queue_adding_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddingStopped"];
                 };
             };
         };

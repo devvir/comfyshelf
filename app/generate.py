@@ -11,31 +11,31 @@ on the engine but its model lists, and those only before it first gave them (com
 """
 from __future__ import annotations
 
+import functools
 import json
 import random
 import re
 import threading
 import time
 import uuid
-from collections import Counter
 from concurrent.futures import Future
 
 from pathlib import Path
 
-from . import archive, canvas, comfy, comfymeta, converting, db, defaults, families, jobqueue, jobvalues, prompt_parts, nodes_needed, traits, workflow, users
+from . import archive, canvas, comfy, comfymeta, converting, db, defaults, families, jobqueue, prompt_parts, nodes_needed, sending, traits, workflow, users
 from . import made as made_mod
 from . import graph as graph_mod
 from . import shelf as shelf_mod
 from .anatomy import Anatomy, text_key
 from .attributes import creation
 from .choosing import FILE, LISTS, NO_WORKFLOW, OWN, Choice, GenError, Offer, Source, base_name, choose, is_own, is_video  # noqa: F401 - named here too
+from .sending import DONE_GRACE, taken  # noqa: F401 - named here too
 from .shelf import Shelf
-from .states import IMG, JOB, sql_in
+from .states import IMG, JOB
 from .traits.workflows import own_kind
 
 MAX_JOBS = 1000     # automatic enhancement queues its images in parts of this many (auto.py)
 MAX_SEEDS = 10_000  # seeds for one image: a guard against a slip (1-1000000), not a limit of the queue
-DONE_GRACE = 30 * 60
 SEED_MAX = 2**50  # the ceiling of random seeds, as ComfyUI's page randomizes, within what every engine accepts
 
 
@@ -392,30 +392,6 @@ def parse_seed_spec(spec: str) -> list[int]:
     return out
 
 
-def taken(c, sigs: list[str]) -> dict[str, str]:
-    """Where jobs with these signatures are already, in this space: "kept" (an image in the library), "queued" (a job
-    queued, or done less than DONE_GRACE ago: its image may not be read yet) or "trashed" (an image in the trash).
-    A new job is not in it. One look for every 500, however many sources they come from."""
-    out: dict[str, str] = {}
-    P, sigs = users.profile_id(), list(dict.fromkeys(sigs))
-    for i in range(0, len(sigs), 500):
-        chunk = sigs[i:i + 500]
-        q = ",".join("?" * len(chunk))
-        queued = {r[0] for r in c.execute(f"""SELECT s.gen_sig FROM submissions s JOIN queue j ON j.id = s.prompt_id
-                   WHERE j.profile = ? AND s.gen_sig IN ({q})
-                   AND (s.status='queued' OR (s.status='done' AND s.created > ?))""", [P, *chunk, time.time() - DONE_GRACE])}
-        # (by signature, not by space: the space's own index would read every image it has)
-        made = {}
-        for sig, missing in c.execute(f"SELECT gen_sig, missing FROM images INDEXED BY ix_images_sig WHERE missing IN {sql_in((IMG.PRESENT, IMG.TRASHED))} "
-                                      f"AND profile=? AND gen_sig IN ({q})", [P, *chunk]):
-            made[sig] = "kept" if missing == IMG.PRESENT or made.get(sig) == "kept" else "trashed"
-        for sig in chunk:
-            where = "kept" if made.get(sig) == "kept" else "queued" if sig in queued else made.get(sig)
-            if where:
-                out[sig] = where
-    return out
-
-
 def _taken(c, sigs: list[str]) -> tuple[set[str], set[str]]:
     """Which signatures already exist as images (in the library, not the trash), and which are queued or recently done."""
     t = taken(c, sigs)
@@ -653,37 +629,6 @@ def _own(c, row, graph: dict, chosen: Chosen) -> dict:
     return {**takes, **dict.fromkeys(chosen.cleared), **chosen.to(c, graph)}
 
 
-_sending = threading.Lock()  # one New task at a time puts its jobs in the queue: the next one sees them all, and leaves out those it has too
-
-
-def _send(c, plans: list[tuple[dict, list[dict]]], client: comfy.Client, front: bool, attributes: dict | None = None,
-          enhance: list[str] | None = None) -> tuple[int, list[str], Counter]:
-    """Queue each source's jobs (row, its jobs), as one batch (automatic enhancement ranks within it) and one change
-    to the queue: each at the end, or at the front (sent in reverse there, so they keep their order). A job queued
-    or made since it was worked out (Queue pressed twice) is left out, under the queue's lock. The queue's worker
-    hands jobs to engines; a job an engine refuses shows as failed in the Queue. (queued, prompt ids, left out by
-    where they are: kept, trashed, queued)"""
-    ids, batch, chosen, profile = [], uuid.uuid4().hex, Chosen(attributes), users.profile_id()
-    with _sending, jobqueue.batch(c) as breathe:
-        now = taken(c, [j["sig"] for _, js in plans for j in js])
-        late = Counter(now.values())
-        plans = [(row, [j for j in js if j["sig"] not in now]) for row, js in plans]
-        # a source's jobs differ by their seed alone: one prompt, given its values once, before any of the jobs
-        # exists (each is handed over with its prompt's values); what is left is each job's own
-        jobs = [(row, job, own) for row, js in plans if js for own in [_own(c, row, js[0]["graph"], chosen)] for job in js]
-        for row, job, own in (reversed(jobs) if front else jobs):
-            pid = jobqueue.add(c, job["graph"], front=front, inputs=job.get("inputs"), task=task_of(job["graph"], enhance),
-                               also=lambda pid, row=row, job=job: c.execute(
-                "INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, profile) VALUES (?,?,?,?,?,'task',?,?)",
-                (pid, job["sig"], row["id"], job["seed"], time.time(), batch, profile)))
-            jobvalues.give(c, pid, profile, own)
-            ids.append(pid)
-            breathe()
-    c.commit()
-    jobqueue.queued(c)  # queued: that is all this does. The queue's worker hands jobs to engines; a job an engine refuses shows as failed in the Queue
-    return len(ids), ids, late
-
-
 _UPLOADED = re.compile(r"shelf-([0-9a-f]{16})\.\w+")  # a library file in the engine's input folder (inpaint.upload_name)
 
 
@@ -717,30 +662,35 @@ def task_of(graph: dict, steps: list[str] | None) -> str:
     return f"{kind} · then {', '.join(names[:-1]) + ' and ' + names[-1] if len(names) > 1 else names[0]}"
 
 
-def queue(c, worked: dict, req: dict, client: comfy.Client | None = None) -> dict:
-    """Queue the jobs worked out for a request (work_out, plan_many): its new ones. req: front, and attributes (what
-    New task set for the attributes: Chosen)."""
-    for _, p in worked["plans"]:  # the files a job loads go to the engine with it (jobqueue.hand_in), not now
+def queue(c, worked: dict, req: dict) -> dict:
+    """Queue the jobs worked out for a request (work_out, plan_many): its new ones, each source's together. req:
+    front, attributes (what New task set for them: Chosen), enhance and batch. A job queued or made since it was
+    worked out (Queue pressed twice) is left out."""
+    chosen, batch, jobs = Chosen(req.get("attributes")), req.get("batch") or uuid.uuid4().hex, []
+    for row, p in worked["plans"]:
+        given = [tuple(p["upload"])] if p.get("upload") else []  # the files a job loads go to the engine with it (jobqueue.hand_in), not now
+        # a source's jobs differ by their seed alone: one prompt, given its values once, before any of the jobs
+        # exists (each is handed over with its prompt's values); what is left is each job's own
+        own = functools.cache(functools.partial(lambda row, graph: _own(c, row, graph, chosen), row, p["send"][0]["graph"])) if p["send"] else None
         for j in p["send"]:
-            given = [tuple(p["upload"])] if p.get("upload") else []
-            j["inputs"] = given + [x for x in library_inputs(c, j["graph"]) if x[1] not in {g[1] for g in given}] or None
-    sent, ids, late = _send(c, [(row, p["send"]) for row, p in worked["plans"]], client, bool(req.get("front")), req.get("attributes"), req.get("enhance"))
-    return {"sent": sent, "skipped_existing": worked["exist"] + late["kept"], "skipped_trashed": worked["trashed"] + late["trashed"],
-            "skipped_queued": worked["queued"] + late["queued"], "not_sent": worked["send"] - sent - sum(late.values()), "prompt_ids": ids, "error": None,
-            "failed": worked["failed"], "reasons": worked["reasons"]}
+            files = given + [x for x in library_inputs(c, j["graph"]) if x[1] not in {g[1] for g in given}]
+            jobs.append(sending.Job(j["graph"], j["sig"], "task", row["id"], task_of(j["graph"], req.get("enhance")), seed=j["seed"], inputs=files or None, values=own))
+    ids, late = sending.queue(c, jobs, bool(req.get("front")), batch)
+    return {"sent": len(ids), "skipped": worked["exist"] + worked["trashed"] + worked["queued"] + sum(late.values()),
+            "failed": worked["failed"], "why": worked["why"], "prompt_ids": list(ids.values())}
 
 
 def submit(c, row, req: dict, client: comfy.Client, shelf: Shelf | None = None) -> dict:
     """Queue what a request asks for, of one source."""
-    return queue(c, _worked([(row, plan(c, row, req, client, shelf))]), req, client)
+    return queue(c, _worked([(row, plan(c, row, req, client, shelf))]), req)
 
 
 def _worked(plans: list[tuple], reasons: dict | None = None) -> dict:
     """Sources' plans, with what they come to: {plans: [(row, plan)], send, exist, trashed, queued (counts), failed,
-    reasons (the most common first)}."""
+    why (each reason, how many), reasons (the most common first, as said)}."""
     reasons = reasons or {}
     return {"plans": plans, **{k: sum(len(p[k]) for _, p in plans) for k in ("send", "exist", "trashed", "queued")},
-            "failed": sum(reasons.values()), "reasons": [f"{n} × {why}" if n > 1 else why for why, n in sorted(reasons.items(), key=lambda x: -x[1])[:4]]}
+            "failed": sum(reasons.values()), "why": reasons, "reasons": [f"{n} × {why}" if n > 1 else why for why, n in sorted(reasons.items(), key=lambda x: -x[1])[:4]]}
 
 
 _running: dict[str, Future] = {}
@@ -920,7 +870,7 @@ def common(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
 
 
 def submit_many(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
-    return queue(c, plan_many(c, req, client, shelf), req, client)
+    return queue(c, plan_many(c, req, client, shelf), req)
 
 
 _seen_done = 0

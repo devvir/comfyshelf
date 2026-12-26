@@ -171,8 +171,6 @@ def send(c, ids: list[int], client: comfy.Client, by_hand: bool = False) -> dict
                 _set(c, it["id"], "queued", it["reason"])
             elif it["status"] == "failed":
                 _set(c, it["id"], "error", it["reason"])
-            else:
-                _set(c, it["id"], "waiting", it["reason"])
         out["sent"] += r["sent"]
         c.commit()
     return out

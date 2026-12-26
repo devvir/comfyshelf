@@ -162,6 +162,21 @@ CREATE TABLE IF NOT EXISTS notes (     -- a few words of your own about a model,
 
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 
+CREATE TABLE IF NOT EXISTS orders (   -- what was asked for many files at once (orders/): stored as asked, and made into jobs by a worker, some files at a time. Gone once it is all in the queue
+  id       INTEGER PRIMARY KEY,
+  kind     TEXT NOT NULL,                  -- whose work it is: a module of app/orders/
+  profile  INTEGER NOT NULL DEFAULT 0,     -- the space it was asked in
+  user     INTEGER,                        -- who asked (users.id)
+  sources  TEXT NOT NULL,                  -- the files, in order (JSON)
+  request  TEXT NOT NULL,                  -- the rest of the request, as it came (JSON)
+  total    INTEGER NOT NULL,               -- how many files
+  done     INTEGER NOT NULL DEFAULT 0,     -- how many were worked out
+  place    REAL,                           -- at the top of the queue: its next job's place in line, and
+  step     REAL,                           -- how far apart its jobs are. NULL: at the end
+  outcome  TEXT,                           -- what became of those done (JSON: orders.Outcome)
+  created_at REAL
+);
+
 CREATE TABLE IF NOT EXISTS submissions (   -- jobs sent to ComfyUI
   id         INTEGER PRIMARY KEY,
   prompt_id  TEXT,                         -- ComfyUI's id

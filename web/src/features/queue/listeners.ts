@@ -4,6 +4,7 @@ import { K } from '../../api/keys';
 import { queryClient, refresh, refreshQueueSums } from '../../api/queries';
 import type { ComfyStatus } from '../../api/types';
 import { gathered, onEvent } from '../../lib/events';
+import { ended } from './asking';
 
 const again = gathered(() => void refresh.queue(), 150);
 const sums = gathered(refreshQueueSums, 400, 5000);  // the whole queue's sums: seconds of work for a long one, and nothing waits on them
@@ -36,6 +37,8 @@ onEvent('job.progress', e => {
   });
   if (!known) again();  // a job the status doesn't know runs yet: read it
 });
+
+onEvent('order.done', e => ended(e.data as Parameters<typeof ended>[0]));
 
 const scans = gathered(() => void queryClient.invalidateQueries({ queryKey: [K.jobs] }), 200);
 onEvent(['scan.changed', 'stream.back'], scans);

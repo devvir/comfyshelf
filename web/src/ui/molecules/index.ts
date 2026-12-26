@@ -19,3 +19,4 @@ export { ScrubNumber, type ScrubNumberProps } from './ScrubNumber';
 export { evaluate } from './math';
 export { useChecks } from './Checks';
 export { TextOf } from './TextOf';
+export { WorkCard, type Mark } from './WorkCard';

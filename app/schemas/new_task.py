@@ -166,15 +166,3 @@ class GenPlan(Out):
     reasons: list[str] | None = None
     prompt_now: PromptNow | None = None  # the edited prompt is another one already, with values of its own
     memory: MemoryNote | None = None  # what the jobs will ask of this machine, when that is worth knowing first (forecast.py)
-
-
-class GenResult(Out):
-    sent: int
-    skipped_existing: int
-    skipped_trashed: int
-    skipped_queued: int
-    not_sent: int
-    prompt_ids: list[str]
-    error: str | None
-    failed: int | None = None
-    reasons: list[str] | None = None

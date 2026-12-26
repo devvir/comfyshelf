@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Literal
 
 from ._base import Out
+from .orders import Queued
 
 
 class InspectHardware(Out):
@@ -108,14 +109,5 @@ class InspectAsk(Out):
     checkers: list[str]   # those checkers' names
 
 
-class InspectResult(Out):
-    sent: int             # images queued
-    jobs: int             # the jobs they went in (Images per Inspect job)
-    exists: int
-    queued: int
-    checked: int          # images every asked-for checker has looked at already, with these settings: not queued
+class InspectResult(Queued):
     ask: InspectAsk | None  # set: nothing was queued; run again with again true (check those again) or false
-    failed: int
-    not_sent: int
-    reasons: list[str]
-    error: str | None

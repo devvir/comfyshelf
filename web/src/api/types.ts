@@ -28,7 +28,8 @@ export type GenLora = S['GenLora'];
 export type ModelGroup = S['ModelGroup'];
 export type GenTemplate = S['GenTemplate'];
 export type GenPlan = S['GenPlan'];
-export type GenResult = S['GenResult'];
+/** What a request for jobs is answered, whatever makes them. */
+export type Queued = S['Queued'];
 export type GenIn = S['GenIn'];
 
 // Enhance
@@ -42,7 +43,6 @@ export type PrefLora = S['PrefLora'];
 export type EnhanceSampling = S['EnhanceSampling'];
 export type ComfyOptions = S['ComfyOptions'];
 export type AutoPreview = S['AutoPreview'];
-export type EnhanceResult = S['EnhanceResult'];
 
 // Queue
 export type QueueJob = S['QueueJob'];

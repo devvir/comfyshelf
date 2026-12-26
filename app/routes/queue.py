@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel
 
-from .. import comfy, context, db, events, jobqueue, may, queue, users
+from .. import comfy, context, db, events, jobqueue, may, orders, queue, users
 
 from .. import schemas as S
 from ..states import JOB
@@ -125,10 +125,19 @@ def stop():
 def clear():
     """Every waiting job cancelled (the running one goes on). root: the whole queue. A user: their space's jobs."""
     c, w = db.connect(), users.current()
+    orders.drop(c, None if w is None or w.root else w.profile["id"])  # nor are the jobs still being added
     if w is None or w.root:
         return {"cleared": jobqueue.clear(c)}
     mine = [r[0] for r in c.execute(f"SELECT id FROM queue WHERE state = '{JOB.WAITING}' AND profile = ?", (w.profile["id"],))]
     return {"cleared": jobqueue.cancel(c, context.comfy_client, mine, wait=False)["cancelled"] if mine else 0}
+
+
+@router.post("/api/queue/adding/stop", response_model=S.AddingStopped, dependencies=[may.adds])
+def stop_adding():
+    """Files asked for whose jobs are still being added: no more of them. The jobs already added stay. root: every
+    space's. A user: their space's."""
+    w = users.current()
+    return {"stopped": orders.drop(db.connect(), None if w is None or w.root else w.profile["id"])}
 
 
 @router.post("/api/queue/finished/clear", response_model=S.Ok, dependencies=[may.member])

@@ -462,6 +462,7 @@ def form_stem(file: str) -> str:
         stem = "_".join(inner)
 
 
+@functools.lru_cache(maxsize=20_000)  # asked again and again of the same files: every one of the engine's, for each job worked out
 def form_key(file: str) -> str:
     """form_stem without its separators, to compare: Qwen3-8B-Q4_K_M.gguf and qwen_3_8b_fp8mixed are both qwen38b."""
     return re.sub(r"[-_. ]", "", form_stem(file))

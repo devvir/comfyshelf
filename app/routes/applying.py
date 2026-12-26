@@ -7,16 +7,17 @@ before. A seed is random for each job queued, unless one is given."""
 from __future__ import annotations
 
 import copy
+import functools
 import json
 import re
-import time
+from collections import Counter
 from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import anatomy, canvas, comfy, nodes_needed, comfymeta, context, db, encoders, engine_files, extending, families, inpaint, jobqueue, jobvalues, loading, made, may, media, templates, traits, users, workflow
+from .. import anatomy, canvas, comfy, nodes_needed, comfymeta, context, db, encoders, engine_files, extending, families, inpaint, jobqueue, loading, made, may, media, orders, sending, templates, traits, users, workflow
 from .. import graph as graph_mod
 from .. import schemas as S
 from ..states import IMG
@@ -587,24 +588,30 @@ def plan(body: ApplyIn):
     return {"memory": forecast.of(c, job, context.comfy_client.models_dir, shelf.model_files(context.comfy_client))}
 
 
-@router.post("/api/apply", response_model=S.Applied)
-def queue(body: ApplyIn):
-    """The template queued, once for each picture or video chosen (those of another kind are skipped). Each job
-    remembers the file it started from: an extension keeps that video as an artifact (listeners/artifacts.py), and
-    every result goes where its source is, with its tags."""
+def _seeds(body: ApplyIn) -> list[int | None]:
+    return (random_seeds(body.seeds.count) if body.seeds.mode == "random" else
+            parse_seed_spec(body.seeds.spec) if body.seeds.mode == "list" else [None])
+
+
+def seeds_each(body: ApplyIn) -> int:
+    """The most jobs one file gets."""
+    return max(1, len(_seeds(body)))
+
+
+def jobs_of(c, body: ApplyIn) -> tuple[list[sending.Job], int, dict[str, int]]:
+    """The template's jobs for these files: (jobs, files skipped (of another kind, or gone), why others cannot be
+    queued and how many). Each job remembers the file it started from: an extension keeps that video as an artifact
+    (listeners/artifacts.py), and every result goes where its source is, with its tags."""
     from ..attributes import creation
-    defs, c, sent, skipped = _defs(), db.connect(), 0, 0
-    after, profile = None, users.profile_id()
+    defs, profile = _defs(), users.profile_id()
+    out, skipped, wrong = [], 0, Counter()
     template, kind = _template(body.path)
-    keeps = (template.get("extra") or {}).get("shelf", {}).get("keeps_source")
-    found = _box(template)
+    shelf_ = (template.get("extra") or {}).get("shelf") or {}
+    found, both = _box(template), _together(template)
     seeded = [s["name"] for s in _settings(template, defs.get) if found and _randomized(found[1], s["name"], defs.get)]
-    try:
-        seeds = (random_seeds(body.seeds.count) if body.seeds.mode == "random" else
-                 parse_seed_spec(body.seeds.spec) if body.seeds.mode == "list" else [None])
-    except GenError as e:
-        raise HTTPException(422, str(e)) from None
-    both = _together(template)
+    # a retry: the try made again is the source too, kept or sent to the trash once the new one is made (keep_source)
+    # task: several pictures it is made from, which stay in the gallery, and not a new version of one
+    how = "extend" if shelf_.get("keeps_source") else "task" if both else "apply"
     for ids in _groups(template, body.image_ids):
         iid = ids[0]
         try:
@@ -620,27 +627,36 @@ def queue(body: ApplyIn):
         unpicked = [s["name"] for s in starting if s.get("points") and not _points({**start, **body.values}.get(s["name"]))]
         if unpicked:
             raise HTTPException(422, f"Click where the {unpicked[0].lower()} is on the first frame.")
-        for seed in seeds if seeded else [None]:
+        for seed in _seeds(body) if seeded else [None]:
             wf = copy.deepcopy(base)
             _set(wf, {**start, **body.values, **({n: seed for n in seeded} if seed is not None else {})}, defs.get)
-            job = _job(c, wf, defs.get)
-            problems = graph_mod.check(job, defs.get)
-            if problems:
-                raise HTTPException(422, "; ".join(problems[:5]))
-            # a retry: the try made again is the source too, kept or sent to the trash once the new one is made (keep_source)
-            # task: several pictures it is made from, which stay in the gallery, and not a new version of one
-            how = "extend" if keeps else "task" if both else "apply"
-            sub = (workflow.signature(job), iid if body.retry or not body.artifact else None, body.artifact, time.time(), how, profile,
-                   int(body.keep_original), (template.get("extra") or {}).get("shelf", {}).get("menu") or None)
-            # a template with no prompt of its own (Fix colours, Smoother motion): its result is described as its source
-            like = made.like_extra(_source_graph(c, iid)) if not body.artifact and not creation.has_prompt(job) else {}
-            after = jobqueue.add(c, job, workflow=wf, extra=like, inputs=given, front=body.front, after=after if body.front else None, task=sub[-1] or (template.get("extra") or {}).get("shelf", {}).get("title") or "Template",
-                                 also=lambda pid, sub=sub: c.execute(
-                "INSERT INTO submissions(prompt_id, gen_sig, source_id, source_artifact, created, kind, profile, keep_source, what) VALUES (?,?,?,?,?,?,?,?,?)",
-                (pid, *sub)))
-            jobvalues.give(c, after, profile, creation.to_prompt(c, job, creation.of_image(c, iid, profile), profile, fill=True),
-                           prompt_less=not creation.has_prompt(job))
-            sent += 1
-    c.commit()
-    jobqueue.queued(c)
-    return {"sent": sent, "skipped": skipped}
+            try:
+                job = _job(c, wf, defs.get)
+                problems = graph_mod.check(job, defs.get)
+                if problems:
+                    raise HTTPException(422, "; ".join(problems[:5]))
+            except HTTPException as e:
+                wrong[str(e.detail)] += 1
+                break  # its other seeds' jobs are the same but for the seed
+            out.append(sending.Job(
+                job, workflow.signature(job), how, iid if body.retry or not body.artifact else None, shelf_.get("menu") or shelf_.get("title") or "Template",
+                what=shelf_.get("menu") or None, artifact=body.artifact, keep=body.keep_original, inputs=given, workflow=wf,
+                # a template with no prompt of its own (Fix colours, Smoother motion): its result is described as its source
+                extra=made.like_extra(_source_graph(c, iid)) if not body.artifact and not creation.has_prompt(job) else {},
+                values=functools.partial(lambda job, iid: creation.to_prompt(c, job, creation.of_image(c, iid, profile), profile, fill=True), job, iid),
+                prompt_less=not creation.has_prompt(job), twice=True))
+    return out, skipped, dict(wrong)
+
+
+@router.post("/api/apply", response_model=S.Queued)
+def queue(body: ApplyIn):
+    """The template queued, once for each picture or video chosen (those of another kind are skipped)."""
+    template, _kind = _template(body.path)
+    # several pictures one result is made from are one piece of work, however many they are
+    files = [body.image_ids] if _together(template) else body.image_ids
+    try:
+        return orders.ask(db.connect(), "template", files, body.model_dump(exclude={"image_ids", "front"}), body.front)
+    except GenError as e:
+        raise HTTPException(422, str(e)) from None
+    except comfy.ComfyError as e:
+        raise HTTPException(503, str(e)) from None

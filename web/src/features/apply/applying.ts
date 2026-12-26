@@ -2,13 +2,13 @@
 // for a video). A click opens a window with the settings on the template's box (Apply.tsx), for this file or each
 // file chosen; Ctrl or Shift+click queues it as it is. Which templates: their extra.shelf (app/templates.py).
 import { client, ok } from '../../api/client';
-import { queryClient, refresh } from '../../api/queries';
+import { queryClient } from '../../api/queries';
 import type { Applicable, Card } from '../../api/types';
-import { isVideo, plural } from '../../lib/format';
-import { autoOpenPreview } from '../../store/session';
+import { isVideo } from '../../lib/format';
 import { create } from 'zustand';
-import { toast, toastError, type MenuEntry, type MenuEvent, type Seeds } from '../../ui';
+import { toastError, type MenuEntry, type MenuEvent, type Seeds } from '../../ui';
 import { customNow } from '../convert/menu';
+import { asked } from '../queue/asking';
 import { undoExtension } from '../artifacts/artifacts';
 
 const KEY = ['applying'];
@@ -60,8 +60,7 @@ export async function queue(req: ApplyRequest, front: boolean, values: Record<st
   keep = false) {
   const { path, menu, ids, artifact, retry } = req;
   const r = await ok(client.POST('/api/apply', { body: { path, image_ids: ids, artifact, retry: !!retry, front, values, seeds, keep_original: keep } }));
-  toast(`${plural(r.sent, `${menu} job`)} queued${front ? ' at the top' : ''}.${r.skipped ? ` ${plural(r.skipped, 'file was', 'files were')} skipped.` : ''}`);
-  if (r.sent) { autoOpenPreview(); refresh.queue(); }
+  asked(r, `${menu} job`, isVideo(req.it.path) ? 'video' : 'image', front);
 }
 
 const go = (req: ApplyRequest) => (ev: MenuEvent) => {

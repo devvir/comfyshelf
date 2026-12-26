@@ -110,6 +110,20 @@
     "title": "AddedImage",
     "type": "object"
    },
+   "AddingStopped": {
+    "additionalProperties": false,
+    "properties": {
+     "stopped": {
+      "title": "Stopped",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "stopped"
+    ],
+    "title": "AddingStopped",
+    "type": "object"
+   },
    "AliasIn": {
     "properties": {
      "alias": {
@@ -215,25 +229,6 @@
      "applies_to"
     ],
     "title": "Applicable",
-    "type": "object"
-   },
-   "Applied": {
-    "additionalProperties": false,
-    "properties": {
-     "sent": {
-      "title": "Sent",
-      "type": "integer"
-     },
-     "skipped": {
-      "title": "Skipped",
-      "type": "integer"
-     }
-    },
-    "required": [
-     "sent",
-     "skipped"
-    ],
-    "title": "Applied",
     "type": "object"
    },
    "ApplyIn": {
@@ -2709,6 +2704,11 @@
    "ComfyStatus": {
     "additionalProperties": false,
     "properties": {
+     "adding": {
+      "default": 0,
+      "title": "Adding",
+      "type": "integer"
+     },
      "elsewhere": {
       "default": false,
       "title": "Elsewhere",
@@ -3504,111 +3504,6 @@
      "sampling"
     ],
     "title": "EnhanceInfo",
-    "type": "object"
-   },
-   "EnhanceItem": {
-    "additionalProperties": false,
-    "properties": {
-     "id": {
-      "title": "Id",
-      "type": "integer"
-     },
-     "prompt_id": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Prompt Id"
-     },
-     "reason": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Reason"
-     },
-     "status": {
-      "title": "Status",
-      "type": "string"
-     }
-    },
-    "required": [
-     "id",
-     "status",
-     "prompt_id",
-     "reason"
-    ],
-    "title": "EnhanceItem",
-    "type": "object"
-   },
-   "EnhanceResult": {
-    "additionalProperties": false,
-    "properties": {
-     "error": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Error"
-     },
-     "exists": {
-      "title": "Exists",
-      "type": "integer"
-     },
-     "failed": {
-      "title": "Failed",
-      "type": "integer"
-     },
-     "items": {
-      "items": {
-       "$ref": "#/components/schemas/EnhanceItem"
-      },
-      "title": "Items",
-      "type": "array"
-     },
-     "not_sent": {
-      "title": "Not Sent",
-      "type": "integer"
-     },
-     "queued": {
-      "title": "Queued",
-      "type": "integer"
-     },
-     "reasons": {
-      "items": {
-       "type": "string"
-      },
-      "title": "Reasons",
-      "type": "array"
-     },
-     "sent": {
-      "title": "Sent",
-      "type": "integer"
-     }
-    },
-    "required": [
-     "sent",
-     "exists",
-     "queued",
-     "failed",
-     "reasons",
-     "error",
-     "not_sent",
-     "items"
-    ],
-    "title": "EnhanceResult",
     "type": "object"
    },
    "EnhanceSampling": {
@@ -5986,85 +5881,6 @@
     "title": "GenPrompt",
     "type": "object"
    },
-   "GenResult": {
-    "additionalProperties": false,
-    "properties": {
-     "error": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Error"
-     },
-     "failed": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Failed"
-     },
-     "not_sent": {
-      "title": "Not Sent",
-      "type": "integer"
-     },
-     "prompt_ids": {
-      "items": {
-       "type": "string"
-      },
-      "title": "Prompt Ids",
-      "type": "array"
-     },
-     "reasons": {
-      "anyOf": [
-       {
-        "items": {
-         "type": "string"
-        },
-        "type": "array"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Reasons"
-     },
-     "sent": {
-      "title": "Sent",
-      "type": "integer"
-     },
-     "skipped_existing": {
-      "title": "Skipped Existing",
-      "type": "integer"
-     },
-     "skipped_queued": {
-      "title": "Skipped Queued",
-      "type": "integer"
-     },
-     "skipped_trashed": {
-      "title": "Skipped Trashed",
-      "type": "integer"
-     }
-    },
-    "required": [
-     "sent",
-     "skipped_existing",
-     "skipped_trashed",
-     "skipped_queued",
-     "not_sent",
-     "prompt_ids",
-     "error"
-    ],
-    "title": "GenResult",
-    "type": "object"
-   },
    "GenSetting": {
     "additionalProperties": false,
     "properties": {
@@ -8195,6 +8011,10 @@
    "InspectResult": {
     "additionalProperties": false,
     "properties": {
+     "adding": {
+      "title": "Adding",
+      "type": "integer"
+     },
      "ask": {
       "anyOf": [
        {
@@ -8205,40 +8025,16 @@
        }
       ]
      },
-     "checked": {
-      "title": "Checked",
-      "type": "integer"
-     },
-     "error": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Error"
-     },
-     "exists": {
-      "title": "Exists",
-      "type": "integer"
-     },
      "failed": {
       "title": "Failed",
       "type": "integer"
      },
-     "jobs": {
-      "title": "Jobs",
-      "type": "integer"
-     },
-     "not_sent": {
-      "title": "Not Sent",
-      "type": "integer"
-     },
-     "queued": {
-      "title": "Queued",
-      "type": "integer"
+     "prompt_ids": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Prompt Ids",
+      "type": "array"
      },
      "reasons": {
       "items": {
@@ -8250,19 +8046,20 @@
      "sent": {
       "title": "Sent",
       "type": "integer"
+     },
+     "skipped": {
+      "title": "Skipped",
+      "type": "integer"
      }
     },
     "required": [
      "sent",
-     "jobs",
-     "exists",
-     "queued",
-     "checked",
-     "ask",
+     "adding",
+     "skipped",
      "failed",
-     "not_sent",
      "reasons",
-     "error"
+     "prompt_ids",
+     "ask"
     ],
     "title": "InspectResult",
     "type": "object"
@@ -12772,6 +12569,51 @@
     "title": "QueueTotals",
     "type": "object"
    },
+   "Queued": {
+    "additionalProperties": false,
+    "properties": {
+     "adding": {
+      "title": "Adding",
+      "type": "integer"
+     },
+     "failed": {
+      "title": "Failed",
+      "type": "integer"
+     },
+     "prompt_ids": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Prompt Ids",
+      "type": "array"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Reasons",
+      "type": "array"
+     },
+     "sent": {
+      "title": "Sent",
+      "type": "integer"
+     },
+     "skipped": {
+      "title": "Skipped",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "sent",
+     "adding",
+     "skipped",
+     "failed",
+     "reasons",
+     "prompt_ids"
+    ],
+    "title": "Queued",
+    "type": "object"
+   },
    "RateIn": {
     "properties": {
      "ids": {
@@ -15834,7 +15676,7 @@
     "summary": "Applicable"
    },
    "post": {
-    "description": "The template queued, once for each picture or video chosen (those of another kind are skipped). Each job\nremembers the file it started from: an extension keeps that video as an artifact (listeners/artifacts.py), and\nevery result goes where its source is, with its tags.",
+    "description": "The template queued, once for each picture or video chosen (those of another kind are skipped).",
     "operationId": "queue_api_apply_post",
     "requestBody": {
      "content": {
@@ -15851,7 +15693,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Applied"
+         "$ref": "#/components/schemas/Queued"
         }
        }
       },
@@ -18351,7 +18193,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/EnhanceResult"
+         "$ref": "#/components/schemas/Queued"
         }
        }
       },
@@ -19898,7 +19740,7 @@
   },
   "/api/gen/submit": {
    "post": {
-    "description": "Queue the new jobs of a request. Pressed while the same check is under way, it takes that check's jobs.",
+    "description": "Queue the new jobs of a form. Pressed while the same check is under way, it takes that check's jobs.",
     "operationId": "gen_submit_api_gen_submit_post",
     "requestBody": {
      "content": {
@@ -19915,7 +19757,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/GenResult"
+         "$ref": "#/components/schemas/Queued"
         }
        }
       },
@@ -25138,6 +24980,25 @@
      }
     },
     "summary": "Get Queue"
+   }
+  },
+  "/api/queue/adding/stop": {
+   "post": {
+    "description": "Files asked for whose jobs are still being added: no more of them. The jobs already added stay. root: every\nspace's. A user: their space's.",
+    "operationId": "stop_adding_api_queue_adding_stop_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AddingStopped"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Stop Adding"
    }
   },
   "/api/queue/anyway": {

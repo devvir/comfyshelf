@@ -104,6 +104,22 @@ def sees_job(c: sqlite3.Connection, prompt_id: str | None) -> bool:
 
 
 @contextmanager
+def being(c: sqlite3.Connection, user: int | None, profile: int):
+    """Work a request left for later (app/orders): inside, the user and the space are the request's own."""
+    if user is None:  # asked with nobody signed in (the command line)
+        yield
+        return
+    u, p = c.execute("SELECT * FROM users WHERE id = ?", (user,)).fetchone(), c.execute("SELECT * FROM profiles WHERE id = ?", (profile,)).fetchone()
+    if u is None or p is None:
+        raise PermissionError("The user or the space no longer exists.")
+    token = who.set(Who(dict(u), dict(p)))
+    try:
+        yield
+    finally:
+        who.reset(token)
+
+
+@contextmanager
 def acting(c: sqlite3.Connection, profile: int):
     """Work done for a space with no request behind it (the automatic enhancement of its new images): inside, the
     space is this one and the user is its owner (root for a shared space), so what is queued lands where its images are."""

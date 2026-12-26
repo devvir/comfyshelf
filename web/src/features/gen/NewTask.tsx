@@ -12,8 +12,9 @@ import { client, errorText, ok } from '../../api/client';
 import { refresh, useGenTemplate } from '../../api/queries';
 import { useStoredOnly } from '../archive/stored';
 import type { GenTemplate } from '../../api/types';
-import { autoOpenPreview, useSession, type GenSource } from '../../store/session';
+import { useSession, type GenSource } from '../../store/session';
 import { known } from '../attributes/api';
+import { asked } from '../queue/asking';
 import { CreateRows, fromFilters, VARIES, VARIES_TIP, type Values } from '../attributes/Create';
 import { ui } from '../../store/ui';
 import { whyBlocked } from '../task/blocked';
@@ -213,14 +214,10 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
     try {
       if (promptEdited && !batch && !await keepsOrChanges(body, labels.attributes ?? {})) return;
       const r = await ok(client.POST('/api/gen/submit', { body: { ...body, ...labels, front } }));
-      if (r.error && !r.sent) throw new Error(r.error);
+      asked(r, 'job', jobs ? 'job' : tq.data?.source_video ? 'video' : 'image', front);
       sent.current = key;
-      if (!r.error && !r.failed) setSentKey(key);  // all of it is queued: done, until the form changes
-      const skipped = r.skipped_existing + r.skipped_trashed + r.skipped_queued;
-      toast(`${plural(r.sent, 'job')} queued${front ? ' at the top' : ''}.${skipped ? ` ${skipped} skipped as duplicates.` : ''}${r.failed ? ` ${r.failed} could not be queued.` : ''}`);
-      if (r.error) toast(`Queueing stopped: ${r.error}`);
-      autoOpenPreview(); refresh.queue();
-      again();  // what's new now
+      if (!r.failed) setSentKey(key);  // all of it is queued, or going to be: done, until the form changes
+      if (!r.adding) again();  // what's new now
     } catch (e) { setPlanError(errorText(e)); }
     finally { setSending(false); }
   };

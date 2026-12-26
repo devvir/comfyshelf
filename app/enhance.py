@@ -15,14 +15,14 @@ concatenated to the prompt's conditioning, so the prompt itself stays as it was.
 """
 from __future__ import annotations
 
+import functools
 import json
-import time
 import uuid
 from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
-from . import comfy, comfymeta, db, encoders, jobqueue, jobvalues, made, pipeline, prefs, traits, workflow, users
+from . import comfy, comfymeta, db, encoders, made, pipeline, prefs, sending, traits, workflow, users
 from .generate import GenError, _taken
 from .graph import Graph, check as check_graph
 from .states import IMG
@@ -231,10 +231,10 @@ def first(c, ids: list[int], kind: str, req: dict, client: comfy.Client) -> dict
 
 
 def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Client, which: str = "manual") -> dict:
-    """Upload each image and queue its enhancement (kind: a menu entry, or the steps; which: the settings that
+    """Queue each image's enhancement (kind: a menu entry, or the steps; which: the settings that
     fill what req leaves out, manual or auto). A batch uses each image's own seed; images without a workflow, or
-    whose job exists or is queued already, are skipped. {sent, exists, queued, failed, reasons, error, items:
-    [{id, status: sent | exists | queued | failed | not_sent, reason, prompt_id}]}"""
+    whose job exists or is queued already, are skipped. {sent, exists, queued, failed, why, prompt_ids, items:
+    [{id, status: sent | exists | queued | failed, reason, prompt_id}]}"""
     order = STEPS.get(kind) if isinstance(kind, str) else kind
     if not order or any(st not in LABELS for st in order):
         raise GenError(f"unknown enhancement {kind}")
@@ -242,7 +242,7 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
         raise GenError("No images are selected.")
     order, opts, nodes, how_enhanced = _asked(c, kind, req, client, which, len(ids) == 1)
     what = KINDS.get(kind, kind) if isinstance(kind, str) else " and ".join(LABELS[st] for st in order)  # Face, Everything, Face and Textures
-    out = {"sent": 0, "exists": 0, "queued": 0, "failed": 0, "reasons": [], "error": None, "items": []}
+    out = {"sent": 0, "exists": 0, "queued": 0, "failed": 0, "reasons": [], "prompt_ids": [], "items": []}
     reasons: Counter = Counter()
     jobs, seen = [], set()
     for iid in ids:
@@ -275,36 +275,27 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
             continue
         seen.add(sig)
         jobs.append((r, path, name, graph, whole))
+    out["why"] = dict(reasons)
     out["reasons"] = [f"{n} × {why}" if n > 1 else why for why, n in reasons.most_common(4)]
-    front = bool(req.get("front"))
-    batch = uuid.uuid4().hex
-    sent: dict[int, str] = {}
-    # each job sent to the front goes ahead of the previous ones: send in reverse to keep the order. One write for them
-    # all; each picture goes to the engine with its job (jobqueue.hand_in): queueing asks the engine nothing
-    for _r, _path, _name, graph, _whole in jobs:
+    batch = req.get("batch") or uuid.uuid4().hex
+    from .attributes import creation
+    from .attributes.modules import core_post
+    P = users.profile_id()
+
+    def values(r, graph):  # the enhanced image goes where its source is (its prompt takes the source's values where it has none), and says how it was enhanced
+        return {**creation.to_prompt(c, graph, creation.of_image(c, r["id"], P), P, fill=True), core_post.ID: how_enhanced}
+    send = []
+    for r, path, name, graph, whole in jobs:
         encoders.apply(c, client, graph)  # the text encoders and VAEs you chose, in place of their other versions (the engine is asked for its files: never while writing)
-    with jobqueue.batch(c) as breathe:
-        for r, path, name, graph, whole in (reversed(jobs) if front else jobs):
-            seed = next((n["inputs"]["seed"] for n in graph.values() if n["class_type"] in ("FaceDetailer", "KSampler")), None)
-            # the enhanced image goes where its source is (its prompt takes the source's values where it has none), and says how it was enhanced
-            from .attributes import creation
-            from .attributes.modules import core_post
-            given = {**creation.to_prompt(c, graph, creation.of_image(c, r["id"], users.profile_id()), users.profile_id(), fill=True), core_post.ID: how_enhanced}
-            sub = (workflow.signature(whole or graph), r["id"], seed, time.time(), "auto" if which == "auto" else "enhance", batch, users.profile_id(),
-                   int(bool(req.get("keep_original"))), what)
-            began = (r["gen_w"] or r["width"], r["gen_h"] or r["height"])  # the size of the picture it began as: its original's
-            pid = jobqueue.add(c, graph, extra=made.in_extra(whole, began), front=front, inputs=[(str(path), name)],
-                               task=f"{'Auto enhance' if which == 'auto' else 'Enhance'} · {what}", also=lambda pid, sub=sub: c.execute(
-                "INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, profile, keep_source, what) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                (pid, *sub)))
-            jobvalues.give(c, pid, users.profile_id(), given, prompt_less=not creation.has_prompt(graph))
-            sent[r["id"]] = pid
-            out["sent"] += 1
-            breathe()
+        began = (r["gen_w"] or r["width"], r["gen_h"] or r["height"])  # the size of the picture it began as: its original's
+        send.append(sending.Job(
+            graph, workflow.signature(whole or graph), "auto" if which == "auto" else "enhance", r["id"], f"{'Auto enhance' if which == 'auto' else 'Enhance'} · {what}",
+            seed=next((n["inputs"]["seed"] for n in graph.values() if n["class_type"] in ("FaceDetailer", "KSampler")), None), what=what, keep=bool(req.get("keep_original")),
+            inputs=[(str(path), name)], extra=made.in_extra(whole, began), values=functools.partial(values, r, graph), prompt_less=not creation.has_prompt(graph)))
+    ids, late = sending.queue(c, send, bool(req.get("front")), batch)
+    sent = {jobs[n][0]["id"]: pid for n, pid in ids.items()}
+    out["sent"], out["queued"] = len(sent), out["queued"] + sum(late.values())
     out["items"] += [{"id": r["id"], "status": "sent", "reason": None, "prompt_id": sent[r["id"]]} if r["id"] in sent
-                     else {"id": r["id"], "status": "not_sent", "reason": out["error"], "prompt_id": None} for r, *_ in jobs]
-    out["not_sent"] = len(jobs) - out["sent"]
-    if out["sent"]:
-        c.commit()
-        jobqueue.queued(c)  # the worker hands them over; queueing asks the engine nothing
+                     else {"id": r["id"], "status": "queued", "reason": "queued already", "prompt_id": None} for r, *_ in jobs]
+    out["prompt_ids"] = list(ids.values())
     return out

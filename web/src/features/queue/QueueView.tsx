@@ -8,12 +8,11 @@ import { client, ok } from '../../api/client';
 import { queryClient, refresh, refreshQueueSums, useQueue, useQueueFinished, useQueueTotals, useStatus } from '../../api/queries';
 import { lastQueue, useLastQueue } from './last';
 import type { QueueData, QueueJob } from '../../api/types';
-import { at, dur, plural } from '../../lib/format';
+import { at, count, counted, dur, exact, plural } from '../../lib/format';
 import { dragToComfy, jobWorkflowUrl } from '../../lib/comfy';
 import { openJob } from '../canvas/actions';
 import { FailedButton } from '../failed/FailedButton';
 import { JobButtons, jobEntries } from '../attributes/Edit';
-import { taskMenu } from '../preview/comfy';
 import { FullGraph } from '../detail/FullGraph';
 import { session } from '../../store/session';
 import { useUi } from '../../store/ui';
@@ -24,6 +23,8 @@ import { hopeful, type Layer } from '../../api/hopeful';
 import { jobsGone, jobsMoved, queuePaused } from './hopeful';
 import { sendAnyway } from './moves';
 import { Held } from './Held';
+import { Adding } from './Adding';
+import { CardRunning, lorasOf, Panel, settingsOf } from './Running';
 import { CardStrip, runOnEntries, useCards, useCardsComing } from './Cards';
 import { isRoot } from '../../app/who';
 import { runEntry } from '../../app/entries';
@@ -34,9 +35,6 @@ const PAGE = 100;
 const SORTS = [['', 'queue'], ['prompt', 'prompt'], ['hash', 'hash'], ['model', 'model'], ['loras', 'LoRAs'], ['size', 'size'], ['steps', 'steps'], ['cfg', 'CFG'], ['sampler', 'sampler'], ['scheduler', 'scheduler'], ['seed', 'seed'], ['takes', 'time']];
 const GROUPS = [['', 'none'], ['task', 'task'], ['prompt', 'prompt'], ['hash', 'hash'], ['model', 'model'], ['family', 'family'], ['loras', 'LoRAs'], ['source', 'source']];
 
-const promptOf = (j: QueueJob) => j.prompt_alias || j.positive || '';
-const lorasOf = (j: QueueJob) => (j.loras || []).map(l => l.name + (l.strength != null && l.strength !== 1 ? ` ${l.strength}` : '')).join(', ');
-const settingsOf = (j: QueueJob) => [j.steps != null && `${j.steps} steps`, j.cfg != null && `cfg ${j.cfg}`, j.sampler, j.scheduler].filter(Boolean).join(' · ');
 /** Empties the Finished list from now on; the jobs themselves stay (their images still name them). */
 function ClearFinished() {
   const [busy, setBusy] = useState(false);
@@ -49,8 +47,6 @@ function ClearFinished() {
 }
 
 const nameOf = (d: QueueData, id: string) => [...d.running, ...d.pending, ...d.finished].find(x => x?.id === id)?.prompt_alias || id.slice(0, 8);
-
-const RETRY = ['First retry', 'Second retry', 'Third retry'];  // a running job on another try, by how many it had
 
 function Cells({ j, tags }: { j: QueueJob; tags?: React.ReactNode }) {
   return <>
@@ -76,53 +72,7 @@ function Details({ j }: { j: QueueJob }) {
   </div>;
 }
 
-/** A job's side panel (its settings, its picture while it is generated), from its row. */
-const Panel = ({ id }: { id: string }) => <IconButton icon="details" label="Side panel" size={26} iconSize={16}
-  onClick={e => { e.stopPropagation(); session().set({ detail: { kind: 'task', id } }); }} onDoubleClick={e => e.stopPropagation()} />;
-
-/** The seconds since the list was answered, counted here once a second: a running job's time goes on between two
- *  answers (and while the server is slow to give the next). */
-function useSince(at: number): number {
-  const [now, setNow] = useState(at);
-  useEffect(() => { setNow(Date.now()); const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [at]);
-  return at ? Math.max(0, (now - at) / 1000) : 0;
-}
-
-function Running({ j, inner }: { j: QueueJob; inner?: boolean /* one of a card's several: a line, no bar */ }) {
-  const since = useSince(qState.at);
-  const elapsed = (j.elapsed ?? 0) + since, left = j.left != null ? Math.max(0, j.left - since) : null;
-  const p = j.progress, pct = p ? 100 * p.value / p.max : j.estimate && elapsed ? Math.min(99, 100 * elapsed / j.estimate) : 0;
-  return <div className={inner ? s.runInner : s.run} data-run draggable onDragStart={e => { dragToComfy(e, jobWorkflowUrl(j.id, j.prompt_alias)); e.dataTransfer.effectAllowed = 'copy'; dragGhost(e, { label: '1 job' }); }}
-    onContextMenu={e => { e.preventDefault(); taskMenu(j.id, e.clientX, e.clientY, false); }}>
-    <div className={s.runRow}>
-      {!inner && <b className={j.stopping ? 'warn' : 'acc'}>{j.stopping ? 'Stopping' : 'Running'}</b>}{j.side ? <Tag title="Side engine">{j.side}</Tag> : j.card && <span data-card><Tag title="Card">{j.card}</Tag></span>}{j.task && <Tag tone="info" title="Task">{j.task}</Tag>}{j.why && <Tag tone="info" title="Taken ahead of other jobs">{j.why}</Tag>}{j.tries && <Tag tone="warn" title="The engine stopped while running this job, or ran out of memory. The job is being run again.">{RETRY[j.tries - 2] ?? `Retry ${j.tries - 1}`}</Tag>}{j.overdue && <Tag tone="warn" title="The engine or the card may be stuck">Much longer than usual</Tag>}<span className={`${s.ellipsis} ${s.runName}`}>{promptOf(j)}</span>
-      <span className={`muted ${s.ellipsis} ${s.runWhat}`}>{[j.model, lorasOf(j), j.size, settingsOf(j), j.seed != null && `seed ${j.seed}`].filter(Boolean).join(' · ')}</span>
-      <span className={`mono ${s.runTime}`}>{j.stage ? `${j.stage} · ` : ''}{p ? `step ${p.value}/${p.max} · ` : ''}<span title="Running for">{dur(elapsed)}</span>{left != null ? ` · ~${dur(left)} left` : ''}</span>
-      <span className={s.runStop}><Panel id={j.id} /><Button size="compact-sm" tone="danger" disabled={j.stopping} title={j.stopping ? 'Stops after its current step' : undefined} onClick={() => cancel([j.id])}>Cancel</Button></span>
-    </div>
-    {!inner && <ProgressBar value={pct} mt={8} />}
-  </div>;
-}
-
 const HOLD_BAR_MS = 5000;  // a card's bar stays this long after its last job, so the gap before its next one shows nothing
-
-/** One card's running jobs as one bar: a job alone as itself; several (its side engines') as how many, and what,
- * with each of them listed when opened. */
-function CardRunning({ jobs, open, onToggle }: { jobs: QueueJob[]; open: boolean; onToggle: () => void }) {
-  if (jobs.length === 1) return <Running j={jobs[0]} />;
-  const names = [...new Set(jobs.map(promptOf))];
-  const card = jobs.find(j => j.card)?.card;
-  return <div className={s.run} data-run data-card-jobs={jobs.length}>
-    <div className={s.runRow}>
-      <b className="acc">Running</b>{card && <span data-card><Tag title="Card">{card}</Tag></span>}
-      <span className={`${s.ellipsis} ${s.runName}`}>{names.length === 1 ? names[0] : `${names[0]} and ${names.length - 1} more`}</span>
-      <span className={`muted ${s.runWhat}`}>{jobs.length} jobs at once</span>
-      <span className={s.runStop}><ExpandButton open={open} onToggle={onToggle} label={open ? 'Hide jobs' : 'Show jobs'} /></span>
-    </div>
-    <ProgressBar value={100} striped animated mt={8} />
-    {open && <div className={s.runList}>{jobs.map(j => <Running key={j.id} j={j} inner />)}</div>}
-  </div>;
-}
 
 // Play/pause (pausing lets the running job finish) and stop (pauses now; the running job goes back to the top).
 function Playback({ d }: { d: QueueData }) {
@@ -280,7 +230,7 @@ export function QueueView() {
   for (const [k, v] of byCard.current) if (!going || (!fresh.has(k) && clock - v.seen > HOLD_BAR_MS)) byCard.current.delete(k);
   for (const [k, jobs] of fresh) byCard.current.set(k, { jobs, seen: clock });
   const bars = [...byCard.current].map(([k, v]) => [k, v.jobs] as const).sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
-  const [openCards, setOpenCards] = useState<Set<string>>(new Set());
+  const opened = useUi(x => x.openRunning);
   // the room the running jobs take is kept while the pointer is over the Queue: a job that ends does not pull the
   // list up under it. With the pointer elsewhere nothing can be clicked by mistake, and the room is given back (kept
   // for good, a card that had shown its many jobs left the list far below an empty space)
@@ -289,7 +239,8 @@ export function QueueView() {
     if (!over.current) { if (runRoom) setRunRoom(0); return; }
     const h = runBox.current?.scrollHeight ?? 0;
     if (running.length && h > runRoom) setRunRoom(h);
-  }, [d, running.length, runRoom, openCards]);
+  }, [d, running.length, runRoom]);
+  useLayoutEffect(() => setRunRoom(0), [opened]);  // one opened or closed by hand: the room is what it takes now
   const cards = useCards(runsQueue()), cardsComing = useCardsComing(runsQueue());
   qState.data = d || null;  // what the keys, the menus and this very render's selection bar act on: the list as shown
   useEffect(() => () => { qState.data = null; }, []);
@@ -373,18 +324,19 @@ export function QueueView() {
     <TabView tools={<>
         {runsQueue() && <Playback d={d} />}
         {old && <Tip label="As last shown. Reading it again"><span className="muted" data-old>Updating…</span></Tip>}
-        <Text size="sm" c="dimmed"><b className={s.ink}>{d.total}</b> waiting{d.held ? <Held why={d.held} /> : d.paused ? <> · <span className="warn">paused</span></>
+        <Text size="sm" c="dimmed"><b className={s.ink} title={exact(d.total)}>{count(d.total)}</b> waiting{d.held ? <Held why={d.held} /> : d.paused ? <> · <span className="warn">paused</span></>
           : d.done_at ? <> · done ~{at(d.done_at)} <span className="muted">({dur(d.done_at - d.now)})</span></> : ''}
+          <Adding />
           {d.unknown > 0 && <Tip label="No timing data yet"><span> · {d.unknown} not estimated</span></Tip>}
           {!!d.short?.length && <Tip label="Prompts need 3 letters"><span className="warn" data-short> · Prompts not searched: {d.short.join(', ')}</span></Tip>}
 </Text>
         {d.dups > 0 && <Button size="compact-sm" tone="danger" title="Remove duplicate jobs"
-          onClick={() => removeDups(d)}>Remove {plural(d.dups, 'duplicate')}</Button>}
+          onClick={() => removeDups(d)}>Remove {count(d.dups)} {counted(d.dups, 'duplicate')}</Button>}
         <FailedButton />
         {phone && <SelectMode hint="A tap picks a job" onLeave={() => useSel.setState({ sel: new Set() })} />}
         <span style={{ flex: 1 }} />
         {/* always there: how many rows match is read here, with one page too (its arrows then have nowhere to go) */}
-        <Pager size={28} label={<span data-count>{d.shown ? <>{d.offset + 1}–{Math.min(d.shown, d.offset + d.limit)} of {d.shown}</> : '0 of 0'}</span>} canPrev={!!page} canNext={page < pages - 1}
+        <Pager size={28} label={<span data-count>{d.shown ? <>{d.offset + 1}–{Math.min(d.shown, d.offset + d.limit)} of {count(d.shown)}</> : '0 of 0'}</span>} canPrev={!!page} canNext={page < pages - 1}
           onPrev={() => setOffset(Math.max(0, offset - PAGE))} onNext={() => setOffset(offset + PAGE)} />
         <TextField w={phone ? '100%' : 200} type="search" data-find="queue" placeholder="Filter: text, seed or #hash" value={q} onChange={v => { setQ(v); applyQ(v); }} />
         <ToolbarField label="Order" title="List order">
@@ -396,8 +348,7 @@ export function QueueView() {
       <div ref={table} onMouseEnter={() => { over.current = true; }} onMouseLeave={() => { over.current = false; setRunRoom(0); }}>
         <CardStrip cards={cards} coming={cardsComing} />
         <div ref={runBox} style={{ minHeight: runRoom || undefined, display: 'flow-root' }}>{/* flow-root: the last job's margin is inside the room kept */}
-          {bars.length ? bars.map(([k, js]) => <CardRunning key={k} jobs={js} open={openCards.has(k)}
-            onToggle={() => { setRunRoom(0); setOpenCards(o => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; }); }} />)
+          {bars.length ? bars.map(([k, js]) => <CardRunning key={k} id={k} jobs={js} at={qState.at} onCancel={id => void cancel([id])} />)
             : <p className="muted">No job is running.</p>}
         </div>
         {d.pending.length ? <Table className={`${s.list} ${s.wait}`} data-sorted={u.qsort || undefined}

@@ -3,12 +3,13 @@
 // shown. Whatever the settings (Tools > Enhance) say is only what the window starts with: the model, the sampling, each
 // step and the upscaling on top are all set here. Ctrl+click in the menu queues at once (Shift+click: at
 // the top), unless ComfyUI lacks something: then the window opens to say what, with a Download or Install beside each.
-import { num, plural } from '../../lib/format';
+import { num } from '../../lib/format';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Text } from '../../ui';
 import { client, errorText, ok } from '../../api/client';
 import { K } from '../../api/keys';
-import { queryClient, refresh, useEnhanceInfo } from '../../api/queries';
+import { queryClient, useEnhanceInfo } from '../../api/queries';
+import { asked } from '../queue/asking';
 import { whyBlocked } from '../task/blocked';
 import { OpenedWindows, openedWindows, useDraft } from '../task/opened';
 import { MemoryNote } from '../task/MemoryNote';
@@ -18,11 +19,11 @@ import { useInMore } from '../task/more';
 import type { EnhanceInfo, EnhanceStep } from '../../api/types';
 import { shortName } from '../../lib/format';
 import { scopeIds, scopes, type Scope } from '../../lib/scope';
-import { autoOpenPreview, useSession, type EnhanceRequest } from '../../store/session';
+import { useSession, type EnhanceRequest } from '../../store/session';
 import { ui } from '../../store/ui';
 import {
   ComfySelect, Dialog, DialogBody, DialogLayout, Dropdown, FormGrid, FormRow, Hint, KeepOriginal, MoreSettings, NumberField, QueueFooter, ScopePicker, TextField, Thumb, Toggle, useDirty,
-  toast, toastError,
+  toastError,
 } from '../../ui';
 import { useGalleryPage } from '../gallery/useGallery';
 
@@ -30,12 +31,7 @@ const blocked = (t: EnhanceInfo) => !t.comfy.ok || !!t.problem || t.missing.some
 
 async function submit(t: EnhanceInfo, ids: number[], body: Record<string, unknown>, front: boolean): Promise<boolean> {
   const r = await ok(client.POST('/api/enhance', { body: { image_ids: ids, kind: t.kind, front, ...body } }));
-  if (r.error && !r.sent) throw new Error(r.error);
-  const skipped = r.exists + r.queued + r.failed;
-  toast(`${plural(r.sent, `${t.label} job`)} queued${front ? ' at the top' : ''}.${skipped ? ` ${plural(skipped, 'image')} skipped.` : ''}`);
-  if (r.error) toast(`Queueing stopped: ${r.error}`);
-  if (r.sent) { autoOpenPreview(); refresh.queue(); }
-  return r.sent > 0;
+  return asked(r, `${t.label} job`, 'image', front);
 }
 
 type StepOpts = { denoise: number | string; add: string; scale?: string; upscaler?: string | null; detector?: string | null };

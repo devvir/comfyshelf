@@ -4,14 +4,14 @@
 // Flaws) and in the side panel.
 import { useState } from 'react';
 import { client, errorText, ok } from '../../api/client';
-import { refresh } from '../../api/queries';
 import type { InspectInfo } from '../../api/types';
 import { scopeIds, scopes, type Scope } from '../../lib/scope';
-import { autoOpenPreview, useSession } from '../../store/session';
+import { useSession } from '../../store/session';
 import { ui } from '../../store/ui';
-import { Check, choose, Dialog, DialogBody, FormRow, Hint, Notice, QueueFooter, ScopePicker, Segmented, toast } from '../../ui';
+import { Check, choose, Dialog, DialogBody, FormRow, Hint, Notice, QueueFooter, ScopePicker, Segmented } from '../../ui';
 import { useGalleryPage } from '../gallery/useGallery';
-import { noun, plural } from '../../lib/format';
+import { noun } from '../../lib/format';
+import { asked } from '../queue/asking';
 import { useInspect } from './api';
 import { Checker, fitOf, type Values } from './Checker';
 import s from './Inspect.module.css';
@@ -62,10 +62,7 @@ function Form({ t, it, sel, word, onClose }: { t: InspectInfo; it: number; sel: 
         if (!a) return;
         r = await run(a === 'action');
       }
-      const skipped = r.exists + r.queued + r.failed + r.checked;
-      toast(`${plural(r.sent, word)} queued for Inspect${front ? ' at the top' : ''}.${skipped ? ` ${plural(skipped, word)} skipped.` : ''}`);
-      if (r.error) toast(`Queueing stopped: ${r.error}`);
-      if (r.sent) { autoOpenPreview(); refresh.queue(); onClose(); }
+      if (asked(r, word, word, front)) onClose();
     } catch (e) { setError(errorText(e)); }
     finally { setSending(false); }
   };

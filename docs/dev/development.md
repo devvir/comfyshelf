@@ -125,6 +125,7 @@ cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot 
 | A module of image attributes (installed) | a .zip with `manifest.json`, `server.py`, optionally `page.js`: see [modules.md](modules.md) |
 | A reaction on the server to something that happens | `app/listeners/<name>.py` with functions decorated `@events.on("image.arrived")` (the events and what each carries: `EVENTS` in `app/events.py`) |
 | A group in the side panel, for an image | `web/src/features/<name>/panel.tsx` exporting `sections: PanelSection[]` (id, title, order, when, aside, View); `web/src/app/panelSections.ts` finds them |
+| Something that makes jobs of the library's files (as New task, Enhance and Inspect do) | `app/orders/<name>.py` with `work(c, sources, request)`, which says how files become jobs (`sending.Job`) and queues them with `sending.queue`, and `each(request)`; its route calls `orders.ask(...)`, and the page tells its answer with `asked(...)` (`web/src/features/queue/asking.ts`). Storing the request, adding the jobs in the background, their place in line, duplicates and what is said to the user are done for it |
 | A command, with keys or without | `web/src/features/<name>/commands.ts` exporting `commands: Command[]`, or a function giving them (id, label, area, group, keys, run); `web/src/app/commands.ts` finds them, and the Shortcuts window lists them. `run` returns `false` when it has nothing to do, and the key goes on to the next area. An entry of a menu with an `id` shows that command's keys, and an `IconButton` takes `command`: never write keys as text |
 | What Esc closes or clears | `web/src/features/<name>/keys.ts` exporting `keys: KeysDef` (order, onKey); `web/src/app/keys.ts` asks each in order until one takes the key |
 | A reaction in the page to something that happens | `web/src/features/<name>/listeners.ts` calling `onEvent(...)` (`src/lib/events.ts`); in a component, `useEvent(...)` |
@@ -170,6 +171,8 @@ in the app under Documentation, in the menu. Design plans and reviews are in `no
 | `app/recipes/` | Each family's workflows, and the download links, from `python -m tools.recipes <workflow_templates>/templates --comfy <url> --check <ComfyUI>/models`, which converts ComfyUI's templates and has a ComfyUI validate each one |
 | `app/shelf.py` | The shelf workflows |
 | `app/choosing/` | Which workflow a task uses: `choose()` gives New task, a batch and the queue the same answer, whatever the workflow comes from |
+| `app/orders/` | What is asked for the library's files, by any action: `ask()` queues the jobs of one file, and stores a request for several, which a worker makes into jobs |
+| `app/sending.py` | The one place that puts such jobs in the queue |
 | `app/generate.py` | New tasks |
 | `app/queue.py` | The Queue tab: moving jobs, estimates |
 | `app/scores.py` | Automatic scores |

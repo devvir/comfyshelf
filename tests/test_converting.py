@@ -175,7 +175,7 @@ def test_a_batch_makes_each_picture_s_own_video(env, monkeypatch):  # noqa: F811
     for _, p in w["plans"]:
         g = p["send"][0]["graph"]
         assert [n["inputs"]["image"] for n in g.values() if n["class_type"] == "LoadImage"] == [p["upload"][1]]
-    got = generate.queue(c, w, req, client)
+    got = generate.queue(c, w, req)
     assert got["sent"] == 3 and not pictures & set(fc.uploads)
     for pid in got["prompt_ids"]:
         jobqueue.hand_in(c, c.execute("SELECT * FROM queue WHERE id = ?", (pid,)).fetchone(), client)

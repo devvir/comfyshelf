@@ -9,7 +9,8 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from .. import comfy, comfymeta, context, db, enhance, forecast, generate, jobqueue, jobs, live, may, shelf, users
+from .. import comfy, comfymeta, context, db, enhance, forecast, generate, jobqueue, jobs, live, may, orders, shelf, users
+from ..orders import new_task
 
 from .. import schemas as S
 from ..traits import user
@@ -46,26 +47,16 @@ class GenIn(BaseModel):
     attributes: dict[str, Any] | None = None  # what its images get, by attribute id (app/attributes/creation.py)
 
 
-def _seen(c, body: GenIn) -> dict:
-    """The request as the planner gets it, with the jobs of other spaces left out of a batch."""
-    req = body.model_dump()
-    if body.task_ids:
-        req["task_ids"] = users.own_jobs(c, body.task_ids)
-    return req
+def _asked(c, body: GenIn) -> tuple[list, dict]:
+    """A form's request as the orders take it: the sources (orders/new_task.py), and what is asked of each."""
+    rest = body.model_dump(exclude={"front", "image_ids", "task_ids", "image_id", "task_id", "blank"})
+    if body.image_ids or body.task_ids:  # a batch, without the jobs of other spaces
+        return [*users.own_jobs(c, body.task_ids or []), *(body.image_ids or [])], rest
+    return [{"image_id": body.image_id, "task_id": body.task_id, "blank": body.blank}], rest
 
 
 class TaskIn(BaseModel):
     prompt_id: str
-
-
-def _template(c, image=None, prompt=None, task=None, blank=False):
-    if task:
-        if not users.sees_job(c, task):  # another space's job: as if not there
-            raise generate.GenError("That job is no longer in the queue.")
-        return generate.task_row(c, task)
-    if blank and image is None and not prompt:
-        return generate.blank_row(context.comfy_client)
-    return generate.template_row(c, image, prompt, any_file=True)
 
 
 def _errors(fn):
@@ -178,7 +169,7 @@ def gen_template(image: int | None = None, prompt: str | None = None, task: str 
     with (the answer's own), which keeps the window to its kind and, for a template, its family."""
     def run():
         c = db.connect()
-        row = _template(c, image, prompt, task, blank)
+        row = new_task.source(c, image, prompt, task, blank)
         first = row.get("model") if isinstance(row, dict) else None  # a blank task where the engine has no checkpoint
         return generate.template_info(c, row, context.comfy_client, context.shelf, model or first or None, workflow or None, shelf_first,
                                       origin or None)
@@ -191,19 +182,12 @@ def _asks(c, graph: dict) -> dict | None:
     return forecast.of(c, graph, client.models_dir, shelf.model_files(client.known(generate.LISTS)))
 
 
-def _worked(c, body: GenIn) -> dict:
-    """The jobs a request asks for (generate.work_out). Nothing here waits on an engine: what it said before is what
-    the jobs are checked against (comfy.Client.known). Only its model lists, never given yet, are asked for now."""
-    return generate.work_out(c, _seen(c, body), lambda: _template(c, image=body.image_id, task=body.task_id, blank=body.blank),
-                             context.comfy_client.known(generate.LISTS), context.shelf)
-
-
 @router.post("/api/gen/plan", response_model=S.GenPlan)
 def gen_plan(body: GenIn):
     """What Queue would do: how many jobs are new, and how many exist (kept or trashed) or are queued already."""
     def run():
         c = db.connect()
-        w = _worked(c, body)
+        w = new_task.worked(c, *_asked(c, body))
         counts = {k: w[k] for k in ("send", "exist", "trashed", "queued")}
         first = next((p["send"][0]["graph"] for _, p in w["plans"] if p["send"]), None)  # a batch's jobs load the same models
         counts["memory"] = _asks(c, first) if first else None
@@ -219,15 +203,15 @@ def gen_plan(body: GenIn):
 def gen_common(body: GenIn):
     """What a batch's images have in common (each field's value, or None where they differ), as they would be with
     the model and workflow given for all."""
-    return _errors(lambda: generate.common(db.connect(), _seen(db.connect(), body), context.comfy_client, context.shelf))
+    return _errors(lambda: generate.common(db.connect(), {**body.model_dump(), "task_ids": users.own_jobs(db.connect(), body.task_ids or [])}, context.comfy_client, context.shelf))
 
 
-@router.post("/api/gen/submit", response_model=S.GenResult, dependencies=[may.adds])
+@router.post("/api/gen/submit", response_model=S.Queued, dependencies=[may.adds])
 def gen_submit(body: GenIn):
-    """Queue the new jobs of a request. Pressed while the same check is under way, it takes that check's jobs."""
+    """Queue the new jobs of a form. Pressed while the same check is under way, it takes that check's jobs."""
     def run():
         c = db.connect()
-        return generate.queue(c, _worked(c, body), body.model_dump())
+        return orders.ask(c, "new_task", *_asked(c, body), body.front)
     return _errors(run)
 
 
@@ -265,11 +249,11 @@ def enhance_plan(body: EnhanceIn):
     return _errors(run)
 
 
-@router.post("/api/enhance", response_model=S.EnhanceResult, dependencies=[may.adds])
+@router.post("/api/enhance", response_model=S.Queued, dependencies=[may.adds])
 def enhance_submit(body: EnhanceIn):
     def run():
         c = db.connect()
-        return enhance.submit(c, body.image_ids, body.kind, body.model_dump(exclude={"image_ids", "kind"}), context.comfy_client)
+        return orders.ask(c, "enhance", body.image_ids, {**body.model_dump(exclude={"image_ids", "front"}), **({"seed": None} if len(body.image_ids) > 1 else {})}, body.front)
     return _errors(run)
 
 
@@ -280,6 +264,7 @@ def comfy_status(job: str = ""):
     client, c = context.comfy_client, db.connect()
     try:
         r = generate.refresh(c)
+        r["adding"] = orders.left(c, None if (me := users.current()) is None or me.root else me.profile["id"])
         r["running_ids"] = [p for p in r["running_ids"] if users.sees_job(c, p)]  # with several engines: this space's (root's: all)
         r["running_id"] = job if job in r["running_ids"] else r["running_ids"][0] if r["running_ids"] else None
         task = live.status(c, client, context.monitor, r["running_id"], users.profile_id())

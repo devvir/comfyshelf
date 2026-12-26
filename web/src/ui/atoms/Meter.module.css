@@ -5,3 +5,7 @@
 .text { color: var(--cs-ink); }
 .meter[data-high] .fill { background: var(--mantine-color-red-6); }
 .meter[data-high] .text { color: var(--mantine-color-red-4); }
+/* on a page of them (a phone's status): in columns, the bar taking the room there is */
+[data-page] .meter { display: grid; grid-template-columns: 5ch minmax(0, 1fr) 13ch; gap: 10px; font-size: 13px; }
+[data-page] .bar { width: auto; }
+[data-page] .text { text-align: right; }

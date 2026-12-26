@@ -705,6 +705,7 @@ def test_queueing_many_jobs_does_not_wait_on_the_ticking_queue(tmp_path, monkeyp
     import threading
     import time as _time
     from tests import test_web as T
+    from tests.asking import ask
     from tests.samples import make_demo
     from tests.fake_comfy import FakeComfy
     from fastapi.testclient import TestClient
@@ -728,7 +729,7 @@ def test_queueing_many_jobs_does_not_wait_on_the_ticking_queue(tmp_path, monkeyp
             t = threading.Thread(target=ticking, daemon=True)
             t.start()
             began = _time.time()
-            r = c.post("/api/gen/submit", json={"image_ids": ids, "seed_mode": "list", "seed_spec": "77001-77020", "settings": {"steps": 9}}).json()
+            r = ask(c, "/api/gen/submit", {"image_ids": ids, "seed_mode": "list", "seed_spec": "77001-77020", "settings": {"steps": 9}})
             took = _time.time() - began
             stop.set()
             t.join(5)

@@ -70,7 +70,7 @@ test('several images selected are enhanced together: the menu counts them and on
   const win = page.getByRole('dialog', { name: /^Enhance · Textures/ });
   await expect(win).toBeVisible();
   await win.getByRole('button', { name: 'Queue 3', exact: true }).click();
-  await expect(page.getByText(/^3 Textures jobs queued\./)).toBeVisible();
+  await expect(page.getByText(/^3 images accepted\. Their jobs are being added to the queue\.$/)).toBeVisible();
   await expect.poll(async () => (await waiting(request)).length).toBe(3);
 });
 

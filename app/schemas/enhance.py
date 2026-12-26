@@ -59,24 +59,6 @@ class EnhanceInfo(Out):
     sampling: EnhanceSampling
 
 
-class EnhanceItem(Out):
-    id: int
-    status: str
-    prompt_id: str | None
-    reason: str | None
-
-
-class EnhanceResult(Out):
-    sent: int
-    exists: int
-    queued: int
-    failed: int
-    reasons: list[str]
-    error: str | None
-    not_sent: int
-    items: list[EnhanceItem]
-
-
 class AutoFailed(Out):
     stars: int
     aesthetic: int

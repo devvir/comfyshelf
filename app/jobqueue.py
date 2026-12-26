@@ -55,7 +55,8 @@ def set_paused(c, on: bool, client=None, why: str = "") -> bool:
 
 
 def _top(c) -> float:
-    r = c.execute(f"SELECT MIN(position) FROM queue WHERE state IN {sql_in(ACTIVE)}").fetchone()[0]
+    """The place ahead of every job, and of those still being added at the top (app/orders)."""
+    r = c.execute(f"SELECT MIN(p) FROM (SELECT MIN(position) p FROM queue WHERE state IN {sql_in(ACTIVE)} UNION ALL SELECT MIN(place) FROM orders)").fetchone()[0]
     return (r if r is not None else 1.0) - 1.0
 
 
@@ -175,6 +176,51 @@ def batch(c):
             events.emit("job.queued", profile, ids=ids)
 
 
+class Line:
+    """Where the jobs of one piece of work go, and which they were (laid)."""
+
+    def __init__(self, place: float | None, step: float):
+        self.place, self.step, self.ids = place, step, []
+
+    def next(self) -> float | None:
+        at = self.place
+        if at is not None:
+            self.place = at + self.step
+        return at
+
+
+@contextlib.contextmanager
+def laid(place: float | None = None, step: float = 0.0):
+    """The jobs added inside go one after another from this place (None: where add() puts them); the Line says which."""
+    out = getattr(_many, "line", None)
+    if out is not None:  # inside another, whose places these jobs take
+        yield out
+        return
+    _many.line = line = Line(place, step)
+    try:
+        yield line
+    finally:
+        _many.line = None
+
+
+def room_at_top(c, n: int) -> tuple[float, float]:
+    """Places at the top of the line for this many jobs that are still to come: (the first, the step to the next). For
+    a user who is not root, the top is ahead of their own jobs only."""
+    from . import users
+    w = users.current()
+    with _lock:
+        if w and not w.root:
+            r = c.execute(f"SELECT MIN(position) FROM queue WHERE user = ? AND state = '{JOB.WAITING}'", (w.user["id"],)).fetchone()[0]
+            if r is None:
+                return _bottom(c), 1.0
+            prev = c.execute(f"SELECT MAX(position) FROM queue WHERE state = '{JOB.WAITING}' AND position < ?", (r,)).fetchone()[0]
+            if prev is not None:
+                step = (r - prev) / (n + 1)
+                return prev + step, step
+            return r - n, 1.0
+        return _top(c) - n + 1, 1.0
+
+
 def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None, front: bool = False, source: str = "ComfyShelf",
         after: str | None = None, also: Callable[[str], None] | None = None, inputs: list[tuple[str, str]] | None = None,
         lane: str | None = None, task: str | None = None) -> str:
@@ -213,6 +259,11 @@ def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None,
                 prev = c.execute(f"SELECT MAX(position) FROM queue WHERE state = '{JOB.WAITING}' AND position < ?", (r,)).fetchone()[0]
                 front, at = False, (r - 1.0 if prev is None else (prev + r) / 2)
     pid = str(uuid.uuid4())
+    line = getattr(_many, "line", None)
+    if line is not None:
+        given = line.next()
+        at = at if given is None else given
+        line.ids.append(pid)
     ex = dict(extra or {})
     if workflow is not None:  # beside what the extra carries already (made.py's description)
         ex["extra_pnginfo"] = {**(ex.get("extra_pnginfo") or {}), "workflow": workflow}

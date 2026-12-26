@@ -131,7 +131,7 @@ def test_submit_then_queued_then_done_then_scanned(env):
     row = _template()
     res = generate.submit(c, row, {"seed_mode": "list", "seed_spec": "1-3, 123456"}, client)
     jobqueue.tick(db.connect(), client)  # the queue's worker, woken by the new jobs
-    assert res["sent"] == 3 and res["skipped_existing"] == 1 and len(fc.received) == 1  # queued here; the engine gets one at a time
+    assert res["sent"] == 3 and res["skipped"] == 1 and len(fc.received) == 1  # queued here; the engine gets one at a time
     # the same request again: everything is queued or done already
     again = generate.plan(c, row, {"seed_mode": "list", "seed_spec": "1-3"})
     assert again["send"] == [] and sorted(again["queued"]) == [1, 2, 3]
@@ -167,7 +167,7 @@ def test_comfy_rejection_is_reported(env):
     fc.reject = {"error": {"message": "Prompt outputs failed validation"}, "node_errors": {"1": {"class_type": "CheckpointLoaderSimple", "errors": [{"message": "Value not in list", "details": "ckpt_name: 'x' not in [...]"}]}}}
     res = generate.submit(db.connect(), _template(), {"seed_mode": "list", "seed_spec": "77"}, client)
     jobqueue.tick(db.connect(), client)  # the queue's worker, woken by the new jobs
-    assert res["sent"] == 1 and res["error"] is None  # queued: queueing asks the engine nothing
+    assert res["sent"] == 1 and not res["failed"]  # queued: queueing asks the engine nothing
     r = db.connect().execute("SELECT state, error FROM queue").fetchone()
     assert r["state"] == "failed" and "Value not in list" in r["error"]  # handed over by the worker, refused: failed in the Queue, with why
 

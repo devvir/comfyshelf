@@ -549,7 +549,7 @@ test('a new task for many images: what they share or Varies; a change goes to al
     const go = dialog.getByRole('button', { name: `Queue ${want.send} jobs` });
     await expect(go).toBeVisible();
     await go.click();
-    await expect(page.getByText(`${want.send} jobs queued`)).toBeVisible();
+    await expect(page.getByText(`${ids.length} images accepted.`)).toBeVisible();
     const q = await (await request.get('/api/queue', { params: { limit: 500 } })).json();
     const mine = q.pending.slice(-want.send);
     expect(mine.every((j: { steps: number; positive: string }) => j.steps === 12 && j.positive.includes('golden hour'))).toBe(true);
@@ -1271,7 +1271,7 @@ test('inspect: what runs on this hardware is picked, the rest says why; a run se
   await request.post('/api/test/engine?paused=false&seconds=0.2');
   try {
     await queue.click();
-    await expect(page.getByText('1 image queued for Inspect.')).toBeVisible();
+    await expect(page.getByText('1 image queued.')).toBeVisible();
     await expect.poll(async () => (await (await request.get('/api/images', { params: { checked: ['clean'] } })).json()).total, { timeout: 15_000 }).toBe(1);
     await details(cards(page).first());
     const panel = page.locator('[data-checker="counts"]').filter({ hasText: 'No flaws found' });
@@ -1281,7 +1281,7 @@ test('inspect: what runs on this hardware is picked, the rest says why; a run se
     await cards(page).first().click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Inspect...' }).click();
     await queue.click();
-    await expect(page.getByText('0 images queued for Inspect. 1 image skipped.')).toBeVisible();
+    await expect(page.getByText('0 images queued. 1 skipped.')).toBeVisible();
     // other settings: one question; keeping the results queues nothing, checking again queues the image
     const counts = win.locator('[data-checker="counts"]');
     await counts.getByText('Options').click();
@@ -1295,13 +1295,13 @@ test('inspect: what runs on this hardware is picked, the rest says why; a run se
     const kept = answer(false);
     await q.getByRole('button', { name: 'Keep results' }).click();
     expect((await (await kept).json()).sent).toBe(0);
-    await expect(page.getByText('0 images queued for Inspect. 1 image skipped.').last()).toBeVisible();
+    await expect(page.getByText('0 images queued. 1 skipped.').last()).toBeVisible();
     await request.post('/api/test/engine?paused=true');  // (the job stays at work: its side panel is looked at)
     await queue.click();
     const checked = answer(true);
     await q.getByRole('button', { name: 'Check again' }).click();
     expect((await (await checked).json()).sent).toBe(1);
-    await expect(page.getByText('1 image queued for Inspect.').last()).toBeVisible();
+    await expect(page.getByText('1 image queued.').last()).toBeVisible();
     // the job's side panel, from the Queue: an Inspect job has no model or prompt to show. It says which file it
     // looks at (to open it from there), and each checker with its settings and how far it is
     await expect(win).toHaveCount(0);  // queued: the window closes by itself
@@ -2615,7 +2615,7 @@ test('Convert to video, several pictures: one video from all of them, in the ord
   await expect.poll(srcs).toEqual([b, a, c]);
   await prompt.fill('The man in picture 1 waves.');
   let sent: { image_ids: number[] } | null = null;
-  await page.route('**/api/apply', async r => { if (r.request().method() !== 'POST') return r.fallback(); sent = r.request().postDataJSON(); await r.fulfill({ json: { sent: 1, skipped: 0 } }); });
+  await page.route('**/api/apply', async r => { if (r.request().method() !== 'POST') return r.fallback(); sent = r.request().postDataJSON(); await r.fulfill({ json: { sent: 1, adding: 0, skipped: 0, failed: 0, reasons: [], prompt_ids: [] } }); });
   await w.getByRole('button', { name: 'Queue', exact: true }).click();
   await expect(w).toHaveCount(0);
   const { items } = await (await page.request.get('/api/images?limit=200')).json() as { items: { id: number; thumb: string }[] };
@@ -2670,7 +2670,7 @@ test('Fix face: the face is clicked on the first frame before it can be queued; 
   await page.route(/\/api\/apply$/, async r => {
     if (r.request().method() !== 'POST') return r.fallback();
     sent = r.request().postDataJSON();
-    await r.fulfill({ json: { sent: 1, skipped: 0 } });
+    await r.fulfill({ json: { sent: 1, adding: 0, skipped: 0, failed: 0, reasons: [], prompt_ids: [] } });
   });
   const asked: string[] = [];  // who a click picks: SAM3's answer, the frame with the rest dimmed
   await page.route(/\/api\/apply\/\d+\/picked$/, async r => { asked.push(r.request().postDataJSON().points); await r.fulfill({ json: { prompt_id: 'pick1' } }); });
@@ -2742,7 +2742,7 @@ test("a video's Extend and Enhance menus: the templates that work on a video, ea
   await page.route(/\/api\/apply$/, async r => {
     if (r.request().method() !== 'POST') return r.fallback();
     sent = r.request().postDataJSON();
-    await r.fulfill({ json: { sent: 1, skipped: 0 } });
+    await r.fulfill({ json: { sent: 1, adding: 0, skipped: 0, failed: 0, reasons: [], prompt_ids: [] } });
   });
   await page.route(/\/api\/images\/\d+\/artifacts$/, r => r.fulfill({ json: [  // made by extending another video
     { id: 77, kind: 'extended', label: 'Before extending', ord: 1, file: '/clip.webm', thumb: '/clip.webm', width: 64, height: 64 }] }));
@@ -2876,7 +2876,7 @@ test("a picture's Enhance menu has Restore photograph, and its result offers Ret
   await page.route(/\/api\/apply$/, async r => {
     if (r.request().method() !== 'POST') return r.fallback();
     sent = r.request().postDataJSON();
-    await r.fulfill({ json: { sent: 1, skipped: 0 } });
+    await r.fulfill({ json: { sent: 1, adding: 0, skipped: 0, failed: 0, reasons: [], prompt_ids: [] } });
   });
   await page.goto('/#tab=gallery');
   await reloadList(page);  // the list read again, through the answers above

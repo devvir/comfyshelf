@@ -60,8 +60,3 @@ class ApplySettings(Out):
     missing: list[Missing]  # model files the engine lacks, with where to get them
     seed: int | None = None  # the seed of the try made again (Retry): "This same seed"
     archived: list[Stored] = []  # model files it would load from the archive or backup (slower this time, brought back after)
-
-
-class Applied(Out):
-    sent: int      # jobs queued
-    skipped: int   # files of another kind, or gone

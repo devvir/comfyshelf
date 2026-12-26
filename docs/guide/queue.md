@@ -51,6 +51,17 @@ click opens New task from the job.
 | Remove duplicates | **Remove N duplicates**. A job that repeats a job ahead of it is marked *repeat* |
 | Give a collection and tags | **Attributes...** |
 
+**The running jobs** are at the top, one line each. The line fills as its job goes on, and says the step and about how
+long is left. Its icons show what the job does and why it was taken ahead of others. Click the line, or tap it, for the
+rest: the model and settings, the card it runs on, its side panel and **Cancel**. On a computer the lines are open to
+begin with, on a phone they are closed, and each stays as you left it on that device.
+
+**Many files at once.** Generating, converting, enhancing, extending or inspecting many files does not make you wait.
+The window closes at once, and the jobs are added to the queue in the background, a few at a time. The first ones can
+run while the rest are still being added. The Queue tab says how many files are left. **Stop adding** leaves out the
+files that are left and keeps the jobs already added. Clearing the queue also stops adding. A restart of ComfyShelf
+does not: the jobs go on being added.
+
 The list shows 100 jobs per page. Selecting, filtering and grouping cover the whole queue.
 
 ### Filtering

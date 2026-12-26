@@ -14,6 +14,7 @@ from app import db, prefs  # noqa: E402
 from app.inspection import BY_ID  # noqa: E402
 from app.inspection.fit import best, fit  # noqa: E402
 from app.inspection.store import combined  # noqa: E402
+from tests.asking import ask  # noqa: E402
 from tests.samples import make_demo  # noqa: E402
 
 MA, VISION, COUNTS = BY_ID["magicassessor"], BY_ID["vision"], BY_ID["counts"]
@@ -254,7 +255,7 @@ def test_a_run_sets_checked_flaws_and_what_was_said(app, monkeypatch):
         assert set(last["checkers"]) == {"counts", "magicassessor"} and last["checkers"]["magicassessor"]["options"]["people_only"] is True
         # the same checkers with the same settings: they looked already, nothing is queued
         same = c.post("/api/inspect", json={**run, "checkers": [{"id": "counts"}, {"id": "magicassessor", "options": {"people_only": True}}]}).json()
-        assert (same["sent"], same["checked"], same["ask"]) == (0, 1, None), same
+        assert (same["sent"], same["skipped"], same["ask"]) == (0, 1, None), same
         # MagicAssessor with other settings: asked once, nothing queued until answered; Counts looked already either way
         changed = {**run, "rule": "all", "checkers": [{"id": "counts"}, {"id": "magicassessor", "options": {"max_tokens": 1024}}]}
         asked = c.post("/api/inspect", json=changed).json()
@@ -268,7 +269,7 @@ def test_a_run_sets_checked_flaws_and_what_was_said(app, monkeypatch):
         assert [x[0] for x in db.connect().execute("SELECT lane FROM queue WHERE state = 'waiting'")] == ["side"]  # Counts alone: the side engines'
         _done(c)
         kept = c.post("/api/inspect", json={**changed, "again": False}).json()
-        assert (kept["sent"], kept["checked"]) == (0, 1), kept  # the earlier results stand
+        assert (kept["sent"], kept["skipped"]) == (0, 1), kept  # the earlier results stand
         r = c.post("/api/inspect", json={**changed, "again": True}).json()
         assert r["sent"] == 1, r
         sent = c.get("/api/queue").json()
@@ -370,10 +371,10 @@ def test_several_images_go_in_one_job_and_each_gets_its_own_results(app, monkeyp
     ids = [it["id"] for it in items]
     run = {"image_ids": ids, "checkers": [{"id": "counts"}]}
     fc.inspect_answers["counts"] = {"people": 1, "hands": 3, "faces": 1, "boxes": {}}
-    r = c.post("/api/inspect", json={**run, "again": True}).json()
+    r = ask(c, "/api/inspect", {**run, "again": True})
     n = r["sent"]
-    assert r["jobs"] == 1 and n >= 2 and n + r["checked"] == len(ids), r  # (one checked earlier with these settings is left out)
-    row = db.connect().execute("SELECT graph, inputs, lane FROM queue WHERE state = 'waiting'").fetchone()
+    assert len(r["prompt_ids"]) == 1 and n >= 2 and n + r["skipped"] == len(ids), r  # (one checked earlier with these settings is left out)
+    row = db.connect().execute("SELECT graph, inputs, lane FROM queue WHERE id = ?", r["prompt_ids"]).fetchone()
     graph = json.loads(row["graph"])
     assert sorted(k for k, v in graph.items() if v["class_type"] == "LoadImage") == [f"{k}.image" for k in range(n)]
     assert len(json.loads(row["inputs"])) == n and row["lane"] == "side"
@@ -382,8 +383,8 @@ def test_several_images_go_in_one_job_and_each_gets_its_own_results(app, monkeyp
     for i in ids:
         got = c.get(f"/api/images/{i}").json()
         assert got["attrs"]["flaws"]["value"] == ["hands"], got["attrs"]
-    again = c.post("/api/inspect", json=run).json()
-    assert (again["sent"], again["checked"]) == (0, len(ids)), again
+    again = ask(c, "/api/inspect", run)
+    assert (again["sent"], again["skipped"]) == (0, len(ids)), again
 
 
 def test_inspect_jobs_queued_before_lanes_get_theirs():

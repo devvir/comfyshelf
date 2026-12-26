@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from .. import comfy, context, db, may, schemas as S, users
+from .. import comfy, context, db, may, orders, schemas as S, users
 from ..generate import GenError
 from ..inspection import jobs
 
@@ -77,7 +77,12 @@ def download(body: DownloadIn):
 def submit(body: InspectIn):
     c = db.connect()
     try:
-        return jobs.submit(c, body.image_ids, body.model_dump(exclude={"image_ids"}), context.comfy_client)
+        request = body.model_dump(exclude={"image_ids", "front"})
+        jobs.save_last(request)  # the window starts from this run next time, whatever happens to its jobs
+        question = jobs.asks(c, body.image_ids, request)
+        if question:
+            return {"sent": 0, "adding": 0, "skipped": 0, "failed": 0, "reasons": [], "prompt_ids": [], "ask": question}
+        return {**orders.ask(c, "inspect", body.image_ids, request, body.front), "ask": None}
     except GenError as e:
         raise HTTPException(400, str(e)) from None
     except comfy.ComfyError as e:

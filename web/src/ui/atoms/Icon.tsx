@@ -2,11 +2,11 @@
 import {
   IconAdjustmentsHorizontal, IconArrowNarrowDown, IconArrowNarrowUp, IconArrowsShuffle, IconBell, IconClock, IconDots, IconFrame, IconGripVertical, IconZoomCheck, IconLayoutAlignTop, IconPalette, IconPlayerSkipForward, IconSitemap, IconTrash, IconMap, IconLink, IconLinkOff, IconHandStop, IconMaximize, IconPointer, IconArrowBackUp, IconArrowForwardUp, IconChevronLeft, IconChevronRight, IconCopy, IconFolderOpen, IconFolderShare,
   IconCompass, IconDownload, IconFilter, IconFolders, IconHome, IconListDetails, IconLock, IconMinus, IconPhoto, IconPin, IconPinnedFilled, IconSquareCheck, IconTool, IconUsers, IconVectorBezier2, IconPlayerPause, IconPlayerPlay, IconPlayerStop, IconPlugConnected, IconPlus, IconRefresh, IconTerminal2, IconWand, IconSparkles, IconX, type IconProps,
-  IconLayoutSidebarRight, IconArrowBarToUp, IconExternalLink, IconReplace, IconHelp, IconMovie, IconUserCircle,
+  IconLayoutSidebarRight, IconArrowBarToUp, IconExternalLink, IconReplace, IconHelp, IconMovie, IconUserCircle, IconCpu, IconAlertTriangle,
 } from '@tabler/icons-react';
 
 const ICONS = {
-  top: IconArrowBarToUp,
+  top: IconArrowBarToUp, chip: IconCpu, warn: IconAlertTriangle,
   scan: IconRefresh, move: IconFolderShare, log: IconTerminal2, settings: IconAdjustmentsHorizontal, close: IconX,
   prev: IconChevronLeft, next: IconChevronRight, copy: IconCopy, all: IconArrowBackUp, open: IconFolderOpen,
   plus: IconPlus, minus: IconMinus, pause: IconPlayerPause, play: IconPlayerPlay, stop: IconPlayerStop, comfy: IconPlugConnected, library: IconFolders, gallery: IconPhoto,

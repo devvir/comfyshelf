@@ -124,7 +124,7 @@ def test_an_image_in_the_trash_is_not_made_again(lib):
     try:
         p = generate.plan_many(c, same, client.known(generate.LISTS), shelf)
         assert (p["send"], p["exist"], p["trashed"]) == (0, 0, 1)
-        assert generate.submit_many(c, same, client.known(generate.LISTS), shelf)["skipped_trashed"] == 1
+        assert generate.submit_many(c, same, client.known(generate.LISTS), shelf)["skipped"] == 1
     finally:
         c.execute("UPDATE images SET missing = ? WHERE id = ?", (int(IMG.PRESENT), iid))
         c.commit()
