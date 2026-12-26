@@ -25,9 +25,9 @@ export default defineConfig({
     // a tunnel's host name (ngrok, Tailscale) is let through like the machine's own; who gets in is the API's to decide (app/access.py)
     allowedHosts: ['.ngrok-free.app', '.ngrok-free.dev', '.ngrok.app', '.ngrok.dev', '.ngrok.io', '.ts.net', ...(process.env.ALLOWED_HOSTS || '').split(',').filter(Boolean)],
     proxy: { '/api': api, '/file': api, '/thumb': api, '/preview': api, '/frame': api },
-    fs: { allow: ['.', '../docs'] },  // Help's pages are beside the page's folder
+    fs: { allow: ['.', '../docs', '../extensions'] },  // Help's pages are beside the page's folder, and so are the extensions (their unit tests)
   },
   // the built page, served as nginx serves it in Docker (PW_BUNDLE=1 npx playwright test: the browser tests on what ships)
   preview: { host: '127.0.0.1', strictPort: true, proxy: { '/api': api, '/file': api, '/thumb': api, '/preview': api, '/frame': api } },
-  test: { environment: 'jsdom', exclude: [...configDefaults.exclude, 'e2e/**', 'shots/**'] },
+  test: { environment: 'jsdom', include: [...configDefaults.include, '../extensions/*/tests/**/*.test.ts'], exclude: [...configDefaults.exclude, 'e2e/**', 'shots/**'] },
 });

@@ -1,7 +1,7 @@
 // A movie's script as it is written on the page (page/draft.ts).
 import { expect, test } from 'vitest';
-import { divided, identified, newMember, newScene, newShot, renamed, type Draft } from '../../../../extensions/movies/page/draft';
-import type { Movie } from '../../../../extensions/movies/page/types';
+import { divided, identified, newMember, newScene, newShot, renamed, type Draft } from '../page/draft';
+import type { Movie } from '../page/types';
 
 const draft = (x: Partial<Draft>): Draft => ({ title: '', story: '', look: '', language: 'en', path: '', settings: {}, music: false, keep: false, cast: [], scenes: [], ...x });
 
