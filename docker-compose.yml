@@ -79,7 +79,7 @@ services:
       MODELS3_ID: ${MODELS3_ID:-}
       MODELS3_ROLE: ${MODELS3_ROLE:-}
       SHELF_TOKEN: ${SHELF_TOKEN:?run ./shelf}  # sent to the engines, the builder, HADM and the editor (app/shelf_token.py)
-      EDITOR_URL: http://127.0.0.1:${EDITOR_PORT:-8867}   # the video editor (app/routes/editor.py)
+      EDITOR_URL: http://127.0.0.1:${EDITOR_PORT:-8867}   # the video editor (extensions/editor/server.py)
     volumes:
       - ${DATA_FOLDER:-.}/output:/comfyui/output       # your data: here, or in DATA_FOLDER (./shelf data)
       - ${DATA_FOLDER:-.}/input:/comfyui/input
@@ -111,11 +111,11 @@ services:
     depends_on: [engine]
     restart: unless-stopped
 
-  # The video editor (editor/): a service of its own, reached only through the API (/api/editor). It reads the videos
+  # The video editor (extensions/editor/service): a service of its own, reached only through the API (/api/x/editor). It reads the videos
   # and pictures of the output folder, and writes exported videos into a space's staging folder, which the API files
   # from. Its projects and preview cache stay in .shelf/editor. The image runs the editor's tests as it is built.
   editor:
-    build: ./editor
+    build: ./extensions/editor/service
     image: comfyshelf-editor:latest
     container_name: comfyshelf-editor
     user: "${PUID:-1000}:${PGID:-1000}"
@@ -170,7 +170,7 @@ services:
   web:
     build:
       context: ./web
-      additional_contexts: { docs: ./docs, editor: ./editor/web }   # Help's pages; the video editor's page
+      additional_contexts: { docs: ./docs }   # Help's pages
     image: comfyshelf-web:latest
     container_name: comfyshelf-web
     network_mode: host

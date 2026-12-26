@@ -5,8 +5,8 @@ import type { Hit } from '../src/docs';
 
 const root = document.body.dataset.root ?? './';
 const box = document.querySelector<HTMLInputElement>('[data-search]')!, list = document.querySelector<HTMLElement>('[data-hits]')!;
-let docs: Promise<typeof import('../src/docs')> | null = null;
-const read = () => docs ??= import('../src/docs');
+let docs: Promise<typeof import('./docs')> | null = null;
+const read = () => docs ??= import('./docs');
 
 function row(h: Hit): HTMLElement {
   const a = document.createElement('a'), where = document.createElement('b'), words = document.createElement('span');

@@ -7,7 +7,8 @@ order: 33
 # The menu, Tools and Library
 
 The tabs along the top are Start, Gallery, Queue, Canvas and Explore. Everything else is in the menu behind the
-avatar at the top right. The icons beside it open the video editor and Movies.
+avatar at the top right. The icons beside it open the [video editor](../../extensions/editor/docs/editor.md)
+and [Movies](../../extensions/movies/docs/movies.md).
 
 ## The menu
 

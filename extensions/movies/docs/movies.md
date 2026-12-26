@@ -110,7 +110,7 @@ in the gallery. Deleting a movie in **All movies** deletes its script, and never
 ## Music
 
 Music would start anew with every scene, so scenes are made without it unless you turn **Music** on in the settings. For
-one track over the whole movie, open the movie in the [video editor](../../../docs/guide/editor.md) and add the track
+one track over the whole movie, open the movie in the [video editor](../../editor/docs/editor.md) and add the track
 there.
 
 ## Another way

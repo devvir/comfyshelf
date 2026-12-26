@@ -14,7 +14,6 @@
     "skipLibCheck": true,
     "noEmit": true,
     "types": ["vite/client", "node"],
-    // the video editor's page (editor/web, a package of its own) uses this app's React: one React, whatever is installed there
     // an extension's page code (../extensions/*/page) imports 'comfyshelf' and React, and nothing else of the page's
     "paths": {
       "comfyshelf": ["./src/extension/index.ts"],

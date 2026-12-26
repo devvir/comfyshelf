@@ -1,0 +1,7 @@
+{
+  "id": "editor",
+  "label": "Video editor",
+  "version": "1.0.0",
+  "description": "Cuts and joins videos on a timeline, with transitions, titles, colour and sound.",
+  "api": 1
+}

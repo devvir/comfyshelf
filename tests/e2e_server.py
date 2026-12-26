@@ -277,14 +277,14 @@ def offline() -> None:
 
 
 def editor_world() -> None:
-    """The video editor (editor/) beside the API, as ./shelf runs it, when this machine can render with it (melt and
+    """The video editor (extensions/editor) beside the API, as ./shelf runs it, when this machine can render with it (melt and
     ffmpeg installed): its folder is the demo library's. The Editor tab's tests skip themselves without it."""
     import shutil
     import socket
     import threading
     if not (shutil.which("melt") and shutil.which("ffmpeg")):
         return
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "editor"))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "extensions/editor/service"))
     import uvicorn
     from reel.main import app_from_env
     app = app_from_env({"REEL_DATA": str(TMP / "editor"), "REEL_FOLDERS": f"output={TMP / 'images'}", "REEL_DELIVER": "output"})

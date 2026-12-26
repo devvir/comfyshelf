@@ -14,7 +14,6 @@ services:
     build:
       context: ./web
       dockerfile: docker/Dockerfile.dev
-      additional_contexts: { editor: ./editor/web }
     image: comfyshelf-web-dev:latest
     environment:
       WEB_HOST: ${WEB_HOST:-127.0.0.1}
@@ -23,9 +22,6 @@ services:
       - ./web:/web
       - ./docs:/docs:ro   # Help's pages, beside the page's folder as in the repository
       - web_dev_modules:/web/node_modules   # the container's packages, not the host's
-      - ./editor/web:/editor/web:ro         # the video editor's page, a package of its own
-      - editor_dev_modules:/editor/node_modules   # its packages: beside the read-only mount, not inside it
 
 volumes:
   web_dev_modules:
-  editor_dev_modules:

@@ -1,11 +1,12 @@
 // The gallery's files as the editor's media.
-import { client, ok } from '../../api/client';
-import { pick } from '../picker/picking';
+import { call, pick } from 'comfyshelf';
 
-/** The editor's media ids for images of the gallery, in the order given (those it cannot read are left out). */
+export const API = '/api/x/editor';
+
+/** The editor's media ids for files of the gallery, in the order given (those it cannot read are left out). */
 export async function mediaFor(ids: number[]): Promise<string[]> {
   if (!ids.length) return [];
-  const map = await ok(client.GET('/api/editor-media', { params: { query: { ids: ids.join(',') } } })) as Record<string, string>;
+  const map = await call<Record<string, string>>('GET', `${API}/media?ids=${ids.join(',')}`);
   return ids.map(i => map[String(i)]).filter(Boolean);
 }
 

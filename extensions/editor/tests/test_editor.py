@@ -1,4 +1,4 @@
-"""The video editor reached through the API (app/routes/editor.py), with a stand-in for the editor that records what it
+"""The video editor reached through the API (server.py), with a stand-in for the editor that records what it
 is sent: each space edits its own projects, with its own media only, and an export is filed into its space."""
 import json
 import threading
@@ -61,23 +61,23 @@ def test_each_space_edits_its_own_projects_with_its_own_media(editor):
         c.commit()
         try:
             mine, theirs = (c.execute("SELECT id FROM images WHERE sha256 = ?", (s,)).fetchone()["id"] for s in ("ed1", "ed2"))
-            assert client.get("/api/editor-media", params={"ids": f"{mine},{theirs}"}).json() == {str(mine): "output:trip/a.mp4"}
+            assert client.get("/api/x/editor/media", params={"ids": f"{mine},{theirs}"}).json() == {str(mine): "output:trip/a.mp4"}
 
-            assert client.post("/api/editor/v1/projects", json={"name": "Trip", "sources": ["output:trip/a.mp4"]}).json() == {"ok": True}
+            assert client.post("/api/x/editor/v1/projects", json={"name": "Trip", "sources": ["output:trip/a.mp4"]}).json() == {"ok": True}
             assert editor[-1] == {"method": "POST", "path": "/v1/projects", "space": "0", "body": {"name": "Trip", "sources": ["output:trip/a.mp4"]}}
-            refused = [client.post("/api/editor/v1/projects", json={"sources": ["output:editor-other/b.mp4"]}),
-                       client.post("/api/editor/v1/projects/p/edits", json={"edits": [{"edit": "insert", "media": "output:../secret.mp4"}]}),
-                       client.get("/api/editor/v1/media/facts", params={"id": "output:editor-other/b.mp4"})]
+            refused = [client.post("/api/x/editor/v1/projects", json={"sources": ["output:editor-other/b.mp4"]}),
+                       client.post("/api/x/editor/v1/projects/p/edits", json={"edits": [{"edit": "insert", "media": "output:../secret.mp4"}]}),
+                       client.get("/api/x/editor/v1/media/facts", params={"id": "output:editor-other/b.mp4"})]
             assert [r.status_code for r in refused] == [404, 404, 404] and len(editor) == 1
 
-            client.post("/api/editor/v1/projects/p/export", json={"name": "Cut", "folder": "elsewhere"})
+            client.post("/api/x/editor/v1/projects/p/export", json={"name": "Cut", "folder": "elsewhere"})
             slug = c.execute("SELECT slug FROM profiles WHERE id = 0").fetchone()["slug"]
             assert editor[-1]["body"] == {"name": "Cut", "folder": f".staging/{slug}"}  # whatever the page asked
-            client.post("/api/editor/v1/projects/p/frames", json={"at": 12})
+            client.post("/api/x/editor/v1/projects/p/frames", json={"at": 12})
             assert editor[-1]["body"] == {"at": 12, "folder": f".staging/{slug}"}
 
-            assert client.get("/api/editor/v1/projects/missing").status_code == 404
-            assert client.get("/api/editor/v1/events").text == "event: job\ndata: {}\n\n"
+            assert client.get("/api/x/editor/v1/projects/missing").status_code == 404
+            assert client.get("/api/x/editor/v1/events").text == "event: job\ndata: {}\n\n"
         finally:
             c.execute("DELETE FROM images WHERE sha256 IN ('ed1', 'ed2')")
             c.execute("DELETE FROM profiles WHERE slug = 'editor-other'")
@@ -88,7 +88,7 @@ def test_without_the_editor_running_the_page_is_told(monkeypatch):
     import app.web as web
     monkeypatch.setenv("EDITOR_URL", "http://127.0.0.1:9")
     with TestClient(web.app) as client:
-        r = client.get("/api/editor/v1/projects")
+        r = client.get("/api/x/editor/v1/projects")
     assert r.status_code == 503 and "not running" in r.json()["detail"]
 
 
@@ -98,10 +98,10 @@ def test_a_closed_event_stream_leaves_no_thread_waiting(editor, monkeypatch):
     import asyncio
     from types import SimpleNamespace
 
-    from app.routes import editor as route
-    monkeypatch.setattr(route, "db", SimpleNamespace(connect=lambda: None))
-    monkeypatch.setattr(route, "users", SimpleNamespace(profile_id=lambda: 7))
-    monkeypatch.setattr(route, "WAITING", route.ThreadPoolExecutor(2, "few"))
+    from app import extensions, services
+    route = next(e for e in extensions.every() if e.id == "editor").code
+    monkeypatch.setattr(route, "spaces", SimpleNamespace(current=lambda: 7))
+    monkeypatch.setattr(services, "WAITING", services.ThreadPoolExecutor(2, "few"))
 
     class Asked:
         method, headers, url = "GET", {}, SimpleNamespace(query="")
@@ -111,7 +111,7 @@ def test_a_closed_event_stream_leaves_no_thread_waiting(editor, monkeypatch):
 
     async def go():
         for _ in range(6):  # three times the threads there are
-            stream = (await asyncio.wait_for(route.editor("v1/events", Asked()), 5)).body_iterator
+            stream = (await asyncio.wait_for(route.editor("events", Asked()), 5)).body_iterator
             assert b"event: job" in await asyncio.wait_for(anext(stream), 5)
             waiting = asyncio.ensure_future(anext(stream))  # the page listens, and closes it
             await asyncio.sleep(0.05)

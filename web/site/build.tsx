@@ -3,7 +3,7 @@
 // Links are relative, so the site works wherever it is put: a domain, a folder of one, or opened from the disk's server.
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ReactNode } from 'react';
-import { groups, imageUrl, type Page, pages, slug, target } from '../src/docs';
+import { groups, imageUrl, type Page, pages, slug, target } from './docs';
 import MarkdownView from '../src/ui/organisms/MarkdownView';
 import { Front } from './Front';
 
@@ -51,7 +51,7 @@ function Doc({ page, root }: { page: Page; root: string }) {
     <details className="menu" open><summary>Pages</summary><nav aria-label="Documentation">{groups.map(g => <section key={g.title}><h2>{g.title}</h2>
       <ul>{g.pages.map(p => <li key={p.id}><a href={linkTo(root, p.id)} aria-current={p === page ? 'page' : undefined}>{p.title}</a></li>)}</ul></section>)}</nav></details>
     <main id="main"><h1>{page.title}</h1>
-      <MarkdownView text={page.body} anchor={slug} image={src => { const u = imageUrl(src); return u && root + u; }} href={h => {
+      <MarkdownView text={page.body} anchor={slug} image={src => { const u = imageUrl(src, page); return u && root + u; }} href={h => {
         const t = target(page.id, h);
         return !t ? `${REPO}/blob/main/${h.replace(/^(\.\.\/)+/, '')}` : 'web' in t ? t.web : linkTo(root, t.page, t.anchor);
       }} />

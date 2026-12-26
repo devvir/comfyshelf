@@ -7,7 +7,9 @@ extensions made for the one before are switched off with a sentence saying so. S
 purpose."""
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from pathlib import Path
+
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from . import events, may, media
@@ -17,10 +19,11 @@ from .attributes.types.text import by_name
 from .choosing import GenError as Refused  # what a kind of work raises when it cannot be done, with a sentence for the user
 from .db import connect as database
 from .orders import Outcome
+from .services import forward  # a request passed on to a service of the extension's own (app/services.py)
 from .workers import Loop
 
-__all__ = ["APIRouter", "Attribute", "BaseModel", "HTTPException", "Hooks", "Loop", "Module", "Outcome", "Refused", "Show", "Type", "attribute",
-           "by_name", "database", "events", "library", "may", "media", "queue", "spaces", "templates", "writing"]
+__all__ = ["APIRouter", "Attribute", "BaseModel", "HTTPException", "Hooks", "Loop", "Module", "Outcome", "Refused", "Request", "Show", "Type", "attribute",
+           "by_name", "database", "events", "forward", "library", "may", "media", "queue", "spaces", "templates", "writing"]
 
 
 class library:  # noqa: N801 - used as a module is: library.file(id)
@@ -35,6 +38,26 @@ class library:  # noqa: N801 - used as a module is: library.file(id)
         if r is None:
             raise HTTPException(404, "That file is no longer in the gallery.")
         return r
+
+    @staticmethod
+    def has(path) -> bool:
+        """Whether a file, by where it is, is of the space the request is in."""
+        from . import users
+        return database().execute("SELECT 1 FROM images WHERE path = ? AND profile = ? LIMIT 1", (str(path), users.profile_id())).fetchone() is not None
+
+    @staticmethod
+    def folders() -> tuple[Path, Path]:
+        """The output folder, and the one new files wait in until they are filed (arrivals): the only two the gallery's
+        files are in."""
+        from . import context
+        return context.settings.scan_dirs[0], context.settings.staging_dir
+
+    @staticmethod
+    def arrivals() -> Path:
+        """Where a program puts a finished file for it to be filed into the space the request is in."""
+        from . import context, users
+        slug = database().execute("SELECT slug FROM profiles WHERE id = ?", (users.profile_id(),)).fetchone()["slug"]
+        return context.settings.staging_dir / slug
 
     @staticmethod
     def files(ids) -> dict:

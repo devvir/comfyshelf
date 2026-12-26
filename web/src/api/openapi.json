@@ -18327,44 +18327,6 @@
     "summary": "Video Families"
    }
   },
-  "/api/editor-media": {
-   "get": {
-    "description": "The editor's ids for images of the gallery (ids: comma separated), those of the request's space that it can\nread: {image id: media id}.",
-    "operationId": "editor_media_api_editor_media_get",
-    "parameters": [
-     {
-      "in": "query",
-      "name": "ids",
-      "required": true,
-      "schema": {
-       "title": "Ids",
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {}
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Editor Media"
-   }
-  },
   "/api/engines": {
    "get": {
     "description": "Each engine: running a job, idle, set aside after failures of its own, or not answering. Its memory as last\nknown: the engines are asked again beside the request, for the next one (the page asks every few seconds).",
@@ -19568,6 +19530,53 @@
      }
     },
     "summary": "Switch Extension"
+   }
+  },
+  "/api/extensions/{id}/chunks/{name}": {
+   "get": {
+    "description": "A part of an extension's page code that page.js loads later. Its name changes with it.",
+    "operationId": "chunk_api_extensions__id__chunks__name__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Chunk"
    }
   },
   "/api/extensions/{id}/docs/{name}": {
@@ -26561,6 +26570,50 @@
      }
     },
     "summary": "Shelve"
+   }
+  },
+  "/api/x/editor/media": {
+   "get": {
+    "description": "The editor's ids for files of the gallery (ids: comma separated), those of the request's space that it can read:\n{file id: media id}.",
+    "operationId": "media_ids_api_x_editor_media_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "ids",
+      "required": true,
+      "schema": {
+       "title": "Ids",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "string"
+         },
+         "title": "Response Media Ids Api X Editor Media Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Media Ids"
    }
   },
   "/api/x/merge/videos": {

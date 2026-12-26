@@ -14,7 +14,7 @@ The same pages are in the app, under Documentation in the menu.
 - [Enhancing images](guide/enhance.md)
 - [Video](guide/video.md)
 - [Movies](../extensions/movies/docs/movies.md)
-- [Video editor](guide/editor.md)
+- [Video editor](../extensions/editor/docs/editor.md)
 
 ## Library
 
@@ -44,4 +44,4 @@ The same pages are in the app, under Documentation in the menu.
 - [Developing ComfyShelf](dev/development.md)
 - [Writing a template](dev/templates.md)
 - [Writing an extension](dev/extensions.md)
-- [The video editor module](dev/video-editor.md)
+- [The video editor module](../extensions/editor/docs/video-editor.md)

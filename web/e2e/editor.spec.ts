@@ -2,7 +2,7 @@
 // real frames (tests/e2e_server.py starts it when melt and ffmpeg are installed; without them these tests skip).
 import { expect, test, type APIRequestContext, type Page } from './fixtures';
 
-const editorUp = async (request: APIRequestContext) => (await request.get('/api/editor/v1/capabilities')).ok();
+const editorUp = async (request: APIRequestContext) => (await request.get('/api/x/editor/v1/capabilities')).ok();
 const videoCount = async (request: APIRequestContext) => (await (await request.get('/api/images?kind=videos&limit=100')).json()).items.length;
 
 /** Two videos of five seconds (8 frames a second), arrived in the gallery as the engine's do. */
@@ -137,7 +137,7 @@ test('a link to a project that is gone says so, and leads back to the projects',
 });
 
 const bar = (page: Page) => page.getByRole('banner').getByRole('tablist');
-const project = async (request: APIRequestContext, name: string) => (await (await request.post('/api/editor/v1/projects', { data: { name, sources: [] } })).json()).project.id as string;
+const project = async (request: APIRequestContext, name: string) => (await (await request.post('/api/x/editor/v1/projects', { data: { name, sources: [] } })).json()).project.id as string;
 
 test('work tabs: each project has its own beside the fixed ones; going elsewhere keeps it, a reload too, its cross closes it', async ({ page, request }) => {
   const [a, b] = [await project(request, 'Harbour'), await project(request, 'A walk by the river at night')];
@@ -166,8 +166,8 @@ test('work tabs: each project has its own beside the fixed ones; going elsewhere
   await expect(river).toHaveCount(0);
   await expect(page).not.toHaveURL(/tab=editor\/project_/);
   // closed, not deleted
-  expect((await (await request.get('/api/editor/v1/projects')).json()).some((p: { id: string }) => p.id === b)).toBe(true);
-  for (const id of [a, b]) await request.delete(`/api/editor/v1/projects/${id}`);
+  expect((await (await request.get('/api/x/editor/v1/projects')).json()).some((p: { id: string }) => p.id === b)).toBe(true);
+  for (const id of [a, b]) await request.delete(`/api/x/editor/v1/projects/${id}`);
 });
 
 test('on a phone, what is being worked on is behind one more button of the tab bar', async ({ page, request }) => {
@@ -189,7 +189,7 @@ test('on a phone, what is being worked on is behind one more button of the tab b
   await work.click();
   await page.getByRole('menu').getByText('Close Harbour').click();
   await expect(work).toContainText('River');
-  for (const id of [a, b]) await request.delete(`/api/editor/v1/projects/${id}`);
+  for (const id of [a, b]) await request.delete(`/api/x/editor/v1/projects/${id}`);
 });
 
 test('Ctrl+Tab goes round the tabs of the bar, the work tabs too', async ({ page, request }) => {
@@ -211,5 +211,5 @@ test('Ctrl+Tab goes round the tabs of the bar, the work tabs too', async ({ page
   }
   expect(new Set(seen).size).toBe(n);  // each once
   expect(seen[n - 1]).toBe(`editor/${id}`);  // round: back where it started
-  await request.delete(`/api/editor/v1/projects/${id}`);
+  await request.delete(`/api/x/editor/v1/projects/${id}`);
 });

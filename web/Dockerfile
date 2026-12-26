@@ -2,9 +2,6 @@
 # on to the API. Everything it needs is in the image: what runs is what was built.
 FROM node:22.24.0-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498 AS build
 WORKDIR /web
-# the video editor's page (editor/web, a package of its own, with its own dependencies; React is this app's)
-COPY --from=editor . /editor/web
-RUN cd /editor/web && npm ci --omit=dev --no-audit --no-fund
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .

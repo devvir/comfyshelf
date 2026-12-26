@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, it } from 'vitest';
 // @ts-expect-error -- a script, with no types of its own
-import { built, withPage } from '../../../scripts/extensions.mjs';
+import { built, current, withPage } from '../../../scripts/extensions.mjs';
 
 const root = resolve(import.meta.dirname, '../../../../extensions');
 
@@ -19,5 +19,5 @@ for (const id of withPage() as string[]) {
       }
     }
   });
-  it(`${id}: page.js is built from its source (npm run extensions)`, async () => expect(readFileSync(join(root, id, 'page.js'), 'utf8')).toBe(await built(id)), 60_000);
+  it(`${id}: page.js and chunks/ are built from its source (npm run extensions)`, async () => expect(current(id, await built(id))).toBe(true), 60_000);
 }

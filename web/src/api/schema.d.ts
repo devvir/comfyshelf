@@ -1231,27 +1231,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/editor-media": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Editor Media
-         * @description The editor's ids for images of the gallery (ids: comma separated), those of the request's space that it can
-         *     read: {image id: media id}.
-         */
-        get: operations["editor_media_api_editor_media_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/engines": {
         parameters: {
             query?: never;
@@ -1818,6 +1797,26 @@ export interface paths {
          * @description An installed extension, removed. What it kept in the database stays, and is there if it is installed again.
          */
         delete: operations["remove_extension_api_extensions__id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/chunks/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Chunk
+         * @description A part of an extension's page code that page.js loads later. Its name changes with it.
+         */
+        get: operations["chunk_api_extensions__id__chunks__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4219,6 +4218,27 @@ export interface paths {
          * @description Copy an opened workflow into the shelf, as one of its family's workflows.
          */
         put: operations["shelve_api_workflows_shelve_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/x/editor/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Media Ids
+         * @description The editor's ids for files of the gallery (ids: comma separated), those of the request's space that it can read:
+         *     {file id: media id}.
+         */
+        get: operations["media_ids_api_x_editor_media_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -11837,37 +11857,6 @@ export interface operations {
             };
         };
     };
-    editor_media_api_editor_media_get: {
-        parameters: {
-            query: {
-                ids: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_engines_api_engines_get: {
         parameters: {
             query?: never;
@@ -12757,6 +12746,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chunk_api_extensions__id__chunks__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -16871,6 +16892,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Shelved"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    media_ids_api_x_editor_media_get: {
+        parameters: {
+            query: {
+                ids: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
                 };
             };
             /** @description Validation Error */

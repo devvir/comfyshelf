@@ -12,7 +12,7 @@ When the video is ready, export it and it appears in your gallery.
 
 Your videos are never changed. A project only records what to do with them, and every step can be undone.
 
-![The video editor, with three clips on the timeline](../images/editor.webp)
+![The video editor, with three clips on the timeline](images/editor.webp)
 
 ## Starting a project
 

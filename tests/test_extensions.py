@@ -156,7 +156,7 @@ def packed(d):
     b = io.BytesIO()
     with zipfile.ZipFile(b, "w") as z:
         for f in sorted(d.rglob("*")):
-            if f.is_file() and "__pycache__" not in f.parts and f.relative_to(d).parts[0] not in ("page", "tests"):
+            if f.is_file() and "__pycache__" not in f.parts and f.relative_to(d).parts[0] not in ("page", "tests", "web", "service"):
                 z.write(f, f"{{d.name}}-main/{{f.relative_to(d)}}")
     return b.getvalue()
 ours = {[str(d) for d in OURS]!r}

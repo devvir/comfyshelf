@@ -24,6 +24,16 @@ def _shown(e: extensions.Extension) -> dict:
             "docs": [f"/api/extensions/{e.id}/docs/{d.relative_to(e.dir / 'docs').as_posix()}?v={d.stat().st_mtime_ns:x}" for d in _docs(e)] if runs else []}
 
 
+@router.get("/api/extensions/{id}/chunks/{name}")
+def chunk(id: str, name: str):
+    """A part of an extension's page code that page.js loads later. Its name changes with it."""
+    e = next((e for e in extensions.every() if e.id == id and e.on), None)
+    f = e.dir / "chunks" / name if e else None
+    if f is None or f.suffix != ".js" or not f.is_file() or f.parent.resolve() != (e.dir / "chunks").resolve():
+        raise HTTPException(404, "no such page code")
+    return FileResponse(f, media_type="text/javascript", headers={"Cache-Control": "private, max-age=31536000, immutable"})
+
+
 DOCS = {".md": "text/markdown", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg"}
 
 

@@ -6,7 +6,7 @@ order: 93
 
 # The video editor module
 
-The video editor in `editor/` is a module of its own: its own service, its own page and its own image. It knows
+The video editor in `extensions/editor/` is a module of its own: its own service, its own page and its own image. It knows
 nothing of ComfyShelf. Everything it needs from outside comes in through interfaces it defines itself, and the rest
 of ComfyShelf talks to it only through its HTTP API and its page component. Inside, it can change freely without a
 line outside it changing.
@@ -18,15 +18,15 @@ part of ComfyShelf the same way.
 
 | Folder | Holds | May use |
 |---|---|---|
-| `editor/reel/domain/` | What an edit is: projects, tracks, clips, transitions, effects, and every change to them | Only itself and the standard library |
-| `editor/reel/ports.py` | What the editor needs from outside, as interfaces it defines | The domain |
-| `editor/reel/service.py` | The use cases: projects, edits, undo, previews, exports, shot detection | The domain and the ports |
-| `editor/reel/adapters/` | The ports made real: MLT, FFmpeg, PySceneDetect, SQLite, folders | Their tools, the ports and the domain |
-| `editor/reel/api.py` | The service over HTTP (version 1) | The service |
-| `editor/reel/main.py` | The one place that builds everything from settings | Everything |
-| `editor/web/` | The page: one React component a host mounts | React and hls.js |
+| `service/reel/domain/` | What an edit is: projects, tracks, clips, transitions, effects, and every change to them | Only itself and the standard library |
+| `service/reel/ports.py` | What the editor needs from outside, as interfaces it defines | The domain |
+| `service/reel/service.py` | The use cases: projects, edits, undo, previews, exports, shot detection | The domain and the ports |
+| `service/reel/adapters/` | The ports made real: MLT, FFmpeg, PySceneDetect, SQLite, folders | Their tools, the ports and the domain |
+| `service/reel/api.py` | The service over HTTP (version 1) | The service |
+| `service/reel/main.py` | The one place that builds everything from settings | Everything |
+| `web/` | The page: one React component a host mounts | React and hls.js |
 
-`editor/tests/test_boundary.py` fails if the domain imports anything but itself and the standard library, or if
+`service/tests/test_boundary.py` fails if the domain imports anything but itself and the standard library, or if
 anything in the module imports ComfyShelf.
 
 ## The domain
@@ -101,19 +101,20 @@ ComfyShelf's side is small, and only these files know the editor exists:
 
 | File | Does |
 |---|---|
-| `docker-compose.yml` | Runs the editor's image (`editor/Dockerfile`), reading the output folder |
-| `app/routes/editor.py` | Passes `/api/editor/*` on, with the user's space. It refuses media of another space and files each export into the exporter's space |
-| `web/src/features/editor/` | The Editor tab (the page's host: API address, theme, media picker) and the gallery's Edit entry |
+| `docker-compose.yml` | Runs the editor's image (`service/Dockerfile`), reading the output folder |
+| `extensions/editor/server.py` | Passes `/api/x/editor/v1/*` on, with the user's space. It refuses media of another space and files each export into the exporter's space |
+| `extensions/editor/page/` | The editor's tabs (the page's host: API address, theme, media picker) and the gallery's Edit entry |
 
-The page package is a dependency of the web app (`file:../editor/web`). Its own dependencies are installed in its
-folder, and React is the web app's: `vite.config.ts` and `tsconfig.json` say so.
+The extension's page code imports the page package from `web/`. After changing either, run `npm run extensions` in the
+repository's `web/`, which builds both into `page.js` and `chunks/`. The package's own dependencies are installed in its
+folder with `npm ci`, and React is the page's.
 
 ## Testing
 
 | Command | Runs |
 |---|---|
-| `python -m pytest editor/tests` | The domain, a seeded random run of edits, the service with every port faked, and the adapters rendering real clips checked frame by frame (needs melt and ffmpeg) |
-| `npm test` in `editor/web` | The page's logic: limits, snapping, predictions, the edit queue |
+| `python -m pytest extensions/editor/service/tests` | The domain, a seeded random run of edits, the service with every port faked, and the adapters rendering real clips checked frame by frame (needs melt and ffmpeg) |
+| `npm test` in `extensions/editor/web` | The page's logic: limits, snapping, predictions, the edit queue |
 | `npx playwright test e2e/editor.spec.ts` in `web` | The Editor tab against the real editor (skipped without melt) |
 
 The editor's image runs its own tests while it is built, so an image that fails them is never made.

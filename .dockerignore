@@ -16,3 +16,5 @@ engine/
 builder
 extensions/*/page/
 extensions/*/tests/
+extensions/*/web/
+extensions/*/service/

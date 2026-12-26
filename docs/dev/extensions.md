@@ -87,6 +87,7 @@ MIGRATIONS = [first]
 | `may` | Who may call a route: `may.anyone`, `may.member`, `may.root`, and `may.adds` for one that changes a space |
 | `database()` | The connection to the database |
 | `library.file(id)` | A file of the user's space |
+| `library.folders()`, `library.arrivals()` | Where the gallery's files are, and where a program puts a new one to be filed |
 | `library.beside(path, word)` | A free name for a file made from another |
 | `library.join(parts, fit)` | Videos one after another as a new one |
 | `library.take_place(id, new, label, keep)` | Puts a new file in the place of one, which is kept as its artifact |
@@ -95,6 +96,7 @@ MIGRATIONS = [first]
 | `library.trash(file)` | Puts a file in the trash |
 | `media` | Reading and cutting videos and pictures |
 | `queue`, `templates` | Making jobs (below) |
+| `forward(request, url, path, body, headers, away)` | Passes a request on to a program of the extension's own, with ComfyShelf's key |
 | `writing` | The language models: `writing.ask(...)` queues a text, `prompt.rewritten` says when it is there, `writing.answer(...)` reads it |
 | `spaces` | The space and the user a request is from |
 | `Loop` | A worker that runs a function when woken, and every so many seconds |
@@ -186,8 +188,11 @@ or goes to its tab when it is open already. An app has an icon beside the menu.
 server and throws a refusal with a sentence to show. Without a build step, the same things are on
 `window.ComfyShelf`: `React`, `jsx` and `app`.
 
+Something large that is rarely needed can come later, with React's `lazy` and `import('./Large')`. The parts built from
+it are kept in `chunks/`, beside `page.js`.
+
 For an extension kept in this repository, write `page/index.tsx` and run `npm run extensions` in `web/`. It writes
-`page.js`, which is committed with its source.
+`page.js` and `chunks/`, which are committed with their source.
 
 ### What the server has
 

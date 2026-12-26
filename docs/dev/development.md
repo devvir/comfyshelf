@@ -117,7 +117,7 @@ packs.
 | An API area | `app/routes/<name>.py` with `router = APIRouter(dependencies=[may.anyone])`; a route for members or root only adds `dependencies=[may.member]` or `[may.root]` (`app/may.py`) |
 | Something that runs in the background | `app/background/<name>.py` exporting `worker`, a `workers.Loop` or a `workers.Process`; it starts and stops with the server, and `/api/workers` reports it |
 | A tab | `web/src/features/<name>/tab.tsx` exporting `tab: TabDef` (id, label, order, View, optional Badge, optional `place`: the ui store's field that says where in the tab you are, kept in the address and the history, optional `opens`: the bar or the menu); `web/src/app/tabs.ts` finds it |
-| An app with work tabs (the video editor) | `web/src/features/<name>/app.tsx` exporting `apps: AppDef[]` (id, label, icon, order, View); `web/src/app/work.ts` finds it |
+| An app with work tabs | `web/src/features/<name>/app.tsx` exporting `apps: AppDef[]` (id, label, icon, order, View); `web/src/app/work.ts` finds it |
 | An entry of the menu (the avatar's) | `web/src/features/<name>/menu.tsx` exporting `menu: MenuDef[]` (id, label, section, order, run, optional `who`: root or signed in); `web/src/app/menu.ts` finds them |
 | An item of the status bar | `web/src/features/<name>/status.tsx` exporting `status: StatusDef[]` (id, order, side, View, optional `phone`: on the phone's line, its status page, or neither); `web/src/app/status.ts` finds them |
 | A log in the panel above the status bar | `web/src/features/<name>/log.tsx` exporting `logs: LogDef[]` (id, label, order, View, optional `root`); `web/src/app/logs.ts` finds them |
