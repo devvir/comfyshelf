@@ -227,7 +227,7 @@ class templates:  # noqa: N801
 
 
 class writing:  # noqa: N801
-    """The language models that write: the engine's, and those of a language model server (Settings, New task)."""
+    """The language models that write: the engine's, and those of a language model server (Settings, ComfyUI)."""
 
     @staticmethod
     def models() -> list[dict]:

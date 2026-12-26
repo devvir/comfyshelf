@@ -1,4 +1,5 @@
 // Movies (extensions/movies): a story and its cast, scenes and shots by name, what the model reads of them, queued.
+import { createServer, type ServerResponse } from 'node:http';
 import { expect, test } from './fixtures';
 
 const cards = (page: import('@playwright/test').Page) => page.locator('[data-gallery] [data-i]');
@@ -205,4 +206,49 @@ test('what an extension needs and does not have is offered where it is needed, a
     await page.getByRole('dialog').getByText('Extensions', { exact: true }).first().click();
     await expect(page.getByRole('row', { name: /^Movies/ }).getByText('Making the scenes')).toBeVisible();
   } finally { await request.delete(`/api/x/movies/movies/${m.id}`); }
+});
+
+test('a language model server writes the scenes: its words are shown as they come, it can be stopped, and what it wrote is the script', async ({ page, request }) => {
+  let answer: ServerResponse | null = null;  // written by the test, a line at a time
+  const say = (content: string) => answer!.write(JSON.stringify({ message: { content } }) + '\n');
+  const server = createServer((q, r) => {
+    if (q.url === '/api/tags') { r.end(JSON.stringify({ models: [{ name: 'gemma4:latest' }] })); return; }
+    q.resume(); r.writeHead(200); r.flushHeaders(); answer = r;
+  });
+  await new Promise<void>(done => server.listen(0, '127.0.0.1', done));
+  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  await request.put('/api/prefs', { data: { key: 'comfy.writing.server', value: url } });
+  const m = await (await request.post('/api/x/movies/movies', { data: { title: 'Soap' } })).json();
+  try {
+    await page.goto(`/#tab=movies%2F${m.id}`);
+    const write = page.getByRole('button', { name: 'Write the scenes' }), box = async () => (await write.boundingBox())!.y;
+    await page.getByLabel('Story', { exact: true }).fill('Two teachers cross in the hallway.');
+    const models = page.getByLabel('Language model', { exact: true }).first();  // (there with more than one: other tests may have put one here)
+    await expect(write).toBeEnabled();
+    if (await models.count()) { await models.click(); await page.getByRole('option', { name: 'gemma4' }).click(); }
+    await expect(page.getByText('Download the missing model')).toHaveCount(0);  // the server's is one to write with
+    const at = await box();
+    await write.click();
+    await expect.poll(() => !!answer).toBe(true);
+    say('SCENE: a school hallway\n');
+    await expect(page.locator('[data-written]')).toContainText('SCENE: a school hallway');
+    expect(await box()).toBe(at);  // the words take their room from the story, not from what is below
+    await page.waitForTimeout(800); say('SHOT 4s: Wide shot. Ana ');
+    await expect(page.locator('[data-written]')).toContainText('Wide shot. Ana');
+    await page.getByRole('button', { name: 'Stop' }).click();
+    await expect(page.locator('[data-written]')).toHaveCount(0);
+    await expect(page.locator('[data-scene]')).toHaveCount(0);
+    say('x');  // (the connection is let go of at its next word)
+    answer = null;
+    await write.click();
+    await expect.poll(() => !!answer).toBe(true);
+    say('SCENE: a school hallway\nSHOT 4s: Wide shot. Ana and Luis cross.\nSHOT 3s: Close-up of Ana. Ana says: "Late again."\n');
+    answer!.end();
+    await expect(page.getByLabel('Scene 1, shot 2')).toHaveValue('Close-up of Ana. Ana says: "Late again."');
+    await expect(page.locator('[data-written]')).toHaveCount(0);
+  } finally {
+    await request.put('/api/prefs', { data: { key: 'comfy.writing.server', value: null } });
+    await request.delete(`/api/x/movies/movies/${m.id}`);
+    server.closeAllConnections(); server.close();
+  }
 });

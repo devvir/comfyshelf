@@ -17,6 +17,7 @@ from websockets.sync.client import connect
 from . import shelf_token
 
 log = logging.getLogger("comfyshelf.monitor")
+PREVIEW_TEXT = 3                  # binary event: 4 bytes type, 4 bytes length of the node's id, the id, the text so far
 PREVIEW_IMAGE = 1                 # binary event: 4 bytes type, 4 bytes format (1 JPEG, 2 PNG), image
 FORMATS = {1: "image/jpeg", 2: "image/png"}
 ENDED_AFTER = 0.1                 # seconds after a job's end that the queue is asked for its next round (ended)
@@ -35,6 +36,7 @@ listener: Callable[["Monitor", str], None] | None = None
 log_listener: Callable[["Monitor"], None] | None = None
 # told when the engine answers again after it did not (a restart, a build): (the monitor)
 back_listener: Callable[["Monitor"], None] | None = None
+text_listener: Callable[[str, str, int], None] | None = None  # a job, the text it has written so far, and how many tokens
 
 
 class Monitor:
@@ -207,7 +209,18 @@ class Monitor:
                 self.task = None
             return None
 
+    def _text(self, b: bytes) -> None:
+        with self.lock:
+            t = self.task
+            if t is None:
+                return
+            pid, tokens = t["prompt_id"], t["value"]
+        if text_listener:
+            text_listener(pid, b[8 + int.from_bytes(b[4:8], "big"):].decode("utf-8", "replace"), tokens)
+
     def _binary(self, b: bytes) -> None:
+        if len(b) >= 8 and int.from_bytes(b[:4], "big") == PREVIEW_TEXT:
+            return self._text(b)
         if len(b) < 8 or int.from_bytes(b[:4], "big") != PREVIEW_IMAGE:
             return
         with self.lock:

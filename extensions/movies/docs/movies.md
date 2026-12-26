@@ -95,7 +95,9 @@ The model is chosen beside the button. With none installed, a **Download** butto
 
 The list also has the models of a language model server, such as Ollama, when one is running. They write outside the queue,
 and are the better choice on an Intel or AMD card, where MiniMax H3's own language model is very slow. See
-[the settings of New task](../../../docs/guide/settings.md#new-task) for the address of the server.
+[the ComfyUI settings](../../../docs/guide/settings.md#comfyui) for the address of the server.
+
+The words appear below the story as they are written. **Stop** ends the writing and keeps the scenes as they were.
 
 **Write again...**, on a scene, writes that scene alone again. Say what should change, such as "make it tense" or "George
 should answer".

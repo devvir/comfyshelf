@@ -133,7 +133,7 @@ MIGRATIONS = [first]
 | `media` | Reading and cutting videos and pictures |
 | `queue`, `templates` | Making jobs (below) |
 | `forward(request, url, path, body, headers, away)` | Passes a request on to a program of the extension's own, with ComfyShelf's key |
-| `writing` | The language models: `writing.ask(...)` queues a text, `prompt.rewritten` says when it is there, `writing.answer(...)` reads it |
+| `writing` | The language models: `writing.ask(...)` queues a text, `prompt.rewritten` says when it is there, `writing.answer(...)` reads it, `writing.stop(...)` stops it. On the page, `WrittenSoFar` shows the words as they are written |
 | `spaces` | The space and the user a request is from |
 | `Loop` | A worker that runs a function when woken, and every so many seconds |
 | `Refused` | What to raise in a kind of work that cannot be done, with a sentence for the user |

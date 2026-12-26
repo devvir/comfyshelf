@@ -10,6 +10,8 @@ from __future__ import annotations
 import http.client
 import json
 import logging
+import os
+import re
 import threading
 import time
 import urllib.error
@@ -31,8 +33,11 @@ class ServerError(RuntimeError):
 
 def _where() -> tuple[str, str]:
     from .. import prefs
-    p = prefs.now().new_task.writing
-    return p.server.rstrip("/").removesuffix("/v1"), p.key
+    p = prefs.now().comfy.writing
+    base = p.server.rstrip("/").removesuffix("/v1")
+    if os.environ.get("SHELF_DESKTOP") == "1":  # Docker Desktop: this machine is the containers' own there, the computer has a name
+        base = re.sub(r"^(https?://)(127\.0\.0\.1|localhost)(?=[:/]|$)", r"\1host.docker.internal", base)
+    return base, p.key
 
 
 def _open(path: str, body: dict | None = None, timeout: float = 2.0):
@@ -109,7 +114,7 @@ def _why(e: Exception) -> str:
         except (ValueError, AttributeError, OSError):
             said = None
         return f"The language model server answered: {said or f'error {e.code}'}"
-    return "The language model server is not answering. Check its address in Settings, New task."
+    return "The language model server is not answering. Check its address in Settings, ComfyUI."
 
 
 def write(rid: int, profile: int, file: str, system: str, text: str, length: int) -> None:
@@ -119,7 +124,8 @@ def write(rid: int, profile: int, file: str, system: str, text: str, length: int
 
     def go() -> None:
         from .. import db, events, prompting
-        said, n, told, error = [], 0, 0.0, None
+        from . import peek
+        said, n, error = [], 0, None
         try:
             with _ask(how, model, system, text, length) as answer:
                 for piece in _pieces(how, answer):
@@ -128,9 +134,7 @@ def write(rid: int, profile: int, file: str, system: str, text: str, length: int
                     if piece:
                         said.append(piece)
                         n += 1
-                    if time.monotonic() - told > 0.7:
-                        told = time.monotonic()
-                        events.emit("prompt.progress", profile, id=rid, tokens=n)
+                        peek.tell(rid, profile, "".join(said), n)
         except (OSError, ValueError, http.client.HTTPException, ServerError) as e:
             log.warning("the language model server: %s", e)
             error = _why(e)

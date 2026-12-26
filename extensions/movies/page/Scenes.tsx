@@ -1,6 +1,6 @@
 // The scenes and their shots, each scene with how it is doing, its video, and what the video model reads of it.
 import { useState } from 'react';
-import { askText, Button, Clickable, counted, dur, Hint, IconButton, NumberField, panel, SortHandle, Tag, TextArea, TextField, useSortable } from 'comfyshelf';
+import { askText, Button, Clickable, counted, dur, Hint, IconButton, NumberField, panel, SortHandle, Tag, TextArea, TextField, useSortable, WrittenSoFar } from 'comfyshelf';
 import { divided, newScene, newShot, type DraftScene } from './draft';
 import type { Writing } from './movies';
 import type { Member, Scene as Saved, Shot } from './types';
@@ -16,15 +16,15 @@ export function Scenes({ w, onAgain }: { w: Writing; onAgain: (id: number) => vo
   return <section className={s.right}>
     <header className={s.head}><h3>{scenes.length || ''} {counted(scenes.length, 'Scene')}</h3><span className="muted">{total ? dur(total) : ''}</span></header>
     <ol className={s.scenes}>{order.ids.map((key, i) => { const x = scenes.find(y => y.key === key); return x && <Scene key={key} at={i + 1} x={x} was={x.id != null ? saved.get(x.id) : undefined} cast={draft!.cast} longest={draft!.longest} rows={order.row(key)}
-      busy={!!movie?.writing && (movie.writing.scene == null || movie.writing.scene === x.id)} locked={!!movie?.writing} handle={<SortHandle {...order.handle(key, `Move scene ${i + 1}`)} />}
+      busy={!!movie?.writing && (movie.writing.scene == null || movie.writing.scene === x.id)} locked={!!movie?.writing} writes={movie?.writing && movie.writing.scene != null && movie.writing.scene === x.id ? movie.writing.id : null} onStop={() => void w.ask('DELETE', 'direct')} handle={<SortHandle {...order.handle(key, `Move scene ${i + 1}`)} />}
       set={f => set(key, f)} onRemove={() => change(d => ({ ...d, scenes: d.scenes.filter(y => y.key !== key) }))} onAgain={onAgain}
       onWrite={wish => void w.ask('POST', 'direct', { scene: x.id, wish })} />; })}</ol>
     <Button size="compact-sm" onClick={() => change(d => ({ ...d, scenes: [...d.scenes, newScene(d.scenes.at(-1)?.place)] }))}>Add scene</Button>
   </section>;
 }
 
-function Scene({ at, x, was, cast, longest, rows, handle, busy, locked, set, onRemove, onAgain, onWrite }: { at: number; x: DraftScene; was?: Saved; cast: Member[]; longest: number; rows: Record<string, unknown>; handle: React.ReactNode;
-  busy: boolean; locked: boolean; set: (f: (x: DraftScene) => DraftScene | DraftScene[]) => void; onRemove: () => void; onAgain: (id: number) => void; onWrite: (wish: string) => void }) {
+function Scene({ at, x, was, cast, longest, rows, handle, busy, locked, writes, onStop, set, onRemove, onAgain, onWrite }: { at: number; x: DraftScene; was?: Saved; cast: Member[]; longest: number; rows: Record<string, unknown>; handle: React.ReactNode;
+  busy: boolean; locked: boolean; writes: number | null /* what a language model writes of it now */; onStop: () => void; set: (f: (x: DraftScene) => DraftScene | DraftScene[]) => void; onRemove: () => void; onAgain: (id: number) => void; onWrite: (wish: string) => void }) {
   const [told, setTold] = useState(false), lasts = x.shots.map((_, i) => was?.shots[i]?.lasts ?? 3), long = lasts.reduce((a, b) => a + b, 0) > longest;
   const shot = (i: number, v: Partial<Shot>) => set(y => ({ ...y, shots: y.shots.map((z, k) => k === i ? { ...z, ...v } : z) }));
   const state = was?.stale ? 'Changed since' : busy ? 'Being written' : STATE[was?.state ?? 'none'];
@@ -57,6 +57,7 @@ function Scene({ at, x, was, cast, longest, rows, handle, busy, locked, set, onR
           {was?.state === 'failed' && was.error && <Hint tone="error">{was.error}</Hint>}</div>
       </div>
     </div>
+    {writes != null && <><WrittenSoFar id={writes} /><Button size="compact-xs" onClick={onStop}>Stop</Button></>}
     {told && was && <p className={s.reads} data-reads>{was.told}</p>}
   </li>;
 }

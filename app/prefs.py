@@ -230,6 +230,13 @@ class Machine(Section):  # the machine's processors and memory in the status bar
     load: Bool = S(True, "Show CPU and memory", "bool", "in the status bar", tip='Shows how busy the processor and memory are, in the status bar along the bottom.')
 
 
+class Writing(Section):  # language models that write (app/prompting/servers.py)
+    server: ServerUrl = S("http://127.0.0.1:11434", "Language model server", "text", "empty = none",
+                          tip="The address of a language model server, such as Ollama, llama.cpp, LM Studio or vLLM. Its models are offered wherever a language model writes. "
+                              "The address shown at first is where Ollama answers on this machine. What is written is sent to that server.")
+    key: Text = S("", "Server key", "secret", "if it asks for one", needs=".server", tip="The key the language model server asks for. A server on your own machine rarely needs one.")
+
+
 class Comfy(Page):
     model_config = page("ComfyUI", "comfy")
     server: Server = section(Server, "")
@@ -238,6 +245,7 @@ class Comfy(Page):
     failed: Failed = section(Failed, "Failed jobs")
     cards: Cards = section(Cards, "Several cards")
     side: Side = section(Side, "Inspect")
+    writing: Writing = section(Writing, "Language models")
     tokens: Tokens = section(Tokens, "Downloads")
     explore: Explore = section(Explore, "Explore")
 
@@ -332,18 +340,10 @@ class TaskWindow(Section):
                              "The others are always shown, in the same place for every model.")
 
 
-class Writing(Section):  # language models that write (app/prompting/servers.py)
-    server: ServerUrl = S("http://127.0.0.1:11434", "Language model server", "text", "empty = none",
-                          tip="The address of a language model server, such as Ollama, llama.cpp, LM Studio or vLLM. Its models are offered wherever a language model writes. "
-                              "The address shown at first is where Ollama answers on this machine. What is written is sent to that server.")
-    key: Text = S("", "Server key", "secret", "if it asks for one", needs=".server", tip="The key the language model server asks for. A server on your own machine rarely needs one.")
-
-
 class NewTask(Page):
     model_config = page("New task", "plus")
     seeds: SeedPrefs = section(SeedPrefs, "Seeds")
     window: TaskWindow = section(TaskWindow, "Window")
-    writing: Writing = section(Writing, "Language models")
 
 
 # enhancement: by hand (Enhance) and automatic (Auto enhance) have the same shape, never tied to each other

@@ -21,6 +21,7 @@ export { useImage } from '../api/queries';                                 // ev
 export { counted, dur, isVideo, plural } from '../lib/format';
 export { errorText } from '../api/client';
 export { download } from '../features/manager/actions';                    // a model file downloaded: download(url, folder, name)
+export { WrittenSoFar, useWritten } from '../features/prompting/Written';       // what a language model has written so far (writing.ask's id)
 export { onEvent, useEvent } from '../lib/events';                        // what happens on the server: onEvent('image.arrived', e => ...)
 export { pick } from '../features/picker/picking';                         // files of the gallery, chosen in a window
 export { asked } from '../features/queue/asking';                          // what became of a request for jobs (queue.ask), told to the user

@@ -41,7 +41,7 @@ EVENTS: dict[str, str] = {
     "artifact.kept": "Pictures were kept as artifacts of the images of these jobs (artifacts.py). jobs.",
     "artifact.deleted": "Artifacts of these jobs were deleted (artifacts.py: the user trimmed an image's history). jobs.",
     "prompt.rewritten": "The prompt helper's language model answered a rewrite, or could not (app/prompting). id.",
-    "prompt.progress": "A language model server wrote on (app/prompting/servers.py). id, tokens. About once a second.",
+    "prompt.progress": "A language model wrote on (app/prompting/peek.py). id, tokens, text (all of it so far). About once a second.",
     "output.changed": "The output folder's state changed (output_folder.py): its drive came or went, a new file waits for it, or its setting is being applied. reachable: whether files can be filed into it now, when that is what changed.",
     "machine.disks": "The disks ComfyShelf uses changed (disks.py). disks: [{holds, total, free}], fullest first.",
     "machine.load": "The machine's load was read (machine.py). cpu (0-100), ram_used, ram_total, swap_used, swap_total (bytes).",

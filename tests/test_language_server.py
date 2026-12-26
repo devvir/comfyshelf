@@ -59,11 +59,11 @@ def server():
     db.init(context.settings.db_path)
     s = Stand()
     threading.Thread(target=s.serve_forever, daemon=True).start()
-    prefs.put("new_task.writing.server", f"http://127.0.0.1:{s.server_address[1]}")
+    prefs.put("comfy.writing.server", f"http://127.0.0.1:{s.server_address[1]}")
     servers._listed.clear()
     yield s
     s.shutdown(); s.server_close()
-    prefs.put("new_task.writing.server", ""); prefs.put("new_task.writing.key", "")
+    prefs.put("comfy.writing.server", ""); prefs.put("comfy.writing.key", "")
     servers._listed.clear()
 
 
@@ -94,7 +94,7 @@ def test_ollamas_models_are_offered_and_one_writes_beside_the_queue(server):
 
 def test_a_server_like_openais_writes_too_with_its_key(server):
     server.ollama = False
-    prefs.put("new_task.writing.key", "abc")
+    prefs.put("comfy.writing.key", "abc")
     assert [m["file"] for m in servers.models()] == ["openai:mistral"]
     assert _done(_ask("openai:mistral")["id"])["result"] == "Two teachers meet."
     assert server.asked[0][0] == "/v1/chat/completions" and server.asked[0][2] == "Bearer abc"
@@ -115,7 +115,7 @@ def test_stopping_closes_the_connection(server):
 def test_what_went_wrong_is_said(server):
     server.error = "model 'x' not found"
     assert _done(_ask("ollama:x")["id"], "failed")["error"] == "The language model server answered: model 'x' not found"
-    prefs.put("new_task.writing.server", "http://127.0.0.1:9")
+    prefs.put("comfy.writing.server", "http://127.0.0.1:9")
     servers._listed.clear()
     assert servers.models() == []
     assert "not answering" in _done(_ask("ollama:x")["id"], "failed")["error"]
@@ -151,3 +151,34 @@ def test_a_language_model_at_work_says_how_much_it_wrote_and_no_share():
     t = live.counted(g, {"node": "1", "value": 494, "max": 3206, "left": 900})
     assert t["max"] == 0 and t["left"] is None and t["stage"] == "Writing · 494 tokens"
     assert live.counted(g, {"node": "2", "value": 4, "max": 20})["max"] == 20
+
+
+def test_what_is_written_is_shown_as_it_is_written(server):
+    """By a server, and by the engine, which sends its text so far as a message of its own."""
+    from app import context, events
+    seen = []
+    events.on("prompt.progress")(seen.append)
+    rid = _ask("ollama:gemma4")["id"]
+    _done(rid)
+    assert seen[0].data == {"id": rid, "tokens": 1, "text": "Two "}
+    c = db.connect()
+    c.execute("INSERT INTO prompt_rewrites (profile, source, style, state, job, at) VALUES (0, 'x', 'y', 'waiting', 'j-peek', ?)", (time.time(),))
+    c.commit()
+    m = context.Monitor("http://127.0.0.1:9", "comfyshelf-x")
+    node = b"2"
+    said = lambda text: (3).to_bytes(4, "big") + len(node).to_bytes(4, "big") + node + text.encode()
+    for job in ("j-peek", "j-other"):  # (another job's text, a node that shows some, is nobody's rewrite)
+        m._take({"type": "execution_start", "data": {"prompt_id": job}})
+        m._take({"type": "progress", "data": {"prompt_id": job, "node": "2", "value": 7, "max": 900}})
+        m._binary(said("SCENE: el pasillo, mañana"))
+    for _ in range(200):  # (said beside the work that wrote it)
+        if len(seen) > 1:
+            break
+        time.sleep(0.01)
+    assert [e.data | {"id": 0} for e in seen[1:]] == [{"id": 0, "tokens": 7, "text": "SCENE: el pasillo, mañana"}]
+
+
+def test_on_docker_desktop_this_machine_is_the_computer(server, monkeypatch):
+    monkeypatch.setenv("SHELF_DESKTOP", "1")
+    prefs.put("comfy.writing.server", "http://localhost:11434/v1/")
+    assert servers._where()[0] == "http://host.docker.internal:11434"

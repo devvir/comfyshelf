@@ -9,6 +9,7 @@ import type { components } from '../../api/schema';
 import { useEvent } from '../../lib/events';
 import { Button, Dialog, Dropdown, Group, Hint, Notice, SectionTitle, TextArea, toastError, useHeldStatus } from '../../ui';
 import { download } from '../manager/actions';
+import { WrittenSoFar } from './Written';
 
 type Helper = components['schemas']['PromptHelper'];
 type Rewrite = components['schemas']['PromptRewrite'];
@@ -84,8 +85,9 @@ export function RewriteWindow({ opened, text, family, picture, parts, onUse, onC
           {parts ? (rw?.result ? 'Split again' : 'Split') : rw?.result ? 'Rewrite again' : 'Rewrite'}</Button>
       </Group>
     </>}
+    {writing && <WrittenSoFar id={id} />}
     {rw?.state === 'failed' && <Notice>{rw.error}</Notice>}
-    {rw?.result != null && <>
+    {!writing && rw?.result != null && <>
       <SectionTitle as="h4" aside={rw.examples ? `${rw.examples} past corrections used` : undefined}>Prompt</SectionTitle>
       <TextArea minRows={parts ? 8 : 4} maxRows={parts ? 20 : 12} value={result} onChange={setEdited} aria-label="Rewritten prompt" />
       <Group mt="sm" justify="space-between">

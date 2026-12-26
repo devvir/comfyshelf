@@ -9,10 +9,12 @@ from . import comfy, config, db, prefs, reindex
 from . import engines as engines_
 from . import live, monitor as monitor_mod
 from .monitor import Monitor
+from .prompting import peek
 
 monitor_mod.listener = live.tell  # a running job's progress goes to the pages as it happens (job.progress)
 monitor_mod.log_listener = live.logged  # and an engine's new log lines are said (engine.log)
 monitor_mod.back_listener = live.back   # and an engine that answers again (engine.back)
+monitor_mod.text_listener = peek.engine_wrote  # and what a language model writes (prompt.progress)
 from .shelf import Shelf
 
 settings = config.load()

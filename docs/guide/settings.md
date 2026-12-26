@@ -76,6 +76,13 @@ In Settings, ComfyUI.
 | Card for Inspect | None | Keeps one card for Inspect while Inspect jobs wait. The card takes other jobs again when none waits. Another card with nothing of its own to run takes Inspect jobs too. 0 keeps no card. |
 | Images per Inspect job | 1 image | How many images one Inspect job checks. More images per job means fewer jobs and less waiting between them, but each job takes longer. |
 
+**Language models**
+
+| Setting | Default | What it does |
+|---|---|---|
+| Language model server | http://127.0.0.1:11434 | The address of a language model server, such as Ollama, llama.cpp, LM Studio or vLLM. Its models are offered wherever a language model writes. The address shown at first is where Ollama answers on this machine. What is written is sent to that server. |
+| Server key | None | The key the language model server asks for. A server on your own machine rarely needs one. |
+
 **Downloads**
 
 | Setting | Default | What it does |
@@ -211,13 +218,6 @@ In Settings, New task.
 | Setting | Default | What it does |
 |---|---|---|
 | In More settings | Workflow, Sampler, Scheduler, Shift, Second pass from step, Text encoders, VAE, Colour matching | The settings New task, Enhance and the template windows keep in their More settings window, to keep those windows short. The others are always shown, in the same place for every model. |
-
-**Language models**
-
-| Setting | Default | What it does |
-|---|---|---|
-| Language model server | http://127.0.0.1:11434 | The address of a language model server, such as Ollama, llama.cpp, LM Studio or vLLM. Its models are offered wherever a language model writes. The address shown at first is where Ollama answers on this machine. What is written is sent to that server. |
-| Server key | None | The key the language model server asks for. A server on your own machine rarely needs one. |
 
 ### Enhance
 

@@ -12,6 +12,8 @@
 .tale { flex: 1; min-height: 160px; }
 .tale > div, .tale textarea { height: 100%; }
 .tale textarea { font-family: inherit; font-size: 15px; line-height: 1.65; padding: 14px 18px; resize: none; }
+/* what the language model writes, as it writes it: it takes its room from the story, so the buttons below stay put */
+.peek { flex: 0 1 45%; min-height: 120px; margin-top: 10px; }
 .right { min-width: 0; overflow: auto; padding: 14px 16px 40px; }
 .head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; font-size: 13px; }
 .head h3 { margin: 0; font-size: 15px; font-weight: 600; }
