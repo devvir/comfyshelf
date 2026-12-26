@@ -107,13 +107,13 @@ Each step moves something of ours, so the interface is used before anybody else 
 6. **The repository:** a list in git with each package's version and hash, changed by pull request. No server.
 7. **The rest of ours, when touched.** New features are packages from step 2 on.
 
-Two of the five advised against moving everything at once: it would take long and show nobody anything new. A rule
+One of the five advised against moving everything at once: it would take long and show nobody anything new. A rule
 does the same work: a new feature is a package, and an old one moves when it is worked on.
 
 ## Faults found on the way, fixed
 
 - The canvas showed the fields of some packs' nodes one place off, and an edit there changed the wrong value.
-- 25 of 709 nodes could not be added to the canvas, ComfyUI's Save Video among them.
+- 24 of ComfyUI's own nodes could not be added to the canvas, Save Video among them.
 - Jobs that ComfyUI accepts were refused: lists that a pack fills itself, and lists where several can be picked.
 - A template drawn for four pictures and given two used its sample picture for the others.
 - Requests waiting for a kind of work that no longer exists stopped every request after them.
