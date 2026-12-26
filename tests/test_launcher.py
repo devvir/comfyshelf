@@ -1131,3 +1131,22 @@ def test_the_output_folder_moves_elsewhere_with_its_files_but_not_the_staging_fo
     code, said, env = shelf("off")
     assert code == 0 and (p / "output/root/images/a.png").exists() and not (drive / "root").exists(), said
     assert env["OUTPUT_DIR"] == env["OUTPUT_ID"] == env["OUTPUT_SCAN"] == "" and not (drive / ".comfyshelf-folder").exists()
+
+
+def test_no_case_inside_a_command_substitution():
+    """A Mac's sh (bash 3.2) takes the ) of a case's pattern for the end of $( ), and does not read the file at all."""
+    import re
+    text = (ROOT / "shelf").read_text()
+    depth, i, bad = [], 0, []
+    code = re.sub(r"(?m)(^|\s)#.*$", "", text)
+    for m in re.finditer(r"\$\(|\(|\)|\bcase\b [^\n]*? in\b", code):
+        t = m.group()
+        if t in ("$(", "("):
+            depth.append(t)
+        elif t == ")":
+            if depth:
+                depth.pop()
+        elif "$(" in depth and "\n" in code[m.start():code.find("esac", m.start())]:
+            bad.append(code[m.start():m.start() + 60])
+        i += 1
+    assert not bad, bad

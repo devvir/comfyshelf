@@ -196,15 +196,20 @@ ext_wrong() {  # ID FOLDER: why its containers cannot run here (nothing: they ca
   if echo "$said" | grep -qE '^ +(privileged: true|cap_add:|security_opt:|additional_contexts:|device_cgroup_rules:|(pid|ipc|cgroup|userns_mode|uts): "?host)|docker\.sock'; then
     echo "It asks for control of the whole machine, which an extension is not given."; return
   fi
-  # the folders of this machine it uses: its own, its data's, the output folder and the models; and the graphics cards
-  own=$(abspath "$(data)")
-  out=$(echo "$said" | sed -n 's/^ *\(- \)\{0,1\}\(source\|context\|file\|device\): "\{0,1\}\(\/[^"]*\)"\{0,1\}$/\3/p' | while IFS= read -r f; do
+  out=$(echo "$said" | sed -nE 's/^ *(- )?(source|context|file|device): "?(\/[^"]*)"?$/\3/p' | ext_outside "$1" "$2")
+  if [ -n "$out" ]; then echo "$out"; else echo "$names" > "$EXT/$1.services"; fi   # (those of a version that ran before stay until then: they are taken away)
+}
+
+ext_outside() {  # ID FOLDER: of the folders of this machine it uses (one a line), the first that is not its to use: not its
+                 # own, its data's, the output folder, the models or a graphics card. (A function: a Mac's sh does not
+                 # read a case inside $( ))
+  own=$(abspath "$(data)") inst=$(pwd -P)
+  while IFS= read -r f; do
     case $f/ in
-      "$2"/*|"$own/.shelf/$1"/*|"$own/output"/*|"$(pwd -P)/models"/*|/dev/dri/*|/dev/kfd/|/dev/dxg/|/usr/lib/wsl/*) ;;
+      "$2"/*|"$own/.shelf/$1"/*|"$own/output"/*|"$inst/models"/*|/dev/dri/*|/dev/kfd/|/dev/dxg/|/usr/lib/wsl/*) ;;
       *) echo "It uses $f, which is outside its own folders."; break ;;
     esac
-  done)
-  if [ -n "$out" ]; then echo "$out"; else echo "$names" > "$EXT/$1.services"; fi   # (those of a version that ran before stay until then: they are taken away)
+  done
 }
 
 free_port() {  # PORT: it, or the next one that nothing of ComfyShelf's answers on
