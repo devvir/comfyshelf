@@ -78,6 +78,8 @@ feature being built, rewrite it.
   engine inside a request, ask what the request would wait on if the engine took ten seconds to answer.
 - One-off migrations or data fixes go on a throwaway branch, not on main.
 - After an API or schema change: `npm run api` in `web/`, then `tsc`.
+- A `window.tsx` exports a `window`, so its component is a file of its own: the development server's reloading breaks on it
+  otherwise, and only there. `e2e/development.spec.ts` opens the page as `./shelf dev` serves it.
 - Before a push, run `tools/check` (the tests the changed files call for; name browser specs to run only those).
   Commit and push after each change. A push runs only the quick checks in CI; the browser tests and the Docker
   images run nightly, or with `gh workflow run CI`. Keep both green.

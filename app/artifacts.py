@@ -35,7 +35,7 @@ import time
 from pathlib import Path
 
 from .states import IMG
-from . import hashes
+from . import hashes, media
 
 FOLDER = ".artifacts"   # under the output folder, and under a space's staging folder while they wait
 NODE = "ShelfArtifact"  # the engine's "Keep as artifact"
@@ -55,9 +55,8 @@ def prefix(slug: str, node_mark: str, job: str) -> str:
 
 
 def _size(path: Path) -> tuple[int | None, int | None]:
-    from PIL import Image
     try:
-        with Image.open(path) as im:
+        with media.opened(path) as im:
             return im.size
     except OSError:
         return None, None

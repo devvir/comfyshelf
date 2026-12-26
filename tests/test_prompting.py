@@ -41,7 +41,7 @@ def _answered(c, rid):
     raise AssertionError("no answer")
 
 
-def test_each_family_has_its_style():
+def test_each_family_has_its_style(app):
     assert prompting.style_for("sdxl").id == "tags" and prompting.style_for("zimage").id == "natural"
     assert prompting.style_for("wan").id == "video" and prompting.style_for(None).id == "natural"
     assert prompting.tidy('<think>hm</think> Prompt: "a red fox in snow"') == "a red fox in snow"
@@ -188,3 +188,22 @@ def test_with_adult_content_off_nothing_sexual_is_asked_for():
         assert prompting.CLEAN not in prompting.system_prompt(style, [])
     finally:
         prefs.put("comfy.explore.adult", None)
+
+
+def test_the_words_are_there_for_who_begins_to_look_and_the_last_are_always_said(app, monkeypatch):
+    from app import events
+    from app.prompting import peek
+    c, _ = app
+    said = []
+    monkeypatch.setattr(events, "emit", lambda name, space, **data: said.append(data["text"]))
+    monkeypatch.setattr(peek, "EVERY_S", 0.05)
+    space = c.get("/api/access").json()["profile"]["id"]
+    for text in ("one", "one two", "one two three"):  # written faster than they are said, and then nothing for a long time
+        peek.tell(991, space, text, text.count(" ") + 1)
+    assert c.get("/api/prompting/written/991").json() == {"tokens": 3, "text": "one two three"}
+    end = time.time() + 5
+    while said[-1] != "one two three" and time.time() < end:
+        time.sleep(0.01)
+    assert said == ["one", "one two three"] and c.get("/api/prompting/written/992").json()["tokens"] == 0
+    peek.tell(993, space + 1, "somebody else's", 1)
+    assert c.get("/api/prompting/written/993").json()["text"] == ""

@@ -3579,6 +3579,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/prompting/written/{rid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Written
+         * @description What the language model has written of one until now. What it writes on is said as it comes (prompt.progress).
+         */
+        get: operations["written_api_prompting_written__rid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/prompts": {
         parameters: {
             query?: never;
@@ -8953,6 +8973,16 @@ export interface components {
             id: string;
             /** Label */
             label: string;
+        };
+        /**
+         * PromptWritten
+         * @description What a language model has written of something until now.
+         */
+        PromptWritten: {
+            /** Text */
+            text: string;
+            /** Tokens */
+            tokens: number;
         };
         /** PromptsNamed */
         PromptsNamed: {
@@ -16650,6 +16680,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PromptRewrite"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    written_api_prompting_written__rid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptWritten"];
                 };
             };
             /** @description Validation Error */

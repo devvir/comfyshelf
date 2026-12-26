@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 
-from .. import adult, explore, manager, may, sources, users
+from .. import adult, explore, manager, may, media, sources, users
 from .. import schemas as S
 
 router = APIRouter(dependencies=[may.anyone])
@@ -158,9 +158,8 @@ def _carried(data: bytes) -> dict | None:
     """The workflow a picture file carries (ComfyUI keeps it in a PNG), else its job."""
     import io
     import json
-    from PIL import Image
     try:
-        with Image.open(io.BytesIO(data)) as im:
+        with media.opened(io.BytesIO(data)) as im:
             info = dict(im.info)
     except OSError:
         return None

@@ -40,7 +40,7 @@ export function App() {
       {phone ? <div className={s.foot}><HeldBar /><ErrorBoundary name="The status bar"><StatusBar /></ErrorBoundary><TabBar /></div>
         : <ErrorBoundary name="The status bar"><StatusBar /></ErrorBoundary>}
       <ErrorBoundary name="The live preview"><LivePreview /></ErrorBoundary>
-      {over.map(w => <ErrorBoundary key={w.name} name={w.name} window onClose={w.close}><w.View /></ErrorBoundary>)}
+      {over.map(w => <ErrorBoundary key={`${w.order}/${w.name}`} name={w.name} window onClose={w.close}><w.View /></ErrorBoundary>)}
       {!phone && <HeldBar />}
       <ContextMenuHost />
       <ConfirmHost />

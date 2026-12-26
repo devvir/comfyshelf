@@ -85,6 +85,13 @@ def rewrites(body: S.RewritesBody):
     return prompting.submit_many(db.connect(), users.profile_id(), texts, style)
 
 
+@router.get("/api/prompting/written/{rid}", response_model=S.PromptWritten)
+def written(rid: int):
+    """What the language model has written of one until now. What it writes on is said as it comes (prompt.progress)."""
+    from ..prompting import peek
+    return peek.so_far(rid, users.profile_id())
+
+
 @router.get("/api/prompting/rewrites", response_model=list[S.PromptRewrite])
 def read_many(ids: str):
     """These rewrites (ids: comma-separated), as they are now."""

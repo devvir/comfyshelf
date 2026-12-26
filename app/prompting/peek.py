@@ -8,20 +8,48 @@ import time
 from .. import events
 
 EVERY_S = 0.7   # at most this often for a text
-_last: dict[int, float] = {}
+_now: dict[int, tuple[int, int, str]] = {}  # each being written, as far as it is: (its space, tokens, text). The newest 50
+_last: dict[int, float] = {}                # when each was last told
+_due: set[int] = set()                      # those whose newest words are told in a moment
 _whose: dict[str, tuple[int, int] | None] = {}  # job -> the rewrite it writes and its space; None: it writes none
 _lock = threading.Lock()
 
 
 def tell(rid: int, space: int, text: str, tokens: int) -> None:
+    """Its text so far: said now, or once EVERY_S has passed since it was last (the last words are always said, though no more
+    come for a while)."""
     now = time.monotonic()
     with _lock:
-        if now - _last.get(rid, 0) < EVERY_S:
+        _now[rid] = (space, tokens, text)
+        for k in list(_now)[:-50]:
+            _now.pop(k)
+            _last.pop(k, None)
+        wait = EVERY_S - (now - _last.get(rid, -EVERY_S))
+        if rid in _due:
             return
-        _last[rid] = now
-        for k in list(_last)[:-50]:
-            _last.pop(k)
-    events.emit("prompt.progress", space, id=rid, tokens=tokens, text=text)
+        if wait > 0:
+            _due.add(rid)
+            t = threading.Timer(wait, _say, (rid,))
+            t.daemon = True
+            t.start()
+            return
+    _say(rid)
+
+
+def _say(rid: int) -> None:
+    with _lock:
+        _due.discard(rid)
+        got = _now.get(rid)
+        _last[rid] = time.monotonic()
+    if got:
+        events.emit("prompt.progress", got[0], id=rid, tokens=got[1], text=got[2])
+
+
+def so_far(rid: int, space: int) -> dict:
+    """What was written of one until now, for who begins to look."""
+    with _lock:
+        got = _now.get(rid)
+    return {"tokens": got[1], "text": got[2]} if got and got[0] == space else {"tokens": 0, "text": ""}
 
 
 def engine_wrote(job: str, text: str, tokens: int) -> None:

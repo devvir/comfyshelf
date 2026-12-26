@@ -5,6 +5,8 @@ frame a third of the way in: an image-to-video's first frame is the picture it s
 the motion."""
 from __future__ import annotations
 
+import contextlib
+from collections.abc import Iterator
 from pathlib import Path
 
 from PIL import Image
@@ -54,10 +56,21 @@ def kind_of_graph(graph: dict | None) -> str:
     return "videos" if any(t in VIDEO_OUT for t in node_types(graph)) else "images"
 
 
+@contextlib.contextmanager
+def opened(file) -> Iterator[Image.Image]:
+    """A picture file (or its bytes, as a file) to read. One that is damaged is an OSError wherever in it that shows, as for any
+    unreadable file: Pillow says some of it as a SyntaxError."""
+    try:
+        with Image.open(file) as im:
+            yield im
+    except (SyntaxError, EOFError, Image.DecompressionBombError) as e:
+        raise OSError(f"{getattr(file, 'name', file)} cannot be read as a picture: {e}") from None
+
+
 def info(path: str | Path) -> tuple[dict[str, str], int, int]:
     """(what the file carries, by name: prompt, workflow, comfyshelf...; its width; its height)."""
     if not is_video(path):
-        with Image.open(path) as im:
+        with opened(path) as im:
             return {k: v for k, v in im.info.items() if isinstance(v, str)}, *im.size
     import av
     try:  # a video still being written (no index yet, no codec) cannot be read: said as such, like any unreadable file
@@ -84,10 +97,17 @@ def duration(path: str | Path) -> float | None:
     return round(n / rate, 3) if rate and n else -1.0
 
 
-def picture(path: str | Path, at: float = FRAME_AT) -> Image.Image:
+@contextlib.contextmanager
+def picture(path: str | Path, at: float = FRAME_AT) -> Iterator[Image.Image]:
     """The file as a picture: an image itself; a video's frame this far into it (0: the start, 1: the end)."""
-    if not is_video(path):
-        return Image.open(path)
+    if is_video(path):
+        yield _frame(path, at)
+        return
+    with opened(path) as im:
+        yield im
+
+
+def _frame(path: str | Path, at: float) -> Image.Image:
     import av
     with av.open(str(path)) as c:
         s = c.streams.video[0]

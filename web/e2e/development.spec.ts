@@ -1,0 +1,21 @@
+// The page as `./shelf dev` serves it: file by file, each reloaded when it changes. What can stop it there does not show in
+// the page as it is built (which the other tests run on, in CI), and leaves an empty page. So it is opened once here.
+import { spawn } from 'node:child_process';
+import { expect, test } from './fixtures';
+
+const slot = Number(process.env.PW_SLOT || 0), PORT = 8900 + slot;
+
+test('the development page starts', async ({ page }) => {
+  test.setTimeout(120_000);
+  const vite = spawn('npx', ['vite', '--port', String(PORT), '--strictPort'], { detached: true, stdio: 'ignore',
+    env: { ...process.env, API_URL: `http://127.0.0.1:${8774 + 2 * slot}`, VITE_CACHE: `node_modules/.vite-development-${slot}` } });
+  try {
+    const wrong: string[] = [];
+    page.on('pageerror', e => wrong.push(e.message));
+    page.on('console', m => { if (m.type() === 'error' && /same key|preamble/.test(m.text())) wrong.push(m.text()); });
+    await expect.poll(() => fetch(`http://127.0.0.1:${PORT}/`).then(r => r.ok, () => false), { timeout: 60_000 }).toBe(true);
+    await page.goto(`http://127.0.0.1:${PORT}/`);
+    await expect(page.getByRole('tab', { name: 'Gallery' })).toBeVisible({ timeout: 60_000 });
+    expect(wrong).toEqual([]);
+  } finally { process.kill(-vite.pid!); }
+});

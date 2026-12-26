@@ -11,7 +11,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from . import db
+from . import db, media
 from .states import IMG
 
 log = logging.getLogger("comfyshelf.scores")
@@ -75,7 +75,6 @@ class ClipScorer:
 
 def score_batch(c, scorer, n: int = BATCH) -> int:
     """Score up to n images that have no score from this scorer, newest first. Returns how many."""
-    from PIL import Image
 
     rows = c.execute(f"""SELECT i.sha256, MIN(i.path) path, MAX(i.positive) positive FROM images i
                         LEFT JOIN scores s ON s.sha256 = i.sha256 AND s.model = ?
@@ -84,7 +83,7 @@ def score_batch(c, scorer, n: int = BATCH) -> int:
     ok, bad = [], []
     for r in rows:
         try:
-            with Image.open(r["path"]) as im:
+            with media.opened(r["path"]) as im:
                 ok.append((r, im.convert("RGB")))
         except OSError:
             bad.append(r)  # unreadable: recorded without a score, not tried again and again

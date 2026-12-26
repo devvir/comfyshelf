@@ -40,6 +40,12 @@ class PromptRewrite(Out):
     job: str | None = None  # the engine job that writes it (cancelled when the window is closed before it answers)
 
 
+class PromptWritten(Out):
+    """What a language model has written of something until now."""
+    tokens: int
+    text: str
+
+
 class RewriteBody(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
     style: str | None = None     # a style's id; else the family's

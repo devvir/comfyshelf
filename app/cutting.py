@@ -8,6 +8,8 @@ import json
 import time
 from pathlib import Path
 
+from . import media
+
 Box = tuple[float, float, float, float]  # left, top, width, height, each as a share of the picture
 LEAST = 0.02       # of a side
 KEPT_S = 30 * 86400
@@ -25,8 +27,8 @@ def box_of(value) -> Box | None:
 
 
 def _part(path: str | Path, box: Box):
-    from PIL import Image, ImageOps
-    with Image.open(path) as im:
+    from PIL import ImageOps
+    with media.opened(path) as im:
         im = ImageOps.exif_transpose(im)  # as it is seen
         (W, H), (x, y, w, h) = im.size, box
         left, top = min(int(x * W), W - 1), min(int(y * H), H - 1)

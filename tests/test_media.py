@@ -14,7 +14,8 @@ def test_a_video_carries_its_prompt_and_its_size(tmp_path):
     tags, w, h = media.info(v)
     assert json.loads(tags["prompt"]) == graph(seed=5)
     assert (w, h) == (64, 48) and media.is_video(v) and not media.is_video(tmp_path / "a.png")
-    assert media.picture(v).size == (64, 48)
+    with media.picture(v) as im:
+        assert im.size == (64, 48)
     assert media.duration(v) == 1.0 and media.duration(tmp_path / "a.png") is None  # 8 frames at 8 a second
     (tmp_path / "bad.mp4").write_bytes(b"not a video")
     assert media.duration(tmp_path / "bad.mp4") == -1  # kept as unreadable, so it is not read again
@@ -75,7 +76,11 @@ def test_a_video_s_thumbnail_and_frames_come_from_through_it_not_its_start(tmp_p
     from app import thumbs
     v = write_mp4(tmp_path / "b.mp4", None, frames=30)
     light = lambda im: ImageStat.Stat(im.convert("L")).mean[0]  # noqa: E731
-    start, third, end = (light(media.picture(v, at)) for at in (0, media.FRAME_AT, 0.99))
+
+    def at_(share):
+        with media.picture(v, share) as im:
+            return light(im)
+    start, third, end = (at_(at) for at in (0, media.FRAME_AT, 0.99))
     assert start < 30 and 70 < third < 115 and end > 220 and media.FRAME_AT == 1 / 3
     from PIL import Image
     seen = [light(Image.open(thumbs.frame(tmp_path / "thumbs", v, "f" * 64, i))) for i in range(thumbs.FRAMES)]
