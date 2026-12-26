@@ -946,6 +946,7 @@ test('the gallery sorts by any attribute that sorts, either way, with the direct
 });
 
 test('grouped, the rows follow the sort: each row placed by its edge image, a page whole rows', async ({ page, request }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });  // the rows slide to their places
   type Item = { id: number; prompt_hash: string; row: number };
   const ask = async (desc: boolean) => (await (await request.get('/api/images', { params: { rows: 'prompt', sort: 'made', desc: String(desc), meta: 'with', min_rows: '1000', min_images: '1' } })).json()).items as Item[];
   const firstRow = async (desc: boolean) => (await ask(desc))[0].prompt_hash.slice(0, 8);

@@ -20,6 +20,9 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${WEB}`,
     channel: process.env.PW_CHANNEL || undefined,
     viewport: { width: 1440, height: 900 },
+    // windows and menus are where they end up at once: on a busy runner a click aimed at a button still sliding into
+    // place landed beside it. (A test about something that moves asks for motion itself.)
+    contextOptions: { reducedMotion: 'reduce' },
     trace: 'retain-on-failure',
     // a returning visitor's page (on the gallery); a first visit (Start) is tested on its own (start.spec.ts)
     storageState: { cookies: [], origins: [{ origin: `http://127.0.0.1:${WEB}`, localStorage: [{ name: 'comfyshelf', value: '{"state":{"tab":"gallery"},"version":0}' }] }] },
