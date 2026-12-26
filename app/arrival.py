@@ -22,7 +22,7 @@ def parse_file(path: Path) -> tuple[dict | None, str | None, int | None, int | N
     except Exception as e:  # unreadable or not really a PNG
         return None, None, None, None, f"unreadable: {e}", None
     if graph is None:
-        return None, None, w, h, "no ComfyUI metadata", None
+        return None, None, w, h, None, None  # a photograph, a scan, another tool's picture: nothing went wrong
     from . import speed
     graph = speed.unsplit(graph)  # made on every card: the same image as one card makes, described the same
     sig = workflow.signature(graph)

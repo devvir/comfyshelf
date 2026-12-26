@@ -10,7 +10,8 @@ from typing import Callable
 from . import comfymeta, db, workflow
 
 SIG_VERSION = "3"  # 2: node numbers and how a number is written no longer count; 3: nor any node's file name prefix
-PARSE_VERSION = "4"  # 2: any sampler layout, model family, zeroed-out negatives; 3: all template families; 4: a prompt chosen by a switch
+PARSE_VERSION = "5"  # 2: any sampler layout, model family, zeroed-out negatives; 3: all template families; 4: a prompt chosen by a switch;
+# 5: a file with no workflow is not an error
 
 
 def resign(c) -> None:
@@ -74,6 +75,8 @@ def reparse_all(log: Callable[[str], None] = print) -> dict:
                  (SELECT 1 FROM images i WHERE i.profile = prompts.profile AND i.prompt_hash = prompts.hash)""")
     c.execute("""DELETE FROM attribute_values WHERE kind = 'prompt' AND NOT EXISTS
                  (SELECT 1 FROM prompts p WHERE p.profile = attribute_values.profile AND p.hash = attribute_values.target)""")
+    # a file that carries no workflow was once marked as an error
+    c.execute("UPDATE images SET parse_error = NULL WHERE graph_json IS NULL AND parse_error = 'no ComfyUI metadata'")
     resign(c)  # the submissions' too
     db.set_setting(c, "hash_version", comfymeta.HASH_VERSION)
     db.set_setting(c, "sig_version", SIG_VERSION)

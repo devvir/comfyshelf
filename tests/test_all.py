@@ -101,7 +101,7 @@ def lib(tmp_path):
 
 def test_scan_then_rescan_is_incremental(lib):
     s1 = scanner.scan([lib], [], log=lambda *_: None)
-    assert s1["new"] == s1["files"] == 29 and s1["errors"] == 1  # the PNG without metadata
+    assert s1["new"] == s1["files"] == 29 and s1["errors"] == 0  # the PNG without metadata is not one
     s2 = scanner.scan([lib], [], log=lambda *_: None)
     assert s2["unchanged"] == 29 and s2["new"] == 0
 
@@ -115,7 +115,7 @@ def test_a_file_that_cannot_be_taken_does_not_stop_the_others_nor_their_news(lib
     odd = lambda c, path, *a, **k: (_ for _ in ()).throw(AttributeError("no width")) if path.name == "ComfyUI_00001_.png" else real(c, path, *a, **k)  # noqa: E731
     monkeypatch.setattr(arrival, "new_image", odd)
     s = scanner.scan([lib], [], log=lambda *_: None, quick=True)
-    assert s["new"] == s["files"] - 1 and s["errors"] == 2  # that one, and the PNG without metadata
+    assert s["new"] == s["files"] - 1 and s["errors"] == 1  # that one: the PNG without metadata is not an error
     assert said.count("image.arrived") == s["new"]
 
 
