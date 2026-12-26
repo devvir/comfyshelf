@@ -227,22 +227,23 @@ class templates:  # noqa: N801
 
 
 class writing:  # noqa: N801
-    """The language models that write, run by the engine."""
+    """The language models that write: the engine's, and those of a language model server (Settings, New task)."""
 
     @staticmethod
     def models() -> list[dict]:
-        """The language models there are to write with, the most able first: {file, type, label, url, folder, here}."""
+        """The language models there are to write with, those to choose first ahead: {file, type, label, here, slow}, and
+        for one that is not here, its url and folder."""
         from . import comfy, context, prompting
         try:
             have = context.comfy_client.combo("CLIPLoader", "clip_name")
         except comfy.ComfyError:
             have = []
-        return prompting.writers(have)
+        return prompting.writers(have, comfy.on_nvidia(context.comfy_client))
 
     @staticmethod
     def ask(name: str, instructions: str, text: str, model: dict, length: int = 2000) -> dict:
         """What a language model (one of models()) writes for this text, told these instructions: a job at the front of
-        the queue. {id, job}. The event prompt.rewritten (id) says when it is there. name: what kind of writing it is.
+        the queue, or asked of a language model server. {id, job}: no job from a server. The event prompt.rewritten (id) says when it is there. name: what kind of writing it is.
         length: the most tokens it writes."""
         from . import prompting, users
         style = prompting.Style(name, name, (), "", instructions)
@@ -253,3 +254,12 @@ class writing:  # noqa: N801
         """{state: waiting, done or failed, result, error, job}."""
         from . import prompting
         return prompting.get(database(), space, id)
+
+    @staticmethod
+    def stop(id: int, space: int) -> None:
+        """One being written, stopped."""
+        from . import prompting
+        from .prompting import servers
+        got = prompting.get(database(), space, id)
+        if got and got["state"] == "waiting" and not servers.stop(id) and got["job"]:
+            queue.cancel([got["job"]])

@@ -112,6 +112,7 @@ Cuts = Annotated[list[float], BeforeValidator(_cuts)]
 Seeds = Annotated[str, AfterValidator(_seeds)]
 Picked = Annotated[str, AfterValidator(_picked)]  # one of ComfyUI's, never none
 Text = Annotated[str, AfterValidator(str.strip), Field(max_length=200)]
+ServerUrl = Annotated[str, AfterValidator(lambda v: _url(v) if v.strip() else ""), Field(max_length=300)]  # one may be left out
 HostFolder = Annotated[str, AfterValidator(_host_folder), Field(max_length=500)]  # a folder of the machine ComfyShelf runs on
 Loras = Annotated[list[Lora], AfterValidator(_loras)]
 
@@ -331,10 +332,18 @@ class TaskWindow(Section):
                              "The others are always shown, in the same place for every model.")
 
 
+class Writing(Section):  # language models that write (app/prompting/servers.py)
+    server: ServerUrl = S("http://127.0.0.1:11434", "Language model server", "text", "empty = none",
+                          tip="The address of a language model server, such as Ollama, llama.cpp, LM Studio or vLLM. Its models are offered wherever a language model writes. "
+                              "The address shown at first is where Ollama answers on this machine. What is written is sent to that server.")
+    key: Text = S("", "Server key", "secret", "if it asks for one", needs=".server", tip="The key the language model server asks for. A server on your own machine rarely needs one.")
+
+
 class NewTask(Page):
     model_config = page("New task", "plus")
     seeds: SeedPrefs = section(SeedPrefs, "Seeds")
     window: TaskWindow = section(TaskWindow, "Window")
+    writing: Writing = section(Writing, "Language models")
 
 
 # enhancement: by hand (Enhance) and automatic (Auto enhance) have the same shape, never tied to each other

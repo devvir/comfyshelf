@@ -76,6 +76,10 @@ say of time, such as "for a few seconds". The length it will have is shown in gr
 A scene lasts from 5 to 15 seconds. Lengths that are worked out are adjusted to fit. When a scene is still too long,
 **Divide it** makes two of it.
 
+MiniMax H3 was made for scenes of up to 15 seconds, and can often go further. **Settings...** > **Longest scene** lets the
+scenes of a movie last up to 60 seconds. A longer scene keeps its people, place and voices together for longer, and needs
+more memory.
+
 ### What the model reads
 
 The button with this name on a scene shows the text the video model is given, with the names replaced and the time of each
@@ -88,6 +92,10 @@ into scenes and shots, gives each a length, and fills in what a movie has to sho
 in the story who are not in the cast are added to it, without a picture.
 
 The model is chosen beside the button. With none installed, a **Download** button is there instead.
+
+The list also has the models of a language model server, such as Ollama, when one is running. They write outside the queue,
+and are the better choice on an Intel or AMD card, where MiniMax H3's own language model is very slow. See
+[the settings of New task](../../../docs/guide/settings.md#new-task) for the address of the server.
 
 **Write again...**, on a scene, writes that scene alone again. Say what should change, such as "make it tense" or "George
 should answer".

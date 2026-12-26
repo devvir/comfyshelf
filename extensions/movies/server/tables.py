@@ -39,4 +39,9 @@ def _from_films(c) -> None:
     c.execute("DROP TABLE films")
 
 
-MIGRATIONS = [first]
+def longest(c) -> None:
+    """How long a scene of the movie may be, in seconds."""
+    c.execute("ALTER TABLE x_movies ADD COLUMN longest REAL NOT NULL DEFAULT 15")
+
+
+MIGRATIONS = [first, longest]

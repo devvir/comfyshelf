@@ -8962,6 +8962,11 @@ export interface components {
              */
             language?: string;
             /**
+             * Longest
+             * @default 15
+             */
+            longest?: number;
+            /**
              * Look
              * @default
              */

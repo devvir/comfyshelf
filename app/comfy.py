@@ -617,3 +617,12 @@ def describe_error(d) -> str:
         for e in ne.get("errors", [])[:3]:
             parts.append(f"node {nid} ({ne.get('class_type')}): {e.get('message')} {e.get('details', '')}".strip())
     return "; ".join(p for p in parts if p) or json.dumps(d)[:300]
+
+
+def on_nvidia(client: Client) -> bool:
+    """Whether the engine computes on an NVIDIA card. Taken as so while it cannot be told."""
+    try:
+        devices = (client.get("/system_stats", cache_s=3600) or {}).get("devices") or []
+    except ComfyError:
+        return True
+    return not devices or any("nvidia" in str(d.get("name", "")).lower() for d in devices)

@@ -76,11 +76,20 @@ def _stage(graph: dict, node: str | None) -> str | None:
     return next((name for p, name in STAGES if p.search(kind)), None) or _node_title(graph, node)
 
 
-def stage_of(c, job_id: str, node: str | None) -> str | None:
-    """What a running job is doing now (STAGES), from its graph."""
+def doing(c, job_id: str, t: dict) -> dict:
+    """How far a running job is (the monitor's: node, value, max), with what it is doing now, from its graph."""
     from . import jobqueue
-    graph = jobqueue.graph_of(c, job_id) if node else None
-    return _stage(graph, node) if graph else None
+    graph = (jobqueue.graph_of(c, job_id) if t.get("node") else None) or {}
+    return counted(graph, {**t, "stage": _stage(graph, t.get("node"))})
+
+
+def counted(graph: dict, t: dict) -> dict:
+    """How far a running node is, as it can be said. A language model counts up to the most it may write, and is done
+    long before: no share of the way, only how much it has written."""
+    n = graph.get(t.get("node") or "")
+    if not (isinstance(n, dict) and str(n.get("class_type")).startswith("TextGenerate")) or not t.get("max"):
+        return t
+    return {**t, "max": 0, "left": None, "stage": f"Writing · {t['value']} tokens", "node_title": f"Writing · {t['value']} tokens"}
 
 
 def _node_title(graph: dict, node: str | None) -> str | None:
@@ -125,6 +134,7 @@ def status(c, client: comfy.Client, monitor: Monitor, running_id: str | None, wh
     if lt:
         lt["node_title"] = _node_title(t["graph"], lt["node"])
         lt["stage"] = _stage(t["graph"], lt["node"])
+        lt = counted(t["graph"], lt)
     task = {"prompt_id": last, "running": last == running_id, "ours": is_ours(c, last),
             "elapsed": lt["elapsed"] if lt else now - t["since"], **named(t["summary"], *names(c))}
     return {"task": task, "live": {"connected": snap["connected"], "progress": lt}}
@@ -187,7 +197,7 @@ def progress_of(monitor: Monitor, pid: str) -> dict | None:
         for k in list(_tasks)[:-20]:
             _tasks.pop(k)
     g = _tasks[pid]["graph"]
-    return {**lt, "node_title": _node_title(g, lt["node"]), "stage": _stage(g, lt["node"])}
+    return counted(g, {**lt, "node_title": _node_title(g, lt["node"]), "stage": _stage(g, lt["node"])})
 
 
 def _send(monitor: Monitor, pid: str) -> None:

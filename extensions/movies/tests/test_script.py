@@ -85,7 +85,7 @@ def test_a_scene_is_stretched_or_shortened_to_what_the_model_makes_what_was_type
 def test_what_is_wrong_is_said():
     say = lambda shots, most=9, **m: script.problem(movie(**m), {"place": "", "shots": shots}, 2, most)  # noqa: E731
     assert say([shot(" ")]) == "Scene 2 is empty."
-    assert say([shot("Paula runs.", 9, True), shot("Paula stops.", 9, True)]) == "Scene 2 lasts 18 seconds. A scene can last 15."
+    assert say([shot("Paula runs.", 9, True), shot("Paula stops.", 9, True)]) == "Scene 2 lasts 18 seconds. A scene of this movie can last 15."
     assert say([shot("John runs.")]) == "Scene 2 names nobody with a picture. Name somebody or some place of the cast that has one."
     assert say([shot("Paula and George.")], most=1) == "Scene 2 has 2 people and places with a picture. A scene can have 1."
     assert say([shot("Paula and George.")]) is None

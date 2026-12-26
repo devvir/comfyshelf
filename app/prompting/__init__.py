@@ -162,15 +162,19 @@ def submit_description(c: sqlite3.Connection, profile: int, image: tuple[str, st
     return get(c, profile, rid)
 
 
-def writers(have: list[str]) -> list[dict]:
-    """The language models that can write, the most able first: {file, type, label, url, here}. MiniMax H3's text
-    encoder is one, and is there wherever H3 is."""
+def writers(have: list[str], nvidia: bool = True) -> list[dict]:
+    """The language models that can write, those to choose first ahead: {file, type, label, url, folder, here, slow}. The
+    engine's: MiniMax H3's text encoder is one, and is there wherever H3 is. Then a language model server's (servers).
+    nvidia: the engine's card is one. On any other, a file in NVIDIA's own format is unpacked again for every word: slow."""
     from .. import families
-    out = []
+    from . import servers
+    ours = []
     for name, kind, url, label in ((*VISION[1], "MiniMax H3's (32B)"), (MODEL, CLIP_TYPE, MODEL_URL, "Qwen3 (4B)")):
         found = name if name in have else families.find(name, have, "")
-        out.append({"file": found or name, "type": kind, "label": label, "url": url, "folder": MODEL_FOLDER, "here": bool(found)})
-    return out
+        slow = not nvidia and "nvfp4" in (found or name)
+        ours.append({"file": found or name, "type": kind, "label": f"{label}, slow on this card" if slow else label, "url": url, "folder": MODEL_FOLDER, "here": bool(found), "slow": slow})
+    theirs = [{**m, "url": "", "folder": "", "here": True, "slow": False} for m in servers.models()]
+    return sorted([ours[0], *theirs, *ours[1:]], key=lambda m: m["slow"])
 
 
 def answer(outputs: dict) -> str | None:
@@ -255,16 +259,31 @@ def split_style(n: int) -> Style:
 
 
 def submit(c: sqlite3.Connection, profile: int, text: str, style: Style, max_tokens: int = MAX_TOKENS, model: tuple[str, str] = (MODEL, CLIP_TYPE)) -> dict:
-    """A rewrite queued at the front (a person is waiting for it): its row, with the job that makes it."""
+    """A rewrite queued at the front (a person is waiting for it): its row, with the job that makes it. model: one of
+    writers(), as (file, type)."""
     from .. import jobqueue
+    from . import servers
     shown = [] if style.id == PARTS or style.id not in styles() else examples(c, profile, style.id, text)  # a split of another length is no example, nor is an extension's own writing
     rid = c.execute("INSERT INTO prompt_rewrites (profile, style, source, examples, at) VALUES (?, ?, ?, ?, ?)",
                     (profile, style.id, text, len(shown), time.time())).lastrowid
+    if model[1] == servers.TYPE:  # a server writes it, beside the queue
+        c.commit()
+        servers.write(rid, profile, model[0], system_prompt(style, shown), text, max_tokens)
+        return get(c, profile, rid)
     job = jobqueue.add(c, graph(text, system_prompt(style, shown), seed=rid, max_tokens=max_tokens, model=model), front=True, source=jobqueue.TEXT_ONLY)
     c.execute("UPDATE prompt_rewrites SET job = ? WHERE id = ?", (job, rid))
     c.commit()
     jobqueue.queued(c)
     return get(c, profile, rid)
+
+
+def written(c: sqlite3.Connection, rid: int, text: str | None, why: str) -> None:
+    """What a server wrote, kept; none: why not."""
+    if text:
+        c.execute("UPDATE prompt_rewrites SET state = 'done', result = ? WHERE id = ?", (text, rid))
+    else:
+        c.execute("UPDATE prompt_rewrites SET state = 'failed', error = ? WHERE id = ?", (why, rid))
+    c.commit()
 
 
 def submit_many(c: sqlite3.Connection, profile: int, texts: list[str], style: Style) -> list[dict]:
@@ -288,6 +307,11 @@ def get(c: sqlite3.Connection, profile: int, rid: int) -> dict | None:
     r = c.execute("SELECT * FROM prompt_rewrites WHERE id = ? AND profile = ?", (rid, profile)).fetchone()
     if not r:
         return None
+    if r["state"] == "waiting" and not r["job"] and time.time() - (r["at"] or 0) > 5:
+        from . import servers
+        if not servers.writing(rid):  # what was writing it is gone
+            written(c, rid, None, servers.LOST)
+            return get(c, profile, rid)
     return {"id": r["id"], "style": r["style"], "source": r["source"], "state": r["state"], "result": r["result"],
             "final": r["final"], "error": r["error"], "examples": r["examples"], "job": r["job"]}
 

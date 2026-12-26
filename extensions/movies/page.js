@@ -59,6 +59,7 @@ var draftOf = (m) => ({
 	settings: m.settings,
 	music: m.music,
 	keep: m.keep,
+	longest: m.longest,
 	cast: m.cast,
 	scenes: m.scenes.map((s) => ({
 		key: `scene-${s.id}`,
@@ -92,15 +93,16 @@ function identified(now, keys, saved) {
 		} : s)
 	} : now;
 }
-/** A scene too long to be made in one go, as scenes that fit, cut between its shots. lasts: how long each shot is. */
-function divided(s, lasts) {
+/** A scene too long to be made in one go, as scenes that fit, cut between its shots. lasts: how long each shot is; longest: how
+*  long a scene may be. */
+function divided(s, lasts, longest) {
 	const out = [{
 		...s,
 		shots: []
 	}];
 	let at = 0;
 	s.shots.forEach((x, i) => {
-		if (at && at + lasts[i] > 15) {
+		if (at && at + lasts[i] > longest) {
 			out.push({
 				...newScene(s.place),
 				shots: []
@@ -857,6 +859,7 @@ function Scenes({ w, onAgain }) {
 						x,
 						was: x.id != null ? saved.get(x.id) : void 0,
 						cast: draft.cast,
+						longest: draft.longest,
 						rows: order.row(key),
 						busy: !!movie?.writing && (movie.writing.scene == null || movie.writing.scene === x.id),
 						locked: !!movie?.writing,
@@ -885,8 +888,8 @@ function Scenes({ w, onAgain }) {
 		]
 	});
 }
-function Scene({ at, x, was, cast, rows, handle, busy, locked, set, onRemove, onAgain, onWrite }) {
-	const [told, setTold] = (0, import__given_react.useState)(false), lasts = x.shots.map((_, i) => was?.shots[i]?.lasts ?? 3), long = lasts.reduce((a, b) => a + b, 0) > 15;
+function Scene({ at, x, was, cast, longest, rows, handle, busy, locked, set, onRemove, onAgain, onWrite }) {
+	const [told, setTold] = (0, import__given_react.useState)(false), lasts = x.shots.map((_, i) => was?.shots[i]?.lasts ?? 3), long = lasts.reduce((a, b) => a + b, 0) > longest;
 	const shot = (i, v) => set((y) => ({
 		...y,
 		shots: y.shots.map((z, k) => k === i ? {
@@ -1020,7 +1023,7 @@ function Scene({ at, x, was, cast, rows, handle, busy, locked, set, onRemove, on
 									size: "xs",
 									w: 74,
 									min: 1,
-									max: 15,
+									max: longest,
 									step: .5,
 									decimalScale: 1,
 									suffix: " s",
@@ -1067,7 +1070,7 @@ function Scene({ at, x, was, cast, rows, handle, busy, locked, set, onRemove, on
 								}),
 								long && x.shots.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
 									size: "compact-xs",
-									onClick: () => set((y) => divided(y, lasts)),
+									onClick: () => set((y) => divided(y, lasts, longest)),
 									children: "Divide it"
 								}),
 								was?.state === "failed" && was.error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Hint, {
@@ -1088,9 +1091,28 @@ function Scene({ at, x, was, cast, rows, handle, busy, locked, set, onRemove, on
 	});
 }
 // ../extensions/movies/page/Story.tsx
+var KEPT$1 = "comfyshelf.movies.writer";
+/** How much a language model has written so far, as it writes. */
+function useWritten(now) {
+	const [n, set] = (0, import__given_react.useState)(0), id = now?.id;
+	(0, import__given_react.useEffect)(() => set(0), [id]);
+	(0, import__given_comfyshelf.useEvent)("prompt.progress", (e) => {
+		if (e.data.id === id) set(e.data.tokens);
+	});
+	(0, import__given_comfyshelf.useEvent)("job.progress", (e) => {
+		if (now?.job && e.data.id === now.job) set(e.data.progress.value ?? 0);
+	});
+	return n;
+}
 function Story({ w }) {
-	const { draft, change, movie } = w, { data: writers } = useWriters(), [chosen, setChosen] = (0, import__given_react.useState)(null);
-	const here = writers?.filter((x) => x.here) ?? [], model = here.find((x) => x.file === chosen) ?? here[0], writing = !!movie?.writing && movie.writing.scene == null;
+	const { draft, change, movie } = w, { data: writers } = useWriters(), [chosen, setChosen] = (0, import__given_react.useState)(() => {
+		try {
+			return localStorage.getItem(KEPT$1);
+		} catch {
+			return null;
+		}
+	});
+	const here = writers?.filter((x) => x.here) ?? [], model = here.find((x) => x.file === chosen) ?? here[0], writing = !!movie?.writing && movie.writing.scene == null, written = useWritten(movie?.writing);
 	const write = async () => {
 		if (draft.scenes.some((x) => x.place.trim() || x.shots.some((y) => y.text.trim())) && !await (0, import__given_comfyshelf.ask)({
 			title: "Write the scenes again?",
@@ -1129,13 +1151,18 @@ function Story({ w }) {
 				children: [
 					here.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Dropdown, {
 						size: "xs",
-						w: 170,
+						w: 230,
 						data: here.map((x) => ({
 							value: x.file,
 							label: x.label
 						})),
 						value: model?.file ?? null,
-						onChange: (v) => setChosen(v),
+						onChange: (v) => {
+							setChosen(v);
+							try {
+								if (v) localStorage.setItem(KEPT$1, v);
+							} catch {}
+						},
 						"aria-label": "Language model",
 						title: "The language model that writes the scenes"
 					}),
@@ -1146,11 +1173,15 @@ function Story({ w }) {
 						onClick: () => change({ scenes: [newScene()] }),
 						children: "Add a scene by hand"
 					}),
-					writing && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
+					writing && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", {
+						className: "muted",
+						"data-written": true,
+						children: written ? `${written} tokens written` : "Starting…"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
 						size: "compact-sm",
 						onClick: () => void w.ask("DELETE", "direct"),
 						children: "Stop"
-					}),
+					})] }),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
 						size: "compact-sm",
 						tone: draft.scenes.length ? "default" : "primary",
@@ -1355,6 +1386,19 @@ function Written({ w, movie, home }) {
 				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
 					full: true,
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Hint, { children: "The template's settings are shown once somebody in the cast has a picture." })
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
+					label: "Longest scene",
+					tip: "How long a scene may be. A longer scene keeps its people, place and voices together for longer, but takes more memory, and the model was made for up to 15 seconds.",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.NumberField, {
+						kind: "int",
+						min: 5,
+						max: 60,
+						suffix: " s",
+						value: draft.longest,
+						onChange: (v) => typeof v === "number" && v >= 5 && change({ longest: Math.min(60, v) }),
+						"aria-label": "Longest scene"
+					})
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
 					label: "Shots in",

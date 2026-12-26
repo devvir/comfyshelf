@@ -17,9 +17,9 @@ export interface Scene {
   problem: string | null; state: State; stale: boolean; error: string | null; job: string | null; video: Video | null;
 }
 export interface Movie {
-  id: number; rev: number; title: string; story: string; look: string; language: string; path: string; settings: Record<string, unknown>; music: boolean; keep: boolean;
-  cast: Member[]; scenes: Scene[]; video: Video | null; error: string | null; note: string | null; writing: { scene: number | null } | null; to_make: number; joining: boolean;
+  id: number; rev: number; title: string; story: string; look: string; language: string; path: string; settings: Record<string, unknown>; music: boolean; keep: boolean; longest: number;
+  cast: Member[]; scenes: Scene[]; video: Video | null; error: string | null; note: string | null; writing: { scene: number | null; id: number; job: string | null } | null; to_make: number; joining: boolean;
 }
 export interface Listed { id: number; title: string; scenes: number; done: number; changed_at: number; thumb: string | null; video: number | null }
 /** A language model that can write the scenes. */
-export interface Writer { file: string; label: string; url: string; folder: string; here: boolean }
+export interface Writer { file: string; label: string; url: string; folder: string; here: boolean; slow: boolean }

@@ -41,6 +41,7 @@ EVENTS: dict[str, str] = {
     "artifact.kept": "Pictures were kept as artifacts of the images of these jobs (artifacts.py). jobs.",
     "artifact.deleted": "Artifacts of these jobs were deleted (artifacts.py: the user trimmed an image's history). jobs.",
     "prompt.rewritten": "The prompt helper's language model answered a rewrite, or could not (app/prompting). id.",
+    "prompt.progress": "A language model server wrote on (app/prompting/servers.py). id, tokens. About once a second.",
     "output.changed": "The output folder's state changed (output_folder.py): its drive came or went, a new file waits for it, or its setting is being applied. reachable: whether files can be filed into it now, when that is what changed.",
     "machine.disks": "The disks ComfyShelf uses changed (disks.py). disks: [{holds, total, free}], fullest first.",
     "machine.load": "The machine's load was read (machine.py). cpu (0-100), ram_used, ram_total, swap_used, swap_total (bytes).",
@@ -94,7 +95,7 @@ _queue: queue.Queue[Event | threading.Event] = queue.Queue()  # a threading.Even
 _streams: set[tuple[asyncio.AbstractEventLoop, asyncio.Queue, Callable[[Event], bool]]] = set()
 _recent: collections.deque[Event] = collections.deque(maxlen=1000)  # the last ones, for a page whose stream opens a moment after it read what it shows (stream)
 _offering = threading.Lock()  # held while an event is put there and sent to the streams, and while a stream is added: each has it once
-PASSING = {"job.progress", "machine.load", "engine.log", "download.progress"}  # said again and again: a page needs only the next one
+PASSING = {"job.progress", "machine.load", "engine.log", "download.progress", "prompt.progress"}  # said again and again: a page needs only the next one
 _lock = threading.Lock()
 _thread: threading.Thread | None = None
 

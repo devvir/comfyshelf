@@ -77,12 +77,12 @@ def _cast(cast: list[dict]) -> str:
 
 
 def instructions(movie: dict, again: bool = False) -> str:
-    return (AGAIN if again else DIRECT).format(cast=_cast(movie["cast"]), min=script.MIN, max=script.MAX, language=_LANGUAGE.get(movie.get("language") or "en", _LANGUAGE["en"]))
+    return (AGAIN if again else DIRECT).format(cast=_cast(movie["cast"]), min=script.MIN, max=movie.get("longest") or script.MAX, language=_LANGUAGE.get(movie.get("language") or "en", _LANGUAGE["en"]))
 
 
-def one_scene(scene: dict, wish: str) -> str:
+def one_scene(scene: dict, wish: str, longest: float = script.MAX) -> str:
     """A scene as it is, and what is wanted of it."""
-    lines = [f"SCENE: {scene['place']}", *(f"SHOT {sec:g}s: {s['text']}" for s, sec in zip(scene["shots"], script.timed(scene["shots"])))]
+    lines = [f"SCENE: {scene['place']}", *(f"SHOT {sec:g}s: {s['text']}" for s, sec in zip(scene["shots"], script.timed(scene["shots"], longest)))]
     return "\n".join(lines) + f"\n\nWhat is asked: {wish.strip()}"
 
 
@@ -93,7 +93,7 @@ _SHOT = re.compile(_LEAD + r"shot\b\s*(?:#?\d+\s*[,;:\-–(]\s*|\d+\s+(?=\d))?\(
 _PERSON = re.compile(_LEAD + r"(?:person|people|character|thing|place)\b\s*\**\s*:\s*\**\s*(.+)$", re.I)
 
 
-def read(text: str) -> tuple[list[dict], list[dict]]:
+def read(text: str, longest: float = script.MAX) -> tuple[list[dict], list[dict]]:
     """(the people it adds, the scenes) of an answer. A line that is none of these goes on with the one before."""
     people: list[dict] = []
     scenes: list[dict] = []
@@ -120,14 +120,14 @@ def read(text: str) -> tuple[list[dict], list[dict]]:
             scenes[-1]["place"] = f"{scenes[-1]['place']} {_clean(line)}".strip()
     for s in scenes:
         s["shots"] = [{**x, "seconds": script.half(x["seconds"] or script.estimate(x["text"]))} for x in s["shots"] if x["text"]]
-    return people, [part for s in scenes if s["shots"] for part in _fitting(s)]
+    return people, [part for s in scenes if s["shots"] for part in _fitting(s, longest)]
 
 
-def _fitting(scene: dict) -> list[dict]:
+def _fitting(scene: dict, longest: float) -> list[dict]:
     """A scene the model made too long, as scenes that fit. A little over is shortened instead (script.timed)."""
-    if sum(x["seconds"] for x in scene["shots"]) <= script.MAX * 1.35:
+    if sum(x["seconds"] for x in scene["shots"]) <= longest * 1.35:
         return [scene]
-    return [{"place": scene["place"], "shots": shots} for shots in script.parted(scene["shots"])]
+    return [{"place": scene["place"], "shots": shots} for shots in script.parted(scene["shots"], longest)]
 
 
 def _clean(text: str) -> str:

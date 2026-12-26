@@ -513,6 +513,7 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
     for run_row in ([] if ids_of is not None else run_rows):
         run = job(run_row, "running")
         t = (monitor.snapshot(run_row["id"]) if monitor else {}).get("task")  # its engine's
+        t = live.doing(c, run_row["id"], t) if t and mine(run_row) else t
         progress = t if t and t.get("prompt_id") == run_row["id"] and mine(run_row) else None  # step progress from the websocket
         run["elapsed"] = now - (run_row["started_at"] or now)
         run["progress"] = {"value": progress["value"], "max": progress["max"]} if progress and progress.get("max") else None
@@ -524,7 +525,7 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
             left = None
         run["left"] = max(0.0, left) if left is not None else None
         # what it is doing now (Sampling, VAE decode...), and whether it has run far longer than jobs like it do
-        run["stage"] = live.stage_of(c, run_row["id"], t["node"]) if t and mine(run_row) else None
+        run["stage"] = t["stage"] if t and mine(run_row) else None
         run["stopping"] = run_row["id"] in jobqueue.stopping  # cancelled: its engine is letting go of it
         run["overdue"] = not run["stopping"] and bool(run["estimate"]) and run["elapsed"] > max(OVERDUE * run["estimate"], run["estimate"] + OVERDUE_MIN_S)
         if root and (n_engines > 1 or run_row["engine"] in sides):

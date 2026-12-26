@@ -13464,6 +13464,11 @@
       "title": "Language",
       "type": "string"
      },
+     "longest": {
+      "default": 15.0,
+      "title": "Longest",
+      "type": "number"
+     },
      "look": {
       "default": "",
       "maxLength": 4000,

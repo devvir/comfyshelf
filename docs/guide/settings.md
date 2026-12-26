@@ -212,6 +212,13 @@ In Settings, New task.
 |---|---|---|
 | In More settings | Workflow, Sampler, Scheduler, Shift, Second pass from step, Text encoders, VAE, Colour matching | The settings New task, Enhance and the template windows keep in their More settings window, to keep those windows short. The others are always shown, in the same place for every model. |
 
+**Language models**
+
+| Setting | Default | What it does |
+|---|---|---|
+| Language model server | http://127.0.0.1:11434 | The address of a language model server, such as Ollama, llama.cpp, LM Studio or vLLM. Its models are offered wherever a language model writes. The address shown at first is where Ollama answers on this machine. What is written is sent to that server. |
+| Server key | None | The key the language model server asks for. A server on your own machine rarely needs one. |
+
 ### Enhance
 
 In Tools, Enhance.

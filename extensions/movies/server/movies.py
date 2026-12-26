@@ -36,7 +36,7 @@ def row(id: int):
 
 def script_of(m) -> dict:
     """A movie's row as script.py reads it."""
-    return {"cast": json.loads(m["cast_"]), "look": m["look"], "music": bool(m["music"]), "language": m["language"]}
+    return {"cast": json.loads(m["cast_"]), "look": m["look"], "music": bool(m["music"]), "language": m["language"], "longest": m["longest"]}
 
 
 def new(title: str = "", pictures: list[int] = (), path: str = "") -> int:
@@ -66,9 +66,9 @@ def save(id: int, body: dict) -> None:
         raise Stale
     if len(body["scenes"]) > MOST:
         raise Refused(f"A movie has at most {MOST} scenes.")
-    c.execute("""UPDATE x_movies SET title=?, story=?, look=?, cast_=?, language=?, path=?, settings=?, music=?, keep=?, rev=rev+1, changed_at=? WHERE id=?""",
+    c.execute("""UPDATE x_movies SET title=?, story=?, look=?, cast_=?, language=?, path=?, settings=?, music=?, keep=?, longest=?, rev=rev+1, changed_at=? WHERE id=?""",
               (body["title"].strip(), body["story"], body["look"].strip(), json.dumps(body["cast"], ensure_ascii=False), body["language"] if body["language"] in LANGUAGES else "en",
-               body["path"], json.dumps(body["settings"], sort_keys=True), int(body["music"]), int(body["keep"]), time.time(), id))
+               body["path"], json.dumps(body["settings"], sort_keys=True), int(body["music"]), int(body["keep"]), min(script.MOST, max(script.MIN, body["longest"])), time.time(), id))
     _put_scenes(c, id, body["scenes"])
     c.commit()
     changed(id, m["space"])
@@ -114,7 +114,7 @@ def changed(id: int, space: int) -> None:
 def mark_of(m, s: dict) -> str:
     """What a scene's video depends on, as a fingerprint: the same, the same video."""
     text, pictures = script.told(script_of(m), s)
-    return hashlib.sha256(json.dumps([m["path"], json.loads(m["settings"]), [[p, box] if box else p for p, box in pictures], text, script.length(s), s["seed"]], sort_keys=True).encode()).hexdigest()[:32]
+    return hashlib.sha256(json.dumps([m["path"], json.loads(m["settings"]), [[p, box] if box else p for p, box in pictures], text, script.length(s, m["longest"]), s["seed"]], sort_keys=True).encode()).hexdigest()[:32]
 
 
 def scenes(m) -> list[dict]:
@@ -197,7 +197,7 @@ class SceneWork:
             def kept(pid, sid=sid, mark=mark_of(m, s)):
                 c.execute("UPDATE x_movie_scenes SET job = ?, mark = ?, error = NULL WHERE id = ?", (pid, mark, sid))
             try:
-                jobs.append(templates.job(m["path"], [p for p, _ in pictures], {**json.loads(m["settings"]), "Prompt": text, "Seconds": script.length(s)}, s["seed"],
+                jobs.append(templates.job(m["path"], [p for p, _ in pictures], {**json.loads(m["settings"]), "Prompt": text, "Seconds": script.length(s, m["longest"])}, s["seed"],
                                           f"Scene {s['n']}{' · ' + m['title'] if m['title'] else ''}", also=kept, boxes=[b for _, b in pictures]))
             except Refused as e:
                 why = str(e)
@@ -232,7 +232,7 @@ def direct(id: int, model: str | None = None, scene: int | None = None, wish: st
         s = next((s for s in scenes(m) if s["id"] == scene), None)
         if s is None:
             raise Refused("That scene no longer exists.")
-        text, length = director.one_scene(s, wish or "Write this scene better: clearer shots, and cuts as a film has."), 1500
+        text, length = director.one_scene(s, wish or "Write this scene better: clearer shots, and cuts as a film has.", m["longest"]), 1500
     asked = writing.ask("movie", director.instructions(of, again=scene is not None), text, with_, length)
     c.execute("UPDATE x_movies SET writing = ?, writing_scene = ?, note = NULL WHERE id = ?", (asked["id"], scene, id))
     c.commit()
@@ -243,11 +243,9 @@ def stop_writing(id: int) -> None:
     c, m = database(), row(id)
     if m is None or not m["writing"]:
         return
-    got = writing.answer(m["writing"], m["space"])
     c.execute("UPDATE x_movies SET writing = NULL, writing_scene = NULL WHERE id = ?", (id,))
     c.commit()
-    if got and got["job"] and got["state"] == "waiting":
-        queue.cancel([got["job"]])
+    writing.stop(m["writing"], m["space"])
     changed(id, m["space"])
 
 
@@ -263,7 +261,7 @@ def take_in(m) -> None:
     c, got = database(), writing.answer(m["writing"], m["space"])
     if got and got["state"] == "waiting":
         return
-    people, told = director.read((got or {}).get("result") or "")
+    people, told = director.read((got or {}).get("result") or "", m["longest"])
     note = None
     if not told:
         note = (got or {}).get("error") or "The language model's answer was not a script. Try again."

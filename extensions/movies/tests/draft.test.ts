@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import { divided, identified, newMember, newScene, newShot, renamed, taken, type Draft } from '../page/draft';
 import type { Movie } from '../page/types';
 
-const draft = (x: Partial<Draft>): Draft => ({ title: '', story: '', look: '', language: 'en', path: '', settings: {}, music: false, keep: false, cast: [], scenes: [], ...x });
+const draft = (x: Partial<Draft>): Draft => ({ title: '', story: '', look: '', language: 'en', path: '', settings: {}, music: false, keep: false, longest: 15, cast: [], scenes: [], ...x });
 
 test('somebody given another name is called so everywhere, except in what is said aloud', () => {
   const d = draft({ story: 'Paula, and Paulas.', cast: [newMember({ name: 'Paula' })], scenes: [{ ...newScene("Paula's room"), shots: [newShot('Paula waits. "Paula!" says George.')] }] });
@@ -14,7 +14,7 @@ test('somebody given another name is called so everywhere, except in what is sai
 });
 
 test('a scene too long is divided between its shots, each part in the same place', () => {
-  const parts = divided({ ...newScene('A road'), id: 7, shots: ['a', 'b', 'c', 'd'].map(newShot) }, [6, 6, 6, 9]);
+  const parts = divided({ ...newScene('A road'), id: 7, shots: ['a', 'b', 'c', 'd'].map(newShot) }, [6, 6, 6, 9], 15);
   expect(parts.map(p => [p.id, p.place, p.shots.map(x => x.text)])).toEqual([[7, 'A road', ['a', 'b']], [undefined, 'A road', ['c', 'd']]]);
 });
 

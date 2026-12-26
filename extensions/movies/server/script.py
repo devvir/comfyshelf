@@ -11,7 +11,8 @@ from __future__ import annotations
 
 import re
 
-MIN, MAX = 5.0, 15.0      # what the model makes in one go, in seconds: a scene is no shorter and no longer
+MIN, MAX = 5.0, 15.0      # what the model was made for, in seconds: a scene is no shorter, and no longer unless the movie says (longest)
+MOST = 60.0               # what a movie may say
 SHORTEST = 1.0            # a shot's
 STEP = 0.5                # lengths are in half seconds
 QUIET = "No background music."
@@ -84,12 +85,12 @@ def half(x: float) -> float:
     return max(SHORTEST, round(x / STEP) * STEP)
 
 
-def timed(shots: list[dict]) -> list[float]:
+def timed(shots: list[dict], longest: float = MAX) -> list[float]:
     """The shots' lengths as the scene is made: those typed as they are, the others stretched or shortened when the
     scene would be shorter or longer than the model makes. A scene too long all the same is left so (problem says it)."""
     each = [float(s.get("seconds") or estimate(s.get("text", ""))) for s in shots]
     total, free = sum(each), [i for i, s in enumerate(shots) if not s.get("fixed")]
-    want = min(MAX, max(MIN, total))
+    want = min(longest, max(MIN, total))
     if not free or total == want:
         return each
     typed, theirs = sum(x for i, x in enumerate(each) if i not in free), sum(each[i] for i in free)
@@ -102,17 +103,17 @@ def timed(shots: list[dict]) -> list[float]:
     return each
 
 
-def length(scene: dict) -> float:
+def length(scene: dict, longest: float = MAX) -> float:
     """A scene's, as it is asked of the model."""
-    return max(MIN, sum(timed(scene["shots"]))) if scene["shots"] else MIN
+    return max(MIN, sum(timed(scene["shots"], longest))) if scene["shots"] else MIN
 
 
-def parted(shots: list[dict]) -> list[list[dict]]:
+def parted(shots: list[dict], longest: float = MAX) -> list[list[dict]]:
     """A scene's shots as the fewest scenes that each fit in one go, cut between shots."""
     out: list[list[dict]] = [[]]
     for s, sec in zip(shots, [float(s.get("seconds") or estimate(s.get("text", ""))) for s in shots]):
         now = sum(float(x.get("seconds") or estimate(x.get("text", ""))) for x in out[-1])
-        if out[-1] and now + sec > MAX:
+        if out[-1] and now + sec > longest:
             out.append([])
         out[-1].append(s)
     return out
@@ -154,7 +155,7 @@ def told(movie: dict, scene: dict) -> tuple[str, list[tuple]]:
 
     lines = [_sentence(named(x)) for x in (movie.get("look") or "", scene.get("place") or "") if x.strip()]
     at = 0.0
-    for s, sec in zip(scene["shots"], timed(scene["shots"])):
+    for s, sec in zip(scene["shots"], timed(scene["shots"], movie.get("longest") or MAX)):
         words = _sentence(named(s["text"]))
         lines.append(words if at == 0 else f"At {_at(at)} the camera cuts to another shot. {words}")
         at += sec
@@ -194,9 +195,10 @@ def problem(movie: dict, scene: dict, at: int, most: int) -> str | None:
     """Why a scene cannot be made, said for who wrote it. None: it can."""
     if not any(s["text"].strip() for s in scene["shots"]):
         return f"Scene {at} is empty."
-    seconds = sum(timed(scene["shots"]))
-    if seconds > MAX:
-        return f"Scene {at} lasts {seconds:g} seconds. A scene can last {MAX:g}."
+    longest = movie.get("longest") or MAX
+    seconds = sum(timed(scene["shots"], longest))
+    if seconds > longest:
+        return f"Scene {at} lasts {seconds:g} seconds. A scene of this movie can last {longest:g}."
     pictures = told(movie, scene)[1]
     if not pictures:
         return f"Scene {at} names nobody with a picture. Name somebody or some place of the cast that has one."

@@ -46,6 +46,7 @@ class Script(BaseModel):
     settings: dict[str, Any] = {}
     music: bool = False
     keep: bool = False
+    longest: float = script.MAX     # how long a scene may be, in seconds
     scenes: list[Scene] = []
 
 
@@ -91,14 +92,14 @@ def _shown(id: int) -> dict:
     out = []
     for k, s in enumerate(told, 1):
         text, _ = script.told(of, s)
-        lengths = script.timed(s["shots"])
-        out.append({"id": s["id"], "place": s["place"], "shots": [{**x, "lasts": sec} for x, sec in zip(s["shots"], lengths)], "seconds": script.length(s),
+        lengths = script.timed(s["shots"], m["longest"])
+        out.append({"id": s["id"], "place": s["place"], "shots": [{**x, "lasts": sec} for x, sec in zip(s["shots"], lengths)], "seconds": script.length(s, m["longest"]),
                     "told": text, "who": [of["cast"][i]["name"] for i in script.who(of["cast"], s["place"], *(x["text"] for x in s["shots"]))],
                     "problem": script.problem(of, s, k, most), "state": s["state"], "stale": s["stale"], "error": s["error"], "job": s["job"], "video": _video(s["video"])})
     ready = len(told) > 1 and all(s["state"] == "done" and not s["stale"] for s in told)
     return {"id": m["id"], "rev": m["rev"], "title": m["title"], "story": m["story"], "look": m["look"], "language": m["language"], "path": m["path"], "settings": json.loads(m["settings"]),
-            "music": bool(m["music"]), "keep": bool(m["keep"]), "cast": [{**x, **_face(x, here.get(x.get("picture")))} for x in of["cast"]],
-            "scenes": out, "video": _video(here.get(m["video"])), "error": m["error"], "note": m["note"], "writing": {"scene": m["writing_scene"]} if m["writing"] else None,
+            "music": bool(m["music"]), "keep": bool(m["keep"]), "longest": m["longest"], "cast": [{**x, **_face(x, here.get(x.get("picture")))} for x in of["cast"]],
+            "scenes": out, "video": _video(here.get(m["video"])), "error": m["error"], "note": m["note"], "writing": {"scene": m["writing_scene"], "id": m["writing"], "job": (writing.answer(m["writing"], m["space"]) or {}).get("job")} if m["writing"] else None,
             "to_make": len(movies.to_make(told)), "joining": ready and not m["error"] and m["joined"] != json.dumps([s["video"]["sha256"] for s in told])}
 
 

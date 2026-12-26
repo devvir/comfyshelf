@@ -2,7 +2,7 @@
 // scenes, then they share it, as the divider between them says. What is written is saved as it is typed.
 // Queue makes the scenes that are new or changed, each a job of its own, and they are joined once all are there.
 import { useEffect, useRef, useState } from 'react';
-import { asked, Button, Dialog, DialogBody, Dropdown, errorText, FormGrid, FormRow, Group, Hint, KeepOriginal, Needs, panel, QueueButton, Resizer, TabView, TemplateMemory, TemplateSettings, TextArea, TextField, Toggle, toast, useNeeds, useTemplate, type Need, type Queued } from 'comfyshelf';
+import { asked, Button, Dialog, DialogBody, Dropdown, errorText, FormGrid, FormRow, Group, Hint, KeepOriginal, Needs, NumberField, panel, QueueButton, Resizer, TabView, TemplateMemory, TemplateSettings, TextArea, TextField, Toggle, toast, useNeeds, useTemplate, type Need, type Queued } from 'comfyshelf';
 import { Cast } from './Cast';
 import { nameOf, useMovie, useWays, wayOf, type Writing } from './movies';
 import { Scenes } from './Scenes';
@@ -68,6 +68,8 @@ function Written({ w, movie, home }: { w: Writing; movie: Movie; home: () => voi
         <FormRow label="Made with" tip="The template that makes the scenes. A movie can be tried with a fast one, then made again with another.">
           <Dropdown data={ways.map(t => ({ value: t.path, label: wayOf(t) }))} value={draft.path} onChange={v => v && change({ path: v })} aria-label="Made with" /></FormRow>
         {pictures.length ? <TemplateSettings form={form} without={['Prompt', 'Seconds']} /> : <FormRow full><Hint>The template's settings are shown once somebody in the cast has a picture.</Hint></FormRow>}
+        <FormRow label="Longest scene" tip="How long a scene may be. A longer scene keeps its people, place and voices together for longer, but takes more memory, and the model was made for up to 15 seconds.">
+          <NumberField kind="int" min={5} max={60} suffix=" s" value={draft.longest} onChange={v => typeof v === 'number' && v >= 5 && change({ longest: Math.min(60, v) })} aria-label="Longest scene" /></FormRow>
         <FormRow label="Shots in" tip="The language the shots are written in when a language model writes the scenes. Video models follow English best. What somebody says stays in its own language.">
           <Dropdown data={[{ value: 'en', label: 'English' }, { value: 'story', label: 'The language of the story' }]} value={draft.language} onChange={v => v && change({ language: v })} aria-label="Shots in" /></FormRow>
         <FormRow label="Music" tip="Lets each scene have background music of its own. The music of one scene does not go on in the next, so without it one track can be laid over the whole movie in the video editor.">

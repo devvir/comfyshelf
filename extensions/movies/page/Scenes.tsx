@@ -1,7 +1,7 @@
 // The scenes and their shots, each scene with how it is doing, its video, and what the video model reads of it.
 import { useState } from 'react';
 import { askText, Button, Clickable, counted, dur, Hint, IconButton, NumberField, panel, SortHandle, Tag, TextArea, TextField, useSortable } from 'comfyshelf';
-import { divided, MOST_SECONDS, newScene, newShot, type DraftScene } from './draft';
+import { divided, newScene, newShot, type DraftScene } from './draft';
 import type { Writing } from './movies';
 import type { Member, Scene as Saved, Shot } from './types';
 import s from './Movie.module.css';
@@ -15,7 +15,7 @@ export function Scenes({ w, onAgain }: { w: Writing; onAgain: (id: number) => vo
   const set = (key: string, f: (x: DraftScene) => DraftScene | DraftScene[]) => change(d => ({ ...d, scenes: d.scenes.flatMap(x => x.key === key ? f(x) : x) }));
   return <section className={s.right}>
     <header className={s.head}><h3>{scenes.length || ''} {counted(scenes.length, 'Scene')}</h3><span className="muted">{total ? dur(total) : ''}</span></header>
-    <ol className={s.scenes}>{order.ids.map((key, i) => { const x = scenes.find(y => y.key === key); return x && <Scene key={key} at={i + 1} x={x} was={x.id != null ? saved.get(x.id) : undefined} cast={draft!.cast} rows={order.row(key)}
+    <ol className={s.scenes}>{order.ids.map((key, i) => { const x = scenes.find(y => y.key === key); return x && <Scene key={key} at={i + 1} x={x} was={x.id != null ? saved.get(x.id) : undefined} cast={draft!.cast} longest={draft!.longest} rows={order.row(key)}
       busy={!!movie?.writing && (movie.writing.scene == null || movie.writing.scene === x.id)} locked={!!movie?.writing} handle={<SortHandle {...order.handle(key, `Move scene ${i + 1}`)} />}
       set={f => set(key, f)} onRemove={() => change(d => ({ ...d, scenes: d.scenes.filter(y => y.key !== key) }))} onAgain={onAgain}
       onWrite={wish => void w.ask('POST', 'direct', { scene: x.id, wish })} />; })}</ol>
@@ -23,9 +23,9 @@ export function Scenes({ w, onAgain }: { w: Writing; onAgain: (id: number) => vo
   </section>;
 }
 
-function Scene({ at, x, was, cast, rows, handle, busy, locked, set, onRemove, onAgain, onWrite }: { at: number; x: DraftScene; was?: Saved; cast: Member[]; rows: Record<string, unknown>; handle: React.ReactNode;
+function Scene({ at, x, was, cast, longest, rows, handle, busy, locked, set, onRemove, onAgain, onWrite }: { at: number; x: DraftScene; was?: Saved; cast: Member[]; longest: number; rows: Record<string, unknown>; handle: React.ReactNode;
   busy: boolean; locked: boolean; set: (f: (x: DraftScene) => DraftScene | DraftScene[]) => void; onRemove: () => void; onAgain: (id: number) => void; onWrite: (wish: string) => void }) {
-  const [told, setTold] = useState(false), lasts = x.shots.map((_, i) => was?.shots[i]?.lasts ?? 3), long = lasts.reduce((a, b) => a + b, 0) > MOST_SECONDS;
+  const [told, setTold] = useState(false), lasts = x.shots.map((_, i) => was?.shots[i]?.lasts ?? 3), long = lasts.reduce((a, b) => a + b, 0) > longest;
   const shot = (i: number, v: Partial<Shot>) => set(y => ({ ...y, shots: y.shots.map((z, k) => k === i ? { ...z, ...v } : z) }));
   const state = was?.stale ? 'Changed since' : busy ? 'Being written' : STATE[was?.state ?? 'none'];
   const again = async () => { const wish = await askText({ title: `Write scene ${at} again`, message: 'A language model writes this scene again. Say what should change.', action: 'Write', input: { label: 'What should change', value: '', multiline: true } }); if (wish != null) onWrite(wish); };
@@ -47,13 +47,13 @@ function Scene({ at, x, was, cast, rows, handle, busy, locked, set, onRemove, on
         {x.shots.map((y, i) => <div key={i} className={s.shot} data-shot={i + 1}>
           <TextArea className={s.text} minRows={1} maxRows={10} value={y.text} onChange={v => shot(i, { text: v })} aria-label={`Scene ${at}, shot ${i + 1}`}
             placeholder={i ? 'Close-up of George. He looks away.' : 'Wide shot. Paula looks at George.'} />
-          <NumberField kind="float" size="xs" w={74} min={1} max={MOST_SECONDS} step={0.5} decimalScale={1} suffix=" s" value={y.fixed ? y.seconds ?? '' : ''} placeholder={was ? `${lasts[i]} s` : 'Auto'} data-auto={!y.fixed || undefined}
+          <NumberField kind="float" size="xs" w={74} min={1} max={longest} step={0.5} decimalScale={1} suffix=" s" value={y.fixed ? y.seconds ?? '' : ''} placeholder={was ? `${lasts[i]} s` : 'Auto'} data-auto={!y.fixed || undefined}
             onChange={v => shot(i, typeof v === 'number' && v > 0 ? { seconds: v, fixed: true } : { seconds: null, fixed: false })} aria-label={`Length of shot ${i + 1} of scene ${at}`} title="Empty: worked out from the words" />
           <IconButton icon="close" label={`Remove shot ${i + 1}`} size={24} iconSize={14} disabled={x.shots.length < 2} onClick={() => set(z => ({ ...z, shots: z.shots.filter((_, k) => k !== i) }))} />
         </div>)}
         <div className={s.after}><Button size="compact-xs" onClick={() => set(y => ({ ...y, shots: [...y.shots, newShot()] }))}>Add shot</Button>
           {was?.problem && <Hint tone="error">{was.problem}</Hint>}
-          {long && x.shots.length > 1 && <Button size="compact-xs" onClick={() => set(y => divided(y, lasts))}>Divide it</Button>}
+          {long && x.shots.length > 1 && <Button size="compact-xs" onClick={() => set(y => divided(y, lasts, longest))}>Divide it</Button>}
           {was?.state === 'failed' && was.error && <Hint tone="error">{was.error}</Hint>}</div>
       </div>
     </div>

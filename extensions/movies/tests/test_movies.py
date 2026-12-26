@@ -290,7 +290,7 @@ def test_what_is_wrong_is_said_and_nothing_is_queued(app):
     say = lambda **over: c.post(f"/api/x/movies/movies/{_save(c, _get(c, m), **over)['id']}/make", json={}).json()["detail"]  # noqa: E731
     assert say(scenes=[]) == "Write a scene first."
     assert say(scenes=[SCENES[0], _scene("", ("A dog runs.", 5))]).startswith("Scene 2 names nobody with a picture.")
-    assert say(scenes=[_scene("", ("George waits.", 16))]) == "Scene 1 lasts 16 seconds. A scene can last 15."
+    assert say(scenes=[_scene("", ("George waits.", 16))]) == "Scene 1 lasts 16 seconds. A scene of this movie can last 15."
     assert say(scenes=SCENES, path="local:shelf/Video/h3_first_last_frame.json") == "This template does not make scenes."
     assert say(path=PATH, cast=[{**_cast(c)[0], "picture": 999_999}, *_cast(c)[1:]]) == "A picture of somebody in scene 1 is no longer in the gallery."
     stale = c.put(f"/api/x/movies/movies/{m['id']}", json={"rev": 0, "scenes": []})
@@ -315,7 +315,7 @@ def test_a_story_becomes_scenes_and_shots_and_a_scene_can_be_written_again(app, 
     m = _movie(c, story=words, language="story")
     monkeypatch.setattr(writing, "models", staticmethod(lambda: [{"file": "big.safetensors", "type": "minimax", "here": False}, {"file": "small.safetensors", "type": "qwen_image", "here": True}]))
     r = c.post(f"/api/x/movies/movies/{m['id']}/direct", json={})
-    assert r.json()["writing"] == {"scene": None}
+    assert r.json()["writing"]["scene"] is None and r.json()["writing"]["job"]
     assert c.post(f"/api/x/movies/movies/{m['id']}/direct", json={}).json()["detail"] == "This movie is being written already."
     con = db.connect()
     job = con.execute("SELECT job FROM prompt_rewrites ORDER BY id DESC LIMIT 1").fetchone()[0]
@@ -352,7 +352,7 @@ def test_films_of_the_scenes_window_are_movies_and_keep_their_videos(app):
     from app import db, users
     c = app
     tables = c.movies.__package__
-    first = __import__("sys").modules[f"{tables}.tables"].first
+    MIGRATIONS = __import__("sys").modules[f"{tables}.tables"].MIGRATIONS
     from app.migrations import steps
     con = db.connect()
     con.execute("DROP TABLE x_movies")
@@ -362,7 +362,8 @@ def test_films_of_the_scenes_window_are_movies_and_keep_their_videos(app):
     con.execute("INSERT INTO film_scenes (film, n, prompt, seconds, seed, job) VALUES (4, 1, 'The man in picture 3 waves.', 6.5, 9, 'j1'), (4, 2, 'Picture 1 falls.', 5, 9, NULL)")
     steps()[85](con)
     con.commit()
-    first(con)
+    for step in MIGRATIONS:
+        step(con)
     con.commit()
     m = c.get("/api/x/movies/movies/4").json()
     assert [s["told"] for s in m["scenes"]] == ["Night. The man in picture 1 waves." + QUIET, "Night. Picture 1 falls." + QUIET]
