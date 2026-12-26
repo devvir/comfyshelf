@@ -44,7 +44,17 @@ async function patient(request: Request): Promise<Response> {
   }
 }
 
-export const client = createClient<paths>({ querySerializer: { array: { style: 'form', explode: true } }, fetch: patient });
+// A change just made reaches the server though the page is closed or reloaded at once: the browser drops any other
+// request with its page. It keeps 64 KB of them at most, all together, and refuses one past that: only small ones ask.
+const KEPT = 2048;
+class Kept extends globalThis.Request {
+  constructor(input: RequestInfo | URL, init?: RequestInit) {
+    const small = init?.body == null || (typeof init.body === 'string' && init.body.length <= KEPT);
+    super(input, init?.method && init.method !== 'GET' && small ? { ...init, keepalive: true } : init);
+  }
+}
+
+export const client = createClient<paths>({ querySerializer: { array: { style: 'form', explode: true } }, fetch: patient, Request: Kept });
 
 // A request made while a query is being read is that query's: dropped with it. A page asks again as its user types,
 // sorts or moves on, and only the last answer matters: the query library aborts the read it no longer wants
