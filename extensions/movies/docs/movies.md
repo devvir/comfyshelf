@@ -55,6 +55,12 @@ of Paula, so ComfyShelf tells it "the woman in picture 1" wherever you say her n
 | Look | For somebody without a picture: *a tall man in a grey suit* |
 | Voice | How they sound: *low, a little hoarse* |
 
+### Real people
+
+A real person has to agree before you make a movie with them. ComfyShelf cannot tell who is real, so it asks once about each
+picture that was not made from words alone. No scene is made with a picture until you answer. If somebody has not agreed,
+take their picture out of the movie.
+
 ### Several people in one picture
 
 When a picture has more than one person in it, drag a box around each in the window that opens as you choose it. Each box
@@ -142,7 +148,8 @@ shots**.
 
 You can go on writing while it works. What you type stays, and what it writes is added. **Stop** ends the writing.
 
-The language model writes no nudity and nothing sexual. Movies are often made from pictures of real people.
+The language model writes no nudity and nothing sexual. ComfyShelf cannot tell whether somebody in the cast is a real
+person, or whether they agreed to it.
 
 ### Which language model
 

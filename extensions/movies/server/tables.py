@@ -65,4 +65,10 @@ def directed(c) -> None:
     c.execute("UPDATE x_movies SET writing = NULL, writing_scene = NULL")  # (asks has them from now on)
 
 
-MIGRATIONS = [first, longest, directed]
+def people(c) -> None:
+    """Who is in each picture a movie is made from (people.py): nobody real, or people who agreed."""
+    c.execute("""CREATE TABLE x_movie_people (
+        space INTEGER NOT NULL, sha256 TEXT NOT NULL, said TEXT NOT NULL, user INTEGER, at REAL NOT NULL, PRIMARY KEY (space, sha256))""")
+
+
+MIGRATIONS = [first, longest, directed, people]

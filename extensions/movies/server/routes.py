@@ -8,7 +8,7 @@ from pydantic import Field
 
 from app.extension import APIRouter, BaseModel, HTTPException, Refused, Response, database, library, may, spaces, writing
 
-from . import camera, guides, makers, movies, script, writer
+from . import camera, guides, makers, movies, people, script, writer
 
 router = APIRouter(dependencies=[may.anyone])
 
@@ -114,6 +114,7 @@ def _shown(id: int) -> dict:
     told, of = movies.scenes(m), movies.script_of(m)
     here = library.files({x["picture"] for x in of["cast"] if x.get("picture") is not None} | {s["still"] for s in told if s["still"]} | ({m["video"]} if m["video"] else set()))
     maker = makers.of(m["path"])[0]
+    asked = people.unanswered(here)
     out, uses = [], []
     for k, s in enumerate(told, 1):
         how = movies.recipe(m, s, of)
@@ -129,6 +130,7 @@ def _shown(id: int) -> dict:
             "music": bool(m["music"]), "keep": bool(m["keep"]), "longest": m["longest"], "brief": {**Brief().model_dump(), **of["brief"]}, "official": of["official"], "every": guides.words(of["brief"]),
             "cast": [{**x, **_face(x, here.get(x.get("picture")))} for x in of["cast"]], "scenes": out, "video": _video(here.get(m["video"])), "error": m["error"], "note": m["note"],
             "maker": maker.id, "uses": sorted(set(uses)) or [m["path"]] if m["path"] else [], "asks": writer.asks(m["id"]), "review": json.loads(m["review"]) if m["review"] else None,
+            "unknown": [{"id": i, "thumb": library.url("thumb", here[i]), "file": library.url("file", here[i])} for i in here if i in asked and i != m["video"]],
             "back": next((v["why"] for v in movies.versions(m["id"])), None),
             "to_make": len(movies.to_make(told)), "joining": ready and not m["error"] and m["joined"] != json.dumps([s["video"]["sha256"] for s in told])}
 
@@ -204,6 +206,22 @@ def direct(id: int, body: Direct):
 def stop(id: int):
     if movies.row(id) is not None:
         writer.stop(id)
+    return _shown(id)
+
+
+class People(BaseModel):
+    said: str                       # people.ANSWERS
+
+
+@router.post("/movies/{id}/people/{picture}", dependencies=[may.adds])
+def who(id: int, picture: int, body: People):
+    """Who is in a picture: nobody real, or people who agreed to it."""
+    try:
+        people.answer(picture, body.said)
+    except Refused as e:
+        raise HTTPException(422, str(e)) from None
+    if m := movies.row(id):
+        movies.changed(id, m["space"])
     return _shown(id)
 
 

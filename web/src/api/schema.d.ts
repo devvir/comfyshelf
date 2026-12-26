@@ -4470,6 +4470,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/x/movies/movies/{id}/people/{picture}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Who
+         * @description Who is in a picture: nobody real, or people who agreed to it.
+         */
+        post: operations["who_api_x_movies_movies__id__people__picture__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/x/movies/movies/{id}/review/{at}": {
         parameters: {
             query?: never;
@@ -8397,6 +8417,11 @@ export interface components {
             known: boolean;
             /** Removed */
             removed: string[];
+        };
+        /** People */
+        People: {
+            /** Said */
+            said: string;
         };
         /** PickIn */
         PickIn: {
@@ -17741,6 +17766,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["Make"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    who_api_x_movies_movies__id__people__picture__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                picture: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["People"];
             };
         };
         responses: {

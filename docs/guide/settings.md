@@ -95,7 +95,7 @@ In Settings, ComfyUI.
 
 | Setting | Default | What it does |
 |---|---|---|
-| Adult content | Off | Shows models and pictures marked as adult in Explore. Off hides them. |
+| Adult content | Off | Shows models and pictures marked as adult in Explore. Off hides them, and the prompt helper writes nothing sexual. |
 
 ### Models
 

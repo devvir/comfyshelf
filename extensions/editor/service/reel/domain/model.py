@@ -43,6 +43,7 @@ class Clip:
     speed: Fraction = Fraction(1)  # 2 plays twice as fast, 1/2 at half speed, 0 holds the frame at source_in
     reversed: bool = False      # plays its part of the source backwards
     effects: tuple[Effect, ...] = ()
+    silent: bool = False        # its own sound is off
 
     @property
     def end(self) -> Frames:

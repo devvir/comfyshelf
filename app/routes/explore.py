@@ -8,21 +8,15 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 
-from .. import explore, manager, may, prefs, sources, users
+from .. import adult, explore, manager, may, sources, users
 from .. import schemas as S
 
 router = APIRouter(dependencies=[may.anyone])
 
 
-def _allowed() -> bool:
-    """Adult content may be shown: root's setting turns on the Explorer's NSFW switch; never for the guest."""
-    w = users.current()
-    return bool(prefs.now().comfy.explore.adult) and not (w and w.guest)
-
-
 def _adult(nsfw: bool) -> bool:
     """Adult content in this answer: the Explorer's switch on, where the setting allows it."""
-    return nsfw and _allowed()
+    return nsfw and adult.allowed()
 
 
 def _site(source: str) -> explore.Site:
@@ -54,7 +48,7 @@ def options():
     pair = lambda xs: [{"value": v, "label": l} for v, l in xs]
     return {"sites": [{"id": s.id, "label": s.label, "types": pair(s.types), "sorts": pair(s.sorts), "periods": pair(s.periods),
                        "bases": _bases(s), "examples": s.examples is not None, "identify": s.identify is not None} for s in explore.ALL],
-            "adult": _allowed(), "can_download": users.may_download(), "can_identify": users.is_root()}
+            "adult": adult.allowed(), "can_download": users.may_download(), "can_identify": users.is_root()}
 
 
 def _bases(s: explore.Site) -> list[str]:
@@ -254,7 +248,7 @@ def _may() -> None:
 def download(body: DownloadIn):
     """A model file fetched into the models folder: one of a site's own files, by a user who may."""
     _may()
-    if not explore.may_fetch(body.url, _allowed()):
+    if not explore.may_fetch(body.url, adult.allowed()):
         raise HTTPException(400, "Only files from the sites in Explore can be downloaded.")
     try:
         d = manager.start_download(body.url, body.folder, body.filename, sources.token_for(body.url) or None)

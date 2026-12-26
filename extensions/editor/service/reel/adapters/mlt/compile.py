@@ -12,6 +12,7 @@ import xml.etree.ElementTree as ET
 from fractions import Fraction
 from typing import Callable
 
+from ...domain.media import colour_of
 from ...domain.model import Clip, Project, Track
 from .effects import FILTERS
 from .parts import Piece, Service
@@ -60,6 +61,11 @@ def _service(parent: ET.Element, tag: str, s: Service, **attrs) -> ET.Element:
 def _producer(root: ET.Element, c: Clip, rate: Fraction, location: str, audio_only: bool) -> int:
     """Adds the clip's producer; returns the producer frame that the clip's first frame shows."""
     el = ET.SubElement(root, "producer", id=f"p_{c.id}")
+    if colour := colour_of(c.media):
+        _prop(el, "mlt_service", "color")
+        _prop(el, "resource", f"0x{colour[1:]:f<8}")
+        _prop(el, "length", 2_000_000_000)
+        return 0
     if c.facts.duration is None:  # a still picture: any length
         _prop(el, "resource", location)
         _prop(el, "length", 2_000_000_000)
@@ -93,6 +99,7 @@ def _entry(parent: ET.Element, c: Clip, base: int, piece: Piece) -> None:
     el = ET.SubElement(parent, "entry", producer=f"p_{c.id}", **{"in": str(first), "out": str(last)})
     if c.held:
         _service(el, "filter", Service("freeze", {"frame": 0}), **{"in": first, "out": last})  # counted from the entry
+    if c.held or c.silent:
         _service(el, "filter", Service("volume", {"gain": 0}), **{"in": first, "out": last})
     for e in c.effects:
         make = FILTERS.get(e.kind)

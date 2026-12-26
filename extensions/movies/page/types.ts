@@ -32,7 +32,7 @@ export interface Finding { scene: number | null; wrong: string; fix: string }
 export interface Movie {
   id: number; rev: number; title: string; story: string; look: string; language: string; path: string; settings: Record<string, unknown>; music: boolean; keep: boolean; longest: number;
   brief: Brief; official: boolean; every: string /* what its type and look say in every scene */; maker: string; uses: string[] /* the templates its scenes are made with */;
-  cast: Member[]; scenes: Scene[]; video: Video | null; error: string | null; note: string | null; asks: Ask[]; review: Finding[] | null; back: string | null /* what going back undoes */;
+  cast: Member[]; scenes: Scene[]; video: Video | null; error: string | null; note: string | null; unknown: { id: number; thumb: string; file: string }[] /* pictures nobody has said who is in */; asks: Ask[]; review: Finding[] | null; back: string | null /* what going back undoes */;
   to_make: number; joining: boolean;
 }
 export interface Version { id: number; at: number; why: string; scenes: number }

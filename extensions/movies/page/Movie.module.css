@@ -93,3 +93,6 @@
 .versions { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 13px; }
 .versions li { display: flex; align-items: center; gap: 10px; }
 .why { flex: 1; min-width: 0; }
+.people { display: flex; flex-direction: column; gap: 10px; margin: 12px 0 0; padding: 0; list-style: none; }
+.people li { display: flex; align-items: center; gap: 14px; }
+.people img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; }

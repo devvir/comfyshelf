@@ -1,5 +1,5 @@
 // Built from page/ (npm run extensions in web/). Change that, not this.
-document.head.appendChild(Object.assign(document.createElement('style'), { textContent: ".movies_space{flex:1}.movies_title{width:260px}.movies_status{color:var(--cs-muted);white-space:nowrap;text-overflow:ellipsis;min-width:0;font-size:13px;overflow:hidden}.movies_fits{height:100%;container-type:size}.movies_page{grid-template-columns:minmax(300px, 360px) minmax(280px, var(--story)) 6px minmax(0, 1fr);height:100%;display:grid}.movies_page[data-alone]{grid-template-columns:minmax(300px,360px) minmax(0,1fr)}.movies_side{flex-direction:column;gap:22px;min-width:0;padding:14px 16px 20px;display:flex;overflow:auto}.movies_part{min-width:0}.movies_story{flex-direction:column;min-width:0;min-height:0;padding:14px 16px 14px 8px;display:flex}.movies_tale{flex:1;min-height:160px}.movies_tale>div,.movies_tale textarea{height:100%}.movies_tale textarea{resize:none;padding:14px 18px;font-family:inherit;font-size:15px;line-height:1.65}.movies_peek{flex-direction:column;flex:0 45%;min-height:200px;margin-top:10px;display:flex}.movies_peek>:last-child{flex:1;min-height:0}.movies_whole .movies_peek,.movies_scene .movies_peek{flex:none;height:200px;margin:0}.movies_right{min-width:0;padding:14px 16px 40px;overflow:auto}.movies_head{align-items:baseline;gap:10px;margin-bottom:8px;font-size:13px;display:flex}.movies_head h3{margin:0;font-size:15px;font-weight:600}.movies_cast{flex-direction:column;gap:6px;margin:0 0 8px;padding:0;list-style:none;display:flex}.movies_member{grid-template-columns:56px minmax(0,1fr) minmax(64px,92px) 26px 26px;align-items:center;gap:6px;display:grid}.movies_face{border:1px solid var(--cs-line);width:56px;height:56px;color:var(--cs-muted);border-radius:8px;flex:none;place-items:center;display:grid;overflow:hidden}.movies_face:hover{border-color:var(--cs-acc)}.movies_face img{object-fit:cover;width:100%;height:100%}.movies_called,.movies_what{min-width:0}.movies_member [data-on]{color:var(--cs-acc)}.movies_absent{color:var(--cs-muted);grid-column:2/-1;margin-top:-4px}.movies_cut{grid-template-columns:minmax(0,1fr) 260px;align-items:start;gap:18px;display:grid}.movies_cutPicture{text-align:center;min-width:0}.movies_cutRows{flex-direction:column;align-items:flex-start;gap:8px;display:flex}.movies_cutRow{border:1px solid var(--cs-line);border-radius:8px;grid-template-columns:minmax(0,1fr) 84px 26px;align-items:center;gap:6px;width:100%;padding:8px;display:grid}.movies_cutRow[data-active]{border-color:var(--cs-acc)}.movies_cutRow small{grid-column:1/-1}@media (width<=48em){.movies_cut{grid-template-columns:minmax(0,1fr)}}.movies_write{margin-top:8px}.movies_look{flex-direction:column;gap:6px;margin-top:16px;font-size:13px;display:flex}.movies_look>span{font-size:15px;font-weight:600}.movies_scenes{flex-direction:column;gap:10px;margin:0 0 10px;padding:0;list-style:none;display:flex}.movies_scene{border:1px solid var(--cs-line);background:#ffffff04;border-radius:10px;padding:8px 10px 10px}.movies_scene[data-busy]{opacity:.6}.movies_bar{flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px;font-size:13px;display:flex}.movies_who{color:var(--cs-muted);align-items:center;gap:4px;display:flex}.movies_who img{object-fit:cover;border-radius:50%;width:22px;height:22px}.movies_told{align-items:flex-start;gap:10px;display:flex}.movies_video{flex:none;width:132px}.movies_video img{object-fit:cover;border-radius:6px;width:100%;max-height:150px;display:block}.movies_words{flex-direction:column;flex:1;gap:6px;min-width:0;display:flex}.movies_shot{align-items:flex-start;gap:6px;display:flex}.movies_text{flex-direction:column;flex:1;align-items:flex-start;gap:4px;min-width:0;display:flex}.movies_text>:first-child{width:100%}.movies_after{flex-wrap:wrap;align-items:center;gap:10px;display:flex}.movies_reads{background:var(--cs-line);font-family:var(--cs-mono);white-space:pre-wrap;-webkit-user-select:text;user-select:text;border-radius:6px;margin:10px 0 0;padding:8px 10px;font-size:12px;line-height:1.5}.movies_list{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;display:grid}.movies_movie{border:1px solid var(--cs-line);border-radius:10px;position:relative;overflow:hidden}.movies_movie:hover{border-color:var(--cs-acc)}.movies_open{text-align:left;width:100%;display:block}.movies_still{aspect-ratio:16/9;object-fit:cover;background:var(--cs-line);width:100%;display:block}.movies_name{text-overflow:ellipsis;white-space:nowrap;padding:8px 10px 0;font-weight:600;display:block;overflow:hidden}.movies_says{color:var(--cs-muted);padding:2px 44px 10px 10px;font-size:13px;display:block}.movies_drop{position:absolute;bottom:6px;right:6px}@container (width<=82rem){.movies_page{grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(280px,38%) minmax(0,1fr)}.movies_page[data-alone]{grid-template-rows:minmax(0,1fr)}.movies_page:not([data-alone]) .movies_side{grid-column:1;max-height:46cqh}.movies_page:not([data-alone]) .movies_story{grid-area:2/1;padding-left:16px}.movies_divider{display:none}.movies_right{grid-area:1/2/3}}@container (width<=52rem){.movies_page,.movies_page[data-alone]{display:block;overflow:auto}.movies_side,.movies_right{overflow:visible;max-height:none!important}.movies_story{padding-left:16px}.movies_tale textarea{min-height:45vh}}@media (width<=48em){.movies_title{flex:100px;width:130px}.movies_status{display:none}.movies_video{width:76px}}.movies_whole{flex-direction:column;gap:8px;margin-bottom:10px;display:flex}.movies_ask{flex-wrap:wrap;align-items:center;gap:6px;display:flex}.movies_wish{flex:180px;min-width:120px}.movies_asked{align-items:center;gap:8px;margin-bottom:6px;font-size:13px;display:flex}.movies_found{border:1px solid var(--cs-line);border-radius:10px;padding:8px 10px;font-size:13px}.movies_found ul{flex-direction:column;gap:6px;margin:0;padding:0;list-style:none;display:flex}.movies_found li{align-items:flex-start;gap:6px;display:flex}.movies_found li>span{flex:1;min-width:0}.movies_firstPicture{align-items:center;gap:2px;display:inline-flex}.movies_firstPicture img{border-radius:4px;height:34px;display:block}.movies_versions{flex-direction:column;gap:6px;margin:10px 0 0;padding:0;font-size:13px;list-style:none;display:flex}.movies_versions li{align-items:center;gap:10px;display:flex}.movies_why{flex:1;min-width:0}\n/*$vite$:1*/" }));
+document.head.appendChild(Object.assign(document.createElement('style'), { textContent: ".movies_space{flex:1}.movies_title{width:260px}.movies_status{color:var(--cs-muted);white-space:nowrap;text-overflow:ellipsis;min-width:0;font-size:13px;overflow:hidden}.movies_fits{height:100%;container-type:size}.movies_page{grid-template-columns:minmax(300px, 360px) minmax(280px, var(--story)) 6px minmax(0, 1fr);height:100%;display:grid}.movies_page[data-alone]{grid-template-columns:minmax(300px,360px) minmax(0,1fr)}.movies_side{flex-direction:column;gap:22px;min-width:0;padding:14px 16px 20px;display:flex;overflow:auto}.movies_part{min-width:0}.movies_story{flex-direction:column;min-width:0;min-height:0;padding:14px 16px 14px 8px;display:flex}.movies_tale{flex:1;min-height:160px}.movies_tale>div,.movies_tale textarea{height:100%}.movies_tale textarea{resize:none;padding:14px 18px;font-family:inherit;font-size:15px;line-height:1.65}.movies_peek{flex-direction:column;flex:0 45%;min-height:200px;margin-top:10px;display:flex}.movies_peek>:last-child{flex:1;min-height:0}.movies_whole .movies_peek,.movies_scene .movies_peek{flex:none;height:200px;margin:0}.movies_right{min-width:0;padding:14px 16px 40px;overflow:auto}.movies_head{align-items:baseline;gap:10px;margin-bottom:8px;font-size:13px;display:flex}.movies_head h3{margin:0;font-size:15px;font-weight:600}.movies_cast{flex-direction:column;gap:6px;margin:0 0 8px;padding:0;list-style:none;display:flex}.movies_member{grid-template-columns:56px minmax(0,1fr) minmax(64px,92px) 26px 26px;align-items:center;gap:6px;display:grid}.movies_face{border:1px solid var(--cs-line);width:56px;height:56px;color:var(--cs-muted);border-radius:8px;flex:none;place-items:center;display:grid;overflow:hidden}.movies_face:hover{border-color:var(--cs-acc)}.movies_face img{object-fit:cover;width:100%;height:100%}.movies_called,.movies_what{min-width:0}.movies_member [data-on]{color:var(--cs-acc)}.movies_absent{color:var(--cs-muted);grid-column:2/-1;margin-top:-4px}.movies_cut{grid-template-columns:minmax(0,1fr) 260px;align-items:start;gap:18px;display:grid}.movies_cutPicture{text-align:center;min-width:0}.movies_cutRows{flex-direction:column;align-items:flex-start;gap:8px;display:flex}.movies_cutRow{border:1px solid var(--cs-line);border-radius:8px;grid-template-columns:minmax(0,1fr) 84px 26px;align-items:center;gap:6px;width:100%;padding:8px;display:grid}.movies_cutRow[data-active]{border-color:var(--cs-acc)}.movies_cutRow small{grid-column:1/-1}@media (width<=48em){.movies_cut{grid-template-columns:minmax(0,1fr)}}.movies_write{margin-top:8px}.movies_look{flex-direction:column;gap:6px;margin-top:16px;font-size:13px;display:flex}.movies_look>span{font-size:15px;font-weight:600}.movies_scenes{flex-direction:column;gap:10px;margin:0 0 10px;padding:0;list-style:none;display:flex}.movies_scene{border:1px solid var(--cs-line);background:#ffffff04;border-radius:10px;padding:8px 10px 10px}.movies_scene[data-busy]{opacity:.6}.movies_bar{flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px;font-size:13px;display:flex}.movies_who{color:var(--cs-muted);align-items:center;gap:4px;display:flex}.movies_who img{object-fit:cover;border-radius:50%;width:22px;height:22px}.movies_told{align-items:flex-start;gap:10px;display:flex}.movies_video{flex:none;width:132px}.movies_video img{object-fit:cover;border-radius:6px;width:100%;max-height:150px;display:block}.movies_words{flex-direction:column;flex:1;gap:6px;min-width:0;display:flex}.movies_shot{align-items:flex-start;gap:6px;display:flex}.movies_text{flex-direction:column;flex:1;align-items:flex-start;gap:4px;min-width:0;display:flex}.movies_text>:first-child{width:100%}.movies_after{flex-wrap:wrap;align-items:center;gap:10px;display:flex}.movies_reads{background:var(--cs-line);font-family:var(--cs-mono);white-space:pre-wrap;-webkit-user-select:text;user-select:text;border-radius:6px;margin:10px 0 0;padding:8px 10px;font-size:12px;line-height:1.5}.movies_list{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;display:grid}.movies_movie{border:1px solid var(--cs-line);border-radius:10px;position:relative;overflow:hidden}.movies_movie:hover{border-color:var(--cs-acc)}.movies_open{text-align:left;width:100%;display:block}.movies_still{aspect-ratio:16/9;object-fit:cover;background:var(--cs-line);width:100%;display:block}.movies_name{text-overflow:ellipsis;white-space:nowrap;padding:8px 10px 0;font-weight:600;display:block;overflow:hidden}.movies_says{color:var(--cs-muted);padding:2px 44px 10px 10px;font-size:13px;display:block}.movies_drop{position:absolute;bottom:6px;right:6px}@container (width<=82rem){.movies_page{grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(280px,38%) minmax(0,1fr)}.movies_page[data-alone]{grid-template-rows:minmax(0,1fr)}.movies_page:not([data-alone]) .movies_side{grid-column:1;max-height:46cqh}.movies_page:not([data-alone]) .movies_story{grid-area:2/1;padding-left:16px}.movies_divider{display:none}.movies_right{grid-area:1/2/3}}@container (width<=52rem){.movies_page,.movies_page[data-alone]{display:block;overflow:auto}.movies_side,.movies_right{overflow:visible;max-height:none!important}.movies_story{padding-left:16px}.movies_tale textarea{min-height:45vh}}@media (width<=48em){.movies_title{flex:100px;width:130px}.movies_status{display:none}.movies_video{width:76px}}.movies_whole{flex-direction:column;gap:8px;margin-bottom:10px;display:flex}.movies_ask{flex-wrap:wrap;align-items:center;gap:6px;display:flex}.movies_wish{flex:180px;min-width:120px}.movies_asked{align-items:center;gap:8px;margin-bottom:6px;font-size:13px;display:flex}.movies_found{border:1px solid var(--cs-line);border-radius:10px;padding:8px 10px;font-size:13px}.movies_found ul{flex-direction:column;gap:6px;margin:0;padding:0;list-style:none;display:flex}.movies_found li{align-items:flex-start;gap:6px;display:flex}.movies_found li>span{flex:1;min-width:0}.movies_firstPicture{align-items:center;gap:2px;display:inline-flex}.movies_firstPicture img{border-radius:4px;height:34px;display:block}.movies_versions{flex-direction:column;gap:6px;margin:10px 0 0;padding:0;font-size:13px;list-style:none;display:flex}.movies_versions li{align-items:center;gap:10px;display:flex}.movies_why{flex:1;min-width:0}.movies_people{flex-direction:column;gap:10px;margin:12px 0 0;padding:0;list-style:none;display:flex}.movies_people li{align-items:center;gap:14px;display:flex}.movies_people img{object-fit:cover;border-radius:8px;width:96px;height:96px}\n/*$vite$:1*/" }));
 // \0rolldown/runtime.js
 var __commonJSMin = (cb, mod) => () => (mod || (cb((mod = { exports: {} }).exports, mod, mod.exports), cb = null), mod.exports);
 // \0given:comfyshelf.cjs
@@ -518,7 +518,8 @@ var Movie_module_default = {
 	found: "movies_found",
 	firstPicture: "movies_firstPicture",
 	versions: "movies_versions",
-	why: "movies_why"
+	why: "movies_why",
+	people: "movies_people"
 };
 // ../extensions/movies/page/Home.tsx
 var import_jsx_runtime = (/* @__PURE__ */ __commonJSMin(((exports, module) => {
@@ -1168,6 +1169,63 @@ function NameField({ value, bad, onCommit }) {
 		error: bad,
 		title: bad ? "Somebody else has this name" : void 0
 	});
+}
+// ../extensions/movies/page/People.tsx
+function People({ movie }) {
+	const [open, setOpen] = (0, import__given_react.useState)(false), [busy, setBusy] = (0, import__given_react.useState)(null), left = movie.unknown;
+	if (!left.length) return null;
+	const say = async (id, said) => {
+		setBusy(id);
+		try {
+			(0, import__given_comfyshelf.setServer)(moviePath(movie.id), await (0, import__given_comfyshelf.call)("POST", `${moviePath(movie.id)}/people/${id}`, { said }));
+		} catch (e) {
+			(0, import__given_comfyshelf.toastError)(e);
+		}
+		setBusy(null);
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Notice, {
+		tone: "warn",
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.Group, {
+			gap: 8,
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+				"Who is in ",
+				(0, import__given_comfyshelf.plural)(left.length, "picture"),
+				"?"
+			] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
+				size: "compact-xs",
+				onClick: () => setOpen(true),
+				children: "Answer..."
+			})]
+		})
+	}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Dialog, {
+		opened: open,
+		onClose: () => setOpen(false),
+		title: "Who is in the pictures?",
+		size: 560,
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.DialogBody, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Hint, { children: "A real person has to agree before a movie is made with them. If somebody has not agreed, take the picture out of the movie." }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", {
+			className: Movie_module_default.people,
+			children: left.map((p) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
+				"data-unknown": p.id,
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+					src: p.thumb,
+					alt: ""
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.Group, {
+					gap: 6,
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
+						size: "compact-sm",
+						loading: busy === p.id,
+						onClick: () => void say(p.id, "nobody"),
+						children: "Nobody real"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
+						size: "compact-sm",
+						disabled: busy === p.id,
+						onClick: () => void say(p.id, "agreed"),
+						children: "Real, and they agreed"
+					})]
+				})]
+			}, p.id))
+		})] })
+	})] });
 }
 // ../extensions/movies/page/Camera.tsx
 var ROWS = [
@@ -2364,13 +2422,17 @@ function Written({ w, movie, home }) {
 				children: [
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: Movie_module_default.side,
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Brief, {
-							w,
-							onMore: () => setSettings(true)
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Cast, {
-							w,
-							there: new Set(movie.scenes.flatMap((x) => x.who))
-						})]
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(People, { movie }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Brief, {
+								w,
+								onMore: () => setSettings(true)
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Cast, {
+								w,
+								there: new Set(movie.scenes.flatMap((x) => x.who))
+							})
+						]
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Story, { w }),
 					split && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Resizer, {

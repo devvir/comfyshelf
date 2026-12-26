@@ -65,8 +65,16 @@ def _scene(place, *shots, **over):
 SCENES = [_scene("", ("Wide shot. George opens the door.", 5)), _scene("The cafe, inside", ("Close-up of Paula. She looks up.", 3), ("George sits down.", 3.5)), _scene("", ("Paula laughs.", 5))]
 
 
-def _movie(c, **over):
+def _known(c, id):
+    """It is said who is in the tests' pictures."""
+    for p in c.pictures:
+        assert c.post(f"/api/x/movies/movies/{id}/people/{p}", json={"said": "nobody"}).status_code == 200
+
+
+def _movie(c, known=True, **over):
     m = c.post("/api/x/movies/movies", json={"title": "Coffee: a film", "path": PATH}).json()
+    if known:
+        _known(c, m["id"])
     return _save(c, m, **{"cast": _cast(c), "look": "35mm film", "scenes": SCENES, "official": False, **over})  # (told in plain sentences: how each model is told is test_script's)
 
 
@@ -487,6 +495,30 @@ def test_a_model_that_makes_one_shot_at_a_time_says_so(app):
     assert m["scenes"][0]["advice"] == "Wan 2.2 knows George by words only. Say how George looks in the cast."
 
 
+def test_who_is_in_a_picture_is_said_before_a_scene_is_made_of_it(app):
+    from app import db
+    c, con = app, db.connect()
+    photo, drawn, redrawn = c.pictures
+    con.execute("UPDATE images SET graph_json = NULL WHERE id = ?", (photo,))
+    con.execute("UPDATE images SET graph_json = ? WHERE id = ?", (json.dumps({"1": {"class_type": "CLIPTextEncode"}, "2": {"class_type": "KSampler"}}), drawn))
+    con.execute("UPDATE images SET graph_json = ? WHERE id = ?", (json.dumps({"1": {"class_type": "LoadImage"}, "2": {"class_type": "KSampler"}}), redrawn))
+    con.commit()
+    m = _movie(c, known=False)
+    assert {x["id"] for x in m["unknown"]} == {photo, redrawn}  # made from words alone: nobody is asked
+    make = lambda: c.post(f"/api/x/movies/movies/{m['id']}/make", json={})  # noqa: E731
+    assert make().json()["detail"] == "Say who is in the pictures of scene 1 first."
+    assert c.post(f"/api/x/movies/movies/{m['id']}/people/{photo}", json={"said": "whatever"}).status_code == 422
+    c.post(f"/api/x/movies/movies/{m['id']}/people/{photo}", json={"said": "agreed"})
+    m = c.post(f"/api/x/movies/movies/{m['id']}/people/{redrawn}", json={"said": "nobody"}).json()
+    assert m["unknown"] == [] and make().status_code == 200
+    assert _movie(c, known=False)["unknown"] == []  # asked once for a picture, whatever the movie
+    # a scene's first picture too
+    con.execute("DELETE FROM x_movie_people")
+    con.commit()
+    m = _movie(c, known=False, cast=[], scenes=[{"place": "", "still": photo, "shots": [{"text": "He waves."}]}])
+    assert m["scenes"][0]["problem"] == "Say who is in the pictures of scene 1 first."
+
+
 def test_what_there_is_to_choose_from(app):
     got = app.get("/api/x/movies/choices").json()
     assert {"kinds", "styles", "camera", "makers"} == set(got) and any(k["id"] == "horror" and k["group"] == "Fiction" for k in got["kinds"])
@@ -505,7 +537,7 @@ def test_films_of_the_scenes_window_are_movies_and_keep_their_videos(app):
     MIGRATIONS = __import__("sys").modules[f"{tables}.tables"].MIGRATIONS
     from app.migrations import steps
     con = db.connect()
-    for table in ("x_movies", "x_movie_scenes", "x_movie_asks", "x_movie_versions"):
+    for table in ("x_movies", "x_movie_scenes", "x_movie_asks", "x_movie_versions", "x_movie_people"):
         con.execute(f"DROP TABLE {table}")
     steps()[84](con)
     con.execute("INSERT INTO films (id, profile, title, path, pictures, common, settings) VALUES (4, ?, 'Old', ?, ?, 'Night.', '{}')", (users.ROOT_PROFILE, PATH, json.dumps(c.pictures)))

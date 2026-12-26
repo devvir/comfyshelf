@@ -19,7 +19,7 @@ import time
 
 from app.extension import Loop, Outcome, Refused, database, events, library, queue, spaces, templates
 
-from . import camera, makers, script
+from . import camera, makers, people, script
 
 log = logging.getLogger("comfyshelf.movies")
 KIND = "scene"      # the kind of work (ORDERS)
@@ -185,6 +185,8 @@ def problem(m, of: dict, s: dict, at: int) -> str | None:
             return str(e)
         if len(pictures) > most:
             return f"Scene {at} has {len(pictures)} people and places with a picture. A scene can have {most}."
+    if people.unanswered(p for p, _ in recipe(m, s, of)["pictures"]):
+        return f"Say who is in the pictures of scene {at} first."
     return None
 
 

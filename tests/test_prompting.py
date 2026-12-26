@@ -176,3 +176,15 @@ def test_a_picture_is_described_by_a_language_model_that_sees(app, monkeypatch):
     finally:
         con.execute("DELETE FROM images WHERE id IN (?, ?)", (iid, vid))
         con.commit()
+
+
+def test_with_adult_content_off_nothing_sexual_is_asked_for():
+    from app import prefs
+    style = next(iter(prompting.styles().values()))
+    try:
+        prefs.put("comfy.explore.adult", False)
+        assert prompting.CLEAN in prompting.system_prompt(style, [])
+        prefs.put("comfy.explore.adult", True)
+        assert prompting.CLEAN not in prompting.system_prompt(style, [])
+    finally:
+        prefs.put("comfy.explore.adult", None)

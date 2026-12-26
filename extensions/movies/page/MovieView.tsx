@@ -6,6 +6,7 @@ import { asked, Button, errorText, Hint, Needs, panel, QueueButton, Resizer, Tab
 import { Brief } from './Brief';
 import { Cast } from './Cast';
 import { makerOf, nameOf, readyWay, useChoices, useMovie, type Writing } from './movies';
+import { People } from './People';
 import { Scenes } from './Scenes';
 import { Settings } from './Settings';
 import { Story } from './Story';
@@ -53,7 +54,7 @@ function Written({ w, movie, home }: { w: Writing; movie: Movie; home: () => voi
     <QueueButton label={n ? `Queue ${n}` : 'Queue'} busy={busy} disabled={!n || missing || movie.asks.some(a => a.what !== 'review')} onQueue={f => void make(f)} />
   </>}>
     <div className={s.fits}><div ref={page} className={s.page} data-alone={!split || undefined} style={{ '--story': `${share}%` } as React.CSSProperties}>
-      <div className={s.side}><Brief w={w} onMore={() => setSettings(true)} /><Cast w={w} there={new Set(movie.scenes.flatMap(x => x.who))} /></div>
+      <div className={s.side}><People movie={movie} /><Brief w={w} onMore={() => setSettings(true)} /><Cast w={w} there={new Set(movie.scenes.flatMap(x => x.who))} /></div>
       <Story w={w} />
       {split && <Resizer className={s.divider} label="Resize the story" sign={1} reset={innerWidth * STORY / 100} get={() => page.current?.querySelector<HTMLElement>('[data-story]')?.offsetWidth ?? 0}
         set={px => { const whole = page.current?.offsetWidth; if (whole) setShare(Math.max(15, Math.min(65, px / whole * 100))); }} />}

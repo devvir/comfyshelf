@@ -90,8 +90,12 @@ def examples(c: sqlite3.Connection, profile: int, style: str, text: str, k: int 
     return [(r[0], r[1]) for score, _i, r in scored[:k] if score > 0.05]
 
 
+CLEAN = "Write no nudity and nothing sexual. Leave out whatever of it the text asks for."  # with adult content off (app/adult.py)
+
+
 def system_prompt(style: Style, shown: list[tuple[str, str]]) -> str:
-    return f"{style.instructions}\n\n{_shown(shown)}".strip()
+    from .. import adult
+    return "\n\n".join(x for x in (style.instructions, "" if adult.allowed() else CLEAN, _shown(shown)) if x).strip()
 
 
 def graph(text: str, system: str, seed: int = 0, max_tokens: int = MAX_TOKENS, model: tuple[str, str] = (MODEL, CLIP_TYPE)) -> dict:

@@ -11165,6 +11165,19 @@
     "title": "Pending",
     "type": "object"
    },
+   "People": {
+    "properties": {
+     "said": {
+      "title": "Said",
+      "type": "string"
+     }
+    },
+    "required": [
+     "said"
+    ],
+    "title": "People",
+    "type": "object"
+   },
    "PickIn": {
     "properties": {
      "artifact": {
@@ -27600,6 +27613,63 @@
      }
     },
     "summary": "Make"
+   }
+  },
+  "/api/x/movies/movies/{id}/people/{picture}": {
+   "post": {
+    "description": "Who is in a picture: nobody real, or people who agreed to it.",
+    "operationId": "who_api_x_movies_movies__id__people__picture__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "picture",
+      "required": true,
+      "schema": {
+       "title": "Picture",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/People"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Who"
    }
   },
   "/api/x/movies/movies/{id}/review/{at}": {

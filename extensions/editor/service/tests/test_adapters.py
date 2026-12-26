@@ -37,7 +37,7 @@ def probe():
 
 def project(m, probe, edits, rate=Fraction(30), size=(64, 48)):
     p = Project("p", "t", size[0], size[1], rate, (Track("v1", "video"), Track("a1", "audio")))
-    data = [{**e, "facts": codec.encode(probe.probe(m[e["media"]]))} if "media" in e else e for e in edits]
+    data = [{**e, "facts": codec.encode(probe.probe(m[e["media"]]))} if "media" in e and "facts" not in e else e for e in edits]
     return Document(p).apply([codec.edit_from_data(e) for e in data], Counter()).project
 
 
@@ -45,7 +45,7 @@ def render(tmp_path, m, p, **target):
     out = str(tmp_path / f"out.{target.get('container', 'mp4')}")
     r = MeltRenderer(str(tmp_path / "work"), final={"vcodec": "libx264", "crf": "0", "pix_fmt": "yuv420p", "acodec": "aac"})
     seen = []
-    r.render(p, lambda media: m[media], Target(out, **target), seen.append, Never())
+    r.render(p, lambda media: m.get(media, media), Target(out, **target), seen.append, Never())
     assert seen[-1] == 1.0
     return out
 

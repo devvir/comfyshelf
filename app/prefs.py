@@ -165,7 +165,7 @@ class Tokens(Section):  # finding models, and downloads that need an account
 
 
 class Explore(Section):  # the Explorer (app/explore)
-    adult: Bool = S(False, "Adult content", "bool", "NSFW switch in Explore", tip='Shows models and pictures marked as adult in Explore. Off hides them.')
+    adult: Bool = S(False, "Adult content", "bool", "NSFW switch in Explore", tip='Shows models and pictures marked as adult in Explore. Off hides them, and the prompt helper writes nothing sexual.')
 
 
 class Cards(Section):  # a machine with several cards: which waiting job a free card takes (app/dispatch.py, app/engines.py)

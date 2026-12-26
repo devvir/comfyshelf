@@ -27,6 +27,14 @@ test('a movie: begun from pictures, written by name, queued a job a scene, and f
     await cast.nth(1).getByLabel('Name', { exact: true }).press('Enter');
     await cast.nth(0).getByLabel('What Paula is').fill('woman');
     await cast.nth(1).getByLabel('What George is').fill('man');
+    // who is in each picture is said before anything is made of it
+    const asks = page.getByRole('button', { name: 'Answer...' });
+    if (await asks.count()) {
+      await asks.click();
+      const win = page.getByRole('dialog', { name: 'Who is in the pictures?' });
+      for (let left = await win.locator('[data-unknown]').count(); left > 0; left--) { await win.getByRole('button', { name: 'Nobody real' }).first().click(); await expect(win.locator('[data-unknown]')).toHaveCount(left - 1); }
+    }
+    await expect(asks).toHaveCount(0);
     // a scene of two shots, by name; the model reads what the names stand for, and when each shot starts
     await page.getByRole('button', { name: 'Add a scene by hand' }).click();
     const one = page.locator('[data-scene="1"]');

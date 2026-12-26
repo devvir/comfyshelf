@@ -15,7 +15,7 @@ from .domain import codec, effects, preview, transitions
 from .domain.edits import EDITS
 from .domain.errors import EditError
 from .domain.history import Document
-from .domain.media import SourceFacts
+from .domain.media import PLAIN, SourceFacts, colour_of
 from .domain.model import Project, Track
 from .domain.time import rate_of
 from .ports import (Cache, Cancelled, Events, Ids, MediaStore, Prober, Projects, Renderer, ShotDetector, Stills, Target,
@@ -146,6 +146,8 @@ class Editor:
 
     def facts(self, media: str) -> SourceFacts:
         """What a piece of media is (probed once, then remembered)."""
+        if colour_of(media):
+            return PLAIN
         if media not in self._facts:
             try:
                 location = self.media.locate(media)
@@ -161,6 +163,8 @@ class Editor:
 
     def still(self, media: str, at: Fraction, width: int) -> str:
         """A picture of a source at a moment, for the timeline; kept once made."""
+        if colour_of(media):
+            raise NotFound(media)  # (nothing of it to see but its colour)
         k = f"still:{media}:{at}:{width}"
         hit = self.cache.get(k)
         if hit:
@@ -378,6 +382,8 @@ class Editor:
         return data
 
     def _locate(self, media: str) -> str:
+        if colour_of(media):
+            return media
         try:
             return self.media.locate(media)
         except KeyError:
