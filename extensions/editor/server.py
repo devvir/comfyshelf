@@ -7,21 +7,20 @@ ComfyShelf's rules are kept here, the editor knowing nothing of them:
 - an export or a saved frame is filed into the space of whoever asked for it (put where new files wait).
 
 The editor names media "<folder>:<path in it>"; its folder "output" is ComfyShelf's output folder, with the folder new
-files wait in as .staging under it, also when the output folder is elsewhere (docker-compose.yml mounts it there).
+files wait in as .staging under it, also when the output folder is elsewhere (compose.yml mounts it there).
 """
 from __future__ import annotations
 
 import json
-import os
 import urllib.parse
 from pathlib import Path, PurePosixPath
 
 from app.extension import APIRouter, HTTPException, Request, forward, library, may, spaces
 
 router = APIRouter(dependencies=[may.member])
-OUTPUT, ARRIVING = "output", ".staging"  # the editor's names for them (REEL_FOLDERS in docker-compose.yml)
+OUTPUT, ARRIVING = "output", ".staging"  # the editor's names for them (REEL_FOLDERS in compose.yml)
 DELIVERS = {"export", "frames"}  # the editor's requests that hand a file over (POST .../export, POST .../frames)
-AWAY = "The video editor is not running. Start ComfyShelf again with ./shelf."
+AWAY = "The video editor is not running. Settings > Extensions says why."
 
 
 def media_of(path: str) -> str | None:
@@ -77,4 +76,4 @@ async def editor(path: str, request: Request):
         raise HTTPException(404, "That file is not in your gallery.")
     if request.method == "POST" and PurePosixPath(path).name in DELIVERS:  # filed into the space of whoever asked
         body = json.dumps({**json.loads(body or b"{}"), "folder": f"{ARRIVING}/{library.arrivals().name}"}).encode()
-    return await forward(request, os.environ.get("EDITOR_URL", "http://127.0.0.1:8867"), f"/v1/{path}", body, {"X-Reel-Space": str(spaces.current())}, AWAY)
+    return await forward(request, "editor", f"/v1/{path}", body, {"X-Reel-Space": str(spaces.current())}, AWAY)

@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from .. import db, extensions, may
+from .. import containers, db, extensions, may
 from .. import schemas as S
 from ..extensions import installing
 from .attributes import changed
@@ -19,7 +19,8 @@ router = APIRouter(dependencies=[may.anyone])
 def _shown(e: extensions.Extension) -> dict:
     runs = e.on and e.error is None
     f = e.dir / "page.js"
-    return {"id": e.id, "label": e.label, "version": e.version, "description": e.description, "shipped": e.shipped, "enabled": e.on, "error": e.error,
+    at, why = containers.state(e)
+    return {"containers": at, "containers_error": why, "id": e.id, "label": e.label, "version": e.version, "description": e.description, "shipped": e.shipped, "enabled": e.on, "error": e.error,
             "page": f"/api/extensions/{e.id}/page.js?v={f.stat().st_mtime_ns:x}" if runs and e.page else None,
             "needs": [{"name": f"{e.id}:{k}", "label": str(n.get("for") or e.label), "optional": bool(n.get("optional"))} for k, n in e.needs.items()] if runs else [],
             "docs": [f"/api/extensions/{e.id}/docs/{d.relative_to(e.dir / 'docs').as_posix()}?v={d.stat().st_mtime_ns:x}" for d in _docs(e)] if runs else []}
@@ -81,6 +82,7 @@ def switch_extension(id: str, body: ExtensionIn):
     c.execute("INSERT INTO attribute_modules (id, enabled) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET enabled = excluded.enabled", (id, int(body.enabled)))
     c.commit()
     changed()
+    containers.set_up(id)
     return extension_list()
 
 
@@ -90,6 +92,7 @@ def _installed(data: bytes) -> dict:
     except ValueError as e:
         raise HTTPException(400, str(e)) from None
     changed()
+    containers.set_up(id)
     e = next(e for e in extensions.every() if e.id == id)
     if e.error:
         raise HTTPException(400, f"{e.label} is installed but does not run. {e.error}")
@@ -126,4 +129,14 @@ def remove_extension(id: str):
     if not installing.remove(id):
         raise HTTPException(404, "That extension is not installed.")
     changed()
+    containers.set_up(id)
+    return {"ok": True}
+
+
+@router.post("/api/extensions/{id}/containers", response_model=S.Ok, dependencies=[may.root])
+def set_up_containers(id: str):
+    """The containers an extension brings, set up again: they could not be built or started. GET /api/extensions says how it goes."""
+    if not any(e.id == id and containers.brings(e) for e in extensions.every()):
+        raise HTTPException(404, "That extension has no containers.")
+    containers.set_up(id)
     return {"ok": True}

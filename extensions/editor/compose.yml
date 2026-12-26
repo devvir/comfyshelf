@@ -1,0 +1,30 @@
+# The video editor's program (service/): reached only through ComfyShelf's API (/api/x/editor). It reads the videos and
+# pictures of the output folder, and writes exported videos into a space's staging folder, which the API files from. Its
+# projects and preview cache are in its folder of your data. The image runs the editor's tests as it is built.
+services:
+  editor:
+    build: ./service
+    image: comfyshelf-editor:latest
+    container_name: comfyshelf-editor
+    user: "${PUID}:${PGID}"
+    network_mode: ${SHELF_NETWORK:?run ./shelf}
+    environment:
+      REEL_DATA: /data
+      REEL_FOLDERS: output=${OUTPUT_REEL:-/media/output}   # in your data, or the output folder elsewhere (./shelf output)
+      REEL_DELIVER: output
+      REEL_HOST: 127.0.0.1
+      REEL_PORT: ${EDITOR_PORT:?run ./shelf}
+      REEL_TOKEN: ${SHELF_TOKEN:?run ./shelf}  # asked of every request (the API sends it)
+      REEL_THREADS: ${EDITOR_THREADS:-2}
+      REEL_CACHE_GB: ${EDITOR_CACHE_GB:-10}
+    volumes:
+      - ${SHELF_DATA:?run ./shelf}/output:/media/output
+      - ${SHELF_DATA}/output/.staging:${OUTPUT_REEL:-/media/output}/.staging   # exports wait here, on the local disk, either way
+      - type: bind                           # the output folder elsewhere: its drive
+        source: ${OUTPUT_SOURCE:-${PROJECT_DIR}/.shelf/no-output}
+        target: /media/drive
+        bind:
+          propagation: ${OUTPUT_PROPAGATION:-rprivate}
+          create_host_path: true
+      - ${SHELF_DATA}/.shelf/editor:/data
+    restart: unless-stopped

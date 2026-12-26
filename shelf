@@ -28,6 +28,7 @@
 #   ./shelf cards [all | N...]    a machine with several GPUs: which cards have an engine (no argument: the list)
 #   ./shelf folder 2|3 [FOLDER [main|archive|backup] | off]   a model folder besides the built-in one (or Library > Models > Folders)
 #   ./shelf output [FOLDER | off]   the output folder (images, videos, the trash) elsewhere, usually on another drive (or Settings, Library)
+#   ./shelf extensions   set up the containers of the extensions again (Settings > Extensions does it by itself)
 #   ./shelf scan | move [--dry-run] | undo BATCH | reparse | canvas-check    the command-line tools
 #   ./shelf dev [-d]   for working on ComfyShelf: the code in app/ and web/ runs as it is edited, with hot reload
 #                      (compose.dev.yml); ./shelf puts the built images back
@@ -77,11 +78,18 @@ MODEL_FOLDERS="checkpoints loras vae embeddings text_encoders diffusion_models c
 # your users' (DATA) can live in another folder instead: DATA_FOLDER in .env (./shelf data FOLDER moves it there).
 # The rest (the code, the engine, the models and the checkers' weights, in .shelf/app/models) always stays here.
 FOLDERS="models custom_nodes .shelf/engine .shelf/app/models"
-DATA="output input user user/templates .shelf/app .shelf/editor"
+DATA="output input user user/templates .shelf/app"
 MARK=.comfyshelf-data   # in a data folder elsewhere: there is no data without it (a locked or missing folder)
 MOVING=.comfyshelf-moving  # in the folder data is being moved to, until the move ends: the folder it comes from
 
 data() { d=$(port DATA_FOLDER 2>/dev/null || true); echo "${d:-.}"; }   # where DATA is: here (.) or DATA_FOLDER
+
+EXT=.shelf/extensions   # what ./shelf keeps of the extensions' containers (with_extensions): ID.yml, ID.services (its names), ID.error
+
+moved() {  # what goes with your data to another folder: what is yours, and what the extensions' containers keep
+  echo "output input user .shelf/app"
+  for i in $(ext_ids); do echo ".shelf/$i"; done
+}
 
 data_ready() {  # a data folder elsewhere must be there: else Docker would make empty folders in its place, and new
                 # images would land on the disk it is mounted on, outside its lock
@@ -128,7 +136,119 @@ setup() {  # .env the first time (nothing to answer), the folders (an older inst
   if docker info --format '{{.OperatingSystem}}' 2>/dev/null | grep -q 'Docker Desktop'; then setenv DESKTOP 1; else setenv DESKTOP 0; fi
   if desktop; then setenv LAN_ADDRESS "$(lan)"; fi
   hardware
-  setenv COMPOSE_FILE "docker-compose.yml:compose.hardware.yml$(desktop && echo ':compose.desktop.yml' || true)"
+  with_extensions
+  setenv COMPOSE_FILE "docker-compose.yml:compose.hardware.yml$(desktop && echo ':compose.desktop.yml' || true):compose.extensions.yml"
+}
+
+# ---------------------------------------------------------------- the containers of extensions
+# An extension with a compose.yml brings containers of its own (docs/dev/extensions.md). ComfyShelf's compose files are
+# not touched: compose.extensions.yml, written each time, includes a copy of each (a copy: an extension removed from the
+# page must not leave a file missing that every docker compose command here reads). Its services are named after it, so it
+# cannot change ours; one that root installed is refused what would give it the machine. One that fails to build or
+# start is left out, and the rest runs. The app reads how each is from containers.json, in its data
+RESERVED=" engine api web builder hadm tailscale net door side agent shelf comfyui "   # (app/extensions/installing.py has the same)
+
+with_extensions() {
+  setenv SHELF_DATA "$(abspath "$(data)")"
+  setenv SHELF_NETWORK "$(desktop && echo service:net || echo host)"
+  mkdir -p "$EXT"; rm -f "${EXT:?}"/*.yml "${EXT:?}"/*.error
+  made=compose.extensions.yml.new
+  echo "# Written by ./shelf each time it runs: the containers of the extensions (their compose.yml)" > $made
+  for d in extensions/*/ "$(data)"/.shelf/app/modules/*/; do
+    [ -f "${d}compose.yml" ] && [ -f "${d}manifest.json" ] || continue
+    d=$(abspath "$d") id=${d##*/}
+    case $id in ''|*[!a-z0-9_]*|[!a-z]*) continue ;; esac
+    if grep -qx "$id" "$(data)/.shelf/app/extensions.off" 2>/dev/null || [ -f "$EXT/$id.yml" ]; then continue; fi
+    cp "$d/compose.yml" "$EXT/$id.yml"
+    key=$(echo "$id" | tr a-z A-Z)_PORT want=$(sed -n 's/.*"port": *\([0-9][0-9]*\).*/\1/p' "$d/manifest.json" | head -1)
+    case $d in
+      "$(pwd -P)"/extensions/*)
+        [ -z "$want" ] || [ -n "$(port "$key")" ] || setenv "$key" "$want"
+        ext_conf "$id" "$d" --services > "$EXT/$id.services" 2>/dev/null || true
+        [ -s "$EXT/$id.services" ] || echo "$id" > "$EXT/$id.services" ;;
+      *) case $RESERVED in *" $id "*) ;; *) [ -z "$want" ] || [ -n "$(port "$key")" ] || setenv "$key" "$(free_port "$want")" ;; esac
+         wrong=$(ext_wrong "$id" "$d")
+         if [ -n "$wrong" ]; then
+           say "The containers of the extension $id are left out. $wrong"
+           echo "$wrong" > "$EXT/$id.error"; rm -f "${EXT:?}/${id:?}.yml"; continue
+         fi ;;
+    esac
+    mkdir -p "$(data)/.shelf/$id"
+    grep -q '^include:' $made || echo "include:" >> $made
+    printf '  - path: "%s"\n    project_directory: "%s"\n' "$EXT/$id.yml" "$d" >> $made
+  done
+  grep -q '^include:' $made || echo "services: {}" >> $made
+  mv $made compose.extensions.yml
+}
+
+ext_conf() {  # ID FOLDER [ARGS]: its compose file as docker compose reads it, by itself
+  i=$1 at=$2; shift 2
+  docker compose -p "shelf-$i" --project-directory "$at" --env-file .env -f "$EXT/$i.yml" config "$@"
+}
+
+ext_wrong() {  # ID FOLDER: why its containers cannot run here (nothing: they can, and the names of its services are kept)
+  case $RESERVED in *" $1 "*) echo "The name $1 is ComfyShelf's own."; return ;; esac
+  said=$(ext_conf "$1" "$2" 2>&1) || { echo "Its compose.yml cannot be read: $(echo "$said" | tail -1 | cut -c1-300)"; return; }
+  names=$(ext_conf "$1" "$2" --services 2>/dev/null | sort) || true
+  for n in $names; do
+    case $n in "$1"|"$1"-*) ;; *) echo "Its container $n must be named $1, or start with $1-."; return ;; esac
+  done
+  if echo "$said" | grep -qE '^ +(privileged: true|cap_add:|security_opt:|additional_contexts:|device_cgroup_rules:|(pid|ipc|cgroup|userns_mode|uts): "?host)|docker\.sock'; then
+    echo "It asks for control of the whole machine, which an extension is not given."; return
+  fi
+  # the folders of this machine it uses: its own, its data's, the output folder and the models; and the graphics cards
+  own=$(abspath "$(data)")
+  out=$(echo "$said" | sed -n 's/^ *\(- \)\{0,1\}\(source\|context\|file\|device\): "\{0,1\}\(\/[^"]*\)"\{0,1\}$/\3/p' | while IFS= read -r f; do
+    case $f/ in
+      "$2"/*|"$own/.shelf/$1"/*|"$own/output"/*|"$(pwd -P)/models"/*|/dev/dri/*|/dev/kfd/|/dev/dxg/|/usr/lib/wsl/*) ;;
+      *) echo "It uses $f, which is outside its own folders."; break ;;
+    esac
+  done)
+  if [ -n "$out" ]; then echo "$out"; else echo "$names" > "$EXT/$1.services"; fi   # (those of a version that ran before stay until then: they are taken away)
+}
+
+free_port() {  # PORT: it, or the next one that nothing of ComfyShelf's answers on
+  p=$1; used=" $(sed -n 's/^[A-Z0-9_]*_PORT=\([0-9][0-9]*\)$/\1/p; s/^[A-Z0-9_]*_URLS*=//p' .env | tr ',' '\n' | sed 's/.*://' | tr '\n' ' ') $(engine_ports 8 | tr , ' ') 8290 8867 "
+  while case $used in *" $p "*) true ;; *) false ;; esac; do p=$((p + 1)); done
+  echo "$p"
+}
+
+ext_ids() { for f in "$EXT"/*.yml; do [ ! -f "$f" ] || { f=${f##*/}; echo "${f%.yml}"; }; done; }
+ext_services() { for i in $(ext_ids); do cat "$EXT/$i.services"; done; }
+
+core_services() {  # ComfyShelf's own services that run now, so an extension's cannot keep them from starting; none said: all
+  names=$(dc config --services 2>/dev/null) || return 0
+  for n in $names; do ext_services | grep -qx "$n" || echo "$n"; done
+}
+
+start_extensions() {  # each extension's containers built and started; those of one that is off or gone, taken away
+  for f in "$EXT"/*.services; do
+    [ -f "$f" ] || continue
+    i=${f##*/}; i=${i%.services}
+    [ ! -f "$EXT/$i.yml" ] || continue
+    for n in $(cat "$f"); do
+      case $n in "$i"|"$i"-*) ;; *) continue ;; esac   # only ever its own
+      gone=$(docker ps -aq --filter label=com.docker.compose.project=comfyshelf --filter "label=com.docker.compose.service=$n")
+      [ -z "$gone" ] || docker rm -f $gone > /dev/null 2>&1 || true
+    done
+    rm -f "${EXT:?}/${i:?}.services"
+  done
+  for i in $(ext_ids); do
+    dc up -d --build $(cat "$EXT/$i.services") || {
+      echo "Its containers could not be built or started. Run ./shelf extensions in a terminal to see why." > "$EXT/$i.error"
+      say "The containers of the extension $i could not be started. The rest of ComfyShelf runs without them."; }
+  done
+  told="$(data)/.shelf/app/containers.json"   # how each is, for the app: {"editor": {"port": 8867}, "other": {"error": "..."}}
+  {
+    printf '{'; sep=
+    for i in $(for f in "$EXT"/*.yml "$EXT"/*.error; do [ ! -f "$f" ] || { f=${f##*/}; echo "${f%.*}"; }; done | sort -u); do
+      p=$(port "$(echo "$i" | tr a-z A-Z)_PORT")
+      if [ -f "$EXT/$i.error" ]; then printf '%s"%s": {"error": "%s"}' "$sep" "$i" "$(head -1 "$EXT/$i.error" | tr -d '\000-\037' | sed 's/[\\"]/\\&/g')"
+      else printf '%s"%s": {"port": %s}' "$sep" "$i" "${p:-null}"; fi
+      sep=", "
+    done
+    printf '}\n'
+  } > "$told.new" && mv "$told.new" "$told"
 }
 
 desktop() { [ "$(port DESKTOP)" = 1 ]; }
@@ -280,7 +400,7 @@ output_cmd() {  # [FOLDER | off]: the output folder (generated images and videos
     die "The output folder $was cannot be reached, so its files cannot be moved. Connect its drive, then try again."
   fi
   running=$(docker inspect -f '{{.State.Running}}' comfyshelf-api 2>/dev/null || true)
-  [ "$running" != true ] || { say "Stopping ComfyShelf's library while the files move."; dc stop api editor > /dev/null 2>&1; }
+  [ "$running" != true ] || { say "Stopping ComfyShelf's library while the files move."; dc stop api $(ext_services) > /dev/null 2>&1; }
   from=${was:-$local_out}
   folder_move "$from" "$out_to" files .staging || die "Not every file could be moved to $out_to. The rest are still in $from, and the output folder stays there. Run the same command again to move the rest."
   if [ "${1:-}" = off ]; then
@@ -328,7 +448,7 @@ device() { df -P "$1" | awk 'NR == 2 { print $1 }'; }  # the disk a folder is on
 data_room() {  # moving to another disk copies the data: refused before anything moves when it would not fit
   [ "$(device "$cur")" != "$(device "$to")" ] || return 0
   need=0
-  for f in output input user .shelf/app; do
+  for f in $(moved); do
     [ -d "$cur/$f" ] || continue
     n=$(find "$cur/$f" -mindepth 1 -maxdepth 1 ! -path "$cur/.shelf/app/models" -exec du -sk {} + 2>/dev/null | awk '{ s += $1 } END { print s + 0 }')
     need=$((need + n))
@@ -342,7 +462,7 @@ data_put() {  # the data moved from cur to to (data_target), or a data folder fr
   data_room
   say "Moving your data to $(where "$to")..."
   abspath "$cur" > "$to/$MOVING"  # a move cut short (a full disk, a drive pulled out) is finished by running it again
-  for f in output input user .shelf/app; do
+  for f in $(moved); do
     mkdir -p "$to/$f"
     [ -d "$cur/$f" ] || continue
     # the checkers' weights are downloads, not yours: they stay with the install (.shelf/app/models). A folder that is
@@ -862,7 +982,8 @@ up() {  # [-d]: start it; without -d, stay and show what it does until Ctrl+C, w
     sh engine/native.sh start
   fi
   setenv SHELF_DEV "${DEV:-0}"   # ./shelf dev: the code mounted live (compose.dev.yml, added by dc); ./shelf: the built images
-  dc up -d --build --remove-orphans
+  dc up -d --build --remove-orphans $(core_services)
+  start_extensions
   built
   if [ -n "${FIRST_PW:-}" ]; then root_password "$FIRST_PW"; FIRST_PW=; fi
   address="http://$( [ "$(port WEB_HOST)" = 0.0.0.0 ] && lan || echo localhost):$(port PORT)"
@@ -1152,6 +1273,7 @@ case "$cmd" in
     fi ;;
   cards) setup
     case ${1:-} in --list) cards_list ;; "") cards_list | while read -r n used card; do say "Card $n ($card): $( [ "$used" = used ] && echo "has an engine" || echo "not used")."; done ;; *) cards_set "$@" ;; esac ;;
+  extensions) setup; start_extensions ;;
   scan|move|undo|reparse|canvas-check) dc exec api python -m app "$cmd" "$@" ;;
   help|-h|--help) sed -n '2,/^set -e/p' "$0" | grep '^#' | sed 's/^# \{0,1\}//' ;;
   *) die "Unknown command $cmd. Run ./shelf help for the list." ;;

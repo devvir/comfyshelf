@@ -21,10 +21,12 @@ TIMEOUT_S = 300
 WAITING = ThreadPoolExecutor(64, "services")  # threads that wait for a service: their own, so a slow one or open event streams hold up nothing else
 
 
-async def forward(request: Request, url: str, path: str, body: bytes | None, headers: dict[str, str], away: str) -> StreamingResponse:
-    """A request passed on to a service at url, and its answer as it comes: a file, or an event stream. The key goes as
-    a bearer token. away: what is said when the service does not answer."""
-    at = urllib.parse.urlsplit(url)
+async def forward(request: Request, service: str, path: str, body: bytes | None, headers: dict[str, str], away: str) -> StreamingResponse:
+    """A request passed on to an extension's service, and its answer as it comes: a file, or an event stream. service: the
+    extension's id (its container: containers.py), or an address. The key goes as a bearer token. away: what is said when
+    the service does not answer."""
+    from . import containers
+    at = urllib.parse.urlsplit(service if "://" in service else containers.address(service))
     conn = http.client.HTTPConnection(at.hostname or "127.0.0.1", at.port, timeout=TIMEOUT_S)
     token = shelf_token.headers().get(shelf_token.HEADER)
     sent = {**headers, **({"Authorization": f"Bearer {token}"} if token else {}), **({"Content-Type": "application/json"} if body else {})}

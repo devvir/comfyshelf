@@ -13,6 +13,7 @@ from pathlib import Path
 
 from . import ID, SHIPPED, folder, forget, run
 
+OURS = {"engine", "api", "web", "builder", "hadm", "tailscale", "net", "door", "side", "agent", "shelf", "comfyui"}  # its containers are named after it (shelf: RESERVED)
 MAX = 20 << 20  # an extension's .zip, at most
 MAX_FILES = 100 << 20  # what it holds, unpacked
 
@@ -56,6 +57,8 @@ def install(data: bytes) -> str:
         raise ValueError("The manifest needs an id: lowercase letters, digits and _.")
     if m["id"].startswith("core_") or m["id"] == "custom":
         raise ValueError(f"{m['id']} is a built-in module and cannot be replaced.")
+    if m["id"] in OURS:
+        raise ValueError(f"{m['id']} is the name of a part of ComfyShelf. The extension needs another id.")
     if (SHIPPED / m["id"]).is_dir():
         raise ValueError(f"{m.get('label') or m['id']} comes with ComfyShelf and cannot be replaced.")
     root = folder()

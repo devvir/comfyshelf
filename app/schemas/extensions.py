@@ -18,6 +18,8 @@ class Extension(Out):
     shipped: bool            # comes with ComfyShelf: it can be switched off, not removed
     enabled: bool
     error: str | None = None  # why it does not run, though it is on
+    containers: str | None = None        # how those it brings are: running, starting or failed; none: it brings none
+    containers_error: str | None = None  # why they do not run
     page: str | None = None   # its page code's address, with a mark of its version
     needs: list[ExtensionNeed] = []  # what it needs to work, by name (app/needs)
     docs: list[str]           # its pages of the documentation and their pictures (docs/): their addresses

@@ -59,7 +59,7 @@ def test_no_gpu_runs_on_the_cpu(project):
     (project[1] / "class" / "drm").mkdir(parents=True)
     said, env, compose = run(project)
     assert (env["HW_USED"], env["TORCH"], env["HW_ARGS"], env["ENGINE_BASE"]) == ("cpu", "cpu", "--cpu", API_PYTHON)
-    assert "--cpu" not in env["COMFY_ARGS"] and env["COMPOSE_FILE"] == "docker-compose.yml:compose.hardware.yml"
+    assert "--cpu" not in env["COMFY_ARGS"] and env["COMPOSE_FILE"] == "docker-compose.yml:compose.hardware.yml:compose.extensions.yml"
     assert "engine:\n    {}" in compose and "the CPU" in said
 
 
@@ -661,12 +661,12 @@ def test_docker_desktop_shares_a_network_of_its_own_and_has_a_helper(project, tm
     with (p / ".env").open("a") as f:
         f.write("ENGINES=2\n")
     _, env, made = run(project)
-    assert env["DESKTOP"] == "1" and env["COMPOSE_FILE"] == "docker-compose.yml:compose.hardware.yml:compose.desktop.yml"
+    assert env["DESKTOP"] == "1" and env["COMPOSE_FILE"] == "docker-compose.yml:compose.hardware.yml:compose.desktop.yml:compose.extensions.yml"
     assert env["LAN_ADDRESS"]
     assert 'network_mode: "service:net"' in made.split("  engine-2:\n")[1].split("\n  api:")[0]
     (Path(path.split(":")[0]) / "docker").write_text('#!/bin/sh\nexit 0\n')
     _, env, made = run(project)  # Linux again: as ever
-    assert env["DESKTOP"] == "0" and env["COMPOSE_FILE"] == "docker-compose.yml:compose.hardware.yml" and "network_mode" not in made
+    assert env["DESKTOP"] == "0" and env["COMPOSE_FILE"] == "docker-compose.yml:compose.hardware.yml:compose.extensions.yml" and "network_mode" not in made
 
 
 def test_the_helper_runs_only_the_builders_shelf_commands_for_it(tmp_path, monkeypatch):
@@ -849,7 +849,7 @@ def test_every_mount_of_your_data_follows_the_data_folder():
     mounts = re.findall(r"^\s+- (\$\{DATA_FOLDER:-\.\}|\.)(/[^:\s]*):(/(?:comfy|comfyui|data)\b[^\s:]*)", (ROOT / "docker-compose.yml").read_text(), re.M)
     assert len(mounts) >= 10
     for base, src, _ in mounts:
-        mine = re.fullmatch(r"/(output|input|user|user/templates|\.shelf/app|\.shelf/editor)", src) is not None
+        mine = re.fullmatch(r"/(output|input|user|user/templates|\.shelf/app)", src) is not None
         assert (base == "${DATA_FOLDER:-.}") == mine, (base, src)
 
 

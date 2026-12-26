@@ -20,6 +20,9 @@ come with ComfyShelf. Others can be installed.
 An extension runs its own code in ComfyShelf, on the server and in the page, and it can read every user's files. Install
 only extensions from people you trust.
 
+Some extensions run a program of their own beside ComfyShelf. Its setup starts when the extension is installed and can take a
+few minutes. The list says when it is under way, and offers **Try again** if it could not be completed.
+
 When an extension cannot run, its line in the list says why, and everything else goes on working.
 
 ComfyUI's node packs are not extensions. They are installed in Library > [Node packs](models.md) and work as they do in

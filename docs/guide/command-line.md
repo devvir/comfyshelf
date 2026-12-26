@@ -23,6 +23,7 @@ Most of it can also be done in the app.
 | `hadm on`, `off`, `status` | Installs HADM, a checker of Inspect, or stops it |
 | `hardware` | Says which GPUs were found and what the engine uses |
 | `comfyui` | Prints the link to ComfyUI's own page |
+| `extensions` | Sets up the containers of the extensions again, and shows what their setup says |
 | `import [FOLDER]` | Imports a ComfyUI install |
 | `import ADDRESS` | Adds another ComfyShelf to this one, by its page address. See [Importing another ComfyShelf](importing.md#importing-another-comfyshelf) |
 | `data [FOLDER]` | Says where your data is, or moves it to FOLDER. See [Your data in another folder](install.md#your-data-in-another-folder) |

@@ -930,7 +930,7 @@ test('the gallery sorts by any attribute that sorts, either way, with the direct
   await expect.poll(ids).toEqual([...newest].reverse());   // the oldest first: the same images the other way round
   await sortBy.click();
   // a short list: the main ones, then Sampling's under its own heading; nothing that is only for filtering
-  await expect(menu(page).locator('[role^=menuitem]')).toHaveText([/Generated/, /Dimensions/, /Collection/, /Prompt/, /Model/, /LoRA/, /Sampling/]);
+  await expect(menu(page).locator('[role^=menuitem]')).toHaveText([/Generated/, /Dimensions/, /Name/, /Collection/, /Prompt/, /Model/, /LoRA/, /Sampling/]);
   await menu(page).getByText('Sampling', { exact: true }).click();
   await expect(page.getByText('Denoise', { exact: true })).toBeVisible();
   await page.locator('[role^=menuitem]', { hasText: /^Seed$/ }).click();

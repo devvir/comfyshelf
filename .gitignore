@@ -15,6 +15,7 @@ demo_images/
 web/test-results/
 web/playwright-report/
 compose.hardware.yml
+compose.extensions.yml
 web/test-results-*/
 web/test-results-shots/
 web/site-dist/

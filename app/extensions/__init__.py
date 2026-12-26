@@ -184,6 +184,11 @@ def every() -> list[Extension]:
     return list(_known.values())
 
 
+def known() -> list[Extension]:
+    """Every extension as last read, without reading them."""
+    return list(_known.values())
+
+
 def running() -> list[Extension]:
     return [e for e in _known.values() if e.on and e.error is None]
 

@@ -41,10 +41,10 @@ jobs:
           files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
           echo "$files"
           has() { echo "$files" | grep -qE "$1" && echo true || echo false; }
-          echo "server=$(has '^(app|extensions|tests|tools|templates|builder|engine)/|^shelf$|^requirements|^ruff|^\.env\.example$|^docker-compose|^web/src/api/openapi\.json$|^\.github/')" >> "$GITHUB_OUTPUT"
+          echo "server=$(has '^(app|extensions|tests|tools|templates|builder|engine)/|^shelf$|^requirements|^ruff|^\.env\.example$|^docker-compose|^compose\.|^web/src/api/openapi\.json$|^\.github/')" >> "$GITHUB_OUTPUT"
           echo "page=$(has '^web/|^extensions/|^docs/|^\.github/')" >> "$GITHUB_OUTPUT"
           echo "browser=$(has '^(web|app|extensions|templates)/|^tests/(e2e_server|fake_comfy|samples)\.py$|^tests/fixtures/|^\.github/')" >> "$GITHUB_OUTPUT"
-          echo "images=$(has '(^|/)Dockerfile|(^|/)\.dockerignore$|^docker-compose|^compose\.|^shelf$|^engine/|^tools/(inspect_)?engine_check\.py$|^builder/|^web/docker/|^requirements|^extensions/editor/service/|^\.env\.example|^\.github/')" >> "$GITHUB_OUTPUT"
+          echo "images=$(has '(^|/)Dockerfile|(^|/)\.dockerignore$|^docker-compose|^compose\.|^extensions/[a-z0-9_]+/compose\.yml$|^shelf$|^engine/|^tools/(inspect_)?engine_check\.py$|^builder/|^web/docker/|^requirements|^extensions/editor/service/|^\.env\.example|^\.github/')" >> "$GITHUB_OUTPUT"
           echo "editor=$(has '^extensions/editor/(service|web)/|^\.github/')" >> "$GITHUB_OUTPUT"
           echo "checkers=$(has '^checkers/|^\.github/')" >> "$GITHUB_OUTPUT"
           echo "locks=$(has '^engine/locks/|^engine/Dockerfile$|^engine/pinned\.sh$|^engine/(comfyui|custom_nodes)\.txt$')" >> "$GITHUB_OUTPUT"
@@ -294,6 +294,26 @@ jobs:
       - name: The engine's node definitions, in the log (tests/fixtures/engine_object_info.json.gz is made from them)
         run: |
           echo "OBJECT_INFO_BEGIN"; gzip -9c object_info.json | base64 -w 0; echo; echo "OBJECT_INFO_END"
+      - name: An extension with a container, installed from the page, then removed; and the look for updates (both run ./shelf from the builder)
+        run: |
+          web=http://127.0.0.1:8865
+          mkdir -p talk && printf '{"id": "talk", "label": "Talk", "version": "1", "description": "", "api": 1, "port": 8288}' > talk/manifest.json
+          printf 'services:\n  talk:\n    image: busybox:1.37.0\n    network_mode: ${SHELF_NETWORK}\n    command: ["sh", "-c", "echo hello > /tmp/index.html; httpd -f -p 127.0.0.1:${TALK_PORT} -h /tmp"]\n' > talk/compose.yml
+          (cd talk && zip -qr ../talk.zip .)
+          curl -sf -X POST -H 'Content-Type: application/zip' --data-binary @talk.zip $web/api/extensions/install
+          how() { curl -sf $web/api/extensions | python3 -c "import json, sys; print(next((e['containers'] or '' for e in json.load(sys.stdin) if e['id'] == '$1'), 'none'))"; }
+          for i in $(seq 60); do [ "$(how talk)" = running ] && break; sleep 2; done
+          test "$(how talk)" = running && test "$(how editor)" = running
+          curl -sf "http://127.0.0.1:$(sed -n 's/^TALK_PORT=//p' .env)/index.html" | grep -q hello
+          curl -sf -X DELETE $web/api/extensions/talk
+          for i in $(seq 60); do docker ps --format '{{.Label "com.docker.compose.service"}}' | grep -qx talk || break; sleep 2; done
+          ! docker ps --format '{{.Label "com.docker.compose.service"}}' | grep -qx talk
+          docker ps --format '{{.Names}}' | grep -qx comfyshelf-editor
+          # git reaches GitHub from there: this checkout is put on a branch that gets updates first
+          git fetch -q origin main:refs/remotes/origin/main && git checkout -qf -B updates --track origin/main
+          curl -sf -H "X-Shelf-Token: $(sed -n 's/^SHELF_TOKEN=//p' .env)" http://127.0.0.1:8866/update | tee /tmp/update.json
+          python3 -c "import json; d = json.load(open('/tmp/update.json')); assert 'error' not in d and d['at'], d"
+          git checkout -qf "$GITHUB_SHA"
       - name: The video editor, through the page and the API (its image ran its tests as it was built)
         run: |
           web=http://127.0.0.1:8865

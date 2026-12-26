@@ -20,6 +20,7 @@ A folder. Only the manifest is required.
 | `templates/` | Workflows, listed in the Templates window ([Writing a template](templates.md)) |
 | `server.py`, or `server/` | Code the server runs |
 | `page.js` | Code the page runs |
+| `compose.yml` | Containers of its own (below) |
 | `docs/` | Its pages of the documentation, as Markdown with a `title`, `group` and `order` like ComfyShelf's, and `docs/images/` |
 
 ```json
@@ -80,6 +81,46 @@ Switched off, an extension's code does not run and everything it adds is gone at
 too. What it kept in the database stays in both cases.
 
 An extension runs with ComfyShelf's full rights, like a ComfyUI node pack. It cannot bring Python packages of its own.
+One that needs them, or any other program, brings a container.
+
+## Containers of its own
+
+An extension that needs a program beside ComfyShelf brings a `compose.yml` in its folder. ComfyShelf builds and starts it
+when the extension is installed, and takes it away when the extension is switched off or removed. ComfyShelf's own compose
+files are never changed. The video editor is an example (`extensions/editor/compose.yml`).
+
+```yaml
+services:
+  talk:
+    build: ./service
+    network_mode: ${SHELF_NETWORK}
+    user: "${PUID}:${PGID}"
+    environment:
+      PORT: ${TALK_PORT}
+      TOKEN: ${SHELF_TOKEN}
+    volumes:
+      - ${SHELF_DATA}/.shelf/talk:/data
+    restart: unless-stopped
+```
+
+| Variable | What it is |
+|---|---|
+| `SHELF_NETWORK` | The network ComfyShelf's containers share. In it, they reach each other on `127.0.0.1` |
+| `<ID>_PORT` | The port to answer on: `"port"` in the manifest, or the next free one |
+| `SHELF_TOKEN` | The key ComfyShelf sends as a bearer token. Refuse requests without it |
+| `SHELF_DATA` | The folder with the user's data. `.shelf/<id>` in it is the extension's, and moves with the data |
+| `PUID`, `PGID` | The user whose files these are |
+
+On the server, `forward(request, "talk", path, body, headers, away)` passes a request on to it. The page never reaches the
+container directly.
+
+Every service is named after the extension: `talk`, or `talk-` and a word. An installed extension is refused containers
+that ask for control of the machine, such as `privileged`, added capabilities, the host's processes or Docker's socket.
+It can use folders of its own, its part of the data, the output folder, the models and the graphics cards, and no other
+folder of the machine.
+
+When a container cannot be built or started, ComfyShelf runs without it. **Settings** > **Extensions** says why, with a
+button to try again. `./shelf extensions` does the same in a terminal, and shows everything the build says.
 
 ## Adding on the server
 
@@ -132,7 +173,7 @@ MIGRATIONS = [first]
 | `library.box(value)`, `library.part(file, box)` | A part of a picture, and how it looks. `templates.job(..., boxes=...)` gives a template only those parts |
 | `media` | Reading and cutting videos and pictures |
 | `queue`, `templates` | Making jobs (below) |
-| `forward(request, url, path, body, headers, away)` | Passes a request on to a program of the extension's own, with ComfyShelf's key |
+| `forward(request, id, path, body, headers, away)` | Passes a request on to the extension's own container, with ComfyShelf's key. `away` is what is said when it does not answer |
 | `writing` | The language models: `writing.ask(...)` queues a text, `prompt.rewritten` says when it is there, `writing.answer(...)` reads it, `writing.stop(...)` stops it. On the page, `WrittenSoFar` shows the words as they are written |
 | `spaces` | The space and the user a request is from |
 | `Loop` | A worker that runs a function when woken, and every so many seconds |

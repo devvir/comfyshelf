@@ -1,6 +1,6 @@
 # ComfyShelf: the engine (ComfyUI's backend, pinned), the API and the page, each built into its own image.
 # Run it with ./shelf (it makes .env the first time). The page answers where WEB_HOST says (.env); the rest
-# on 127.0.0.1 only.
+# on 127.0.0.1 only. The containers of extensions are in compose.extensions.yml, which ./shelf writes.
 name: comfyshelf
 
 services:
@@ -78,8 +78,7 @@ services:
       MODELS3_SUB: ${MODELS3_SUB:-}
       MODELS3_ID: ${MODELS3_ID:-}
       MODELS3_ROLE: ${MODELS3_ROLE:-}
-      SHELF_TOKEN: ${SHELF_TOKEN:?run ./shelf}  # sent to the engines, the builder, HADM and the editor (app/shelf_token.py)
-      EDITOR_URL: http://127.0.0.1:${EDITOR_PORT:-8867}   # the video editor (extensions/editor/server.py)
+      SHELF_TOKEN: ${SHELF_TOKEN:?run ./shelf}  # sent to the engines, the builder, HADM and the extensions' containers (app/shelf_token.py)
     volumes:
       - ${DATA_FOLDER:-.}/output:/comfyui/output       # your data: here, or in DATA_FOLDER (./shelf data)
       - ${DATA_FOLDER:-.}/input:/comfyui/input
@@ -109,36 +108,6 @@ services:
           create_host_path: true
       - ./custom_nodes:/custom_nodes:ro      # your own packs (built into the engine)
     depends_on: [engine]
-    restart: unless-stopped
-
-  # The video editor (extensions/editor/service): a service of its own, reached only through the API (/api/x/editor). It reads the videos
-  # and pictures of the output folder, and writes exported videos into a space's staging folder, which the API files
-  # from. Its projects and preview cache stay in .shelf/editor. The image runs the editor's tests as it is built.
-  editor:
-    build: ./extensions/editor/service
-    image: comfyshelf-editor:latest
-    container_name: comfyshelf-editor
-    user: "${PUID:-1000}:${PGID:-1000}"
-    network_mode: host
-    environment:
-      REEL_DATA: /data
-      REEL_FOLDERS: output=${OUTPUT_REEL:-/media/output}   # here, or the output folder elsewhere (./shelf output)
-      REEL_DELIVER: output
-      REEL_HOST: 127.0.0.1
-      REEL_PORT: ${EDITOR_PORT:-8867}
-      REEL_TOKEN: ${SHELF_TOKEN:?run ./shelf}  # asked of every request (the API sends it)
-      REEL_THREADS: ${EDITOR_THREADS:-2}
-      REEL_CACHE_GB: ${EDITOR_CACHE_GB:-10}
-    volumes:
-      - ${DATA_FOLDER:-.}/output:/media/output
-      - ${DATA_FOLDER:-.}/output/.staging:${OUTPUT_REEL:-/media/output}/.staging   # exports wait here, on the local disk, either way
-      - type: bind                           # the output folder elsewhere: its drive
-        source: ${OUTPUT_SOURCE:-./.shelf/no-output}
-        target: /media/drive
-        bind:
-          propagation: ${OUTPUT_PROPAGATION:-rprivate}
-          create_host_path: true
-      - ${DATA_FOLDER:-.}/.shelf/editor:/data
     restart: unless-stopped
 
   # rebuilds and restarts the engine when the Manager changes its packs or release (through Docker's socket:

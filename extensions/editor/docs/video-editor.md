@@ -101,7 +101,7 @@ ComfyShelf's side is small, and only these files know the editor exists:
 
 | File | Does |
 |---|---|
-| `docker-compose.yml` | Runs the editor's image (`service/Dockerfile`), reading the output folder |
+| `extensions/editor/compose.yml` | Runs the editor's image (`service/Dockerfile`), reading the output folder |
 | `extensions/editor/server.py` | Passes `/api/x/editor/v1/*` on, with the user's space. It refuses media of another space and files each export into the exporter's space |
 | `extensions/editor/page/` | The editor's tabs (the page's host: API address, theme, media picker) and the gallery's Edit entry |
 

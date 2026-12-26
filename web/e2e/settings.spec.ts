@@ -86,3 +86,19 @@ test('a page of settings in Tools narrows with the Tools search, and says when n
   await find.fill('');
   await expect(main.getByRole('combobox', { name: 'Preset' })).toBeVisible();
 });
+
+test('Extensions: containers being set up are said, and one that could not be started says why and is tried again', async ({ page }) => {
+  let how = { containers: 'failed', containers_error: 'Its containers could not be built or started.' as string | null }, asked = 0;
+  await page.route(/\/api\/extensions$/, async r => {
+    const all = await (await r.fetch()).json();
+    await r.fulfill({ json: all.map((e: { id: string }) => e.id === 'editor' ? { ...e, ...how } : e) });
+  });
+  await page.route('**/api/extensions/editor/containers', r => { asked++; how = { containers: 'starting', containers_error: null }; return r.fulfill({ json: { ok: true } }); });
+  await page.reload();
+  await openPage(page, 'Extensions');
+  await expect(settings(page).getByText('Its containers could not be built or started.')).toBeVisible();
+  await settings(page).getByRole('button', { name: 'Try again' }).click();
+  await expect(settings(page).getByText('Setting up its containers.')).toBeVisible();
+  await expect(settings(page).getByRole('button', { name: 'Try again' })).toHaveCount(0);
+  expect(asked).toBe(1);
+});

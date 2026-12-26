@@ -116,7 +116,7 @@ its id, its name, its icon, its view, and the page to show with nothing open. An
 |---|---|---|
 | `trim` | Done | Proves the loader |
 | `merge` | Done | Proves the picture's menu, a window, a route |
-| `editor` | Done: `extensions/editor` | All of it: `server.py`, `page/`, the editor's own page (`web/`) and program (`service/`), its documentation. `docker-compose.yml` still names the service |
+| `editor` | Done: `extensions/editor` | All of it: `server.py`, `page/`, the editor's own page (`web/`) and program (`service/`), its documentation. its container (`compose.yml`) |
 | `movies` | Done: `extensions/movies` | A story made into a movie. It has tables, a kind of work, a worker, an app and its own documentation, and took over the films there were |
 | `compare` | `features/compare` | With its modes as a point |
 | `similar` | `similar.py`, `looks.py`, `core_similar` | Attribute with a process |

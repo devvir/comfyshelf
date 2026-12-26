@@ -56,6 +56,7 @@ EVENTS: dict[str, str] = {
     "download.progress": "A model download moved on. id, done, total. About once a second.",
     "download.paused": "A model download was paused: it stopped, and what it fetched is kept. id, done, total.",
     "build.changed": "The engine's build moved on or ended (the builder, app/manager.py): GET /api/manager/build says where it stands.",
+    "extensions.changed": "The containers an extension brings were set up, or could not be (app/containers.py): GET /api/extensions says how each is.",
     "engine.log": "An engine said something new in its log (its console). engine: its id (gpu0...). Twice a second at most.",
     "identify.changed": "Identifying the installed models at Civitai moved on or ended (app/explore/mine.py): GET /api/explore/identify says where it stands.",
     "scan.changed": "The scan or the move (app/jobs.py) moved on or ended: GET /api/jobs says where it stands.",

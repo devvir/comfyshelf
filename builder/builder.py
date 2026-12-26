@@ -343,6 +343,18 @@ def update() -> None:
         state.update(running=False, finished=time.time(), step=None)
 
 
+def set_extensions() -> None:
+    """The containers of extensions brought in line with those installed and on (./shelf extensions)."""
+    try:
+        state["step"] = "setting up containers"
+        state["ok"] = stream(on_host("extensions"))
+    except Exception as e:  # noqa: BLE001
+        log.append(f"builder: {e}")
+        state["ok"] = False
+    finally:
+        state.update(running=False, finished=time.time(), step=None)
+
+
 def hadm_state() -> dict:
     """HADM's container (./shelf hadm): on or off."""
     p = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", "comfyshelf-hadm"], capture_output=True, text=True, env=ENV)
@@ -490,6 +502,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._start("folder", set_folder, slot, folder, role)
         if self.path == "/update":
             return self._start("update", update)
+        if self.path == "/extensions":
+            return self._start("extensions", set_extensions)
         if self.path == "/output":
             n = int(self.headers.get("content-length") or 0)
             try:

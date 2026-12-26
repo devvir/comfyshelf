@@ -19,7 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent  # the ComfyShelf folder
-ALLOWED = {"remote", "tailscale", "cards", "hadm", "import", "engine", "folder", "output", "update"}  # what the builder asks of ./shelf (builder.py); engine: on a Mac, where it is a program
+ALLOWED = {"remote", "tailscale", "cards", "hadm", "import", "engine", "folder", "output", "update", "extensions"}  # what the builder asks of ./shelf (builder.py); engine: on a Mac, where it is a program
 EXIT = "\x00exit "  # the last line of an answer: how ./shelf ended
 _running = [0]  # commands running now
 _lock = threading.Lock()

@@ -4785,6 +4785,28 @@
    "Extension": {
     "additionalProperties": false,
     "properties": {
+     "containers": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Containers"
+     },
+     "containers_error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Containers Error"
+     },
      "description": {
       "title": "Description",
       "type": "string"
@@ -19710,6 +19732,46 @@
      }
     },
     "summary": "Chunk"
+   }
+  },
+  "/api/extensions/{id}/containers": {
+   "post": {
+    "description": "The containers an extension brings, set up again: they could not be built or started. GET /api/extensions says how it goes.",
+    "operationId": "set_up_containers_api_extensions__id__containers_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Up Containers"
    }
   },
   "/api/extensions/{id}/docs/{name}": {

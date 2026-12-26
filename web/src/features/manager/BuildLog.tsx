@@ -12,6 +12,7 @@ const TASK: Record<string, { doing: string; log: string; failed: string }> = {
   folder: { doing: 'Setting a model folder', log: 'Model folder', failed: 'The model folder could not be set' },
   cards: { doing: 'Changing the GPUs in use', log: 'GPUs', failed: 'The GPUs could not be changed' },
   side: { doing: "Setting up Inspect's engines", log: "Inspect's engines", failed: "Inspect's engines could not be set up" },
+  extensions: { doing: 'Setting up containers of extensions', log: 'Extensions', failed: 'The containers of an extension could not be set up' },
   hadm: { doing: 'Setting up HADM', log: 'HADM', failed: 'HADM could not be set up' },
   remote: { doing: 'Changing remote access', log: 'Remote access', failed: 'Remote access could not be changed' },
   tailscale: { doing: 'Setting up Tailscale', log: 'Tailscale', failed: 'Tailscale could not be set up' },

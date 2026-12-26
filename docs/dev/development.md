@@ -29,6 +29,10 @@ Four containers, each built with everything it needs (what runs is what was buil
 - `builder`: rebuilds and restarts the engine when the Manager applies changes. It runs `docker compose` in this folder
   through Docker's socket (mounted into it), and listens on 127.0.0.1:8866 only.
 
+Extensions can bring containers of their own, such as the video editor. `./shelf` writes `compose.extensions.yml`, which
+includes a copy of the `compose.yml` of each extension that is on, and starts them after ComfyShelf's own
+([Writing an extension](extensions.md#containers-of-its-own)).
+
 On Docker Desktop (macOS, Windows), `./shelf` adds `compose.desktop.yml`. The containers there share one network of
 their own (held by `net`), since `network_mode: host` is not available, and still reach each other on 127.0.0.1.
 `door` opens the page's port on the computer. The builder's own `./shelf` commands go to `agent/agent.py`, a helper

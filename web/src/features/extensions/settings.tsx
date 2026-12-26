@@ -5,7 +5,7 @@ import { hopeful, over } from '../../api/hopeful';
 import type { SettingsPageDef } from '../../app/settingsPages';
 import { extensionsChanged, useExtensions, type Extension } from '../../extension/run';
 import { Needs, useNeeds } from '../needs/Needs';
-import { ask, Button, FormRow, FormSection, Group, Stack, Table, Tag, Text, TextField, toast, toastError, Toggle } from '../../ui';
+import { ask, Button, FormRow, FormSection, Group, Loader, Stack, Table, Tag, Text, TextField, toast, toastError, Toggle } from '../../ui';
 
 /** What it needs and does not have: what that is for, and how to get it. */
 function NeedsLine({ name, label, optional }: { name: string; label: string; optional?: boolean }) {
@@ -22,6 +22,12 @@ function List({ all }: { all: Extension[] }) {
       await extensionsChanged(now);
     } catch (x) { toastError(x); }
   };
+  const again = async (e: Extension) => {
+    try {
+      await hopeful([over<Extension[] | undefined>('extensions', d => d?.map(x => x.id === e.id ? { ...x, containers: 'starting', containers_error: null } : x))],
+        () => ok(client.POST('/api/extensions/{id}/containers', { params: { path: { id: e.id } } })));
+    } catch (x) { toastError(x); }
+  };
   const remove = async (e: Extension) => {
     if (!await ask({ title: `Remove ${e.label}?`, action: 'Remove', danger: true,
       message: `Removing ${e.label} takes everything it adds out of ComfyShelf. What it saved is kept, and is there again if ${e.label} is installed again.` })) return;
@@ -33,6 +39,8 @@ function List({ all }: { all: Extension[] }) {
       <td><Group gap="xs"><Text size="sm" fw={600}>{e.label}</Text>{e.version && <Text size="xs" c="dimmed">{e.version}</Text>}{!e.shipped && <Tag>installed</Tag>}</Group>
         {e.description && <Text size="sm" c="dimmed">{e.description}</Text>}
         {e.enabled && e.needs?.map(n => <NeedsLine key={n.name} name={n.name} label={n.label} optional={n.optional} />)}
+        {e.enabled && e.containers === 'starting' && <Group gap="xs" mt={4}><Loader size={14} /><Text size="sm" c="dimmed">Setting up its containers. This can take a few minutes.</Text></Group>}
+        {e.enabled && e.containers === 'failed' && <Group gap="xs" mt={4}><Text size="sm" c="red">{e.containers_error}</Text><Button size="compact-xs" onClick={() => again(e)}>Try again</Button></Group>}
         {e.enabled && e.error && <Text size="sm" c="red">This extension does not run. {e.error}</Text>}</td>
       <td><Toggle label={`Use ${e.label}`} checked={e.enabled} onChange={v => turn(e, v)} /></td>
       <td>{!e.shipped && <Button size="compact-xs" tone="danger" onClick={() => remove(e)}>Remove</Button>}</td>
@@ -44,7 +52,7 @@ function List({ all }: { all: Extension[] }) {
 function Install() {
   const [url, setUrl] = useState(''), [busy, setBusy] = useState(false);
   const sure = () => ask({ title: 'Install an extension?', action: 'Install',
-    message: 'An extension runs its own code in ComfyShelf, on the server and in the page. It can read the files of every user. Install only extensions from people you trust.' });
+    message: 'An extension runs its own code in ComfyShelf, on the server and in the page. It can read the files of every user. Some extensions also run containers of their own beside ComfyShelf. Install only extensions from people you trust.' });
   const doing = async (get: () => Promise<{ id: string }>) => {
     if (!await sure()) return;
     setBusy(true);

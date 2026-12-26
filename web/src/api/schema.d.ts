@@ -1824,6 +1824,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/extensions/{id}/containers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Up Containers
+         * @description The containers an extension brings, set up again: they could not be built or started. GET /api/extensions says how it goes.
+         */
+        post: operations["set_up_containers_api_extensions__id__containers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/extensions/{id}/docs/{name}": {
         parameters: {
             query?: never;
@@ -6201,6 +6221,10 @@ export interface components {
         };
         /** Extension */
         Extension: {
+            /** Containers */
+            containers?: string | null;
+            /** Containers Error */
+            containers_error?: string | null;
             /** Description */
             description: string;
             /** Docs */
@@ -12891,6 +12915,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_up_containers_api_extensions__id__containers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
                 };
             };
             /** @description Validation Error */
