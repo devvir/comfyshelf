@@ -139,7 +139,7 @@ def _finish(wf: dict, defs, links: dict[str, tuple[str, str]]) -> None:
         values = n.get("widgets_values") or []
         for i, w in enumerate(canvas.widgets(d)):
             if w["name"] == "control_after_generate" and i < len(values):
-                values[i] = "randomize"
+                values[i] = w["default"]  # (a width or a length is a number too: only a seed is another each time)
         named = [v.split("/")[-1] for v in values if isinstance(v, str)]
         models = [{"name": m, "url": links[m][1], "directory": links[m][0]} for m in named if m in links]
         if models:

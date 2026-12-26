@@ -644,7 +644,7 @@
       },
       "widgets_values": [
        5,
-       "randomize"
+       "fixed"
       ],
       "title": "Seconds"
      },
@@ -688,7 +688,7 @@
       },
       "widgets_values": [
        24,
-       "randomize"
+       "fixed"
       ],
       "title": "Frames per second"
      },

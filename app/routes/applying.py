@@ -30,8 +30,9 @@ router = APIRouter(dependencies=[may.anyone, may.adds])
 LOADERS = {"images": "LoadImage", "videos": "LoadVideo"}  # where a template reads the file it applies to
 
 
-def _template(path: str) -> tuple[dict, str]:
-    """The template's workflow and what it applies to. "extend:<path>": a workflow that starts from a picture, extending a video."""
+def _template(path: str, any_: bool = False) -> tuple[dict, str]:
+    """The template's workflow and what it applies to. "extend:<path>": a workflow that starts from a picture, extending a video.
+    any_: one that is in no menu too: it makes something of words, or of a picture given to it."""
     if path.startswith(extending.PREFIX):
         try:
             return extending.template(path, _defs().get), "videos"
@@ -44,6 +45,8 @@ def _template(path: str) -> tuple[dict, str]:
         raise HTTPException(404, "That template no longer exists.")
     wf = json.loads(f.read_text())
     kind = ((wf.get("extra") or {}).get("shelf") or {}).get("applies_to")
+    if kind not in LOADERS and any_:
+        return wf, "images"
     if kind not in LOADERS:
         raise HTTPException(422, "This template does not work on a picture or a video.")
     return wf, kind
@@ -342,7 +345,8 @@ def _tagged(wf: dict, prompt):
 
 
 def _randomized(sub: dict, name: str, defs) -> bool:
-    """Whether the widget a box's setting sets inside is randomized after each run."""
+    """Whether the widget a box's setting sets inside is a seed, another after each run. A plain number (a width, a length)
+    can be marked so too by whoever made the template: it is one only when it is called a seed."""
     k = next((n for n, io in enumerate(sub["inputs"]) if io["name"] == name), None)
     link = next((l for l in sub["links"] if l["origin_id"] == -10 and l["origin_slot"] == k), None)
     node = link and next((n for n in sub["nodes"] if n["id"] == link["target_id"]), None)
@@ -350,7 +354,7 @@ def _randomized(sub: dict, name: str, defs) -> bool:
         return False
     widget = node["inputs"][link["target_slot"]]["name"]
     layout = canvas.laid(node, defs(node["type"]) or {})
-    return any(w["name"] == "control_after_generate" and w.get("control_of") == widget and v == "randomize"
+    return any(w["name"] == "control_after_generate" and w.get("control_of") == widget and v == "randomize" and (w["default"] != "fixed" or "seed" in name.lower())
                for w, v in zip(layout, node.get("widgets_values") or []))
 
 
@@ -380,7 +384,7 @@ def _missing(wf: dict, defs) -> list[dict]:
 
 def lacks(path: str, values: dict) -> list[dict]:
     """What a template's jobs use that is not here, with these settings (by name), whatever picture they are for."""
-    wf, _kind = _template(path)
+    wf, _kind = _template(path, any_=True)
     for fresh in (False, True):  # the engine's lists may be older than a file moved or downloaded since
         defs, mine = _defs(fresh=fresh).get, copy.deepcopy(wf)
         _set(mine, values, defs)
@@ -486,8 +490,8 @@ def _paired(settings: list[dict]) -> None:
 def settings(iid: int, path: str, artifact: int | None = None, retry: bool = False):
     """The settings on the template's box, to change before it is queued for this file. artifact: for one of its
     artifacts instead (an earlier version). retry: the image is a try to make again from that artifact, so the
-    settings start as the try's."""
-    wf, _kind = _template(path)
+    settings start as the try's. iid 0: for no file, a template that works from words."""
+    wf, _kind = _template(path, any_=not iid)
     meta = (wf.get("extra") or {}).get("shelf") or {}
     defs, c = _defs().get, db.connect()
     if meta.get("extends"):
@@ -600,10 +604,10 @@ def plan(body: ApplyIn):
     """What the first file's job asks of the machine, with the settings as they are in the window."""
     from .. import forecast, shelf
     defs, c = _defs().get, db.connect()
-    template, kind = _template(body.path)
+    template, kind = _template(body.path, any_=not body.image_ids)
     try:
-        ids = _groups(template, body.image_ids)[0]
-        iid = ids[0]
+        ids = _groups(template, body.image_ids)[0] if body.image_ids else []  # (none: a template that works from words)
+        iid = ids[0] if ids else None
         wf, _given = _with_files(c, _followed(c, copy.deepcopy(_for_file(c, template, iid, body.artifact, len(ids))), iid, body.artifact, defs), kind, ids, body.artifact, upload=False)
         _set(wf, {**_start(c, wf, defs, iid, body)[1], **body.values}, defs)
         job = _job(c, wf, defs)
@@ -620,6 +624,16 @@ def _seeds(body: ApplyIn) -> list[int | None]:
 def seeds_each(body: ApplyIn) -> int:
     """The most jobs one file gets."""
     return max(1, len(_seeds(body)))
+
+
+def shaped(values: dict, shape: float | None) -> dict:
+    """The width and height among a template's values (whatever their case), in this shape and of about the same area."""
+    at = {k.lower(): k for k in values if k.lower() in ("width", "height")}
+    if not shape or len(at) < 2 or not all(isinstance(values[k], int | float) and values[k] for k in at.values()):
+        return {}
+    area = values[at["width"]] * values[at["height"]]
+    side = lambda x: max(64, round(x / 32) * 32)  # noqa: E731 - what every video model takes
+    return {at["width"]: side((area * shape) ** 0.5), at["height"]: side((area / shape) ** 0.5)}
 
 
 def takes_scenes(path: str) -> int:
@@ -651,40 +665,43 @@ def described(video: str, text: str) -> dict[str, str]:
     return out
 
 
-def jobs_of(c, body: ApplyIn, groups: list[list[int]] | None = None, cuts: list[Path | None] | None = None) -> tuple[list[sending.Job], int, dict[str, int]]:
+def jobs_of(c, body: ApplyIn, groups: list[list[int]] | None = None, cuts: list[Path | None] | None = None,
+            shape: float | None = None) -> tuple[list[sending.Job], int, dict[str, int]]:
     """The template's jobs for these files: (jobs, files skipped (of another kind, or gone), why others cannot be
     queued and how many). Each job remembers the file it started from: an extension keeps that video as an artifact
     (listeners/artifacts.py), and every result goes where its source is, with its tags.
-    groups: the files of each job, when it is not the template's to say (a movie's scene, of who is in it). cuts: for each file
-    of a job, the part of it to give instead."""
+    groups: the files of each job, when it is not the template's to say (a movie's scene, of who is in it; none at all for one
+    that works from words). cuts: for each file of a job, the part of it to give instead. shape: how wide for how high it is
+    made (tall: 9/16), for a template with a width and a height; its area stays."""
     from ..attributes import creation
     defs, profile = _defs(), users.profile_id()
     out, skipped, wrong = [], 0, Counter()
-    template, kind = _template(body.path)
+    template, kind = _template(body.path, any_=groups is not None)
     shelf_ = (template.get("extra") or {}).get("shelf") or {}
     found, both = _box(template), _together(template)
     seeded = [s["name"] for s in _settings(template, defs.get) if found and _randomized(found[1], s["name"], defs.get)]
     # a retry: the try made again is the source too, kept or sent to the trash once the new one is made (keep_source)
     # task: several pictures it is made from, which stay in the gallery, and not a new version of one
-    how = "extend" if shelf_.get("keeps_source") else "task" if both else "apply"
+    how = "extend" if shelf_.get("keeps_source") else "task" if both or groups is not None else "apply"
     for ids in groups or _groups(template, body.image_ids):
-        iid = ids[0]
+        iid = ids[0] if ids else None
         try:
             # the file goes to the engine with each job (jobqueue.hand_in): queueing asks the engine nothing
             base, given = _with_files(c, _followed(c, copy.deepcopy(_for_file(c, template, iid, body.artifact, len(ids))), iid, body.artifact, defs.get),
                                       kind, ids, body.artifact, upload=False, cuts=cuts)
         except HTTPException:
-            if both:  # one result from all of them: none without one
+            if both or groups is not None:  # one result from all of them: none without one
                 raise
             skipped += 1
             continue
         starting, start = _start(c, base, defs.get, iid, body)
+        start |= shaped(start | body.values, shape)
         unpicked = [s["name"] for s in starting if s.get("points") and not _points({**start, **body.values}.get(s["name"]))]
         if unpicked:
             raise HTTPException(422, f"Click where the {unpicked[0].lower()} is on the first frame.")
         for seed in _seeds(body) if seeded else [None]:
             wf = copy.deepcopy(base)
-            _set(wf, {**start, **body.values, **({n: seed for n in seeded} if seed is not None else {})}, defs.get)
+            _set(wf, {**start, **{k: v for k, v in body.values.items() if not (shape and k.lower() in ("width", "height"))}, **({n: seed for n in seeded} if seed is not None else {})}, defs.get)
             try:
                 job = _job(c, wf, defs.get)
                 problems = graph_mod.check(job, defs.get)
@@ -698,7 +715,7 @@ def jobs_of(c, body: ApplyIn, groups: list[list[int]] | None = None, cuts: list[
                 what=shelf_.get("menu") or None, artifact=body.artifact, keep=body.keep_original, inputs=given, workflow=wf,
                 # a template with no prompt of its own (Fix colours, Smoother motion): its result is described as its source
                 extra=made.like_extra(_source_graph(c, iid)) if not body.artifact and not creation.has_prompt(job) else {},
-                values=functools.partial(lambda job, iid: creation.to_prompt(c, job, creation.of_image(c, iid, profile), profile, fill=True), job, iid),
+                values=functools.partial(lambda job, iid: creation.to_prompt(c, job, creation.of_image(c, iid, profile) if iid else {}, profile, fill=True), job, iid),
                 prompt_less=not creation.has_prompt(job), twice=True))
     return out, skipped, dict(wrong)
 

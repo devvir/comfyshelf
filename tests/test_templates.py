@@ -36,6 +36,17 @@ def test_a_template_runs_on_the_engine_as_it_is(path):
 
 
 @pytest.mark.parametrize("path", FILES, ids=lambda p: f"{p.parent.name}/{p.stem}")
+def test_only_a_seed_is_another_each_time(path):
+    """A width or a length marked "randomize" would be given the seed's number."""
+    from app.routes import applying
+    wf = json.loads(path.read_text())
+    if found := applying._box(wf):
+        assert [s["name"] for s in applying._settings(wf, DEFS) if applying._randomized(found[1], s["name"], DEFS) and "seed" not in s["name"].lower()] == []
+    for g in [wf, *((wf.get("definitions") or {}).get("subgraphs") or [])]:
+        assert [n.get("title") for n in g["nodes"] if n["type"] == "PrimitiveInt" and "randomize" in n["widgets_values"][1:] and "seed" not in (n.get("title") or "").lower()] == []
+
+
+@pytest.mark.parametrize("path", FILES, ids=lambda p: f"{p.parent.name}/{p.stem}")
 def test_a_template_says_what_it_is_for(path):
     shelf = json.loads(path.read_text())["extra"]["shelf"]
     assert shelf.get("title") and shelf.get("description") and shelf.get("tags")

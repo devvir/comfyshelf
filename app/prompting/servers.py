@@ -68,15 +68,21 @@ def models() -> list[dict]:
     return got
 
 
+def _billions(said) -> float | None:
+    """How many billions of parameters: "8.0B", or in a name ("qwen3-30b")."""
+    m = re.search(r"(?<![\w.])(\d+(?:\.\d+)?)\s*b\b", str(said or ""), re.I)
+    return float(m[1]) if m else None
+
+
 def _read(base: str) -> list[dict]:
     try:
         try:
-            names = [(m["name"], "ollama") for m in _get("/api/tags").get("models") or [] if "embed" not in m["name"] and "bert" not in json.dumps(m.get("details") or {})]
+            names = [(m["name"], "ollama", _billions((m.get("details") or {}).get("parameter_size"))) for m in _get("/api/tags").get("models") or [] if "embed" not in m["name"] and "bert" not in json.dumps(m.get("details") or {})]
         except (urllib.error.HTTPError, ValueError, KeyError):  # another server: as OpenAI's API lists them
-            names = [(m["id"], "openai") for m in _get("/v1/models").get("data") or [] if "embed" not in m["id"]]
+            names = [(m["id"], "openai", _billions(m["id"])) for m in _get("/v1/models").get("data") or [] if "embed" not in m["id"]]
     except (OSError, ValueError, KeyError, http.client.HTTPException):
         names = []
-    got = [{"file": f"{how}:{name}", "type": TYPE, "label": name.removesuffix(":latest")} for name, how in names]
+    got = [{"file": f"{how}:{name}", "type": TYPE, "label": name.removesuffix(":latest"), "size": size} for name, how, size in names]
     _listed.clear()
     _listed[base] = (time.monotonic(), got)
     return got

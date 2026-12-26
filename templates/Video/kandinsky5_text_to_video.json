@@ -464,7 +464,7 @@
       },
       "widgets_values": [
        768,
-       "randomize"
+       "fixed"
       ],
       "title": "Width"
      },
@@ -507,7 +507,7 @@
       },
       "widgets_values": [
        512,
-       "randomize"
+       "fixed"
       ],
       "title": "Height"
      },

@@ -204,8 +204,9 @@ class templates:  # noqa: N801
         return takes_scenes(path)
 
     @staticmethod
-    def job(path: str, pictures: list[int], values: dict, seed: int, task: str, also=None, boxes: list | None = None):
-        """One job of a template that makes one thing of these pictures. boxes: for each, the part of it to use
+    def job(path: str, pictures: list[int], values: dict, seed: int, task: str, also=None, boxes: list | None = None, shape: float | None = None):
+        """One job of a template that makes one thing of these pictures, or of words alone (no pictures). shape: how wide for how
+        high it is made, where the template has a width and a height. boxes: for each, the part of it to use
         (library.box), or None for all of it. values: its settings, by name. task: what the Queue calls it. also(id): written together with the job. Refused, with a sentence, when it cannot be."""
         from . import comfy, context, cutting
         from .routes import applying
@@ -213,7 +214,7 @@ class templates:  # noqa: N801
         body = applying.ApplyIn(path=path, image_ids=pictures, values=values, seeds=applying.Seeds(mode="list", spec=str(seed)))
         try:
             cuts = [cutting.cut(context.settings.data_dir, files[p]["path"], files[p]["sha256"], b) if b and p in files else None for p, b in zip(pictures, boxes)] if files else None
-            made, _, why = applying.jobs_of(database(), body, groups=[pictures], cuts=cuts)
+            made, _, why = applying.jobs_of(database(), body, groups=[pictures], cuts=cuts, shape=shape)
         except OSError:
             raise Refused("A picture could not be read.") from None
         except HTTPException as e:
@@ -231,8 +232,8 @@ class writing:  # noqa: N801
 
     @staticmethod
     def models() -> list[dict]:
-        """The language models there are to write with, those to choose first ahead: {file, type, label, here, slow}, and
-        for one that is not here, its url and folder."""
+        """The language models there are to write with, those to choose first ahead: {file, type, label, here, slow, size
+        (billions of parameters, or None)}, and for one that is not here, its url and folder."""
         from . import comfy, context, prompting
         try:
             have = context.comfy_client.combo("CLIPLoader", "clip_name")

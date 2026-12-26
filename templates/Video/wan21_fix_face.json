@@ -406,7 +406,7 @@
       },
       "widgets_values": [
        832,
-       "randomize"
+       "fixed"
       ],
       "title": "Longest side"
      },

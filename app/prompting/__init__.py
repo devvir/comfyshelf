@@ -163,16 +163,17 @@ def submit_description(c: sqlite3.Connection, profile: int, image: tuple[str, st
 
 
 def writers(have: list[str], nvidia: bool = True) -> list[dict]:
-    """The language models that can write, those to choose first ahead: {file, type, label, url, folder, here, slow}. The
+    """The language models that can write, those to choose first ahead: {file, type, label, url, folder, here, slow, size
+    (billions of parameters, when it is known)}. The
     engine's: MiniMax H3's text encoder is one, and is there wherever H3 is. Then a language model server's (servers).
     nvidia: the engine's card is one. On any other, a file in NVIDIA's own format is unpacked again for every word: slow."""
     from .. import families
     from . import servers
     ours = []
-    for name, kind, url, label in ((*VISION[1], "MiniMax H3's (32B)"), (MODEL, CLIP_TYPE, MODEL_URL, "Qwen3 (4B)")):
+    for name, kind, url, label, size in ((*VISION[1], "MiniMax H3's (32B)", 32), (MODEL, CLIP_TYPE, MODEL_URL, "Qwen3 (4B)", 4)):
         found = name if name in have else families.find(name, have, "")
         slow = not nvidia and "nvfp4" in (found or name)
-        ours.append({"file": found or name, "type": kind, "label": f"{label}, slow on this card" if slow else label, "url": url, "folder": MODEL_FOLDER, "here": bool(found), "slow": slow})
+        ours.append({"file": found or name, "type": kind, "label": f"{label}, slow on this card" if slow else label, "url": url, "folder": MODEL_FOLDER, "here": bool(found), "slow": slow, "size": size})
     theirs = [{**m, "url": "", "folder": "", "here": True, "slow": False} for m in servers.models()]
     return sorted([ours[0], *theirs, *ours[1:]], key=lambda m: m["slow"])
 
