@@ -6,7 +6,6 @@ import { useMemo } from 'react';
 import { toast } from '../../ui';
 import { ui, useUi } from '../../store/ui';
 import { pickMedia } from './picking';
-import { MediaPicker } from './MediaPicker';
 import s from './Editor.module.css';
 
 /** ComfyShelf's colours, as CSS variables: the editor follows light and dark with the rest of the page. */
@@ -35,6 +34,5 @@ export default function EditorPage() {
   }), []);
   return <div className={s.page}>
     <VideoEditor host={host} project={project} onProject={id => ui().set({ edit: id ?? '' })} theme={THEME} />
-    <MediaPicker />
   </div>;
 }

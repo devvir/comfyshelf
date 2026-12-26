@@ -45,6 +45,7 @@ EVENTS: dict[str, str] = {
     "machine.load": "The machine's load was read (machine.py). cpu (0-100), ram_used, ram_total, swap_used, swap_total (bytes).",
     "job.queued": "Jobs were added to the queue. ids.",
     "order.done": "What was asked for many files is all in the queue, or stopped (app/orders). user, of (images, videos, files), sent (jobs), skipped, failed, reasons.",
+    "film.changed": "A film's script changed, or one of its scenes started, ended or has its video, or it was joined (app/films.py). id.",
     "jobs.read": "Waiting jobs were read: their cards (the gallery's Queued) and their summaries are there.",
     "image.queued": "Jobs started: the images they are making are in the gallery (placeholders.py). ids; was: [waiting card, new card] for each.",
     "job.started": "The engine started a job. id.",

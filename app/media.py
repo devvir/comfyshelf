@@ -203,13 +203,14 @@ def trim(src: str | Path, dest: str | Path, start: float, end: float) -> int:
     return n
 
 
-def merge(parts: list[tuple[str | Path, float | None, float | None]], dest: str | Path, fit: str = "crop") -> int:
+def merge(parts: list[tuple[str | Path, float | None, float | None]], dest: str | Path, fit: str = "crop", told: dict[str, str] | None = None) -> int:
     """Videos one after another as one video, written to dest. parts: each video with the part of it to use (start,
     end in seconds, both frames kept; None: from its start, to its end). The first video says what the result is:
     its size, its frame rate, how its colours are read, and its metadata (the prompt and workflow it was made with).
     A video of another size is scaled to that size: fit "crop" fills it and cuts what sticks out, "bars" shows it whole
     with black bars. A video of another frame rate keeps its speed (frames repeated or left out). The sound follows,
-    with silence for a video that has none, when any of them has sound. How many frames."""
+    with silence for a video that has none, when any of them has sound. told: metadata in place of the first video's.
+    How many frames."""
     import av
     from fractions import Fraction
     if len(parts) < 2:
@@ -218,7 +219,7 @@ def merge(parts: list[tuple[str | Path, float | None, float | None]], dest: str 
         v0 = first.streams.video[0]
         rate = v0.average_rate or v0.guessed_rate or Fraction(16)
         W, H = v0.codec_context.width, v0.codec_context.height
-        tags, metadata = _colour_tags(v0.codec_context), dict(first.metadata)
+        tags, metadata = _colour_tags(v0.codec_context), {**dict(first.metadata), **(told or {})}
     sound = []
     for path, _, _ in parts:
         with av.open(str(path)) as i:

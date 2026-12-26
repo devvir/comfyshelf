@@ -171,6 +171,7 @@ in the app under Documentation, in the menu. Design plans and reviews are in `no
 | `app/recipes/` | Each family's workflows, and the download links, from `python -m tools.recipes <workflow_templates>/templates --comfy <url> --check <ComfyUI>/models`, which converts ComfyUI's templates and has a ComfyUI validate each one |
 | `app/shelf.py` | The shelf workflows |
 | `app/choosing/` | Which workflow a task uses: `choose()` gives New task, a batch and the queue the same answer, whatever the workflow comes from |
+| `app/films.py` | Films: a script of several scenes, each a job of its own (`app/orders/scene.py`), joined once all are made. A template takes part with `scenes` in its spec, beside `together` |
 | `app/orders/` | What is asked for the library's files, by any action: `ask()` queues the jobs of one file, and stores a request for several, which a worker makes into jobs |
 | `app/sending.py` | The one place that puts such jobs in the queue |
 | `app/generate.py` | New tasks |

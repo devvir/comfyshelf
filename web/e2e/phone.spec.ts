@@ -146,6 +146,8 @@ test('the queue on a phone: the running job and the list fit the screen; the res
   expect(await page.evaluate(() => Math.max(...[...document.querySelectorAll('table, [draggable]')].map(e => e.getBoundingClientRect().right)))).toBeLessThanOrEqual(width);
   await expect(page.getByRole('columnheader', { name: 'Hash' })).toBeHidden();
   await expect(page.getByRole('columnheader', { name: 'Starts' })).toBeVisible();
+  await page.locator('[data-run]').first().getByRole('button', { name: 'Show details' }).tap();  // the running job is one line until it is opened
+  await expect(page.getByRole('button', { name: 'Cancel', exact: true }).first()).toBeVisible();
   const cancel = await page.getByRole('button', { name: 'Cancel', exact: true }).first().boundingBox();  // the running job's: whole, not cut
   expect(cancel!.x + cancel!.width).toBeLessThanOrEqual(width);
   expect(cancel!.width).toBeGreaterThan(50);

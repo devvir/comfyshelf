@@ -516,6 +516,30 @@ def test_a_diffusion_model_meant_for_checkpoints_goes_to_diffusion_models(cfg, t
         srv.shutdown()
 
 
+def test_downloads_that_end_together_leave_none_written_down_as_on_its_way(cfg, monkeypatch):
+    """Two that end at once both write the list: the later one's holds, or a finished one would start again at the next start."""
+    import json
+    import threading
+    for k in range(8):
+        manager.downloads[f"d{k}"] = manager.Download(f"d{k}", f"https://x/{k}.safetensors", "loras", f"{k}.safetensors", state="downloading")
+    real, gate = json.dumps, threading.Barrier(8)
+
+    def slow(v, *a, **kw):
+        if isinstance(v, list) and len(v) > 0:
+            time.sleep(0.02 * len(v))  # an older, longer list takes longer to write
+        return real(v, *a, **kw)
+    monkeypatch.setattr(manager.json, "dumps", slow)
+
+    def end(d):
+        gate.wait()
+        d.state = "done"
+        manager._keep()
+    ts = [threading.Thread(target=end, args=(d,)) for d in list(manager.downloads.values())]
+    [x.start() for x in ts]
+    [x.join() for x in ts]
+    assert json.loads(manager._kept_at().read_text()) == []
+
+
 def test_a_hugging_face_model_whose_license_must_be_accepted_says_so_and_where():
     d = manager.Download("x", "https://huggingface.co/Lightricks/LTX-2.5/resolve/main/vae/ltx-2.5-video-vae-bf16.safetensors", "vae", "v.safetensors")
     said = manager._refused(d, 403, "Forbidden", True, "GatedRepo")

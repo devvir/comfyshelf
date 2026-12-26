@@ -12,6 +12,7 @@ import type { Card } from '../../api/types';
 import { ask, copy, copyPicture, isTouch, type MenuEntry, type MenuEvent, reading, showMenu, toast, toastError, working } from '../../ui';
 import { count, isVideo, noun, num, plural, shortHash, stars, things } from '../../lib/format';
 import { convertMenu } from '../convert/menu';
+import { scenesEntry } from '../films/store';
 import { mergeEntry } from '../merge/menu';
 import { editEntry } from '../editor/menu';
 import { applicable, applicableNow, applicableRead, applyEntries } from '../apply/applying';
@@ -401,6 +402,8 @@ function actionsFor(it: Card, picked: Card[], more: boolean): MenuEntry[] {
   if (!look) E.push({ id: 'image.inspect', label: many ? `Inspect ${things(sel)}...` : 'Inspect...', title: 'Look for flaws', run: () => session().set({ inspect: { it, sel } }) });
   const merging = mergeEntry(it, sel);
   if (merging) E.push(merging);
+  const film = look || many ? null : scenesEntry(it);
+  if (film) E.push(film);
   const editing = look ? null : editEntry(it, sel);
   if (editing) E.push(editing);
   // comparing is of pictures (a slider between two, their differences): a video has no one picture to lay over another

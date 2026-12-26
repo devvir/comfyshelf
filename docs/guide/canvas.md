@@ -56,7 +56,7 @@ ComfyShelf's own templates cover the everyday jobs, each ready to run, with the 
 | Video: Wan, specialised | A picture brought to life with a camera move you choose (Fun Camera). Restyle a video by its outlines (Fun Control). A picture that talks or sings along with a sound (S2V), or speaks a recording (InfiniteTalk). A picture that moves like a video (Animate 2). A video from a reference picture, and outpaint a video (VACE). Motion along paths you set (WanMove) |
 | Video: LTX | Video with its sound, from text, from a picture, or from a first and a last frame (LTX-2.5 and LTX-2.3). A picture brought to life on a sound you give, or speaking in a voice you give (LTX-2.3). Fast text and image to video, and a video restyled by its outlines (LTX-2) |
 | Video: HunyuanVideo 1.5 | Text to video and image to video at 720p, or at 1080p with its super-resolution model |
-| Video: MiniMax H3 | Video with stereo sound from text or a picture, at 20 steps or 8 (FastH3). A new scene with the characters in your pictures. First frame to last frame (Pika H3 Flex) |
+| Video: MiniMax H3 | Video with stereo sound from text or a picture, at 20 steps or 8 (FastH3). A new scene with the characters in your pictures, at 20 steps or 8. First frame to last frame (Pika H3 Flex) |
 | Video: Kandinsky 5 | Text to video and image to video with a small 2B model, prompts in English or Russian |
 | Video: any | Smoother motion. Slower motion. Fix colours that fade or drift, matched to the first frame. Redraw a video for sharper detail at up to 720p, like a hires pass (Wan 2.2) |
 | Two models | Z-Image composition with an SDXL finish, also from your words. A Z-Image picture animated with Wan 2.2 |

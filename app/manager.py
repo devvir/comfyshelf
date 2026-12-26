@@ -582,20 +582,24 @@ GOING = ("queued", "downloading")
 HELD = (*GOING, "paused")  # a file one of these is writing to: not downloaded twice, not a leftover
 
 
+_keep_lock = threading.Lock()
+
+
 def _keep() -> None:
     """The downloads on their way or paused, written down: ComfyShelf started again (an update, a restart) takes
     them up, a paused one still paused."""
-    going = [{"url": d.url, "folder": d.folder, "filename": d.filename, "user": d.user, "started": d.started, "paused": d.state == "paused",
-              "slot": d.slot}
-             for d in list(downloads.values()) if d.state in HELD]
-    try:
-        p = _kept_at()
-        p.parent.mkdir(parents=True, exist_ok=True)
-        tmp = p.with_name(p.name + ".new")
-        tmp.write_text(json.dumps(going))
-        tmp.replace(p)
-    except OSError:  # a read-only data folder: downloads are not taken up after a restart, nothing else changes
-        pass
+    with _keep_lock:  # one writer at a time, each with the list as it is then: two that end together left the older one
+        going = [{"url": d.url, "folder": d.folder, "filename": d.filename, "user": d.user, "started": d.started, "paused": d.state == "paused",
+                  "slot": d.slot}
+                 for d in list(downloads.values()) if d.state in HELD]
+        try:
+            p = _kept_at()
+            p.parent.mkdir(parents=True, exist_ok=True)
+            tmp = p.with_name(p.name + ".new")
+            tmp.write_text(json.dumps(going))
+            tmp.replace(p)
+        except OSError:  # a read-only data folder: downloads are not taken up after a restart, nothing else changes
+            pass
 
 
 def resume_downloads() -> int:

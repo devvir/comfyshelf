@@ -1,7 +1,8 @@
 """MiniMax H3: video and its stereo sound made together, from text, a first picture, a first and a last picture, or
 reference pictures of the characters. The settings of ComfyUI's own H3 templates: res_multistep at 20 steps with no
 CFG, about 0.4 megapixels, lengths on H3's grid of 17 × n + 5 frames at 24 frames a second. FastH3 is an 8-step
-version, and Pika H3 Flex a LoRA for first frame to last frame in 6 steps."""
+version, Pika H3 Flex a LoRA for first frame to last frame in 6 steps, and LightX2V's Turbo a LoRA for the reference
+model in 8 steps (made with a shift of 6 for the picture and 3 for the sound)."""
 from __future__ import annotations
 
 from app.graph import Out
@@ -14,6 +15,8 @@ MODELS = {
     "minimax_h3_ref2va_pruned_int8_convrot.safetensors": ("diffusion_models", f"{H}/diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors"),
     "fastvideo_fasth3_8step_v2_pruned_int8_convrot.safetensors": (
         "diffusion_models", "https://huggingface.co/FastVideo/FastVideo-FastH3-Comfy/resolve/main/diffusion_models/fastvideo_fasth3_8step_v2_pruned_int8_convrot.safetensors"),
+    "minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors": (
+        "loras", "https://huggingface.co/lightx2v/Minimax-h3-Turbo/resolve/main/minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors"),
     "pika_h3_flex_fl2va_v1_bf16.safetensors": ("loras", f"{H}/loras/pika_h3_flex_fl2va_v1_bf16.safetensors"),
     "minimax_h3_video_vae_int8_convrot.safetensors": ("vae", f"{H}/vae/minimax_h3_video_vae_int8_convrot.safetensors"),
     "minimax_h3_audio_vae_fp32.safetensors": ("vae", f"{H}/vae/minimax_h3_audio_vae_fp32.safetensors"),

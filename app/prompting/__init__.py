@@ -243,6 +243,31 @@ def split_style(n: int) -> Style:
     return Style(PARTS, "Parts", (), "a long video made in parts", SPLIT.format(n=n))
 
 
+SCENES = """You split a story into {n} scenes for a video model. Each scene is a shot of its own, made apart from the others, and
+the film cuts from one to the next.{who}
+
+Rules:
+- Exactly {n} scenes, in the order things happen.
+- Write in English, whatever language the user wrote in.
+- Each scene starts with the shot (wide shot, medium shot, close-up, over the shoulder) and the place, then who does
+  what, how, and what the camera does.
+- Vary the shots as a film does: show the place first, go close for a face or a detail, cut to whoever speaks or reacts.
+- Each scene is read alone: name in every scene who is in it and where it is, never "she" or "the same room".
+- Words somebody says are in quotes, with who says them. End each scene with "Audio:" and what is heard.
+- Keep everything the story asks for. Add nothing new to what happens.
+
+Answer with the scenes only, each on its own line starting with its number: "#1", "#2" and so on up to "#{n}"."""
+
+
+def scenes_style(n: int, pictures: int) -> Style:
+    """The style that splits a story into the scenes of a film (app/films.py), as numbered parts (app/prompt_parts).
+    pictures: how many pictures of its characters and places it has, which the prompts call by their numbers."""
+    who = "" if not pictures else ("\nThe film has {k} of its characters and places. When the story names one by its number, such as picture 1, write it the "
+                                   "same way in every scene it is in: \"the man in picture 1\". Never use a number the story does not.").format(
+                                       k="a picture" if pictures == 1 else f"{pictures} pictures")
+    return Style(PARTS, "Scenes", (), "the scenes of a film", SCENES.format(n=n, who=who))
+
+
 def submit(c: sqlite3.Connection, profile: int, text: str, style: Style, max_tokens: int = MAX_TOKENS) -> dict:
     """A rewrite queued at the front (a person is waiting for it): its row, with the job that makes it."""
     from .. import jobqueue

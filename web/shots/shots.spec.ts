@@ -116,6 +116,24 @@ test('matrix', async ({ page }) => {
   await shot(page, 'matrix');
 });
 
+test('scenes', async ({ page }) => {
+  await gallery(page);
+  const its = (await (await page.request.get('/api/images?kind=images&limit=100')).json()).items as { id: number; thumb: string; file: string }[];
+  const [a, b, c] = [its[2], its[9], its[14]], video = (x: typeof a) => ({ id: x.id, thumb: x.thumb, file: x.file });
+  const scene = (id: number, prompt: string, state: string, x?: typeof a) => ({ id, prompt, seconds: 5 + id, seed: id, state, error: null, job: `job-${id}`, video: x ? video(x) : null });
+  await page.route(/\/api\/films\/1$/, r => r.fulfill({ json: { id: 1, title: 'The lake at dusk', path: 'local:shelf/Video/h3_reference_to_video_turbo.json', pictures: [a, b, c].map(x => ({ id: x.id, thumb: x.thumb })),
+    common: 'Late autumn, low warm light, 35mm film.', music: false, keep: false, settings: {}, error: null, joining: false, video: null, scenes: [
+      scene(1, 'Wide shot of the valley in picture 1. Mist moves over the water. Audio: wind, a bird far away.', 'done', a),
+      scene(2, 'The camera glides low over the lake in picture 2 toward the shore. Audio: small waves.', 'done', b),
+      scene(3, 'The hill in picture 3 against the last light. The camera rises slowly. Audio: the wind stops.', 'running')] } }));
+  await page.route(/\/api\/films$/, r => r.fulfill({ json: [{ id: 1, title: 'The lake at dusk', scenes: 3, done: 2, failed: 0, changed_at: 1, thumb: a.thumb, video: null }] }));
+  await page.route(/\/api\/apply\/\d+\/settings/, async r => { const got = await r.fetch(), body = await got.json(); await r.fulfill({ response: got, json: { ...body, missing: [] } }); });
+  await page.goto('/#tab=library&tool=films');
+  await page.getByRole('button', { name: 'Open The lake at dusk' }).click();
+  await expect(page.locator('[data-scene="1"] img')).toBeVisible();
+  await shot(page, 'scenes');
+});
+
 test('editor', async ({ page }) => {
   await page.goto('/#tab=editor');
   await page.getByRole('button', { name: 'New project' }).click();

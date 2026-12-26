@@ -27,6 +27,7 @@
     "max": 9,
     "tag": "<Picture {n}>"
    },
+   "scenes": true,
    "own_model": true,
    "tips": {
     "Prompt": "The new scene. Call each picture by its number, such as the man in picture 1, then say what they do and what is heard.",

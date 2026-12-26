@@ -13,9 +13,11 @@ from .states import IMG
 FITS = ("crop", "bars")  # a video of another size than the first: filled and cut, or whole with black bars
 
 
-def merge(c: sqlite3.Connection, profile: int, parts: list[tuple[int, float | None, float | None]], fit: str = "crop") -> int:
+def merge(c: sqlite3.Connection, profile: int, parts: list[tuple[int, float | None, float | None]], fit: str = "crop",
+          name: str | None = None, metadata: dict[str, str] | None = None) -> int:
     """The merged video's id. parts: each video's id with the part of it to use (seconds; None: from its start, to
-    its end), in the order they follow each other."""
+    its end), in the order they follow each other. name: the new file's (without it, the first video's, merged).
+    metadata: what it says it was made with, in place of the first video's."""
     from . import arrival
     from . import hashes
     if len(parts) < 2:
@@ -31,11 +33,11 @@ def merge(c: sqlite3.Connection, profile: int, parts: list[tuple[int, float | No
             raise ValueError("A video's end must come after its start.")
         rows.append(r)
     src = Path(rows[0]["path"])
-    stem = re.sub(r"~[0-9a-f]{8}(?=_\d+_)", "", src.stem)  # its name without the job's mark: the merged video is not that job's new image
-    dest, k = src.with_name(f"{stem} merged.mp4"), 2
+    stem = name or re.sub(r"~[0-9a-f]{8}(?=_\d+_)", "", src.stem) + " merged"  # (without the job's mark: the merged video is not that job's new image)
+    dest, k = src.with_name(f"{stem}.mp4"), 2
     while dest.exists():
-        dest, k = src.with_name(f"{stem} merged {k}.mp4"), k + 1
-    media.merge([(r["path"], start, end) for r, (_, start, end) in zip(rows, parts)], dest, fit)
+        dest, k = src.with_name(f"{stem} {k}.mp4"), k + 1
+    media.merge([(r["path"], start, end) for r, (_, start, end) in zip(rows, parts)], dest, fit, metadata)
     sha = hashes.of_file(dest)
     c.execute("""INSERT OR IGNORE INTO attribute_values(profile, attr, kind, target, value, at)
                  SELECT profile, attr, kind, ?, value, at FROM attribute_values WHERE kind = 'image' AND target = ? AND profile = ?""",

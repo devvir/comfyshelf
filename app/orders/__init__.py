@@ -66,6 +66,9 @@ def _room(c, kind: str, n: int, request: dict, front: bool) -> tuple[float | Non
     return jobqueue.room_at_top(c, n * _kind(kind).each(request)) if front else (None, 0.0)
 
 
+NOTHING = {"sent": 0, "adding": 0, "skipped": 0, "failed": 0, "reasons": [], "prompt_ids": []}  # the answer to a request that asked for no job
+
+
 def ask(c, kind: str, sources: list, request: dict[str, Any], front: bool = False) -> dict:
     """What a request asks for these files: its jobs queued now for one, stored for several (schemas
     Queued). front: at
@@ -73,7 +76,7 @@ def ask(c, kind: str, sources: list, request: dict[str, Any], front: bool = Fals
     if not sources:
         raise GenError("No files are selected.")
     if len(sources) > 1 or _kind(kind).each(request) > AT_ONCE:
-        return {"sent": 0, "adding": _put(c, kind, sources, request, front), "skipped": 0, "failed": 0, "reasons": [], "prompt_ids": []}
+        return {**NOTHING, "adding": _put(c, kind, sources, request, front)}
     with jobqueue.laid(*_room(c, kind, 1, request, front)) as line:
         out = _kind(kind).work(c, sources, request)
     return {"sent": out.sent, "adding": 0, "skipped": out.skipped, "failed": out.failed, "reasons": _reasons(out.reasons), "prompt_ids": line.ids}

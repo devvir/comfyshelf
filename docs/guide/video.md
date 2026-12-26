@@ -36,7 +36,9 @@ all**:
 | Entry | Pictures | What it makes |
 |---|---|---|
 | Characters in a new scene (MiniMax H3) | 2 to 9 | A new scene with the people, objects or places in the pictures, with sound |
+| Characters in a new scene (MiniMax H3, 8 steps) | 2 to 9 | The same in less than half the time. The motion and the sound can be a little softer |
 | First to last frame (Wan 2.2, MiniMax H3 or LTX) | 2 | A video that starts on one picture and ends on the other |
+| Scenes (MiniMax H3) | 1 to 9 | A film of several scenes with the same characters. See [Scenes](scenes.md) |
 
 The window shows the pictures in order. Drag one to change its place. For a new scene, the prompt calls each picture by
 its number: "The man in picture 1 walks into the cafe in picture 2 and orders a coffee."
@@ -67,6 +69,8 @@ A video in parts can be set by its seconds or by its number of parts. The length
 you typed as the prompt goes to every part, and each part's prompt can then be changed.
 
 ### Long videos
+
+These make one continuous shot. For a video that cuts from one shot to the next, see [Scenes](scenes.md).
 
 | Template | Sound | Keeps the same person | Prompts | Each part |
 |---|---|---|---|---|

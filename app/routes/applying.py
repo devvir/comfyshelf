@@ -173,7 +173,7 @@ def _for_file(c, wf: dict, iid: int, artifact: int | None = None, pictures: int 
     part, spec, both = meta.get("parts"), meta.get("spec"), _together(wf)
     if both and spec and both["max"] > both["min"]:  # a loader for each picture
         from tools import templates as builder
-        return builder.build(spec, _defs().get, pictures=max(both["min"], min(both["max"], pictures)))[1]
+        return builder.build(spec, _defs().get, pictures=max(1, min(both["max"], pictures)))[1]
     if not part or not spec:
         return wf
     path = _path_of(c, iid, artifact)
@@ -221,7 +221,8 @@ def _with_file(c, wf: dict, kind: str, iid: int, artifact: int | None = None, up
 @router.get("/api/apply", response_model=list[S.Applicable])
 def applicable():
     """The templates that work on a picture or a video, for the Enhance and Extend menus."""
-    ours = [{"path": t["path"], "menu": t["menu"], "applies_to": t["applies_to"], "keeps_source": bool(t.get("keeps_source")), "together": t.get("together")}
+    ours = [{"path": t["path"], "menu": t["menu"], "applies_to": t["applies_to"], "keeps_source": bool(t.get("keeps_source")), "together": t.get("together"),
+             "scenes": bool(t.get("scenes"))}
             for g in templates.index() for t in g["templates"] if t.get("applies_to") in LOADERS]
     from .. import converting
     for t in ours:  # one that extends a video: in the Extend menu under its family, as any other way to
@@ -598,10 +599,21 @@ def seeds_each(body: ApplyIn) -> int:
     return max(1, len(_seeds(body)))
 
 
-def jobs_of(c, body: ApplyIn) -> tuple[list[sending.Job], int, dict[str, int]]:
+def takes_scenes(path: str, pictures: int) -> None:
+    """A template a film's scenes can be made with, of this many pictures: it takes several, and has a prompt and a length."""
+    template, _kind = _template(path)
+    both, names = _together(template), {s["name"] for s in _settings(template, _defs().get)}
+    if not both or not template["extra"]["shelf"].get("scenes") or not {"Prompt", "Seconds"} <= names:
+        raise GenError("This template does not make scenes.")
+    if pictures > both["max"]:
+        raise GenError(f"A film has at most {both['max']} pictures.")
+
+
+def jobs_of(c, body: ApplyIn, groups: list[list[int]] | None = None) -> tuple[list[sending.Job], int, dict[str, int]]:
     """The template's jobs for these files: (jobs, files skipped (of another kind, or gone), why others cannot be
     queued and how many). Each job remembers the file it started from: an extension keeps that video as an artifact
-    (listeners/artifacts.py), and every result goes where its source is, with its tags."""
+    (listeners/artifacts.py), and every result goes where its source is, with its tags.
+    groups: the files of each job, when it is not the template's to say (a film's scene, of the pictures it names)."""
     from ..attributes import creation
     defs, profile = _defs(), users.profile_id()
     out, skipped, wrong = [], 0, Counter()
@@ -612,7 +624,7 @@ def jobs_of(c, body: ApplyIn) -> tuple[list[sending.Job], int, dict[str, int]]:
     # a retry: the try made again is the source too, kept or sent to the trash once the new one is made (keep_source)
     # task: several pictures it is made from, which stay in the gallery, and not a new version of one
     how = "extend" if shelf_.get("keeps_source") else "task" if both else "apply"
-    for ids in _groups(template, body.image_ids):
+    for ids in groups or _groups(template, body.image_ids):
         iid = ids[0]
         try:
             # the file goes to the engine with each job (jobqueue.hand_in): queueing asks the engine nothing

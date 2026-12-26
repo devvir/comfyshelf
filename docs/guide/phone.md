@@ -28,8 +28,8 @@ The page lays itself out for a narrow screen, and the tabs sit along the bottom.
 
 Images show two across unless changed. The side panel and every window fill the screen.
 
-The line above the tabs says what the queue is doing. A tap on it opens the status page, and **Preview** at its end
-opens the live preview. While something is selected, the actions for the selection take the place of that line and the
+The line above the tabs says what the queue is doing. A tap on it opens the status page, with the processors, the memory
+and the disk, and **Preview** at its end opens the live preview. While something is selected, the actions for the selection take the place of that line and the
 tabs. **Clear selection** brings them back.
 
 Held sideways, the side panel shows the picture beside its details, and the gallery's toolbar scrolls with the images.
@@ -58,7 +58,8 @@ gallery at the image you were on.
 On a touch screen there is no Ctrl to add a filter value, so a tap adds it, and a tap on a picked value removes it.
 In the Matrix, each row's name sits on a line above the row, so the images keep the screen's width.
 
-The queue shows each job's place, prompt and start time. Open a job's details for its model, settings and seed.
+The jobs that are running are one line each, filled as far as they are done. Tap a line for the job's settings and
+**Cancel**. For the waiting jobs, the queue shows each one's place, prompt and start time. Open a job's details for its model, settings and seed.
 Use Order to sort the list, and tap a job to move or cancel it.
 
 Full screen and the side panel load a lighter picture of each image, sized for the screen. Zooming in loads the image file itself.

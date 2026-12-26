@@ -44,7 +44,7 @@ works, and says why if an update fails. After ComfyShelf is updated, press **Rel
 
 | Page | Group | Tools |
 |---|---|---|
-| Library | Your library | Models, Workflows, Prompts, Clean up |
+| Library | Your library | Models, Workflows, Prompts, [Films](scenes.md), Clean up |
 | Library | The engine | Node packs, Model downloads, Import |
 | Tools | Image tools | Enhance, Auto enhance, Convert to video, Inspect |
 | Tools | The engine | ComfyUI (Start, Stop, Restart) |

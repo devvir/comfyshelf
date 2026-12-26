@@ -7,7 +7,7 @@ import { client, ok } from '../../api/client';
 import { SAFETY, queryClient } from '../../api/queries';
 import type { components } from '../../api/schema';
 import { useEvent } from '../../lib/events';
-import { Button, Dialog, Dropdown, Group, Hint, Notice, SectionTitle, TextArea, toastError, useHeldStatus } from '../../ui';
+import { Button, Dialog, Dropdown, Group, Hint, Notice, NumberField, SectionTitle, TextArea, toastError, useHeldStatus } from '../../ui';
 import { download } from '../manager/actions';
 
 type Helper = components['schemas']['PromptHelper'];
@@ -30,11 +30,13 @@ function useRewrite(id: number | null) {
 
 /** picture: describe this image's picture instead (a language model that sees writes the prompt from it); video:
  *  the prompt is for a model that makes videos. parts: split the words into this many numbered parts instead (a
- *  long video made a part at a time: #1, #2 and so on, each part's own prompt). */
-export function RewriteWindow({ opened, text, family, picture, parts, onUse, onClose }: {
-  opened: boolean; text: string; family: string | null; picture?: { id: number; video: boolean }; parts?: number; onUse: (prompt: string) => void; onClose: () => void;
+ *  long video made a part at a time: #1, #2 and so on, each part's own prompt). film: split them into the scenes of a
+ *  film instead, numbered the same way, as many as asked for here (parts: how many to start with); pictures: how many it has. */
+export function RewriteWindow({ opened, text, family, picture, parts: given, film, onUse, onClose }: {
+  opened: boolean; text: string; family: string | null; picture?: { id: number; video: boolean }; parts?: number; film?: { pictures: number }; onUse: (prompt: string) => void; onClose: () => void;
 }) {
   const { data: helper } = useHelper(opened);
+  const [n, setN] = useState(given ?? 0), parts = film ? n : given, piece = film ? 'scenes' : 'parts';
   const [words, setWords] = useState(text), [style, setStyle] = useState<string | null>(null);
   const [id, setId] = useState<number | null>(null), [edited, setEdited] = useState<string | null>(null);
   const { data: rw } = useRewrite(id);
@@ -45,7 +47,7 @@ export function RewriteWindow({ opened, text, family, picture, parts, onUse, onC
   const ask = async () => {
     try {
       const r = picture ? await ok(client.POST('/api/prompting/describe', { body: { image_id: picture.id, video: picture.video } }))
-        : await ok(client.POST('/api/prompting/rewrite', { body: parts ? { text: words, parts } : { text: words, style: chosen } }));
+        : await ok(client.POST('/api/prompting/rewrite', { body: film ? { text: words, scenes: n, pictures: film.pictures } : parts ? { text: words, parts, pictures: 0 } : { text: words, style: chosen, pictures: 0 } }));
       setEdited(null); setId(r.id);
     } catch (e) { toastError(e); }
   };
@@ -64,7 +66,7 @@ export function RewriteWindow({ opened, text, family, picture, parts, onUse, onC
     onClose();
   };
   const m = picture ? helper?.vision : helper?.model;
-  return <Dialog opened={opened} onClose={close} title={picture ? 'Describe the picture' : parts ? `Split the story into ${parts} parts` : 'Rewrite the prompt'} size={720} onTop>
+  return <Dialog opened={opened} onClose={close} title={picture ? 'Describe the picture' : parts ? `Split the story into ${film ? '' : `${parts} `}${piece}` : 'Rewrite the prompt'} size={720} onTop>
     {m && !m.here && <Notice tone="warn" title={picture ? 'No language model that can see is installed' : 'The language model is not installed'}>
       {picture ? `Describing a picture needs ${m.name} in the ${m.folder} folder. LTX-2 uses the same file.`
         : `The prompt helper needs ${m.name} in the ${m.folder} folder. Z-Image uses the same file.`}
@@ -78,7 +80,8 @@ export function RewriteWindow({ opened, text, family, picture, parts, onUse, onC
       <SectionTitle as="h4" aside="Any language">{parts ? 'Your story' : 'Your words'}</SectionTitle>
       <TextArea minRows={3} maxRows={8} value={words} onChange={setWords} aria-label="Your words" data-autofocus />
       <Group mt="sm" justify="space-between">
-        {parts ? <Hint>One part for each stretch of the video</Hint>
+        {film ? <NumberField kind="count" size="xs" w={110} min={2} max={60} value={n} onChange={v => setN(Math.max(2, Math.min(60, Number(v) || 2)))} aria-label="Scenes" leftSection="×" title="How many scenes" />
+          : parts ? <Hint>One part for each stretch of the video</Hint>
           : <Dropdown w={220} data={styles} value={chosen} onChange={v => setStyle(v)} aria-label="Style" />}
         <Button tone={rw?.result ? 'default' : 'primary'} loading={writing} disabled={!words.trim() || !m?.here} onClick={ask}>
           {parts ? (rw?.result ? 'Split again' : 'Split') : rw?.result ? 'Rewrite again' : 'Rewrite'}</Button>

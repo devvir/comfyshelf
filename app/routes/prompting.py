@@ -70,6 +70,9 @@ def rewrite(body: S.RewriteBody):
     if body.parts:  # a story split into numbered parts, for a video made a part at a time
         return prompting.submit(db.connect(), users.profile_id(), body.text.strip(), prompting.split_style(body.parts),
                                 max_tokens=min(4096, 150 + 90 * body.parts))
+    if body.scenes:
+        return prompting.submit(db.connect(), users.profile_id(), body.text.strip(), prompting.scenes_style(body.scenes, body.pictures),
+                                max_tokens=min(8192, 200 + 160 * body.scenes))
     all_ = prompting.styles()
     style = all_.get(body.style or "") or prompting.style_for(body.family)
     return prompting.submit(db.connect(), users.profile_id(), body.text.strip(), style)
