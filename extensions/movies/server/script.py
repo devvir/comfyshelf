@@ -1,15 +1,20 @@
-"""A movie's script, and what a video model is given of it. Nothing here knows of the database, the queue or a model.
+"""A movie's script: who is in a scene, how long things take, and what a name stands for. Nothing here knows of the
+database, the queue or a model: how each video model is told a scene is its maker's (makers/).
 
     cast    [{"name": "Paula", "also": ["the waitress"], "what": "woman", "picture": 12, "box": [0.1, 0, 0.4, 1], "look": "...", "voice": "..."}]
-    scene   {"place": "A small cafe at dusk", "shots": [{"text": "Paula looks at George.", "seconds": 4, "fixed": false}]}
+    scene   {"place": "A small cafe at dusk", "about": "Paula sees George for the first time.", "shots": [
+                {"text": "Paula looks at George.", "size": "close", "angle": "", "move": "push_in", "into": "cut", "sound": "rain", "seconds": 4, "fixed": false}]}
 
-The script is written with names. told() is a scene as the model reads it: each name outside quotes becomes what it
-stands for ("the woman in picture 1", or how somebody without a picture looks, the same words every time), only the
-pictures of who is there go with it, numbered from 1, and each cut has its time. box: the part of the picture that is
-them, when somebody else is in it too."""
+The script is written with names. A Reading is a scene as a model is to read it: each name outside quotes becomes what
+it stands for ("the woman in picture 1", or how somebody without a picture looks), and only the pictures of who is
+there go with it, numbered from 1. box: the part of the picture that is them, when somebody else is in it too. told()
+says it in plain sentences, with the time of each cut."""
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
+
+from . import camera, guides
 
 MIN, MAX = 5.0, 15.0      # what the model was made for, in seconds: a scene is no shorter, and no longer unless the movie says (longest)
 MOST = 60.0               # what a movie may say
@@ -85,12 +90,18 @@ def half(x: float) -> float:
     return max(SHORTEST, round(x / STEP) * STEP)
 
 
-def timed(shots: list[dict], longest: float = MAX) -> list[float]:
+def spoken(text: str) -> float:
+    """The least a shot takes for what is said in it to be said."""
+    said = sum(len(re.findall(r"\w+", q)) for q in _QUOTED.findall(text))
+    return half(said / SPEECH + 0.5) if said else 0.0
+
+
+def timed(shots: list[dict], longest: float = MAX, least: float = MIN) -> list[float]:
     """The shots' lengths as the scene is made: those typed as they are, the others stretched or shortened when the
     scene would be shorter or longer than the model makes. A scene too long all the same is left so (problem says it)."""
     each = [float(s.get("seconds") or estimate(s.get("text", ""))) for s in shots]
     total, free = sum(each), [i for i, s in enumerate(shots) if not s.get("fixed")]
-    want = min(longest, max(MIN, total))
+    want = min(longest, max(least, total))
     if not free or total == want:
         return each
     typed, theirs = sum(x for i, x in enumerate(each) if i not in free), sum(each[i] for i in free)
@@ -103,17 +114,17 @@ def timed(shots: list[dict], longest: float = MAX) -> list[float]:
     return each
 
 
-def length(scene: dict, longest: float = MAX) -> float:
+def length(scene: dict, longest: float = MAX, least: float = MIN) -> float:
     """A scene's, as it is asked of the model."""
-    return max(MIN, sum(timed(scene["shots"], longest))) if scene["shots"] else MIN
+    return max(least, sum(timed(scene["shots"], longest, least))) if scene["shots"] else least
 
 
-def parted(shots: list[dict], longest: float = MAX) -> list[list[dict]]:
-    """A scene's shots as the fewest scenes that each fit in one go, cut between shots."""
+def parted(shots: list[dict], longest: float = MAX, most: int | None = None) -> list[list[dict]]:
+    """A scene's shots as the fewest scenes that each fit in one go, cut between shots. most: the shots one can have."""
     out: list[list[dict]] = [[]]
     for s, sec in zip(shots, [float(s.get("seconds") or estimate(s.get("text", ""))) for s in shots]):
         now = sum(float(x.get("seconds") or estimate(x.get("text", ""))) for x in out[-1])
-        if out[-1] and now + sec > longest:
+        if out[-1] and (now + sec > longest or most and len(out[-1]) >= most):
             out.append([])
         out[-1].append(s)
     return out
@@ -135,37 +146,90 @@ def _seen(member: dict) -> tuple | None:
     return (member["picture"], tuple(member["box"]) if member.get("box") else None) if member.get("picture") is not None else None
 
 
-def told(movie: dict, scene: dict) -> tuple[str, list[tuple]]:
-    """A scene as the model reads it, and what it is made from: (picture, the part of it or None) of who is there, in
-    the order they are numbered."""
+def pictures_of(movie: dict, scene: dict) -> tuple[list[int], list[tuple]]:
+    """Who is in a scene (their places in the cast), and what is seen of them, each once, in the cast's order."""
     cast = movie["cast"]
-    texts = [scene.get("place") or "", *(s["text"] for s in scene["shots"])]
-    there = who(cast, movie.get("look") or "", *texts)
-    pictures = list(dict.fromkeys(x for i in there if (x := _seen(cast[i]))))
-    find, whose = _finder(cast)
-    number = {i: pictures.index(x) + 1 if (x := _seen(cast[i])) else None for i in there}
+    there = who(cast, movie.get("look") or "", scene.get("place") or "", *(s["text"] for s in scene["shots"]))
+    return there, list(dict.fromkeys(x for i in there if (x := _seen(cast[i]))))
 
-    def named(text: str) -> str:
-        if find is None:
+
+class Reading:
+    """A scene for a model to read. refs: the model is given the pictures of who is there, so a name is a picture; else
+    a name is how they look."""
+
+    def __init__(self, movie: dict, scene: dict, refs: bool = True):
+        self.movie, self.scene, self.cast, self.shots = movie, scene, movie["cast"], scene["shots"]
+        self.there, seen = pictures_of(movie, scene)
+        self.pictures = seen if refs else []
+        self.number = {i: self.pictures.index(x) + 1 if refs and (x := _seen(self.cast[i])) else None for i in self.there}
+        self.find, self.whose = _finder(self.cast)
+
+    def stands_for(self, i: int) -> str:
+        return _stands_for(self.cast[i], self.number.get(i))
+
+    def named(self, text: str, stands: Callable[[int], str] | None = None) -> str:
+        """A text with what each name stands for. What is said aloud is said as written."""
+        if self.find is None:
             return text
-        pieces = _QUOTED.split(text)  # what is said is said as written
-        pieces[::2] = [find.sub(lambda m: _stands_for(cast[whose[m[1]]], number.get(whose[m[1]])), p) for p in pieces[::2]]
+        stands = stands or self.stands_for
+        pieces = _QUOTED.split(text)
+        pieces[::2] = [self.find.sub(lambda m: stands(self.whose[m[1]]), p) for p in pieces[::2]]
         # a sentence starts with a capital, whoever it starts with
-        return re.sub(r"(^|[.!?]\s+)([a-z])", lambda m: m[1] + m[2].upper(), "".join(pieces))
+        if not self.movie.get("official"):  # (what is said too, in a movie from before: its scenes are as they were made)
+            return _capital("".join(pieces))
+        pieces[::2] = [_capital(p) if k == 0 else re.sub(r"([.!?]\s+)([a-z])", lambda m: m[1] + m[2].upper(), p) for k, p in enumerate(pieces[::2])]
+        return "".join(pieces)
 
-    lines = [_sentence(named(x)) for x in (movie.get("look") or "", scene.get("place") or "") if x.strip()]
-    at = 0.0
-    for s, sec in zip(scene["shots"], timed(scene["shots"], movie.get("longest") or MAX)):
-        words = _sentence(named(s["text"]))
-        lines.append(words if at == 0 else f"At {_at(at)} the camera cuts to another shot. {words}")
-        at += sec
+    def every_scene(self) -> list[str]:
+        """What is true of every scene: what the movie's type and look say, and its writer."""
+        return [x for x in (guides.words(self.movie.get("brief") or {}), self.movie.get("look") or "") if x.strip()]
+
+    def times(self) -> list[float]:
+        """When each shot begins."""
+        out, at = [], 0.0
+        for sec in timed(self.shots, self.movie.get("longest") or MAX, self.movie.get("least") or MIN):
+            out.append(at)
+            at += sec
+        return out
+
+    def speakers(self) -> list[int]:
+        return _speakers(self.cast, self.find, self.whose, self.shots)
+
+    def voice(self, i: int) -> str:
+        """"a low, hoarse voice", or nothing."""
+        v = (self.cast[i].get("voice") or "").strip().rstrip(".")
+        return (v if re.match(r"(a|an|the)\b", v) else _article(v)) if v else ""
+
+
+def _capital(text: str) -> str:
+    return re.sub(r"(^|[.!?]\s+)([a-z])", lambda m: m[1] + m[2].upper(), text)
+
+
+def framed(shot: dict) -> str:
+    """How a shot is seen, as part of a sentence: "a close-up from a low angle"."""
+    size, angle = camera.said("size", shot.get("size") or ""), camera.said("angle", shot.get("angle") or "")
+    return " ".join(x for x in (size or ("a shot" if angle else ""), angle) if x)
+
+
+def told(movie: dict, scene: dict, refs: bool = True) -> tuple[str, list[tuple]]:
+    """A scene in plain sentences, and what it is made from: (picture, the part of it or None) of who is there, in the
+    order they are numbered."""
+    r = Reading(movie, scene, refs)
+    lines = [_sentence(r.named(x)) for x in (*r.every_scene(), scene.get("place") or "") if x.strip()]
+    for s, at in zip(r.shots, r.times()):
+        frame, begins = framed(s), camera.said("into", s.get("into") or "cut")
+        if at:
+            lines.append(f"At {_at(at)} {begins} {frame or 'another shot'}.")
+        elif frame:
+            lines.append(_sentence(frame))
+        lines += [_sentence(x) for x in (r.named(s["text"]), camera.said("move", s.get("move") or "")) if x.strip()]
+        if (s.get("sound") or "").strip():
+            lines.append(_sentence(f"Sound: {r.named(s['sound'].strip())}"))
     # a voice, for whoever speaks: the one named last before the quote
-    for i in _speakers(cast, find, whose, scene["shots"]):
-        if voice := (cast[i].get("voice") or "").strip().rstrip("."):
-            lines.append(_sentence(f"{_stands_for(cast[i], number.get(i))} speaks with {voice if re.match(r'(a|an|the)\b', voice) else _article(voice)}"))
+    lines += [_sentence(f"{r.stands_for(i)} speaks with {r.voice(i)}") for i in r.speakers() if r.voice(i)]
     if not movie.get("music"):
         lines.append(QUIET)
-    return " ".join(lines), pictures
+    return " ".join(lines), r.pictures
 
 
 def _article(voice: str) -> str:
@@ -188,20 +252,3 @@ def _speakers(cast: list[dict], find: re.Pattern | None, whose: dict[str, int], 
                 for m in find.finditer(p):
                     last = whose[m[1]]
     return out
-
-
-# ---------------------------------------------------------------- what is wrong with it
-def problem(movie: dict, scene: dict, at: int, most: int) -> str | None:
-    """Why a scene cannot be made, said for who wrote it. None: it can."""
-    if not any(s["text"].strip() for s in scene["shots"]):
-        return f"Scene {at} is empty."
-    longest = movie.get("longest") or MAX
-    seconds = sum(timed(scene["shots"], longest))
-    if seconds > longest:
-        return f"Scene {at} lasts {seconds:g} seconds. A scene of this movie can last {longest:g}."
-    pictures = told(movie, scene)[1]
-    if not pictures:
-        return f"Scene {at} names nobody with a picture. Name somebody or some place of the cast that has one."
-    if len(pictures) > most:
-        return f"Scene {at} has {len(pictures)} people and places with a picture. A scene can have {most}."
-    return None

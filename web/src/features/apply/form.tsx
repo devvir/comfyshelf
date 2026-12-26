@@ -64,7 +64,7 @@ export function TemplateSettings({ form, special, without = [] }: { form: Templa
   </>;
 }
 
-/** The settings of a template for a picture (none yet: null), for a view that queues it in a way of its own. had: those
+/** The settings of a template for a picture (none yet: null; 0: one that works from words), for a view that queues it in a way of its own. had: those
  * changed, as they were left. */
 export const useTemplate = (path: string, picture: number | null, had?: Record<string, unknown>): TemplateForm =>
   useTemplateForm(picture != null && path ? [path, picture] : null, () => ok(client.GET('/api/apply/{iid}/settings', { params: { path: { iid: picture! }, query: { path } } })), had);
@@ -73,7 +73,7 @@ export const useTemplate = (path: string, picture: number | null, had?: Record<s
  * those of the job; values: its settings that the form does not have. */
 export function TemplateMemory({ form, path, pictures, values = {} }: { form: TemplateForm; path: string; pictures: number[]; values?: Record<string, unknown> }) {
   const said = JSON.stringify([path, pictures, { ...form.changed, ...values }]);
-  const body = useMemo(() => { const [p, ids, v] = JSON.parse(said) as [string, number[], Record<string, unknown>]; return ids.length ? { path: p, image_ids: ids, values: v, artifact: null, retry: false } : null; }, [said]);
+  const body = useMemo(() => { const [p, ids, v] = JSON.parse(said) as [string, number[], Record<string, unknown>]; return ids.length || p ? { path: p, image_ids: ids, values: v, artifact: null, retry: false } : null; }, [said]);
   const { plan } = usePlanned(form.data ? body : null, form.blocked, (b, signal) => ok(client.POST('/api/apply/plan', { body: b, signal })));
   return plan?.memory ? <MemoryNote note={plan.memory} can={(f, u) => !!form.holds(f)?.options?.includes(u)} onUse={form.lighter} /> : null;
 }

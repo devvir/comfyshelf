@@ -17,7 +17,7 @@ def _load(name):
     return importlib.import_module(f"{pkg}.{name}")
 
 
-script, director = _load("script"), _load("director")
+script, director, camera, guides, makers = (_load(x) for x in ("script", "director", "camera", "guides", "makers"))
 
 PAULA = {"name": "Paula", "also": ["the waitress"], "what": "woman", "picture": 31, "look": "", "voice": "low, hoarse"}
 GEORGE = {"name": "George", "also": [], "what": "man", "picture": 7, "look": "", "voice": ""}
@@ -82,21 +82,102 @@ def test_a_scene_is_stretched_or_shortened_to_what_the_model_makes_what_was_type
     assert script.length({"shots": [shot("a", 2, True)]}) == 5
 
 
-def test_what_is_wrong_is_said():
-    say = lambda shots, most=9, **m: script.problem(movie(**m), {"place": "", "shots": shots}, 2, most)  # noqa: E731
-    assert say([shot(" ")]) == "Scene 2 is empty."
-    assert say([shot("Paula runs.", 9, True), shot("Paula stops.", 9, True)]) == "Scene 2 lasts 18 seconds. A scene of this movie can last 15."
-    assert say([shot("John runs.")]) == "Scene 2 names nobody with a picture. Name somebody or some place of the cast that has one."
-    assert say([shot("Paula and George.")], most=1) == "Scene 2 has 2 people and places with a picture. A scene can have 1."
-    assert say([shot("Paula and George.")]) is None
+def test_what_is_said_is_given_the_time_it_takes():
+    assert script.spoken('Paula says: "' + "word " * 24 + '"') == 10.5 and script.spoken("Paula waits.") == 0
+
+
+H3, LTX, WAN = (makers.makers()[k] for k in ("h3", "ltx25", "wan22"))
+SCENE = {"place": "The cafe, at dusk", "about": "Paula meets George. \"Hi.\"", "shots": [
+    {**shot("Paula looks at George. Paula says softly: \"You came... at last!\"", 4, True), "size": "medium", "angle": "low", "move": "push_in", "sound": "cups"},
+    {**shot("George smiles. \"¿Y vos?\" says George. A sign reads \"OPEN\".", 3.5, True), "size": "close", "into": "dissolve", "sound": "rain"}]}
+
+
+def _said(maker, how, **over):
+    return maker.say(script.Reading(movie(official=True, music=False, **over), SCENE, refs=how == "refs"), how)
+
+
+def test_h3_is_told_a_scene_in_its_own_format():
+    text = _said(H3, "refs", look="35mm film", brief={"kind": "webcam"})
+    subjects, rest = text.split("\n\nsummary:\n")
+    assert subjects == "subject_definitions:\n<Subject 1> is the man in <Picture 1>.\n<Subject 2> is the woman in <Picture 2>.\n<Subject 3> is the place in <Picture 3>."
+    assert rest.startswith("[reference generation] <Subject 2> meets <Subject 1>.")
+    assert "<Subject 2> (appears in [Shot 1]): fully_preserved - the face, hair, body and clothes." in text and "<Subject 1> (appears in [Shot 1], [Shot 2])" in text
+    assert "<Subject 3> (appears in [Shot 1]): fully_preserved - the place, its objects and its light." in text
+    shots = text.split("detailed_description:\n")[1].split("\n\n")[0].split("\n")
+    assert shots[0] == guides.kinds()["webcam"].words + " 35mm film."
+    assert shots[1] == ("[Shot 1] A medium shot from a low angle. <Subject 3>, at dusk. The camera makes a Push In at slow speed. "
+                        "<Subject 2> looks at <Subject 1>. <Subject 2> (S1), with a low, hoarse voice, says softly: <d>[English] You came, at last!</d>")
+    assert shots[2] == '[Shot 2] At 00:04.000, the shot dissolves to a close-up. <Subject 1> (S2) smiles. <d>[Spanish] ¿Y vos?</d> says <Subject 1>. A sign reads "OPEN".'
+    assert text.endswith("overall_soundscape:\nCups; rain.\n\nnon_diegetic_music:\nN/A")
+
+
+def test_h3_without_pictures_is_told_how_they_look_and_from_a_picture_that_it_is_the_first():
+    text = _said(H3, "words")
+    assert text.startswith("integrated_multimodal_description: [Shot 1] A medium shot from a low angle.") and "Subject" not in text and "Picture" not in text
+    assert _said(H3, "still").startswith("For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.\n\nintegrated_multimodal_description: [Shot 1]")
+
+
+def test_a_movie_from_before_is_told_as_it_was():
+    r = script.Reading(movie(), SCENE)
+    assert H3.say(r, "refs") == script.told(movie(), SCENE)[0]
+
+
+def test_ltx_reads_a_paragraph_and_wan_what_can_be_seen():
+    text = _said(LTX, "words")
+    assert "A hard cut" not in text and "The image dissolves into a close-up." in text and '"You came... at last!"' in text and "Sound: Cups." in text and text.endswith("There is no music.")
+    seen = _said(WAN, "words")
+    assert seen.endswith('The woman talks. The camera slowly pushes in. A close-up. The man smiles. The man talks. A sign reads "OPEN".') and "Sound" not in seen
+
+
+def test_every_model_says_whatever_a_scene_has():
+    plain = {"place": "", "shots": [shot("John runs.")]}
+    for m in makers.makers().values():
+        for how in ("refs", "words", "still"):
+            for s in (SCENE, plain):
+                assert m.say(script.Reading(movie(official=True), s, refs=how == "refs"), how).strip(), (m.id, how)
+        assert m.guide and m.tip and m.least <= m.best <= m.most
+
+
+def test_the_length_a_template_is_given_is_one_it_takes():
+    assert LTX.seconds(4.5) == {"Seconds": 5} and H3.seconds(4.5) == {"Seconds": 4.5}
+    assert WAN.seconds(5) == {"length": 81} and WAN.seconds(2.5) == {"length": 41}
+
+
+@pytest.mark.parametrize(("text", "language"), [("¿Y vos, qué hacés acá?", "Spanish"), ("Where are you going?", "English"), ("Je ne sais pas.", "French"), ("Ich weiß es nicht.", "German"),
+                                                ("Não sei o que você quer.", "Portuguese"), ("こんにちは", "Japanese"), ("Ouch!", "English")])
+def test_the_language_of_a_line(text, language):
+    assert sys.modules["movies_plain.makers.h3"].language(text) == language
+
+
+def test_a_line_too_short_to_tell_is_in_the_movies_language():
+    assert sys.modules["movies_plain.makers.h3"].language("Ouch!", "Spanish") == "Spanish"
+
+
+def test_the_types_and_looks_are_whole():
+    assert len(guides.kinds()) > 25 and all(g.label and g.group and len(g.text) > 100 for g in guides.kinds().values())
+    assert all(g.label and g.group and g.words for g in guides.styles().values())
+    assert guides.words({"kind": "horror", "style": "custom", "style_text": "Oil painting."}) == "Oil painting."
+
+
+def test_camera_words_are_read_wherever_they_are():
+    assert camera.lead("Wide shot, slow push in. Paula enters.") == ({"size": "wide", "move": "push_in"}, "Paula enters.")
+    assert camera.lead("Close-up of Paula. She smiles.") == ({}, "Close-up of Paula. She smiles.")
+    assert director.shot("close-up, low angle, push in | Paula looks up. | rain", 3) == {
+        "size": "close", "angle": "low", "move": "push_in", "into": "cut", "sound": "rain", "text": "Paula looks up.", "seconds": 3, "fixed": False}
+    assert director.shot("through a keyhole | Paula sleeps. | none", 3)["size"] == "through a keyhole" and director.shot("Paula sleeps.", None)["size"] == ""
+    for terms in camera.FIELDS.values():  # each is read back as itself: a script is written and read in the same words
+        for t in terms[1:] if terms[0].id == "cut" else terms:
+            assert t.id in camera.read(t.label)[0].values(), t.label
 
 
 def test_the_directors_answer_is_read_however_it_is_decorated():
-    people, scenes = director.read("""Here is the script:
+    said = director.read("""<think>Let me see. SCENE 9: no</think>Here is the script:
 
+**TITLE:** "The cafe"
 **PERSON:** John, Man, a tall man in a grey suit
-SCENE: The cafe, at dusk
-SHOT 4s: Wide shot. Paula looks at George.
+PERSON: Ana | a girl | red coat | high and quick
+SCENE 12s: The cafe, at dusk | Paula sees George.
+SHOT 4s | wide shot | Paula looks at George.
 SHOT 3s: Close-up of George. George pretends not to notice.
 Sound: cups.
 
@@ -105,22 +186,45 @@ Sound: cups.
 - Shot 2, 3s - Paula stops.
 SHOT: Close-up. Paula says: "Wait."
 """)
-    assert people == [{"name": "John", "what": "man", "look": "a tall man in a grey suit"}]
-    assert [s["place"] for s in scenes] == ["The cafe, at dusk", "A wet street, night"]
-    assert scenes[0]["shots"][1] == {"text": "Close-up of George. George pretends not to notice. Sound: cups.", "seconds": 3, "fixed": False}
-    assert [(x["seconds"], x["text"]) for x in scenes[1]["shots"]] == [(2.5, "Medium shot. Paula walks."), (3, "Paula stops."), (2.5, 'Close-up. Paula says: "Wait."')]
-    assert director.added(CAST, [*people, {"name": "Ana", "what": "girl", "look": ""}]) == [{"name": "Ana", "also": [], "what": "girl", "look": "", "voice": "", "picture": None}]
-    assert director.read("I cannot do that.") == ([], [])
+    assert said["title"] == "The cafe" and said["people"] == [{"name": "John", "what": "man", "look": "a tall man in a grey suit", "voice": ""}, {"name": "Ana", "what": "girl", "look": "red coat", "voice": "high and quick"}]
+    first, second = said["scenes"]
+    assert (first["place"], first["about"], first["seconds"], first["at"]) == ("The cafe, at dusk", "Paula sees George.", 12, None) and (second["place"], second["at"]) == ("A wet street, night", 2)
+    assert (first["shots"][1]["text"], first["shots"][1]["sound"], first["shots"][1]["seconds"]) == ("Close-up of George. George pretends not to notice.", "cups", 3)
+    assert [(x["seconds"], x["size"], x["text"]) for x in second["shots"]] == [(2.5, "medium", "Paula walks."), (3, "", "Paula stops."), (2.0, "close", 'Paula says: "Wait."')]
+    assert director.added(CAST, [*said["people"][:1], {"name": "Bo", "what": "dog", "look": ""}]) == [{"name": "Bo", "also": [], "what": "dog", "look": "", "voice": "", "picture": None}]
+    assert director.read("I cannot do that.")["scenes"] == []
+
+
+def test_changes_say_which_scene_they_are():
+    said = director.read("SCENE 2 12s: The cafe | Paula shouts.\nSHOT 3s | close-up | Paula shouts.\nNEW SCENE AFTER 2 5s: The street | They run.\nSHOT 5s | wide shot | They run.\nREMOVE SCENE 3")
+    assert [(s["at"], s["after"], s["new"], s["seconds"]) for s in said["scenes"]] == [(2, None, False, 12), (None, 2, True, 5)] and said["removed"] == [3]
 
 
 def test_a_scene_far_too_long_is_divided_between_its_shots():
-    _, scenes = director.read("SCENE: A road\n" + "\n".join(f"SHOT 5s: Paula walks, part {k}." for k in range(7)))
-    assert [len(s["shots"]) for s in scenes] == [3, 3, 1] and {s["place"] for s in scenes} == {"A road"}
+    s = director.read("SCENE: A road\n" + "\n".join(f"SHOT 5s: Paula walks, part {k}." for k in range(7)))["scenes"][0]
+    assert [len(x["shots"]) for x in director.fitting(s, 15)] == [3, 3, 1] and {x["place"] for x in director.fitting(s, 15)} == {"A road"}
+    assert [len(x["shots"]) for x in director.fitting(s, 60, 1)] == [1] * 7  # a model that makes one shot at a time
 
 
-def test_the_director_is_told_the_cast_and_the_language():
-    told = director.instructions({"cast": CAST, "language": "story"})
-    assert "- Paula (also called the waitress): woman" in told and "- John: man, a tall man in a grey suit" in told and "language of the story" in told and "5 to 15 seconds" in told
-    assert "{" not in told and "{" not in director.instructions({"cast": []}, again=True)
-    asked = director.one_scene({"place": "The cafe", "shots": [shot("Paula waits.", 5)]}, "make it tense")
-    assert asked == "SCENE: The cafe\nSHOT 5s: Paula waits.\n\nWhat is asked: make it tense"
+def test_a_review_is_a_list():
+    assert director.findings("SCENE 2 | Nobody reacts. | Show Paula's face.\n- SCENE 9 | Odd. | Fix.\nGOOD", 3) == [
+        {"scene": 2, "wrong": "Nobody reacts.", "fix": "Show Paula's face."}, {"scene": None, "wrong": "Odd.", "fix": "Fix."}]
+    assert director.findings("GOOD", 3) == []
+
+
+def test_a_small_language_model_is_told_the_craft_and_a_large_one_only_the_type():
+    m = {"cast": CAST, "language": "story", "brief": {"kind": "horror", "tone": "sad more than scary", "seconds": 60, "pace": "calm", "freedom": "free", "speech": "Spanish"}}
+    small, large = director.plan(m, H3, 4), director.plan(m, H3, 32)
+    assert "floorboard" in small and "floorboard" not in large and "Type of movie: Horror" in large
+    for told in (small, large):
+        assert "sad more than scary" in told and "about 60 seconds: about 5 scenes" in told and "- John: man, a tall man in a grey suit" in told and "is in Spanish" in told and "{" not in told
+    assert "floorboard" in director.plan({**m, "brief": {"kind": "horror", "help": "full"}}, H3, 32)
+    assert "Type of movie: like Friends" in director.plan({**m, "brief": {"kind": "custom", "kind_text": "like Friends"}}, H3)
+    assert "exactly ONE shot" in director.scene(m, WAN) and "{" not in director.scene(m, WAN) + director.change(m, H3) + director.review(m, H3) + director.idea(m, H3)
+
+
+def test_a_scene_is_asked_for_with_the_others_around_it():
+    told = [{"place": "The cafe", "about": "Paula waits.", "seconds": 8, "shots": []}, {"place": "The street", "about": "", "seconds": None, "shots": [{**shot("Paula runs.", 5), "size": "wide"}]}]
+    asked = director.scene_asked({"story": "S"}, told, 0)
+    assert "1. The cafe | Paula waits.   <- this one\n2. The street | Paula runs." in asked and "It lasts about 8 seconds." in asked and "The story" not in asked
+    assert director.scene_asked({"story": "S"}, told, 1, "make it tense").endswith("SHOT 5s | Wide shot | Paula runs.\n\nWrite it again with this change, and leave the rest as it is: make it tense")

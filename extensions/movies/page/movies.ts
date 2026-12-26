@@ -1,8 +1,8 @@
 // The movies as the server has them, and the page's own copy of the one being written, saved as it is typed.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { call, createStore, firstReady, onEvent, openWork, setServer, statusOf, templates, toast, toastError, useServer, type Applicable, type Card } from 'comfyshelf';
-import { draftOf, identified, sent, type Draft } from './draft';
-import type { Listed, Movie, Writer } from './types';
+import { call, createStore, firstReady, onEvent, openWork, setServer, statusOf, toastError, useServer, type Card } from 'comfyshelf';
+import { draftOf, identified, merged, sent, type Draft } from './draft';
+import type { Ask, Choices, Listed, Maker, Movie, What, Writer } from './types';
 
 const ROOT = '/api/x/movies', CHANGED = 'x.movies.changed';
 export const listPath = `${ROOT}/movies`;
@@ -10,19 +10,19 @@ export const moviePath = (id: number) => `${listPath}/${id}`;
 export const useMovies = () => useServer<Listed[]>(listPath, [CHANGED]);
 export const useWriters = () => useServer<Writer[]>(`${ROOT}/writers`, ['download.ended', 'engine.back', 'engine.nodes']);
 
-/** The templates that make scenes, and what each makes them with ("MiniMax H3, 8 steps"). */
-export const waysNow = (): Applicable[] => templates.now().filter(t => t.scenes);
-export const wayOf = (t: Applicable) => /\((.+)\)$/.exec(t.menu)?.[1] ?? t.menu;
-export function useWays(): Applicable[] {
-  const [ways, set] = useState(waysNow);
-  useEffect(() => { void templates.read().then(() => set(waysNow())); }, []);
-  return ways;
+export const choicesPath = `${ROOT}/choices`;
+export const useChoices = () => useServer<Choices>(choicesPath).data;
+/** The video model a movie is made with, and the way (its steps). */
+export function makerOf(all: Choices | undefined, path: string) {
+  for (const m of all?.makers ?? []) for (const w of m.ways) if (w.path === path) return { maker: m, way: w };
+  return undefined;
 }
+/** The first of a model's ways that has all it needs here. */
+export const readyWay = async (m: Maker) => (await firstReady(m.ways, w => ({ template: w.path })))!;
 
 /** A movie begun with these pictures as its cast. */
 export async function begin(pictures: Pick<Card, 'id'>[] = []): Promise<Movie> {
-  await templates.read();
-  const way = await firstReady(waysNow(), t => ({ template: t.path }));
+  const { makers } = await call<Choices>('GET', choicesPath), way = await firstReady(makers.flatMap(m => m.ways), w => ({ template: w.path }));
   const m = await call<Movie>('POST', listPath, { pictures: pictures.map(p => p.id), path: way?.path ?? '' });
   setServer(moviePath(m.id), m);
   return m;
@@ -40,19 +40,27 @@ readVideos();
 const WAIT = 500;  // after the last key
 
 /** One movie: the server's (its videos, what the model reads...), and the script as it is being written here, saved a
- *  moment after each change. Changed elsewhere (another tab, the language model): shown as it is now, unless this page has
- *  changes of its own on their way, which the server refuses when they were made on an older script. */
+ *  moment after each change. Changed elsewhere (another tab, a language model writing a scene): shown as it is now, with
+ *  what was changed here meanwhile (draft.merged). */
 export function useMovie(id: number) {
   const { data, error } = useServer<Movie>(moviePath(id), [CHANGED]);
   const [draft, setDraft] = useState<Draft | null>(null), [failed, setFailed] = useState<string | null>(null);
-  const now = useRef<Draft | null>(null), rev = useRef(-1), dirty = useRef(false), saving = useRef<Promise<boolean> | null>(null), timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const now = useRef<Draft | null>(null), base = useRef<Draft | null>(null) /* as the server had it when it was last in touch */, rev = useRef(-1), dirty = useRef(false), saving = useRef<Promise<boolean> | null>(null), timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const show = useCallback((d: Draft) => { now.current = d; setDraft(d); }, []);
 
-  useEffect(() => {
-    if (!data || data.rev === rev.current || dirty.current || saving.current || data.rev < rev.current) return;
-    rev.current = data.rev;
-    show(draftOf(data));
-  }, [data, show]);
+  /** The server's script, with what was changed here since the one it was changed from. */
+  const take = useCallback((m: Movie) => {
+    if (m.rev <= rev.current) return;
+    const theirs = draftOf(m, now.current), mine = now.current;
+    rev.current = m.rev;
+    show(mine && base.current && dirty.current ? merged(base.current, mine, theirs) : theirs);
+    base.current = theirs;
+  }, [show]);
+  const latest = useRef<Movie | undefined>(undefined);
+  latest.current = data;
+  useEffect(() => { if (data && !saving.current) take(data); }, [data, take]);
+  /** What the server answered: every view's from now on, unless something newer has come meanwhile. */
+  const answered = useCallback((m: Movie) => setServer<Movie>(moviePath(id), now => now && now.rev > m.rev ? now : m), [id]);
 
   /** What was changed here, on the server. False: it could not be saved. */
   const save = useCallback(async (): Promise<boolean> => {
@@ -66,25 +74,28 @@ export function useMovie(id: number) {
         const m = await call<Movie>('PUT', moviePath(id), { ...sent(d), rev: rev.current });
         rev.current = m.rev;
         if (now.current) show(identified(now.current, keys, m));
-        setServer(moviePath(id), m);
+        base.current = draftOf(m, now.current);
+        answered(m);
         setFailed(null);
         return true;
       } catch (e) {
         if (statusOf(e) === 409) {
+          dirty.current = true;  // changed elsewhere meanwhile: both changes, saved again
           const m = await call<Movie>('GET', moviePath(id));
-          rev.current = m.rev; dirty.current = false;
-          show(draftOf(m)); setServer(moviePath(id), m);
-          toast((e as Error).message);
-        } else { dirty.current = true; setFailed((e as Error).message); }
+          take(m); answered(m);
+          return true;
+        }
+        dirty.current = true; setFailed((e as Error).message);
         return false;
       }
     })();
     saving.current = doing;
     const ok = await doing;
     saving.current = null;
+    if (latest.current) take(latest.current);  // (came while it was being saved)
     if (dirty.current && ok) timer.current = setTimeout(() => void save(), WAIT);
     return ok;
-  }, [id, show]);
+  }, [id, show, take, answered]);
 
   const change = useCallback((f: Partial<Draft> | ((d: Draft) => Draft)) => {
     if (!now.current) return;
@@ -107,12 +118,22 @@ export function useMovie(id: number) {
   /** Asked of the movie once what is written is saved. Its answer is the movie. */
   const ask = useCallback(async <T,>(method: 'POST' | 'DELETE', what: string, body?: unknown, movie: (r: T) => Movie = r => r as unknown as Movie): Promise<T | null> => {
     try {
-      if (!await save()) return null;
+      do { if (!await save()) return null; } while (dirty.current);  // (again when it was changed elsewhere meanwhile)
       const r = await call<T>(method, `${moviePath(id)}/${what}`, body);
-      setServer(moviePath(id), movie(r));
+      answered(movie(r));
       return r;
     } catch (e) { toastError(e); return null; }
-  }, [id, save]);
-  return { movie: data, error, draft, change, ask, failed };
+  }, [id, save, answered]);
+  /** Something asked of a language model (server/writer.py): it is taken into the script when it comes. */
+  const direct = useCallback((what: What, more: { scene?: number; wish?: string } = {}) => ask<Movie>('POST', 'direct', { what, model: chosenWriter(), ...more }), [ask]);
+  const stop = useCallback(() => void ask('DELETE', 'direct'), [ask]);
+  return { movie: data, error, draft, change, ask, direct, stop, failed };
 }
 export type Writing = ReturnType<typeof useMovie>;
+
+const KEPT = 'comfyshelf.movies.writer';  // the language model last chosen on this device
+export const chosenWriter = () => { try { return localStorage.getItem(KEPT); } catch { return null; } };
+export const chooseWriter = (file: string) => { try { localStorage.setItem(KEPT, file); } catch { /* not kept */ } };
+/** What is being written: the whole of it (the plan, a change...), or a scene. */
+export const wholeAsk = (asks: Ask[] | undefined) => asks?.find(a => a.scene == null);
+export const sceneAsk = (asks: Ask[] | undefined, scene: number | undefined) => scene == null ? undefined : asks?.find(a => a.scene === scene);

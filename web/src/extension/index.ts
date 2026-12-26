@@ -53,8 +53,9 @@ export function useServer<T>(path: string | null, events: string[] = []) {
   useEffect(() => path == null ? undefined : onEvent([...key.split(',').filter(Boolean), 'stream.back'], () => void queryClient.invalidateQueries({ queryKey: ['x', path] })), [path, key]);
   return useQuery<T>({ queryKey: ['x', path], enabled: path != null, queryFn: () => request('GET', path!) as Promise<T> });
 }
-/** What the server answered to a change, shown at once by every view of that address. */
-export const setServer = <T>(path: string, value: T) => { queryClient.setQueryData(['x', path], value); };
+/** What the server answered to a change, shown at once by every view of that address. A function is given what is shown
+ *  now, to keep it when it is newer. */
+export const setServer = <T>(path: string, value: T | ((now: T | undefined) => T)) => { queryClient.setQueryData<T>(['x', path], value as T); };
 
 /** The templates that work on files of the gallery: as read (now: maybe none yet), or once they are. */
 export const templates = { now: applicableNow, read: applicable };

@@ -67,11 +67,11 @@ SCENES = [_scene("", ("Wide shot. George opens the door.", 5)), _scene("The cafe
 
 def _movie(c, **over):
     m = c.post("/api/x/movies/movies", json={"title": "Coffee: a film", "path": PATH}).json()
-    return _save(c, m, cast=_cast(c), look="35mm film", scenes=SCENES, **over)
+    return _save(c, m, **{"cast": _cast(c), "look": "35mm film", "scenes": SCENES, "official": False, **over})  # (told in plain sentences: how each model is told is test_script's)
 
 
 def _save(c, m, **over):
-    keys = ("rev", "title", "story", "look", "language", "cast", "path", "settings", "music", "keep", "scenes")
+    keys = ("rev", "title", "story", "look", "language", "cast", "path", "settings", "music", "keep", "brief", "official", "longest", "scenes")
     r = c.put(f"/api/x/movies/movies/{m['id']}", json={**{k: m[k] for k in keys}, **over})
     assert r.status_code == 200, r.json()
     return r.json()
@@ -289,62 +289,212 @@ def test_what_is_wrong_is_said_and_nothing_is_queued(app):
     m = _movie(c)
     say = lambda **over: c.post(f"/api/x/movies/movies/{_save(c, _get(c, m), **over)['id']}/make", json={}).json()["detail"]  # noqa: E731
     assert say(scenes=[]) == "Write a scene first."
-    assert say(scenes=[SCENES[0], _scene("", ("A dog runs.", 5))]).startswith("Scene 2 names nobody with a picture.")
     assert say(scenes=[_scene("", ("George waits.", 16))]) == "Scene 1 lasts 16 seconds. A scene of this movie can last 15."
+    assert say(scenes=[_scene("", ("", 5))]) == "Scene 1 has no shots yet."
     assert say(scenes=SCENES, path="local:shelf/Video/h3_first_last_frame.json") == "This template does not make scenes."
-    assert say(path=PATH, cast=[{**_cast(c)[0], "picture": 999_999}, *_cast(c)[1:]]) == "A picture of somebody in scene 1 is no longer in the gallery."
+    assert say(path=PATH, cast=[{**_cast(c)[0], "picture": 999_999}, *_cast(c)[1:]]) == "A picture of scene 1 is no longer in the gallery."
     stale = c.put(f"/api/x/movies/movies/{m['id']}", json={"rev": 0, "scenes": []})
     assert stale.status_code == 409 and len(_get(c, m)["scenes"]) == 3
 
 
-def _answers(c, m, text):
-    """The language model's answer to what the movie asked."""
-    from app import db, events, prompting
-    con = db.connect()
-    job = con.execute("SELECT r.job FROM prompt_rewrites r JOIN x_movies m ON m.writing = r.id WHERE m.id = ?", (m["id"],)).fetchone()[0]
-    prompting.finished(con, job, "done", {"3": {"text": [text]}}, None)
-    con.commit()
-    c.movies.tick()
-    events.drain()
+MODELS = [{"file": "big.safetensors", "type": "minimax", "here": False, "size": 32}, {"file": "small.safetensors", "type": "qwen_image", "here": True, "size": 4}]
 
 
-def test_a_story_becomes_scenes_and_shots_and_a_scene_can_be_written_again(app, monkeypatch):
-    from app import db, jobqueue
+@pytest.fixture
+def writes(app, monkeypatch):
+    """The movie asked for something, and what the language model answers to what is on its way, in the order asked."""
+    from app import db, events, jobqueue, prompting
     from app.extension import writing
-    c, words = app, "The cafe at dusk. Paula looks at George. George pretends not to notice. Then John enters."
-    m = _movie(c, story=words, language="story")
-    monkeypatch.setattr(writing, "models", staticmethod(lambda: [{"file": "big.safetensors", "type": "minimax", "here": False}, {"file": "small.safetensors", "type": "qwen_image", "here": True}]))
-    r = c.post(f"/api/x/movies/movies/{m['id']}/direct", json={})
-    assert r.json()["writing"]["scene"] is None and r.json()["writing"]["job"]
-    assert c.post(f"/api/x/movies/movies/{m['id']}/direct", json={}).json()["detail"] == "This movie is being written already."
+    c = app
+    monkeypatch.setattr(writing, "models", staticmethod(lambda: MODELS))
+    writer = __import__("sys").modules[c.movies.__name__.replace(".movies.movies", ".movies.writer")]
+    monkeypatch.setattr(writer.catcher, "_fn", lambda: None)
+
+    class It:
+        @staticmethod
+        def ask(m, what="movie", **o):
+            r = c.post(f"/api/x/movies/movies/{m['id']}/direct", json={"what": what, **o})
+            return r.json() if r.status_code == 200 else r.json()["detail"]
+
+        @staticmethod
+        def told(k=0):
+            """What was asked of the language model, the k-th of those on their way."""
+            con = db.connect()
+            job = con.execute("SELECT r.job FROM prompt_rewrites r JOIN x_movie_asks a ON a.id = r.id ORDER BY r.id").fetchall()[k][0]
+            return "\n".join(str(v) for n in jobqueue.graph_of(con, job).values() for v in n["inputs"].values())
+
+        @staticmethod
+        def answer(m, *texts):
+            con = db.connect()
+            jobs = [r[0] for r in con.execute("SELECT r.job FROM prompt_rewrites r JOIN x_movie_asks a ON a.id = r.id WHERE a.movie = ? ORDER BY r.id", (m["id"],))]
+            for job, text in zip(jobs, texts):
+                prompting.finished(con, job, "done", {"3": {"text": [text]}}, None)
+                con.commit()
+                writer.tick()
+            events.drain()
+            return _get(c, m)
+    return It
+
+
+STORY = "The cafe at dusk. Paula looks at George. George pretends not to notice. Then John enters."
+PLAN = """TITLE: Late
+PERSON: John | man | tall, in a grey suit | deep
+SCENE 8s: The cafe, at dusk | Paula looks at George, who pretends not to notice.
+SCENE 6s: The cafe, at the door | John enters."""
+
+
+def test_a_story_is_planned_then_each_scene_is_written_on_its_own(app, writes):
+    c = app
+    m = _movie(c, story=STORY, language="story", title="", brief={"kind": "soap", "tone": "over the top", "seconds": 14}, scenes=[])
+    r = writes.ask(m)
+    assert [(a["what"], a["scene"]) for a in r["asks"]] == [("movie", None)] and r["note"] is None
+    assert writes.ask(m) == "This movie is being written already."
+    asked = writes.told()
+    assert "small.safetensors" in asked and STORY in asked and "- Paula: woman (has a picture)" in asked and "Type of movie: Soap opera\nSecrets" in asked and "over the top" in asked and "about 14 seconds" in asked
+    m = writes.answer(m, PLAN)
+    assert m["title"] == "Late" and [(x["name"], x["voice"]) for x in m["cast"]][-1] == ("John", "deep")
+    assert [(s["place"], s["about"], s["planned"], s["shots"]) for s in m["scenes"]] == [
+        ("The cafe, at dusk", "Paula looks at George, who pretends not to notice.", 8, []), ("The cafe, at the door", "John enters.", 6, [])]
+    assert [(a["what"], a["scene"]) for a in m["asks"]] == [("scene", s["id"]) for s in m["scenes"]]  # both on their way together
+    assert "Write scene 2: The cafe, at the door | John enters." in writes.told(1) and "1. The cafe, at dusk | Paula looks" in writes.told(1)
+    # what is changed by hand while they come stays
+    m = _save(c, m, look="black and white")
+    m = writes.answer(m, "SHOT 4s | wide shot | Paula looks at George. | cups\nSHOT 3s | close-up, push in | George looks away.", "SHOT 5s | medium shot, low angle | John enters.")
+    assert m["asks"] == [] and m["look"] == "black and white" and m["note"] is None
+    one, two = m["scenes"]
+    assert [(x["size"], x["text"], x["seconds"], x.get("sound", "")) for x in one["shots"]] == [("wide", "Paula looks at George.", 4, "cups"), ("close", "George looks away.", 3, "")]
+    assert "A close-up" not in one["told"] and "the camera cuts to a close-up. The man in picture 1 looks away. The camera slowly pushes in." in one["told"] and two["shots"][0]["angle"] == "low"
+
+
+def test_only_the_plan_then_the_shots_of_the_scenes_without_any(app, writes):
+    m = _movie(app, story=STORY, scenes=[])
+    writes.ask(m, "plan")
+    m = writes.answer(m, PLAN)
+    assert len(m["scenes"]) == 2 and m["asks"] == [] and m["scenes"][0]["problem"] == "Scene 1 has no shots yet."
+    m = _save(app, m, scenes=[{**m["scenes"][0], "shots": [{"text": "Paula waits."}]}, m["scenes"][1]])
+    m = writes.ask(m, "shots")
+    assert [a["scene"] for a in m["asks"]] == [m["scenes"][1]["id"]]
+    m = writes.answer(m, "SHOT 5s | John enters.")
+    assert writes.ask(m, "shots") == "Every scene has its shots."
+
+
+def test_one_scene_again_while_another_is_written_and_undone(app, writes):
+    c = app
+    m = _movie(c)
+    a, b, _ = m["scenes"]
+    writes.ask(m, "scene", scene=b["id"], wish="make it tense")
+    assert "leave the rest as it is: make it tense" in writes.told() and "SHOT 3s |  | Close-up of Paula. She looks up." in writes.told()
+    assert writes.ask(m, "scene", scene=b["id"]) == "This movie is being written already."
+    assert len(writes.ask(m, "scene", scene=a["id"], wish="shorter")["asks"]) == 2
+    m = writes.answer(m, "SHOT 3s | extreme close-up | Paula's eyes.\nSHOT 4s | wide shot | George drops the cup. | a crash")
+    assert [x["text"] for x in m["scenes"][1]["shots"]] == ["Paula's eyes.", "George drops the cup."] and m["scenes"][1]["id"] == b["id"] and m["back"] == "Before scene 2 was written again"
+    m = c.post(f"/api/x/movies/movies/{m['id']}/back", json={}).json()
+    assert m["asks"] == [] and [s["shots"] for s in m["scenes"]] == [s["shots"] for s in _movie(c)["scenes"]] and m["back"] is None
+
+
+def test_the_whole_script_is_changed_as_asked_and_every_version_kept(app, writes):
+    c = app
+    m = _movie(c)
+    ids = [s["id"] for s in m["scenes"]]
+    writes.ask(m, "change", wish="add a dog, and no laughing")
+    assert "SCENE 2: The cafe, inside | \nSHOT 3s |  | Close-up of Paula." in writes.told() and "What is asked: add a dog, and no laughing" in writes.told()
+    m = writes.answer(m, """PERSON: Rex | dog | small, brown |
+SCENE 2 8s: The cafe, inside | Rex runs in.
+SHOT 4s | wide shot | Rex runs under the table. | claws
+NEW SCENE AFTER 2 5s: The street | Rex runs away.
+SHOT 5s | follow | Rex runs down the street.
+REMOVE SCENE 3""")
+    assert [s["id"] for s in m["scenes"]][:2] == ids[:2] and [s["place"] for s in m["scenes"]] == ["", "The cafe, inside", "The street"] and m["cast"][-1]["name"] == "Rex"
+    assert m["back"] == "Before: add a dog, and no laughing"
+    writes.ask(m, "change", wish="x")
+    now = writes.answer(m, "Sorry, I cannot.")
+    assert now["note"].startswith("The language model changed nothing.") and [s["shots"] for s in now["scenes"]] == [s["shots"] for s in m["scenes"]]
+    [v] = c.get(f"/api/x/movies/movies/{m['id']}/versions").json()
+    assert (v["why"], v["scenes"]) == ("Before: add a dog, and no laughing", 3)
+    back = c.post(f"/api/x/movies/movies/{m['id']}/back", json={"version": v["id"]}).json()
+    assert [s["place"] for s in back["scenes"]] == ["", "The cafe, inside", ""] and [x["name"] for x in back["cast"]] == ["George", "the cafe", "Paula"]
+    assert [x["why"] for x in c.get(f"/api/x/movies/movies/{m['id']}/versions").json()] == ["Before going back", "Before: add a dog, and no laughing"]
+
+
+def test_a_scene_that_is_back_has_its_video(app, writes):
+    from app import db
+    c = app
+    m = _movie(c)
     con = db.connect()
-    job = con.execute("SELECT job FROM prompt_rewrites ORDER BY id DESC LIMIT 1").fetchone()[0]
-    g = json.dumps(jobqueue.graph_of(con, job), ensure_ascii=False)
-    assert "small.safetensors" in g and words in g and "- Paula: woman" in g and "Every scene names at least one of these: George, the cafe, Paula." in g
-    _answers(c, m, "PERSON: John, man, tall, in a grey suit\nSCENE: The cafe, at dusk\nSHOT 4s: Wide shot. Paula looks at George.\nSHOT 2s: Close-up of George.\nSCENE: The cafe, at the door\nSHOT 5s: John enters.")
-    m = _get(c, m)
-    assert m["writing"] is None and m["note"] is None and [x["name"] for x in m["cast"]] == ["George", "the cafe", "Paula", "John"]
-    assert [(s["place"], [(x["seconds"], x["text"]) for x in s["shots"]]) for s in m["scenes"]] == [
-        ("The cafe, at dusk", [(4, "Wide shot. Paula looks at George."), (2, "Close-up of George.")]), ("The cafe, at the door", [(5, "John enters.")])]
-    assert m["scenes"][1]["told"] == "35mm film. The place in picture 1, at the door. The man (tall, in a grey suit) enters." + QUIET
-    # one scene again: it alone changes, and the language model is given it as it is
-    first, second = m["scenes"]
-    c.post(f"/api/x/movies/movies/{m['id']}/direct", json={"scene": second["id"], "wish": "make it tense"})
-    _answers(c, m, "SCENE: The cafe, at the door\nSHOT 3s: Close-up of the handle.\nSHOT 4s: John enters slowly.")
-    m = _get(c, m)
-    assert [s["id"] for s in m["scenes"]] == [first["id"], second["id"]] and [x["seconds"] for x in m["scenes"][1]["shots"]] == [3, 4]
-    # an answer that is no script changes nothing, and says so
-    c.post(f"/api/x/movies/movies/{m['id']}/direct", json={})
-    _answers(c, m, "Sorry, I cannot.")
-    now = _get(c, m)
-    assert now["note"] == "The language model's answer was not a script. Try again." and now["scenes"] == m["scenes"]
+    con.execute("UPDATE x_movie_scenes SET job = 'j-back', mark = 'm', seed = 7 WHERE id = ?", (m["scenes"][2]["id"],))
+    con.commit()
+    writes.ask(m, "change", wish="shorter")
+    m = writes.answer(m, "REMOVE SCENE 3")
+    assert len(m["scenes"]) == 2
+    m = c.post(f"/api/x/movies/movies/{m['id']}/back", json={}).json()
+    assert m["scenes"][2]["job"] == "j-back"
+
+
+def test_it_is_looked_over_and_a_story_is_made_up(app, writes):
+    c = app
+    m = _movie(c)
+    writes.ask(m, "review")
+    m = writes.answer(m, "SCENE 2 | Nobody reacts. | Show George.\nSCENE 7 | It has no end. | Add one.")
+    assert m["review"] == [{"scene": m["scenes"][1]["id"], "wrong": "Nobody reacts.", "fix": "Show George."}, {"scene": None, "wrong": "It has no end.", "fix": "Add one."}]
+    writes.ask(m, "idea")
+    assert "Surprise me." in writes.told()
+    m = writes.answer(m, '<think>hm</think>A dog finds a hat.')
+    assert m["story"] == "A dog finds a hat."
+    writes.ask(m, "idea")
+    assert "Make a better, fuller story" in writes.told()
+    m = c.request("DELETE", f"/api/x/movies/movies/{m['id']}/direct").json()
+    assert m["asks"] == []
 
 
 def test_a_story_without_a_language_model_says_which_is_needed(app, monkeypatch):
     from app.extension import writing
     m = _movie(app, story="A story.")
     monkeypatch.setattr(writing, "models", staticmethod(lambda: [{"file": "big.safetensors", "type": "minimax", "here": False}]))
-    assert app.post(f"/api/x/movies/movies/{m['id']}/direct", json={}).json()["detail"] == "Writing scenes needs a language model, such as big.safetensors."
+    assert app.post(f"/api/x/movies/movies/{m['id']}/direct", json={}).json()["detail"] == "Writing needs a language model, such as big.safetensors."
+
+
+LTX, WAN = "local:shelf/Video/ltx25_text_to_video.json", "local:shelf/Video/wan22_text_to_video.json"
+
+
+def _box(graph: dict) -> dict:
+    """What a job's nodes hold, by their class."""
+    return {n["class_type"]: n["inputs"] for n in graph.values()}
+
+
+@pytest.mark.parametrize(("path", "still", "uses"), [(LTX, False, LTX), (LTX, True, LTX.replace("text_to", "image_to")), (PATH, False, PATH.replace("reference", "text")), (PATH, True, PATH.replace("reference", "image"))])
+def test_a_scene_is_made_from_words_or_from_its_first_picture(app, path, still, uses):
+    from app import db, jobqueue
+    c = app
+    scene = {"place": "A road", "shots": [{"text": "A dog runs.", "seconds": 4.5, "fixed": True}], **({"still": c.pictures[1]} if still else {})}
+    m = _movie(c, path=path, cast=[], scenes=[scene], brief={"shape": "tall"})
+    assert m["uses"] == [uses] and m["scenes"][0]["problem"] is None
+    r = c.post(f"/api/x/movies/movies/{m['id']}/make", json={})
+    assert r.status_code == 200, r.json()
+    _queue()
+    [job] = [r[0] for r in db.connect().execute("SELECT job FROM x_movie_scenes WHERE movie = ?", (m["id"],))]
+    g = jobqueue.graph_of(db.connect(), job)
+    said = json.dumps(g)
+    assert "A dog runs." in said and ("LoadImage" in _box(g)) == still
+    if not still:
+        value = lambda x: value(next(v for v in g[x[0]]["inputs"].values() if not isinstance(v, str))) if isinstance(x, list) else x  # noqa: E731
+        [size] = [(value(n["inputs"]["width"]), value(n["inputs"]["height"])) for n in g.values() if n["class_type"] in ("EmptyLTXVLatentVideo", "MiniMaxH3ImageToVideo")]
+        assert size[0] < size[1], size
+
+
+def test_a_model_that_makes_one_shot_at_a_time_says_so(app):
+    m = _movie(app, path=WAN)
+    assert m["scenes"][1]["problem"] == "Scene 2 lasts 6.5 seconds. Wan 2.2 makes 5." and m["scenes"][0]["problem"] is None and m["maker"] == "wan22"
+    assert m["scenes"][0]["advice"] == "Wan 2.2 knows George by words only. Say how George looks in the cast."
+
+
+def test_what_there_is_to_choose_from(app):
+    got = app.get("/api/x/movies/choices").json()
+    assert {"kinds", "styles", "camera", "makers"} == set(got) and any(k["id"] == "horror" and k["group"] == "Fiction" for k in got["kinds"])
+    from app import templates
+    for m in got["makers"]:
+        for w in m["ways"]:
+            for p in (w["refs"], w["words"], w["still"]):
+                assert p is None or templates.file(p).is_file(), p
 
 
 def test_films_of_the_scenes_window_are_movies_and_keep_their_videos(app):
@@ -355,8 +505,8 @@ def test_films_of_the_scenes_window_are_movies_and_keep_their_videos(app):
     MIGRATIONS = __import__("sys").modules[f"{tables}.tables"].MIGRATIONS
     from app.migrations import steps
     con = db.connect()
-    con.execute("DROP TABLE x_movies")
-    con.execute("DROP TABLE x_movie_scenes")
+    for table in ("x_movies", "x_movie_scenes", "x_movie_asks", "x_movie_versions"):
+        con.execute(f"DROP TABLE {table}")
     steps()[84](con)
     con.execute("INSERT INTO films (id, profile, title, path, pictures, common, settings) VALUES (4, ?, 'Old', ?, ?, 'Night.', '{}')", (users.ROOT_PROFILE, PATH, json.dumps(c.pictures)))
     con.execute("INSERT INTO film_scenes (film, n, prompt, seconds, seed, job) VALUES (4, 1, 'The man in picture 3 waves.', 6.5, 9, 'j1'), (4, 2, 'Picture 1 falls.', 5, 9, NULL)")

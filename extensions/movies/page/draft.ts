@@ -1,10 +1,10 @@
 // A movie's script as it is being written on the page: plain functions, no server.
-import type { Member, Movie, Shot } from './types';
+import type { Brief, Member, Movie, Shot } from './types';
 
 /** key: this page's own name for it, which stays while it is moved, saved and given its id. */
-export interface DraftScene { key: string; id?: number; place: string; shots: Shot[] }
+export interface DraftScene { key: string; id?: number; place: string; about: string; seconds: number | null; still: number | null; shots: Shot[] }
 export interface Draft {
-  title: string; story: string; look: string; language: string; path: string; settings: Record<string, unknown>; music: boolean; keep: boolean; longest: number;
+  title: string; story: string; look: string; language: string; path: string; settings: Record<string, unknown>; music: boolean; keep: boolean; longest: number; brief: Brief; official: boolean;
   cast: Member[]; scenes: DraftScene[];
 }
 
@@ -13,15 +13,64 @@ const key = () => `new-${++made}`;
 /** What somebody or something can be, offered as the word is typed. */
 export const WHAT = ['woman', 'man', 'girl', 'boy', 'person', 'dog', 'cat', 'place', 'room', 'street', 'car', 'object'];
 export const newShot = (text = ''): Shot => ({ text, seconds: null, fixed: false });
-export const newScene = (place = ''): DraftScene => ({ key: key(), place, shots: [newShot()] });
+export const newScene = (place = ''): DraftScene => ({ key: key(), place, about: '', seconds: null, still: null, shots: [newShot()] });
 export const newMember = (x: Partial<Member> = {}): Member => ({ name: '', also: [], what: '', look: '', voice: '', picture: null, box: null, ...x });
 
-export const draftOf = (m: Movie): Draft => ({ title: m.title, story: m.story, look: m.look, language: m.language, path: m.path, settings: m.settings, music: m.music, keep: m.keep, longest: m.longest, cast: m.cast,
-  scenes: m.scenes.map(s => ({ key: `scene-${s.id}`, id: s.id, place: s.place, shots: s.shots.map(({ text, seconds, fixed }) => ({ text, seconds, fixed })) })) });
+const shotOf = ({ lasts: _l, ...x }: Shot): Shot => x;
+/** The server's movie as it is written on. had: the draft there was, whose names for the scenes stay (what is being typed in
+ *  one keeps its focus). */
+export function draftOf(m: Movie, had?: Draft | null): Draft {
+  const keys = new Map(had?.scenes.flatMap(s => s.id != null ? [[s.id, s.key] as const] : []));
+  return { title: m.title, story: m.story, look: m.look, language: m.language, path: m.path, settings: m.settings, music: m.music, keep: m.keep, longest: m.longest, brief: m.brief, official: m.official, cast: m.cast,
+    scenes: m.scenes.map(s => ({ key: keys.get(s.id) ?? `scene-${s.id}`, id: s.id, place: s.place, about: s.about, seconds: s.planned, still: s.still, shots: s.shots.map(shotOf) })) };
+}
 
 /** As it is sent. Somebody without a name yet is not sent: nothing in the script can be them. */
-export const sent = (d: Draft) => ({ ...d, scenes: d.scenes.map(({ id, place, shots }) => ({ id: id ?? null, place, shots })),
+export const sent = (d: Draft) => ({ ...d, scenes: d.scenes.map(({ key: _k, id, ...x }) => ({ id: id ?? null, ...x })),
   cast: d.cast.map(({ thumb: _t, file: _f, ...x }) => x) });
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** One thing both may have changed since base: this page's when it did, else the server's. */
+const three = <T,>(base: T, mine: T, theirs: T): T => same(mine, base) ? theirs : mine;
+
+/** What was changed here and what was changed on the server (a scene written by a language model, another tab), both since
+ *  base, as one script. The same words changed on both sides: this page's, which somebody is typing. */
+export function merged(base: Draft, mine: Draft, theirs: Draft): Draft {
+  const out = { ...theirs };
+  for (const k of ['title', 'story', 'look', 'language', 'path', 'settings', 'music', 'keep', 'longest', 'official'] as const) Object.assign(out, { [k]: three<unknown>(base[k], mine[k], theirs[k]) });
+  out.brief = Object.fromEntries(Object.keys(theirs.brief).map(k => [k, three<unknown>(base.brief[k as keyof Brief], mine.brief[k as keyof Brief], theirs.brief[k as keyof Brief])])) as unknown as Brief;
+  out.cast = castOf(base.cast, mine.cast, theirs.cast);
+  out.scenes = scenesOf(base.scenes, mine.scenes, theirs.scenes);
+  return out;
+}
+/** By their names: what each side said of somebody, and those new there after those here. */
+function castOf(base: Member[], mine: Member[], theirs: Member[]): Member[] {
+  const by = (l: Member[], n: string) => l.find(x => x.name === n), known = new Set([...mine, ...base].map(x => x.name));
+  return [...mine.flatMap(m => {
+    const b = by(base, m.name), t = by(theirs, m.name);
+    if (!b) return [m];
+    if (!t) return same({ ...m, thumb: 0, file: 0 }, { ...b, thumb: 0, file: 0 }) ? [] : [m];
+    return [{ name: m.name, also: three(b.also, m.also, t.also), what: three(b.what, m.what, t.what), look: three(b.look, m.look, t.look), voice: three(b.voice, m.voice, t.voice),
+      ...(same([b.picture, b.box], [m.picture, m.box]) ? { picture: t.picture, box: t.box, thumb: t.thumb, file: t.file } : { picture: m.picture, box: m.box, thumb: m.thumb, file: m.file }) }];
+  }), ...theirs.filter(x => !known.has(x.name))];
+}
+function scenesOf(base: DraftScene[], mine: DraftScene[], theirs: DraftScene[]): DraftScene[] {
+  const was = new Map(base.map(s => [s.id, s])), there = new Map(theirs.map(s => [s.id, s]));
+  const one = (m: DraftScene): DraftScene[] => {
+    const b = m.id != null ? was.get(m.id) : undefined, t = m.id != null ? there.get(m.id) : undefined;
+    if (!b) return [m];                                       // made here
+    if (!t) return same({ ...m, key: '' }, { ...b, key: '' }) ? [] : [{ ...m, id: undefined }];  // taken out there: stays if it was written on here
+    return [{ key: m.key, id: m.id, place: three(b.place, m.place, t.place), about: three(b.about, m.about, t.about), seconds: three(b.seconds, m.seconds, t.seconds), still: three(b.still, m.still, t.still), shots: three(b.shots, m.shots, t.shots) }];
+  };
+  const out = mine.flatMap(one), here = new Set(mine.map(s => s.id));
+  if (same(mine.map(s => s.id), base.map(s => s.id))) out.sort((a, b) => theirs.findIndex(s => s.id === a.id) - theirs.findIndex(s => s.id === b.id));  // (put in another order there only)
+  theirs.forEach((t, i) => {  // new there: after the one it follows
+    if (here.has(t.id) || was.has(t.id)) return;
+    const before = theirs.slice(0, i).findLast(x => out.some(y => y.id === x.id)), at = before ? out.findIndex(y => y.id === before.id) + 1 : 0;
+    out.splice(at, 0, t);
+  });
+  return out;
+}
 
 /** The scenes given the ids they were saved under, in the order they were sent. */
 export function identified(now: Draft, keys: string[], saved: Movie): Draft {

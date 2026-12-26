@@ -13,7 +13,9 @@
 .tale > div, .tale textarea { height: 100%; }
 .tale textarea { font-family: inherit; font-size: 15px; line-height: 1.65; padding: 14px 18px; resize: none; }
 /* what the language model writes, as it writes it: it takes its room from the story, so the buttons below stay put */
-.peek { flex: 0 1 45%; min-height: 120px; margin-top: 10px; }
+.peek { display: flex; flex-direction: column; flex: 0 1 45%; min-height: 200px; margin-top: 10px; }
+.peek > :last-child { flex: 1; min-height: 0; }
+.whole .peek, .scene .peek { height: 200px; flex: none; margin: 0; }
 .right { min-width: 0; overflow: auto; padding: 14px 16px 40px; }
 .head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; font-size: 13px; }
 .head h3 { margin: 0; font-size: 15px; font-weight: 600; }
@@ -33,7 +35,7 @@
 .cutRow small { grid-column: 1 / -1; }
 @media (max-width: 48em) { .cut { grid-template-columns: minmax(0, 1fr); } }
 .write { margin-top: 8px; }
-.look { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.look { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; font-size: 13px; }
 .look > span { font-size: 15px; font-weight: 600; }
 .scenes { display: flex; flex-direction: column; gap: 10px; margin: 0 0 10px; padding: 0; list-style: none; }
 .scene { border: 1px solid var(--cs-line); border-radius: 10px; padding: 8px 10px 10px; background: rgba(255, 255, 255, .015); }
@@ -46,7 +48,8 @@
 .video img { display: block; width: 100%; max-height: 150px; object-fit: cover; border-radius: 6px; }
 .words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .shot { display: flex; align-items: flex-start; gap: 6px; }
-.text { flex: 1; min-width: 0; }
+.text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.text > :first-child { width: 100%; }
 .after { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .reads { margin: 10px 0 0; padding: 8px 10px; border-radius: 6px; background: var(--cs-line); font-family: var(--cs-mono); font-size: 12px; line-height: 1.5; white-space: pre-wrap; user-select: text; }
 .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
@@ -76,3 +79,17 @@
   .status { display: none; }
   .video { width: 76px; }
 }
+/* what is asked of the whole script, over the scenes */
+.whole { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.ask { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.wish { flex: 1 1 180px; min-width: 120px; }
+.asked { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 13px; }
+.found { padding: 8px 10px; border: 1px solid var(--cs-line); border-radius: 10px; font-size: 13px; }
+.found ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.found li { display: flex; align-items: flex-start; gap: 6px; }
+.found li > span { flex: 1; min-width: 0; }
+.firstPicture { display: inline-flex; align-items: center; gap: 2px; }
+.firstPicture img { display: block; height: 34px; border-radius: 4px; }
+.versions { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.versions li { display: flex; align-items: center; gap: 10px; }
+.why { flex: 1; min-width: 0; }

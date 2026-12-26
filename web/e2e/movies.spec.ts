@@ -35,19 +35,22 @@ test('a movie: begun from pictures, written by name, queued a job a scene, and f
     await one.getByLabel('Scene 1, shot 2').fill('Close-up of George.');
     await one.getByLabel('Length of shot 1 of scene 1').fill('4');
     await one.getByRole('button', { name: 'What the model reads' }).click();
-    await expect(one.locator('[data-reads]')).toHaveText('Wide shot. The woman in picture 1 looks at the man in picture 2. At 4 seconds the camera cuts to another shot. Close-up of the man in picture 2. No background music.');
+    const reads = one.locator('[data-reads]');
+    await expect(reads).toContainText('<Subject 1> is the woman in <Picture 1>.');
+    await expect(reads).toContainText('[Shot 1] Wide shot. <Subject 1> looks at <Subject 2>.');
+    await expect(reads).toContainText('[Shot 2] At 00:04.000, the camera cuts to');
     await expect(one.getByRole('img', { name: 'Paula' })).toBeVisible();
     // somebody given another name is called so in the whole script
     await cast.nth(1).getByLabel('Name', { exact: true }).fill('Jorge');
     await cast.nth(1).getByLabel('Name', { exact: true }).press('Enter');
     await expect(one.getByLabel('Scene 1, shot 2')).toHaveValue('Close-up of Jorge.');
-    // a scene that names nobody says so, and is not queued
+    // a scene with no shots says so
     await page.getByRole('button', { name: 'Add scene' }).click();
     const two = page.locator('[data-scene="2"]');
-    await two.getByLabel('Scene 2, shot 1').fill('Rain on the street.');
-    await expect(two).toContainText('Scene 2 names nobody with a picture.');
+    await expect(two.locator('[data-state]')).toHaveText('No shots yet');
+    await expect(page.locator('[data-status]')).toHaveText('Scene 2 has no shots yet.');
     await two.getByLabel('Scene 2, shot 1').fill('Paula walks away.');
-    await expect(two).not.toContainText('names nobody');
+    await expect(two.locator('[data-state]')).toHaveText('Not made');
     // moved up with its handle, its words go with it
     await page.getByRole('button', { name: 'Move scene 2', exact: true }).focus();
     await page.keyboard.press('ArrowUp');
@@ -208,49 +211,149 @@ test('what an extension needs and does not have is offered where it is needed, a
   } finally { await request.delete(`/api/x/movies/movies/${m.id}`); }
 });
 
-test('a language model server writes the scenes: its words are shown as they come, it can be stopped, and what it wrote is the script', async ({ page, request }) => {
-  let answer: ServerResponse | null = null;  // written by the test, a line at a time
-  const say = (content: string) => answer!.write(JSON.stringify({ message: { content } }) + '\n');
+/** A language model server the tests answer for: what is asked, and its answer, a line at a time when held. */
+async function writer(request: import('@playwright/test').APIRequestContext) {
+  const asked: { text: string; answer: ServerResponse }[] = [];
+  let by: ((text: string) => string) | null = null;
   const server = createServer((q, r) => {
     if (q.url === '/api/tags') { r.end(JSON.stringify({ models: [{ name: 'gemma4:latest' }] })); return; }
-    q.resume(); r.writeHead(200); r.flushHeaders(); answer = r;
+    let body = '';
+    q.on('data', d => { body += d; }).on('end', () => {
+      const text = (JSON.parse(body).messages as { content: string }[]).map(m => m.content).join('\n---\n');
+      r.writeHead(200); r.flushHeaders();
+      asked.push({ text, answer: r });
+      if (by) r.end(JSON.stringify({ message: { content: by(text) } }) + '\n');
+    });
   });
   await new Promise<void>(done => server.listen(0, '127.0.0.1', done));
-  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-  await request.put('/api/prefs', { data: { key: 'comfy.writing.server', value: url } });
-  const m = await (await request.post('/api/x/movies/movies', { data: { title: 'Soap' } })).json();
+  await request.put('/api/prefs', { data: { key: 'comfy.writing.server', value: `http://127.0.0.1:${(server.address() as { port: number }).port}` } });
+  return { asked, answers: (f: typeof by) => { by = f; }, say: (content: string) => asked.at(-1)!.answer.write(JSON.stringify({ message: { content } }) + '\n'),
+    end: async () => { await request.put('/api/prefs', { data: { key: 'comfy.writing.server', value: null } }); server.closeAllConnections(); server.close(); } };
+}
+/** gemma4 chosen to write with (other tests may have put another here). */
+async function chosen(page: Page) {
+  const models = page.getByLabel('Language model', { exact: true }).first();
+  if (await models.count()) { await models.click(); await page.getByRole('option', { name: 'gemma4' }).click(); }
+}
+const PLAN = 'TITLE: Late again\nPERSON: Ana | woman | in her thirties, curly hair, a green coat | warm\nSCENE 8s: a school hallway, morning | Ana and Luis cross. Nobody else is there.\nSCENE 6s: the staff room | Ana finds a note.';
+
+test('a story is planned and its scenes written: the words are shown as they come, it can be stopped, what is typed meanwhile stays', async ({ page, request }) => {
+  const w = await writer(request), m = await (await request.post('/api/x/movies/movies', { data: {} })).json();
   try {
     await page.goto(`/#tab=movies%2F${m.id}`);
-    const write = page.getByRole('button', { name: 'Write the scenes' }), box = async () => (await write.boundingBox())!.y;
-    await page.getByLabel('Story', { exact: true }).fill('Two teachers cross in the hallway.');
-    const models = page.getByLabel('Language model', { exact: true }).first();  // (there with more than one: other tests may have put one here)
+    const write = page.getByRole('button', { name: 'Write the movie' }), box = async () => (await write.boundingBox())!.y, story = page.getByLabel('Story', { exact: true });
+    await story.fill('Two teachers cross in the hallway.');
     await expect(write).toBeEnabled();
-    if (await models.count()) { await models.click(); await page.getByRole('option', { name: 'gemma4' }).click(); }
+    await chosen(page);
     await expect(page.getByText('Download the missing model')).toHaveCount(0);  // the server's is one to write with
     const at = await box();
     await write.click();
-    await expect.poll(() => !!answer).toBe(true);
-    say('SCENE: a school hallway\n');
-    await expect(page.locator('[data-written]')).toContainText('SCENE: a school hallway');
+    await expect.poll(() => w.asked.length).toBe(1);
+    w.say('SCENE 8s: a school hallway\n');
+    await expect(page.locator('[data-written]')).toContainText('SCENE 8s: a school hallway');
     expect(await box()).toBe(at);  // the words take their room from the story, not from what is below
-    await page.waitForTimeout(800); say('SHOT 4s: Wide shot. Ana ');
-    await expect(page.locator('[data-written]')).toContainText('Wide shot. Ana');
     await page.getByRole('button', { name: 'Stop' }).click();
     await expect(page.locator('[data-written]')).toHaveCount(0);
     await expect(page.locator('[data-scene]')).toHaveCount(0);
-    say('x');  // (the connection is let go of at its next word)
-    answer = null;
+    w.say('x');  // (the connection is let go of at its next word)
+    // the plan comes, then both scenes are written side by side
     await write.click();
-    await expect.poll(() => !!answer).toBe(true);
-    say('SCENE: a school hallway\nSHOT 4s: Wide shot. Ana and Luis cross.\nSHOT 3s: Close-up of Ana. Ana says: "Late again."\n');
-    answer!.end();
-    await expect(page.getByLabel('Scene 1, shot 2')).toHaveValue('Close-up of Ana. Ana says: "Late again."');
+    await expect.poll(() => w.asked.length).toBe(2);
+    w.say(PLAN); w.asked[1].answer.end();
+    await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Late again');
+    await expect(page.locator('[data-member="Ana"]')).toHaveCount(1);
+    await expect(page.getByLabel('What happens in scene 2')).toHaveValue('Ana finds a note.');
+    await expect.poll(() => w.asked.length).toBe(4);
+    await expect(page.locator('[data-scene="1"] [data-state]')).toHaveText('Being written');
+    const of = (n: number) => w.asked.slice(2).find(x => x.text.includes(`Write scene ${n}:`))!.answer;
+    await story.click(); await page.keyboard.press('Control+End'); await page.keyboard.type(' They are late.');
+    of(2).end(JSON.stringify({ message: { content: 'SHOT 3s | close-up, push in | Ana opens the note. | paper' } }) + '\n');
+    await expect(page.getByLabel('Scene 2, shot 1')).toHaveValue('Ana opens the note.');
+    await expect(page.getByRole('button', { name: 'Camera of shot 1 of scene 2' })).toHaveText('Close-up · Push in · Sound');
+    of(1).end(JSON.stringify({ message: { content: 'SHOT 4s | wide shot | Ana and Luis cross.\nSHOT 3s | | Ana says: "Late again."' } }) + '\n');
+    await expect(page.getByLabel('Scene 1, shot 2')).toHaveValue('Ana says: "Late again."');
     await expect(page.locator('[data-written]')).toHaveCount(0);
-  } finally {
-    await request.put('/api/prefs', { data: { key: 'comfy.writing.server', value: null } });
-    await request.delete(`/api/x/movies/movies/${m.id}`);
-    server.closeAllConnections(); server.close();
-  }
+    await expect(story).toHaveValue('Two teachers cross in the hallway. They are late.');
+    await expect.poll(async () => (await (await request.get(`/api/x/movies/movies/${m.id}`)).json()).story).toContain('They are late.');
+  } finally { await request.delete(`/api/x/movies/movies/${m.id}`); await w.end(); }
+});
+
+test('the script is changed as asked, looked over, and taken back', async ({ page, request }) => {
+  const w = await writer(request), m = await (await request.post('/api/x/movies/movies', { data: { title: 'Notes' } })).json();
+  w.answers(t => t.includes('What is asked:') ? 'SCENE 1 6s: a hallway | A dog runs in.\nSHOT 4s | wide shot | A dog runs in.'
+    : t.includes('Write scene ') ? 'SHOT 5s | | Ana laughs at the dog.' : 'SCENE 1 | Nobody reacts to the dog. | Ana laughs at it.');
+  try {
+    await request.put(`/api/x/movies/movies/${m.id}`, { data: { ...m, scenes: [{ place: 'a hallway', shots: [{ text: 'Ana walks.' }] }, { place: 'a yard', shots: [{ text: 'Rain.' }] }] } });
+    await page.goto(`/#tab=movies%2F${m.id}`);
+    const shot = page.getByLabel('Scene 1, shot 1'), undo = page.getByRole('button', { name: 'Undo', exact: true });
+    await expect(shot).toHaveValue('Ana walks.');
+    await chosen(page);
+    await expect(undo).toBeDisabled();
+    await page.getByLabel('What should change').fill('Add a dog');
+    await page.getByRole('button', { name: 'Change', exact: true }).click();
+    await expect(shot).toHaveValue('A dog runs in.');
+    await expect(page.getByLabel('Scene 2, shot 1')).toHaveValue('Rain.');
+    await undo.click();
+    await expect(shot).toHaveValue('Ana walks.');
+    await expect(undo).toBeDisabled();
+    // looked over: what is found can be fixed one by one
+    await page.getByRole('button', { name: 'Look it over' }).click();
+    const found = page.locator('[data-found]');
+    await expect(found).toContainText('Scene 1. Nobody reacts to the dog.');
+    await found.getByRole('button', { name: 'Fix: Nobody reacts to the dog.' }).click();
+    await expect(shot).toHaveValue('Ana laughs at the dog.');
+    expect(w.asked.at(-1)!.text).toContain('Ana laughs at it.');
+    await expect(found).toHaveCount(0);
+    // and any earlier script is there to go back to
+    await page.getByRole('button', { name: 'Earlier scripts' }).click();
+    const win = page.getByRole('dialog', { name: 'Earlier scripts' });
+    await win.locator('[data-version]').filter({ hasText: 'Before scene 1 was written again' }).getByRole('button', { name: 'Go back to it' }).click();
+    await expect(win).toHaveCount(0);
+    await expect(shot).toHaveValue('Ana walks.');
+  } finally { await request.delete(`/api/x/movies/movies/${m.id}`); await w.end(); }
+});
+
+test('what the movie is to be: a type, a look, or words of its own; how a shot is filmed; another model', async ({ page, request }) => {
+  const m = await (await request.post('/api/x/movies/movies', { data: { title: 'Brief', path: 'local:shelf/Video/h3_reference_to_video.json' } })).json();
+  const saved = async () => (await request.get(`/api/x/movies/movies/${m.id}`)).json();
+  const pick = async (label: string, option: string | RegExp, within: Page | import('@playwright/test').Locator = page) => { await within.getByLabel(label, { exact: true }).first().click(); await page.getByRole('option', { name: option }).first().click(); };
+  try {
+    await engineHasIt(page);
+    await page.goto(`/#tab=movies%2F${m.id}`);
+    await pick('Type', 'Horror');
+    await pick('Look', 'Black and white');
+    await pick('Length', 'About 1 minute');
+    await page.getByLabel('What you are after').fill('A slow dread');
+    await expect(page.getByText(/Also in every scene: .*[Bb]lack/)).toBeVisible();
+    await expect.poll(async () => { const { brief: b } = await saved(); return [b.kind, b.style, b.seconds, b.tone]; }).toEqual(['horror', 'bw', 60, 'A slow dread']);
+    await pick('Type', 'Custom');
+    await page.getByLabel('Type, in your own words').fill('A sitcom in the style of the nineties');
+    await expect.poll(async () => (await saved()).brief.kind_text).toBe('A sitcom in the style of the nineties');
+    // a shot: how close, how the camera moves, and words of one's own
+    await page.getByRole('button', { name: 'Add a scene by hand' }).click();
+    await page.getByLabel('Scene 1, shot 1').fill('A door opens.');
+    const camera = page.getByRole('button', { name: 'Camera of shot 1 of scene 1' });
+    await camera.click();
+    const panel = page.getByRole('dialog').filter({ has: page.getByLabel('Seen', { exact: true }) });
+    await pick('Seen', /^Close-up/, panel);
+    await pick('Camera', 'Custom', panel);
+    await panel.getByLabel('Camera, in your own words').fill('the camera falls to the floor');
+    await page.keyboard.press('Escape');
+    await expect(camera).toHaveText('Close-up · the camera falls to the floor');
+    await page.getByRole('button', { name: 'What the model reads' }).click();
+    const reads = page.locator('[data-reads]');
+    await expect(reads).toContainText('close-up');
+    await expect(reads).toContainText('integrated_multimodal_description:');
+    // another video model: the same script, told its way
+    await page.getByRole('button', { name: 'Settings...' }).click();
+    const win = page.getByRole('dialog', { name: 'Movie settings' });
+    await pick('Model', 'LTX-2.5', win);
+    await expect.poll(async () => (await saved()).maker).toBe('ltx25');
+    await expect(win.getByLabel('Longest scene')).toBeVisible();
+    await win.getByRole('button', { name: 'Done' }).click();
+    await expect(reads).not.toContainText('integrated_multimodal_description:');
+    await expect(reads).toContainText('A door opens.');
+  } finally { await request.delete(`/api/x/movies/movies/${m.id}`); }
 });
 
 test('Ctrl+Tab and Alt+W leave a movie while its story is being typed; what was typed is there on coming back', async ({ page, request }) => {

@@ -44,4 +44,25 @@ def longest(c) -> None:
     c.execute("ALTER TABLE x_movies ADD COLUMN longest REAL NOT NULL DEFAULT 15")
 
 
-MIGRATIONS = [first, longest]
+def directed(c) -> None:
+    """What the user says of the movie (brief: its type, look, tone, length...), what happens in each scene, how long it is
+    to be and the picture it starts from. What is asked of a language model, several things at a time, and the script as it
+    was before each change. official: scenes are told in the video model's own format; the movies there were stay as they are,
+    so their videos still fit them."""
+    c.execute("ALTER TABLE x_movies ADD COLUMN brief TEXT NOT NULL DEFAULT '{}'")
+    c.execute("ALTER TABLE x_movies ADD COLUMN official INTEGER NOT NULL DEFAULT 0")
+    c.execute("ALTER TABLE x_movies ADD COLUMN review TEXT")          # what was found when it was looked over: [{scene, wrong, fix}]
+    c.execute("ALTER TABLE x_movie_scenes ADD COLUMN about TEXT NOT NULL DEFAULT ''")
+    c.execute("ALTER TABLE x_movie_scenes ADD COLUMN seconds REAL")   # as planned
+    c.execute("ALTER TABLE x_movie_scenes ADD COLUMN still INTEGER")  # the picture it starts from
+    c.execute("""CREATE TABLE x_movie_asks (
+        id INTEGER PRIMARY KEY, movie INTEGER NOT NULL, what TEXT NOT NULL, scene INTEGER,  -- id: the writing asked for (writing.ask)
+        data TEXT NOT NULL DEFAULT '{}')""")
+    c.execute("CREATE INDEX x_movie_asks_movie ON x_movie_asks(movie)")
+    c.execute("""CREATE TABLE x_movie_versions (
+        id INTEGER PRIMARY KEY, movie INTEGER NOT NULL, at REAL NOT NULL, why TEXT NOT NULL, script TEXT NOT NULL)""")
+    c.execute("CREATE INDEX x_movie_versions_movie ON x_movie_versions(movie, id)")
+    c.execute("UPDATE x_movies SET writing = NULL, writing_scene = NULL")  # (asks has them from now on)
+
+
+MIGRATIONS = [first, longest, directed]

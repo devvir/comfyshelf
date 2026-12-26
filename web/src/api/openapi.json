@@ -1400,6 +1400,23 @@
     "title": "AutoSent",
     "type": "object"
    },
+   "Back": {
+    "properties": {
+     "version": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Version"
+     }
+    },
+    "title": "Back",
+    "type": "object"
+   },
    "BackInGallery": {
     "additionalProperties": false,
     "properties": {
@@ -1438,6 +1455,98 @@
      }
     },
     "title": "Begin",
+    "type": "object"
+   },
+   "Brief": {
+    "description": "What the user says of the movie. \"custom\": the words beside it, in place of one from the list.",
+    "properties": {
+     "freedom": {
+      "default": "",
+      "maxLength": 20,
+      "title": "Freedom",
+      "type": "string"
+     },
+     "help": {
+      "default": "",
+      "maxLength": 10,
+      "title": "Help",
+      "type": "string"
+     },
+     "kind": {
+      "default": "",
+      "maxLength": 40,
+      "title": "Kind",
+      "type": "string"
+     },
+     "kind_text": {
+      "default": "",
+      "maxLength": 1000,
+      "title": "Kind Text",
+      "type": "string"
+     },
+     "pace": {
+      "default": "",
+      "maxLength": 20,
+      "title": "Pace",
+      "type": "string"
+     },
+     "pace_text": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Pace Text",
+      "type": "string"
+     },
+     "seconds": {
+      "anyOf": [
+       {
+        "maximum": 1800.0,
+        "minimum": 1.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seconds"
+     },
+     "shape": {
+      "default": "",
+      "maxLength": 20,
+      "title": "Shape",
+      "type": "string"
+     },
+     "shape_text": {
+      "default": "",
+      "maxLength": 20,
+      "title": "Shape Text",
+      "type": "string"
+     },
+     "speech": {
+      "default": "",
+      "maxLength": 40,
+      "title": "Speech",
+      "type": "string"
+     },
+     "style": {
+      "default": "",
+      "maxLength": 40,
+      "title": "Style",
+      "type": "string"
+     },
+     "style_text": {
+      "default": "",
+      "maxLength": 1000,
+      "title": "Style Text",
+      "type": "string"
+     },
+     "tone": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Tone",
+      "type": "string"
+     }
+    },
+    "title": "Brief",
     "type": "object"
    },
    "BuildState": {
@@ -3172,6 +3281,11 @@
        }
       ],
       "title": "Scene"
+     },
+     "what": {
+      "default": "movie",
+      "title": "What",
+      "type": "string"
      },
      "wish": {
       "default": "",
@@ -13411,6 +13525,12 @@
    },
    "Scene": {
     "properties": {
+     "about": {
+      "default": "",
+      "maxLength": 2000,
+      "title": "About",
+      "type": "string"
+     },
      "id": {
       "anyOf": [
        {
@@ -13428,6 +13548,19 @@
       "title": "Place",
       "type": "string"
      },
+     "seconds": {
+      "anyOf": [
+       {
+        "maximum": 120.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seconds"
+     },
      "shots": {
       "default": [],
       "items": {
@@ -13436,6 +13569,17 @@
       "maxItems": 30,
       "title": "Shots",
       "type": "array"
+     },
+     "still": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Still"
      }
     },
     "title": "Scene",
@@ -13467,6 +13611,23 @@
    },
    "Script": {
     "properties": {
+     "brief": {
+      "$ref": "#/components/schemas/Brief",
+      "default": {
+       "freedom": "",
+       "help": "",
+       "kind": "",
+       "kind_text": "",
+       "pace": "",
+       "pace_text": "",
+       "shape": "",
+       "shape_text": "",
+       "speech": "",
+       "style": "",
+       "style_text": "",
+       "tone": ""
+      }
+     },
      "cast": {
       "default": [],
       "items": {
@@ -13500,6 +13661,11 @@
      "music": {
       "default": false,
       "title": "Music",
+      "type": "boolean"
+     },
+     "official": {
+      "default": false,
+      "title": "Official",
       "type": "boolean"
      },
      "path": {
@@ -14141,10 +14307,28 @@
    },
    "Shot": {
     "properties": {
+     "angle": {
+      "default": "",
+      "maxLength": 80,
+      "title": "Angle",
+      "type": "string"
+     },
      "fixed": {
       "default": false,
       "title": "Fixed",
       "type": "boolean"
+     },
+     "into": {
+      "default": "",
+      "maxLength": 80,
+      "title": "Into",
+      "type": "string"
+     },
+     "move": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Move",
+      "type": "string"
      },
      "seconds": {
       "anyOf": [
@@ -14158,6 +14342,18 @@
        }
       ],
       "title": "Seconds"
+     },
+     "size": {
+      "default": "",
+      "maxLength": 80,
+      "title": "Size",
+      "type": "string"
+     },
+     "sound": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Sound",
+      "type": "string"
      },
      "text": {
       "default": "",
@@ -16435,7 +16631,7 @@
   },
   "/api/apply/{iid}/settings": {
    "get": {
-    "description": "The settings on the template's box, to change before it is queued for this file. artifact: for one of its\nartifacts instead (an earlier version). retry: the image is a try to make again from that artifact, so the\nsettings start as the try's.",
+    "description": "The settings on the template's box, to change before it is queued for this file. artifact: for one of its\nartifacts instead (an earlier version). retry: the image is a try to make again from that artifact, so the\nsettings start as the try's. iid 0: for no file, a template that works from words.",
     "operationId": "settings_api_apply__iid__settings_get",
     "parameters": [
      {
@@ -26994,6 +27190,23 @@
     "summary": "Merge"
    }
   },
+  "/api/x/movies/choices": {
+   "get": {
+    "description": "What there is to choose from: types of movie, looks, video models, and what a shot can be.",
+    "operationId": "choices_api_x_movies_choices_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Choices"
+   }
+  },
   "/api/x/movies/faces/{id}": {
    "get": {
     "description": "The part of a picture that is somebody of a cast, small.",
@@ -27210,6 +27423,54 @@
     "summary": "Save"
    }
   },
+  "/api/x/movies/movies/{id}/back": {
+   "post": {
+    "description": "The script as it was.",
+    "operationId": "back_api_x_movies_movies__id__back_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Back"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Back"
+   }
+  },
   "/api/x/movies/movies/{id}/direct": {
    "delete": {
     "operationId": "stop_api_x_movies_movies__id__direct_delete",
@@ -27247,7 +27508,7 @@
     "summary": "Stop"
    },
    "post": {
-    "description": "The story written as scenes and shots by a language model (or one scene again). The movie says when it is there.",
+    "description": "Something asked of a language model: the whole movie from its story, its plan, one scene, a change, a look over it, a\nstory (writer.WHATS). The movie says what is on its way (asks), and when it is there.",
     "operationId": "direct_api_x_movies_movies__id__direct_post",
     "parameters": [
      {
@@ -27339,6 +27600,91 @@
      }
     },
     "summary": "Make"
+   }
+  },
+  "/api/x/movies/movies/{id}/review/{at}": {
+   "delete": {
+    "description": "One of what was found when it was looked over, put aside; all of it with -1.",
+    "operationId": "aside_api_x_movies_movies__id__review__at__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "at",
+      "required": true,
+      "schema": {
+       "title": "At",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Aside"
+   }
+  },
+  "/api/x/movies/movies/{id}/versions": {
+   "get": {
+    "description": "The script as it was before each change, the newest first.",
+    "operationId": "versions_api_x_movies_movies__id__versions_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Versions"
    }
   },
   "/api/x/movies/videos": {

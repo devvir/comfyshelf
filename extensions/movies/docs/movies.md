@@ -6,8 +6,10 @@ order: 13
 
 # Movies
 
-**Movies** turns a story in your own words into a movie. You say who is in it and give each a picture. The story becomes
-scenes, each scene is made as a video with its sound, and the scenes are joined.
+**Movies** turns a story in your own words into a movie. You say what kind of movie it is and who is in it. A language
+model on your own machine writes it as scenes and shots, each scene is made as a video, and the scenes are joined.
+
+You need to know nothing about film to use it. If you do know, everything it writes can be changed.
 
 ![A movie: its cast, its story and its scenes side by side](images/movies.webp)
 
@@ -15,12 +17,29 @@ scenes, each scene is made as a video with its sound, and the scenes are joined.
 
 1. Open **Movies** with its icon at the top right, and press **New movie**. You can also select pictures in the gallery
    and choose **Convert to video** > **Movie...** in the menu of one of them.
-2. Add the **cast**: a picture, a name and one word for what it is, such as *Paula, woman* or *the cafe, place*.
-3. Write the **story**, in any language, and press **Write the scenes**. You can also write the scenes yourself.
-4. Read the scenes, change what you like, and press **Queue**.
+2. Choose the **Type** of movie, its **Look** and its **Length**. All of them can be left as they are.
+3. Add the **cast**: a picture, a name and one word for what it is, such as *Paula, woman* or *the cafe, place*.
+4. Write the **story**, in any language, and press **Write the movie**. With no story in mind, press **Surprise me**.
+5. Read the scenes, change what you like, and press **Queue**.
 
 The story has the page until there are scenes, then the two share it. Drag the line between them to give either more room.
 What you write is saved as you type. Each movie has a tab of its own beside ComfyShelf's, and **All movies** lists them.
+
+## What kind of movie
+
+| Setting | What it changes |
+|---|---|
+| Type | A comedy, a horror film, a soap opera, a documentary, a vlog, a security camera... It decides how people talk, what is heard, how it is filmed and how fast it cuts |
+| Look | How the picture looks: 35mm film, black and white, anime, clay... It is said in every scene, so the scenes match |
+| Length | About how long the movie is to be. By default it is as long as the story needs |
+| What you are after | Anything else, in your own words: *light and silly, until the last scene* |
+| In every scene | What is true of all of them, such as *it is raining* |
+
+Every list has **Custom**, which lets you say it yourself: *a sitcom in the style of the nineties*, *oil painting with
+thick brush strokes*.
+
+**More...** opens the rest of the settings. Among them are the pace, how much may be added to your story, the language
+people speak, and the shape of the picture.
 
 ## The cast
 
@@ -47,7 +66,8 @@ Places and things can be in the cast too. A place with a picture looks the same 
 Names are found as you write them, with their capitals. A name inside quotes is somebody being talked about, so "Where is
 Paula?" does not bring Paula into the scene.
 
-Every scene needs somebody or some place that has a picture. One scene can have up to nine.
+One scene can have up to nine people and places with a picture. Somebody without one looks as their **Look** says, and may
+change a little from one scene to the next.
 
 ## Scenes and shots
 
@@ -63,53 +83,97 @@ one time. The shots of a scene are made together, so the place, the light and th
 
 Keep a conversation in one scene. Start a new scene when the place or the time changes.
 
-Start each shot with its kind (wide shot, medium shot, close-up, over the shoulder), then say who does what. Put spoken
-words in quotes, with who says them: *Paula says: "You came."*
+Say who does what in each shot. Put spoken words in quotes, with who says them: *Paula says: "You came."*
 
-**In every scene** holds what is true of all of them, such as *35mm film, warm light*.
+**What happens** is a note for the language model that writes the shots. The video model does not read it.
+
+### How a shot is filmed
+
+**Camera...**, under a shot, says how it is filmed. Each choice says what it looks like. What you leave alone is up to the
+video model.
+
+| | What it is | For example |
+|---|---|---|
+| Seen | How much is in the picture | Wide shot, close-up, over the shoulder |
+| From | Where the camera stands | Low angle, overhead |
+| Camera | How it moves | Push in, follow, handheld |
+| Begins with | How the shot before turns into this one | Dissolve, jump cut |
+| Sound | What is heard besides the voices | *rain on the window* |
+
+### The first picture
+
+**First picture...** makes a scene start from a picture of your gallery. Use it to choose exactly how a scene begins, or to
+keep people alike with a video model that does not take pictures of the cast.
 
 ### Lengths
 
 Leave the length of a shot empty and it is worked out from its words: how much happens, how much is said, and what you
 say of time, such as "for a few seconds". The length it will have is shown in grey. Type a length to set it yourself.
 
-A scene lasts from 5 to 15 seconds. Lengths that are worked out are adjusted to fit. When a scene is still too long,
-**Divide it** makes two of it.
+A scene is made in one go, and each video model has a longest one. Lengths that are worked out are adjusted to fit. When a
+scene is still too long, **Divide it** makes two of it.
 
-MiniMax H3 was made for scenes of up to 15 seconds, and can often go further. **Settings...** > **Longest scene** lets the
+MiniMax H3 was made for scenes of 5 to 15 seconds, and can often go further. **Settings...** > **Longest scene** lets the
 scenes of a movie last up to 60 seconds. A longer scene keeps its people, place and voices together for longer, and needs
 more memory.
 
 ### What the model reads
 
 The button with this name on a scene shows the text the video model is given, with the names replaced and the time of each
-cut. Look there first when a scene does not come out as you wrote it.
+cut. Each video model is told a scene the way it was taught, so the same script reads differently for each. Look there first when a scene does not come out as you wrote it.
 
 ## Written by a language model
 
-**Write the scenes** gives the story and the cast to a language model that runs on your own machine. It divides the story
-into scenes and shots, gives each a length, and fills in what a movie has to show and the story does not say. People
-in the story who are not in the cast are added to it, without a picture.
+**Write the movie** gives your story, the cast and the kind of movie to a language model on your own machine. It plans the
+scenes first, then writes the shots of each. It fills in what a movie has to show and a story leaves out: how somebody
+gets there, the sounds, what they say when they fall off a bicycle. People in the story who are not in the cast are added
+to it, without a picture.
 
-The model is chosen beside the button. With none installed, a **Download** button is there instead.
+The button beside it can write only the scenes, without their shots. Change the plan as you like, then press **Write the
+shots**.
+
+| To | Do |
+|---|---|
+| Get a story, or a fuller one | **Surprise me**, or **Improve** once there is one |
+| Change the whole script | Say what should change over the scenes, such as *make it funnier* or *add a dog*, and press **Change** |
+| Change one scene | **Write again...** on the scene |
+| Hear what could be better | **Look it over**. Each thing it finds has a **Fix** button |
+| Take a change back | **Undo**. **Earlier scripts** has every version since the first |
+
+You can go on writing while it works. What you type stays, and what it writes is added. **Stop** ends the writing.
+
+The language model writes no nudity and nothing sexual. Movies are often made from pictures of real people.
+
+### Which language model
+
+The model is chosen below the story. With none installed, a **Download** button is there instead.
 
 The list also has the models of a language model server, such as Ollama, when one is running. They write outside the queue,
 and are the better choice on an Intel or AMD card, where MiniMax H3's own language model is very slow. See
 [the ComfyUI settings](../../../docs/guide/settings.md#comfyui) for the address of the server.
 
-The words appear below the story as they are written. **Stop** ends the writing and keeps the scenes as they were.
+A large model knows what a horror film or a sitcom is. A small one writes better when it is reminded, so it is given notes
+on the type of movie. **Settings...** > **Guidance** changes how much is said.
 
-**Write again...**, on a scene, writes that scene alone again. Say what should change, such as "make it tense" or "George
-should answer".
+## Which video model
+
+**Settings...** > **Model** chooses it. The script stays the same, so a movie can be made with one and then with another.
+
+| Model | Characters | Sound | Scenes |
+|---|---|---|---|
+| MiniMax H3 | From the pictures of the cast, the same in every scene | Voices and sounds | 5 to 15 seconds, several shots |
+| LTX-2.5 | By words, or from a first picture | Voices and sounds | 3 to 20 seconds, up to four shots. The fastest |
+| Wan 2.2 | By words, or from a first picture | None | One shot of up to 5 seconds |
+| HunyuanVideo 1.5 | By words, or from a first picture | None | One shot of up to 5 seconds |
+
+MiniMax H3 has two versions. The one with 8 steps needs less than half the time of the 20-step one, and its motion and
+sound can be a little softer. A good way to work is to write and correct with 8 steps, then choose the other and queue
+the movie again.
 
 ## While it is made
 
 Each scene is a job of its own in the queue. With several graphics cards, several scenes are made at the same time. You
 can watch each as soon as it is done. When the last one is there they are joined, and the movie is in the gallery.
-
-A movie can take long. **MiniMax H3, 8 steps** under **Settings...** > **Made with** needs less than half the time of the
-20-step one, and its motion and sound can be a little softer. A good way to work is to write and correct with 8 steps,
-then choose the other and queue the movie again.
 
 ## Change it
 

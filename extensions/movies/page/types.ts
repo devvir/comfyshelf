@@ -7,19 +7,42 @@ export interface Member { name: string; also: string[]; what: string; look: stri
   /** How they look (that part), and the whole picture: the server says them. */
   thumb?: string | null; file?: string | null }
 /** seconds: typed (fixed) or the language model's; none: worked out. lasts: what it is made with. */
-export interface Shot { text: string; seconds: number | null; fixed: boolean; lasts?: number }
+export interface Shot { text: string; seconds: number | null; fixed: boolean; lasts?: number;
+  /** How it is filmed: one of the lists' (Choices), words of one's own, or nothing. sound: what is heard besides the voices. */
+  size?: string; angle?: string; move?: string; into?: string; sound?: string }
 export interface Video { id: number; thumb: string; file: string }
 export type State = 'adding' | 'waiting' | 'running' | 'done' | 'failed' | 'none';
 export interface Scene {
   id: number; place: string; shots: Shot[]; seconds: number;
+  about: string; planned: number | null;           // what happens in it, and how long it is to be
+  still: number | null; still_thumb: string | null;  // the picture it starts from
   told: string;                 // what the video model reads
   who: string[];                // who of the cast is in it
-  problem: string | null; state: State; stale: boolean; error: string | null; job: string | null; video: Video | null;
+  problem: string | null; advice: string | null; state: State; stale: boolean; error: string | null; job: string | null; video: Video | null;
 }
+/** What its maker says of the movie. "custom": the words beside it, in place of one from the list. */
+export interface Brief {
+  kind: string; kind_text: string; style: string; style_text: string; tone: string; seconds: number | null; pace: string; pace_text: string;
+  freedom: string; speech: string; shape: string; shape_text: string; help: string;
+}
+/** Something a language model is doing for it (server/writer.py). */
+export type What = 'movie' | 'plan' | 'shots' | 'scene' | 'change' | 'review' | 'idea';
+export interface Ask { id: number; what: What; scene: number | null }
+export interface Finding { scene: number | null; wrong: string; fix: string }
 export interface Movie {
   id: number; rev: number; title: string; story: string; look: string; language: string; path: string; settings: Record<string, unknown>; music: boolean; keep: boolean; longest: number;
-  cast: Member[]; scenes: Scene[]; video: Video | null; error: string | null; note: string | null; writing: { scene: number | null; id: number; job: string | null } | null; to_make: number; joining: boolean;
+  brief: Brief; official: boolean; every: string /* what its type and look say in every scene */; maker: string; uses: string[] /* the templates its scenes are made with */;
+  cast: Member[]; scenes: Scene[]; video: Video | null; error: string | null; note: string | null; asks: Ask[]; review: Finding[] | null; back: string | null /* what going back undoes */;
+  to_make: number; joining: boolean;
 }
+export interface Version { id: number; at: number; why: string; scenes: number }
+/** What there is to choose from (server: kinds/, styles/, makers/, camera.py). */
+export interface Guide { id: string; label: string; group: string; words: string }
+export interface Term { id: string; label: string; tip: string }
+export type Filmed = 'size' | 'angle' | 'move' | 'into';
+export interface Way { path: string; label: string; refs: string | null; words: string | null; still: string | null }
+export interface Maker { id: string; label: string; tip: string; least: number; best: number; most: number; shots: number | null; speaks: boolean; official: boolean; ways: Way[] }
+export interface Choices { kinds: Guide[]; styles: Guide[]; camera: Record<Filmed, Term[]>; makers: Maker[] }
 export interface Listed { id: number; title: string; scenes: number; done: number; changed_at: number; thumb: string | null; video: number | null }
 /** A language model that can write the scenes. */
-export interface Writer { file: string; label: string; url: string; folder: string; here: boolean; slow: boolean }
+export interface Writer { file: string; label: string; url: string; folder: string; here: boolean; slow: boolean; size?: number }

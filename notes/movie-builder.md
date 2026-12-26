@@ -18,29 +18,46 @@ one cut to the next. Its length is its shots', within what the model makes in on
 
 **Movie.** The scenes in order, joined. A look said of every scene. The template and its settings.
 
+**Brief.** What its maker says of it: type, look, length, tone, pace, how much may be added. Every list has Custom.
+
 ## Who does what
 
 | | Done by | Why |
 |---|---|---|
 | Names to what the model reads | Code (`script.py`) | Always the same, checked by tests |
-| Times of the cuts | Code | Adds up exactly, and holds what was typed |
-| A story to scenes and shots, filling the gaps | A language model (`director.py`) | It is judgement |
-| A length to "for a few seconds" | The language model in its first draft, code after that | An edit must not wait for a model |
+| A scene in the words each video model was taught with | Code (`makers/`, a file for each) | H3 has a fixed form, LTX wants one paragraph, Wan one take. The script knows of none |
+| Times of the cuts, lengths from words | Code | Adds up exactly, holds what was typed, and an edit must not wait for a model |
+| Camera, framing, cuts | A list in plain words (`camera.py`), chosen by the writer or by hand | A newcomer reads "Slowly closer: something matters", H3 gets "Push In" |
+| Story to plan, plan to shots, changes, a look over it, a story made up | A language model (`director.py` asks, `writer.py` takes in) | It is judgement |
 
-The language model writes **names, not pictures**: the script it gives back is read and edited by a person. It is the
-largest one there is that can do it. MiniMax H3's own text encoder is a language model of 32 billion parameters and is
-already installed for H3, so the first choice needs no download. The small one of the prompt helper is the other.
+The language model writes **names, not pictures**: the script it gives back is read and edited by a person.
 
-Its answer is plain lines, not JSON, which small models get wrong:
+**It is asked for little at a time.** First the plan: scenes, people, what happens. Then the shots of each scene on their own,
+several at once where there is room. A long movie is many short answers, a small model does well enough, one bad answer
+costs one scene, and there is something to read after seconds.
+
+**Guidance goes by its size.** A large model knows what a sitcom in the style of Friends is, and three paragraphs of advice
+make it worse. One under 20 billion parameters is given the notes of the type (`kinds/*.md`). The setting forces either.
+
+**Its answers are plain lines**, not JSON, which small models get wrong:
 
 ```
-SCENE: A small cafe at dusk
-SHOT 4s: Wide shot. Paula looks at George across the room.
-SHOT 3s: Close-up of George. George pretends not to notice.
-PERSON: John, man, a tall man in a grey suit
+TITLE: Late again
+PERSON: John | man | tall, in a grey suit | deep
+SCENE 8s: The cafe, at dusk | Paula looks at George, who pretends not to notice.
+SHOT 4s | wide shot, push in | Paula looks at George. | cups
 ```
 
 What cannot be read as one of these belongs to the line before. People it adds are cast without a picture.
+
+**Nothing it does is final.** The script is kept before each change (`x_movie_versions`), Undo and Earlier scripts go back. What
+is typed while it writes is merged with what it wrote, on the page (`draft.merged`).
+
+**For training a writer some day:** each version says what was asked for and the script before it, and the last one the script a
+movie was made with. The pairs are in the database already.
+
+**Left out on purpose:** nudity and anything sexual (`director.RULES`). The cast is made from pictures, which can be of real
+people.
 
 ## What the model gets
 
@@ -56,8 +73,14 @@ joined again when every scene has its video.
 
 ## Not known yet
 
-How well each language model divides a story, and how closely H3 keeps the cut times it is given, can only be seen on a
-machine with a GPU. What each is told is in `extensions/movies/server/director.py` and `script.py`.
+How well each language model writes, and how closely each video model keeps to the cuts and the camera it is told, can only be
+seen on a machine with a GPU. What each is told is in `director.py` and `makers/`.
+
+## Next
+
+- Pictures of the cast made from their **Look**, and a first picture for each scene. This gives LTX and Wan the same faces in every scene.
+- Going on from the last frame of the scene before.
+- More makers: LTX-2.3, Kandinsky 5.
 
 ## Later
 
