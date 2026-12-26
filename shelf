@@ -887,7 +887,7 @@ fetched() {  # the newest version read from where this one came from. With nobod
              # came over SSH from GitHub is read over HTTPS instead
   git fetch "$@" && return 0
   [ -t 0 ] && return 1
-  case $(git remote get-url origin 2> /dev/null) in
+  case $(git config --get remote.origin.url) in
     git@github.com:*|ssh://git@github.com/*) git -c url.https://github.com/.insteadOf=git@github.com: -c url.https://github.com/.insteadOf=ssh://git@github.com/ fetch "$@" ;;
     *) return 1 ;;
   esac
