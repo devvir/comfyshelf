@@ -6,7 +6,7 @@ from typing import Any
 
 from pydantic import Field
 
-from app.extension import APIRouter, BaseModel, HTTPException, Refused, database, library, may, spaces, templates, writing
+from app.extension import APIRouter, BaseModel, HTTPException, Refused, Response, database, library, may, spaces, templates, writing
 
 from . import movies, script
 
@@ -20,6 +20,7 @@ class Member(BaseModel):
     look: str = Field("", max_length=400)
     voice: str = Field("", max_length=200)
     picture: int | None = None
+    box: list[float] | None = Field(None, min_length=4, max_length=4)  # the part of the picture that is them: left, top, width, height, as shares of it
 
 
 class Shot(BaseModel):
@@ -69,6 +70,14 @@ def _video(f) -> dict | None:
     return {"id": f["id"], "thumb": library.url("thumb", f), "file": library.url("file", f)} if f else None
 
 
+def _face(member: dict, f) -> dict:
+    """What a member's picture looks like: the part of it that is them (thumb), and all of it (file)."""
+    if f is None:
+        return {"thumb": None, "file": None}
+    box = member.get("box")
+    return {"thumb": f"/api/x/movies/faces/{f['id']}?box={','.join(map(str, box))}&v={f['sha256'][:8]}" if box else library.url("thumb", f), "file": library.url("file", f)}
+
+
 def _shown(id: int) -> dict:
     m = movies.row(id)
     if m is None:
@@ -88,7 +97,7 @@ def _shown(id: int) -> dict:
                     "problem": script.problem(of, s, k, most), "state": s["state"], "stale": s["stale"], "error": s["error"], "job": s["job"], "video": _video(s["video"])})
     ready = len(told) > 1 and all(s["state"] == "done" and not s["stale"] for s in told)
     return {"id": m["id"], "rev": m["rev"], "title": m["title"], "story": m["story"], "look": m["look"], "language": m["language"], "path": m["path"], "settings": json.loads(m["settings"]),
-            "music": bool(m["music"]), "keep": bool(m["keep"]), "cast": [{**x, "thumb": library.url("thumb", here[x["picture"]]) if x.get("picture") in here else None} for x in of["cast"]],
+            "music": bool(m["music"]), "keep": bool(m["keep"]), "cast": [{**x, **_face(x, here.get(x.get("picture")))} for x in of["cast"]],
             "scenes": out, "video": _video(here.get(m["video"])), "error": m["error"], "note": m["note"], "writing": {"scene": m["writing_scene"]} if m["writing"] else None,
             "to_make": len(movies.to_make(told)), "joining": ready and not m["error"] and m["joined"] != json.dumps([s["video"]["sha256"] for s in told])}
 
@@ -121,7 +130,10 @@ def one(id: int):
 def save(id: int, body: Script):
     """The script as it is written now. 409: it was changed elsewhere since it was read."""
     try:
-        movies.save(id, body.model_dump())
+        said = body.model_dump()
+        for x in said["cast"]:
+            x["box"] = library.box(x["box"]) if x["picture"] is not None else None
+        movies.save(id, said)
     except movies.Stale:
         raise HTTPException(409, "This movie was changed elsewhere. It is shown as it is now.") from None
     except Refused as e:
@@ -160,6 +172,19 @@ def direct(id: int, body: Direct):
 def stop(id: int):
     movies.stop_writing(id)
     return _shown(id)
+
+
+@router.get("/faces/{id}")
+def face(id: int, box: str):
+    """The part of a picture that is somebody of a cast, small."""
+    try:
+        part = library.box([float(x) for x in box.split(",")])
+    except ValueError:
+        raise HTTPException(422, "box: left, top, width and height, as shares of the picture.") from None
+    try:
+        return Response(library.part(library.file(id), part or (0, 0, 1, 1)), media_type="image/webp", headers={"Cache-Control": "private, max-age=31536000, immutable"})
+    except OSError:
+        raise HTTPException(404, "The picture could not be read.") from None
 
 
 @router.get("/writers")

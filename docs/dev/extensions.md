@@ -94,6 +94,7 @@ MIGRATIONS = [first]
 | `library.files(ids)`, `library.made_by(jobs)` | Files by their ids, or by the jobs that made them |
 | `library.url(kind, file)` | The address of a file (`file`) or its thumbnail (`thumb`) |
 | `library.trash(file)` | Puts a file in the trash |
+| `library.box(value)`, `library.part(file, box)` | A part of a picture, and how it looks. `templates.job(..., boxes=...)` gives a template only those parts |
 | `media` | Reading and cutting videos and pictures |
 | `queue`, `templates` | Making jobs (below) |
 | `forward(request, url, path, body, headers, away)` | Passes a request on to a program of the extension's own, with ComfyShelf's key |

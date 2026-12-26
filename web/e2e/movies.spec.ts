@@ -137,3 +137,46 @@ test('the story has the page until there are scenes, then shares it with them; a
     await expect.poll(async () => Math.round((await size(story)).width / 10)).toBe(Math.round(wide / 10));
   } finally { await request.delete(`/api/x/movies/movies/${m.id}`); }
 });
+
+test('two people cut out of one picture: a box dragged around each, and only that part is theirs', async ({ page, request }) => {
+  const m = await (await request.post('/api/x/movies/movies', { data: { title: 'Two of them' } })).json();
+  try {
+    await page.goto(`/#tab=movies%2F${m.id}`);
+    await page.getByRole('button', { name: 'Add from pictures...' }).click();
+    const picker = page.getByRole('dialog', { name: 'Add to the cast' });
+    await picker.locator('button[aria-pressed]').first().click();
+    await picker.getByRole('button', { name: 'Add', exact: true }).click();
+    const win = page.getByRole('dialog', { name: 'Who is in the picture?' }), picture = win.getByRole('img', { name: 'The picture' });
+    await expect(win.getByText('Whole picture')).toBeVisible();
+    await expect.poll(async () => (await picture.boundingBox())!.height).toBeGreaterThan(200);
+    const drag = async (from: [number, number], to: [number, number]) => {
+      const r = (await picture.boundingBox())!, at = ([x, y]: [number, number]) => [r.x + r.width * x, r.y + r.height * y] as const;
+      await page.mouse.move(...at(from)); await page.mouse.down(); await page.mouse.move(...at(to), { steps: 5 }); await page.mouse.up();
+    };
+    await drag([0.05, 0.1], [0.45, 0.9]);
+    await win.getByLabel('Name 1').fill('Paula');
+    await drag([0.55, 0.1], [0.95, 0.6]);  // around somebody else: a row of their own
+    await expect(win.locator('[data-taken]')).toHaveCount(2);
+    await win.getByLabel('Name 2').fill('George');
+    // the second one made taller by its bottom side
+    const box = win.getByRole('group', { name: 'Part: George' });
+    await drag([0.75, 0.6], [0.75, 0.9]);
+    await box.press('ArrowRight');
+    await win.getByRole('button', { name: 'Add to the cast' }).click();
+    await expect(page.locator('[data-member]')).toHaveCount(2);
+    const saved = async () => (await (await request.get(`/api/x/movies/movies/${m.id}`)).json()).cast as { name: string; picture: number; box: number[]; thumb: string }[];
+    await expect.poll(async () => (await saved()).map(x => x.name)).toEqual(['Paula', 'George']);
+    const [paula, george] = await saved();
+    expect(paula.picture).toBe(george.picture);
+    const near = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]) < 0.02);
+    expect(near(paula.box, [0.05, 0.1, 0.4, 0.8]), JSON.stringify(paula.box)).toBe(true);
+    expect(near(george.box, [0.56, 0.1, 0.4, 0.8]), JSON.stringify(george.box)).toBe(true);
+    expect((await request.get(george.thumb)).headers()['content-type']).toBe('image/webp');
+    // opened again from the cast: the whole picture once more
+    await page.getByRole('button', { name: 'Picture of Paula' }).click();
+    const again = page.getByRole('dialog', { name: 'Picture of Paula' });
+    await again.getByRole('button', { name: 'Remove the part: Paula' }).click();
+    await again.getByRole('button', { name: 'Done' }).click();
+    await expect.poll(async () => (await saved())[0].box).toBe(null);
+  } finally { await request.delete(`/api/x/movies/movies/${m.id}`); }
+});

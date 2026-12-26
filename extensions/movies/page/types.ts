@@ -1,5 +1,11 @@
 // A movie as the server says it (server/routes.py).
-export interface Member { name: string; also: string[]; what: string; look: string; voice: string; picture: number | null; thumb?: string | null }
+import type { Box } from 'comfyshelf';
+
+export interface Member { name: string; also: string[]; what: string; look: string; voice: string; picture: number | null;
+  /** The part of the picture that is them: left, top, width, height, as shares of it. None: all of it. */
+  box: Box | null;
+  /** How they look (that part), and the whole picture: the server says them. */
+  thumb?: string | null; file?: string | null }
 /** seconds: typed (fixed) or the language model's; none: worked out. lasts: what it is made with. */
 export interface Shot { text: string; seconds: number | null; fixed: boolean; lasts?: number }
 export interface Video { id: number; thumb: string; file: string }

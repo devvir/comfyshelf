@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from . import events, may, media
@@ -22,7 +22,7 @@ from .orders import Outcome
 from .services import forward  # a request passed on to a service of the extension's own (app/services.py)
 from .workers import Loop
 
-__all__ = ["APIRouter", "Attribute", "BaseModel", "HTTPException", "Hooks", "Loop", "Module", "Outcome", "Refused", "Request", "Show", "Type", "attribute",
+__all__ = ["APIRouter", "Attribute", "BaseModel", "HTTPException", "Hooks", "Loop", "Module", "Outcome", "Refused", "Request", "Response", "Show", "Type", "attribute",
            "by_name", "database", "events", "forward", "library", "may", "media", "queue", "spaces", "templates", "writing"]
 
 
@@ -82,6 +82,18 @@ class library:  # noqa: N801 - used as a module is: library.file(id)
         """The address of a file (kind: file) or of its thumbnail (thumb), from its row."""
         from .db import media_url
         return media_url(kind, file["id"], file["sha256"])
+
+    @staticmethod
+    def box(value):
+        """A part of a picture, as [left, top, width, height] in shares of its size, made to fit in it. None: all of it."""
+        from . import cutting
+        return cutting.box_of(value)
+
+    @staticmethod
+    def part(file, box, size: int = 384) -> bytes:
+        """A part of a picture (box), small, as a WebP: to show it."""
+        from . import cutting
+        return cutting.preview(file["path"], box, size)
 
     @staticmethod
     def trash(file) -> None:
@@ -192,14 +204,18 @@ class templates:  # noqa: N801
         return takes_scenes(path)
 
     @staticmethod
-    def job(path: str, pictures: list[int], values: dict, seed: int, task: str, also=None):
-        """One job of a template that makes one thing of these pictures. values: its settings, by name. task: what the
-        Queue calls it. also(id): written together with the job. Refused, with a sentence, when it cannot be."""
-        from . import comfy
+    def job(path: str, pictures: list[int], values: dict, seed: int, task: str, also=None, boxes: list | None = None):
+        """One job of a template that makes one thing of these pictures. boxes: for each, the part of it to use
+        (library.box), or None for all of it. values: its settings, by name. task: what the Queue calls it. also(id): written together with the job. Refused, with a sentence, when it cannot be."""
+        from . import comfy, context, cutting
         from .routes import applying
+        files = library.files(pictures) if boxes and any(boxes) else {}
         body = applying.ApplyIn(path=path, image_ids=pictures, values=values, seeds=applying.Seeds(mode="list", spec=str(seed)))
         try:
-            made, _, why = applying.jobs_of(database(), body, groups=[pictures])
+            cuts = [cutting.cut(context.settings.data_dir, files[p]["path"], files[p]["sha256"], b) if b and p in files else None for p, b in zip(pictures, boxes)] if files else None
+            made, _, why = applying.jobs_of(database(), body, groups=[pictures], cuts=cuts)
+        except OSError:
+            raise Refused("A picture could not be read.") from None
         except HTTPException as e:
             if e.status_code == 503:  # the engine is not answering: tried again later
                 raise comfy.ComfyError(str(e.detail)) from None

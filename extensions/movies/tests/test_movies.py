@@ -141,6 +141,47 @@ def test_each_scene_is_a_job_made_from_the_pictures_of_who_is_in_it(app):
         ("Scene 3 · Coffee: a film", [sha[2]], "35mm film. The woman in <Picture 1> laughs." + QUIET, 5)]
 
 
+def test_only_the_part_of_a_picture_that_is_somebody_goes_to_the_model(app):
+    """Two people of one picture: each is given as a picture of their own, and the picture itself is not changed."""
+    from io import BytesIO
+
+    from PIL import Image
+
+    from app import db, jobqueue
+    c, con = app, db.connect()
+    m = _movie(c)
+    one = c.pictures[0]
+    path = con.execute("SELECT path FROM images WHERE id = ?", (one,)).fetchone()[0]
+    before, (w, h) = open(path, "rb").read(), Image.open(path).size
+    made = _save(c, m, cast=[{"name": "Paula", "what": "woman", "picture": one, "box": [0, 0, 0.5, 1]}, {"name": "George", "what": "man", "picture": one, "box": [0.5, 0.25, 0.9, 0.5]}],
+                 scenes=[_scene("", ("Paula looks at George.", 5))])
+    assert [x["box"] for x in made["cast"]] == [[0, 0, 0.5, 1], [0.5, 0.25, 0.5, 0.5]]  # kept inside the picture
+    face = c.get(made["cast"][1]["thumb"])
+    assert face.headers["content-type"] == "image/webp" and abs(Image.open(BytesIO(face.content)).size[0] / Image.open(BytesIO(face.content)).size[1] - w / h) < 0.05
+    _make(c, made)
+    _queue()
+    job = _jobs(c, m)[0]
+    inputs = json.loads(con.execute("SELECT inputs FROM queue WHERE id = ?", (job,)).fetchone()[0])
+    assert [Image.open(p).size for p, _ in inputs] == [(w // 2, h), (w // 2, h // 2)] and len({name for _, name in inputs}) == 2
+    loaded = [n["inputs"]["image"] for n in jobqueue.graph_of(con, job).values() if n["class_type"] == "LoadImage"]
+    assert sorted(loaded) == sorted(name for _, name in inputs)
+    assert open(path, "rb").read() == before
+    # another part of it: that scene is to be made again
+    moved = _save(c, _get(c, m), cast=[{**made["cast"][0], "box": [0, 0, 0.4, 1]}, made["cast"][1]])
+    assert moved["scenes"][0]["stale"] and moved["to_make"] == 1
+    # old cuts go, except those a job still needs
+    from app import context, cutting
+    import os
+    cuts = sorted((context.settings.data_dir / "cuts").iterdir())
+    spare = cuts[0].with_name("spare.png")
+    spare.write_bytes(b"x")
+    for f in (*cuts, spare):
+        os.utime(f, (1, 1))
+    cutting.sweep(con, context.settings.data_dir)
+    assert sorted((context.settings.data_dir / "cuts").iterdir()) == cuts
+    assert c.get(f"/api/x/movies/faces/{one}?box=1,2").status_code == 422
+
+
 def test_it_is_joined_once_every_scene_is_there_and_only_what_changed_is_made_again(app):
     from app import db, events, media
     c, tick = app, app.movies.tick
@@ -174,6 +215,7 @@ def test_it_is_joined_once_every_scene_is_there_and_only_what_changed_is_made_ag
     assert _make(c, m)["queued"]["adding"] == 2
     _queue()
     new = _jobs(c, m)
+    assert not [x['error'] for x in _get(c, m)['scenes'] if x['error']]
     assert (new[1], new[3]) == (first[0], first[2]) and not {new[0], new[2]} & set(first)
     _made(c, [new[0], new[2]])
     tick()
@@ -197,6 +239,31 @@ def test_it_is_joined_once_every_scene_is_there_and_only_what_changed_is_made_ag
     # deleted: its videos stay
     assert c.delete(f"/api/x/movies/movies/{m['id']}").json()["ok"] and c.get(f"/api/x/movies/movies/{m['id']}").status_code == 404
     assert c.get("/api/x/movies/videos").json() == {} and not trashed(last["video"]["id"])
+
+
+def test_a_scene_filed_into_its_folder_as_the_movie_is_joined_is_found_where_it_went(app, monkeypatch):
+    from app import db
+    from app.extension import library
+    c = app
+    m = _movie(c)
+    _make(c, m)
+    _queue()
+    _made(c, _jobs(c, m))
+    first, real = _get(c, m)["scenes"][0]["video"]["id"], library.metadata
+    con = db.connect()
+
+    def moves(path, text):  # its file moves between being looked up and being read
+        from pathlib import Path
+        monkeypatch.setattr(library, "metadata", staticmethod(real))
+        to = Path(path).with_name("filed.mp4")
+        Path(path).rename(to)
+        con.execute("UPDATE images SET path = ? WHERE id = ?", (str(to), first))
+        con.commit()
+        return real(path, text)
+    monkeypatch.setattr(library, "metadata", staticmethod(moves))
+    c.movies.tick()
+    now = _get(c, m)
+    assert now["error"] is None and now["video"]
 
 
 def test_a_scene_taken_out_leaves_the_queue_and_a_cancelled_or_failed_one_is_made_again(app):

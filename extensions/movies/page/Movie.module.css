@@ -23,6 +23,13 @@
 .called, .what { min-width: 0; }
 .member [data-on] { color: var(--cs-acc); }
 .absent { grid-column: 2 / -1; margin-top: -4px; color: var(--cs-muted); }
+.cut { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 18px; align-items: start; }
+.cutPicture { min-width: 0; text-align: center; }
+.cutRows { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.cutRow { display: grid; grid-template-columns: minmax(0, 1fr) 84px 26px; gap: 6px; align-items: center; width: 100%; padding: 8px; border: 1px solid var(--cs-line); border-radius: 8px; }
+.cutRow[data-active] { border-color: var(--cs-acc); }
+.cutRow small { grid-column: 1 / -1; }
+@media (max-width: 48em) { .cut { grid-template-columns: minmax(0, 1fr); } }
 .write { margin-top: 8px; }
 .look { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 .look > span { font-size: 15px; font-weight: 600; }

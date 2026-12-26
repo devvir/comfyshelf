@@ -10,6 +10,7 @@ import copy
 import functools
 import json
 import re
+import time
 from collections import Counter
 from pathlib import Path
 from typing import Any, Literal
@@ -185,19 +186,24 @@ def _for_file(c, wf: dict, iid: int, artifact: int | None = None, pictures: int 
     return builder.build(spec, _defs().get, parts=k)[1]
 
 
-def _with_files(c, wf: dict, kind: str, ids: list[int], artifact: int | None = None, upload: bool = True) -> tuple[dict, list[tuple[str, str]]]:
-    """The workflow with each file in a loader of its own, in order, and what the engine is given ((path, name) each)."""
-    return wf, [_with_file(c, wf, kind, iid, artifact, upload, n)[1] for n, iid in enumerate(ids)]
+def _with_files(c, wf: dict, kind: str, ids: list[int], artifact: int | None = None, upload: bool = True, cuts: list[Path | None] | None = None) -> tuple[dict, list[tuple[str, str]]]:
+    """The workflow with each file in a loader of its own, in order, and what the engine is given ((path, name) each).
+    cuts: for each, the part of it to give instead (app/cutting.py), or None."""
+    return wf, [_with_file(c, wf, kind, iid, artifact, upload, n, cuts[n] if cuts else None)[1] for n, iid in enumerate(ids)]
 
 
-def _with_file(c, wf: dict, kind: str, iid: int, artifact: int | None = None, upload: bool = True, at_loader: int = 0) -> tuple[dict, tuple[str, str]]:
+def _with_file(c, wf: dict, kind: str, iid: int, artifact: int | None = None, upload: bool = True, at_loader: int = 0, cut: Path | None = None) -> tuple[dict, tuple[str, str]]:
     """The workflow with the file set in its first loader (the top level's), and (its path, its name on the engine).
     upload: put on the engine now (the canvas opens it); a queued job's is handed in with it (jobqueue.hand_in).
     artifact: one of the image's artifacts instead (an earlier version of a video)."""
-    r = c.execute(f"SELECT path, sha256, kind FROM images WHERE id = ? AND missing != {IMG.QUEUED} AND profile = {users.profile_id()}",
-                  (iid,)).fetchone()
-    if not r:
-        raise HTTPException(404, "That file no longer exists.")
+    for wait in (0.05, 0.2, 0):  # being filed into its folder this very moment: where it is now
+        r = c.execute(f"SELECT path, sha256, kind FROM images WHERE id = ? AND missing != {IMG.QUEUED} AND profile = {users.profile_id()}",
+                      (iid,)).fetchone()
+        if not r:
+            raise HTTPException(404, "That file no longer exists.")
+        if Path(r["path"]).exists():
+            break
+        time.sleep(wait)
     if r["kind"] != kind:
         raise HTTPException(422, f"This template works on {kind}." if kind == "videos" else "This template works on pictures.")
     if artifact is not None:
@@ -210,6 +216,8 @@ def _with_file(c, wf: dict, kind: str, iid: int, artifact: int | None = None, up
     if loader is None:
         raise HTTPException(422, f"This template has no {LOADERS[kind]} node.")
     uploaded = inpaint.upload_name(r["sha256"], path)
+    if cut:
+        path, uploaded = cut, f"shelf-{cut.name}"
     if upload:
         try:
             uploaded = context.comfy_client.upload_image(path, uploaded)
@@ -631,11 +639,12 @@ def described(video: str, text: str) -> dict[str, str]:
     return out
 
 
-def jobs_of(c, body: ApplyIn, groups: list[list[int]] | None = None) -> tuple[list[sending.Job], int, dict[str, int]]:
+def jobs_of(c, body: ApplyIn, groups: list[list[int]] | None = None, cuts: list[Path | None] | None = None) -> tuple[list[sending.Job], int, dict[str, int]]:
     """The template's jobs for these files: (jobs, files skipped (of another kind, or gone), why others cannot be
     queued and how many). Each job remembers the file it started from: an extension keeps that video as an artifact
     (listeners/artifacts.py), and every result goes where its source is, with its tags.
-    groups: the files of each job, when it is not the template's to say (a movie's scene, of who is in it)."""
+    groups: the files of each job, when it is not the template's to say (a movie's scene, of who is in it). cuts: for each file
+    of a job, the part of it to give instead."""
     from ..attributes import creation
     defs, profile = _defs(), users.profile_id()
     out, skipped, wrong = [], 0, Counter()
@@ -651,7 +660,7 @@ def jobs_of(c, body: ApplyIn, groups: list[list[int]] | None = None) -> tuple[li
         try:
             # the file goes to the engine with each job (jobqueue.hand_in): queueing asks the engine nothing
             base, given = _with_files(c, _followed(c, copy.deepcopy(_for_file(c, template, iid, body.artifact, len(ids))), iid, body.artifact, defs.get),
-                                      kind, ids, body.artifact, upload=False)
+                                      kind, ids, body.artifact, upload=False, cuts=cuts)
         except HTTPException:
             if both:  # one result from all of them: none without one
                 raise

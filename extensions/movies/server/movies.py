@@ -114,7 +114,7 @@ def changed(id: int, space: int) -> None:
 def mark_of(m, s: dict) -> str:
     """What a scene's video depends on, as a fingerprint: the same, the same video."""
     text, pictures = script.told(script_of(m), s)
-    return hashlib.sha256(json.dumps([m["path"], json.loads(m["settings"]), pictures, text, script.length(s), s["seed"]], sort_keys=True).encode()).hexdigest()[:32]
+    return hashlib.sha256(json.dumps([m["path"], json.loads(m["settings"]), [[p, box] if box else p for p, box in pictures], text, script.length(s), s["seed"]], sort_keys=True).encode()).hexdigest()[:32]
 
 
 def scenes(m) -> list[dict]:
@@ -160,7 +160,7 @@ def make(id: int, front: bool = False, again: list[int] = ()) -> dict:
     for s in wanted:
         if why := script.problem(of, s, told.index(s) + 1, most):
             raise Refused(why)
-        if any(p not in here for p in script.told(of, s)[1]):
+        if any(p not in here for p, _ in script.told(of, s)[1]):
             raise Refused(f"A picture of somebody in scene {told.index(s) + 1} is no longer in the gallery.")
     for s in wanted:
         seed = random.randrange(2**32) if s["id"] in again else s["seed"]
@@ -197,8 +197,8 @@ class SceneWork:
             def kept(pid, sid=sid, mark=mark_of(m, s)):
                 c.execute("UPDATE x_movie_scenes SET job = ?, mark = ?, error = NULL WHERE id = ?", (pid, mark, sid))
             try:
-                jobs.append(templates.job(m["path"], pictures, {**json.loads(m["settings"]), "Prompt": text, "Seconds": script.length(s)}, s["seed"],
-                                          f"Scene {s['n']}{' · ' + m['title'] if m['title'] else ''}", also=kept))
+                jobs.append(templates.job(m["path"], [p for p, _ in pictures], {**json.loads(m["settings"]), "Prompt": text, "Seconds": script.length(s)}, s["seed"],
+                                          f"Scene {s['n']}{' · ' + m['title'] if m['title'] else ''}", also=kept, boxes=[b for _, b in pictures]))
             except Refused as e:
                 why = str(e)
                 c.execute("UPDATE x_movie_scenes SET error = ? WHERE id = ?", (why, sid))
@@ -309,20 +309,28 @@ def join(id: int) -> int | None:
     c.execute("UPDATE x_movies SET joined = ?, error = NULL WHERE id = ?", (of, id))  # said first: what fails is not tried again and again
     c.commit()
     changed(id, m["space"])
-    try:
-        with spaces.being(m["user"], m["space"]):
-            made = library.join([(s["video"]["id"], None, None) for s in told], name=_name(m), metadata=library.metadata(told[0]["video"]["path"], text_of(m, told)))
-            before = library.files([m["video"]]).get(m["video"]) if m["video"] else None
-            c.execute("UPDATE x_movies SET video = ? WHERE id = ?", (made, id))
+    made = None
+    for more in (0.1, 0.5, 2, None):
+        try:
+            with spaces.being(m["user"], m["space"]):
+                made = library.join([(s["video"]["id"], None, None) for s in told], name=_name(m), metadata=library.metadata(told[0]["video"]["path"], text_of(m, told)))
+                before = library.files([m["video"]]).get(m["video"]) if m["video"] else None
+                c.execute("UPDATE x_movies SET video = ? WHERE id = ?", (made, id))
+                c.commit()
+                if before and before["id"] != made and not m["keep"]:
+                    library.trash(before)
+            break
+        except (ValueError, OSError, PermissionError) as e:
+            c.rollback()
+            now = scenes(m)
+            if more and [s["video"] and s["video"]["path"] for s in now] != [s["video"]["path"] for s in told] and all(s["video"] for s in now):
+                told = now  # a scene was being filed into its folder this very moment: from where it is now
+                time.sleep(more)
+                continue
+            log.warning("movie %s: %s", id, e)
+            c.execute("UPDATE x_movies SET error = ? WHERE id = ?", (f"The scenes could not be joined. {e}", id))
             c.commit()
-            if before and before["id"] != made and not m["keep"]:
-                library.trash(before)
-    except (ValueError, OSError, PermissionError) as e:
-        c.rollback()
-        log.warning("movie %s: %s", id, e)
-        c.execute("UPDATE x_movies SET error = ? WHERE id = ?", (f"The scenes could not be joined. {e}", id))
-        c.commit()
-        made = None
+            break
     changed(id, m["space"])
     return made
 

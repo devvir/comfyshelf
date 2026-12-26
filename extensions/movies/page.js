@@ -1,5 +1,5 @@
 // Built from page/ (npm run extensions in web/). Change that, not this.
-document.head.appendChild(Object.assign(document.createElement('style'), { textContent: ".movies_space{flex:1}.movies_title{width:260px}.movies_status{color:var(--cs-muted);white-space:nowrap;text-overflow:ellipsis;min-width:0;font-size:13px;overflow:hidden}.movies_fits{height:100%;container-type:size}.movies_page{grid-template-columns:minmax(300px, 360px) minmax(280px, var(--story)) 6px minmax(0, 1fr);height:100%;display:grid}.movies_page[data-alone]{grid-template-columns:minmax(300px,360px) minmax(0,1fr)}.movies_side{flex-direction:column;gap:22px;min-width:0;padding:14px 16px 20px;display:flex;overflow:auto}.movies_part{min-width:0}.movies_story{flex-direction:column;min-width:0;min-height:0;padding:14px 16px 14px 8px;display:flex}.movies_tale{flex:1;min-height:160px}.movies_tale>div,.movies_tale textarea{height:100%}.movies_tale textarea{resize:none;padding:14px 18px;font-family:inherit;font-size:15px;line-height:1.65}.movies_right{min-width:0;padding:14px 16px 40px;overflow:auto}.movies_head{align-items:baseline;gap:10px;margin-bottom:8px;font-size:13px;display:flex}.movies_head h3{margin:0;font-size:15px;font-weight:600}.movies_cast{flex-direction:column;gap:6px;margin:0 0 8px;padding:0;list-style:none;display:flex}.movies_member{grid-template-columns:56px minmax(0,1fr) minmax(64px,92px) 26px 26px;align-items:center;gap:6px;display:grid}.movies_face{border:1px solid var(--cs-line);width:56px;height:56px;color:var(--cs-muted);border-radius:8px;flex:none;place-items:center;display:grid;overflow:hidden}.movies_face:hover{border-color:var(--cs-acc)}.movies_face img{object-fit:cover;width:100%;height:100%}.movies_called,.movies_what{min-width:0}.movies_member [data-on]{color:var(--cs-acc)}.movies_absent{color:var(--cs-muted);grid-column:2/-1;margin-top:-4px}.movies_write{margin-top:8px}.movies_look{flex-direction:column;gap:6px;font-size:13px;display:flex}.movies_look>span{font-size:15px;font-weight:600}.movies_scenes{flex-direction:column;gap:10px;margin:0 0 10px;padding:0;list-style:none;display:flex}.movies_scene{border:1px solid var(--cs-line);background:#ffffff04;border-radius:10px;padding:8px 10px 10px}.movies_scene[data-busy]{opacity:.6}.movies_bar{flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px;font-size:13px;display:flex}.movies_who{color:var(--cs-muted);align-items:center;gap:4px;display:flex}.movies_who img{object-fit:cover;border-radius:50%;width:22px;height:22px}.movies_told{align-items:flex-start;gap:10px;display:flex}.movies_video{flex:none;width:132px}.movies_video img{object-fit:cover;border-radius:6px;width:100%;max-height:150px;display:block}.movies_words{flex-direction:column;flex:1;gap:6px;min-width:0;display:flex}.movies_shot{align-items:flex-start;gap:6px;display:flex}.movies_text{flex:1;min-width:0}.movies_after{flex-wrap:wrap;align-items:center;gap:10px;display:flex}.movies_reads{background:var(--cs-line);font-family:var(--cs-mono);white-space:pre-wrap;-webkit-user-select:text;user-select:text;border-radius:6px;margin:10px 0 0;padding:8px 10px;font-size:12px;line-height:1.5}.movies_list{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;display:grid}.movies_movie{border:1px solid var(--cs-line);border-radius:10px;position:relative;overflow:hidden}.movies_movie:hover{border-color:var(--cs-acc)}.movies_open{text-align:left;width:100%;display:block}.movies_still{aspect-ratio:16/9;object-fit:cover;background:var(--cs-line);width:100%;display:block}.movies_name{text-overflow:ellipsis;white-space:nowrap;padding:8px 10px 0;font-weight:600;display:block;overflow:hidden}.movies_says{color:var(--cs-muted);padding:2px 44px 10px 10px;font-size:13px;display:block}.movies_drop{position:absolute;bottom:6px;right:6px}@container (width<=82rem){.movies_page{grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(280px,38%) minmax(0,1fr)}.movies_page[data-alone]{grid-template-rows:minmax(0,1fr)}.movies_page:not([data-alone]) .movies_side{grid-column:1;max-height:46cqh}.movies_page:not([data-alone]) .movies_story{grid-area:2/1;padding-left:16px}.movies_divider{display:none}.movies_right{grid-area:1/2/3}}@container (width<=52rem){.movies_page,.movies_page[data-alone]{display:block;overflow:auto}.movies_side,.movies_right{overflow:visible;max-height:none!important}.movies_story{padding-left:16px}.movies_tale textarea{min-height:45vh}}@media (width<=48em){.movies_title{flex:100px;width:130px}.movies_status{display:none}.movies_video{width:76px}}\n/*$vite$:1*/" }));
+document.head.appendChild(Object.assign(document.createElement('style'), { textContent: ".movies_space{flex:1}.movies_title{width:260px}.movies_status{color:var(--cs-muted);white-space:nowrap;text-overflow:ellipsis;min-width:0;font-size:13px;overflow:hidden}.movies_fits{height:100%;container-type:size}.movies_page{grid-template-columns:minmax(300px, 360px) minmax(280px, var(--story)) 6px minmax(0, 1fr);height:100%;display:grid}.movies_page[data-alone]{grid-template-columns:minmax(300px,360px) minmax(0,1fr)}.movies_side{flex-direction:column;gap:22px;min-width:0;padding:14px 16px 20px;display:flex;overflow:auto}.movies_part{min-width:0}.movies_story{flex-direction:column;min-width:0;min-height:0;padding:14px 16px 14px 8px;display:flex}.movies_tale{flex:1;min-height:160px}.movies_tale>div,.movies_tale textarea{height:100%}.movies_tale textarea{resize:none;padding:14px 18px;font-family:inherit;font-size:15px;line-height:1.65}.movies_right{min-width:0;padding:14px 16px 40px;overflow:auto}.movies_head{align-items:baseline;gap:10px;margin-bottom:8px;font-size:13px;display:flex}.movies_head h3{margin:0;font-size:15px;font-weight:600}.movies_cast{flex-direction:column;gap:6px;margin:0 0 8px;padding:0;list-style:none;display:flex}.movies_member{grid-template-columns:56px minmax(0,1fr) minmax(64px,92px) 26px 26px;align-items:center;gap:6px;display:grid}.movies_face{border:1px solid var(--cs-line);width:56px;height:56px;color:var(--cs-muted);border-radius:8px;flex:none;place-items:center;display:grid;overflow:hidden}.movies_face:hover{border-color:var(--cs-acc)}.movies_face img{object-fit:cover;width:100%;height:100%}.movies_called,.movies_what{min-width:0}.movies_member [data-on]{color:var(--cs-acc)}.movies_absent{color:var(--cs-muted);grid-column:2/-1;margin-top:-4px}.movies_cut{grid-template-columns:minmax(0,1fr) 260px;align-items:start;gap:18px;display:grid}.movies_cutPicture{text-align:center;min-width:0}.movies_cutRows{flex-direction:column;align-items:flex-start;gap:8px;display:flex}.movies_cutRow{border:1px solid var(--cs-line);border-radius:8px;grid-template-columns:minmax(0,1fr) 84px 26px;align-items:center;gap:6px;width:100%;padding:8px;display:grid}.movies_cutRow[data-active]{border-color:var(--cs-acc)}.movies_cutRow small{grid-column:1/-1}@media (width<=48em){.movies_cut{grid-template-columns:minmax(0,1fr)}}.movies_write{margin-top:8px}.movies_look{flex-direction:column;gap:6px;font-size:13px;display:flex}.movies_look>span{font-size:15px;font-weight:600}.movies_scenes{flex-direction:column;gap:10px;margin:0 0 10px;padding:0;list-style:none;display:flex}.movies_scene{border:1px solid var(--cs-line);background:#ffffff04;border-radius:10px;padding:8px 10px 10px}.movies_scene[data-busy]{opacity:.6}.movies_bar{flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px;font-size:13px;display:flex}.movies_who{color:var(--cs-muted);align-items:center;gap:4px;display:flex}.movies_who img{object-fit:cover;border-radius:50%;width:22px;height:22px}.movies_told{align-items:flex-start;gap:10px;display:flex}.movies_video{flex:none;width:132px}.movies_video img{object-fit:cover;border-radius:6px;width:100%;max-height:150px;display:block}.movies_words{flex-direction:column;flex:1;gap:6px;min-width:0;display:flex}.movies_shot{align-items:flex-start;gap:6px;display:flex}.movies_text{flex:1;min-width:0}.movies_after{flex-wrap:wrap;align-items:center;gap:10px;display:flex}.movies_reads{background:var(--cs-line);font-family:var(--cs-mono);white-space:pre-wrap;-webkit-user-select:text;user-select:text;border-radius:6px;margin:10px 0 0;padding:8px 10px;font-size:12px;line-height:1.5}.movies_list{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;display:grid}.movies_movie{border:1px solid var(--cs-line);border-radius:10px;position:relative;overflow:hidden}.movies_movie:hover{border-color:var(--cs-acc)}.movies_open{text-align:left;width:100%;display:block}.movies_still{aspect-ratio:16/9;object-fit:cover;background:var(--cs-line);width:100%;display:block}.movies_name{text-overflow:ellipsis;white-space:nowrap;padding:8px 10px 0;font-weight:600;display:block;overflow:hidden}.movies_says{color:var(--cs-muted);padding:2px 44px 10px 10px;font-size:13px;display:block}.movies_drop{position:absolute;bottom:6px;right:6px}@container (width<=82rem){.movies_page{grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(280px,38%) minmax(0,1fr)}.movies_page[data-alone]{grid-template-rows:minmax(0,1fr)}.movies_page:not([data-alone]) .movies_side{grid-column:1;max-height:46cqh}.movies_page:not([data-alone]) .movies_story{grid-area:2/1;padding-left:16px}.movies_divider{display:none}.movies_right{grid-area:1/2/3}}@container (width<=52rem){.movies_page,.movies_page[data-alone]{display:block;overflow:auto}.movies_side,.movies_right{overflow:visible;max-height:none!important}.movies_story{padding-left:16px}.movies_tale textarea{min-height:45vh}}@media (width<=48em){.movies_title{flex:100px;width:130px}.movies_status{display:none}.movies_video{width:76px}}\n/*$vite$:1*/" }));
 // \0rolldown/runtime.js
 var __commonJSMin = (cb, mod) => () => (mod || (cb((mod = { exports: {} }).exports, mod, mod.exports), cb = null), mod.exports);
 // \0given:comfyshelf.cjs
@@ -13,8 +13,23 @@ var require__given_react = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 // ../extensions/movies/page/draft.ts
 var import__given_comfyshelf = require__given_comfyshelf();
 var import__given_react = require__given_react();
-var made = 0;
-var key = () => `new-${++made}`;
+var made$1 = 0;
+var key = () => `new-${++made$1}`;
+/** What somebody or something can be, offered as the word is typed. */
+var WHAT = [
+	"woman",
+	"man",
+	"girl",
+	"boy",
+	"person",
+	"dog",
+	"cat",
+	"place",
+	"room",
+	"street",
+	"car",
+	"object"
+];
 var newShot = (text = "") => ({
 	text,
 	seconds: null,
@@ -32,6 +47,7 @@ var newMember = (x = {}) => ({
 	look: "",
 	voice: "",
 	picture: null,
+	box: null,
 	...x
 });
 var draftOf = (m) => ({
@@ -63,7 +79,7 @@ var sent = (d) => ({
 		place,
 		shots
 	})),
-	cast: d.cast.map(({ thumb: _t, ...x }) => x)
+	cast: d.cast.map(({ thumb: _t, file: _f, ...x }) => x)
 });
 /** The scenes given the ids they were saved under, in the order they were sent. */
 function identified(now, keys, saved) {
@@ -115,6 +131,46 @@ function renamed(d, was, now) {
 		}))
 	};
 }
+/** The cast with who was taken from pictures (Cut.tsx): somebody of it as they are now, the others added. Somebody left
+*  without a name gets one of their own: Person 3. */
+function taken(d, all) {
+	let next = d;
+	for (const t of all) {
+		const look = {
+			picture: t.picture.id,
+			box: t.box,
+			thumb: faceOf(t.picture, t.box),
+			file: t.picture.file
+		};
+		const was = t.at != null ? next.cast[t.at] : void 0;
+		if (was) {
+			const name = t.name || was.name;
+			next = {
+				...renamed(next, was.name, name),
+				cast: next.cast.map((m, i) => i === t.at ? {
+					...m,
+					...look,
+					name,
+					what: t.what
+				} : m)
+			};
+		} else {
+			let n = next.cast.length + 1;
+			while (next.cast.some((m) => m.name === `Person ${n}`)) n++;
+			next = {
+				...next,
+				cast: [...next.cast, newMember({
+					...look,
+					name: t.name || `Person ${n}`,
+					what: t.what || (t.name ? "" : "person")
+				})]
+			};
+		}
+	}
+	return next;
+}
+/** How a part of a picture is shown, before the server has said it. */
+var faceOf = (p, box) => box ? `/api/x/movies/faces/${p.id}?box=${box.join(",")}` : p.thumb;
 // ../extensions/movies/page/movies.ts
 var ROOT = "/api/x/movies";
 var CHANGED = "x.movies.changed";
@@ -279,6 +335,10 @@ var Movie_module_default = {
 	called: "movies_called",
 	what: "movies_what",
 	absent: "movies_absent",
+	cut: "movies_cut",
+	cutPicture: "movies_cutPicture",
+	cutRows: "movies_cutRows",
+	cutRow: "movies_cutRow",
 	write: "movies_write",
 	look: "movies_look",
 	scenes: "movies_scenes",
@@ -383,21 +443,158 @@ function Home({ open }) {
 		})]
 	});
 }
+// ../extensions/movies/page/Cut.tsx
+var made = 0;
+var row = (x = {}) => ({
+	key: `r${++made}`,
+	at: null,
+	name: "",
+	what: "",
+	box: null,
+	...x
+});
+function Cut({ pictures, member, onDone, onClose }) {
+	const [all, setAll] = (0, import__given_react.useState)(() => pictures.map((picture, i) => ({
+		picture,
+		rows: [row(i === 0 && member ? member : {})]
+	})));
+	const [k, setK] = (0, import__given_react.useState)(0), [active, setActive] = (0, import__given_react.useState)(null);
+	const { picture, rows } = all[k], last = k === all.length - 1, named = (r, i) => r.name.trim() || `Person ${i + 1}`;
+	const setRows = (f) => setAll((was) => was.map((x, i) => i === k ? {
+		...x,
+		rows: f(x.rows)
+	} : x));
+	const set = (key, x) => setRows((was) => was.map((r) => r.key === key ? {
+		...r,
+		...x
+	} : r));
+	const draw = (box) => {
+		const free = rows.find((r) => !r.box);
+		if (free) {
+			set(free.key, { box });
+			setActive(free.key);
+		} else {
+			const more = row({ box });
+			setRows((was) => [...was, more]);
+			setActive(more.key);
+		}
+	};
+	const other = async () => {
+		const [c] = await (0, import__given_comfyshelf.pick)({
+			title: "Choose another picture",
+			kind: "images",
+			many: false
+		});
+		if (c) setAll((was) => was.map((x, i) => i === k ? {
+			picture: {
+				id: c.id,
+				thumb: c.thumb,
+				file: c.file
+			},
+			rows: x.rows.map((r) => ({
+				...r,
+				box: null
+			}))
+		} : x));
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Dialog, {
+		opened: true,
+		onClose,
+		size: 980,
+		title: member?.name ? `Picture of ${member.name}` : "Who is in the picture?",
+		subtitle: all.length > 1 ? `${k + 1} of ${all.length}` : void 0,
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.DialogBody, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: Movie_module_default.cut,
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: Movie_module_default.cutPicture,
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.BoxPicker, {
+					src: picture.file,
+					alt: "The picture",
+					active,
+					onActive: setActive,
+					onChange: (key, box) => set(key, { box }),
+					onDraw: draw,
+					onRemove: (key) => set(key, { box: null }),
+					boxes: rows.flatMap((r, i) => r.box ? [{
+						key: r.key,
+						box: r.box,
+						label: named(r, i)
+					}] : [])
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Hint, { children: "Drag around one person to use only that part." })]
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: Movie_module_default.cutRows,
+				children: [rows.map((r, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: Movie_module_default.cutRow,
+					"data-taken": true,
+					"data-active": r.key === active || void 0,
+					onFocus: () => setActive(r.key),
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.TextField, {
+							size: "xs",
+							value: r.name,
+							onChange: (v) => set(r.key, { name: v }),
+							placeholder: named(r, i),
+							"aria-label": `Name ${i + 1}`,
+							"data-autofocus": !i && !member || void 0
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Suggest, {
+							size: "xs",
+							data: WHAT,
+							value: r.what,
+							onChange: (v) => set(r.key, { what: v }),
+							placeholder: "woman",
+							"aria-label": `What ${named(r, i)} is`
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.IconButton, {
+							icon: "trash",
+							label: `Leave out ${named(r, i)}`,
+							size: 26,
+							iconSize: 15,
+							disabled: rows.length < 2 || r.at != null,
+							onClick: () => setRows((was) => was.filter((x) => x.key !== r.key))
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", {
+							className: "muted",
+							children: r.box ? "Part of the picture" : "Whole picture"
+						})
+					]
+				}, r.key)), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
+					size: "compact-sm",
+					onClick: () => setRows((was) => [...was, row()]),
+					children: "Add somebody"
+				})]
+			})]
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.Group, {
+			justify: "space-between",
+			mt: "md",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
+				onClick: () => void other(),
+				children: "Choose another picture..."
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.Group, {
+				gap: "xs",
+				children: [k > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
+					onClick: () => setK(k - 1),
+					children: "Back"
+				}), last ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
+					tone: "primary",
+					onClick: () => onDone(all.flatMap((x) => x.rows.map((r) => ({
+						at: r.at,
+						name: r.name.trim(),
+						what: r.what.trim(),
+						box: r.box,
+						picture: x.picture
+					})))),
+					children: member ? "Done" : "Add to the cast"
+				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
+					tone: "primary",
+					onClick: () => setK(k + 1),
+					children: "Next"
+				})]
+			})]
+		})] })
+	});
+}
 // ../extensions/movies/page/Cast.tsx
-var WHAT = [
-	"woman",
-	"man",
-	"girl",
-	"boy",
-	"person",
-	"dog",
-	"cat",
-	"place",
-	"room",
-	"street",
-	"car",
-	"object"
-];
 function Cast({ w, there }) {
 	const { draft, change } = w, [open, setOpen] = (0, import__given_react.useState)(null), cast = draft.cast;
 	const set = (i, x) => change((d) => ({
@@ -407,15 +604,30 @@ function Cast({ w, there }) {
 			...x
 		} : m)
 	}));
+	const [cutting, setCutting] = (0, import__given_react.useState)(null);
+	const pictureOf = (c) => ({
+		id: c.id,
+		thumb: c.thumb,
+		file: c.file
+	});
 	const picture = async (i) => {
+		const m = cast[i];
+		if (m.picture != null && m.file) return setCutting({
+			at: i,
+			pictures: [{
+				id: m.picture,
+				thumb: m.box ? null : m.thumb ?? null,
+				file: m.file
+			}]
+		});
 		const [c] = await (0, import__given_comfyshelf.pick)({
-			title: `Choose a picture of ${cast[i].name || "them"}`,
+			title: `Choose a picture of ${m.name || "them"}`,
 			kind: "images",
 			many: false
 		});
-		if (c) set(i, {
-			picture: c.id,
-			thumb: c.thumb
+		if (c) setCutting({
+			at: i,
+			pictures: [pictureOf(c)]
 		});
 	};
 	const add = async () => {
@@ -424,15 +636,7 @@ function Cast({ w, there }) {
 			kind: "images",
 			many: true
 		});
-		if (cards.length) change((d) => ({
-			...d,
-			cast: [...d.cast, ...cards.map((c, k) => newMember({
-				name: `Person ${d.cast.length + k + 1}`,
-				what: "person",
-				picture: c.id,
-				thumb: c.thumb
-			}))]
-		}));
+		if (cards.length) setCutting({ pictures: cards.map(pictureOf) });
 	};
 	const twice = (m) => !!m.name.trim() && cast.filter((x) => x.name.trim() === m.name.trim()).length > 1;
 	const shown = open != null ? cast[open] : void 0;
@@ -452,7 +656,7 @@ function Cast({ w, there }) {
 					children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Clickable, {
 							className: Movie_module_default.face,
-							title: m.picture != null ? "Change the picture" : "Choose a picture",
+							title: m.picture != null ? "Cut out or change the picture" : "Choose a picture",
 							"aria-label": `Picture of ${m.name || "somebody"}`,
 							onClick: () => void picture(i),
 							children: m.thumb ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
@@ -524,6 +728,18 @@ function Cast({ w, there }) {
 					})),
 					children: "Add without a picture"
 				})]
+			}),
+			cutting && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Cut, {
+				pictures: cutting.pictures,
+				member: cutting.at != null ? {
+					at: cutting.at,
+					...cast[cutting.at]
+				} : void 0,
+				onClose: () => setCutting(null),
+				onDone: (all) => {
+					change((d) => taken(d, all));
+					setCutting(null);
+				}
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Dialog, {
 				opened: !!shown,

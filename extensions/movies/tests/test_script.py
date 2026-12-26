@@ -37,20 +37,28 @@ def movie(**over):
 def test_names_become_what_the_model_reads_and_only_who_is_there_goes_with_it():
     text, pictures = script.told(movie(), {"place": "The cafe, at dusk", "shots": [
         shot("Paula looks at George and George pretends not to notice.", 4, True), shot("The camera shows John entering.", 3, True)]})
-    assert pictures == [7, 31, 40]  # the cast's order, numbered anew for the scene
+    assert pictures == [(7, None), (31, None), (40, None)]  # the cast's order, numbered anew for the scene
     assert text == ("The place in picture 3, at dusk. The woman in picture 2 looks at the man in picture 1 and the man in picture 1 pretends not to notice. "
                     "At 4 seconds the camera cuts to another shot. The camera shows a tall man in a grey suit entering.")
     text, pictures = script.told(movie(), {"place": "", "shots": [shot("Close-up. Paula smiles.", 5, True)]})
-    assert pictures == [31] and text == "Close-up. The woman in picture 1 smiles."
+    assert pictures == [(31, None)] and text == "Close-up. The woman in picture 1 smiles."
 
 
 def test_a_name_is_a_whole_word_as_written_and_what_is_said_stays_as_said():
     rose = {"name": "Rose", "also": [], "what": "woman", "picture": 1}
     m = {"cast": [rose, {"name": "Rose's mother", "also": [], "what": "woman", "picture": 2}], "look": "", "music": True}
     text, pictures = script.told(m, {"place": "", "shots": [shot('Rose holds a rose. "Rose, wait!" says Rose\'s mother.', 5, True)]})
-    assert text == 'The woman in picture 1 holds a rose. "Rose, wait!" says the woman in picture 2.' and pictures == [1, 2]
+    assert text == 'The woman in picture 1 holds a rose. "Rose, wait!" says the woman in picture 2.' and pictures == [(1, None), (2, None)]
     assert script.who(CAST, 'George waits. "Paula is late."', "The waitress arrives.") == [0, 1]  # another name of hers, at the start of a sentence
     assert script.who(CAST, 'George says: "Where is Paula?"') == [0]  # talked about, not there
+
+
+def test_two_people_of_one_picture_are_two_pictures_each_its_own_part():
+    both = {"cast": [{"name": "Ana", "what": "woman", "picture": 5, "box": [0, 0, 0.5, 1]}, {"name": "Leo", "what": "man", "picture": 5, "box": [0.5, 0, 0.5, 1]},
+                     {"name": "the crowd", "what": "group", "picture": 5}], "look": "", "music": True}
+    text, pictures = script.told(both, {"place": "", "shots": [shot("Ana looks at Leo.", 5, True)]})
+    assert text == "The woman in picture 1 looks at the man in picture 2." and pictures == [(5, (0, 0, 0.5, 1)), (5, (0.5, 0, 0.5, 1))]
+    assert script.told(both, {"place": "", "shots": [shot("Leo leaves the crowd.", 5, True)]})[1] == [(5, (0.5, 0, 0.5, 1)), (5, None)]
 
 
 def test_a_voice_is_said_of_whoever_speaks():

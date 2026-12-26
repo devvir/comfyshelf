@@ -29,12 +29,18 @@ of Paula, so ComfyShelf tells it "the woman in picture 1" wherever you say her n
 
 | In the cast | What it is |
 |---|---|
-| Picture | What they look like. Press it to choose another |
+| Picture | What they look like. Press it to cut somebody out of it, or to choose another |
 | Name | What the story calls them. A new name is changed in the whole script |
 | The word beside it | What they are: woman, man, dog, place, car |
 | Other names | What else the story calls them, such as *the waitress* |
 | Look | For somebody without a picture: *a tall man in a grey suit* |
 | Voice | How they sound: *low, a little hoarse* |
+
+### Several people in one picture
+
+When a picture has more than one person in it, drag a box around each in the window that opens as you choose it. Each box
+is somebody of the cast, and the model is given only that part. With no box, the whole picture is used. The picture in
+the gallery is not changed.
 
 Places and things can be in the cast too. A place with a picture looks the same in every scene.
 

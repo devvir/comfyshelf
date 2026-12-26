@@ -1,11 +1,12 @@
 """A movie's script, and what a video model is given of it. Nothing here knows of the database, the queue or a model.
 
-    cast    [{"name": "Paula", "also": ["the waitress"], "what": "woman", "picture": 12, "look": "...", "voice": "..."}]
+    cast    [{"name": "Paula", "also": ["the waitress"], "what": "woman", "picture": 12, "box": [0.1, 0, 0.4, 1], "look": "...", "voice": "..."}]
     scene   {"place": "A small cafe at dusk", "shots": [{"text": "Paula looks at George.", "seconds": 4, "fixed": false}]}
 
 The script is written with names. told() is a scene as the model reads it: each name outside quotes becomes what it
 stands for ("the woman in picture 1", or how somebody without a picture looks, the same words every time), only the
-pictures of who is there go with it, numbered from 1, and each cut has its time."""
+pictures of who is there go with it, numbered from 1, and each cut has its time. box: the part of the picture that is
+them, when somebody else is in it too."""
 from __future__ import annotations
 
 import re
@@ -128,14 +129,20 @@ def _sentence(text: str) -> str:
     return text if not text or text[-1] in ".!?\"”»" else text + "."
 
 
-def told(movie: dict, scene: dict) -> tuple[str, list[int]]:
-    """A scene as the model reads it, and the pictures it is made from (the cast's, in the order they are numbered)."""
+def _seen(member: dict) -> tuple | None:
+    """What is seen of somebody: their picture, and the part of it that is them (None: all of it)."""
+    return (member["picture"], tuple(member["box"]) if member.get("box") else None) if member.get("picture") is not None else None
+
+
+def told(movie: dict, scene: dict) -> tuple[str, list[tuple]]:
+    """A scene as the model reads it, and what it is made from: (picture, the part of it or None) of who is there, in
+    the order they are numbered."""
     cast = movie["cast"]
     texts = [scene.get("place") or "", *(s["text"] for s in scene["shots"])]
     there = who(cast, movie.get("look") or "", *texts)
-    pictures = list(dict.fromkeys(cast[i]["picture"] for i in there if cast[i].get("picture") is not None))
+    pictures = list(dict.fromkeys(x for i in there if (x := _seen(cast[i]))))
     find, whose = _finder(cast)
-    number = {i: pictures.index(cast[i]["picture"]) + 1 if cast[i].get("picture") is not None else None for i in there}
+    number = {i: pictures.index(x) + 1 if (x := _seen(cast[i])) else None for i in there}
 
     def named(text: str) -> str:
         if find is None:

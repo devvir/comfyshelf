@@ -1,20 +1,26 @@
 // The cast: everybody and everything the script calls by name, and what each name stands for.
 import { useState } from 'react';
 import { Button, Clickable, Dialog, DialogBody, FormGrid, FormRow, Group, Hint, Icon, IconButton, pick, Suggest, TagsField, TextArea, TextField } from 'comfyshelf';
-import { newMember, renamed } from './draft';
+import { Cut, type Picture } from './Cut';
+import { newMember, renamed, taken, WHAT } from './draft';
 import type { Writing } from './movies';
 import type { Member } from './types';
 import s from './Movie.module.css';
 
-const WHAT = ['woman', 'man', 'girl', 'boy', 'person', 'dog', 'cat', 'place', 'room', 'street', 'car', 'object'];
-
 export function Cast({ w, there }: { w: Writing; there: Set<string> /* who is in some scene */ }) {
   const { draft, change } = w, [open, setOpen] = useState<number | null>(null), cast = draft!.cast;
   const set = (i: number, x: Partial<Member>) => change(d => ({ ...d, cast: d.cast.map((m, k) => k === i ? { ...m, ...x } : m) }));
-  const picture = async (i: number) => { const [c] = await pick({ title: `Choose a picture of ${cast[i].name || 'them'}`, kind: 'images', many: false }); if (c) set(i, { picture: c.id, thumb: c.thumb }); };
+  const [cutting, setCutting] = useState<{ pictures: Picture[]; at?: number } | null>(null);
+  const pictureOf = (c: { id: number; thumb: string; file: string }): Picture => ({ id: c.id, thumb: c.thumb, file: c.file });
+  const picture = async (i: number) => {
+    const m = cast[i];
+    if (m.picture != null && m.file) return setCutting({ at: i, pictures: [{ id: m.picture, thumb: m.box ? null : m.thumb ?? null, file: m.file }] });
+    const [c] = await pick({ title: `Choose a picture of ${m.name || 'them'}`, kind: 'images', many: false });
+    if (c) setCutting({ at: i, pictures: [pictureOf(c)] });
+  };
   const add = async () => {
     const cards = await pick({ title: 'Add to the cast', kind: 'images', many: true });
-    if (cards.length) change(d => ({ ...d, cast: [...d.cast, ...cards.map((c, k) => newMember({ name: `Person ${d.cast.length + k + 1}`, what: 'person', picture: c.id, thumb: c.thumb }))] }));
+    if (cards.length) setCutting({ pictures: cards.map(pictureOf) });
   };
   const twice = (m: Member) => !!m.name.trim() && cast.filter(x => x.name.trim() === m.name.trim()).length > 1;
   const shown = open != null ? cast[open] : undefined;
@@ -22,7 +28,7 @@ export function Cast({ w, there }: { w: Writing; there: Set<string> /* who is in
     <header className={s.head}><h3>Cast</h3></header>
     {!cast.length && <Hint>People, places and things, by the names the story gives them.</Hint>}
     <ul className={s.cast}>{cast.map((m, i) => <li key={i} className={s.member} data-member={m.name}>
-      <Clickable className={s.face} title={m.picture != null ? 'Change the picture' : 'Choose a picture'} aria-label={`Picture of ${m.name || 'somebody'}`} onClick={() => void picture(i)}>
+      <Clickable className={s.face} title={m.picture != null ? 'Cut out or change the picture' : 'Choose a picture'} aria-label={`Picture of ${m.name || 'somebody'}`} onClick={() => void picture(i)}>
         {m.thumb ? <img src={m.thumb} alt="" /> : <Icon name={m.picture != null ? 'warn' : 'plus'} size={18} />}</Clickable>
       <NameField value={m.name} bad={twice(m)} onCommit={v => change(d => { const was = d.cast[i].name; return { ...renamed(d, was, v), cast: d.cast.map((x, k) => k === i ? { ...x, name: v } : x) }; })} />
       <Suggest size="xs" className={s.what} data={WHAT} value={m.what} onChange={v => set(i, { what: v })} placeholder="woman" aria-label={`What ${m.name || 'it'} is`} />
@@ -32,6 +38,8 @@ export function Cast({ w, there }: { w: Writing; there: Set<string> /* who is in
     </li>)}</ul>
     <Group gap={6}><Button size="compact-sm" onClick={() => void add()}>Add from pictures...</Button>
       <Button size="compact-sm" onClick={() => change(d => ({ ...d, cast: [...d.cast, newMember()] }))}>Add without a picture</Button></Group>
+    {cutting && <Cut pictures={cutting.pictures} member={cutting.at != null ? { at: cutting.at, ...cast[cutting.at] } : undefined} onClose={() => setCutting(null)}
+      onDone={all => { change(d => taken(d, all)); setCutting(null); }} />}
     <Dialog opened={!!shown} onClose={() => setOpen(null)} title={shown?.name || 'Look and voice'} size={520}>
       {shown && <DialogBody><FormGrid>
         <FormRow label="Other names" tip="What else the story calls them, such as the waitress. Each means the same person."><TagsField value={shown.also} onChange={v => set(open!, { also: v })} aria-label="Other names" /></FormRow>
