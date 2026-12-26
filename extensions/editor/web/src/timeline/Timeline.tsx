@@ -12,6 +12,7 @@ import { Thumbs, Wave } from './Media';
 const HEAD = 132;       // the track names' column
 const ROW = { video: 64, audio: 44 };
 const SNAP_PX = 8;
+const EDGE_PX = 8;      // how wide a clip's edge is to hold (.reel-edge)
 const DRAG_PX = 4;      // a press that moves less is a click
 
 interface Drag {
@@ -21,6 +22,7 @@ interface Drag {
   x: number;            // where the pointer went down
   y: number;
   moved: boolean;
+  alone: boolean;       // pressed with no key held: a click chooses this clip alone
   edit: EditData | null;  // what letting go now would do
 }
 
@@ -35,6 +37,7 @@ export function Timeline() {
   const ripple = useEditorState((s) => s.ripple);
   const scroller = useRef<HTMLDivElement>(null);
   const rows = useRef(new Map<string, HTMLDivElement>());
+  const scrubbing = useRef(false);  // the pointer is moving the playhead
   const [drag, setDrag] = useState<Drag | null>(null);
   const rate = rateOf(shown);
   const ppf = zoomLevel / rate;  // pixels per frame
@@ -79,7 +82,7 @@ export function Timeline() {
       e.store.set({ selection: { clips: [clip.id], transition: null } });
     }
     (ev.target as Element).setPointerCapture(ev.pointerId);
-    setDrag({ kind, clip, track, x: ev.clientX, y: ev.clientY, moved: false, edit: null });
+    setDrag({ kind, clip, track, x: ev.clientX, y: ev.clientY, moved: false, alone: !add, edit: null });
   };
 
   const move = (ev: ReactPointerEvent) => {
@@ -104,16 +107,47 @@ export function Timeline() {
     setDrag({ ...drag, moved: true, edit });
   };
 
-  const release = () => {
+  const release = (ev: ReactPointerEvent) => {
     if (drag?.edit) e.actions.edit([drag.edit]);
+    else if (drag && !drag.moved && drag.kind === 'move' && drag.alone && ev.type === 'pointerup') {  // a click: that clip, and that moment of it
+      e.store.set({ playing: false, selection: { clips: [drag.clip.id], transition: null } });
+      seek(e, frameAt(ev.clientX));
+    }
     setDrag(null);
   };
 
   const scrub = (ev: ReactPointerEvent) => {
     if (ev.button !== 0) return;
-    (ev.target as Element).setPointerCapture(ev.pointerId);
-    e.store.set({ playing: false, selection: { clips: [], transition: null } });
-    seek(e, frameAt(ev.clientX));
+    ev.currentTarget.setPointerCapture(ev.pointerId);
+    scrubbing.current = true;
+    e.store.set({ playing: false });
+    if (ev.type === 'pointerdown' && !(ev.currentTarget as HTMLElement).dataset.playhead) seek(e, frameAt(ev.clientX));
+  };
+  /** The playhead follows the pointer: to the nearest cut with Snap on, and past the edge of what is seen. */
+  const follow = (ev: ReactPointerEvent) => {
+    ev.stopPropagation();  // (once: a row's are not the space's around it too)
+    if (drag) return move(ev);
+    if (!scrubbing.current || !shown) return;
+    const el = scroller.current!, r = el.getBoundingClientRect(), left = r.left + HEAD;
+    if (ev.clientX > r.right - 16) el.scrollLeft += 12; else if (ev.clientX < left && el.scrollLeft > 0) el.scrollLeft -= 12;
+    const to = frameAt(Math.min(r.right, Math.max(left, ev.clientX)));
+    seek(e, e.store.get().snap ? snapTo(to, snapPoints(shown, 0, ''), SNAP_PX / ppf) : to);
+  };
+  const settle = (ev: ReactPointerEvent) => { ev.stopPropagation(); scrubbing.current = false; if (drag) release(ev); };
+  const moves = { onPointerMove: follow, onPointerUp: settle, onPointerCancel: settle };
+  /** The playhead's line is held anywhere. Where it stands on an edge of a chosen clip, that edge is held instead. */
+  const hold = (ev: ReactPointerEvent) => {
+    const at = (ev.clientX - scroller.current!.getBoundingClientRect().left - HEAD + scroller.current!.scrollLeft) / ppf, near = EDGE_PX / ppf;
+    for (const t of order) {
+      const r = rows.current.get(t.id)?.getBoundingClientRect();
+      if (!r || ev.clientY < r.top || ev.clientY >= r.bottom) continue;
+      for (const c of t.clips) {
+        if (!selection.clips.includes(c.id) || at < c.start || at > c.start + c.length) continue;
+        const kind = at - c.start < near ? 'start' : c.start + c.length - at < near ? 'end' : null;
+        if (kind) return press(ev, kind, t, c);
+      }
+    }
+    scrub(ev);
   };
 
   if (!project || !doc) return <section className="reel-timeline" />;
@@ -130,16 +164,17 @@ export function Timeline() {
         <span className="reel-dim">{project.width}×{project.height} · {Number(rate.toFixed(3))} fps</span>
       </div>
       <div className="reel-scroller" ref={scroller} onWheel={(ev) => { if (ev.ctrlKey) { ev.preventDefault(); zoom(e, ev.deltaY < 0 ? 1.2 : 1 / 1.2); } }}>
-        <div className="reel-lanes" style={{ width: width + HEAD }}>
-          <div className="reel-ruler" onPointerDown={scrub} onPointerMove={(ev) => ev.buttons === 1 && seek(e, frameAt(ev.clientX))}>
+        <div className="reel-lanes" style={{ width: width + HEAD }} onPointerDown={(ev) => { if (ev.target === ev.currentTarget) scrub(ev); }} {...moves}>
+          <div className="reel-ruler" onPointerDown={scrub} {...moves}>
             <div className="reel-corner" style={{ width: HEAD }} />
             <Ticks length={length + rate * 5} rate={rate} ppf={ppf} />
+            <i className="reel-tip" style={{ left: HEAD + playhead * ppf }} aria-hidden="true" />
           </div>
           {order.map((t, i) => (
             <div key={t.id} className={`reel-row reel-row-${t.kind}${t.hidden || t.muted ? ' reel-row-off' : ''}`} style={{ height: ROW[t.kind] }}
               ref={(el) => { if (el) rows.current.set(t.id, el); else rows.current.delete(t.id); }}>
               <TrackHead track={t} name={trackName(project, t, order.length - 1 - i)} />
-              <div className="reel-lane" onPointerDown={scrub}>
+              <div className="reel-lane" onPointerDown={(ev) => { if (ev.button === 0) e.store.set({ selection: { clips: [], transition: null } }); scrub(ev); }} {...moves}>
                 {t.clips.map((c) => (
                   <ClipBox key={c.id} clip={c} track={t} ppf={ppf} rate={rate} selected={chosen.has(c.id)}
                     ghost={!!drag?.moved && drag.clip.id === c.id} onPress={press} onMove={move} onRelease={release} />
@@ -157,7 +192,7 @@ export function Timeline() {
               </div>
             </div>
           ))}
-          <div className="reel-playhead" style={{ left: HEAD + playhead * ppf }} aria-hidden="true" />
+          <div className="reel-playhead" data-playhead="true" style={{ left: HEAD + playhead * ppf }} aria-hidden="true" onPointerDown={hold} {...moves} />
         </div>
       </div>
     </section>
@@ -192,13 +227,15 @@ function TrackHead({ track, name }: { track: Track; name: string }) {
 function ClipBox({ clip, track, ppf, rate, selected, ghost, onPress, onMove, onRelease }: {
   clip: Clip; track: Track; ppf: number; rate: number; selected: boolean; ghost: boolean;
   onPress: (ev: ReactPointerEvent, kind: Drag['kind'], track: Track, clip: Clip) => void;
-  onMove: (ev: ReactPointerEvent) => void; onRelease: () => void;
+  onMove: (ev: ReactPointerEvent) => void; onRelease: (ev: ReactPointerEvent) => void;
 }) {
   const e = useEditor();
   const width = Math.max(2, clip.length * ppf);
   const speed = num(clip.speed);
   const name = e.host.mediaName?.(clip.media) ?? mediaName(clip.media);
-  const handlers = { onPointerMove: onMove, onPointerUp: onRelease, onPointerCancel: onRelease };
+  // (each stops here: the lane under it has moves of its own)
+  const stop = (f: (ev: ReactPointerEvent) => void) => (ev: ReactPointerEvent) => { ev.stopPropagation(); f(ev); };
+  const handlers = { onPointerMove: stop(onMove), onPointerUp: stop(onRelease), onPointerCancel: stop(onRelease) };
   return (
     <div className={`reel-clip reel-clip-${track.kind}${selected ? ' reel-selected' : ''}${ghost ? ' reel-dragging' : ''}`}
       style={{ left: clip.start * ppf, width }} role="button" aria-pressed={selected} aria-label={name} tabIndex={-1}

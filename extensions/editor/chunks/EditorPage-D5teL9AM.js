@@ -137,7 +137,11 @@ function selectedClips(s) {
 		clip
 	})));
 }
-/** The clip under the playhead on a track: the one a split at the playhead would cut. */
+/** The clip shown at a frame on a track. */
+function clipOn(t, frame) {
+	return t.clips.findLast((c) => c.start <= frame && frame < c.start + c.length);
+}
+/** The clip a split at the playhead would cut: not one that starts right there. */
 function clipAt(t, frame) {
 	const hits = t.clips.filter((c) => c.start < frame && frame < c.start + c.length);
 	return hits[hits.length - 1];
@@ -1155,7 +1159,7 @@ function freezable(e) {
 	const s = e.store.get();
 	if (!s.shown) return null;
 	const chosen = new Set(s.selection.clips);
-	const under = s.shown.tracks.filter((t) => t.kind === "video").map((t) => clipAt(t, s.playhead)).filter((c) => c && c.facts.kind === "video" && num(c.speed) !== 0);
+	const under = s.shown.tracks.filter((t) => t.kind === "video").map((t) => clipOn(t, s.playhead)).filter((c) => c && c.facts.kind === "video" && num(c.speed) !== 0);
 	return under.find((c) => chosen.has(c.id)) ?? under[under.length - 1] ?? null;
 }
 /** Holds the frame under the playhead for two seconds, then plays on. Later clips on that track move along. */
@@ -1446,6 +1450,7 @@ var ROW = {
 	audio: 44
 };
 var SNAP_PX = 8;
+var EDGE_PX = 8;
 var DRAG_PX = 4;
 function Timeline() {
 	const e = useEditor();
@@ -1458,6 +1463,7 @@ function Timeline() {
 	const ripple = useEditorState((s) => s.ripple);
 	const scroller = (0, import__given_react.useRef)(null);
 	const rows = (0, import__given_react.useRef)(/* @__PURE__ */ new Map());
+	const scrubbing = (0, import__given_react.useRef)(false);
 	const [drag, setDrag] = (0, import__given_react.useState)(null);
 	const rate = rateOf(shown);
 	const ppf = zoomLevel / rate;
@@ -1512,6 +1518,7 @@ function Timeline() {
 			x: ev.clientX,
 			y: ev.clientY,
 			moved: false,
+			alone: !add,
 			edit: null
 		});
 	};
@@ -1551,21 +1558,61 @@ function Timeline() {
 			edit
 		});
 	};
-	const release = () => {
+	const release = (ev) => {
 		if (drag?.edit) e.actions.edit([drag.edit]);
+		else if (drag && !drag.moved && drag.kind === "move" && drag.alone && ev.type === "pointerup") {
+			e.store.set({
+				playing: false,
+				selection: {
+					clips: [drag.clip.id],
+					transition: null
+				}
+			});
+			seek(e, frameAt(ev.clientX));
+		}
 		setDrag(null);
 	};
 	const scrub = (ev) => {
 		if (ev.button !== 0) return;
-		ev.target.setPointerCapture(ev.pointerId);
-		e.store.set({
-			playing: false,
-			selection: {
-				clips: [],
-				transition: null
+		ev.currentTarget.setPointerCapture(ev.pointerId);
+		scrubbing.current = true;
+		e.store.set({ playing: false });
+		if (ev.type === "pointerdown" && !ev.currentTarget.dataset.playhead) seek(e, frameAt(ev.clientX));
+	};
+	/** The playhead follows the pointer: to the nearest cut with Snap on, and past the edge of what is seen. */
+	const follow = (ev) => {
+		ev.stopPropagation();
+		if (drag) return move(ev);
+		if (!scrubbing.current || !shown) return;
+		const el = scroller.current, r = el.getBoundingClientRect(), left = r.left + HEAD;
+		if (ev.clientX > r.right - 16) el.scrollLeft += 12;
+		else if (ev.clientX < left && el.scrollLeft > 0) el.scrollLeft -= 12;
+		const to = frameAt(Math.min(r.right, Math.max(left, ev.clientX)));
+		seek(e, e.store.get().snap ? snapTo(to, snapPoints(shown, 0, ""), SNAP_PX / ppf) : to);
+	};
+	const settle = (ev) => {
+		ev.stopPropagation();
+		scrubbing.current = false;
+		if (drag) release(ev);
+	};
+	const moves = {
+		onPointerMove: follow,
+		onPointerUp: settle,
+		onPointerCancel: settle
+	};
+	/** The playhead's line is held anywhere. Where it stands on an edge of a chosen clip, that edge is held instead. */
+	const hold = (ev) => {
+		const at = (ev.clientX - scroller.current.getBoundingClientRect().left - HEAD + scroller.current.scrollLeft) / ppf, near = EDGE_PX / ppf;
+		for (const t of order) {
+			const r = rows.current.get(t.id)?.getBoundingClientRect();
+			if (!r || ev.clientY < r.top || ev.clientY >= r.bottom) continue;
+			for (const c of t.clips) {
+				if (!selection.clips.includes(c.id) || at < c.start || at > c.start + c.length) continue;
+				const kind = at - c.start < near ? "start" : c.start + c.length - at < near ? "end" : null;
+				if (kind) return press(ev, kind, t, c);
 			}
-		});
-		seek(e, frameAt(ev.clientX));
+		}
+		scrub(ev);
 	};
 	if (!project || !doc) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", { className: "reel-timeline" });
 	const chosen = new Set(selection.clips);
@@ -1617,19 +1664,31 @@ function Timeline() {
 			children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "reel-lanes",
 				style: { width: width + HEAD },
+				onPointerDown: (ev) => {
+					if (ev.target === ev.currentTarget) scrub(ev);
+				},
+				...moves,
 				children: [
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "reel-ruler",
 						onPointerDown: scrub,
-						onPointerMove: (ev) => ev.buttons === 1 && seek(e, frameAt(ev.clientX)),
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "reel-corner",
-							style: { width: HEAD }
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ticks, {
-							length: length + rate * 5,
-							rate,
-							ppf
-						})]
+						...moves,
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "reel-corner",
+								style: { width: HEAD }
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ticks, {
+								length: length + rate * 5,
+								rate,
+								ppf
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", {
+								className: "reel-tip",
+								style: { left: HEAD + playhead * ppf },
+								"aria-hidden": "true"
+							})
+						]
 					}),
 					order.map((t, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: `reel-row reel-row-${t.kind}${t.hidden || t.muted ? " reel-row-off" : ""}`,
@@ -1643,7 +1702,14 @@ function Timeline() {
 							name: trackName(project, t, order.length - 1 - i)
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "reel-lane",
-							onPointerDown: scrub,
+							onPointerDown: (ev) => {
+								if (ev.button === 0) e.store.set({ selection: {
+									clips: [],
+									transition: null
+								} });
+								scrub(ev);
+							},
+							...moves,
 							children: [t.clips.map((c) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ClipBox, {
 								clip: c,
 								track: t,
@@ -1678,8 +1744,11 @@ function Timeline() {
 					}, t.id)),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 						className: "reel-playhead",
+						"data-playhead": "true",
 						style: { left: HEAD + playhead * ppf },
-						"aria-hidden": "true"
+						"aria-hidden": "true",
+						onPointerDown: hold,
+						...moves
 					})
 				]
 			})
@@ -1736,10 +1805,14 @@ function ClipBox({ clip, track, ppf, rate, selected, ghost, onPress, onMove, onR
 	const width = Math.max(2, clip.length * ppf);
 	const speed = num(clip.speed);
 	const name = e.host.mediaName?.(clip.media) ?? mediaName(clip.media);
+	const stop = (f) => (ev) => {
+		ev.stopPropagation();
+		f(ev);
+	};
 	const handlers = {
-		onPointerMove: onMove,
-		onPointerUp: onRelease,
-		onPointerCancel: onRelease
+		onPointerMove: stop(onMove),
+		onPointerUp: stop(onRelease),
+		onPointerCancel: stop(onRelease)
 	};
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: `reel-clip reel-clip-${track.kind}${selected ? " reel-selected" : ""}${ghost ? " reel-dragging" : ""}`,

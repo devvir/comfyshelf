@@ -55,6 +55,18 @@ test('the video editor: a project from two videos, cut, sped up, coloured, undon
   await page.keyboard.press('s');  // the key does what the button does
   await expect(clips(page)).toHaveCount(3);
 
+  // the playhead's line, held halfway down the timeline, follows the pointer; a click on a clip jumps there and chooses it
+  const line = (await page.locator('.reel-playhead').boundingBox())!, lanes = (await clips(page).first().boundingBox())!;
+  await page.mouse.move(line.x + line.width / 2 + 4, lanes.y + lanes.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(lanes.x + 92, lanes.y + lanes.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator('.reel-time')).toContainText('0:01.04');
+  await expect(clips(page)).toHaveCount(3);
+  await page.mouse.click(lanes.x + 30, lanes.y + 10);
+  await expect(page.locator('.reel-time')).toContainText('0:00.04');
+  await expect(clips(page).first()).toHaveAttribute('aria-pressed', 'true');
+
   // the first part twice as fast: it lasts half as long, and what follows moves up
   const first = clips(page).first();
   const wide = (await first.boundingBox())!.width;

@@ -5,7 +5,7 @@
 import type { EditData } from '../api/client';
 import { mediaName, num } from '../model';
 import type { Editor } from './context';
-import { clipAt, rateOf, selectedClips } from './selectors';
+import { clipAt, clipOn, rateOf, selectedClips } from './selectors';
 
 /** An id made in the page, so a batch can refer to what it creates (the server checks it is unique). */
 export function newId(prefix: string): string {
@@ -32,7 +32,7 @@ export function freezable(e: Editor) {
   const s = e.store.get();
   if (!s.shown) return null;
   const chosen = new Set(s.selection.clips);
-  const under = s.shown.tracks.filter((t) => t.kind === 'video').map((t) => clipAt(t, s.playhead))
+  const under = s.shown.tracks.filter((t) => t.kind === 'video').map((t) => clipOn(t, s.playhead))
     .filter((c) => c && c.facts.kind === 'video' && num(c.speed) !== 0);
   return under.find((c) => chosen.has(c!.id)) ?? under[under.length - 1] ?? null;
 }

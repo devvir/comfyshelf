@@ -15,7 +15,12 @@ export function selectedClips(s: EditorState): { track: Track; clip: Clip }[] {
   return p.tracks.flatMap((track) => track.clips.filter((c) => want.has(c.id)).map((clip) => ({ track, clip })));
 }
 
-/** The clip under the playhead on a track: the one a split at the playhead would cut. */
+/** The clip shown at a frame on a track. */
+export function clipOn(t: Track, frame: number): Clip | undefined {
+  return t.clips.findLast((c) => c.start <= frame && frame < c.start + c.length);
+}
+
+/** The clip a split at the playhead would cut: not one that starts right there. */
 export function clipAt(t: Track, frame: number): Clip | undefined {
   const hits = t.clips.filter((c) => c.start < frame && frame < c.start + c.length);
   return hits[hits.length - 1];

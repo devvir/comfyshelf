@@ -37,8 +37,9 @@ projects are behind the last button of the tab bar.
   played it is prepared, which takes a moment.
 - **Settings**, on the right: the settings of what you selected. With nothing selected, it shows the project's size
   and frame rate.
-- **Timeline**, at the bottom: one row per track, with pictures of each clip along it. Click the ruler to move the
-  playhead. Drag a clip to move it, or drag its edges to trim it.
+- **Timeline**, at the bottom: one row per track, with pictures of each clip along it. The red line is
+  the playhead. Click anywhere to put it there, or drag it from any point along the line. Click a clip to select it.
+  Drag a clip to move it, or drag its edges to trim it.
 
 Video tracks higher in the list are drawn over the ones below. A video clip plays its own sound; audio tracks hold
 sound alone.
