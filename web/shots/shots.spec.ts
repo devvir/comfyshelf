@@ -146,6 +146,13 @@ test('editor', async ({ page }) => {
   for (const i of [0, 1, 2]) await picker.locator('[aria-pressed]').nth(i).click();
   await picker.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.locator('img.reel-frame')).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Add at the playhead' }).click();
+  await page.getByRole('menuitem', { name: 'Title' }).click();
+  const words = page.getByRole('textbox', { name: 'Text' });
+  await words.fill('The lake at dusk');
+  await words.blur();
+  await page.waitForTimeout(1500);
+  await expect(page.locator('.reel-screen .reel-spinner')).toHaveCount(0, { timeout: 20_000 });
   await shot(page, 'editor');
 });
 
