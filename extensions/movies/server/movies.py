@@ -226,7 +226,8 @@ def direct(id: int, model: str | None = None, scene: int | None = None, wish: st
     if scene is None:
         if not m["story"].strip():
             raise Refused("Write the story first.")
-        text, length = m["story"].strip(), 8000
+        text = m["story"].strip()
+        length = min(16000, 2500 + int(1.2 * len(text)))  # tokens: a script is several times its story, and room for more than it needs is memory taken
     else:
         s = next((s for s in scenes(m) if s["id"] == scene), None)
         if s is None:
