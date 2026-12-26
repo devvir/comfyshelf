@@ -17,7 +17,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import anatomy, canvas, comfy, nodes_needed, comfymeta, context, db, encoders, engine_files, extending, families, inpaint, jobqueue, loading, made, may, media, orders, sending, templates, traits, users, workflow
+from .. import anatomy, canvas, comfy, nodes_needed, comfymeta, context, converting, db, encoders, engine_files, extending, families, inpaint, jobqueue, loading, made, may, media, orders, sending, templates, traits, users, workflow
 from .. import graph as graph_mod
 from .. import schemas as S
 from ..states import IMG
@@ -150,7 +150,7 @@ def parts_for(frames: int | None, part: dict) -> int:
 
 def _together(wf: dict) -> dict | None:
     """A template that makes one result from several pictures: how many it takes ({min, max, names})."""
-    return ((wf.get("extra") or {}).get("shelf") or {}).get("together")
+    return templates.together(wf)
 
 
 def _groups(wf: dict, ids: list[int]) -> list[list[int]]:
@@ -174,6 +174,9 @@ def _for_file(c, wf: dict, iid: int, artifact: int | None = None, pictures: int 
     if both and spec and both["max"] > both["min"]:  # a loader for each picture
         from tools import templates as builder
         return builder.build(spec, _defs().get, pictures=max(1, min(both["max"], pictures)))[1]
+    if both and not spec:  # drawn with a loader for the most it takes
+        loaders = sorted(n["id"] for n in wf["nodes"] if n["type"] == LOADERS["images"])
+        return converting.without(wf, set(loaders[max(1, pictures):]), _defs().get) if len(loaders) > pictures else wf
     if not part or not spec:
         return wf
     path = _path_of(c, iid, artifact)
@@ -338,7 +341,7 @@ def _randomized(sub: dict, name: str, defs) -> bool:
     if not node:
         return False
     widget = node["inputs"][link["target_slot"]]["name"]
-    layout = canvas.widgets(defs(node["type"]) or {}, node.get("widgets_values"))
+    layout = canvas.laid(node, defs(node["type"]) or {})
     return any(w["name"] == "control_after_generate" and w.get("control_of") == widget and v == "randomize"
                for w, v in zip(layout, node.get("widgets_values") or []))
 

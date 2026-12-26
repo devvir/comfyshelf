@@ -1755,6 +1755,11 @@
       "title": "Name",
       "type": "string"
      },
+     "own": {
+      "default": false,
+      "title": "Own",
+      "type": "boolean"
+     },
      "page": {
       "anyOf": [
        {

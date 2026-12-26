@@ -110,3 +110,15 @@ def test_a_growing_list_of_inputs_counts_as_given():
     assert check(g, defs.get) == []
     g["1"]["inputs"] = {"expression": "a + 1"}
     assert check(g, defs.get) == ["ComfyMathExpression (1): needs values"]
+
+
+def test_what_a_packs_own_code_checks_is_left_to_comfyui():
+    """ComfyUI takes a value that is not in the list when the pack fills the list on the page and checks it itself."""
+    d = {"input": {"required": {"style": [["pencil"], {}], "model": [["a.safetensors"], {}], "tags": ["COMBO", {"options": ["x", "y"], "multiselect": True}]}},
+         "output": [], "python_module": "custom_nodes.somebody"}
+    job = lambda **v: {"1": {"class_type": "N", "inputs": {"style": "pencil", "model": "a.safetensors", "tags": {"__value__": ["x", "y"]}, **v}}}  # noqa: E731
+    assert check(job(style="ink"), lambda _: d) == []
+    assert check(job(model="b.safetensors"), lambda _: d)  # a model file that is not there is still said before queueing
+    own = {**d, "python_module": "nodes"}
+    assert check(job(), lambda _: own) == [] and check(job(style="ink"), lambda _: own)
+    assert check(job(tags={"__value__": ["x", "z"]}), lambda _: own)

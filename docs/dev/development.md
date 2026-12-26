@@ -1,7 +1,7 @@
 ---
 title: Developing ComfyShelf
 group: Developers
-order: 91
+order: 90
 ---
 
 # Developing ComfyShelf
@@ -101,6 +101,10 @@ cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot 
 
 ### Adding things (each is one new file, nothing else changes)
 
+This table is for ComfyShelf's own source: most of these files are found when the images are built. Without the source,
+you can add [templates](templates.md), [modules of image attributes](modules.md), prompt helper styles and ComfyUI node
+packs.
+
 | To add | Write |
 |---|---|
 | An API area | `app/routes/<name>.py` with `router = APIRouter(dependencies=[may.anyone])`; a route for members or root only adds `dependencies=[may.member]` or `[may.root]` (`app/may.py`) |
@@ -119,7 +123,7 @@ cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot 
 | A model source | `app/sources/<name>.py` with `SOURCE = Source(id, label, search)`; it shows in Settings and in every model search |
 | A place New task's workflows come from | `app/choosing/<name>.py` with `ORDER`, `takes(ask)` and `offer(ask)` (`app/choosing/_base.py`): the requests that are its own, and the workflows it has for them |
 | A way to tell what a model file is | `app/traits/<name>.py` with `SOURCE = <a Source>` (`app/traits/_base.py`): its rank, and what it can say of a file. The first source that knows wins |
-| A template | a workflow `.json` in `templates/` (a subfolder is a group; a same-name picture its thumbnail), or in the data folder's `templates/` for yours. A shipped multi-stage template is best written as `tools/template_specs/<group>/<name>.py` (a `SPEC` and `build(b)` from the shared parts in `_parts.py`), then built with `python -m tools.templates`, which packs all but Basics into one subgraph (`tools/subgraphs.py`: a new kind of setting on the box is one entry in `EXPOSED`) |
+| A template | a workflow `.json` in `templates/` (a subfolder is a group; a same-name picture its thumbnail), or in the data folder's `templates/` for yours (see [templates.md](templates.md)). A shipped multi-stage template is best written as `tools/template_specs/<group>/<name>.py` (a `SPEC` and `build(b)` from the shared parts in `_parts.py`), then built with `python -m tools.templates`, which packs all but Basics into one subgraph (`tools/subgraphs.py`: a new kind of setting on the box is one entry in `EXPOSED`) |
 | A type of image attribute | `app/attributes/types/<id>.py` with `TYPE = Type(...)`, and `web/src/features/attributes/types/<id>.tsx` exporting `ui: TypeUI` (its filter and editor) |
 | A module of image attributes (shipped with the app) | `app/attributes/modules/<id>.py` with `MODULE = Module(...)`; its own look, if any, in `web/src/features/attributes/modules/<id>.tsx` |
 | A module of image attributes (installed) | a .zip with `manifest.json`, `server.py`, optionally `page.js`: see [modules.md](modules.md) |

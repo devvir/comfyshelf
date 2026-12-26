@@ -105,6 +105,12 @@ def on(name: str) -> Callable[[Listener], Listener]:
     return add
 
 
+def forget(module: str) -> None:
+    """The listeners a module of code added, taken off: it is about to be run again, or is gone."""
+    for name, fns in _listeners.items():
+        _listeners[name] = [fn for fn in fns if getattr(fn, "__module__", None) != module]
+
+
 def emit(event: str, profile: int | None = None, /, **data: Any) -> None:
     """That something happened (once it is saved). Returns at once: the listeners run on the events thread."""
     if event not in EVENTS:

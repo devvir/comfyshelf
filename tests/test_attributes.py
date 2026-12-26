@@ -158,6 +158,47 @@ print("ok")
     assert r.stdout.strip() == "ok"
 
 
+def test_an_installed_modules_code_runs_once_and_its_own_types_are_known_to_it(tmp_path):
+    """A module's code asks for the types while they are being read. It ran again and again until Python gave up, its
+    listeners were added at every settings change, and a number type of its own had no ranges."""
+    import subprocess
+    import sys
+    from pathlib import Path
+    d = tmp_path / "data" / "modules" / "heat"
+    d.mkdir(parents=True)
+    (d / "manifest.json").write_text('{"id": "heat", "label": "Heat"}')
+    (d / "server.py").write_text("""
+import builtins
+from app import events
+from app.attributes import Module, Type, all_types
+from app.attributes.kit import attribute
+builtins.RUNS = getattr(builtins, "RUNS", 0) + 1
+TYPES = [Type("degrees", "Degrees", "number", match="number", ranged=True)] if WITH_TYPE else []
+MODULE = Module("heat", "Heat", attributes=(attribute("heat", "Heat", "degrees" if WITH_TYPE else "number"),))
+@events.on("image.arrived")
+def heard(e): pass
+""")
+    code = """
+import builtins, os, sys
+from app import attributes, context, events
+builtins.WITH_TYPE = sys.argv[1] == "1"
+from app import db
+db.init(context.settings.data_dir / "x.sqlite")
+attributes.reload()
+builtins.RUNS = 0
+attributes.reload()
+assert builtins.RUNS == 1 + builtins.WITH_TYPE, builtins.RUNS
+assert "heat_ranges" in [p.name for p in attributes.get("heat").hooks.params], attributes.get("heat").hooks.params
+assert len([f for f in events._listeners["image.arrived"] if f.__name__ == "heard"]) == 1
+print("ok")
+"""
+    import os
+    for own in "01":
+        env = {**os.environ, "APP_DATA_DIR": str(tmp_path / "data"), "SCAN_DIRS": str(tmp_path / "images")}
+        r = subprocess.run([sys.executable, "-c", code, own], cwd=Path(__file__).resolve().parent.parent, env=env, capture_output=True, text=True, timeout=60)
+        assert r.returncode == 0 and r.stdout.strip() == "ok" and "Recursion" not in r.stderr, r.stderr[-2000:]
+
+
 def test_a_module_link_is_https_wherever_it_leads():
     """The download follows a redirect to https only, and refuses a link that is not https before asking."""
     import urllib.error

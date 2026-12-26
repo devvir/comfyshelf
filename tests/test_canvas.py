@@ -326,3 +326,38 @@ def test_a_growing_list_opens_with_a_socket_per_entry_and_runs_as_it_was():
     assert [(i["name"], i["type"], i["link"] is not None) for i in math["inputs"]] == [("values.a", "FLOAT,INT,BOOLEAN", True), ("values.b", "FLOAT,INT,BOOLEAN", True)]
     back = canvas.to_api(wf, DEFS.get)
     assert back["3"]["inputs"]["values.a"] == ["1", 0] and back["3"]["inputs"]["values.b"] == ["2", 0]
+
+
+# a node of somebody else's pack, whose page code makes the field "pad" (its type is known to the pack alone)
+PACK = {"name": "Pad", "python_module": "custom_nodes.pads", "output": ["STRING"], "output_name": ["STRING"],
+        "input_order": {"required": ["before", "pad", "after"], "optional": ["a"]},
+        "input": {"required": {"before": ["INT", {"default": 1}], "pad": ["PAD", {"default": {"x": 0.5}}], "after": ["INT", {"default": 2}]},
+                  "optional": {"a": ["STRING", {"forceInput": True}]}}}
+
+
+def _with_pack(name):
+    return PACK if name == "Pad" else defs(name)
+
+
+def test_a_field_only_its_pack_knows_keeps_its_value_and_its_place():
+    """What ComfyUI's page writes for such a node: a value per field in order, and no socket for the field."""
+    n = node(1, "Pad", [11, {"x": 0.1}, 22], [{"name": "a", "type": "STRING", "link": None}], [{"name": "STRING", "type": "STRING", "links": []}])
+    wf = {"last_node_id": 1, "last_link_id": 0, "version": 0.4, "nodes": [n], "links": [], "groups": [], "config": {}, "extra": {}}
+    job = to_api(wf, _with_pack)
+    assert job["1"]["inputs"] == {"before": 11, "pad": {"x": 0.1}, "after": 22}
+    back = to_workflow(job, _with_pack)["nodes"][0]
+    assert back["widgets_values"] == [11, {"x": 0.1}, 22] and [i["name"] for i in back["inputs"]] == ["a"]
+
+
+def test_an_input_its_file_lists_as_a_socket_is_no_field():
+    n = node(1, "Pad", [11, 22, 33], [{"name": "pad", "type": "PAD", "link": None}])
+    assert [w["name"] for w in canvas.laid(n, PACK)] == ["before", "after"]
+    with pytest.raises(CanvasError):  # a value nobody can place is never sent to another field
+        canvas.widget_values(n, PACK)
+
+
+def test_a_new_node_has_a_field_for_a_type_no_node_gives():
+    made = canvas.gives({**DEFS, "Pad": PACK})
+    assert canvas.own_fields(PACK, made) == ["pad"] and canvas.own_fields(PACK, made | {"PAD"}) == []
+    # of the nodes known here, only one asks for a type nobody gives (of a pack that is not installed): nothing could be wired to it
+    assert {k for k, d in DEFS.items() if canvas.own_fields(d, made)} == {"ImpactIPAdapterApplySEGS"}

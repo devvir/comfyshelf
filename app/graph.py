@@ -15,6 +15,8 @@ import copy
 from dataclasses import dataclass
 from typing import Any, Callable
 
+from . import media
+
 Defs = Callable[[str], "dict | None"]  # a node's definition, None when ComfyUI doesn't have it (comfy.Client.node)
 
 # custom node packs: where a node ComfyUI lacks comes from
@@ -188,6 +190,12 @@ def _moved(file: str, opts: list) -> bool:
     return families.present(file, [str(o) for o in opts])
 
 
+def _from_a_pack(d: dict) -> bool:
+    """Whether a node comes from a pack somebody else made (not ComfyUI's own, nor ComfyShelf's)."""
+    module = str(d.get("python_module") or "")
+    return module.startswith("custom_nodes.") and not module.startswith("custom_nodes.comfyshelf")
+
+
 def check(graph: dict, defs: Defs) -> list[str]:
     """What ComfyUI would refuse in this graph, in a few words each (none: fine)."""
     out, seen = [], {}
@@ -229,6 +237,12 @@ def check(graph: dict, defs: Defs) -> list[str]:
             if opts is not None and any(o.get(u) for u in UPLOADS):
                 continue  # a file in the input folder: sent with the job (uploaded just before), ComfyUI checks it
             if opts is not None:
+                if isinstance(v, dict) and isinstance(v.get("__value__"), list):  # a list where several can be picked
+                    v = next((x for x in v["__value__"] if x not in opts), None)
+                    if v is None:
+                        continue
+                if _from_a_pack(d) and not (isinstance(v, str) and v.lower().endswith(media.MODEL_EXT)):
+                    continue  # its page code may fill the list, and the pack then checks the value: ComfyUI's to say
                 if v not in opts and str(v) not in [str(o) for o in opts] and not (isinstance(v, str) and "." in v and _moved(v, opts)):
                     out.append(f"{_title(nid, n)}: {k} {v} isn't in ComfyUI" if isinstance(v, str) and "." in v
                                else f"{_title(nid, n)}: {k} can't be {v}")

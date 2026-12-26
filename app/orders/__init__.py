@@ -128,7 +128,19 @@ def _part(c, oid: int) -> bool:
     o = c.execute("SELECT * FROM orders WHERE id = ?", (oid,)).fetchone()
     if o is None:
         return True
-    kind, request, sources = _kind(o["kind"]), json.loads(o["request"]), json.loads(o["sources"])
+    try:
+        kind = _kind(o["kind"])
+    except ModuleNotFoundError as e:  # asked of a version (or an extension) that had it: dropped, or nothing after it would be added
+        if e.name != f"{__name__}.{o['kind']}":
+            raise
+        log.warning("order %s is of a kind there is no more: %s", oid, o["kind"])
+        lost = o["total"] - o["done"]
+        c.execute("DELETE FROM orders WHERE id = ?", (oid,))
+        c.commit()
+        events.emit("order.done", o["profile"], user=o["user"], sent=0, skipped=0, failed=lost, reasons=[f"{lost} × ComfyShelf can no longer make these jobs."])
+        events.emit("queue.changed", o["profile"])
+        return True
+    request, sources = json.loads(o["request"]), json.loads(o["sources"])
     by = getattr(kind, "multiple", lambda: 1)()
     n = max(1, _size.get(oid, 4) // by) * by
     part, began, over = sources[o["done"]:o["done"] + n], time.monotonic(), None

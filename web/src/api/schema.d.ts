@@ -4982,6 +4982,11 @@ export interface components {
             input: string | null;
             /** Name */
             name: string;
+            /**
+             * Own
+             * @default false
+             */
+            own?: boolean;
             /** Page */
             page?: string | null;
             /** Prompt */

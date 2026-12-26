@@ -40,6 +40,14 @@ def manifest(d: Path) -> dict | None:
     return m if isinstance(m, dict) and ID.match(str(m.get("id", ""))) and m["id"] == d.name else None
 
 
+def _stop(id: str) -> None:
+    """The module's code as it last ran, let go: its listeners too, or each settings change would add them again."""
+    from .. import events
+    name = f"comfyshelf_modules.{id}"
+    events.forget(name)
+    sys.modules.pop(name, None)
+
+
 def _run(d: Path, m: dict):
     """Its server.py, run as comfyshelf_modules.<id>."""
     path = d / "server.py"
@@ -53,32 +61,38 @@ def _run(d: Path, m: dict):
     return mod
 
 
-def load(off: set[str] = frozenset()) -> tuple[list[Module], list[Type], dict[str, dict]]:
-    """Every installed module's MODULE and TYPES, and its manifest (a module whose code fails is left out, logged).
-    A module switched off is listed (to switch it on again), its code not run."""
+def load(off: set[str], types: dict[str, Type]) -> tuple[list[Module], dict[str, dict]]:
+    """Every installed module's MODULE, and its manifest (a module whose code fails is left out, logged). Its TYPES
+    are added to those known (types); one of the app's stays the app's. A module switched off is listed (to switch it on
+    again), its code not run."""
     root = folder()
-    modules, types, found = [], [], {}
+    modules, found = [], {}
     for d in sorted(root.iterdir()) if root and root.is_dir() else []:
         m = manifest(d) if d.is_dir() else None
         if not m:
             continue
+        _stop(m["id"])
         if m["id"] in off:
             found[m["id"]] = {**m, "page": (d / "page.js").is_file()}
             modules.append(Module(m["id"], m.get("label") or m["id"]))
             continue
         try:
             code = _run(d, m)
+            new = [t for t in getattr(code, "TYPES", ()) or () if isinstance(t, Type) and t.id not in types]
+            if new:  # its own attributes may be of these types: its code again, now that they are known
+                types.update({t.id: t for t in new})
+                _stop(m["id"])
+                code = _run(d, m)
         except Exception:  # noqa: BLE001 - a module's mistake leaves that module out, not the app
             log.exception("module %s left out", m["id"])
             continue
         found[m["id"]] = {**m, "page": (d / "page.js").is_file()}
-        types += list(getattr(code, "TYPES", ()) or ())
         mod = getattr(code, "MODULE", None)
         if isinstance(mod, Module):
             modules.append(Module(m["id"], mod.label or m.get("label") or m["id"], mod.attributes))
         elif not getattr(code, "TYPES", None):
             modules.append(Module(m["id"], m.get("label") or m["id"]))
-    return modules, types, found
+    return modules, found
 
 
 class _HttpsOnly(urllib.request.HTTPRedirectHandler):
@@ -160,7 +174,7 @@ def remove(id: str) -> bool:
     if not root or not ID.match(id) or not (root / id).is_dir():
         return False
     shutil.rmtree(root / id)
-    sys.modules.pop(f"comfyshelf_modules.{id}", None)
+    _stop(id)
     return True
 
 

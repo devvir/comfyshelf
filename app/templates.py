@@ -10,7 +10,8 @@ the video memory it needs (vram, in GB), and the steps it keeps as artifacts (th
 shows them on the template's page. A template that works on one picture or video says so, applies_to ("images" or
 "videos") with its name in the menu: the Enhance menu of a picture or video of that kind lists it (routes/applying.py).
 keeps_source: the file it started from becomes an artifact of the result, out of the gallery (Extend a video). together: {min, max, names}: it makes one result from that many
-pictures picked together (Convert to video), each in a loader of its own, named so (Picture 1... when names has none). scenes: it makes the scenes of a film too (app/films.py)."""
+pictures picked together (Convert to video), each in a loader of its own, named so (Picture 1... when names has none): draw it with
+a loader for the most it takes, and those a job has no picture for are left out. scenes: it makes the scenes of a film too (app/films.py)."""
 from __future__ import annotations
 
 import json
@@ -31,6 +32,19 @@ def _title(stem: str) -> str:
     return re.sub(r"[_-]+", " ", stem).strip().capitalize()
 
 
+def together(wf: dict) -> dict | None:
+    """How many pictures a template makes one result from ({min, max, names, tag}): never more than it has loaders
+    for, unless the app builds it anew with a loader for each (its spec)."""
+    meta = (wf.get("extra") or {}).get("shelf") or {}
+    both = meta.get("together")
+    if not both:
+        return None
+    if meta.get("spec"):
+        return both
+    have = sum(n.get("type") == "LoadImage" for n in wf.get("nodes") or [])
+    return {**both, "min": min(both["min"], have), "max": min(both["max"], have)}
+
+
 def index() -> list[dict]:
     """Groups like ComfyUI's index ({title, templates: [{name, title, description, tags, path, thumb}]})."""
     groups: list[dict] = []
@@ -39,8 +53,9 @@ def index() -> list[dict]:
         for f in sorted(root.rglob("*.json"), key=lambda f: (len(f.relative_to(root).parts), str(f).lower())) if root.is_dir() else []:
             rel = f.relative_to(root)
             try:
-                meta = (json.loads(f.read_text()).get("extra") or {}).get("shelf") or {}
-            except (OSError, ValueError, AttributeError):
+                wf = json.loads(f.read_text())
+                meta, several = (wf.get("extra") or {}).get("shelf") or {}, together(wf)
+            except (OSError, ValueError, AttributeError, TypeError, KeyError):  # not one, or its card is not as it must be
                 continue
             pic = next((f.with_suffix(x) for x in PICS if f.with_suffix(x).is_file()), None)
             group = f"{title}: {_title(rel.parent.name)}" if rel.parent != Path(".") else title
@@ -50,7 +65,7 @@ def index() -> list[dict]:
                 "purpose": meta.get("purpose") or "", "stages": meta.get("stages") or [], "vram": meta.get("vram"),
                 "artifacts": meta.get("artifacts") or [],
                 **({"applies_to": meta["applies_to"], "menu": meta.get("menu") or meta.get("title") or _title(f.stem),
-                    "keeps_source": bool(meta.get("keeps_source")), "together": meta.get("together"), "scenes": bool(meta.get("scenes"))} if meta.get("applies_to") else {}),
+                    "keeps_source": bool(meta.get("keeps_source")), "together": several, "scenes": bool(meta.get("scenes"))} if meta.get("applies_to") else {}),
                 "thumb": f"local:{rid}/{pic.relative_to(root).as_posix()}" if pic else None})
         groups += [{"title": g, "local": rid, "templates": ts} for g, ts in by_group.items()]
     return groups
@@ -75,6 +90,21 @@ class Taken(ValueError):
     """A template of that name exists, and the one saving may not replace it."""
 
 
+# what a template's card says that still holds for a changed copy of it. Not what the app builds the shipped one from
+# (its spec, its parts): a copy built anew from those would lose the changes
+KEPT = ("purpose", "stages", "vram", "tags", "artifacts", "tips", "points", "own_model")
+MENU = ("applies_to", "together", "scenes", "keeps_source")  # the menu it is listed in, and what it takes there
+
+
+def _card(shelf: dict, name: str, description: str) -> dict:
+    """The card of a template saved from the canvas: its name and description, and what it said before."""
+    out = {k: shelf[k] for k in KEPT if k in shelf}
+    if shelf.get("applies_to") and not (shelf.get("parts") or shelf.get("extends")):  # those are built for each video
+        out |= {k: shelf[k] for k in MENU if k in shelf}
+        out["menu"] = name  # beside the one it was made from, under its own name
+    return {**out, "title": name, "description": description or shelf.get("description") or ""}
+
+
 def save(name: str, workflow: dict, description: str = "", replace: bool = True) -> str:
     """The workflow kept as one of yours: its path. replace=False: a template of the same name is not replaced (the
     folder is everyone's on this machine: only root replaces what another saved)."""
@@ -83,7 +113,8 @@ def save(name: str, workflow: dict, description: str = "", replace: bool = True)
         raise ValueError("a name")
     root = roots()["mine"][1]
     root.mkdir(parents=True, exist_ok=True)
-    extra = dict(workflow.get("extra") or {}, shelf={"title": name.strip(), "description": description.strip()})
+    was = workflow.get("extra") or {}
+    extra = dict(was, shelf=_card(was.get("shelf") or {}, name.strip(), description.strip()))
     f = root / f"{stem}.json"
     if not replace and f.exists():
         raise Taken(f"A template named {name.strip()!r} already exists. Choose another name.")

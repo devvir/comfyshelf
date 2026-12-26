@@ -327,7 +327,7 @@ export function instancesAfterRun(wf: Workflow, defs: Record<string, NodeDef>, l
         const t = promotedTarget(def, p);
         const d = t && defs[t.node.type];
         if (!t || !d || !Array.isArray(t.node.widgets_values)) continue;
-        const layout = layoutOf(d, t.node.widgets_values, layouts[t.node.type] ?? []);
+        const layout = layoutOf(d, t.node.widgets_values, layouts[t.node.type] ?? [], t.node.inputs);
         const at = layout.findIndex(w => w.name === t.input), ctl = layout.findIndex(w => w.name === 'control_after_generate' && w.control_of === t.input);
         if (at < 0 || ctl < 0 || p.index >= out.length) continue;
         out[p.index] = controlled(out[p.index], t.node.widgets_values[ctl], layout[at].spec ?? null);

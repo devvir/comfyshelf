@@ -17,7 +17,7 @@ from typing import Any
 
 from . import canvas, templates
 from .graph import is_link
-from .canvas import SUB_IN, _links, promoted_index, subgraphs, widgets
+from .canvas import SUB_IN, _links, laid, promoted_index, subgraphs
 
 Defs = canvas.Defs
 ROUNDS = 4  # a choice that brings other fields (a dynamic combo) is set first, its fields in the next round
@@ -52,7 +52,7 @@ def _put(node: dict, d: dict | None, name: str, value: Any) -> bool:
     if d is None:
         return False
     vals = node.get("widgets_values")
-    ws = widgets(d, vals if isinstance(vals, list) else None)
+    ws = laid(node, d)
     if isinstance(vals, dict):
         vals[name] = value
         return True
@@ -62,7 +62,7 @@ def _put(node: dict, d: dict | None, name: str, value: Any) -> bool:
     if len(vals) < len(ws):
         vals += [w["default"] if "default" in w else canvas._default(w["spec"]) if w.get("spec") else None for w in ws[len(vals):]]
     at = next((i for i, w in enumerate(ws) if w["prompt"] and w["input"] == name), None)
-    if at is None or at >= len(vals):
+    if at is None or len(vals) != len(ws):  # (fields nobody can tell apart: a value would go to the wrong one)
         return False
     vals[at] = value
     node["widgets_values"] = vals

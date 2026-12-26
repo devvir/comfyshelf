@@ -48,7 +48,7 @@ def choose(wf: dict, defs, source: dict | None, default=None, book: traits.Book 
     slots = []  # (file, the engine's files for that input)
     for n in converting.nodes_of(wf):
         d = defs(n.get("type")) or {}
-        for w, v in zip(canvas.widgets(d, n.get("widgets_values")), n.get("widgets_values") or []):
+        for w, v in zip(canvas.laid(n, d), n.get("widgets_values") or []):
             spec = w.get("spec")
             if isinstance(v, str) and v.lower().endswith(MODEL_FILE) and w.get("input") and spec and canvas._spec_type(spec) == "COMBO":
                 have = spec[0] if isinstance(spec[0], list) else canvas._spec_options(spec).get("options") or []

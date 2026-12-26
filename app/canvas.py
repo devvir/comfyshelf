@@ -22,7 +22,12 @@ Defs = Callable[[str], "dict | None"]
 NEVER, BYPASS = 2, 4  # node modes: muted, bypassed
 # nodes that live only on the page (PrimitiveString, PrimitiveInt... are real nodes ComfyUI runs)
 VIRTUAL = {"Reroute", "PrimitiveNode", "Note", "MarkdownNote", "SetNode", "GetNode"}
-WIDGET_TYPES = {"INT", "FLOAT", "STRING", "BOOLEAN", "COMBO"}
+# the types ComfyUI's own page makes a field for (its ComfyWidgets)
+WIDGET_TYPES = {"INT", "FLOAT", "STRING", "BOOLEAN", "MARKDOWN", "COMBO", "IMAGEUPLOAD", "COLOR", "IMAGECOMPARE", "BOUNDING_BOX", "CHART", "GALLERIA",
+                "PAINTER", "COMPOSITOR", "TEXTAREA", "CURVE", "RANGE", "VIDEO_EDIT", "RESOLUTION_PREVIEW", "BOUNDING_BOXES", "LIGHT_INFO_PREVIEW", "COLORS"}
+# types that are always wired: never a pack's own field
+SOCKETS = {"*", "MODEL", "CLIP", "VAE", "CONDITIONING", "LATENT", "IMAGE", "MASK", "AUDIO", "VIDEO", "SAMPLER", "SIGMAS", "NOISE",
+           "GUIDER", "CONTROL_NET", "CLIP_VISION", "CLIP_VISION_OUTPUT", "STYLE_MODEL", "UPSCALE_MODEL"}
 CONTROL = ("fixed", "increment", "decrement", "randomize")
 
 
@@ -116,6 +121,51 @@ def widgets(d: dict, values: list | None = None, picks: dict | None = None) -> l
         if _is_widget(spec):
             _add(out, name, spec, values, "", picks)
     return out
+
+
+def with_own(ws: list[dict], d: dict, names: list[str]) -> list[dict]:
+    """A layout with these inputs as fields too, each at its place among the node's inputs."""
+    specs = input_specs(d)
+    at = {name: i for i, (name, _) in enumerate(specs)}
+    out = list(ws)
+    for name in names:
+        # before the first field of an input after it (a field the page adds beside another stays with it)
+        before = next((i for i, w in enumerate(out) if w["input"] and at.get(w["input"].split(".")[0], -1) > at[name]), len(out))
+        out.insert(before, {"name": name, "input": name, "prompt": True, "spec": dict(specs)[name], "own": True})
+    return out
+
+
+def own_fields(d: dict, made: set[str]) -> list[str]:
+    """The inputs of a node that a pack's own page code must make fields for: their type is one that no node gives
+    (made: every type a node of this engine gives), so nothing could be wired to them."""
+    must = (d.get("input") or {}).get("required") or {}  # an optional one of such a type is usually given by a pack that is not installed
+    return [name for name, spec in _own(d) if name in must and _spec_type(spec).isidentifier() and _spec_type(spec) not in made]
+
+
+def _own(d: dict) -> list[tuple[str, list]]:
+    """The inputs of a node that may be fields of a pack's own."""
+    return [] if d.get("name") in PAGE_WIDGETS else [
+        (name, spec) for name, spec in input_specs(d) if not _is_widget(spec) and not _spec_options(spec).get("forceInput")
+        and _spec_type(spec) not in SOCKETS and not _spec_type(spec).startswith("COMFY_")]
+
+
+def gives(defs: dict) -> set[str]:
+    """Every type the nodes of an engine give."""
+    return {t for d in defs.values() for o in d.get("output") or [] if isinstance(o, str) for t in o.split(",")}
+
+
+def laid(n: dict, d: dict) -> list[dict]:
+    """The fields of a node in a workflow file (widgets), with those a pack's own page code makes (a type only the
+    pack knows). The file tells them: it has a value more for each, and does not list them among the node's sockets."""
+    vals = n.get("widgets_values")
+    if isinstance(vals, dict):
+        return with_own(widgets(d), d, [name for name, _ in _own(d) if name in vals])
+    ws = widgets(d, vals if isinstance(vals, list) else None)
+    if not isinstance(vals, list) or len(vals) <= len(ws):
+        return ws
+    sockets = {x.get("name") for x in n.get("inputs") or [] if not x.get("widget")}
+    own = [name for name, _ in _own(d) if name not in sockets]
+    return with_own(ws, d, own) if own and len(ws) + len(own) <= len(vals) else ws
 
 
 # ---------------------------------------------------------------- wildcards ({a|b}), as the page picks them
@@ -438,7 +488,7 @@ class _Graph:
 def widget_values(n: dict, d: dict) -> dict[str, Any]:
     """A node's widget values by input name (those sent in a job), from its widgets_values."""
     vals = n.get("widgets_values")
-    ws = widgets(d, vals if isinstance(vals, list) else None)
+    ws = laid(n, d)
     if isinstance(vals, dict):  # some packs save them by name
         return {w["input"]: vals[w["name"]] for w in ws if w["prompt"] and w["name"] in vals}
     vals = vals or []
@@ -560,7 +610,7 @@ def file_outputs(workflow: dict, defs: Defs, given: dict | None = None) -> dict:
             continue
         values = n.get("widgets_values")
         if isinstance(values, list):
-            at = next((i for i, w in enumerate(widgets(d, values)) if w["input"] == PREFIX), None)
+            at = next((i for i, w in enumerate(laid(n, d)) if w["input"] == PREFIX), None)
             if at is not None and at < len(values) and isinstance(values[at], str):
                 values[at] = PLAIN
         if given is not None:
@@ -643,6 +693,8 @@ def to_workflow(graph: dict, defs: Defs) -> dict:
         values = []
         picks = {k: unwrap(v) for k, v in given.items() if isinstance(v, str)}  # a dynamic combo's choice: its own fields
         layout = widgets(d, None, picks)
+        wired = {k for k, v in given.items() if isinstance(v, list) and len(v) == 2 and str(v[0]) in graph}
+        layout = with_own(layout, d, [name for name, _ in _own(d) if name in given and name not in wired])  # a value and no wire: a pack's own field
         for w in layout:
             if w["prompt"]:
                 v = given.get(w["input"])

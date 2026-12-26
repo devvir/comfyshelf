@@ -4,6 +4,7 @@ to video on a family's models ("kind:i2v?family=wan"); each picture goes in the 
 (choosing/template.py)."""
 from __future__ import annotations
 
+import copy
 import json
 import os
 import time
@@ -43,6 +44,32 @@ def own_model(wf: dict) -> str | None:
 def nodes_of(wf: dict) -> list[dict]:
     """Every node of a workflow file, its subgraphs' too."""
     return [*(wf.get("nodes") or []), *(n for s in (wf.get("definitions") or {}).get("subgraphs") or [] for n in s.get("nodes") or [])]
+
+
+def without(wf: dict, ids: set, defs) -> dict:
+    """The workflow without these nodes (of its top level), nor those that cannot work without what they gave."""
+    from . import canvas
+    wf, gone = copy.deepcopy(wf), set(ids)
+    links = canvas._links(wf)
+    while True:
+        cut = {k for k, l in links.items() if l["origin_id"] in gone or l["target_id"] in gone}
+        lost = set()
+        for n in wf["nodes"]:
+            must = ((defs(n.get("type")) or {}).get("input") or {}).get("required") or {}
+            if n["id"] not in gone and any(x.get("link") in cut and x.get("name") in must for x in n.get("inputs") or []):
+                lost.add(n["id"])
+        if not lost:
+            break
+        gone |= lost
+    wf["nodes"] = [n for n in wf["nodes"] if n["id"] not in gone]
+    wf["links"] = [l for l in wf.get("links") or [] if (l[0] if isinstance(l, list) else l["id"]) not in cut]
+    for n in wf["nodes"]:
+        for x in n.get("inputs") or []:
+            if x.get("link") in cut:
+                x["link"] = None
+        for x in n.get("outputs") or []:
+            x["links"] = [k for k in x.get("links") or [] if k not in cut]
+    return wf
 
 
 def own_models(wf: dict) -> list[str]:

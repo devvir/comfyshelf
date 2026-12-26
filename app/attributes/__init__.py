@@ -222,16 +222,16 @@ def _defined() -> list[Module]:
 _installed: dict[str, dict] = {}  # installed modules' manifests (installed.py), by id
 
 
-def _from_folder(off: set[str]) -> tuple[list[Module], list[Type]]:
+def _from_folder(off: set[str], types: dict[str, Type]) -> list[Module]:
     """The modules root installed (the data folder's modules/), once the database is open; those switched off
-    without running their code."""
+    without running their code. The types they bring are added to these."""
     global _installed
     from .. import db
     if db._path is None:
-        return [], []
+        return []
     from . import installed
-    mods, types, _installed = installed.load(off)
-    return mods, types
+    mods, _installed = installed.load(off, types)
+    return mods
 
 
 def installed_modules() -> dict[str, dict]:
@@ -240,16 +240,23 @@ def installed_modules() -> dict[str, dict]:
     return dict(_installed)
 
 
+_while = threading.local()  # .types: the types known so far, for the code run while this thread reads the registry
+
+
 def _load_all() -> None:
     """Every type and module there is (those switched off left out), each attribute checked against its type."""
+    outer = getattr(_while, "types", None)  # (opening the database can read the attributes in the middle of this)
+    _while.types = {t.id: t for t in _load(f"{__name__}.types", "TYPE")}
+    try:
+        _read(_while.types)
+    finally:
+        _while.types = outer
+
+
+def _read(types: dict[str, Type]) -> None:
     global _types, _modules, _attrs, _off, _every, _attrs_off
-    types = {t.id: t for t in _load(f"{__name__}.types", "TYPE")}
     off, attrs_off = _switches()
-    theirs, their_types = _from_folder(off)
-    for t in their_types:
-        if isinstance(t, Type) and t.id not in types:  # a type of the app's stays the app's
-            types[t.id] = t
-    _types = types  # known before the attributes root defined are read: they are checked against them
+    theirs = _from_folder(off, types)
     extra = _defined()
     modules = sorted([*_load(f"{__name__}.modules", "MODULE"), *extra, *theirs], key=lambda m: (not m.builtin, m.id))
     _off = {m.id for m in modules if m.id in off and not m.required}
@@ -322,6 +329,9 @@ def attributes_off() -> set[str]:
 
 
 def all_types() -> dict[str, Type]:
+    now = getattr(_while, "types", None)  # asked by what is being read: an installed module's code, a definition of root's
+    if now is not None:
+        return now
     if _types is None:
         load()
     return _types  # type: ignore[return-value]

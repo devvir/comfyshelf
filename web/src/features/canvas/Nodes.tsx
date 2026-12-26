@@ -6,7 +6,7 @@ import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Handle, NodeResizeControl, NodeResizer, Position, ResizeControlVariant, useUpdateNodeInternals, type NodeProps } from '@xyflow/react';
 import { useCanvasNodes } from '../../api/queries';
 import { Button, IconButton, showMenuAt, TextArea, TitleEdit, toastError } from '../../ui';
-import { BYPASSED, DYNAMIC_COMBO, inputSpecs, layoutOf, linkOf, MUTED, setNode, setValue, setWidget, specOpts, specType, wh, type CanvasWidget, type NodeDef, type Slot, type Spec, type SubIO, type WfNode, type Workflow } from './doc';
+import { BYPASSED, DYNAMIC_COMBO, inputSpecs, layoutOf, tellsApart, linkOf, MUTED, setNode, setValue, setWidget, specOpts, specType, wh, type CanvasWidget, type NodeDef, type Slot, type Spec, type SubIO, type WfNode, type Workflow } from './doc';
 import { edit, useCanvas, type CanvasState } from './store';
 import { enter, groupMenu, ioMenu, nodeMenu, toggleFlag } from './menus';
 import { definitions, ioSpec, promoted, type Promoted } from './subgraph';
@@ -164,7 +164,7 @@ function Sockets({ ins, outs }: { ins: Slot[]; outs: Slot[] }) {
 
 function EngineNode({ n, def, base, selected }: { n: WfNode; def: NodeDef; base: CanvasWidget[]; selected?: boolean }) {
   const values = Array.isArray(n.widgets_values) ? n.widgets_values : null;
-  const layout = layoutOf(def, values, base);
+  const layout = layoutOf(def, values, base, n.inputs), clear = !values || tellsApart(layout, values);
   const set = (id: number, i: number) => (v: unknown) => edit(wf => setValue(wf, id, i, v, def, base), `w:${id}:${i}`);
   const widgetInputs = new Set(layout.map(w => w.input).filter(Boolean) as string[]);
   const linked = new Set((n.inputs ?? []).filter(x => x.link != null).map(x => x.name));
@@ -178,7 +178,7 @@ function EngineNode({ n, def, base, selected }: { n: WfNode; def: NodeDef; base:
   return <Frame n={n} selected={selected} onFile={upload}>
     <Head n={n} title={n.title || def.display_name || n.type} />
     <Sockets ins={sockets} outs={outs} />
-    {values ? layout.map((w, i) => {
+    {values && clear ? layout.map((w, i) => {
       if (w.name === 'control_filter_list') return null;
       if (w.name === 'upload') return upload && <div key={i} className={s.widget}><span /><span className={s.buttons}>
         <Button className="nodrag" size="compact-xs" onClick={() => pickUpload(upload)}>Upload...</Button>
@@ -189,6 +189,8 @@ function EngineNode({ n, def, base, selected }: { n: WfNode; def: NodeDef; base:
       const control = !!w.input && next?.name === 'control_after_generate' && next.control_of === w.input && !linked.has(w.input);
       const field = (el: ReactNode) => control ? <Controlled value={values[i + 1]} onChange={set(n.id, i + 1)}>{el}</Controlled> : el;
       if (w.page && !spec) return <div key={i} className={s.widget}><label>{w.name}</label><span className="muted">This field cannot be shown in ComfyShelf.</span></div>;
+      if (w.own) return <div key={i} className={s.widget}><label title="This field can only be edited in ComfyUI.">{w.name}</label>
+        <code className="muted" title="This field can only be edited in ComfyUI.">{JSON.stringify(values[i])?.slice(0, 80)}</code></div>;
       return <div key={i} className={s.widget} data-linked={(w.input && linked.has(w.input)) || undefined}>
         {w.input && <Socket kind="in" id={`in:${w.input}`} type={spec ? specType(spec) : '*'} />}
         <label title={String((spec && specOpts(spec).tooltip) || w.name)}>{w.name.includes('.') ? w.name.split('.').pop() : w.name}</label>
@@ -260,7 +262,7 @@ function SubgraphNode({ n, sub, selected }: { n: WfNode; sub: Workflow; selected
     if (p.input) return ioSpec(sub, (sub.inputs ?? []).findIndex(y => y.name === p.input), defs, info?.widgets);
     const inner = sub.nodes.find(x => x.id === p.node), d = inner && defs?.[inner.type];
     if (!inner || !d) return null;
-    const layout = layoutOf(d, Array.isArray(inner.widgets_values) ? inner.widgets_values : null, info?.widgets[inner.type] ?? []);
+    const layout = layoutOf(d, Array.isArray(inner.widgets_values) ? inner.widgets_values : null, info?.widgets[inner.type] ?? [], inner.inputs);
     const at = layout.findIndex(w => w.name === p.name), spec = layout[at]?.spec;
     return spec ? { spec, value: Array.isArray(inner.widgets_values) ? inner.widgets_values[at] : undefined } : null;
   };

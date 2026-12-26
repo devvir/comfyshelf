@@ -13,6 +13,7 @@ class CanvasWidget(Out):
     control_of: str | None = None
     default: str | None = None
     page: str | None = None  # made by the page's own code (its kind: load3D, webcam...), not from the definition
+    own: bool = False        # a field only the node's own pack can draw (its type is known to nobody else)
 
 
 class CanvasNodes(Out):

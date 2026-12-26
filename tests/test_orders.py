@@ -207,3 +207,15 @@ def test_only_one_place_queues_the_jobs_of_library_files():
     from pathlib import Path
     root = Path(__file__).resolve().parent.parent / "app"
     assert [p.name for p in root.rglob("*.py") if "INSERT INTO submissions" in p.read_text() and p.parent.name != "migrations"] == ["sending.py"]
+
+
+def test_an_order_of_a_kind_there_is_no_more_does_not_stop_those_after_it(app):
+    from app import db, orders
+    c, ids, _fc = app
+    con = db.connect()
+    con.execute("INSERT INTO orders (kind, profile, sources, request, total, created_at) VALUES ('gone', 1, '[1, 2]', '{}', 2, 0)")
+    con.commit()
+    had = len(_line())
+    c.post("/api/gen/submit", json={"image_ids": ids[:6], "seed_mode": "list", "seed_spec": "77"})
+    _finish()
+    assert orders.left(con) == 0 and len(_line()) > had

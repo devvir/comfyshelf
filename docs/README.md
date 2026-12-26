@@ -41,5 +41,6 @@ The same pages are in the app, under Documentation in the menu.
 ## Developers
 
 - [Developing ComfyShelf](dev/development.md)
+- [Writing a template](dev/templates.md)
 - [Writing a module of image attributes](dev/modules.md)
 - [The video editor module](dev/video-editor.md)

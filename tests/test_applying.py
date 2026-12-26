@@ -4,7 +4,7 @@ import json
 import random
 from pathlib import Path
 
-from app import canvas
+from app import canvas, graph
 from app.routes import applying
 from tests.test_templates import DEFS
 
@@ -345,3 +345,35 @@ def test_a_template_for_several_pictures_has_a_loader_for_each_and_calls_them_as
         with pytest.raises(applying.HTTPException, match=says) as e:
             applying._groups(wf, ids)
         assert e.value.status_code == 422
+
+
+def test_a_template_drawn_with_a_loader_for_the_most_pictures_leaves_out_those_a_job_has_none_for(monkeypatch):
+    """Somebody's own template, which ComfyShelf cannot build anew: its unused loaders go, and what only they fed. They
+    kept the picture the template was saved with, and it was in the job."""
+    from types import SimpleNamespace
+    monkeypatch.setattr(applying, "_defs", lambda fresh=False: SimpleNamespace(get=DEFS))
+    ours = json.loads((ROOT / "Video" / "h3_reference_to_video.json").read_text())
+    drawn = applying._for_file(None, ours, 1, pictures=5)
+    drawn["extra"]["shelf"].pop("spec")
+    before = copy.deepcopy(drawn)
+    for many in (1, 3, 5):
+        theirs, built = (canvas.to_api(applying._for_file(None, wf, 1, pictures=many), DEFS, random.Random(0)) for wf in (drawn, ours))
+        kinds = lambda job: sorted(n["class_type"] for n in job.values())  # noqa: E731
+        assert kinds(theirs) == kinds(built) and kinds(theirs).count("LoadImage") == many
+        assert len(graph.check(theirs, DEFS)) == len(graph.check(built, DEFS))  # nothing left without what it needs
+    assert drawn == before
+    assert applying._together(drawn)["max"] == 5 and applying._together(ours)["max"] == 9  # never more than it has loaders for
+
+
+def test_a_template_saved_from_the_canvas_keeps_what_its_card_says(monkeypatch, tmp_path):
+    """Its menu, tips and pictures: a template can be made in the app. Not what the app builds the shipped one from."""
+    from app import templates
+    monkeypatch.setattr(templates, "roots", lambda: {"mine": ("Yours", tmp_path)})
+    ours = json.loads((ROOT / "Video" / "h3_reference_to_video.json").read_text())
+    templates.save("My cast", ours, "")
+    [t] = templates.index()[0]["templates"]
+    assert (t["title"], t["menu"], t["applies_to"], t["scenes"], t["together"]["max"]) == ("My cast", "My cast", "images", True, 2)
+    card = json.loads((tmp_path / "My cast.json").read_text())["extra"]["shelf"]
+    assert card["tips"] == ours["extra"]["shelf"]["tips"] and "spec" not in card
+    templates.save("Longer", json.loads((ROOT / "Video" / "wan22_fix_identity.json").read_text()))  # built for each video's length
+    assert "applies_to" not in next(t for t in templates.index()[0]["templates"] if t["title"] == "Longer")

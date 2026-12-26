@@ -1075,7 +1075,7 @@ def test_canvas_opens_saves_and_runs_a_workflow():
             assert len(wf["nodes"]) == 15 and wf["links"]
             nodes = c.get("/api/canvas/nodes").json()
             assert {"name": "control_after_generate", "input": None, "prompt": False, "control_of": "seed",
-                    "default": "randomize", "page": None} in nodes["widgets"]["KSampler"]
+                    "default": "randomize", "page": None, "own": False} in nodes["widgets"]["KSampler"]
             # a workflow's own node types alone: what the canvas shows it with before the whole list is in
             few = c.post("/api/canvas/nodes/of", json={"types": ["KSampler", "KSampler", "NoSuchNode"]}).json()
             assert list(few["nodes"]) == ["KSampler"] and few["nodes"]["KSampler"] == nodes["nodes"]["KSampler"]

@@ -18,6 +18,9 @@ with the search, or by dropping a link on the empty canvas. Every change can be 
 a subgraph and back, and a subgraph opens on a canvas of its own. A node that loads an image takes an upload and a
 painted mask.
 
+**Fields of a node pack's own.** Some packs draw fields that only their own code understands. Such a field is shown with
+its value and kept as it is, and the workflow runs with it. Open the workflow in ComfyUI to change it.
+
 **A job made from a template** opens as that template, with the job's own values in it: a box for each part of a
 long video, not every node of every part. Open a box to see its nodes. A job that no template makes any more, such
 as one with a LoRA added in New task, opens with every node laid out.
