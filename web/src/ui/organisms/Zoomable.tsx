@@ -6,7 +6,7 @@
 // finger pans the image first; pulled on past its edge, the same happens, and the image that comes in is whole.
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Button, IconButton } from '../atoms';
-import { keepSound, soundOn } from './media';
+import { keepSound, playFromStart, soundOn } from './media';
 import s from './Zoomable.module.css';
 
 const MAX = 8, STEP = 1.5;
@@ -62,6 +62,8 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full
     return () => { i.onload = null; };
   }, [zoomed, full, src, sharp]);
   const light = over?.src ?? src, show = !over && sharp ? sharp : light, small = over ? over.thumb : placeholder;
+  const starts = !!video && play.autoplay;
+  useEffect(() => { if (starts && img.current instanceof HTMLVideoElement) return playFromStart(img.current); }, [starts, show]);
   const [ready, setReady] = useState<string | null>(null);  // the picture that has loaded: the small one behind it is not needed any more
   const holder = small && ready !== light ? small : null;
   const report = () => {
@@ -251,7 +253,7 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full
         clearTimeout(single.current);
         if (e.detail === 1) single.current = setTimeout(onSingleClick, DBL_MS);
       }}>
-      {show && video ? <video ref={img as unknown as React.Ref<HTMLVideoElement>} key={show} src={show} controls loop={play.loop} autoPlay={play.autoplay}
+      {show && video ? <video ref={img as unknown as React.Ref<HTMLVideoElement>} key={show} src={show} controls loop={play.loop} preload="auto"
         muted={!soundOn()} playsInline style={imgStyle} data-main
         controlsList="nofullscreen"  // the page's full screen keeps its own buttons and keys (the next picture...); the browser's would not
         onVolumeChange={e => keepSound(e.currentTarget)} onLoadedMetadata={() => { apply(); onImgLoad?.(); }} />

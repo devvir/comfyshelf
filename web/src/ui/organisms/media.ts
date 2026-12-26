@@ -22,3 +22,32 @@ export const frameAt = (t: number, fps: number) => Math.max(0, Math.round(t * fp
 let sound = false;
 export const soundOn = () => sound;
 export const keepSound = (v: HTMLVideoElement) => { sound = !v.muted; };
+
+const AHEAD = 2;  // seconds loaded before it starts (the whole of a shorter one)
+const PATIENCE = 6000;  // a browser that loads no more until it is played (saving data)
+const LATE = 0.2;  // seconds in: the first frame shown was not the first one
+type Framed = { mediaTime: number };
+
+/** A video played from its first frame, once its start has loaded. The browser's own autoplay starts the clock while
+ *  there is nothing to show yet: the small picture stays, and the video turns up halfway through. Touched before it
+ *  starts, it is left alone. Returns what calls it off. */
+export function playFromStart(v: HTMLVideoElement): () => void {
+  const LOADS = ['loadeddata', 'progress', 'canplay', 'canplaythrough', 'suspend'], TOUCHED = ['play', 'seeking'];
+  let frame = 0;
+  const off = () => { LOADS.forEach(e => v.removeEventListener(e, look)); TOUCHED.forEach(e => v.removeEventListener(e, off)); clearTimeout(late); };
+  const start = () => {
+    off();
+    // all the same shown late (a slow decoder): again from the start, now that it is running
+    if ('requestVideoFrameCallback' in v) frame = v.requestVideoFrameCallback((_now: number, f: Framed) => { if (f.mediaTime > LATE && v.currentTime < v.duration) v.currentTime = 0; });
+    void v.play().catch(() => {});  // refused by the browser: it waits for its play button
+  };
+  const look = (e?: Event) => {
+    if (v.readyState < 2) return;
+    const ahead = v.buffered.length ? v.buffered.end(0) : 0;
+    if (v.readyState === 4 || ahead >= Math.min(AHEAD, v.duration || AHEAD) - 0.05 || e?.type === 'suspend' && v.readyState >= 3) start();
+  };
+  const late = setTimeout(start, PATIENCE);
+  LOADS.forEach(e => v.addEventListener(e, look)); TOUCHED.forEach(e => v.addEventListener(e, off));
+  look();
+  return () => { off(); if (frame) v.cancelVideoFrameCallback?.(frame); };
+}
