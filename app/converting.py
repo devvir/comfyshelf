@@ -179,7 +179,8 @@ def of_kind(kind: str, c=None) -> list[dict]:
                     continue
                 models = own_models(wf) if isinstance(wf, dict) else []
                 model, family = (models[0] if models else None), _family(models, book)
-                if family and not t.get("applies_to") and usable(wf):
+                own_window = t.get("applies_to") and not ((wf.get("extra") or {}).get("shelf") or {}).get("also_kind")
+                if family and not own_window and usable(wf):
                     found.setdefault(kind_of(wf), []).append({"path": t["path"], "title": t["title"], "model": model, "family": family, "usual": _usual(wf)})
         for ts in found.values():
             ts.sort(key=lambda t: not t["usual"])  # (the rest as they were)

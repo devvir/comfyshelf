@@ -132,6 +132,19 @@ The photograph you started from is kept as an artifact of the result. To try oth
 and choose **Enhance > Retry: Restore photograph**. The window opens with the settings of that try and works from the
 original again. The try you retried goes to the trash unless you choose to keep it.
 
+## Changing a picture with words
+
+Right-click a picture and choose **Enhance > Edit with words**. Write the change as a sentence, such as "make the
+jacket red" or "make it night, with the street lights on". The model redraws the picture with that change and keeps
+the rest.
+
+- Say what must stay the same, such as the face, the clothes and the background.
+- Ask for one change at a time. For a second change, edit the result.
+- The result is about one megapixel. Enlarge it afterwards from the same menu.
+
+The picture you started from is kept as an artifact of the result, and **Enhance > Retry: Edit with words** opens
+the window again with the words of that try.
+
 ## Automatic enhancement
 
 Tools > **Auto enhance** enhances the best new images without being asked. Each new image is judged once it has

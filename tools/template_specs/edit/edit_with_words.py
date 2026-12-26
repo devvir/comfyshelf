@@ -9,6 +9,13 @@ SPEC = {
                    "brings the edit down to 4 steps. Remove the LoRA and set 40 steps and CFG 4 for the full-quality model.",
     "tags": ["Image", "Image Edit", "Qwen-Image"],
     "vram": 24,
+    "applies_to": "images", "menu": "Edit with words",  # the Enhance menu of a picture
+    "also_kind": True,  # and still offered where a picture is changed with a prompt (New task)
+    "tips": {  # what each setting of the window does, shown on its name
+        "What to change": "The change, in a sentence. Say what must stay the same too, such as the face, the clothes and the background.",
+        "Negative prompt": "What the model should avoid. Usually left empty.",
+        "Qwen-Image-Edit model": "The model that edits the picture.",
+    },
 }
 
 

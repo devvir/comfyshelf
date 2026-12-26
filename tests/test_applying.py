@@ -280,6 +280,15 @@ def test_every_video_window_starts_on_the_gguf_pair_a_video_was_made_with(monkey
                     assert v in (high, low), (by, t, s["name"], v)
 
 
+def test_edit_with_words_is_in_a_picture_s_enhance_menu_and_still_a_way_to_change_a_picture_in_new_task():
+    wf = json.loads((ROOT / "Edit" / "edit_with_words.json").read_text())
+    shelf = wf["extra"]["shelf"]
+    assert (shelf["applies_to"], shelf["menu"]) == ("images", "Edit with words")
+    assert [s["name"] for s in applying._settings(wf, DEFS)][0] == "What to change"
+    from app import converting
+    assert any("edit_with_words" in t["path"] for t in converting.of_kind("i2i"))
+
+
 def test_restore_a_photograph_from_the_enhance_menu_its_switches_reach_the_job():
     """A picture's Enhance menu has Restore photograph: its window shows the switches, and what is chosen is what runs
     (Keep the photograph off: the model's picture is saved, and the photograph is not mixed back in)."""
