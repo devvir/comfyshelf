@@ -1,0 +1,241 @@
+---
+title: Writing an extension
+group: Developers
+order: 92
+---
+
+# Writing an extension
+
+An extension adds to ComfyShelf without changing it: a tool in the side panel, an attribute of images, a set of
+templates. ComfyShelf's own Trim is one, written as anybody would write it. Read `extensions/trim/` for a complete
+example of a few lines on each side, and `examples/extensions/` for two that add attributes.
+
+## What an extension is
+
+A folder. Only the manifest is required.
+
+| File or folder | What it holds |
+|---|---|
+| `manifest.json` | What the extension is (below) |
+| `templates/` | Workflows, listed in the Templates window ([Writing a template](templates.md)) |
+| `server.py`, or `server/` | Code the server runs |
+| `page.js` | Code the page runs |
+
+```json
+{
+  "id": "trim",
+  "label": "Trim",
+  "version": "1.0.0",
+  "description": "Cuts a video to the part you choose, in its side panel.",
+  "api": 1
+}
+```
+
+`id` is the folder's name: lowercase letters, digits and `_`. `api` is the version of ComfyShelf's interface the
+extension was written for. An extension written for another one is not run, and Settings says so.
+
+## Installing and removing
+
+Root installs an extension in **Settings** > **Extensions**, from a `.zip` of its folder or from an `https` link to one.
+An extension with the same id is replaced once the new version's code has run. A version whose code fails leaves the
+old one in place.
+
+Switched off, an extension's code does not run and everything it adds is gone at once. Removed, its files are deleted
+too. What it kept in the database stays in both cases.
+
+An extension runs with ComfyShelf's full rights, like a ComfyUI node pack. It cannot bring Python packages of its own.
+
+## Adding on the server
+
+`server.py` adds by naming lists. It imports what it needs from `app.extension`, and nothing else of ComfyShelf's:
+other modules can change at any time.
+
+```python
+from app.extension import APIRouter, database, events, library, may
+
+router = APIRouter(dependencies=[may.anyone])
+
+@router.get("/count")
+def count():
+    return database().execute("SELECT COUNT(*) FROM x_notes").fetchone()[0]
+
+@events.on("image.arrived")
+def arrived(event):
+    ...
+
+def first(db):
+    db.execute("CREATE TABLE x_notes (id INTEGER PRIMARY KEY, text TEXT)")
+
+MIGRATIONS = [first]
+```
+
+| Name | What it adds |
+|---|---|
+| `router` | Routes, under `/api/x/<id>`. Each says who may call it |
+| `MODULE`, `TYPES` | Attributes of images (below) |
+| `MIGRATIONS` | Its tables: a list of functions of the database, each run once, in order. A later version adds to the end |
+| `WORKERS` | What runs behind the server |
+| `ORDERS` | Kinds of work asked for files of the library, by name |
+| `@events.on(name)` | A reaction to something that happened. `app/events.py` lists the events |
+
+`app.extension` gives:
+
+| Name | What it is |
+|---|---|
+| `APIRouter`, `BaseModel`, `HTTPException` | FastAPI's and Pydantic's, for routes |
+| `may` | Who may call a route: `may.anyone`, `may.member`, `may.root`, and `may.adds` for one that changes a space |
+| `database()` | The connection to the database |
+| `library.file(id)` | A file of the user's space |
+| `library.beside(path, word)` | A free name for a file made from another |
+| `library.join(parts, fit)` | Videos one after another as a new one |
+| `library.take_place(id, new, label, keep)` | Puts a new file in the place of one, which is kept as its artifact |
+| `media` | Reading and cutting videos and pictures |
+| `events` | `events.on`, `events.emit` |
+| `attribute`, `Attribute`, `Module`, `Type`, `Hooks`, `Show`, `by_name` | For attributes |
+
+## Adding on the page
+
+`page.js` is an ES module. It adds by exporting lists.
+
+| Export | What it adds |
+|---|---|
+| `imageMenu` | Entries of the menu of a picture or video, and buttons of the bar under a selection |
+| `sections` | Groups of the side panel |
+| `tools` | Pages under Tools or Library |
+| `windows` | Windows over the page |
+| `status` | Items of the status bar |
+| `menu` | Entries of the menu behind the avatar |
+| `logs` | Pages of the log panel |
+| `settingsPages` | Pages of Settings |
+| `compareModes` | Ways to compare two images |
+| `uis` | How a type or an attribute looks (below) |
+
+React and ComfyShelf's components are given by the page: import them from `react` and `comfyshelf`, and build with
+those two left out of the bundle.
+
+```tsx
+import { useState } from 'react';
+import { Button, call, toast, type PanelSection } from 'comfyshelf';
+
+function Count() {
+  const [n, setN] = useState<number | null>(null);
+  return <Button onClick={async () => setN(await call('GET', '/api/x/notes/count'))}>{n === null ? 'Count' : `${n} notes`}</Button>;
+}
+
+export const sections: PanelSection[] = [{ id: 'notes', title: 'Notes', order: 40, View: Count }];
+```
+
+`web/src/extension/index.ts` lists everything `comfyshelf` gives, with its types. `call(method, path, body)` asks the
+server and throws a refusal with a sentence to show. Without a build step, the same things are on
+`window.ComfyShelf`: `React`, `jsx` and `app`.
+
+For an extension kept in this repository, write `page/index.tsx` and run `npm run extensions` in `web/`. It writes
+`page.js`, which is committed with its source.
+
+## Attributes of images
+
+The simplest attribute is kept like those people give, in ComfyShelf's own table. `kit.attribute` makes one, with a
+filter, a list of values with counts, and the field to give it, all from its type:
+
+```python
+from app.extension import Module, Show, attribute
+
+MODULE = Module("portrait", "Portraits", attributes=(
+    attribute("age", "Age", "choice", options={"choices": {"child": "child", "adult": "adult", "old": "old"}},
+              show=Show(sidebar=150, panel=True, create=True)),
+))
+```
+
+`attribute(id, label, type, many=False, on_prompt=False, options=None, show=Show(...), clean=None, compute=None)`:
+
+- `type`: one of the built-in types (`text`, `path`, `labels`, `choice`, `number`, `rating`, `flag`), or one of the
+  module's own.
+- `many`: an image can have several values. A `labels` attribute always can.
+- `on_prompt`: set on the prompt, so every image of it has the value unless the image has its own.
+- `options`: what the type needs. A `choice` needs `choices`, a `rating` needs `min` and `max`.
+- `show`: where it shows by default. Each user can change this.
+  - `sidebar` is its default position among the gallery filters, lower first, or `None` for no filter. A user's own
+    order replaces the position.
+  - `menu` is a position for an entry of its own in the image menu, or `None` (the default). An attribute with
+    `panel` and no `menu` is set in the image menu's Attributes window instead.
+  - `card` (the gallery's cards), `create` (New task and the canvas, for an attribute set on the prompt) and `axis`
+    (the Matrix and groups) are true or false.
+  - `panel` says whether the side panel and the Attributes window show it. Users cannot change this one.
+- `clean(value)`: the values to keep for what was given, as a list. Raise `ValueError("...")` for a value that cannot
+  be, with a sentence a user can read. Without it, the type's own cleaning applies.
+- `compute(attr, image)`: a value worked out for a new image, or `None`. It runs when an image arrives that has no
+  value yet. `image` holds its row (`positive`, `negative`, `model`, `width`...) and `meta`, what its file says. The
+  portrait example works out the sex from the prompt this way.
+
+An attribute's id is lowercase letters, digits and `_`. Words the gallery's address uses (`limit`, `sort`, `q`...)
+are refused, and so is an id another module already uses. A refused attribute is left out and logged; the rest of
+the module loads.
+
+An attribute whose values live elsewhere, such as a column of its own or another table, gives its own `Hooks`
+instead. See `app/attributes/__init__.py` for each hook, and the built-in modules for examples.
+Its `key` hook makes the gallery sortable by it: the SQL value of one image. `app/attributes/sorting.py` has
+helpers for a column (`column`) and for several values per image (`edge`). An attribute made with `kit.attribute`
+sorts without one.
+
+### A new type
+
+A type is declared on the server, and given its look in `page.js`:
+
+```python
+from app.extension import Type, by_name
+
+TYPES = [Type("colour", "Colour", "text", sort=by_name)]
+```
+
+`Type(id, label, value, ranged=False, needs=(), sort=None, clean=None, match="exact", definable=False, settings=())`:
+
+| Field | Meaning |
+| --- | --- |
+| `value` | What a value is: `text`, `number`, `date` or `flag` |
+| `needs` | The options an attribute of this type must have |
+| `sort` | How its values are listed |
+| `clean(attr, value)` | One value as kept, `None` for no value; a `ValueError` with a sentence for one that cannot be |
+| `match` | How a filter matches: `exact` (case aside), `number`, or `prefix` (a folder and what is below it) |
+| `definable` | Root may define attributes of this type in Settings |
+| `settings` | What root sets for such an attribute: `choices`, `min`, `max` |
+
+## How an attribute looks
+
+`page.js` exports `ui`, or `uis` for several. It builds on `window.ComfyShelf`:
+
+| Name | What it is |
+| --- | --- |
+| `React` | The page's React. Use `React.createElement`, or `jsx` (`react/jsx-runtime`) |
+| `ui` | The page's components: Button, TextField, Dropdown, TagsField, StarRating... |
+| `api.usePicked(key)` | The values picked in an attribute's filter |
+| `api.setPicked(key, values)` | Pick values in an attribute's filter |
+| `api.css` | The sidebar's class names (`h` for a heading, `chips` for a row of chips) |
+
+A type's look, `{ type, Filter, Editor, hint, text }`:
+
+- `Filter({ a, facet, F })`: the filter in the sidebar. `a` is the attribute, `facet.items` its values with their
+  counts (`{ value, count, label }`).
+- `Editor({ a, value, onChange, known, size, placeholder, className })`: the field that gives a value. `known` lists
+  the values already given, for suggestions.
+- `hint`: a line under the field.
+- `text(value, a)`: a value as text, for the side panel.
+
+An attribute's own look, `{ module, filters: { <attribute id>: Filter } }`, replaces its type's filter.
+
+The palette example shows both halves:
+
+```js
+const { React, api } = window.ComfyShelf;
+const h = React.createElement;
+
+function Picker({ a, value, onChange }) {
+  return h('input', { type: 'color', 'aria-label': a.label, value: value || '#808080', onChange: e => onChange(e.currentTarget.value) });
+}
+
+export const ui = { type: 'colour', Editor: Picker, text: v => v || 'none' };
+```
+
+## Values and removing
+
+Values given to an extension's attributes belong to the space they were given in. Removing the extension, or switching
+it off, leaves its values in place. Installing it again brings them back.

@@ -41,9 +41,9 @@ jobs:
           files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
           echo "$files"
           has() { echo "$files" | grep -qE "$1" && echo true || echo false; }
-          echo "server=$(has '^(app|tests|tools|templates|builder|engine)/|^shelf$|^requirements|^ruff|^\.env\.example$|^docker-compose|^web/src/api/openapi\.json$|^\.github/')" >> "$GITHUB_OUTPUT"
-          echo "page=$(has '^web/|^docs/|^editor/web/|^\.github/')" >> "$GITHUB_OUTPUT"
-          echo "browser=$(has '^(web|app|templates)/|^tests/(e2e_server|fake_comfy|samples)\.py$|^tests/fixtures/|^\.github/')" >> "$GITHUB_OUTPUT"
+          echo "server=$(has '^(app|extensions|tests|tools|templates|builder|engine)/|^shelf$|^requirements|^ruff|^\.env\.example$|^docker-compose|^web/src/api/openapi\.json$|^\.github/')" >> "$GITHUB_OUTPUT"
+          echo "page=$(has '^web/|^extensions/|^docs/|^editor/web/|^\.github/')" >> "$GITHUB_OUTPUT"
+          echo "browser=$(has '^(web|app|extensions|templates)/|^tests/(e2e_server|fake_comfy|samples)\.py$|^tests/fixtures/|^\.github/')" >> "$GITHUB_OUTPUT"
           echo "images=$(has '(^|/)Dockerfile|(^|/)\.dockerignore$|^docker-compose|^compose\.|^shelf$|^engine/|^tools/(inspect_)?engine_check\.py$|^builder/|^web/docker/|^requirements|^editor/|^\.env\.example|^\.github/')" >> "$GITHUB_OUTPUT"
           echo "editor=$(has '^editor/|^\.github/')" >> "$GITHUB_OUTPUT"
           echo "checkers=$(has '^checkers/|^\.github/')" >> "$GITHUB_OUTPUT"

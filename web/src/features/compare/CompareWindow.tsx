@@ -9,7 +9,7 @@ import { compareWith, useSession } from '../../store/session';
 import { Button, Clickable, Dialog, Hint, IconButton, Segmented, Tag } from '../../ui';
 import { useGalleryPage } from '../gallery/useGallery';
 import { differences } from './diff';
-import { MODES } from './modes';
+import { compareModes } from './modes';
 import { useSharedView } from './view';
 import s from './Compare.module.css';
 
@@ -38,12 +38,12 @@ function Picker({ a, onPick }: { a: Card; onPick: (b: Card) => void }) {
 
 export function CompareWindow() {
   const req = useSession(x => x.compare);
-  const [modeId, setModeId] = useState(MODES[0].id);
+  const modes = compareModes.use(), [modeId, setModeId] = useState(modes[0].id);
   const [opts, setAll] = useState<Record<string, Record<string, number>>>({});
   const view = useSharedView();
   if (!req) return null;
   const { a, b } = req;
-  const mode = MODES.find(m => m.id === modeId) ?? MODES[0];
+  const mode = modes.find(m => m.id === modeId) ?? modes[0];
   const o = { ...mode.opts, ...opts[mode.id] };
   const props = b && { a, b, src, view, opts: o, setOpts: (p: Record<string, number>) => setAll(x => ({ ...x, [mode.id]: { ...o, ...p } })) };
   const diffs = b ? differences(a, b) : [];
@@ -51,7 +51,7 @@ export function CompareWindow() {
     <div className={s.window}>
       {props ? <>
         <div className={s.bar}>
-          <Segmented data={MODES.map(m => [m.id, m.label] as [string, string])} value={mode.id} onChange={setModeId} />
+          <Segmented data={modes.map(m => [m.id, m.label] as [string, string])} value={mode.id} onChange={setModeId} />
           {mode.Controls && <mode.Controls {...props} />}
           <span className={s.diffs}>{diffs.length ? diffs.map(([k, x, y]) => <Tag key={k} title={`A: ${x}\nB: ${y}`}>{k}: {x} → {y}</Tag>) : <Hint>The same settings</Hint>}</span>
           <Group gap={4}>

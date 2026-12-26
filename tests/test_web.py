@@ -2091,41 +2091,43 @@ def test_attributes_of_ones_own(own_attributes_gone):
 
 
 def _module_zip(name: str, inside: bool = False) -> bytes:
-    """An example module (examples/modules/<name>) as a .zip, at the top or in one folder."""
+    """An example extension (examples/extensions/<name>) as a .zip, at the top or in one folder."""
     import io
     import zipfile
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
-        for f in (Path(__file__).parent.parent / "examples" / "modules" / name).iterdir():
+        for f in (Path(__file__).parent.parent / "examples" / "extensions" / name).iterdir():
             z.write(f, f"{name}/{f.name}" if inside else f.name)
     return buf.getvalue()
 
 
-def test_modules_installed_by_root():
-    """A module from a .zip: its attributes filter and are given like the app's own; a new type with its page code;
+def test_extensions_installed_by_root():
+    """An extension from a .zip: its attributes filter and are given like the app's own; a new type with its page code;
     a bad .zip says why; removed, its attributes leave (their values stay)."""
     import app.web as web
     with TestClient(web.app) as c:
         c.post("/api/jobs/scan"); _wait(c)
-        post = lambda data: c.post("/api/attributes/modules/install", content=data, headers={"content-type": "application/zip"})
+        post = lambda data: c.post("/api/extensions/install", content=data, headers={"content-type": "application/zip"})
         assert post(_module_zip("portrait")).json() == {"id": "portrait"}
         assert post(_module_zip("palette", inside=True)).json() == {"id": "palette"}
         assert post(b"nope").status_code == 400 and "zip" in post(b"nope").json()["detail"]
         # a page of another site cannot install one, nor send one as plain text
-        evil = c.post("/api/attributes/modules/install", content=_module_zip("portrait"), headers={"content-type": "text/plain", "origin": "https://evil.example"})
+        evil = c.post("/api/extensions/install", content=_module_zip("portrait"), headers={"content-type": "text/plain", "origin": "https://evil.example"})
         assert evil.status_code == 403
         # nor by pointing its own name at this machine (DNS rebinding): root's no-password sign-in is not given there
         rebound = {"host": "evil.example:8865", "x-forwarded-host": "evil.example:8865", "origin": "http://evil.example:8865", "sec-fetch-site": "same-origin"}
-        assert c.post("/api/attributes/modules/install", content=_module_zip("portrait"), headers={**rebound, "content-type": "application/zip"}).status_code == 403
+        assert c.post("/api/extensions/install", content=_module_zip("portrait"), headers={**rebound, "content-type": "application/zip"}).status_code == 403
         assert c.get("/api/users", headers=rebound).status_code == 403
         # another site cannot read either; ComfyUI's page (this machine, another port) can, to take what is dragged onto it
         assert "access-control-allow-origin" not in c.get("/api/images", headers={"origin": "https://evil.example"}).headers
         assert c.get("/api/images", headers={"origin": "http://testserver:8188"}).headers["access-control-allow-origin"] == "http://testserver:8188"
-        assert c.post("/api/attributes/modules/install", content=_module_zip("portrait"), headers={"content-type": "text/plain"}).status_code == 415
+        assert c.post("/api/extensions/install", content=_module_zip("portrait"), headers={"content-type": "text/plain"}).status_code == 415
         o = c.get("/api/attributes").json()
-        mods = {m["id"]: m for m in o["modules"]}
-        assert mods["portrait"]["installed"] and mods["portrait"]["version"] == "1.0" and mods["portrait"]["page"] is None
-        assert mods["palette"]["page"] == "/api/attributes/modules/palette/page.js" and "colour" in {t["id"] for t in o["types"]}
+        theirs = lambda: {e["id"]: e for e in c.get("/api/extensions").json()}  # noqa: E731
+        mods = theirs()
+        assert not mods["portrait"]["shipped"] and mods["portrait"]["version"] == "1.0" and mods["portrait"]["page"] is None
+        assert next(m for m in o["modules"] if m["id"] == "portrait")["extension"]  # its attributes are listed, each to switch on its own
+        assert mods["palette"]["page"].startswith("/api/extensions/palette/page.js?v=") and "colour" in {t["id"] for t in o["types"]}
         assert "export const ui" in c.get(mods["palette"]["page"]).text
         one = c.get("/api/images", params={"limit": 1}).json()["items"][0]
         assert c.put("/api/attributes/age/values", json={"images": [one["id"]], "value": "old"}).status_code == 200
@@ -2142,11 +2144,11 @@ def test_modules_installed_by_root():
         assert c.put("/api/attributes/colour/values", json={"images": [one["id"]], "value": "#AA3300"}).status_code == 200
         got = c.get("/api/images", params={"age": ["old"], "colour": ["#aa3300"]}).json()
         assert got["total"] == 1 and got["items"][0]["attrs"]["colour"]["value"] == "#aa3300"
-        assert c.put("/api/attributes/modules/portrait", json={"enabled": False}).status_code == 200  # off: gone from the app, values kept
+        assert c.put("/api/extensions/portrait", json={"enabled": False}).status_code == 200  # off: gone from the app, values kept
         assert "age" not in c.get("/api/facets").json()["values"] and c.get("/api/attributes").json()["modules"][-1]
         took = c.post("/api/attributes", json={"label": "Age", "type": "text"}).json()["id"]  # its id is still its module's
         assert took != "age" and c.delete(f"/api/attributes/{took}").status_code == 200
-        assert c.put("/api/attributes/modules/portrait", json={"enabled": True}).status_code == 200
+        assert c.put("/api/extensions/portrait", json={"enabled": True}).status_code == 200
         assert c.get("/api/images", params={"age": ["old"]}).json()["total"] == 1
         # a version whose code fails does not replace the one that works
         import io, zipfile
@@ -2155,10 +2157,10 @@ def test_modules_installed_by_root():
             z.writestr("manifest.json", '{"id": "portrait", "label": "Portraits", "version": "2.0"}')
             z.writestr("server.py", "raise RuntimeError('broken')")
         assert "broken" in post(bad.getvalue()).json()["detail"]
-        assert next(m for m in c.get("/api/attributes").json()["modules"] if m["id"] == "portrait")["version"] == "1.0"
+        assert theirs()["portrait"]["version"] == "1.0"
         for m in ("portrait", "palette"):
-            assert c.delete(f"/api/attributes/modules/{m}").status_code == 200
-        assert c.delete("/api/attributes/modules/core_stars").status_code == 404  # the app's own: off at most
+            assert c.delete(f"/api/extensions/{m}").status_code == 200
+        assert c.delete("/api/extensions/trim").status_code == 404  # one that ships: off at most
         assert {"age", "colour"}.isdisjoint(a["id"] for a in c.get("/api/attributes").json()["attributes"])
         db.connect().execute("DELETE FROM attribute_values WHERE attr IN ('age', 'sex', 'colour')"); db.connect().commit()
 
@@ -3247,8 +3249,8 @@ def test_a_trimmed_video_takes_the_originals_place_and_keeps_it_as_an_artifact()
         try:
             detail = c.get(f"/api/images/{vid['id']}").json()
             assert detail["frame_count"] == 16 and detail["fps"] > 0  # Trim knows the length without the player
-            assert c.post(f"/api/images/{vid['id']}/trim", json={"start": 1.0, "end": 0.5}).status_code == 422
-            r = c.post(f"/api/images/{vid['id']}/trim", json={"start": 0.5, "end": 1.25})
+            assert c.post(f"/api/x/trim/videos/{vid['id']}", json={"start": 1.0, "end": 0.5}).status_code == 422
+            r = c.post(f"/api/x/trim/videos/{vid['id']}", json={"start": 0.5, "end": 1.25})
             assert r.status_code == 200, r.text
             new = c.get(f"/api/images/{r.json()['id']}").json()
             with av.open(new["full_path"]) as f:
@@ -3283,10 +3285,10 @@ def test_videos_merged_are_one_new_video_beside_them():
             vids = {i["path"].rsplit(" ", 1)[1][0]: i for i in c.get("/api/images", params={"limit": 500, "kind": "videos"}).json()["items"] if "merge-test" in i["path"]}
             a, b = vids["a"]["id"], vids["b"]["id"]
             c.post("/api/images/rate", json={"ids": [a], "stars": 3})
-            assert c.post("/api/images/merge", json={"parts": [{"id": a}]}).status_code == 422  # one video is not a merge
-            assert c.post("/api/images/merge", json={"parts": [{"id": a, "start": 1.0, "end": 0.5}, {"id": b}]}).status_code == 422
-            assert c.post("/api/images/merge", json={"parts": [{"id": a}, {"id": 987654321}]}).status_code == 422
-            r = c.post("/api/images/merge", json={"parts": [{"id": b, "start": 0.5}, {"id": a, "start": 0.5, "end": 1.25}, {"id": b}], "fit": "bars"})
+            assert c.post("/api/x/merge/videos", json={"parts": [{"id": a}]}).status_code == 422  # one video is not a merge
+            assert c.post("/api/x/merge/videos", json={"parts": [{"id": a, "start": 1.0, "end": 0.5}, {"id": b}]}).status_code == 422
+            assert c.post("/api/x/merge/videos", json={"parts": [{"id": a}, {"id": 987654321}]}).status_code == 422
+            r = c.post("/api/x/merge/videos", json={"parts": [{"id": b, "start": 0.5}, {"id": a, "start": 0.5, "end": 1.25}, {"id": b}], "fit": "bars"})
             assert r.status_code == 200, r.text
             new = c.get(f"/api/images/{r.json()['id']}").json()
             with av.open(new["full_path"]) as f:

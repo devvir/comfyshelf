@@ -211,7 +211,7 @@ def _switches() -> tuple[set[str], set[str]]:
 
 def _defined() -> list[Module]:
     """The attributes root defined (one more module), once the database is open. Each is checked against its type,
-    so every type (the app's and installed modules') must be known first."""
+    so every type (the app's and the extensions') must be known first."""
     from .. import db
     if db._path is None:
         return []
@@ -219,25 +219,16 @@ def _defined() -> list[Module]:
     return [defined.module(db.connect())]
 
 
-_installed: dict[str, dict] = {}  # installed modules' manifests (installed.py), by id
 
 
-def _from_folder(off: set[str], types: dict[str, Type]) -> list[Module]:
-    """The modules root installed (the data folder's modules/), once the database is open; those switched off
-    without running their code. The types they bring are added to these."""
-    global _installed
-    from .. import db
+def _from_extensions(off: set[str], types: dict[str, Type]) -> list[Module]:
+    """The modules the extensions bring (app/extensions), once the database is open. The types they bring are added to
+    these."""
+    from .. import db, extensions
     if db._path is None:
         return []
-    from . import installed
-    mods, _installed = installed.load(off, types)
-    return mods
-
-
-def installed_modules() -> dict[str, dict]:
-    if _attrs is None:
-        load()
-    return dict(_installed)
+    extensions.load(off, types)
+    return [Module(e.id, m.label or e.label, m.attributes) for e, m in extensions.of("MODULE") if isinstance(m, Module)]
 
 
 _while = threading.local()  # .types: the types known so far, for the code run while this thread reads the registry
@@ -256,7 +247,7 @@ def _load_all() -> None:
 def _read(types: dict[str, Type]) -> None:
     global _types, _modules, _attrs, _off, _every, _attrs_off
     off, attrs_off = _switches()
-    theirs = _from_folder(off, types)
+    theirs = _from_extensions(off, types)
     extra = _defined()
     modules = sorted([*_load(f"{__name__}.modules", "MODULE"), *extra, *theirs], key=lambda m: (not m.builtin, m.id))
     _off = {m.id for m in modules if m.id in off and not m.required}
@@ -329,7 +320,7 @@ def attributes_off() -> set[str]:
 
 
 def all_types() -> dict[str, Type]:
-    now = getattr(_while, "types", None)  # asked by what is being read: an installed module's code, a definition of root's
+    now = getattr(_while, "types", None)  # asked by what is being read: an extension's code, a definition of root's
     if now is not None:
         return now
     if _types is None:

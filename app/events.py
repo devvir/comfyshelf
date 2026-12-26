@@ -108,7 +108,7 @@ def on(name: str) -> Callable[[Listener], Listener]:
 def forget(module: str) -> None:
     """The listeners a module of code added, taken off: it is about to be run again, or is gone."""
     for name, fns in _listeners.items():
-        _listeners[name] = [fn for fn in fns if getattr(fn, "__module__", None) != module]
+        _listeners[name] = [fn for fn in fns if not f"{getattr(fn, '__module__', '')}.".startswith(module + ".")]
 
 
 def emit(event: str, profile: int | None = None, /, **data: Any) -> None:

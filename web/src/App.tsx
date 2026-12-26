@@ -1,8 +1,8 @@
 // The page: the top bar, the current tab, the side panel, the status bar and its logs, the live preview, and the windows.
 import { useUi } from './store/ui';
 import { TABS, tabOf } from './app/tabs';
-import { TOOLS } from './app/tools';
-import { WINDOWS } from './app/windows';
+import { tools } from './app/tools';
+import { windows } from './app/windows';
 import { goTool } from './app/nav';
 import { useEffect } from 'react';
 import { longPressIsRightClick } from './lib/press';
@@ -19,9 +19,9 @@ import './features/shell/stay';  // keys and the mouse stay in ComfyShelf
 import s from './App.module.css';
 
 export function App() {
-  const id = useUi(u => u.tab);
+  const id = useUi(u => u.tab), known = tools.use(), over = windows.use();
   useEffect(longPressIsRightClick, []);  // a finger held still: the menu a right click shows
-  useEffect(() => { if (!TABS.some(t => t.id === id) && TOOLS.some(t => t.id === id)) goTool(id); }, [id]);  // a tab that became a tool
+  useEffect(() => { if (!TABS.some(t => t.id === id) && known.some(t => t.id === id)) goTool(id); }, [id, known]);  // a tab that became a tool
   const tab = tabOf(id), phone = usePhone();
   return (
     <div className={s.app} data-phone={phone || undefined}>
@@ -34,7 +34,7 @@ export function App() {
       {phone ? <div className={s.foot}><HeldBar /><ErrorBoundary name="The status bar"><StatusBar /></ErrorBoundary><TabBar /></div>
         : <ErrorBoundary name="The status bar"><StatusBar /></ErrorBoundary>}
       <ErrorBoundary name="The live preview"><LivePreview /></ErrorBoundary>
-      {WINDOWS.map(w => <ErrorBoundary key={w.name} name={w.name} window onClose={w.close}><w.View /></ErrorBoundary>)}
+      {over.map(w => <ErrorBoundary key={w.name} name={w.name} window onClose={w.close}><w.View /></ErrorBoundary>)}
       {!phone && <HeldBar />}
       <ContextMenuHost />
       <ConfirmHost />

@@ -84,6 +84,11 @@ export async function ok<D>(call: Promise<{ data?: D; error?: unknown; response:
   return data as D;
 }
 
+/** A request to an address the API description does not have (an extension's own routes), handled as every other: the
+ *  same headers, retries, sign in and refusals. */
+export const request = <T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> =>
+  ok((client as unknown as Record<string, (p: string, i: object) => Promise<{ data?: T; response: Response }>>)[method](path, body === undefined ? {} : { body }));
+
 /** URLSearchParams from an object: arrays repeat the key, empty values are left out. */
 export function query(p: Record<string, unknown>): string {
   const q = new URLSearchParams();

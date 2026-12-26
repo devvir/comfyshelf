@@ -80,7 +80,7 @@ def test_a_job_no_template_makes_is_not_given_as_one():
 def test_the_template_of_a_job_is_found_from_the_job_alone(tmp_path, monkeypatch):
     from app import templates
     from tools import templates as builder
-    monkeypatch.setattr(templates, "roots", lambda: {"shelf": ("ComfyShelf", ROOT / "templates")})
+    monkeypatch.setattr(templates, "roots", lambda: {"shelf": ("ComfyShelf", [ROOT / "templates"])})
     monkeypatch.setattr(ct, "_KNOWN", {})
     t = time.time()
     _, wf = builder.build("video/ltx25_long_video", DEFS, parts=12)   # not the number of parts the file ships with

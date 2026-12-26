@@ -12,7 +12,7 @@ describe('the documentation', () => {
   it('opens the page and the heading a link names, from wherever it is written', () => {
     expect(target('guide/install', 'importing.md#importing-another-comfyshelf')).toEqual({ page: 'guide/importing', anchor: 'importing-another-comfyshelf' });
     expect(target('guide/install', '#the-gpu')).toEqual({ page: 'guide/install', anchor: 'the-gpu' });
-    expect(target('guide/access', '../dev/modules.md')).toEqual({ page: 'dev/modules', anchor: '' });
+    expect(target('guide/access', '../dev/extensions.md')).toEqual({ page: 'dev/extensions', anchor: '' });
     expect(target('dev/development', '../guide/')).toMatchObject({ page: pages.find(p => p.id.startsWith('guide/'))!.id });
     expect(target('guide/install', 'https://example.com/x')).toEqual({ web: 'https://example.com/x' });
     expect(target('guide/install', '../../app/prefs.py')).toBeNull();  // a file of the repository

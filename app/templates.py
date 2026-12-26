@@ -22,10 +22,13 @@ APP = Path(__file__).resolve().parent.parent / "templates"
 PICS = (".webp", ".png", ".jpg", ".jpeg")
 
 
-def roots() -> dict[str, tuple[str, Path]]:
-    """id: (title, folder)."""
-    from . import context
-    return {"shelf": ("ComfyShelf", APP), "mine": ("Yours", context.settings.data_dir / "templates")}
+def roots() -> dict[str, tuple[str, list[Path]]]:
+    """id: (title, its folders). Those of the extensions that ship with ComfyShelf are ComfyShelf's: a template keeps
+    its address when it moves into one. An installed extension's are under its own name."""
+    from . import context, extensions
+    theirs = extensions.folders("templates")
+    return {"shelf": ("ComfyShelf", [APP, *(d for e, d in theirs if e.shipped)]), "mine": ("Yours", [context.settings.data_dir / "templates"]),
+            **{f"x-{e.id}": (e.label, [d]) for e, d in theirs if not e.shipped}}
 
 
 def _title(stem: str) -> str:
@@ -48,9 +51,10 @@ def together(wf: dict) -> dict | None:
 def index() -> list[dict]:
     """Groups like ComfyUI's index ({title, templates: [{name, title, description, tags, path, thumb}]})."""
     groups: list[dict] = []
-    for rid, (title, root) in roots().items():
+    for rid, (title, folders) in roots().items():
         by_group: dict[str, list[dict]] = {}
-        for f in sorted(root.rglob("*.json"), key=lambda f: (len(f.relative_to(root).parts), str(f).lower())) if root.is_dir() else []:
+        there = [(f, root) for root in folders if root.is_dir() for f in root.rglob("*.json")]
+        for f, root in sorted(there, key=lambda x: (len(x[0].relative_to(x[1]).parts), str(x[0].relative_to(x[1])).lower())):
             rel = f.relative_to(root)
             try:
                 wf = json.loads(f.read_text())
@@ -79,11 +83,13 @@ def ours(path: str | None) -> bool:
 def file(path: str) -> Path | None:
     """A local template's file (local:ROOT/rel), None when it's not one of ours or not there."""
     rid, _, rel = path.removeprefix("local:").partition("/")
-    root = roots().get(rid, (None, None))[1]
-    if not path.startswith("local:") or root is None or not rel or ".." in Path(rel).parts:
+    if not path.startswith("local:") or not rel or ".." in Path(rel).parts:
         return None
-    f = (root / rel).resolve()
-    return f if f.is_file() and root.resolve() in f.parents else None
+    for root in roots().get(rid, ("", []))[1]:
+        f = (root / rel).resolve()
+        if f.is_file() and root.resolve() in f.parents:
+            return f
+    return None
 
 
 class Taken(ValueError):
@@ -111,7 +117,7 @@ def save(name: str, workflow: dict, description: str = "", replace: bool = True)
     stem = re.sub(r"[^\w .()+,-]+", "_", name).strip(" ._")[:120]
     if not stem:
         raise ValueError("a name")
-    root = roots()["mine"][1]
+    root = roots()["mine"][1][0]
     root.mkdir(parents=True, exist_ok=True)
     was = workflow.get("extra") or {}
     extra = dict(was, shelf=_card(was.get("shelf") or {}, name.strip(), description.strip()))

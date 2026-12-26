@@ -10,7 +10,7 @@ import { queryClient, refresh, useAutoPreview, useComfyOptions, usePrefs } from 
 import type { Pref } from '../../api/types';
 import { useSession } from '../../store/session';
 import { useAccess } from '../access/AccessGate';
-import { SETTINGS_PAGES } from '../../app/settingsPages';
+import { settingsPages } from '../../app/settingsPages';
 import { kindOf, local, shown } from './kinds';
 import {
   ask, AutoButton, Dialog, TabView, FormRow, FormSection, Hint, SidebarLayout, Text, usePhone, type IconName,
@@ -96,7 +96,7 @@ export function PrefsPage({ group }: { group: string }) {
 
 export function Settings() {
   const open = useSession(x => x.settings), set = useSession(x => x.set);
-  const phone = usePhone();
+  const phone = usePhone(), theirs = settingsPages.use();
   const { data } = usePrefs();
   useEffect(() => { if (open) refresh.prefs(); }, [open]);
   const [page, setPage] = useState<string | null>(null);
@@ -110,6 +110,6 @@ export function Settings() {
   return <Dialog opened={open} onClose={() => set({ settings: false })} size={940} fullScreen={phone} flush title="Settings" subtitle="Changes are saved immediately">
     {data && <SidebarLayout value={page} onChange={setPage}
       pages={[...pages.map(g => ({ key: g, label: g, icon: data.find(p => p.group === g)!.icon as IconName, content: <Page prefs={mine.filter(p => p.group === g)} all={data} /> })),
-        ...SETTINGS_PAGES.filter(x => root || !x.rootOnly).map(x => ({ key: x.key, label: x.label, icon: x.icon, content: <x.View /> }))]} />}
+        ...theirs.filter(x => root || !x.rootOnly).map(x => ({ key: x.key, label: x.label, icon: x.icon, content: <x.View /> }))]} />}
   </Dialog>;
 }

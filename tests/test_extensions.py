@@ -1,0 +1,146 @@
+"""Extensions (app/extensions): found, run, switched, installed, and ComfyShelf without any."""
+import ast
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+OURS = sorted(d for d in (ROOT / "extensions").iterdir() if (d / "manifest.json").is_file())
+
+
+def _in_a_process(tmp_path, code: str) -> str:
+    """Run apart from the other tests: a data folder and extensions of its own."""
+    env = {**os.environ, "APP_DATA_DIR": str(tmp_path / "data"), "SCAN_DIRS": str(tmp_path / "images"), "SHELF_HOSTS": "testserver"}
+    r = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, r.stderr[-3000:]
+    return r.stdout
+
+
+START = """
+import sys
+from pathlib import Path
+from app import extensions
+extensions.SHIPPED = Path({shipped!r})
+from app import context, db
+context.settings.data_dir.mkdir(parents=True, exist_ok=True)
+from tests.samples import make_demo
+make_demo(context.settings.scan_dirs[0])
+db.init(context.settings.db_path)
+from fastapi.testclient import TestClient
+import app.web as web
+"""
+
+
+def _write(root: Path, id: str, server: str = "", **manifest) -> Path:
+    d = root / id
+    d.mkdir(parents=True)
+    (d / "manifest.json").write_text(json.dumps({"id": id, "label": id.title(), "version": "1", "api": 1, **manifest}))
+    if server:
+        (d / "server.py").write_text(server)
+    return d
+
+
+def test_comfyshelf_without_any_extension_works(tmp_path):
+    """What is core (notes/extensions.md): with nothing in extensions/, it starts, and every page's own lists answer."""
+    (tmp_path / "none").mkdir()
+    out = _in_a_process(tmp_path, START.format(shipped=str(tmp_path / "none")) + """
+with TestClient(web.app) as c:
+    c.post("/api/jobs/scan")
+    import time
+    for _ in range(600):
+        if not c.get("/api/jobs").json()["running"]: break
+        time.sleep(0.1)
+    assert c.get("/api/extensions").json() == []
+    assert not [r for r in web.app.routes if getattr(r, "path", "").startswith("/api/x/")]
+    bad = {}
+    for r in web.app.routes:
+        path = getattr(r, "path", "")
+        if "GET" in (getattr(r, "methods", None) or ()) and path.startswith("/api/") and "{" not in path and path not in ("/api/events", "/api/comfy/preview"):
+            got = c.get(path)
+            if got.status_code >= 500 and got.status_code not in (502, 503, 504):  # those: no engine here
+                bad[path] = got.status_code
+    assert not bad, bad
+    one = c.get("/api/images", params={"limit": 1}).json()["items"][0]
+    assert c.get(f"/api/images/{one['id']}").status_code == 200
+    print("ok")
+""")
+    assert out.strip().endswith("ok")
+
+
+def test_what_an_extension_adds_comes_and_goes_with_it(tmp_path):
+    """Its routes, tables, listeners, workers and kinds of work: there while it is on, gone at once when it is not, its
+    tables kept. One whose code fails, or made for another ComfyShelf, says so and leaves the rest alone."""
+    x = tmp_path / "x"
+    _write(x, "notes", """
+from app.extension import APIRouter, database, events, may
+from app.workers import Loop
+from .words import HELLO
+
+def first(c): c.execute("CREATE TABLE x_notes (id INTEGER PRIMARY KEY, text TEXT)")
+def second(c): c.execute("ALTER TABLE x_notes ADD COLUMN at REAL")
+MIGRATIONS = [first, second]
+router = APIRouter(dependencies=[may.anyone])
+
+@router.get("/all")
+def every():
+    return [r["text"] for r in database().execute("SELECT text FROM x_notes")]
+
+@router.post("/add")
+def add(text: str):
+    database().execute("INSERT INTO x_notes (text, at) VALUES (?, 0)", (text + HELLO,))
+    return {"ok": True}
+
+@events.on("image.arrived")
+def heard(e): pass
+
+WORKERS = [Loop("notes", 60, lambda: None)]
+ORDERS = {"note": object()}
+""")
+    (x / "notes" / "server").mkdir()
+    (x / "notes" / "server.py").rename(x / "notes" / "server" / "__init__.py")  # its code as a folder
+    (x / "notes" / "server" / "words.py").write_text("HELLO = '!'\n")
+    _write(x, "broken", "raise RuntimeError('no good')")
+    _write(x, "later", "raise RuntimeError('never run')", api=99)
+    out = _in_a_process(tmp_path, START.format(shipped=str(x)) + """
+from app import events, orders, workers
+mine = lambda: [f for f in events._listeners["image.arrived"] if f.__name__ == "heard"]
+with TestClient(web.app) as c:
+    by = {e["id"]: e for e in c.get("/api/extensions").json()}
+    assert by["notes"]["error"] is None and "no good" in by["broken"]["error"] and "another version" in by["later"]["error"], by
+    assert c.post("/api/x/notes/add?text=hi").json() == {"ok": True} and c.get("/api/x/notes/all").json() == ["hi!"]
+    names = lambda: [w["name"] for w in workers.status()]
+    assert "notes" in names() and workers.get("notes").status()["alive"] and orders._kind("note") and mine()
+    thread = workers.get("notes")._thread
+    c.put("/api/extensions/notes", json={"enabled": False})
+    assert c.get("/api/x/notes/all").status_code == 404 and "notes" not in names() and not thread.is_alive() and not mine()
+    try: orders._kind("note"); raise SystemExit("still there")
+    except ModuleNotFoundError: pass
+    c.put("/api/extensions/notes", json={"enabled": True})  # again: what it kept is there, its tables made once
+    assert c.get("/api/x/notes/all").json() == ["hi!"] and len(mine()) == 1 and workers.get("notes").status()["alive"]
+    print("ok")
+""")
+    assert out.strip().endswith("ok")
+
+
+@pytest.mark.parametrize("d", OURS, ids=lambda d: d.name)
+def test_ours_use_only_what_any_extension_may(d):
+    """Our extensions are written as anybody's: of the app's code they import app.extension, and nothing else. (The
+    page's half: web/src/extension/__tests__.)"""
+    for f in [d / "server.py", *(d / "server").rglob("*.py")]:
+        if not f.is_file():
+            continue
+        for n in ast.walk(ast.parse(f.read_text())):
+            names = [a.name for a in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) and not n.level else []
+            wrong = [x for x in names if (x == "app" or x.startswith("app.")) and x != "app.extension"]
+            assert not wrong, f"{f.relative_to(ROOT)}:{n.lineno} imports {wrong[0]}. Import it from app.extension, adding it there if it is missing."
+
+
+@pytest.mark.parametrize("d", OURS, ids=lambda d: d.name)
+def test_ours_say_what_they_are(d):
+    m = json.loads((d / "manifest.json").read_text())
+    assert m["id"] == d.name and m["label"] and m["version"] and m["description"].endswith(".") and m["api"] == 1
+    assert not (d / "page").is_dir() or (d / "page.js").is_file()

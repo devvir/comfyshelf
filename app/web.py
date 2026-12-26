@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from . import background, cancellable, db, events, routes, slow, squeeze, unexpected, workers
+from . import background, cancellable, db, events, extensions, routes, slow, squeeze, unexpected, workers
 from .config import OutputAway
 
 
@@ -97,6 +97,34 @@ async def output_away(_request, e):
     return JSONResponse({"detail": str(e)}, status_code=409)
 
 
+def _include(app: FastAPI, r, prefix: str = "") -> None:
+    for route in r.routes:  # each route is one piece of work on the database: kept whole, or undone (db.owned)
+        if hasattr(route, "endpoint") and not inspect.iscoroutinefunction(route.endpoint) and not getattr(route.endpoint, "_owned", False):
+            work = slow.told(cancellable.stoppable(db.owned(route.endpoint)))  # and stopped when its client goes away, if it only reads (cancellable.py)
+            work.__signature__ = inspect.signature(route.endpoint, eval_str=True)  # its types, read where it was written
+            work._owned = True
+            route.endpoint = work
+    app.include_router(r, prefix=prefix)
+
+
+def _extensions_changed(app: FastAPI) -> None:
+    """What the extensions running add to the server: their routes, each extension's under /api/x/<id>, after the app's
+    own; and what they run behind (workers). A router that cannot be served leaves that extension's out, not the app."""
+    staged = FastAPI()
+    first = len(staged.router.routes)
+    for e, r in extensions.of("router"):
+        try:
+            _include(staged, r, f"/api/x/{e.id}")
+        except Exception:  # noqa: BLE001 - an extension's mistake
+            extensions.log.exception("the routes of %s left out", e.id)
+    theirs = staged.router.routes[first:]
+    for x in theirs:
+        x._extension = True  # type: ignore[attr-defined]
+    app.router.routes = [*(x for x in app.router.routes if not getattr(x, "_extension", False)), *theirs]  # one assignment: a request sees the old list or the new one
+    app.openapi_schema = None
+    workers.of_extensions([w for _e, w in extensions.of("WORKERS")])
+
+
 def create_app() -> FastAPI:
     """The server, put together: what reacts to events (app/listeners/), what runs in the background
     (app/background/), what is checked on every request, and the routes (app/routes/). Each of those is a folder
@@ -111,13 +139,8 @@ def create_app() -> FastAPI:
     app.exception_handler(OutputAway)(output_away)
     app.exception_handler(Exception)(unexpected.unexpected)  # what nobody foresaw: a sentence, and in dev what failed and where
     for r in routes.all_routers():
-        for route in r.routes:  # each route is one piece of work on the database: kept whole, or undone (db.owned)
-            if hasattr(route, "endpoint") and not inspect.iscoroutinefunction(route.endpoint) and not getattr(route.endpoint, "_owned", False):
-                work = slow.told(cancellable.stoppable(db.owned(route.endpoint)))  # and stopped when its client goes away, if it only reads (cancellable.py)
-                work.__signature__ = inspect.signature(route.endpoint, eval_str=True)  # its types, read where it was written
-                work._owned = True
-                route.endpoint = work
-        app.include_router(r)
+        _include(app, r)
+    extensions.on_change(lambda: _extensions_changed(app))
     app.add_middleware(squeeze.Squeeze)  # large JSON answers sent small, and not sent again to a page that holds them
     app.add_middleware(cancellable.StopsWithClient)  # outside the ones above: it is the one that hears the client
     app.add_middleware(slow.Arrived)  # added last: it sees a request first

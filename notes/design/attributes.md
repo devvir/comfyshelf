@@ -139,7 +139,7 @@ Each step ships alone, with the app behaving as before, and its tests passing.
 | 4 | f679594, a536c85 | `attribute_values`; tags there (migration 10); stars per space (migration 11) |
 | 5 | 862e8e2 | New task and the canvas's output node give any attribute at creation |
 | 6 | fe75182 | Settings > Image attributes: modules on or off, attributes of one's own, where each shows (migration 12) |
-| 7 | 136020f | Modules root installs, with server and page code; examples in `examples/modules/` |
+| 7 | 136020f | Modules root installs, with server and page code; examples in `examples/extensions/` |
 
 Differences from the proposal, and what is left:
 

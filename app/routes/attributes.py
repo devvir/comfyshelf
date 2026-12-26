@@ -5,19 +5,18 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from .. import attributes, db, may, users
+from .. import attributes, db, extensions, may, users
 from .. import schemas as S
-from ..attributes import DefinitionError, defined, giving, installed, storage
+from ..attributes import DefinitionError, defined, giving, storage
 from .queue import _own as _jobs_here  # the job ids of the request's space (root: all)
 
 router = APIRouter(dependencies=[may.anyone])
 
 
-def _changed() -> None:
+def changed() -> None:
     """The attributes again, and the counts kept for them (triggers follow the attributes there are)."""
     from .. import counts
     attributes.reload()
@@ -50,18 +49,16 @@ def overview():
         d["custom"] = a.module == defined.CUSTOM
         out.append(d)
     out.sort(key=lambda d: d["show"]["order"])  # one order, wherever attributes are listed
-    off, theirs, gone = attributes.switched_off(), attributes.installed_modules(), attributes.attributes_off()
+    off, theirs, gone = attributes.switched_off(), {e.id for e in extensions.running()}, attributes.attributes_off()
     return {"attributes": out,
             "types": [{"id": t.id, "label": t.label, "value": t.value, "ranged": t.ranged, "needs": list(t.needs)} for t in attributes.all_types().values()],
             "definable": defined.definable(),
             "modules": [_module(m, off, theirs, gone) for m in attributes.every_module()]}
 
 
-def _module(m, off: set, theirs: dict, gone: set) -> dict:
-    got = theirs.get(m.id)
-    return {"id": m.id, "label": m.label, "builtin": m.builtin, "required": m.required, "enabled": m.id not in off,
-            "attributes": [{"id": a.id, "label": a.label, "enabled": a.id not in gone, "required": a.required} for a in m.attributes], "installed": got is not None, "version": str((got or {}).get("version") or ""),
-            "page": f"/api/attributes/modules/{m.id}/page.js" if got and got.get("page") else None}
+def _module(m, off: set, theirs: set, gone: set) -> dict:
+    return {"id": m.id, "label": m.label, "builtin": m.builtin, "required": m.required, "enabled": m.id not in off, "extension": m.id in theirs,
+            "attributes": [{"id": a.id, "label": a.label, "enabled": a.id not in gone, "required": a.required} for a in m.attributes]}
 
 
 class ValuesIn(BaseModel):
@@ -186,7 +183,7 @@ def define(body: DefineIn):
         id = defined.define(db.connect(), body.label, body.type, body.on_prompt, {"choices": body.choices, "min": body.min, "max": body.max})
     except DefinitionError as e:
         raise HTTPException(400, str(e)) from None
-    _changed()
+    changed()
     return {"id": id}
 
 
@@ -207,7 +204,7 @@ def change(id: str, body: ChangeIn):
                        {k: getattr(body, k) for k in ("choices", "min", "max") if k in given} if given & {"choices", "min", "max"} else None)
     except DefinitionError as e:
         raise HTTPException(400, str(e)) from None
-    _changed()
+    changed()
     return {"ok": True}
 
 
@@ -218,7 +215,7 @@ def forget(id: str):
     if not a or a.module != defined.CUSTOM:
         raise HTTPException(404, "That attribute no longer exists.")
     defined.forget(db.connect(), id)
-    _changed()
+    changed()
     return {"ok": True}
 
 
@@ -237,7 +234,7 @@ def switch(id: str, body: ModuleIn):
     c = db.connect()
     c.execute("INSERT INTO attribute_modules (id, enabled) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET enabled = excluded.enabled", (id, int(body.enabled)))
     c.commit()
-    _changed()
+    changed()
     return {"ok": True}
 
 
@@ -250,58 +247,5 @@ def switch_attribute(id: str, body: ModuleIn):
     if a.required and not body.enabled:
         raise HTTPException(400, f"{a.label} cannot be switched off.")
     defined.switch(db.connect(), id, body.enabled)
-    _changed()
+    changed()
     return {"ok": True}
-
-
-def _installed(data: bytes) -> dict:
-    try:
-        id = installed.install(data)
-    except ValueError as e:
-        raise HTTPException(400, str(e)) from None
-    _changed()
-    if id not in attributes.installed_modules():
-        raise HTTPException(400, "The module's code failed to load. The server's log says why.")
-    return {"id": id}
-
-
-@router.post("/api/attributes/modules/install", response_model=S.Defined, dependencies=[may.root])
-async def install(request: Request):
-    """A module from its .zip (the request's body), root's to install: its code runs in the app."""
-    if request.headers.get("content-type", "").split(";")[0].strip() not in ("application/zip", "application/x-zip-compressed", "application/octet-stream"):
-        raise HTTPException(415, "A module is sent as a .zip file.")
-    return _installed(await request.body())
-
-
-class FetchIn(BaseModel):
-    url: str
-
-
-@router.post("/api/attributes/modules/fetch", response_model=S.Defined, dependencies=[may.root])
-def fetch(body: FetchIn):
-    """A module's .zip fetched from a link root gives (https only, redirects too), then installed."""
-    try:
-        data = installed.download(body.url)
-    except ValueError as e:
-        raise HTTPException(400, str(e)) from None
-    except OSError as e:  # URLError and timeouts are OSErrors
-        raise HTTPException(502, f"The link did not answer: {getattr(e, 'reason', e)}") from None
-    return _installed(data)
-
-
-@router.delete("/api/attributes/modules/{id}", response_model=S.Ok, dependencies=[may.root])
-def uninstall(id: str):
-    """An installed module, removed (the values given to its attributes stay)."""
-    if not installed.remove(id):
-        raise HTTPException(404, "That module is not installed.")
-    _changed()
-    return {"ok": True}
-
-
-@router.get("/api/attributes/modules/{id}/page.js")
-def page(id: str):
-    """An installed module's page code."""
-    p = installed.page(id)
-    if not p:
-        raise HTTPException(404, "no page code")
-    return FileResponse(p, media_type="text/javascript", headers={"Cache-Control": "no-cache"})

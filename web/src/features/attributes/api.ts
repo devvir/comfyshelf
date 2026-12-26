@@ -1,20 +1,19 @@
 // The image attributes (app/attributes): what an image can have, of which type, and where each shows. Read once;
-// they change only when a module is installed or Settings changes them.
+// they change only when an extension is installed or Settings changes them.
 import { useQuery } from '@tanstack/react-query';
 import { client, ok } from '../../api/client';
 import { queryClient } from '../../api/queries';
 import type { components } from '../../api/schema';
 import { matchModes, type UiState } from '../../store/ui';
-import { loadPages } from './plugins';
+import { extensionsRun } from '../../extension/run';
 
 export type Attribute = components['schemas']['Attribute'];
 export type AttributeType = components['schemas']['AttributeType'];
 
 const KEY = ['attributes'];
-/** The attributes, once the installed modules' page code has added their look. */
+/** The attributes, once the extensions' page code has added its look. */
 const load = async () => {
-  const got = await ok(client.GET('/api/attributes'));
-  await loadPages(got.modules.filter(m => m.enabled && m.page).map(m => m.page!));
+  const [got] = await Promise.all([ok(client.GET('/api/attributes')), extensionsRun()]);
   matchModes.clear();
   for (const a of got.attributes) for (const p of a.params) if (p.mode) matchModes.set(p.name, a.key);
   return got;

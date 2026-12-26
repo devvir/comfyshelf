@@ -598,46 +598,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/attributes/modules/fetch": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Fetch
-         * @description A module's .zip fetched from a link root gives (https only, redirects too), then installed.
-         */
-        post: operations["fetch_api_attributes_modules_fetch_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/attributes/modules/install": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Install
-         * @description A module from its .zip (the request's body), root's to install: its code runs in the app.
-         */
-        post: operations["install_api_attributes_modules_install_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/attributes/modules/{id}": {
         parameters: {
             query?: never;
@@ -651,30 +611,6 @@ export interface paths {
          * @description A module on or off (root); its attributes go with it, their values stay.
          */
         put: operations["switch_api_attributes_modules__id__put"];
-        post?: never;
-        /**
-         * Uninstall
-         * @description An installed module, removed (the values given to its attributes stay).
-         */
-        delete: operations["uninstall_api_attributes_modules__id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/attributes/modules/{id}/page.js": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Page
-         * @description An installed module's page code.
-         */
-        get: operations["page_api_attributes_modules__id__page_js_get"];
-        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1803,6 +1739,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/extensions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Extension List
+         * @description Every extension, on or off. The page runs the page code of each that has some.
+         */
+        get: operations["extension_list_api_extensions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/fetch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fetch Extension
+         * @description An extension's .zip fetched from a link root gives (https only, redirects too), then installed.
+         */
+        post: operations["fetch_extension_api_extensions_fetch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install Extension
+         * @description An extension from its .zip (the request's body): its code runs in the app.
+         */
+        post: operations["install_extension_api_extensions_install_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch Extension
+         * @description An extension on or off, for everyone. What it kept stays.
+         */
+        put: operations["switch_extension_api_extensions__id__put"];
+        post?: never;
+        /**
+         * Remove Extension
+         * @description An installed extension, removed. What it kept in the database stays, and is there if it is installed again.
+         */
+        delete: operations["remove_extension_api_extensions__id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/page.js": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Page
+         * @description An extension's page code. Its address changes with it (extension_list), so the browser keeps it.
+         */
+        get: operations["page_api_extensions__id__page_js_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/facets": {
         parameters: {
             query?: never;
@@ -2099,26 +2139,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/images/merge": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Merge
-         * @description These videos one after another as a new video in the gallery. The videos merged stay as they are.
-         */
-        post: operations["merge_api_images_merge_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/images/rate": {
         parameters: {
             query?: never;
@@ -2228,26 +2248,6 @@ export interface paths {
         get: operations["image_graph_api_images__iid__graph_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/images/{iid}/trim": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Trim
-         * @description The part of the video from start to end; the original kept as its artifact, and in the gallery when asked.
-         */
-        post: operations["trim_api_images__iid__trim_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4252,6 +4252,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/x/merge/videos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Merge */
+        post: operations["merge_api_x_merge_videos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/x/trim/videos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Trim */
+        post: operations["trim_api_x_trim_videos__id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/file/{iid}": {
         parameters: {
             query?: never;
@@ -4768,24 +4802,17 @@ export interface components {
             builtin: boolean;
             /** Enabled */
             enabled: boolean;
-            /** Id */
-            id: string;
             /**
-             * Installed
+             * Extension
              * @default false
              */
-            installed?: boolean;
+            extension?: boolean;
+            /** Id */
+            id: string;
             /** Label */
             label: string;
-            /** Page */
-            page?: string | null;
             /** Required */
             required: boolean;
-            /**
-             * Version
-             * @default
-             */
-            version?: string;
         };
         /** AttributeParam */
         AttributeParam: {
@@ -5961,6 +5988,30 @@ export interface components {
             name: string;
             /** Role */
             role: string;
+        };
+        /** Extension */
+        Extension: {
+            /** Description */
+            description: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Error */
+            error?: string | null;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Page */
+            page?: string | null;
+            /** Shipped */
+            shipped: boolean;
+            /** Version */
+            version: string;
+        };
+        /** ExtensionIn */
+        ExtensionIn: {
+            /** Enabled */
+            enabled: boolean;
         };
         /** FacetItem */
         FacetItem: {
@@ -7429,15 +7480,10 @@ export interface components {
                 [key: string]: string;
             };
         };
-        /** MergeIn */
-        MergeIn: {
-            /**
-             * Fit
-             * @default crop
-             */
-            fit?: string;
-            /** Parts */
-            parts: components["schemas"]["Part"][];
+        /** Merged */
+        Merged: {
+            /** Id */
+            id: number;
         };
         /** Misplaced */
         Misplaced: {
@@ -7945,15 +7991,6 @@ export interface components {
             now: string;
             /** Url */
             url: string;
-        };
-        /** Part */
-        Part: {
-            /** End */
-            end?: number | null;
-            /** Id */
-            id: number;
-            /** Start */
-            start?: number | null;
         };
         /**
          * PartialDownload
@@ -9188,17 +9225,10 @@ export interface components {
              */
             ids?: number[];
         };
-        /** TrimIn */
-        TrimIn: {
-            /** End */
-            end: number;
-            /**
-             * Keep Original
-             * @default false
-             */
-            keep_original?: boolean;
-            /** Start */
-            start: number;
+        /** Trimmed */
+        Trimmed: {
+            /** Id */
+            id: number;
         };
         /** TypesIn */
         TypesIn: {
@@ -9329,6 +9359,16 @@ export interface components {
             label: string;
             /** Workflow */
             workflow: string;
+        };
+        /** Videos */
+        Videos: {
+            /**
+             * Fit
+             * @default crop
+             */
+            fit?: string;
+            /** Parts */
+            parts: components["schemas"]["comfyshelf_modules__merge__Part"][];
         };
         /** Which */
         Which: {
@@ -9511,6 +9551,27 @@ export interface components {
             ref?: string | null;
             /** To */
             to: string;
+        };
+        /** Part */
+        comfyshelf_modules__merge__Part: {
+            /** End */
+            end?: number | null;
+            /** Id */
+            id: number;
+            /** Start */
+            start?: number | null;
+        };
+        /** Part */
+        comfyshelf_modules__trim__Part: {
+            /** End */
+            end: number;
+            /**
+             * Keep Original
+             * @default false
+             */
+            keep_original?: boolean;
+            /** Start */
+            start: number;
         };
     };
     responses: never;
@@ -10549,59 +10610,6 @@ export interface operations {
             };
         };
     };
-    fetch_api_attributes_modules_fetch_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FetchIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Defined"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    install_api_attributes_modules_install_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Defined"];
-                };
-            };
-        };
-    };
     switch_api_attributes_modules__id__put: {
         parameters: {
             query?: never;
@@ -10624,68 +10632,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ok"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    uninstall_api_attributes_modules__id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Ok"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    page_api_attributes_modules__id__page_js_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -12584,6 +12530,176 @@ export interface operations {
             };
         };
     };
+    extension_list_api_extensions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Extension"][];
+                };
+            };
+        };
+    };
+    fetch_extension_api_extensions_fetch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FetchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Defined"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    install_extension_api_extensions_install_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Defined"];
+                };
+            };
+        };
+    };
+    switch_extension_api_extensions__id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtensionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Extension"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_extension_api_extensions__id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    page_api_extensions__id__page_js_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     sidebar_api_facets_get: {
         parameters: {
             query?: {
@@ -13208,39 +13324,6 @@ export interface operations {
             };
         };
     };
-    merge_api_images_merge_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MergeIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BackInGallery"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     rate_images_api_images_rate_post: {
         parameters: {
             query?: never;
@@ -13458,41 +13541,6 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     } | null;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    trim_api_images__iid__trim_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                iid: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TrimIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BackInGallery"];
                 };
             };
             /** @description Validation Error */
@@ -16805,6 +16853,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Shelved"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    merge_api_x_merge_videos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Videos"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Merged"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trim_api_x_trim_videos__id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["comfyshelf_modules__trim__Part"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Trimmed"];
                 };
             };
             /** @description Validation Error */

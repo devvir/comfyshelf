@@ -1,6 +1,7 @@
 // The status bar along the bottom: each feature with something to say there has a status.tsx exporting `status`
-// (StatusDefs), found here by file name. A new item is one new file; nothing else changes.
+// (StatusDefs), found here by file name, or from an extension's `status`. A new item is one new file; nothing else changes.
 import type { ComponentType } from 'react';
+import { byOrder, point } from '../lib/points';
 
 export interface StatusDef {
   id: string;
@@ -15,4 +16,4 @@ export interface StatusDef {
 
 const found = import.meta.glob<{ status: StatusDef[] }>('../features/*/status.tsx', { eager: true });
 
-export const STATUS: StatusDef[] = Object.values(found).flatMap(m => m.status).sort((a, b) => a.order - b.order);
+export const statusItems = point<StatusDef>('status', Object.values(found).flatMap(m => m.status), byOrder);

@@ -45,7 +45,7 @@ export interface ModuleUI {
 const types: Record<string, TypeUI> = Object.fromEntries(Object.values(import.meta.glob<{ ui: TypeUI }>('./types/*.tsx', { eager: true })).map(m => [m.ui.type, m.ui]));
 const modules: Record<string, ModuleUI> = Object.fromEntries(Object.values(import.meta.glob<{ ui: ModuleUI }>('./modules/*.tsx', { eager: true })).map(m => [m.ui.module, m.ui]));
 
-/** An installed module's page code adds its types' and attributes' look (plugins.ts); the app's own stay. */
+/** An extension's page code adds its types' and attributes' look (extension/run.ts); the app's own stay. */
 export function register(x: TypeUI | ModuleUI) {
   if ('type' in x && x.type && !types[x.type]) types[x.type] = x;
   else if ('module' in x && x.module) modules[x.module] = { ...modules[x.module], ...x, filters: { ...modules[x.module]?.filters, ...x.filters }, texts: { ...modules[x.module]?.texts, ...x.texts } };

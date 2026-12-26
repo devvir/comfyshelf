@@ -16,7 +16,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import config, db, prefs
+from . import config, db, extensions, prefs
 
 
 def main(argv=None):
@@ -48,12 +48,12 @@ def main(argv=None):
     cmd = a.cmd or "serve"
     if cmd == "serve":
         import uvicorn
-        # RELOAD=1 (development): starts again when a file under app/ changes
+        # RELOAD=1 (development): starts again when a file under app/ or extensions/ changes
         reload = os.environ.get("RELOAD") == "1"
         # stopped (an update): the pages' event streams never end by themselves, and the server waited for them until
         # Docker killed it ten seconds later, answering nothing meanwhile. A second is enough for a request under way
         uvicorn.run("app.web:app", host=s.host, port=s.port, log_level="info", timeout_graceful_shutdown=1,
-                    reload=reload, reload_dirs=[str(Path(__file__).parent)] if reload else None)
+                    reload=reload, reload_dirs=[str(d) for d in (Path(__file__).parent, extensions.SHIPPED) if d.is_dir()] if reload else None)
     elif cmd == "import":
         from .importing import cli
         raise SystemExit(cli.run(s.port, a.address, a.only, a.also))

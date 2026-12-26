@@ -1,8 +1,9 @@
 // The tools of the Tools and Library pages: each feature with tools has a tool.tsx exporting `tools` (ToolDefs),
-// found here by file name. A new tool is one new file (or one more entry in its feature's tool.tsx); nothing else
-// changes. Library holds what you have (models, workflows, prompts, node packs); Tools what works on it (Enhance,
+// found here by file name, or from an extension's `tools`. A new tool is one new file (or one more entry in its
+// feature's tool.tsx); nothing else changes. Library holds what you have (models, workflows, prompts, node packs); Tools what works on it (Enhance,
 // Inspect, ComfyUI). Settings are taste, and don't depend on what you have.
 import type { ComponentType } from 'react';
+import { byOrder, point } from '../lib/points';
 import { useUi } from '../store/ui';
 
 export type ToolPage = 'tools' | 'library';
@@ -30,14 +31,14 @@ export { matches } from '../lib/match';  // every word typed, path parts as "out
 
 const found = import.meta.glob<{ tools: ToolDef[] }>('../features/*/tool.tsx', { eager: true });
 
-export const TOOLS: ToolDef[] = Object.values(found).flatMap(m => m.tools).sort((a, b) => a.order - b.order);
+export const tools = point<ToolDef>('tools', Object.values(found).flatMap(m => m.tools), byOrder);
 
 /** The tool with this id (the first, for one that no longer exists). */
-export const toolOf = (id: string | null | undefined): ToolDef => TOOLS.find(t => t.id === id) ?? TOOLS[0];
+export const toolOf = (id: string | null | undefined): ToolDef => tools.all().find(t => t.id === id) ?? tools.all()[0];
 
 /** A page's tools by group, in order. */
 export function toolGroups(page: ToolPage): { group: string; tools: ToolDef[] }[] {
   const out: { group: string; tools: ToolDef[] }[] = [];
-  for (const t of TOOLS.filter(x => x.page === page)) (out.find(g => g.group === t.group) ?? out[out.push({ group: t.group, tools: [] }) - 1]).tools.push(t);
+  for (const t of tools.all().filter(x => x.page === page)) (out.find(g => g.group === t.group) ?? out[out.push({ group: t.group, tools: [] }) - 1]).tools.push(t);
   return out;
 }

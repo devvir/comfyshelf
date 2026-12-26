@@ -148,21 +148,50 @@ def register(*ws: Worker) -> None:
         _all[w.name] = w
 
 
+_theirs: dict[str, Worker] = {}  # those extensions run
+_started = False
+
+
+def of_extensions(ws: list[Worker]) -> None:
+    """What the extensions run behind, now: those gone are stopped, those new started (when the server's are)."""
+    now = {w.name: w for w in ws if w.name not in _all or w.name in _theirs}
+    gone = [w for n, w in _theirs.items() if now.get(n) is not w]
+    new = [w for n, w in now.items() if _theirs.get(n) is not w]
+    for w in gone:
+        _all.pop(w.name, None)
+        if _started:
+            _stop(w)
+    _theirs.clear()
+    _theirs.update(now)
+    for w in new:
+        _all[w.name] = w
+        if _started:
+            w.start()
+
+
 def get(name: str) -> Worker:
     return _all[name]
 
 
 def start_all() -> None:
-    for w in _all.values():
+    global _started
+    _started = True
+    for w in list(_all.values()):
         w.start()
 
 
+def _stop(w: Worker) -> None:
+    try:
+        w.stop()
+    except Exception:
+        log.exception("stopping %s", w.name)
+
+
 def stop_all() -> None:
+    global _started
+    _started = False
     for w in reversed(list(_all.values())):
-        try:
-            w.stop()
-        except Exception:
-            log.exception("stopping %s", w.name)
+        _stop(w)
 
 
 def status() -> list[dict]:

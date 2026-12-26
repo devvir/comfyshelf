@@ -79,7 +79,5 @@ because changing them would change every image of that prompt. Editing the promp
 them. If the edited prompt already exists with other values, New task asks before queueing, since queueing changes
 them for its existing images. A value set in the canvas's output node changes the prompt's.
 
-**Installing a module.** A module is a .zip file. Install it from a file or a link in Settings > Attributes. A
-module runs its own code in ComfyShelf, on the server and in the page, so install only modules from people you trust.
-Removing a module removes its attributes. Values already given to them stay, and come back if it is installed again.
-Writing a module is in [modules.md](../dev/modules.md).
+**More kinds of attribute.** An [extension](extensions.md) can add attributes of its own. They are filtered, sorted and
+given like the others.

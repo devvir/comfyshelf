@@ -35,7 +35,7 @@ SLUG = re.compile(r"[^a-z0-9]+")
 
 
 def definable() -> list[str]:
-    """The types root may define attributes of: the app's and installed modules' that say so."""
+    """The types root may define attributes of: the app's and the extensions' that say so."""
     from . import all_types
     return [t.id for t in all_types().values() if t.definable]
 

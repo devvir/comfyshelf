@@ -15,12 +15,14 @@
     "noEmit": true,
     "types": ["vite/client", "node"],
     // the video editor's page (editor/web, a package of its own) uses this app's React: one React, whatever is installed there
+    // an extension's page code (../extensions/*/page) imports 'comfyshelf' and React, and nothing else of the page's
     "paths": {
+      "comfyshelf": ["./src/extension/index.ts"],
       "react": ["./node_modules/@types/react"],
       "react/*": ["./node_modules/@types/react/*"],
       "react-dom": ["./node_modules/@types/react-dom"],
       "react-dom/*": ["./node_modules/@types/react-dom/*"]
     }
   },
-  "include": ["src", "site", "vite.config.ts"]
+  "include": ["src", "site", "vite.config.ts", "../extensions/*/page"]
 }

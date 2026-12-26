@@ -64,6 +64,9 @@ feature being built, rewrite it.
 
 - Open-closed. Adding a tab, tool, settings page, compare mode, API route, model source or template is one new
   file; nothing existing changes. The registries are found by file name (see docs/dev/development.md, "Adding things").
+- Core and extensions (`notes/extensions.md`). A new feature is an extension: `extensions/<id>/`, written with what
+  anybody's may use (`app/extension.py`, `web/src/extension/index.ts`) and nothing else of the app's. What is missing
+  there is added there, on purpose. After changing an extension's `page/`: `npm run extensions` in `web/`.
 - Atomic design in `web/src/ui/`: atoms, molecules, organisms, templates. Features build pages from those and never
   use Mantine directly (lint enforces it). Behaviour is fixed once in the shared component, not per instance.
 - Nothing shifts under the cursor. A bar or panel that appears must not push content.

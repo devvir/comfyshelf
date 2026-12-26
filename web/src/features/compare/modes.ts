@@ -1,6 +1,8 @@
-// Ways to compare two images: each a file in modes/ exporting `mode`, found here. A new way is one new file.
+// Ways to compare two images: each a file in modes/ exporting `mode`, found here, or from an extension's
+// `compareModes`. A new way is one new file.
 import type { ComponentType } from 'react';
 import type { Card } from '../../api/types';
+import { byOrder, point } from '../../lib/points';
 import type { SharedView } from './view';
 
 export interface ModeProps<O = Record<string, number>> {
@@ -24,4 +26,4 @@ export interface CompareMode {
 }
 
 const found = import.meta.glob<{ mode: CompareMode }>('./modes/*.tsx', { eager: true });
-export const MODES: CompareMode[] = Object.values(found).map(m => m.mode).sort((a, b) => a.order - b.order);
+export const compareModes = point<CompareMode>('compareModes', Object.values(found).map(m => m.mode), byOrder);

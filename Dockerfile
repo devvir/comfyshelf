@@ -11,6 +11,7 @@ COPY requirements.lock .
 RUN --mount=type=cache,target=/root/.cache/pip pip install --no-deps --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.lock && pip check
 COPY app ./app
 COPY templates ./templates
+COPY extensions ./extensions
 # the shipped templates' specs: a template made in parts of a video is built again for each video's length
 COPY tools/__init__.py tools/templates.py tools/subgraphs.py ./tools/
 COPY tools/template_specs ./tools/template_specs

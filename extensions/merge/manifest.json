@@ -1,0 +1,7 @@
+{
+  "id": "merge",
+  "label": "Merge",
+  "version": "1.0.0",
+  "description": "Joins several videos into one, each whole or a part of it.",
+  "api": 1
+}

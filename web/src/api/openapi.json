@@ -1108,38 +1108,22 @@
       "title": "Enabled",
       "type": "boolean"
      },
+     "extension": {
+      "default": false,
+      "title": "Extension",
+      "type": "boolean"
+     },
      "id": {
       "title": "Id",
       "type": "string"
-     },
-     "installed": {
-      "default": false,
-      "title": "Installed",
-      "type": "boolean"
      },
      "label": {
       "title": "Label",
       "type": "string"
      },
-     "page": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Page"
-     },
      "required": {
       "title": "Required",
       "type": "boolean"
-     },
-     "version": {
-      "default": "",
-      "title": "Version",
-      "type": "string"
      }
     },
     "required": [
@@ -4742,6 +4726,80 @@
      "disabled"
     ],
     "title": "ExportUser",
+    "type": "object"
+   },
+   "Extension": {
+    "additionalProperties": false,
+    "properties": {
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "page": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Page"
+     },
+     "shipped": {
+      "title": "Shipped",
+      "type": "boolean"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "version",
+     "description",
+     "shipped",
+     "enabled"
+    ],
+    "title": "Extension",
+    "type": "object"
+   },
+   "ExtensionIn": {
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "enabled"
+    ],
+    "title": "ExtensionIn",
     "type": "object"
    },
    "FacetItem": {
@@ -9446,25 +9504,17 @@
     "title": "MemoryNote",
     "type": "object"
    },
-   "MergeIn": {
+   "Merged": {
     "properties": {
-     "fit": {
-      "default": "crop",
-      "title": "Fit",
-      "type": "string"
-     },
-     "parts": {
-      "items": {
-       "$ref": "#/components/schemas/Part"
-      },
-      "title": "Parts",
-      "type": "array"
+     "id": {
+      "title": "Id",
+      "type": "integer"
      }
     },
     "required": [
-     "parts"
+     "id"
     ],
-    "title": "MergeIn",
+    "title": "Merged",
     "type": "object"
    },
    "Misplaced": {
@@ -10909,41 +10959,6 @@
      "now"
     ],
     "title": "PackUpdate",
-    "type": "object"
-   },
-   "Part": {
-    "properties": {
-     "end": {
-      "anyOf": [
-       {
-        "type": "number"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "End"
-     },
-     "id": {
-      "title": "Id",
-      "type": "integer"
-     },
-     "start": {
-      "anyOf": [
-       {
-        "type": "number"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Start"
-     }
-    },
-    "required": [
-     "id"
-    ],
-    "title": "Part",
     "type": "object"
    },
    "PartialDownload": {
@@ -14801,27 +14816,17 @@
     "title": "TrashIn",
     "type": "object"
    },
-   "TrimIn": {
+   "Trimmed": {
     "properties": {
-     "end": {
-      "title": "End",
-      "type": "number"
-     },
-     "keep_original": {
-      "default": false,
-      "title": "Keep Original",
-      "type": "boolean"
-     },
-     "start": {
-      "title": "Start",
-      "type": "number"
+     "id": {
+      "title": "Id",
+      "type": "integer"
      }
     },
     "required": [
-     "start",
-     "end"
+     "id"
     ],
-    "title": "TrimIn",
+    "title": "Trimmed",
     "type": "object"
    },
    "TypesIn": {
@@ -15161,6 +15166,27 @@
      "key"
     ],
     "title": "VideoMenuEntry",
+    "type": "object"
+   },
+   "Videos": {
+    "properties": {
+     "fit": {
+      "default": "crop",
+      "title": "Fit",
+      "type": "string"
+     },
+     "parts": {
+      "items": {
+       "$ref": "#/components/schemas/comfyshelf_modules__merge__Part"
+      },
+      "title": "Parts",
+      "type": "array"
+     }
+    },
+    "required": [
+     "parts"
+    ],
+    "title": "Videos",
     "type": "object"
    },
    "Which": {
@@ -15739,6 +15765,64 @@
      "to"
     ],
     "title": "MoveIn",
+    "type": "object"
+   },
+   "comfyshelf_modules__merge__Part": {
+    "properties": {
+     "end": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "End"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "start": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Start"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "title": "Part",
+    "type": "object"
+   },
+   "comfyshelf_modules__trim__Part": {
+    "properties": {
+     "end": {
+      "title": "End",
+      "type": "number"
+     },
+     "keep_original": {
+      "default": false,
+      "title": "Keep Original",
+      "type": "boolean"
+     },
+     "start": {
+      "title": "Start",
+      "type": "number"
+     }
+    },
+    "required": [
+     "start",
+     "end"
+    ],
+    "title": "Part",
     "type": "object"
    }
   }
@@ -17023,103 +17107,7 @@
     "summary": "Define"
    }
   },
-  "/api/attributes/modules/fetch": {
-   "post": {
-    "description": "A module's .zip fetched from a link root gives (https only, redirects too), then installed.",
-    "operationId": "fetch_api_attributes_modules_fetch_post",
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/FetchIn"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Defined"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Fetch"
-   }
-  },
-  "/api/attributes/modules/install": {
-   "post": {
-    "description": "A module from its .zip (the request's body), root's to install: its code runs in the app.",
-    "operationId": "install_api_attributes_modules_install_post",
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Defined"
-        }
-       }
-      },
-      "description": "Successful Response"
-     }
-    },
-    "summary": "Install"
-   }
-  },
   "/api/attributes/modules/{id}": {
-   "delete": {
-    "description": "An installed module, removed (the values given to its attributes stay).",
-    "operationId": "uninstall_api_attributes_modules__id__delete",
-    "parameters": [
-     {
-      "in": "path",
-      "name": "id",
-      "required": true,
-      "schema": {
-       "title": "Id",
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Ok"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Uninstall"
-   },
    "put": {
     "description": "A module on or off (root); its attributes go with it, their values stay.",
     "operationId": "switch_api_attributes_modules__id__put",
@@ -17167,44 +17155,6 @@
      }
     },
     "summary": "Switch"
-   }
-  },
-  "/api/attributes/modules/{id}/page.js": {
-   "get": {
-    "description": "An installed module's page code.",
-    "operationId": "page_api_attributes_modules__id__page_js_get",
-    "parameters": [
-     {
-      "in": "path",
-      "name": "id",
-      "required": true,
-      "schema": {
-       "title": "Id",
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {}
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Page"
    }
   },
   "/api/attributes/order": {
@@ -19621,6 +19571,217 @@
     "summary": "Summary"
    }
   },
+  "/api/extensions": {
+   "get": {
+    "description": "Every extension, on or off. The page runs the page code of each that has some.",
+    "operationId": "extension_list_api_extensions_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Extension"
+         },
+         "title": "Response Extension List Api Extensions Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Extension List"
+   }
+  },
+  "/api/extensions/fetch": {
+   "post": {
+    "description": "An extension's .zip fetched from a link root gives (https only, redirects too), then installed.",
+    "operationId": "fetch_extension_api_extensions_fetch_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FetchIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Defined"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Fetch Extension"
+   }
+  },
+  "/api/extensions/install": {
+   "post": {
+    "description": "An extension from its .zip (the request's body): its code runs in the app.",
+    "operationId": "install_extension_api_extensions_install_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Defined"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Install Extension"
+   }
+  },
+  "/api/extensions/{id}": {
+   "delete": {
+    "description": "An installed extension, removed. What it kept in the database stays, and is there if it is installed again.",
+    "operationId": "remove_extension_api_extensions__id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove Extension"
+   },
+   "put": {
+    "description": "An extension on or off, for everyone. What it kept stays.",
+    "operationId": "switch_extension_api_extensions__id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExtensionIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Extension"
+         },
+         "title": "Response Switch Extension Api Extensions  Id  Put",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Switch Extension"
+   }
+  },
+  "/api/extensions/{id}/page.js": {
+   "get": {
+    "description": "An extension's page code. Its address changes with it (extension_list), so the browser keeps it.",
+    "operationId": "page_api_extensions__id__page_js_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Page"
+   }
+  },
   "/api/facets": {
    "get": {
     "description": "Per filter the most recent few values plus the selected ones (the same query as /api/images).",
@@ -21635,45 +21796,6 @@
     "summary": "Image Ids"
    }
   },
-  "/api/images/merge": {
-   "post": {
-    "description": "These videos one after another as a new video in the gallery. The videos merged stay as they are.",
-    "operationId": "merge_api_images_merge_post",
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/MergeIn"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/BackInGallery"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Merge"
-   }
-  },
   "/api/images/rate": {
    "post": {
     "description": "Your stars for these images of your space (rating.py).",
@@ -22306,56 +22428,6 @@
      }
     },
     "summary": "Image Graph"
-   }
-  },
-  "/api/images/{iid}/trim": {
-   "post": {
-    "description": "The part of the video from start to end; the original kept as its artifact, and in the gallery when asked.",
-    "operationId": "trim_api_images__iid__trim_post",
-    "parameters": [
-     {
-      "in": "path",
-      "name": "iid",
-      "required": true,
-      "schema": {
-       "title": "Iid",
-       "type": "integer"
-      }
-     }
-    ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/TrimIn"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/BackInGallery"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Trim"
    }
   },
   "/api/images/{iid}/undo-extension": {
@@ -26753,6 +26825,93 @@
      }
     },
     "summary": "Shelve"
+   }
+  },
+  "/api/x/merge/videos": {
+   "post": {
+    "operationId": "merge_api_x_merge_videos_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Videos"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Merged"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Merge"
+   }
+  },
+  "/api/x/trim/videos/{id}": {
+   "post": {
+    "operationId": "trim_api_x_trim_videos__id__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/comfyshelf_modules__trim__Part"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Trimmed"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Trim"
    }
   },
   "/file/{iid}": {

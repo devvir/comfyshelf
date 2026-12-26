@@ -159,8 +159,8 @@ print("ok")
 
 
 def test_an_installed_modules_code_runs_once_and_its_own_types_are_known_to_it(tmp_path):
-    """A module's code asks for the types while they are being read. It ran again and again until Python gave up, its
-    listeners were added at every settings change, and a number type of its own had no ranges."""
+    """An extension's code asks for the types while they are being read. It ran again and again until Python gave up,
+    its listeners were added at every settings change, and a number type of its own had no ranges."""
     import subprocess
     import sys
     from pathlib import Path
@@ -180,13 +180,13 @@ def heard(e): pass
 """)
     code = """
 import builtins, os, sys
-from app import attributes, context, events
 builtins.WITH_TYPE = sys.argv[1] == "1"
+from app import attributes, context, events
 from app import db
 db.init(context.settings.data_dir / "x.sqlite")
 attributes.reload()
-builtins.RUNS = 0
-attributes.reload()
+assert builtins.RUNS == 1 + builtins.WITH_TYPE, builtins.RUNS
+attributes.reload()  # a setting changed: the code there is goes on
 assert builtins.RUNS == 1 + builtins.WITH_TYPE, builtins.RUNS
 assert "heat_ranges" in [p.name for p in attributes.get("heat").hooks.params], attributes.get("heat").hooks.params
 assert len([f for f in events._listeners["image.arrived"] if f.__name__ == "heard"]) == 1
@@ -206,7 +206,7 @@ def test_a_module_link_is_https_wherever_it_leads():
 
     import pytest
 
-    from app.attributes import installed
+    from app.extensions import installing as installed
     with pytest.raises(ValueError):
         installed.download("http://example.test/m.zip")
     h = installed._HttpsOnly()

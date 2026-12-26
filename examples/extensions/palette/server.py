@@ -2,9 +2,7 @@
 swatches in the sidebar, a colour picker to give one."""
 import re
 
-from app.attributes import Module, Show, Type
-from app.attributes.kit import attribute
-from app.attributes.types.text import by_name
+from app.extension import Module, Show, Type, attribute, by_name
 
 HEX = re.compile(r"^#[0-9a-f]{6}$")
 

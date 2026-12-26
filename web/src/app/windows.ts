@@ -1,6 +1,7 @@
 // The windows that open over the page: each feature that has one has a window.tsx exporting `window` (a WindowDef),
-// found here by its file name. A new window is one new file (features/<name>/window.tsx); nothing else changes.
+// found here by its file name, or from an extension's `windows`. A new window is one new file (features/<name>/window.tsx); nothing else changes.
 import type { ComponentType } from 'react';
+import { byOrder, point } from '../lib/points';
 
 export interface WindowDef {
   /** What a failure inside it is reported as. */
@@ -15,4 +16,4 @@ export interface WindowDef {
 
 const found = import.meta.glob<{ window: WindowDef }>('../features/*/window.tsx', { eager: true });
 
-export const WINDOWS: WindowDef[] = Object.values(found).map(m => m.window).sort((a, b) => a.order - b.order);
+export const windows = point<WindowDef>('windows', Object.values(found).map(m => m.window), byOrder);

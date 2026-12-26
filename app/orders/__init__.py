@@ -54,7 +54,10 @@ _size: dict[int, int] = {}  # how many files the order's next part takes, from h
 
 
 def _kind(name: str):
-    return importlib.import_module(f"{__name__}.{name}")
+    """A kind of work: a module of this folder, or one an extension adds (ORDERS, by name)."""
+    from .. import extensions
+    theirs = next((kinds[name] for _e, kinds in extensions.of("ORDERS") if name in kinds), None)
+    return theirs or importlib.import_module(f"{__name__}.{name}")
 
 
 def _reasons(why: dict[str, int]) -> list[str]:

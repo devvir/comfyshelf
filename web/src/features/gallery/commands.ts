@@ -1,6 +1,7 @@
 // The gallery's commands: moving and selecting, its pages, layers and tabs, and everything the images' menu does, run
 // through that menu on the current card or the selection (runImageAction).
 import type { Command } from '../../app/commands';
+import { imageActions } from '../../app/imageMenu';
 import { known } from '../attributes/api';
 import { inMenu } from '../attributes/Edit';
 import { lookOnly, queryClient, refresh } from '../../api/queries';
@@ -62,8 +63,8 @@ const HERE: Omit<Command, 'area'>[] = [
 
 // the images' menu, entry by entry: [id, label, its keys]. A submenu named here opens over the card.
 const MENU: [string, [string, string, string?][]][] = [
-  ['Image or video', [['new_task', 'New task', 'Space'], ['attributes', 'Attributes', 'A'], ['canvas', 'Open in canvas', 'O'], ['compare', 'Compare', 'C'], ['inspect', 'Inspect', 'I'],
-    ['similar', 'Similar...'], ['edit', 'Edit in the video editor', 'Alt+E'], ['merge', 'Merge videos'], ['open_file', 'Open full size'], ['copy_image', 'Copy image', 'Ctrl+C'], ['copy_path', 'Copy file path'],
+  ['Image or video', [['new_task', 'New task', 'Space'], ['attributes', 'Attributes', 'A'], ['canvas', 'Open in canvas', 'O'],
+    ['open_file', 'Open full size'], ['copy_image', 'Copy image', 'Ctrl+C'], ['copy_path', 'Copy file path'],
     ['copy_prompt', 'Copy positive prompt', 'Ctrl+Shift+C'], ['copy_seed', 'Copy seed'], ['copy_hash', 'Copy prompt hash'], ['trash', 'Move to trash, or cancel the job', 'Delete'], ['delete', 'Delete for good', 'Shift+Delete'], ['restore', 'Restore from trash']]],
   ['Enhance', [['enhance', 'Enhance...', 'E'], ['enhance.face', 'Face'], ['enhance.hands', 'Hands'], ['enhance.people', 'People'], ['enhance.textures', 'Textures'], ['enhance.upscale', 'Upscale'],
     ['enhance.all', 'Everything'], ['inpaint', 'Inpaint'], ['retry', 'Retry the last enhancement']]],
@@ -72,8 +73,8 @@ const MENU: [string, [string, string, string?][]][] = [
   ['Show only', [['only', 'Show only...'], ['only.prompt', 'This exact prompt'], ['only.group', 'This prompt group'], ['only.category', 'This category'], ['only.model', 'This model'], ['only.lora', 'This LoRA'],
     ['only.seed', 'This seed'], ['only.steps', 'These steps and CFG'], ['only.sampler', 'This sampler']]],
 ];
-const action = (id: string, label: string, group: string, key?: string): Command =>
-  ({ id: `image.${id}`, label, group, area: 'gallery', keys: key ? [key] : [], run: e => {
+const action = (id: string, label: string, group: string, ...keys: string[]): Command =>
+  ({ id: `image.${id}`, label, group, area: 'gallery', keys, run: e => {
     if (loose()) return false;
     if (id === 'copy_image' && window.getSelection()?.toString()) return false;  // text selected: the browser copies it
     return e.repeat ? undefined : runImageAction(`image.${id}`);
@@ -84,11 +85,11 @@ export const commands = (): Command[] => {
   const list = applicableNow(), families = queryClient.getQueryData<VideoMenuEntry[]>(familiesQuery.queryKey) ?? [];
   const of = (t: { path: string }) => idOf(t.path).replace(/^image\./, '');
   const more: Record<string, Command[]> = {
-    'Image or video': [...inMenu(known()).map(a => action(`attribute.${a.id}`, a.label, 'Image or video')), ...measures().map(m => action(`similar.${m.id}`, `Similar: ${m.label}`, 'Image or video'))],
+    'Image or video': [...imageActions.all().map(a => action(a.id, a.label, 'Image or video', ...a.keys ?? [])), ...inMenu(known()).map(a => action(`attribute.${a.id}`, a.label, 'Image or video')), ...measures().map(m => action(`similar.${m.id}`, `Similar: ${m.label}`, 'Image or video'))],
     Enhance: list.filter(t => !t.keeps_source && !t.together).map(t => action(of(t), t.menu, 'Enhance')),
     'Convert to video': [...families.map(f => action(`convert.${f.key}`, f.label, 'Convert to video')), ...customNow().filter(w => w.key !== CUSTOM).map(w => action(`convert.${w.key}`, w.label, 'Convert to video')),
       ...list.filter(t => t.together).map(t => action(of(t), t.menu, 'Convert to video'))],
     Extend: [...list.filter(t => t.keeps_source), ...customWays()].map(t => action(of(t), t.family_label && t.label !== t.family_label ? `${t.family_label}: ${t.label ?? t.menu}` : t.label ?? t.menu, 'Extend')),
   };
-  return [...HERE.map(c => ({ ...c, area: 'gallery' as const })), ...MENU.flatMap(([group, entries]) => [...entries.map(([id, label, key]) => action(id, label, group, key)), ...more[group] ?? []])];
+  return [...HERE.map(c => ({ ...c, area: 'gallery' as const })), ...MENU.flatMap(([group, entries]) => [...entries.map(([id, label, key]) => action(id, label, group, ...key ? [key] : [])), ...more[group] ?? []])];
 };

@@ -1,6 +1,6 @@
 // The status bar's own items: a rescan's progress while it runs, and the buttons that open the logs.
 import { useJobs } from '../../api/queries';
-import { LOGS, openLog } from '../../app/logs';
+import { logs, openLog } from '../../app/logs';
 import type { StatusDef } from '../../app/status';
 import { useRoot } from '../../app/who';
 import { useSession } from '../../store/session';
@@ -17,7 +17,7 @@ function LibraryJob() {
 
 function Logs() {
   const open = useSession(x => x.log), root = useRoot();
-  return <span className={s.item}>{LOGS.filter(l => !l.root || root).map(l =>
+  return <span className={s.item}>{logs.use().filter(l => !l.root || root).map(l =>
     <Button key={l.id} size="compact-xs" tone="ghost" aria-pressed={open === l.id} onClick={() => openLog(l.id)}>{l.label}</Button>)}</span>;
 }
 

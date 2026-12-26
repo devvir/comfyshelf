@@ -368,7 +368,7 @@ def test_a_template_drawn_with_a_loader_for_the_most_pictures_leaves_out_those_a
 def test_a_template_saved_from_the_canvas_keeps_what_its_card_says(monkeypatch, tmp_path):
     """Its menu, tips and pictures: a template can be made in the app. Not what the app builds the shipped one from."""
     from app import templates
-    monkeypatch.setattr(templates, "roots", lambda: {"mine": ("Yours", tmp_path)})
+    monkeypatch.setattr(templates, "roots", lambda: {"mine": ("Yours", [tmp_path])})
     ours = json.loads((ROOT / "Video" / "h3_reference_to_video.json").read_text())
     templates.save("My cast", ours, "")
     [t] = templates.index()[0]["templates"]

@@ -39,60 +39,16 @@ function Modules() {
       () => ok(client.PUT('/api/attributes/modules/{id}', { params: { path: { id } }, body: { enabled } }))); } catch (e) { fail(e); }
     changed();
   };
-  const remove = async (id: string, label: string) => {
-    if (!await ask({ title: `Remove ${label}?`, action: 'Remove', danger: true,
-      message: `Removing ${label} removes its attributes from the app. The values given to those attributes are kept, and come back if ${label} is installed again.` })) return;
-    try { await ok(client.DELETE('/api/attributes/modules/{id}', { params: { path: { id } } })); changed(); } catch (e) { fail(e); }
-  };
   return <FormSection title="Modules"><FormRow full><Stack gap="sm"><Table>
-    <thead><tr><th>Module</th><th>Attributes</th><th>On</th><th></th></tr></thead>
+    <thead><tr><th>Module</th><th>Attributes</th><th>On</th></tr></thead>
     <tbody>{all.modules.map(m => <tr key={m.id}>
-      <td>{m.label}{m.builtin && <Tag>built in</Tag>}{m.installed && <Tag title="Installed module">{m.version ? `v${m.version}` : 'installed'}</Tag>}</td>
+      <td>{m.label}{m.builtin && <Tag>built in</Tag>}{m.extension && <Tag title="Switched in Settings > Extensions">extension</Tag>}</td>
       <td>{m.attributes.length ? <Group gap="sm">{m.attributes.map(a => <Check key={a.id} size="xs" label={a.label} aria-label={`Use ${a.label}`}
         title={a.required ? 'Required' : undefined} checked={a.enabled} disabled={a.required || !m.enabled} onChange={v => turnOne(a.id, v)} />)}</Group>
         : <Text size="sm" c="dimmed">none</Text>}</td>
-      <td>{m.required ? <Text size="sm" c="dimmed" title="Required">always</Text> : <Toggle label={`Use ${m.label}`} checked={m.enabled} onChange={v => turn(m.id, v)} />}</td>
-      <td>{m.installed && <Button size="compact-xs" tone="danger" onClick={() => remove(m.id, m.label)}>Remove</Button>}</td>
+      <td>{m.extension ? null : m.required ? <Text size="sm" c="dimmed" title="Required">always</Text> : <Toggle label={`Use ${m.label}`} checked={m.enabled} onChange={v => turn(m.id, v)} />}</td>
     </tr>)}</tbody>
-  </Table><Install /></Stack></FormRow></FormSection>;
-}
-
-/** A module from its .zip: a file, or a link. Its code runs in the app, so root is asked first. */
-function Install() {
-  const [url, setUrl] = useState(''), [busy, setBusy] = useState(false);
-  const sure = () => ask({ title: 'Install a module?', action: 'Install',
-    message: 'A module runs its own code in ComfyShelf, on the server and in the page. Install only modules from people you trust.' });
-  const done = async (id: string) => {
-    await queryClient.invalidateQueries({ queryKey: ['attributes'] });
-    const all = queryClient.getQueryData<All>(['attributes']);
-    toast(`${all?.modules.find(m => m.id === id)?.label ?? id} installed`); changed();
-  };
-  const file = () => {
-    const input = document.createElement('input');
-    input.type = 'file'; input.accept = '.zip,application/zip';
-    input.onchange = async () => {
-      const f = input.files?.[0];
-      if (!f || !await sure()) return;
-      setBusy(true);
-      try {
-        const r = await fetch('/api/attributes/modules/install', { method: 'POST', body: f, headers: { 'content-type': 'application/zip' } });
-        const j = await r.json();
-        if (!r.ok) throw new Error(j.detail ?? `${r.status}`);
-        await done(j.id);
-      } catch (e) { fail(e); } finally { setBusy(false); }
-    };
-    input.click();
-  };
-  const link = async () => {
-    if (!await sure()) return;
-    setBusy(true);
-    try { await done((await ok(client.POST('/api/attributes/modules/fetch', { body: { url: url.trim() } }))).id); setUrl(''); } catch (e) { fail(e); } finally { setBusy(false); }
-  };
-  return <Group gap="sm" align="flex-start">
-    <Button onClick={file} loading={busy}>Install from a file...</Button>
-    <TextField w={320} placeholder="https://.../module.zip" value={url} onChange={setUrl} aria-label="Module link" />
-    <Button disabled={!url.trim().startsWith('https://')} loading={busy} onClick={link}>Install from the link</Button>
-  </Group>;
+  </Table></Stack></FormRow></FormSection>;
 }
 
 function Define({ all }: { all: All }) {

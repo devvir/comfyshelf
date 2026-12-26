@@ -99,10 +99,17 @@ cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot 
 
 **Files follow their collection** (`app/listeners/filing.py`). Code that changes a collection saves it and emits `image.changed`; it never moves files. The listener moves the files of the images concerned.
 
+### Core and extensions
+
+ComfyShelf's core is what is needed to make a picture, watch it being made and find it again. Everything else is an
+extension: a folder in `extensions/`, written with the same interface anybody's uses
+([Writing an extension](extensions.md)). A new feature is written as one. `notes/extensions.md` in the repository says what is
+core, and which of the older features are still to be moved.
+
 ### Adding things (each is one new file, nothing else changes)
 
 This table is for ComfyShelf's own source: most of these files are found when the images are built. Without the source,
-you can add [templates](templates.md), [modules of image attributes](modules.md), prompt helper styles and ComfyUI node
+you can add [templates](templates.md), [extensions](extensions.md), prompt helper styles and ComfyUI node
 packs.
 
 | To add | Write |
@@ -115,6 +122,7 @@ packs.
 | A log in the panel above the status bar | `web/src/features/<name>/log.tsx` exporting `logs: LogDef[]` (id, label, order, View, optional `root`); `web/src/app/logs.ts` finds them |
 | A page of the documentation | `docs/guide/<name>.md` (or `docs/dev/`) starting with front matter: `title`, `group` (its heading in the menu) and `order`; Help shows it, and `docs/README.md` lists it |
 | A kind of field in Settings | `web/src/features/settings/kinds/<name>.tsx` exporting `kind: KindDef` (the field, and how a value reads); the setting itself names its kind in `app/prefs.py` |
+| An entry of a picture's or video's menu | `web/src/features/<name>/imageMenu.ts` exporting `imageMenu: ImageAction[]` (id, label, order, entry, optional keys, optional button of the selection's bar); it is a command too. `web/src/app/imageMenu.ts` finds them |
 | A window over the page | `web/src/features/<name>/window.tsx` exporting `window: WindowDef` (name, order, View); `web/src/app/windows.ts` finds it |
 | A way to compare two images | `web/src/features/compare/modes/<name>.tsx` exporting `mode: CompareMode` (id, label, order, View, optional Controls and options) |
 | A tool | `web/src/features/<name>/tool.tsx` exporting `tools: ToolDef[]` (id, label, page: Tools or Library, group, order, View, optional Alert); `web/src/app/tools.ts` finds them |
@@ -126,7 +134,7 @@ packs.
 | A template | a workflow `.json` in `templates/` (a subfolder is a group; a same-name picture its thumbnail), or in the data folder's `templates/` for yours (see [templates.md](templates.md)). A shipped multi-stage template is best written as `tools/template_specs/<group>/<name>.py` (a `SPEC` and `build(b)` from the shared parts in `_parts.py`), then built with `python -m tools.templates`, which packs all but Basics into one subgraph (`tools/subgraphs.py`: a new kind of setting on the box is one entry in `EXPOSED`) |
 | A type of image attribute | `app/attributes/types/<id>.py` with `TYPE = Type(...)`, and `web/src/features/attributes/types/<id>.tsx` exporting `ui: TypeUI` (its filter and editor) |
 | A module of image attributes (shipped with the app) | `app/attributes/modules/<id>.py` with `MODULE = Module(...)`; its own look, if any, in `web/src/features/attributes/modules/<id>.tsx` |
-| A module of image attributes (installed) | a .zip with `manifest.json`, `server.py`, optionally `page.js`: see [modules.md](modules.md) |
+| A feature | an extension: `extensions/<id>/`, see [extensions.md](extensions.md) |
 | A reaction on the server to something that happens | `app/listeners/<name>.py` with functions decorated `@events.on("image.arrived")` (the events and what each carries: `EVENTS` in `app/events.py`) |
 | A group in the side panel, for an image | `web/src/features/<name>/panel.tsx` exporting `sections: PanelSection[]` (id, title, order, when, aside, View); `web/src/app/panelSections.ts` finds them |
 | Something that makes jobs of the library's files (as New task, Enhance and Inspect do) | `app/orders/<name>.py` with `work(c, sources, request)`, which says how files become jobs (`sending.Job`) and queues them with `sending.queue`, and `each(request)`; its route calls `orders.ask(...)`, and the page tells its answer with `asked(...)` (`web/src/features/queue/asking.ts`). Storing the request, adding the jobs in the background, their place in line, duplicates and what is said to the user are done for it |

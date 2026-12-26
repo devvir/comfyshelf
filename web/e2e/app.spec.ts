@@ -1141,36 +1141,56 @@ test('an attribute of your own: defined in Settings, given from the image menu, 
   await expect(settings.getByRole('cell', { name: 'Style', exact: true })).toHaveCount(0);
 });
 
-test('a module installed from a file: a new type with its own look, then removed', async ({ page }) => {
+test('an extension installed from a file: a new type with its own look, then removed', async ({ page }) => {
   const { execSync } = await import('child_process');
-  const zip = execSync('cd ../examples/modules/palette && python3 -c "import io,zipfile,os,sys;b=io.BytesIO();z=zipfile.ZipFile(b,\'w\');[z.write(f) for f in os.listdir(\'.\')];z.close();sys.stdout.buffer.write(b.getvalue())"');
+  const zip = execSync('cd ../examples/extensions/palette && python3 -c "import io,zipfile,os,sys;b=io.BytesIO();z=zipfile.ZipFile(b,\'w\');[z.write(f) for f in os.listdir(\'.\')];z.close();sys.stdout.buffer.write(b.getvalue())"');
   await openMenu(page, 'Settings');
   const settings = page.getByRole('dialog', { name: 'Settings' });
-  await settings.getByRole('tab', { name: 'Attributes', exact: true }).click();
+  await settings.getByRole('tab', { name: 'Extensions', exact: true }).click();
   const chooser = page.waitForEvent('filechooser');
   await settings.getByRole('button', { name: 'Install from a file...' }).click();
   await (await chooser).setFiles({ name: 'palette.zip', mimeType: 'application/zip', buffer: zip });
-  await page.getByRole('dialog', { name: 'Install a module?' }).getByRole('button', { name: 'Install' }).click();
+  await page.getByRole('dialog', { name: 'Install an extension?' }).getByRole('button', { name: 'Install' }).click();
   await expect(settings.getByRole('cell', { name: /^Palette/ }).first()).toBeVisible();
   await page.keyboard.press('Escape');
 
   await cards(page).first().click({ button: 'right' });
   await menu(page).getByText('Attributes...').click();
   const win = page.getByRole('dialog', { name: 'Attributes' });
-  await win.getByLabel('Main colour').fill('#aa3300');  // the module's editor: the browser's colour picker
+  await win.getByLabel('Main colour').fill('#aa3300');  // the extension's editor: the browser's colour picker
   await win.getByRole('button', { name: 'Save' }).click();
   await expect(win).toHaveCount(0);
-  const swatch = page.getByRole('complementary').first().getByRole('button', { name: 'Main colour #aa3300' });  // the module's filter
+  const swatch = page.getByRole('complementary').first().getByRole('button', { name: 'Main colour #aa3300' });  // the extension's filter
   await swatch.click();
   await expect(cards(page)).toHaveCount(1);
   await swatch.click();
   await expect(page.getByText('28 images')).toBeVisible();
 
   await openMenu(page, 'Settings');
-  await settings.getByRole('tab', { name: 'Attributes', exact: true }).click();
+  await settings.getByRole('tab', { name: 'Extensions', exact: true }).click();
   await settings.getByRole('row', { name: /Palette/ }).getByRole('button', { name: 'Remove' }).click();
   await page.getByRole('dialog', { name: 'Remove Palette?' }).getByRole('button', { name: 'Remove' }).click();
   await expect(settings.getByRole('cell', { name: /^Palette/ })).toHaveCount(0);
+});
+
+test('an extension switched off: what it adds goes at once, and comes back', async ({ page, request }) => {
+  await page.route(/\/api\/images\/\d+(\?|$)/, async r => {
+    const got = await answered(r); if (!got?.body) return;
+    await r.fulfill({ response: got.res, json: { ...got.body, fps: 8, frame_count: 16, frames: [] } });
+  });
+  await cards(page).first().click();
+  const trim = page.locator('[data-viewer] button', { hasText: /^Trim$/ });  // (behind a window it has no role)
+  await expect(trim).toBeVisible();
+  try {
+    await openMenu(page, 'Settings');
+    const settings = page.getByRole('dialog', { name: 'Settings' });
+    await settings.getByRole('tab', { name: 'Extensions', exact: true }).click();
+    const on = settings.getByRole('row', { name: /^Trim/ }).getByRole('switch', { name: 'Use Trim' });
+    await on.press('Space');
+    await expect(trim).toHaveCount(0);  // the panel is open behind the window: nothing is loaded again
+    await on.press('Space');
+    await expect(trim).toHaveCount(1);
+  } finally { await request.put('/api/extensions/trim', { data: { enabled: true } }); }
 });
 
 test('a collection given to a prompt from one of its images: every image of it shown as it is now, dimmed', async ({ page, request }) => {
@@ -3099,7 +3119,7 @@ test('Trim: a video cut to the frames between a start and an end, chosen frame b
     await r.fulfill({ response: res, json: { ...body, fps: 8, frame_count: 16, frames } });
   });
   let cut: { start: number; end: number } | null = null;
-  await page.route(/\/api\/images\/\d+\/trim$/, r => { cut = r.request().postDataJSON(); return r.fulfill({ json: { id: 1 } }); });
+  await page.route(/\/api\/x\/trim\/videos\/\d+$/, r => { cut = r.request().postDataJSON(); return r.fulfill({ json: { id: 1 } }); });
   await page.goto('/#tab=gallery');
   await cards(page).first().click();
   const panel = page.getByRole('complementary', { name: 'Details' }), video = panel.locator('video');
@@ -3510,7 +3530,7 @@ test('videos selected are merged from a window: their order by drag or arrows, e
     await r.fulfill({ response: res, json: { ...d, fps: 8, frame_count: 16, frames: [] } });
   });
   let sent: { parts: { id: number; start?: number; end?: number }[]; fit: string } | null = null;
-  await page.route(/\/api\/images\/merge$/, r => { sent = r.request().postDataJSON(); return r.fulfill({ json: { id: 1 } }); });
+  await page.route(/\/api\/x\/merge\/videos$/, r => { sent = r.request().postDataJSON(); return r.fulfill({ json: { id: 1 } }); });
   await reloadList(page);
   await expect(cards(page).first().getByLabel('Video')).toBeVisible();
   for (const i of [0, 1, 2]) await cards(page).nth(i).click({ modifiers: ['Control'] });

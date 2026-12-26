@@ -2,13 +2,13 @@
 // place (or moved with its arrows), and shown in the player beside the list, where the part of it to use is set on
 // its strip of frames. Merge writes one new video beside the first; the videos merged stay as they are.
 import { useEffect, useRef, useState } from 'react';
-import { client, ok } from '../../api/client';
-import { refresh, useImage } from '../../api/queries';
-import type { Card } from '../../api/types';
-import { session } from '../../store/session';
-import { AliasText, Button, Dialog, frameAt, GhostButton, Group, IconButton, RangeStrip, Segmented, Text, toast, toastError, type RangeEnd } from '../../ui';
-import { useMerge } from './store';
+import { AliasText, Button, call, createStore, Dialog, frameAt, gallery, GhostButton, Group, IconButton, RangeStrip, refresh, Segmented, Text, toast, toastError,
+  useImage, type Card, type RangeEnd } from 'comfyshelf';
 import s from './Merge.module.css';
+
+/** The videos chosen, in the order they were picked, while the window is open. */
+const useMerge = createStore<{ cards: Card[] | null }>(() => ({ cards: null }));
+export const open = (cards: Card[]) => useMerge.setState({ cards });
 
 type Range = [number, number];  // the frames used, first and last
 type Timing = { fps: number; count: number };
@@ -70,9 +70,9 @@ function Merge({ cards, onClose }: { cards: Card[]; onClose: () => void }) {
     setBusy(true);
     try {
       const parts = order.map(c => { const r = ranges[c.id], t = timing[c.id]; return r && t ? { id: c.id, start: (r[0] + 0.5) / t.fps, end: (r[1] + 0.5) / t.fps } : { id: c.id }; });
-      const made = await ok(client.POST('/api/images/merge', { body: { parts, fit } }));
+      const made = await call<{ id: number }>('POST', '/api/x/merge/videos', { parts, fit });
       refresh.images();
-      session().set({ current: made.id });
+      gallery.goTo(made.id);
       toast(`${order.length} videos were merged into a new video. The videos merged are still in the gallery.`);
       onClose();
     } catch (e) { toastError(e); } finally { setBusy(false); }

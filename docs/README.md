@@ -36,11 +36,12 @@ The same pages are in the app, under Documentation in the menu.
 - [Settings](guide/settings.md)
 - [Keyboard shortcuts](guide/shortcuts.md)
 - [Command line](guide/command-line.md)
+- [Extensions](guide/extensions.md)
 - [Limits](guide/limits.md)
 
 ## Developers
 
 - [Developing ComfyShelf](dev/development.md)
 - [Writing a template](dev/templates.md)
-- [Writing a module of image attributes](dev/modules.md)
+- [Writing an extension](dev/extensions.md)
 - [The video editor module](dev/video-editor.md)

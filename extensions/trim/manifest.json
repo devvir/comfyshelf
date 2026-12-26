@@ -1,0 +1,7 @@
+{
+  "id": "trim",
+  "label": "Trim",
+  "version": "1.0.0",
+  "description": "Cuts a video to the part you choose, in its side panel.",
+  "api": 1
+}

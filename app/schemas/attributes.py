@@ -75,9 +75,7 @@ class AttributeModule(Out):
     required: bool           # cannot be switched off
     enabled: bool
     attributes: list[ModuleAttribute]
-    installed: bool = False  # root installed it (a .zip): it can be removed
-    version: str = ""
-    page: str | None = None  # its page code (types' and attributes' look), loaded by the page
+    extension: bool = False  # an extension brings it: switched on and off there (Settings > Extensions)
 
 
 class Attributes(Out):

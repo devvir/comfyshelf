@@ -1,15 +1,10 @@
 // The side panel, for a video: its frames on a strip with a handle at each end, as a phone's video editor has. A
 // press on the strip takes the video there; dragging a handle shows the frame it is on. The step buttons move the
 // handle last taken by one frame, for the exact frame to end on. Trim: the part between the handles, a new video in
-// the original's place, the original kept as its artifact (app/trimming.py).
+// the original's place, the original kept as its artifact (../server.py).
 import { useEffect, useState } from 'react';
-import type { PanelSection } from '../../app/panelSections';
-import { client, ok } from '../../api/client';
-import { refresh } from '../../api/queries';
-import type { ImageDetail } from '../../api/types';
-import { session } from '../../store/session';
-import { Button, Check, frameAt, GhostButton, Group, IconButton, RangeStrip, toast, toastError, type RangeEnd } from '../../ui';
-import { detailZoom } from '../detail/zoomRef';
+import { Button, call, Check, frameAt, GhostButton, Group, IconButton, panel, player, RangeStrip, refresh, toast, toastError,
+  type ImageDetail, type PanelSection, type RangeEnd } from 'comfyshelf';
 import s from './Trim.module.css';
 
 /** Seconds as a phone's editor says them: 4.25 s, or 1:04.25 past a minute. */
@@ -23,7 +18,7 @@ function useFrameShown(id: number, fps: number): number | null {
     let v: HTMLVideoElement | null | undefined, t: ReturnType<typeof setInterval> | undefined;
     const read = () => v && setF(frameAt(v.currentTime, fps));
     const attach = () => {
-      v = detailZoom()?.video();
+      v = player();
       if (!v) return false;
       for (const e of ['timeupdate', 'seeked', 'loadedmetadata']) v.addEventListener(e, read);
       read();
@@ -41,7 +36,7 @@ function Trim({ d }: { d: ImageDetail }) {
   const [keep, setKeep] = useState(false);  // the video before stays in the gallery too (the trimmed one's artifact either way)
   useEffect(() => { setRange([0, last]); setActive('end'); }, [d.id, last]);
   const shown = useFrameShown(d.id, fps);
-  const go = (f: number) => { const v = detailZoom()?.video(); if (v) { v.pause(); v.currentTime = (f + 0.5) / fps; } };
+  const go = (f: number) => { const v = player(); if (v) { v.pause(); v.currentTime = (f + 0.5) / fps; } };
   const [start, end] = range, changed = start > 0 || end < last;
   const nudge = (by: number) => {
     const [a, b] = range;
@@ -51,11 +46,9 @@ function Trim({ d }: { d: ImageDetail }) {
   const save = async () => {
     setBusy(true);
     try {
-      const r = await ok(client.POST('/api/images/{iid}/trim', { params: { path: { iid: d.id } }, body: { start: (start + 0.5) / fps, end: (end + 0.5) / fps,
-        keep_original: keep } }));
+      const { id } = await call<{ id: number }>('POST', `/api/x/trim/videos/${d.id}`, { start: (start + 0.5) / fps, end: (end + 0.5) / fps, keep_original: keep });
       refresh.images();
-      const ss = session();
-      ss.set({ current: r.id, ...(ss.detail?.kind === 'image' && { detail: { kind: 'image', id: r.id } }) });
+      panel.show(id);
       toast(keep ? 'The trimmed video is in the gallery beside the original. The original is also kept as its artifact.'
         : 'The trimmed video took the original\'s place. The original is kept as its artifact.');
     } catch (e) { toastError(e); } finally { setBusy(false); }

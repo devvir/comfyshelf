@@ -1,9 +1,8 @@
 // The gallery: toolbar, images (clicks, menus and drags handled once for every card), pages, selection bar.
-import { count, isVideo } from '../../lib/format';
-import { openMerge } from '../merge/store';
+import { count } from '../../lib/format';
+import { buttonsFor } from '../../app/imageMenu';
 import { JOB_DRAG } from '../canvas/actions';
 import { useFind } from '../../app/find';
-import { compareWith } from '../../store/session';
 import { imageEntries } from '../attributes/Edit';
 import { useEffect, useRef, useState } from 'react';
 import type { Card as CardT } from '../../api/types';
@@ -150,7 +149,6 @@ export function GalleryView() {
     : sel.length === g.items.length && g.total > g.items.length
       ? { text: `All ${sel.length} on this page are selected.`, action: `Select all ${count(g.total)}`, run: selectEverything } : null;
   const made = sel.filter(x => !x.making);  // an image being made has no file yet: what acts on files leaves it out
-  const videos = made.filter(x => isVideo(x.path));
   return (
     <section ref={view} className={s.view} {...(look ? {} : dropFiles)} data-scroll data-gallery-view data-loading={g.loading || undefined} data-confirming={g.confirming || undefined} style={{ '--thumb': thumb + 'px', '--across': across } as React.CSSProperties}>
       <div className={s.bar} />
@@ -166,8 +164,7 @@ export function GalleryView() {
       {g.pages > 1 && <div className={s.pager}><Pager size={g.size} rows={g.rows} /></div>}
       {sel.length > 0 && <SelectionBar count={all ? left.size ? count(Math.max(0, g.total - left.size)) : `All ${count(g.total)}` : sel.length} offer={offer} actions={[
         ...(!look && sel.some(x => x.has_meta || x.making) ? [{ label: 'New task...', run: onPicked(sel, c => newTask(c[0], c)) }] : []),
-        ...(!all && made.length === 2 && !made.some(x => isVideo(x.path)) ? [{ label: 'Compare', run: () => compareWith(made[0], made[1]) }] : []),
-        ...(!all && videos.length > 1 ? [{ label: `Merge ${videos.length} videos...`, run: () => openMerge(videos) }] : []),
+        ...(all ? [] : buttonsFor(made, look)),
         // a phone has no right click: what the image menu holds is here too (everything selected: read when used)
         ...(phone ? [...(look ? [] : all ? imageEntries(made).map(e => ({ ...e, run: onPicked(made, c => imageEntries(c.filter(x => !x.making)).find(x => x.label === e.label)?.run()) })) : imageEntries(made)),
           ...(inTrash(sel) ? [{ label: 'Restore', run: onPicked(sel, restoreImages) }, { label: 'Delete...', danger: true, run: onPicked(sel, c => deleteImages(c, true)) }]

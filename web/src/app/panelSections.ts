@@ -1,7 +1,9 @@
 // The side panel's groups for an image, top to bottom (attributes, model, sampling, prompt, similar, file): each feature that has something to show about an image
-// has a panel.tsx exporting `sections` (PanelSection[]), found here by its file name. A new group is one new file.
+// has a panel.tsx exporting `sections` (PanelSection[]), found here by its file name, or from an extension's
+// `sections`. A new group is one new file.
 import type { ComponentType, ReactNode } from 'react';
 import type { ImageDetail } from '../api/types';
+import { byOrder, point } from '../lib/points';
 
 export interface PanelSection {
   id: string;            // kept open or closed under this name
@@ -17,4 +19,4 @@ export interface PanelSection {
 
 const found = import.meta.glob<{ sections: PanelSection[] }>('../features/*/panel.tsx', { eager: true });
 
-export const PANEL_SECTIONS: PanelSection[] = Object.values(found).flatMap(m => m.sections).sort((a, b) => a.order - b.order);
+export const sections = point<PanelSection>('sections', Object.values(found).flatMap(m => m.sections), byOrder);

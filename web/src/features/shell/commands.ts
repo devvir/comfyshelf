@@ -5,7 +5,7 @@ import { findInTab } from '../../app/find';
 import { menuFor } from '../../app/menu';
 import { goTab, goTool } from '../../app/nav';
 import { BAR_TABS, TOOL_TABS } from '../../app/tabs';
-import { TOOLS } from '../../app/tools';
+import { tools } from '../../app/tools';
 import { accessNow, isRoot } from '../../app/who';
 import { comboOf } from '../../lib/shortcuts';
 import { lookOnly } from '../../api/queries';
@@ -29,6 +29,6 @@ export const commands = (): Command[] => [
   ...all('Go to', [...BAR_TABS.map((t, i) => ({ id: `go.${t.id}`, label: t.label, ...kept(i < 9 ? [`Alt+${i + 1}`] : [], () => goTab(t.id)) })),
     ...TOOL_TABS.map(t => ({ id: `go.${t.id}`, label: t.label, run: () => goTab(t.id) }))]),
   ...all('Menu', menuFor(accessNow(), isRoot()).map(m => ({ id: `menu.${m.id}`, label: m.label, keys: m.keys, run: () => m.run() }))),
-  ...all('Tools and Library', TOOLS.map(t => ({ id: `tool.${t.id}`, label: t.label, run: () => goTool(t.id) }))),
+  ...all('Tools and Library', tools.all().map(t => ({ id: `tool.${t.id}`, label: t.label, run: () => goTool(t.id) }))),
 ];
 const typing = (e: KeyboardEvent) => e.target instanceof Element && !!e.target.closest('input, textarea, select, [contenteditable]');

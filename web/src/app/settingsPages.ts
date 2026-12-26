@@ -2,9 +2,10 @@
 // their own (access: the password, other devices) export `settingsPages` from a settings.tsx, found here.
 import type { ComponentType } from 'react';
 import type { IconName } from '../ui';
+import { byOrder, point } from '../lib/points';
 
 export interface SettingsPageDef { key: string; label: string; icon: IconName; order: number; View: ComponentType; rootOnly?: boolean }
 
 const found = import.meta.glob<{ settingsPages: SettingsPageDef[] }>('../features/*/settings.tsx', { eager: true });
 
-export const SETTINGS_PAGES: SettingsPageDef[] = Object.values(found).flatMap(m => m.settingsPages).sort((a, b) => a.order - b.order);
+export const settingsPages = point<SettingsPageDef>('settingsPages', Object.values(found).flatMap(m => m.settingsPages), byOrder);

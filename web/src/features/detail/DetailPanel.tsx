@@ -25,7 +25,7 @@ import { HashRow, Prompts } from './prompt';
 import { setDetailZoom } from './zoomRef';
 import { useJobArtifacts } from '../artifacts/artifacts';
 import { JobArtifacts } from '../artifacts/panel';
-import { PANEL_SECTIONS } from '../../app/panelSections';
+import { sections } from '../../app/panelSections';
 import { factsKv, modelKv, samplingKv, videoKv } from './facts';
 
 import { heldForMore } from '../../lib/held';
@@ -95,7 +95,7 @@ function ImageMeta({ d, card, onClose }: { d: ImageDetail; card: Card; onClose?:
       {d.making ? [facts, `job ${d.making.slice(0, 8)}`].filter(Boolean).join(' · ') : facts}
     </Text>
     {!d.making && <AutoLine d={d} />}
-    {PANEL_SECTIONS.filter(x => !x.when || x.when(d)).map(x => <Part key={x.id} id={x.id} title={x.title} aside={x.aside?.(d)}><x.View d={d} /></Part>)}
+    {sections.use().filter(x => !x.when || x.when(d)).map(x => <Part key={x.id} id={x.id} title={x.title} aside={x.aside?.(d)}><x.View d={d} /></Part>)}
     <FullGraph image={d.id} nodes={d.graph_nodes} />
   </>;
 }

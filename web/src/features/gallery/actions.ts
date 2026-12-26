@@ -3,18 +3,13 @@
 import { cardsChanged, cardsGone } from '../../api/cards';
 import { together } from '../../api/together';
 import { hopeful } from '../../api/hopeful';
-import { similarEntries } from '../similar/similar';
 import { moveOn, nextAfter } from '../../app/leave';
-import { compareWith } from '../../store/session';
 import { client, ok } from '../../api/client';
 import { lookOnly, refresh } from '../../api/queries';
 import type { Card } from '../../api/types';
 import { ask, copy, copyPicture, isTouch, type MenuEntry, type MenuEvent, reading, showMenu, toast, toastError, working } from '../../ui';
 import { count, isVideo, noun, num, plural, shortHash, stars, things } from '../../lib/format';
 import { convertMenu } from '../convert/menu';
-import { scenesEntry } from '../films/store';
-import { mergeEntry } from '../merge/menu';
-import { editEntry } from '../editor/menu';
 import { applicable, applicableNow, applicableRead, applyEntries } from '../apply/applying';
 import { known } from '../attributes/api';
 import { imageEntries, jobEntries } from '../attributes/Edit';
@@ -27,6 +22,7 @@ import { settle } from '../../app/settle';
 import { destroyImages } from '../../app/destroy';
 import { openImage, openInpaint, openJob } from '../canvas/actions';
 import { runEntry } from '../../app/entries';
+import { entriesFor } from '../../app/imageMenu';
 import { taskActions, taskMenu } from '../preview/comfy';
 import { cellBeyond, cellOf, line, neighbour, rect, scrollToCard } from './nav';
 
@@ -398,20 +394,7 @@ function actionsFor(it: Card, picked: Card[], more: boolean): MenuEntry[] {
         { id: 'image.copy_seed', label: 'Copy seed', run: () => copy(it.seed, 'Seed') }] },
       '-');
   }
-  const other = n === 2 && ids.includes(it.id) ? sel.find(x => x.id !== it.id)! : null;
-  if (!look) E.push({ id: 'image.inspect', label: many ? `Inspect ${things(sel)}...` : 'Inspect...', title: 'Look for flaws', run: () => session().set({ inspect: { it, sel } }) });
-  const merging = mergeEntry(it, sel);
-  if (merging) E.push(merging);
-  const film = look || many ? null : scenesEntry(it);
-  if (film) E.push(film);
-  const editing = look ? null : editEntry(it, sel);
-  if (editing) E.push(editing);
-  // comparing is of pictures (a slider between two, their differences): a video has no one picture to lay over another
-  if (!isVideo(it.path) && !(other && isVideo(other.path))) E.push(other ? { id: 'image.compare', label: 'Compare these 2', run: () => compareWith(it, other) }
-    : { id: 'image.compare', label: 'Compare with...', title: 'Choose the second image', run: () => compareWith(it) });
-  E.push(
-    ...(it.making ? [] : similarEntries(it.id)),  // by how it looks: any image that has a picture, whatever is known of how it was made
-    '-');
+  E.push(...entriesFor(it, many ? sel : [it], look), '-');  // each feature's own (app/imageMenu.ts)
   if (!look) E.push(...imageEntries(many ? sel : [it]), '-');
   E.push({ id: 'gallery.select_all', label: 'Select all', run: selectAll }, '-',
     ...(it.making ? [{ id: 'image.canvas', label: 'Open in canvas', run: () => openJob(it.making!) }]  // being made: its job, followed as it runs
