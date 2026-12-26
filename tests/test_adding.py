@@ -89,6 +89,16 @@ def test_a_photograph_added_arrives_in_the_gallery_in_its_collection():
         it = got["items"][0]
         assert c.get(f"/api/images/added/{r.json()['sha256']}").json() == {"id": it["id"]}  # what the file became
         assert (it["width"], it["height"]) == (40, 20) and not it["has_meta"]
+        # filed like a result, though it has no workflow: out of the staging folder, in its collection's folder
+        assert ".staging" not in it["path"] and "/holidays/" in it["path"], it["path"]
+        assert c.put("/api/attributes/collection/values", json={"images": [it["id"]], "value": "family"}).status_code == 200
+        for _ in range(100):  # and it follows the collection it is given
+            it = c.get(f"/api/images/{it['id']}").json()
+            if "/family/" in it["path"]:
+                break
+            time.sleep(0.05)
+        assert "/family/" in it["path"], it["path"]
+        it = c.get("/api/images", params={"collection": ["family"]}).json()["items"][0]
         # (the run's library is shared with the files after this one: left as it was found)
         assert c.post("/api/images/delete", json={"items": [{"id": it["id"], "v": it["v"]}], "for_good": True}).status_code == 200
         assert c.get("/api/images", params={"collection": ["holidays"]}).json()["total"] == before

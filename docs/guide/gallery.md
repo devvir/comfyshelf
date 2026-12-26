@@ -420,6 +420,9 @@ something made elsewhere. Dropping files on the gallery does the same.
 A photograph has no workflow, so the gallery's **Files** filter must include files without metadata to show it.
 Adding files switches the filter to **all** when it was hiding them.
 
+An added file is filed like a result. You can give it a collection, tags and stars afterwards, and it moves to the
+folder of the collection you give it.
+
 An added picture can then be restored: see [Restoring an old photograph](enhance.md#restoring-an-old-photograph).
 
 ## Artifacts

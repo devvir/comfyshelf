@@ -91,7 +91,7 @@ def _run(name: str, settings: Settings, **kw):
             return {"scan": s, "move": None}
         # filed: what waits in the staging folder, found by its place (never by going through the library)
         at = str(settings.staging_dir).rstrip("/") + "/"
-        staged = [r[0] for r in db.connect().execute(f"SELECT id FROM images WHERE path >= ? AND path < ? AND missing = {IMG.PRESENT} AND has_meta = 1", (at, at + "\uffff"))]
+        staged = [r[0] for r in db.connect().execute(f"SELECT id FROM images WHERE path >= ? AND path < ? AND missing = {IMG.PRESENT}", (at, at + "\uffff"))]  # a picture added by hand too: it has no workflow
         m = mover.move(prefs.sorted_dir(settings), move_roots(settings), prefs.now().library.scan.min_age, log=quiet, ids=staged) if staged else None
         kept = artifacts.file_staged(db.connect(), settings)  # pictures jobs kept along the way: beside their image, not in the gallery
         if kept:

@@ -44,7 +44,10 @@ def plan(sorted_dir: Path, roots: list[Path], min_age: int, ids: list[int] | Non
     now = time.time()
     taken: set[str] = set()
     out = []
-    cols = f"SELECT id, path, sha256, made_at, profile, {labels.EFF_COLL} AS collection FROM images WHERE has_meta=1 AND missing = {IMG.PRESENT}"
+    # asked for by id (a new arrival, a collection just given): any picture. Looked for: only what ComfyUI made, so a
+    # file of another kind left in a scanned folder stays where its owner put it
+    made = "" if ids is not None else f"(has_meta=1 OR path LIKE '%/{STAGING}/%') AND "  # (what waits in the staging folder was put there to be filed)
+    cols = f"SELECT id, path, sha256, made_at, profile, {labels.EFF_COLL} AS collection FROM images WHERE {made}missing = {IMG.PRESENT}"
     # each image is filed in its own space's folder (users.py): output/<slug>/<kind>/<collection>/; root's own at output/ itself
     from . import users
     spaces = {r["id"]: users.folder(sorted_dir, dict(r)) for r in c.execute("SELECT id, slug FROM profiles")} or {0: sorted_dir}
