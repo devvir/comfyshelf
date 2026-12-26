@@ -56,6 +56,7 @@ class Handler(BaseHTTPRequestHandler):
 @pytest.fixture
 def server():
     from app import context
+    db._local.__dict__.clear()  # (another test's database, still open here: the writer's own thread opens the app's)
     db.init(context.settings.db_path)
     s = Stand()
     threading.Thread(target=s.serve_forever, daemon=True).start()

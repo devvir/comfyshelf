@@ -131,17 +131,18 @@ def test_many_prompts_rewritten_in_their_order(app):
 def test_a_rewrite_has_no_card_in_the_gallery(app):
     """A rewrite makes text, not an image: no card while it waits or runs."""
     c, fc = app
+    cards = lambda: (db.connect().execute("SELECT COUNT(*) FROM images").fetchone()[0], c.get("/api/images", params={"meta": "with"}).json()["total"])  # noqa: E731
+    were = cards()  # (the database is every test's)
     fc.paused = True
     try:
         r = c.post("/api/prompting/rewrite", json={"text": "una casa", "family": "zimage"}).json()
         time.sleep(0.5)
-        assert not db.connect().execute("SELECT 1 FROM images WHERE sha256 LIKE 'job-%'").fetchone()
-        assert c.get("/api/images", params={"meta": "with"}).json()["total"] == 0
+        assert cards() == were
         assert "Rewrite: una casa" in c.get("/api/queue").text  # the Queue says what it rewrites
     finally:
         fc.paused = False
     _answered(c, r["id"])
-    assert not db.connect().execute("SELECT 1 FROM images WHERE sha256 LIKE 'job-%'").fetchone()
+    assert cards() == were
 
 
 def test_a_picture_is_described_by_a_language_model_that_sees(app, monkeypatch):
