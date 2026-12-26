@@ -7,7 +7,7 @@ from .tasks import TaskDetail
 
 class Artifact(Out):
     id: int
-    kind: str          # step | original
+    kind: str          # step | input | original | extended | part
     label: str
     ord: int
     file: str          # its picture's URL

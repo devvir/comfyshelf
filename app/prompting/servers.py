@@ -18,6 +18,8 @@ import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
+from . import peek
+
 log = logging.getLogger("comfyshelf.writing")
 TYPE = "server"           # what a writer of these is, as prompting.writers says it
 SILENT_S = 600            # with nothing said for this long (a large model being loaded, a long story read), it is given up
@@ -115,7 +117,7 @@ def _pieces(how: str, answer):
 
 def _why(e: Exception) -> str:
     if isinstance(e, ServerError):
-        return f"The language model server answered: {e}"
+        return str(e) if str(e) == peek.REPEATS else f"The language model server answered: {e}"
     if isinstance(e, urllib.error.HTTPError):
         try:
             said = json.loads(e.read(4096)).get("error")
@@ -133,7 +135,6 @@ def write(rid: int, profile: int, file: str, system: str, text: str, length: int
 
     def go() -> None:
         from .. import db, events, prompting
-        from . import peek
         said, n, error = [], 0, None
         try:
             with _ask(how, model, system, text, length) as answer:
@@ -143,7 +144,9 @@ def write(rid: int, profile: int, file: str, system: str, text: str, length: int
                     if piece:
                         said.append(piece)
                         n += 1
-                        peek.tell(rid, profile, "".join(said), n)
+                        peek.tell(rid, profile, whole := "".join(said), n)
+                        if peek.repeats(whole):  # (leaving closes the connection, which stops it)
+                            raise ServerError(peek.REPEATS)
         except (OSError, ValueError, http.client.HTTPException, ServerError) as e:
             log.warning("the language model server: %s", e)
             error = _why(e)

@@ -1,8 +1,8 @@
 // The movies as the server has them, and the page's own copy of the one being written, saved as it is typed.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { call, createStore, firstReady, onEvent, openWork, setServer, statusOf, toastError, useServer, type Card } from 'comfyshelf';
+import { call, createStore, firstReady, onEvent, openArtifact, openWork, panel, setServer, standsChanged, statusOf, toastError, useServer, type Card } from 'comfyshelf';
 import { draftOf, identified, merged, sent, type Draft } from './draft';
-import type { Ask, Choices, Listed, Maker, Movie, What, Writer } from './types';
+import type { Ask, Choices, Listed, Maker, Movie, Video, What, Writer } from './types';
 
 const ROOT = '/api/x/movies', CHANGED = 'x.movies.changed';
 export const listPath = `${ROOT}/movies`;
@@ -28,12 +28,16 @@ export async function begin(pictures: Pick<Card, 'id'>[] = []): Promise<Movie> {
   return m;
 }
 export const beginWith = (pictures: Card[]) => void begin(pictures).then(m => openWork('movies', String(m.id), nameOf(m))).catch(toastError);
+/** A scene's video: in the side panel, or in a window once it is a part of the movie. */
+export const showVideo = (v: Video) => v.artifact ? openArtifact(v.id) : panel.open(v.id);
 export const nameOf = (m: { title: string }) => m.title || 'Untitled movie';
 
-// Which movie each video is, or is a scene of: for the menu of a video, which is built at once.
-export const useVideos = createStore<{ of: Record<string, number> }>(() => ({ of: {} }));
+// Which movie each video of the gallery is, or was made for, for its menu; and the scenes of movies not finished yet, whose cards
+// stand for the movie. Both are asked for at once.
+interface Videos { of: Record<string, number>; open: number[] }
+export const useVideos = createStore<{ of: Record<string, number>; open: Set<number> }>(() => ({ of: {}, open: new Set() }));
 let asking: ReturnType<typeof setTimeout> | undefined;
-const readVideos = () => { clearTimeout(asking); asking = setTimeout(() => void call<Record<string, number>>('GET', `${ROOT}/videos`).then(of => useVideos.setState({ of })).catch(() => {}), 300); };
+const readVideos = () => { clearTimeout(asking); asking = setTimeout(() => void call<Videos>('GET', `${ROOT}/videos`).then(({ of, open }) => { useVideos.setState({ of, open: new Set(open) }); standsChanged(); }).catch(() => {}), 300); };
 onEvent([CHANGED, 'stream.back'], readVideos);
 readVideos();
 

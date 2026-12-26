@@ -33,5 +33,6 @@ export const imageMenu: ImageAction[] = [
   { id: 'movie', label: 'Start a movie with it', order: 60, inside: 'video',
     entry: (it, picked) => !isVideo(it.path) ? { label: 'Movie...', title: 'A story in scenes, with who is in the pictures', run: () => beginWith(picked.filter(c => !c.making && !isVideo(c.path))) } : null },
   { id: 'its_movie', label: 'Open its movie', order: 30,
+    stands: it => useVideos.getState().open.has(it.id) ? { label: 'Open its movie', icon: 'theater', run: () => openWork('movies', String(useVideos.getState().of[it.id])) } : null,
     entry: (it, picked) => { const id = picked.length > 1 && picked.includes(it) ? undefined : useVideos.getState().of[it.id]; return id != null ? { label: 'Open its movie', run: () => openWork('movies', String(id)) } : null; } },
 ];

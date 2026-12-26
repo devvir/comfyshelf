@@ -22,7 +22,7 @@ import { settle } from '../../app/settle';
 import { destroyImages } from '../../app/destroy';
 import { openImage, openInpaint, openJob } from '../canvas/actions';
 import { runEntry } from '../../app/entries';
-import { entriesFor } from '../../app/imageMenu';
+import { entriesFor, standsFor } from '../../app/imageMenu';
 import { taskActions, taskMenu } from '../preview/comfy';
 import { cellBeyond, cellOf, line, neighbour, rect, scrollToCard } from './nav';
 
@@ -211,8 +211,15 @@ export function clickCard(i: number, e: { shiftKey: boolean; ctrlKey: boolean; m
     return repick(picked, { anchor: i });
   }
   s.set({ anchor: i });  // the selection stays as it is: opening an image is not picking it
-  openDetail(i);
+  const stands = standsFor(it);
+  if (!stands) return openDetail(i);
+  // it opens something else: once it is known not to be the first click of a double click, which opens the side panel
+  setCurrent(i);
+  clearTimeout(opening);
+  opening = setTimeout(stands.run, DOUBLE_MS);
 }
+const DOUBLE_MS = 250;
+let opening: ReturnType<typeof setTimeout> | undefined;
 
 /** The card's Select button: its cell added to the selection, or taken out of it. With Shift, the cells from where
  * the selection started to here are added. */
@@ -221,8 +228,9 @@ export const selectCard = (i: number, e: { shiftKey: boolean }) => clickCard(i, 
 /** A click in the gallery that is on no card: nothing is selected any more. */
 export const clickOutside = () => session().set({ detail: null, anchor: null, ...(session().picked.size ? { picked: new Set() } : {}) });
 
-/** A double click on a card: its side panel, as a click (the first click of the two opened it already). */
-export const doubleClickCard = (i: number) => openDetail(i);
+/** A double click on a card: its side panel, as a click (the first click of the two opened it already, but for a card that
+ * stands for something else). */
+export const doubleClickCard = (i: number) => { clearTimeout(opening); openDetail(i); };
 
 /** New task from a card, or from several (it: the one acted on). An image being made is its job: New task from that
  *  job, as from the live preview; picked with images, it is one more of the batch. */
@@ -396,6 +404,7 @@ function actionsFor(it: Card, given: Card[], more: boolean): MenuEntry[] {
         { id: 'image.copy_seed', label: 'Copy seed', run: () => copy(it.seed, 'Seed') }] },
       '-');
   }
+  if (!many && standsFor(it)) E.push({ id: 'image.details', label: 'Show details', run: () => openDetail(indexOf(it.id)) });  // (a click opens what it stands for)
   E.push(...entriesFor(it, many ? sel : [it], look), '-');  // each feature's own (app/imageMenu.ts)
   if (!look) E.push(...imageEntries(many ? sel : [it]), '-');
   E.push({ id: 'gallery.select_all', label: 'Select all', run: selectAll }, '-',

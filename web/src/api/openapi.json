@@ -1484,6 +1484,17 @@
       "title": "Kind Text",
       "type": "string"
      },
+     "movie_tags": {
+      "default": [
+       "Movie"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 30,
+      "title": "Movie Tags",
+      "type": "array"
+     },
      "pace": {
       "default": "",
       "maxLength": 20,
@@ -1507,6 +1518,24 @@
        }
       ],
       "title": "Rules"
+     },
+     "scene_tags": {
+      "default": [
+       "Movie",
+       "Scene"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 30,
+      "title": "Scene Tags",
+      "type": "array"
+     },
+     "scenes": {
+      "default": "",
+      "maxLength": 10,
+      "title": "Scenes",
+      "type": "string"
      },
      "seconds": {
       "anyOf": [
@@ -3097,8 +3126,16 @@
        "help": "",
        "kind": "",
        "kind_text": "",
+       "movie_tags": [
+        "Movie"
+       ],
        "pace": "",
        "pace_text": "",
+       "scene_tags": [
+        "Movie",
+        "Scene"
+       ],
+       "scenes": "",
        "shape": "",
        "shape_text": "",
        "speech": "",
@@ -13803,8 +13840,16 @@
        "help": "",
        "kind": "",
        "kind_text": "",
+       "movie_tags": [
+        "Movie"
+       ],
        "pace": "",
        "pace_text": "",
+       "scene_tags": [
+        "Movie",
+        "Scene"
+       ],
+       "scenes": "",
        "shape": "",
        "shape_text": "",
        "speech": "",
@@ -28438,6 +28483,44 @@
     "summary": "Direct"
    }
   },
+  "/api/x/movies/movies/{id}/join": {
+   "post": {
+    "description": "The movie joined again from the videos of its scenes: the joined video is no longer in the gallery.",
+    "operationId": "join_api_x_movies_movies__id__join_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Join"
+   }
+  },
   "/api/x/movies/movies/{id}/make": {
    "post": {
     "description": "The scenes that need a video, queued. The movie is joined once every scene has one.",
@@ -28647,7 +28730,7 @@
   },
   "/api/x/movies/videos": {
    "get": {
-    "description": "The movie each video is, or is a scene of: {video id: movie id}. For the menu of a video in the gallery.",
+    "description": "The movie each video of the gallery is, or was made for (of), and those that stand for a movie that is not finished\n(open): a click on one goes to the movie.",
     "operationId": "videos_api_x_movies_videos_get",
     "responses": {
      "200": {

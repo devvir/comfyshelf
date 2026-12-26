@@ -4,6 +4,7 @@ import type { Card as CardT } from '../../api/types';
 import { clockDur, isVideo, num, stars } from '../../lib/format';
 import { onCards, useOnCards } from '../attributes/api';
 import { textOf } from '../attributes/ui';
+import { useStandsFor } from '../../app/imageMenu';
 import { useSession } from '../../store/session';
 import { useIsRunning } from '../../api/queries';
 import { useFrame } from '../preview/frames';
@@ -50,7 +51,7 @@ function useCaptionHeight(el: React.RefObject<HTMLDivElement | null>, shown: str
 export const Card = memo(function Card({ it, i, current, picked, tag }: { it: CardT; i: number; current: boolean; picked: boolean; tag?: string }) {
   const [loaded, setLoaded] = useState(false);
   const gone = useSession(x => x.stale.has(it.id));  // changed out of the filters: stays, dimmed, until the next refresh
-  const running = useIsRunning(it.making);
+  const running = useIsRunning(it.making), stands = useStandsFor(it);
   const first = useSession(x => i === 0 && x.current == null);  // no current card yet: Tab reaches the first one
   const el = useRef<HTMLDivElement>(null);
   // a job's card: In progress while its job is the one running, as the status says now (not as the list said when it was read)
@@ -72,7 +73,8 @@ export const Card = memo(function Card({ it, i, current, picked, tag }: { it: Ca
       data-i={i} data-making={it.making || undefined} data-queued={waiting || undefined} data-trashed={it.trashed ? true : undefined} data-current={current || undefined} data-picked={picked || undefined} data-gone={gone || undefined} draggable
       style={ratio(it)}>
       {it.making ? waiting ? <Queued /> : <Making id={it.making} /> : <img loading="lazy" src={it.thumb} alt="" draggable={false} data-ok={loaded || undefined} onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />}
-      {!it.making && isVideo(it.path) && <span className={s.video} aria-label="Video">▶</span>}
+      {stands ? <span className={s.stands} title={stands.label} data-stands><Icon name={stands.icon} size={20} /></span>
+        : !it.making && isVideo(it.path) && <span className={s.video} aria-label="Video">▶</span>}
       {/* the top left corner, one under the other: a video's length, the stars, the sort's value */}
       <div className={s.corner}>
         {!it.making && it.duration != null && <span className={s.length} aria-label="Length">{clockDur(it.duration)}</span>}

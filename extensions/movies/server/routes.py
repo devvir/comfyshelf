@@ -64,6 +64,9 @@ class Brief(BaseModel):
     rules: str | None = Field(None, max_length=2000)    # what is said in every scene without saying (sense.py); none: the usual
     help: str = Field("", max_length=10)                # how much the writer is told of the craft: "" (by its size), full or light
     texts: dict[str, dict[str, str]] = {}               # what this movie says otherwise of the space's texts (words.py): {"set/entry": {field: text}}
+    scenes: str = Field("", max_length=10)              # where its scenes are once it is finished: "" a part of it only, or "gallery" there too
+    movie_tags: list[str] = Field(default=movies.TAGS["movie_tags"], max_length=30)  # given to the movie
+    scene_tags: list[str] = Field(default=movies.TAGS["scene_tags"], max_length=30)  # and to each of its scenes
     templates: dict[str, str] = {}                      # the templates its scenes are made with, in place of the model's own: refs, words, still
 
 
@@ -103,7 +106,8 @@ class Direct(BaseModel):
 
 
 def _video(f) -> dict | None:
-    return {"id": f["id"], "thumb": library.url("thumb", f), "file": library.url("file", f)} if f else None
+    """artifact: it is a part of the movie, and its id the artifact's."""
+    return {"id": f["id"], "thumb": library.url("thumb", f), "file": library.url("file", f), "artifact": "artifact" in f.keys()} if f else None
 
 
 def _face(member: dict, f) -> dict:
@@ -214,6 +218,16 @@ def direct(id: int, body: Direct):
 def stop(id: int):
     if movies.row(id) is not None:
         writer.stop(id)
+    return _shown(id)
+
+
+@router.post("/movies/{id}/join", dependencies=[may.adds])
+def join(id: int):
+    """The movie joined again from the videos of its scenes: the joined video is no longer in the gallery."""
+    try:
+        movies.join_again(id)
+    except Refused as e:
+        raise HTTPException(422, str(e)) from None
     return _shown(id)
 
 
@@ -362,10 +376,12 @@ def writers():
 
 @router.get("/videos")
 def videos():
-    """The movie each video is, or is a scene of: {video id: movie id}. For the menu of a video in the gallery."""
-    out: dict[int, int] = {}
-    rows = database().execute("SELECT s.job, s.movie FROM x_movie_scenes s JOIN x_movies m ON m.id = s.movie WHERE m.space = ? AND s.job IS NOT NULL", (spaces.current(),)).fetchall()
-    of = {r["job"]: r["movie"] for r in rows}
-    out.update({f["id"]: of[job] for job, f in library.made_by(of).items()})
-    out.update({r["video"]: r["id"] for r in database().execute("SELECT id, video FROM x_movies WHERE space = ? AND video IS NOT NULL", (spaces.current(),))})
-    return out
+    """The movie each video of the gallery is, or was made for (of), and those that stand for a movie that is not finished
+    (open): a click on one goes to the movie."""
+    c = database()
+    takes = {r["job"]: r["movie"] for r in c.execute("SELECT t.job, t.movie FROM x_movie_takes t JOIN x_movies m ON m.id = t.movie WHERE m.space = ?", (spaces.current(),))}
+    of = {f["id"]: takes[job] for job, f in library.made_by(takes).items() if "artifact" not in f.keys()}
+    unfinished = {id for id in set(of.values()) if not movies.finished(movies.row(id))}
+    going = [v for v, id in of.items() if id in unfinished]
+    of.update({r["video"]: r["id"] for r in c.execute("SELECT id, video FROM x_movies WHERE space = ? AND video IS NOT NULL", (spaces.current(),))})
+    return {"of": of, "open": going}

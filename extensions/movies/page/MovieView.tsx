@@ -49,6 +49,7 @@ function Written({ w, movie, home }: { w: Writing; movie: Movie; home: () => voi
     <span className={s.status} data-status>{says}</span>
     {needs.length > 0 && <Needs of={needs} />}
     <span className={s.space} />
+    {!movie.video && !movie.joining && movie.scenes.length > 1 && movie.scenes.every(x => x.state === 'done' && !x.stale) && <Button size="compact-sm" title="The joined video is no longer in the gallery" onClick={() => void w.ask('POST', 'join', {})}>Join the scenes</Button>}
     {movie.video && <Button size="compact-sm" onClick={() => panel.open(movie.video!.id)}>Show the movie</Button>}
     <Button size="compact-sm" onClick={() => setSettings(true)}>Settings...</Button>
     <QueueButton label={n ? `Queue ${n}` : 'Queue'} busy={busy} disabled={!n || missing || movie.asks.some(a => a.what !== 'review')} onQueue={f => void make(f)} />

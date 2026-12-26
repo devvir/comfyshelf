@@ -320,12 +320,23 @@ async function begin(pictures = []) {
 	return m;
 }
 var beginWith = (pictures) => void begin(pictures).then((m) => (0, import__given_comfyshelf.openWork)("movies", String(m.id), nameOf(m))).catch(import__given_comfyshelf.toastError);
+/** A scene's video: in the side panel, or in a window once it is a part of the movie. */
+var showVideo = (v) => v.artifact ? (0, import__given_comfyshelf.openArtifact)(v.id) : import__given_comfyshelf.panel.open(v.id);
 var nameOf = (m) => m.title || "Untitled movie";
-var useVideos = (0, import__given_comfyshelf.createStore)(() => ({ of: {} }));
+var useVideos = (0, import__given_comfyshelf.createStore)(() => ({
+	of: {},
+	open: /* @__PURE__ */ new Set()
+}));
 var asking;
 var readVideos = () => {
 	clearTimeout(asking);
-	asking = setTimeout(() => void (0, import__given_comfyshelf.call)("GET", `${ROOT}/videos`).then((of) => useVideos.setState({ of })).catch(() => {}), 300);
+	asking = setTimeout(() => void (0, import__given_comfyshelf.call)("GET", `${ROOT}/videos`).then(({ of, open }) => {
+		useVideos.setState({
+			of,
+			open: new Set(open)
+		});
+		(0, import__given_comfyshelf.standsChanged)();
+	}).catch(() => {}), 300);
 };
 (0, import__given_comfyshelf.onEvent)([CHANGED, "stream.back"], readVideos);
 readVideos();
@@ -842,25 +853,25 @@ var FREEDOM = [
 	},
 	{
 		value: "close",
-		label: "Stay close to the story"
+		label: "As few as possible"
 	},
 	{
 		value: "free",
-		label: "Make it a better story"
+		label: "Improve it freely"
 	}
 ];
 var HELP = [
 	{
 		value: "",
-		label: "By its size"
+		label: "Automatic"
 	},
 	{
 		value: "full",
-		label: "All of it"
+		label: "Detailed notes"
 	},
 	{
 		value: "light",
-		label: "Only the names"
+		label: "Name of the type only"
 	}
 ];
 var SPOKEN = [
@@ -885,7 +896,7 @@ var STARTS = [
 	},
 	{
 		from: "words",
-		label: "From words",
+		label: "From text",
 		tip: "Makes the scenes where nobody has a picture."
 	},
 	{
@@ -903,14 +914,14 @@ function Video({ value: v, change, all, movie }) {
 		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
 			label: "Model",
 			tip: "The video model that makes the scenes. The script is the same for all of them: each is told it the way it was taught.",
-			hint: now?.maker.tip ?? "",
+			hint: now?.maker.tip ?? "The first of these models that is already downloaded.",
 			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Dropdown, {
 				data: all?.makers.map((m) => ({
 					value: m.id,
 					label: m.label
 				})) ?? [],
 				value: now?.maker.id ?? null,
-				auto: movie ? void 0 : "The first that is ready",
+				auto: movie ? void 0 : "Automatic",
 				"aria-label": "Model",
 				onChange: async (id) => {
 					const m = all?.makers.find((x) => x.id === id);
@@ -952,7 +963,7 @@ function Video({ value: v, change, all, movie }) {
 			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Preset, {
 				label: "Shape",
 				size: "sm",
-				none: "The model's own",
+				none: "Default of the model",
 				options: SHAPES,
 				value: b.shape,
 				onChange: (shape) => set({ shape }),
@@ -975,8 +986,8 @@ function Video({ value: v, change, all, movie }) {
 			})
 		}),
 		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
-			label: "Always",
-			tip: "Said in every scene to keep the video model from its usual mistakes, such as people who walk backwards. Say what should happen: MiniMax H3 reads no list of what should not. Empty: nothing is said.",
+			label: "Rules for every scene",
+			tip: "Added to the prompt of every scene, to keep the video model from its usual mistakes, such as people who walk backwards. Say what should happen, not what should not: MiniMax H3 has no negative prompt. Leave it empty to add nothing.",
 			action: b.rules != null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
 				size: "compact-xs",
 				onClick: () => set({ rules: null }),
@@ -987,30 +998,57 @@ function Video({ value: v, change, all, movie }) {
 				maxRows: 8,
 				value: b.rules ?? all?.rules ?? "",
 				onChange: (rules) => set({ rules }),
-				"aria-label": "Always"
+				"aria-label": "Rules for every scene"
 			})
 		}),
 		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
-			label: "Music",
-			tip: "Lets each scene have background music of its own. The music of one scene does not go on in the next, so without it one track can be laid over the whole movie in the video editor.",
+			label: "Background music",
+			tip: "Lets the video model add music to each scene. The music changes from one scene to the next. Leave it off to add one track over the whole movie in the video editor.",
 			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Toggle, {
 				checked: v.music,
 				onChange: (music) => change({ music }),
-				label: "Each scene has its own"
+				label: "Background music"
 			})
 		}),
 		now?.maker.official && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
-			label: "Told as",
-			tip: `${now.maker.label} was taught with prompts of a fixed form: who is in each picture, each shot with its time, then the sounds. Off: the scenes are told in plain sentences.`,
+			label: "Structured prompts",
+			tip: `Writes the prompt of each scene in the format ${now.maker.label} was trained with: who is in each picture, each shot with its time, then the sounds. Off: each scene is described in plain sentences.`,
 			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Toggle, {
 				checked: v.official,
 				onChange: (official) => change({ official }),
-				label: `${now.maker.label}'s own form`
+				label: "Structured prompts"
 			})
 		}),
 		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
 			full: true,
 			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.SectionTitle, { children: "Joined movie" })
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
+			label: "Scenes in the gallery",
+			tip: "Off: once the movie is finished, its scenes are kept with it as artifacts and leave the gallery. On: they stay in the gallery too.",
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Toggle, {
+				checked: b.scenes === "gallery",
+				onChange: (on) => set({ scenes: on ? "gallery" : "" }),
+				label: "Scenes in the gallery"
+			})
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
+			label: "Movie tags",
+			tip: "Given to the movie when it is joined for the first time. Empty: none. A movie joined again keeps the tags and stars the one before had.",
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.TagsField, {
+				value: b.movie_tags,
+				onChange: (movie_tags) => set({ movie_tags }),
+				"aria-label": "Movie tags"
+			})
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
+			label: "Scene tags",
+			tip: "Given to the video of each scene as it arrives in the gallery. Empty: none. Videos already there keep the tags they have.",
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.TagsField, {
+				value: b.scene_tags,
+				onChange: (scene_tags) => set({ scene_tags }),
+				"aria-label": "Scene tags"
+			})
 		}),
 		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.KeepOriginal, {
 			value: v.keep,
@@ -1069,7 +1107,7 @@ function Templates({ value: v, change, all, movie, w, leave }) {
 				}),
 				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Dropdown, {
 					data: list(from),
-					auto: its ? `${title(from, its) ?? now.maker.label} (the model's own)` : "None",
+					auto: its ? `${title(from, its) ?? now.maker.label} (default)` : "None",
 					value: own[from] ?? "",
 					onChange: (x) => pick(from, x),
 					searchable: true,
@@ -1118,7 +1156,7 @@ function Written$1({ value: v, change, w, movie, leave }) {
 					leave();
 					(0, import__given_comfyshelf.openSettings)("ComfyUI");
 				},
-				children: "How it writes..."
+				children: "Model settings..."
 			}),
 			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Dropdown, {
 				data: here.map((x) => ({
@@ -1140,7 +1178,7 @@ function Written$1({ value: v, change, w, movie, leave }) {
 			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Preset, {
 				label: "Pace",
 				size: "sm",
-				none: "As its type asks",
+				none: "Default of the type",
 				options: PACES,
 				value: b.pace,
 				onChange: (pace) => set({ pace }),
@@ -1150,52 +1188,52 @@ function Written$1({ value: v, change, w, movie, leave }) {
 			})
 		}),
 		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
-			label: "Freedom",
-			tip: "How much the language model may add to your story. A film shows things a story leaves out: how somebody gets there, what they say when they fall.",
+			label: "Changes to the story",
+			tip: "How much the language model may add to your story. A film shows things a story leaves out, such as how somebody gets there or what they say when they fall.",
 			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Dropdown, {
 				data: FREEDOM.slice(1),
 				auto: FREEDOM[0].label,
 				value: b.freedom,
 				onChange: (freedom) => set({ freedom }),
-				"aria-label": "Freedom"
+				"aria-label": "Changes to the story"
 			})
 		}),
 		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
-			label: "People speak",
-			tip: "The language of what people say. Empty: the language of the story.",
+			label: "Language of the dialogue",
+			tip: "The language people speak in the movie. Leave it empty to use the language of the story.",
 			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Suggest, {
 				value: b.speech,
 				data: SPOKEN,
 				onChange: (speech) => set({ speech }),
-				placeholder: "The story's language",
-				"aria-label": "People speak"
+				placeholder: "Same as the story",
+				"aria-label": "Language of the dialogue"
 			})
 		}),
 		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
-			label: "Shots in",
-			tip: "The language the shots are written in. Video models follow English best. What somebody says stays in its own language.",
+			label: "Language of the script",
+			tip: "The language the shots are described in. Video models follow English best. The dialogue is not affected.",
 			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Dropdown, {
 				data: [{
 					value: "en",
 					label: "English"
 				}, {
 					value: "story",
-					label: "The language of the story"
+					label: "Same as the story"
 				}],
 				value: v.language,
 				onChange: (language) => change({ language }),
-				"aria-label": "Shots in"
+				"aria-label": "Language of the script"
 			})
 		}),
 		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
-			label: "Guidance",
-			tip: "How much the language model is told of the craft of this type of movie. A large one knows what a horror film is, and too much advice holds it back. A small one writes better with all of it.",
+			label: "Notes on the type",
+			tip: "What the language model is told about the type of movie, such as how a horror film builds tension. A small model writes better with detailed notes. A large one already knows, and writes better without. Automatic: detailed notes for models under 20 billion parameters.",
 			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Dropdown, {
 				data: HELP.slice(1),
 				auto: HELP[0].label,
 				value: b.help,
 				onChange: (help) => set({ help }),
-				"aria-label": "Guidance"
+				"aria-label": "Notes on the type"
 			})
 		}),
 		w && movie && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
@@ -1273,7 +1311,7 @@ function All({ title, opened, onClose, foot, ...x }) {
 		},
 		{
 			key: "wording",
-			label: "Wording",
+			label: "Prompt wording",
 			icon: "palette",
 			content: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				className: Movie_module_default.texts,
@@ -2704,9 +2742,9 @@ function Scene({ at, x, was, cast, longest, rows, handle, busy, locked, writes, 
 				children: [was?.video && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Clickable, {
 					className: Movie_module_default.video,
 					"data-old": was.old || void 0,
-					title: was.old ? "The video before" : "Show in the side panel",
+					title: was.old ? "The video before" : "Show the video",
 					"aria-label": `Scene ${at}'s video`,
-					onClick: () => import__given_comfyshelf.panel.open(was.video.id),
+					onClick: () => showVideo(was.video),
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
 						src: was.video.thumb,
 						alt: ""
@@ -3029,6 +3067,12 @@ function Written({ w, movie, home }) {
 			}),
 			needs.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Needs, { of: needs }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: Movie_module_default.space }),
+			!movie.video && !movie.joining && movie.scenes.length > 1 && movie.scenes.every((x) => x.state === "done" && !x.stale) && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
+				size: "compact-sm",
+				title: "The joined video is no longer in the gallery",
+				onClick: () => void w.ask("POST", "join", {}),
+				children: "Join the scenes"
+			}),
 			movie.video && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
 				size: "compact-sm",
 				onClick: () => import__given_comfyshelf.panel.open(movie.video.id),
@@ -3162,6 +3206,11 @@ var imageMenu = [{
 	id: "its_movie",
 	label: "Open its movie",
 	order: 30,
+	stands: (it) => useVideos.getState().open.has(it.id) ? {
+		label: "Open its movie",
+		icon: "theater",
+		run: () => (0, import__given_comfyshelf.openWork)("movies", String(useVideos.getState().of[it.id]))
+	} : null,
 	entry: (it, picked) => {
 		const id = picked.length > 1 && picked.includes(it) ? void 0 : useVideos.getState().of[it.id];
 		return id != null ? {

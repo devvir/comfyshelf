@@ -103,5 +103,6 @@ def gone(e: events.Event) -> None:
     from .. import artifacts
     c = db.connect()
     jobs = [j for j in dict.fromkeys(e.data["jobs"]) if not c.execute("SELECT 1 FROM images WHERE job = ? LIMIT 1", (j,)).fetchone()]
-    if jobs:
+    keep = artifacts.held(jobs) if jobs else set()
+    if jobs := [j for j in jobs if j not in keep]:
         artifacts.forget(c, jobs)

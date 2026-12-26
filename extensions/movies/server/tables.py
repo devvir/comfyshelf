@@ -105,4 +105,19 @@ def open_(c) -> None:
     c.execute("CREATE TABLE x_movie_defaults (space INTEGER PRIMARY KEY, said TEXT NOT NULL)")
 
 
-MIGRATIONS = [first, longest, directed, people, around, before, open_]
+def takes(c) -> None:
+    """Every video made for a movie, by the job that made it: a scene's of now, and those before. The movie's own name for what
+    its scenes are found by once they are a part of it (own_job), which of them were put there (gathered), and which videos were
+    given their tags."""
+    c.execute("CREATE TABLE x_movie_takes (job TEXT PRIMARY KEY, movie INTEGER NOT NULL, scene INTEGER NOT NULL, tagged INTEGER NOT NULL DEFAULT 0)")
+    c.execute("CREATE INDEX x_movie_takes_movie ON x_movie_takes(movie)")
+    for column in ("own_job TEXT", "gathered TEXT", "tagged INTEGER"):
+        c.execute(f"ALTER TABLE x_movies ADD COLUMN {column}")
+    c.execute("UPDATE x_movies SET own_job = 'movie-' || lower(hex(randomblob(16)))")
+    for s in c.execute("SELECT id, movie, job, before FROM x_movie_scenes").fetchall():
+        c.executemany("INSERT OR IGNORE INTO x_movie_takes (job, movie, scene) VALUES (?,?,?)", [(j, s[1], s[0]) for j in s[2:4] if j])
+    for movie, script in c.execute("SELECT movie, script FROM x_movie_versions").fetchall():
+        c.executemany("INSERT OR IGNORE INTO x_movie_takes (job, movie, scene) VALUES (?,?,?)", [(s["job"], movie, s["id"]) for s in json.loads(script)["scenes"] if s.get("job")])
+
+
+MIGRATIONS = [first, longest, directed, people, around, before, open_, takes]

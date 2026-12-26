@@ -153,6 +153,7 @@ MIGRATIONS = [first]
 | `MIGRATIONS` | Its tables: a list of functions of the database, each run once, in order. A later version adds to the end |
 | `WORKERS` | What runs behind the server |
 | `ORDERS` | Kinds of work that make jobs, by name (below) |
+| `HOLDS` | Functions given a list of jobs, that say which ones still need their artifacts though their result is deleted |
 | `TEXTS` | What it tells a model, for the user to read and change (below) |
 | `@events.on(name)` | A reaction to something that happened. `app/events.py` lists the events. An extension's own are named `x.<id>.<what>` |
 
@@ -166,9 +167,11 @@ MIGRATIONS = [first]
 | `library.file(id)` | A file of the user's space |
 | `library.folders()`, `library.arrivals()` | Where the gallery's files are, and where a program puts a new one to be filed |
 | `library.beside(path, word)` | A free name for a file made from another |
-| `library.join(parts, fit)` | Videos one after another as a new one |
+| `library.join(parts, fit)` | Videos one after another as a new one. `job=` is a name of yours that its artifacts are found by |
+| `library.gather(job, parts, stay)` | Makes the files a result was joined from its artifacts. They leave the gallery, unless `stay` is set. `library.back(jobs)` puts them back |
+| `library.tag(ids, add, remove)` | Gives files tags beside those they have |
 | `library.take_place(id, new, label, keep)` | Puts a new file in the place of one, which is kept as its artifact |
-| `library.files(ids)`, `library.made_by(jobs)` | Files by their ids, or by the jobs that made them |
+| `library.files(ids)`, `library.made_by(jobs)` | Files by their ids, or by the jobs that made them. A row with `artifact` is a part of a result, no longer in the gallery |
 | `library.url(kind, file)` | The address of a file (`file`) or its thumbnail (`thumb`) |
 | `library.trash(file)` | Puts a file in the trash |
 | `library.box(value)`, `library.part(file, box)` | A part of a picture, and how it looks. `templates.job(..., boxes=...)` gives a template only those parts, and `shape=16 / 9` makes the result that wide for its height. `alone=[0]` cuts whoever is in those pictures (from 0) out of their background, in a template made with `cuts_out`. With no pictures, the job is made from words |
@@ -237,7 +240,7 @@ def ask(body: Ask):
 
 | Export | What it adds |
 |---|---|
-| `imageMenu` | Entries of the menu of a picture or video, and buttons of the bar under a selection |
+| `imageMenu` | Entries of the menu of a picture or video, and buttons of the bar under a selection. `stands` says what a click on a card opens instead of the side panel; call `standsChanged()` when that changes |
 | `sections` | Groups of the side panel |
 | `apps` | A program of its own, which opens as work tabs beside ComfyShelf's (below) |
 | `tools` | Pages under Tools or Library |

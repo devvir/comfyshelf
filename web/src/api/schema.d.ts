@@ -4608,6 +4608,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/x/movies/movies/{id}/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join
+         * @description The movie joined again from the videos of its scenes: the joined video is no longer in the gallery.
+         */
+        post: operations["join_api_x_movies_movies__id__join_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/x/movies/movies/{id}/make": {
         parameters: {
             query?: never;
@@ -4717,7 +4737,8 @@ export interface paths {
         };
         /**
          * Videos
-         * @description The movie each video is, or is a scene of: {video id: movie id}. For the menu of a video in the gallery.
+         * @description The movie each video of the gallery is, or was made for (of), and those that stand for a movie that is not finished
+         *     (open): a click on one goes to the movie.
          */
         get: operations["videos_api_x_movies_videos_get"];
         put?: never;
@@ -5435,6 +5456,13 @@ export interface components {
              */
             kind_text?: string;
             /**
+             * Movie Tags
+             * @default [
+             *       "Movie"
+             *     ]
+             */
+            movie_tags?: string[];
+            /**
              * Pace
              * @default
              */
@@ -5446,6 +5474,19 @@ export interface components {
             pace_text?: string;
             /** Rules */
             rules?: string | null;
+            /**
+             * Scene Tags
+             * @default [
+             *       "Movie",
+             *       "Scene"
+             *     ]
+             */
+            scene_tags?: string[];
+            /**
+             * Scenes
+             * @default
+             */
+            scenes?: string;
             /** Seconds */
             seconds?: number | null;
             /**
@@ -6009,8 +6050,16 @@ export interface components {
              *       "help": "",
              *       "kind": "",
              *       "kind_text": "",
+             *       "movie_tags": [
+             *         "Movie"
+             *       ],
              *       "pace": "",
              *       "pace_text": "",
+             *       "scene_tags": [
+             *         "Movie",
+             *         "Scene"
+             *       ],
+             *       "scenes": "",
              *       "shape": "",
              *       "shape_text": "",
              *       "speech": "",
@@ -9463,8 +9512,16 @@ export interface components {
              *       "help": "",
              *       "kind": "",
              *       "kind_text": "",
+             *       "movie_tags": [
+             *         "Movie"
+             *       ],
              *       "pace": "",
              *       "pace_text": "",
+             *       "scene_tags": [
+             *         "Movie",
+             *         "Scene"
+             *       ],
+             *       "scenes": "",
              *       "shape": "",
              *       "shape_text": "",
              *       "speech": "",
@@ -18446,6 +18503,37 @@ export interface operations {
         };
     };
     stop_api_x_movies_movies__id__direct_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    join_api_x_movies_movies__id__join_post: {
         parameters: {
             query?: never;
             header?: never;

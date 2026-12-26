@@ -115,6 +115,22 @@ def test_a_workflows_language_model_is_told_what_was_learned_when_it_asks():
     assert out["3"]["inputs"]["system_prompt"] == "Tags." and out["4"] is g["4"] and g["5"]["inputs"]["value"].endswith("{learned:video}")
 
 
+def test_one_in_the_engine_that_only_repeats_itself_is_stopped_with_the_reason(app, monkeypatch):
+    from app.prompting import peek
+    c, fc = app
+    fc.paused = True
+    try:
+        r = c.post("/api/prompting/rewrite", json={"text": "una historia", "family": "zimage"}).json()
+        peek.engine_wrote(r["job"], ", " * 100, 100)
+        assert not peek.stopped(r["id"])
+        peek.engine_wrote(r["job"], ", " * 300, 300)
+        assert peek.stopped(r["id"])
+        got = _answered(c, r["id"])
+        assert got["state"] == "failed" and got["error"] == peek.REPEATS
+    finally:
+        fc.paused = False
+
+
 def test_many_prompts_rewritten_in_their_order(app):
     c, fc = app
     got = c.post("/api/prompting/rewrites", json={"texts": ["uno", " ", "dos", "tres"], "style": "video"}).json()

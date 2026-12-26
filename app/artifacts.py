@@ -20,6 +20,9 @@ The kinds:
   extended  the same for the video an extension started from (Extend a video): every version before is kept, so
             an extension can be undone (undo_extension(): the video before goes back, the extension to the trash)
             and tried again from any of them (copy_chain()).
+  part      a file joined with others into the result (a movie's scenes: extensions/movies), in their order (gather()). It
+            leaves the gallery, or stays there too, as chosen. Each keeps the job it was made by (source_job), whose own
+            artifacts stay as they are, for when it goes back.
 
 An image finds its artifacts through the job that made it (images.job = artifacts.job): artifacts may arrive before
 their image, and an image an enhancement replaced hands its own artifacts on to the enhanced one, so the whole way
@@ -286,7 +289,7 @@ def restore(c: sqlite3.Connection, settings, aid: int) -> int:
     from . import arrival, events
     settings.need_output()
     a = c.execute("SELECT * FROM artifacts WHERE id = ?", (aid,)).fetchone()
-    if a is None or a["kind"] not in ("original", "extended") or not Path(a["path"]).is_file():
+    if a is None or a["kind"] not in ("original", "extended", "part") or not Path(a["path"]).is_file():
         raise ValueError("This artifact cannot go back to the gallery.")
     src = Path(a["path"])
     dest = Path(a["source_path"]) if a["source_path"] else folder(settings).parent / src.name
@@ -297,7 +300,7 @@ def restore(c: sqlite3.Connection, settings, aid: int) -> int:
     dest.parent.mkdir(parents=True, exist_ok=True)
     shared = c.execute("SELECT 1 FROM artifacts WHERE path = ? AND id != ? LIMIT 1", (a["path"], aid)).fetchone()
     (shutil.copy2 if shared else shutil.move)(str(src), str(dest))
-    if a["source_job"]:  # what came before it goes back to its own job, in order
+    if a["source_job"] and a["kind"] != "part":  # what came before it goes back to its own job, in order
         for i, (x,) in enumerate(c.execute("SELECT id FROM artifacts WHERE job = ? AND ord < ? ORDER BY ord, id", (a["job"], a["ord"])).fetchall(), 1):
             c.execute("UPDATE artifacts SET job = ?, ord = ? WHERE id = ?", (a["source_job"], i, x))
     c.execute("DELETE FROM artifacts WHERE id = ?", (aid,))
@@ -338,6 +341,66 @@ def to_gallery(c: sqlite3.Connection, settings, aid: int) -> int:
     c.commit()
     told.flush()
     return iid
+
+
+def gather(c: sqlite3.Connection, settings, job: str, parts: list[tuple[str, str]], profile: int, stay: bool = False, clear: bool = False) -> int:
+    """The files a result was joined from, made its artifacts, in this order: each by the job that made it, with its label. job:
+    the result's. One in the gallery leaves it (its file moves beside the result's artifacts), or stays there too (stay: a fork).
+    One that is an artifact already is put in its place and called so, and a copy of it that somebody put in the gallery is left
+    there, unless clear says to take those too. Those the result had and are not named stay, after these.
+    How many left the gallery or were added."""
+    from . import events
+    settings.need_output()
+    had = {r["source_job"]: r for r in c.execute("SELECT * FROM artifacts WHERE job = ? AND kind = 'part' ORDER BY ord, id", (job,))}
+    order, gone, n = [], [], 0
+    for made_by, label in parts:
+        a = had.pop(made_by, None)
+        r = c.execute(f"SELECT * FROM images WHERE job = ? AND profile = ? AND missing = {IMG.PRESENT} ORDER BY id LIMIT 1", (made_by, profile)).fetchone()
+        if a is None and (r is None or not Path(r["path"]).is_file()):
+            continue
+        if a is None:
+            src = Path(r["path"])
+            dest = folder(settings) / job / f"part-{r['sha256'][:16]}{src.suffix.lower()}"
+            if stay:
+                if not dest.exists():
+                    fork(src, dest)
+            else:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(src), dest)
+            aid = c.execute("INSERT INTO artifacts(job, kind, label, ord, path, sha256, width, height, made_at, profile, graph_json, source_path, source_job) "
+                            "VALUES (?, 'part', ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            (job, label, str(dest), r["sha256"], r["width"], r["height"], r["made_at"], profile, r["graph_json"], str(src), made_by)).lastrowid
+        else:
+            aid = a["id"]
+        order.append((aid, label))
+        leaves = r is not None and not stay and (a is None or clear)
+        if leaves:
+            if a is not None:  # kept already: the gallery's copy goes
+                Path(r["path"]).unlink(missing_ok=True)
+            c.execute("DELETE FROM images WHERE id = ?", (r["id"],))
+            gone.append(r)
+        n += a is None or leaves
+        c.commit()  # (one at a time: a file moved is a row changed)
+    for i, (aid, label) in enumerate([*order, *((r["id"], r["label"]) for r in had.values())], 1):
+        c.execute("UPDATE artifacts SET ord = ?, label = ? WHERE id = ?", (i, label, aid))
+    c.commit()
+    if gone:
+        events.emit("image.gone", profile, ids=[r["id"] for r in gone], shas=[r["sha256"] for r in gone], how="deleted")
+    events.emit("artifact.kept", profile, jobs=[job])
+    return n
+
+
+def held(jobs: list[str]) -> set[str]:
+    """Those of these jobs whose artifacts something still needs though no image of theirs is in the library: what an extension
+    says of its own (HOLDS: a function of the jobs), and the way to a file that is a part of a result (it may go back)."""
+    from . import db, extensions
+    c, out = db.connect(), set()
+    for _e, holds in extensions.of("HOLDS"):
+        out |= set(holds(jobs))
+    for i in range(0, len(jobs), 500):
+        some = jobs[i:i + 500]
+        out |= {j for (j,) in c.execute(f"SELECT DISTINCT source_job FROM artifacts WHERE kind = 'part' AND source_job IN ({','.join('?' * len(some))})", some)}
+    return out
 
 
 def undo_extension(c: sqlite3.Connection, settings, image_id: int) -> int:
@@ -432,12 +495,19 @@ def _let_go(c: sqlite3.Connection, rows: list) -> None:
 
 def forget(c: sqlite3.Connection, jobs: list[str]) -> int:
     """The artifacts of these jobs deleted: rows, and each file no other artifact uses. How many."""
-    n = 0
+    n, jobs = 0, list(jobs)
     for job in jobs:
-        rows = c.execute("SELECT id, path FROM artifacts WHERE job = ?", (job,)).fetchall()
+        rows = c.execute("SELECT * FROM artifacts WHERE job = ?", (job,)).fetchall()
         c.execute("DELETE FROM artifacts WHERE job = ?", (job,))
         _let_go(c, rows)
         n += len(rows)
+        for r in rows:
+            if r["kind"] != "part":
+                continue
+            if not c.execute("SELECT 1 FROM images WHERE sha256 = ? AND profile = ? LIMIT 1", (r["sha256"], r["profile"])).fetchone():  # what was given to it (listeners/purge.py kept it)
+                c.execute("DELETE FROM attribute_values WHERE profile = ? AND kind = 'image' AND target = ?", (r["profile"], r["sha256"]))
+            if r["source_job"] not in jobs and not c.execute("SELECT 1 FROM images WHERE job = ? LIMIT 1", (r["source_job"],)).fetchone() and not held([r["source_job"]]):
+                jobs.append(r["source_job"])  # (and the way to it)
     c.commit()
     return n
 
@@ -470,7 +540,8 @@ def sweep(c: sqlite3.Connection, settings, now: float | None = None) -> int:
         f"SELECT DISTINCT a.job FROM artifacts a WHERE COALESCE(a.made_at, 0) < ? "
         f"AND NOT EXISTS (SELECT 1 FROM images i WHERE i.job = a.job) "
         f"AND NOT EXISTS (SELECT 1 FROM queue q WHERE q.id = a.job AND q.state IN {sql_in(ACTIVE)})", (now - GRACE,))]
-    n = forget(c, jobs) if jobs else 0
+    keep = held(jobs) if jobs else set()
+    n = forget(c, [j for j in jobs if j not in keep])
     root = folder(settings)
     if not root.is_dir():
         return n

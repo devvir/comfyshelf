@@ -73,18 +73,71 @@ class library:  # noqa: N801 - used as a module is: library.file(id)
 
     @staticmethod
     def made_by(jobs) -> dict:
-        """The file each of these jobs made, for those whose file is in the gallery: {job: row}."""
+        """The file each of these jobs made, for those that are here: {job: row}. One that left the gallery to be a part of a
+        result (library.gather) has a row too, with artifact set: its id is the artifact's, not a file's."""
         from .states import IMG
         jobs, out = list(jobs), {}
         for i in range(0, len(jobs), 500):
             for r in database().execute(f"SELECT id, sha256, path, kind, job FROM images WHERE missing = {IMG.PRESENT} AND job IN ({','.join('?' * len(jobs[i:i + 500]))}) ORDER BY id", jobs[i:i + 500]):
                 out.setdefault(r["job"], r)
+            for r in database().execute(f"SELECT id, sha256, path, profile, source_job FROM artifacts WHERE kind = 'part' AND source_job IN ({','.join('?' * len(jobs[i:i + 500]))}) ORDER BY id", jobs[i:i + 500]):
+                out.setdefault(r["source_job"], {"id": r["id"], "sha256": r["sha256"], "path": r["path"], "kind": media.kind(r["path"]), "job": r["source_job"], "profile": r["profile"], "artifact": True})
         return out
+
+    @staticmethod
+    def gather(job: str, parts, stay: bool = False, clear: bool = False) -> int:
+        """The files a result was joined from, made its artifacts, in this order: (the job that made it, its label) each. job:
+        the result's (library.join). They leave the gallery, or stay there too (stay). One that was a part already and is in the gallery stays there, unless clear is set. HOLDS says while it is needed whatever
+        happens to the result."""
+        from . import artifacts, context, users
+        return artifacts.gather(database(), context.settings, job, list(parts), users.profile_id(), stay, clear)
+
+    @staticmethod
+    def back(jobs) -> None:
+        """What was made by these jobs and is a part of a result, back in the gallery, where it was."""
+        from . import artifacts, context, users
+        for j in jobs:
+            for (aid,) in database().execute("SELECT id FROM artifacts WHERE kind = 'part' AND source_job = ? AND profile = ?", (j, users.profile_id())).fetchall():
+                artifacts.restore(database(), context.settings, aid)
+
+    @staticmethod
+    def show(jobs) -> None:
+        """What was made by these jobs and is a part of a result, in the gallery too: the result keeps it."""
+        from . import artifacts, context, users
+        for j in jobs:
+            r = database().execute("SELECT id FROM artifacts WHERE kind = 'part' AND source_job = ? AND profile = ? LIMIT 1", (j, users.profile_id())).fetchone()
+            if r:
+                iid = artifacts.to_gallery(database(), context.settings, r["id"])
+                database().execute("UPDATE images SET job = ? WHERE id = ? AND job IS NOT ?", (j, iid, j))
+                database().commit()
+
+    @staticmethod
+    def tag(ids, add, remove=()) -> None:
+        """Files given these tags beside those they have, their prompt's included. remove: tags taken from them."""
+        import json
+
+        from . import labels, users
+        from .attributes import storage
+        c, profile, without, done = database(), users.profile_id(), {t.lower() for t in remove}, []
+        for i in ids:
+            r = c.execute(f"SELECT sha256, {storage.as_json('tags', True)} AS tags FROM images WHERE id = ? AND profile = ?", (i, profile)).fetchone()
+            if r is None:
+                continue
+            had = json.loads(r["tags"])
+            now = labels.clean_tags([t for t in had if t.lower() not in without] + list(add))
+            if now != had:
+                labels.set_images(c, [r["sha256"]], tags=now, profile=profile)
+                done.append(i)
+        c.commit()
+        if done:
+            events.emit("image.changed", profile, ids=done, prompts=[], what="tags")
 
     @staticmethod
     def url(kind: str, file) -> str:
         """The address of a file (kind: file) or of its thumbnail (thumb), from its row."""
         from .db import media_url
+        if "artifact" in file.keys():
+            return f"/api/artifacts/{file['id']}/{kind}?v={file['sha256'][:12]}"
         return media_url(kind, file["id"], file["sha256"])
 
     @staticmethod
@@ -120,14 +173,16 @@ class library:  # noqa: N801 - used as a module is: library.file(id)
         return beside(Path(path), word)
 
     @staticmethod
-    def join(parts, fit: str = "crop", name: str | None = None, metadata: dict[str, str] | None = None) -> int:
+    def join(parts, fit: str = "crop", name: str | None = None, metadata: dict[str, str] | None = None, job: str | None = None, like: str | None = None) -> int:
         """Videos one after another as a new one beside the first, which gives it what it was given (tags, stars...).
-        parts: (id, start, end) each, in seconds, None for the video's own start or end. fit: how a video of another
+        parts: (id, or a row of made_by, start, end) each, in seconds, None for the video's own start or end. fit: how a video of another
         size than the first is made to fit, crop or bars. name: the file's. metadata: what it says it was made with, in
-        place of the first's. The new file's id. ValueError, with a sentence, for what cannot be."""
+        place of the first's. job: a name for what its artifacts are found by (library.gather). like: the hash of the file whose
+        stars and tags it is given, in place of the first's. The new file's id. ValueError, with a sentence, for what cannot be."""
         from . import users
         from .merging import merge
-        return merge(database(), users.profile_id(), parts, fit, name, metadata)
+        which = lambda f: f if isinstance(f, int) else f"artifact:{f['id']}" if "artifact" in f.keys() else f["id"]  # noqa: E731
+        return merge(database(), users.profile_id(), [(which(f), start, end) for f, start, end in parts], fit, name, metadata, job, like)
 
     @staticmethod
     def take_place(id: int, new, label: str, keep: bool = False) -> int:

@@ -22,7 +22,8 @@ def purge(e: events.Event) -> None:
         c.execute(f"UPDATE submissions SET source_id = NULL WHERE source_id IN ({q})", chunk)
     for sha in shas:
         if e.profile is not None and not c.execute("SELECT 1 FROM images WHERE sha256 = ? AND profile = ? LIMIT 1", (sha, e.profile)).fetchone():
-            c.execute("DELETE FROM attribute_values WHERE profile = ? AND kind = 'image' AND target = ?", (e.profile, sha))
+            if not c.execute("SELECT 1 FROM artifacts WHERE sha256 = ? AND profile = ? AND kind = 'part' LIMIT 1", (sha, e.profile)).fetchone():  # (a part of a result has it again when it goes back)
+                c.execute("DELETE FROM attribute_values WHERE profile = ? AND kind = 'image' AND target = ?", (e.profile, sha))
             c.execute("DELETE FROM engine_files WHERE profile = ? AND type = 'input' AND name LIKE ?", (e.profile, f"shelf-{sha[:16]}.%"))
         if not c.execute("SELECT 1 FROM images WHERE sha256 = ? LIMIT 1", (sha,)).fetchone():
             c.execute("DELETE FROM scores WHERE sha256 = ?", (sha,))

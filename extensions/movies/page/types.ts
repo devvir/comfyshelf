@@ -12,7 +12,8 @@ export interface Member { name: string; also: string[]; what: string; look: stri
 export interface Shot { text: string; seconds: number | null; fixed: boolean; lasts?: number;
   /** How it is filmed: one of the lists' (Choices), words of one's own, or nothing. sound: what is heard besides the voices. */
   size?: string; angle?: string; move?: string; into?: string; sound?: string }
-export interface Video { id: number; thumb: string; file: string }
+/** artifact: a part of the finished movie, no longer in the gallery (its id is the artifact's). */
+export interface Video { id: number; thumb: string; file: string; artifact: boolean }
 export type State = 'adding' | 'waiting' | 'running' | 'done' | 'failed' | 'none';
 export interface Scene {
   id: number; place: string; shots: Shot[]; seconds: number;
@@ -26,7 +27,8 @@ export interface Scene {
 export interface Brief {
   kind: string; kind_text: string; style: string; style_text: string; tone: string; seconds: number | null; pace: string; pace_text: string;
   freedom: string; speech: string; shape: string; shape_text: string; help: string; rules: string | null /* said in every scene; null: the usual (Choices.rules) */;
-  texts: Record<string, Record<string, string>> /* what it says otherwise of the texts every movie has */; templates: Partial<Record<From, string>> /* in place of the model's own */;
+  texts: Record<string, Record<string, string>> /* what it says otherwise of the texts every movie has */; scenes: string /* once it is finished: '' a part of it only, 'gallery' there too */; movie_tags: string[]; scene_tags: string[];
+  templates: Partial<Record<From, string>> /* in place of the model's own */;
 }
 /** Something a language model is doing for it (server/writer.py). */
 export type What = 'movie' | 'plan' | 'shots' | 'scene' | 'change' | 'review' | 'idea';

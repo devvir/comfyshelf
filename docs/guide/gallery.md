@@ -450,6 +450,9 @@ job is still waiting or running. The artifacts of a job that failed or was cance
 ended and they are an hour old. So are those of an image that was deleted without ComfyShelf knowing. Files in the artifacts folder
 that belong to no artifact are deleted too.
 
+**Movies.** The scenes of a finished movie are its artifacts, in their order. See
+[Movies](../../extensions/movies/docs/movies.md#where-the-scenes-are).
+
 **Originals and earlier videos.** An enhanced image takes over the artifacts of its original, so the list runs from the
 first step to the last. An extended video does the same with the video before it, and every earlier version is kept.
 Each original's label says what was done to it next, such as **Before face** or **Before smoother motion**.

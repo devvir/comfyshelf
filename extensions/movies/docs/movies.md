@@ -199,11 +199,16 @@ person, or whether they agreed to it.
 The model is chosen below the story. With none installed, a **Download** button is there instead.
 
 The list also has the models of a language model server, such as Ollama, when one is running. They write outside the queue,
-and are the better choice on an Intel or AMD card, where MiniMax H3's own language model is very slow. See
-[the ComfyUI settings](../../../docs/guide/settings.md#comfyui) for the address of the server.
+so the cards stay free for the videos. See [the ComfyUI settings](../../../docs/guide/settings.md#comfyui) for the address of the server.
+
+A small model writes well only in English. For a story or for lines in another language, use one of about 12 billion
+parameters or more. With **Settings...** > **Writing**, people can speak one language while the shots are described in English,
+which video models follow best.
 
 A large model knows what a horror film or a sitcom is. A small one writes better when it is reminded, so it is given notes
-on the type of movie. **Settings...** > **Writing** > **Guidance** changes how much is said.
+on the type of movie. **Settings...** > **Writing** > **Notes on the type** changes that.
+
+A model that only repeats itself is stopped, and the movie says so. Try again, or choose another model.
 
 ### What it is told
 
@@ -235,9 +240,9 @@ Everything between your story and the video can be changed in **Settings...**. N
 | Templates | The ComfyUI templates the scenes are made with, and their settings |
 | Writing | The language model, the pace, how much it may add, the languages |
 | Instructions | What the language model is told: to plan, to write shots, to change and to look over, and the notes on each type of movie |
-| Wording | What the video model is told beside your script: looks, camera words, who is still there after a cut, voices, gestures, and the order of it all |
+| Prompt wording | What the video model is told beside your script: looks, camera words, who is still there after a cut, voices, gestures, and the order of it all |
 
-**Instructions** and **Wording** can be changed for every movie, or with **This movie** for the one you are in. See
+**Instructions** and **Prompt wording** can be changed for every movie, or with **This movie** for the one you are in. See
 **Instructions** in the documentation for how to write them.
 
 **Use for new movies** makes the model, the templates and the way of writing of this movie what new ones start with.
@@ -255,13 +260,31 @@ their scenes. One made from the cast's pictures must begin as a copy of a templa
 
 ### Explained when it happens
 
-A video model can take a gesture wrong. **Wording** has a list of words to look for in a shot, and what is added when they are
+A video model can take a gesture wrong. **Prompt wording** has a list of words to look for in a shot, and what is added when they are
 there. A kiss on the cheek is an everyday greeting, for example. Add your own with **Add**, or switch one off.
 
 ## While it is made
 
 Each scene is a job of its own in the queue. With several graphics cards, several scenes are made at the same time. You
 can watch each as soon as it is done. When the last one is there they are joined, and the movie is in the gallery.
+
+### Where the scenes are
+
+While the movie is being made, its scenes are in the gallery. A click on one opens its movie. A double click, or **Show
+details** in its menu, opens the side panel as usual.
+
+Once the movie is finished, its scenes leave the gallery and are kept with it, as its [artifacts](../../../docs/guide/gallery.md#artifacts).
+Earlier takes of a scene are there too. You can still watch each from the movie's own tab, or put one back with **Add to
+gallery** in its menu.
+
+**Settings...** > **Video** has what to change:
+
+| Setting | What it does |
+|---|---|
+| Scenes in the gallery | The scenes stay in the gallery too when the movie is finished |
+| Movie tags | The tags a movie is given. *Movie* to begin with |
+| Scene tags | The tags each scene is given. *Movie* and *Scene* to begin with |
+| Keep earlier versions | The movie before stays in the gallery when the movie is joined again |
 
 ## Change it
 
@@ -271,10 +294,14 @@ its scenes in the gallery.
 - **Change a scene** and press **Queue**. Only the scenes you changed are made again.
 - **Make this scene**, on a scene, makes only that one, whatever the others need. Use it to go through a movie scene by
   scene. Once a scene has its video the button is **Make again**, which makes another take of the same words.
+- **Add a scene**, also to a finished movie, and press **Queue**. Only the new one is made.
 - **Move or remove scenes** and press **Queue**. The movie is joined again from the videos it has.
 
-The new movie takes the place of the old one, which goes to the trash. **Keep earlier versions** in the settings leaves it
-in the gallery. Deleting a movie in **All movies** deletes its script, and never its videos.
+The new movie takes the place of the old one, with its stars and tags, and the old one goes to the trash. **Keep earlier
+versions** in the settings leaves it in the gallery. Deleting a movie in **All movies** deletes its script, and never its
+videos.
+
+If the movie's video was deleted, **Join the scenes** makes it again from the scenes it has.
 
 ## Music
 

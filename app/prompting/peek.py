@@ -2,6 +2,7 @@
 the engine, which sends its text as it goes (monitor.py), or a server (servers.py)."""
 from __future__ import annotations
 
+import logging
 import threading
 import time
 
@@ -12,7 +13,20 @@ _now: dict[int, tuple[int, int, str]] = {}  # each being written, as far as it i
 _last: dict[int, float] = {}                # when each was last told
 _due: set[int] = set()                      # those whose newest words are told in a moment
 _whose: dict[str, tuple[int, int] | None] = {}  # job -> the rewrite it writes and its space; None: it writes none
+_stopped: set[int] = set()                  # those stopped because they only repeated themselves
 _lock = threading.Lock()
+REPEATS = "The language model was stopped because it repeated itself without end. Try again, or choose another language model."
+
+
+def repeats(text: str) -> bool:
+    """Whether a text ends in the same few characters over and over: a model that will not come out of it. A line of dashes
+    in a script is shorter."""
+    tail = text[-1200:]
+    return any(len(tail) >= (n := max(240, p * 10)) and tail[-n:-p] == tail[-n + p:] for p in range(1, 121))
+
+
+def stopped(rid: int) -> bool:
+    return rid in _stopped
 
 
 def tell(rid: int, space: int, text: str, tokens: int) -> None:
@@ -60,5 +74,12 @@ def engine_wrote(job: str, text: str, tokens: int) -> None:
         _whose[job] = (r["id"], r["profile"]) if r else None
         for k in list(_whose)[:-50]:
             _whose.pop(k)
-    if whose := _whose[job]:
-        tell(*whose, text, tokens)
+    whose = _whose[job]
+    if whose is None or whose[0] in _stopped:
+        return
+    tell(*whose, text, tokens)
+    if repeats(text):
+        logging.getLogger("comfyshelf.writing").warning("a language model repeated itself and was stopped: ...%r", text[-20:])
+        _stopped.add(whose[0])
+        from .. import context, db, jobqueue
+        jobqueue.tell(lambda: jobqueue.cancel(db.connect(), context.comfy_client, [job], wait=False))

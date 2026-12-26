@@ -1,12 +1,12 @@
 // The scenes and their shots, each scene with how it is doing, its video, and what the video model reads of it. Over them,
 // what can be asked of a language model for all of them: a change, a look over it, and the way back.
 import { useState } from 'react';
-import { askText, Button, call, Clickable, counted, dur, Hint, IconButton, NumberField, panel, pick, plural, setServer, SortHandle, Tag, TextArea, TextField, toastError, useSortable } from 'comfyshelf';
+import { askText, Button, call, Clickable, counted, dur, Hint, IconButton, NumberField, pick, plural, setServer, SortHandle, Tag, TextArea, TextField, toastError, useSortable } from 'comfyshelf';
 import { Camera } from './Camera';
 import { divided, newScene, newShot, type DraftScene } from './draft';
 import { AskedButton } from './Asked';
 import { History } from './History';
-import { moviePath, sceneAsk, useWriters, wholeAsk, type Writing } from './movies';
+import { moviePath, sceneAsk, showVideo, useWriters, wholeAsk, type Writing } from './movies';
 import { Asked } from './Story';
 import type { Member, Movie, Scene as Saved, Shot } from './types';
 import s from './Movie.module.css';
@@ -84,7 +84,7 @@ function Scene({ at, x, was, cast, longest, rows, handle, busy, locked, writes, 
       <IconButton icon="trash" label={`Remove scene ${at}`} size={28} iconSize={16} onClick={onRemove} />
     </div>
     <div className={s.told}>
-      {was?.video && <Clickable className={s.video} data-old={was.old || undefined} title={was.old ? 'The video before' : 'Show in the side panel'} aria-label={`Scene ${at}'s video`} onClick={() => panel.open(was.video!.id)}><img src={was.video.thumb} alt="" /></Clickable>}
+      {was?.video && <Clickable className={s.video} data-old={was.old || undefined} title={was.old ? 'The video before' : 'Show the video'} aria-label={`Scene ${at}'s video`} onClick={() => showVideo(was.video!)}><img src={was.video.thumb} alt="" /></Clickable>}
       <div className={s.words}>
         <TextField size="xs" value={x.place} onChange={v => set(y => ({ ...y, place: v }))} placeholder="Place and time: the cafe, at dusk" aria-label={`Place of scene ${at}`} />
         <TextArea size="xs" minRows={1} maxRows={6} value={x.about} onChange={v => set(y => ({ ...y, about: v }))} placeholder="What happens" aria-label={`What happens in scene ${at}`} title="For the language model that writes the shots. The video model does not read it" />

@@ -210,7 +210,7 @@ def test_it_is_joined_once_every_scene_is_there_and_only_what_changed_is_made_ag
     assert made["full_path"].endswith("Coffee a film.mp4") and media.timing(made["full_path"])[1] == 6 + 7 + 6
     assert "[Scene 1]" in made["positive"] and "Paula laughs." in made["positive"]  # described by its script
     videos = c.get("/api/x/movies/videos").json()
-    assert videos == {str(m["video"]["id"]): m["id"], **{str(s["video"]["id"]): m["id"] for s in m["scenes"]}}
+    assert videos == {"of": {str(m["video"]["id"]): m["id"]}, "open": []} and all(s["video"]["artifact"] for s in m["scenes"])  # the scenes are a part of it now
     assert {k: c.get("/api/x/movies/movies").json()[0][k] for k in ("id", "title", "scenes", "done", "video")} == {"id": m["id"], "title": "Coffee: a film", "scenes": 3, "done": 3, "video": m["video"]["id"]}
     tick()
     assert _get(c, m)["video"]["id"] == m["video"]["id"]  # nothing new: not joined again
@@ -246,7 +246,7 @@ def test_it_is_joined_once_every_scene_is_there_and_only_what_changed_is_made_ag
     assert last["video"]["id"] != after["video"]["id"] and not trashed(after["video"]["id"])
     # deleted: its videos stay
     assert c.delete(f"/api/x/movies/movies/{m['id']}").json()["ok"] and c.get(f"/api/x/movies/movies/{m['id']}").status_code == 404
-    assert c.get("/api/x/movies/videos").json() == {} and not trashed(last["video"]["id"])
+    assert c.get("/api/x/movies/videos").json() == {"of": {}, "open": []} and not trashed(last["video"]["id"])
 
 
 def test_a_scene_filed_into_its_folder_as_the_movie_is_joined_is_found_where_it_went(app, monkeypatch):
@@ -585,7 +585,7 @@ def test_films_of_the_scenes_window_are_movies_and_keep_their_videos(app):
     MIGRATIONS = __import__("sys").modules[f"{tables}.tables"].MIGRATIONS
     from app.migrations import steps
     con = db.connect()
-    for table in ("x_movies", "x_movie_scenes", "x_movie_asks", "x_movie_versions", "x_movie_people", "x_movie_asked", "x_movie_defaults"):
+    for table in ("x_movies", "x_movie_scenes", "x_movie_asks", "x_movie_versions", "x_movie_people", "x_movie_asked", "x_movie_defaults", "x_movie_takes"):
         con.execute(f"DROP TABLE {table}")
     steps()[84](con)
     con.execute("INSERT INTO films (id, profile, title, path, pictures, common, settings) VALUES (4, ?, 'Old', ?, ?, 'Night.', '{}')", (users.ROOT_PROFILE, PATH, json.dumps(c.pictures)))
@@ -685,6 +685,101 @@ def test_a_scene_in_words_of_its_own_with_its_seed_and_another_template(app, mon
     from app import db, jobqueue
     cut = [[sum(n["class_type"] == t for n in jobqueue.graph_of(db.connect(), j).values()) for t in ("LoadImage", "RemoveBackground", "ImageCompositeMasked")] for j in _jobs(c, m)]
     assert cut == [[1, 1, 1], [3, 2, 2], [1, 1, 1]], [s["error"] for s in _get(c, m)["scenes"]]  # people are cut out, the place is not
+
+
+def _tags(c, id):
+    return c.get(f"/api/images/{id}").json()["tags"]
+
+
+def _parts(c, id):
+    return [(a["label"], a["image"]) for a in c.get(f"/api/images/{id}/artifacts").json() if a["kind"] == "part"]
+
+
+def _finish(c, m):
+    from app import events
+    c.movies.tick()
+    events.drain()
+    return _get(c, m)
+
+
+def _there(c, jobs):
+    from app import db
+    return [db.connect().execute("SELECT id FROM images WHERE job = ? AND missing = 0", (j,)).fetchone() for j in jobs]
+
+
+def test_scenes_point_to_their_movie_until_it_is_finished_and_are_a_part_of_it_then(app):
+    from app import db
+    c = app
+    m = _movie(c)
+    _make(c, m)
+    _queue()
+    jobs = _jobs(c, m)
+    _made(c, jobs[:1])
+    m = _finish(c, m)
+    one = m["scenes"][0]["video"]["id"]
+    assert _tags(c, one) == ["Movie", "Scene"] and not m["scenes"][0]["video"]["artifact"]
+    assert c.get("/api/x/movies/videos").json() == {"of": {str(one): m["id"]}, "open": [one]}
+    _made(c, jobs[1:])
+    m = _finish(c, m)
+    movie = m["video"]["id"]
+    # the movie is in the gallery, with its scenes in order; they are not
+    assert _tags(c, movie) == ["Movie"] and [x for x, _ in _parts(c, movie)] == ["Scene 1", "Scene 2", "Scene 3"] and _there(c, jobs) == [None] * 3
+    assert c.get(m["scenes"][0]["video"]["file"]).status_code == 200 == c.get(m["scenes"][0]["video"]["thumb"]).status_code
+    # a scene more, long after: only that one is made, and what was given to the movie goes on to the new one
+    c.post("/api/images/rate", json={"ids": [movie], "stars": 4})
+    c.put("/api/attributes/tags/values", json={"images": [movie], "value": ["Holidays"]})
+    m = _save(c, m, scenes=[*m["scenes"], _scene("", ("George waves.", 5))])
+    r = _make(c, m)
+    assert m["to_make"] == 1 and r["queued"]["adding"] + r["queued"]["sent"] == 1, (r["queued"], r["movie"]["scenes"][-1])
+    _queue()
+    assert _jobs(c, m)[:3] == jobs
+    _made(c, _jobs(c, m)[3:])
+    m = _finish(c, m)
+    new = c.get(f"/api/images/{m['video']['id']}").json()
+    assert m["video"]["id"] != movie and new["stars"] == 4 and new["tags"] == ["Holidays"] and [x for x, _ in _parts(c, new["id"])] == [f"Scene {k}" for k in (1, 2, 3, 4)]
+    assert db.connect().execute("SELECT missing FROM images WHERE id = ?", (movie,)).fetchone()[0] == 2  # the one before: in the trash
+    # another take of a scene: the one before is kept with the movie too
+    r = _make(c, m, again=[m["scenes"][1]["id"]])
+    _queue()
+    _made(c, [_jobs(c, r["movie"])[1]])
+    m = _finish(c, m)
+    assert [x for x, _ in _parts(c, m["video"]["id"])][4:] == ["Scene 2, earlier take"]
+    # the movie's video gone for good: its scenes are kept while the movie is, and it is joined again from them
+    drop = lambda **o: c.post("/api/images/delete", json={"items": [{"id": m["video"]["id"], "v": m["video"]["file"].split("v=")[1]}], **o})  # noqa: E731
+    drop(for_good=True)
+    m = _finish(c, m)
+    assert m["video"] is None and all(s["state"] == "done" for s in m["scenes"])
+    c.post(f"/api/x/movies/movies/{m['id']}/join")
+    m = _finish(c, m)
+    assert m["video"] and len(_parts(c, m["video"]["id"])) == 5
+    # the script deleted with the movie there: nothing changes. Without it, the scenes go back to the gallery
+    drop()
+    jobs = _jobs(c, m)
+    c.delete(f"/api/x/movies/movies/{m['id']}")
+    assert all(_there(c, jobs))
+
+
+def test_scenes_stay_in_the_gallery_and_have_other_tags_when_the_movie_says_so(app):
+    c = app
+    m = _movie(c, brief={"scenes": "gallery", "movie_tags": ["Film", "Family"], "scene_tags": []})
+    _make(c, m)
+    _queue()
+    jobs = _jobs(c, m)
+    _made(c, jobs)
+    m = _finish(c, m)
+    assert all(_there(c, jobs)) and _tags(c, m["scenes"][0]["video"]["id"]) == [] and _tags(c, m["video"]["id"]) == ["Film", "Family"]
+    assert len(_parts(c, m["video"]["id"])) == 3 and c.get("/api/x/movies/videos").json()["open"] == []
+    # changed when it is done already: they leave it, and come back
+    m = _save(c, m, brief={**m["brief"], "scenes": ""})
+    m = _finish(c, m)
+    assert _there(c, jobs) == [None] * 3 and len(_parts(c, m["video"]["id"])) == 3
+    # one put back by hand stays
+    a = next(a for a in c.get(f"/api/images/{m['video']['id']}/artifacts").json() if a["label"] == "Scene 1")
+    c.post(f"/api/artifacts/{a['id']}/gallery")
+    m = _finish(c, _save(c, _get(c, m), look="Sepia") and _save(c, _get(c, m), look=m["look"]))
+    m = _save(c, m, brief={**m["brief"], "scenes": "gallery"})
+    m = _finish(c, m)
+    assert all(_there(c, jobs)) and not any(s["video"]["artifact"] for s in m["scenes"]) and m["to_make"] == 0
 
 
 def test_what_new_movies_start_with(app):

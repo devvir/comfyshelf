@@ -140,14 +140,21 @@ def graph(text: str, system: str, seed: int = 0, max_tokens: int = MAX_TOKENS, m
 
 
 # ---------------------------------------------------------------- describing a picture
-# A language model that can see: one of the text encoders some video models load anyway, tried in this order (the
-# smaller first). Each goes through ComfyUI's own TextGenerateV2, which hands it the picture.
+# A language model that can see, tried in this order. Each goes through ComfyUI's own TextGenerateV2, which hands it the picture.
+_HF = "https://huggingface.co/Comfy-Org"
 VISION = (
     ("gemma_3_12B_it_fp4_mixed.safetensors", "ltxv",       # LTX-2's text encoder: Gemma 3 12B
-     "https://huggingface.co/Comfy-Org/ltx-2/resolve/main/split_files/text_encoders/gemma_3_12B_it_fp4_mixed.safetensors"),
-    ("qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", "minimax",  # MiniMax H3's: Qwen3-VL 32B
-     "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"),
+     f"{_HF}/ltx-2/resolve/main/split_files/text_encoders/gemma_3_12B_it_fp4_mixed.safetensors"),
 )
+# The language models that can write. A text encoder is one only when its file has the whole model: MiniMax H3's (Qwen3-VL
+# 32B) has the first 50 of 64 layers and nothing that turns them into words, so it writes the same sign without end.
+WHOLE = (  # (file, its CLIPLoader type, link, label, billions of parameters)
+    (*VISION[0], "Gemma 3 (12B)", 12),
+    (MODEL, CLIP_TYPE, MODEL_URL, "Qwen3 (4B), best in English", 4),
+)
+ELSEWHERE = {  # on a card that is not NVIDIA's: the file to download instead of one in NVIDIA's own format
+    VISION[0][0]: ("gemma_3_12B_it_fp8_scaled.safetensors", f"{_HF}/ltx-2/resolve/main/split_files/text_encoders/gemma_3_12B_it_fp8_scaled.safetensors"),
+}
 DESCRIBE = "describe"  # the style id a description is kept under
 DESCRIBE_SYSTEM = (
     "You see one picture. Describe what it shows, in plain English sentences, for a model that makes {what} from a "
@@ -195,15 +202,16 @@ def submit_description(c: sqlite3.Connection, profile: int, image: tuple[str, st
 
 def writers(have: list[str], nvidia: bool = True) -> list[dict]:
     """The language models that can write, those to choose first ahead: {file, type, label, url, folder, here, slow, size
-    (billions of parameters, when it is known)}. The
-    engine's: MiniMax H3's text encoder is one, and is there wherever H3 is. Then a language model server's (servers).
+    (billions of parameters, when it is known)}. The engine's (WHOLE), and those of a language model server (servers).
     nvidia: the engine's card is one. On any other, a file in NVIDIA's own format is unpacked again for every word: slow."""
     from .. import families
     from . import servers
     ours = []
-    for name, kind, url, label, size in ((*VISION[1], "MiniMax H3's (32B)", 32), (MODEL, CLIP_TYPE, MODEL_URL, "Qwen3 (4B)", 4)):
+    for name, kind, url, label, size in WHOLE:
         found = name if name in have else families.find(name, have, "")
-        slow = not nvidia and "nvfp4" in (found or name)
+        if not found and not nvidia:
+            name, url = ELSEWHERE.get(name, (name, url))
+        slow = not nvidia and "fp4" in (found or name)
         ours.append({"file": found or name, "type": kind, "label": f"{label}, slow on this card" if slow else label, "url": url, "folder": MODEL_FOLDER, "here": bool(found), "slow": slow, "size": size})
     theirs = [{**m, "url": "", "folder": "", "here": True, "slow": False} for m in servers.models()]
     return sorted([ours[0], *theirs, *ours[1:]], key=lambda m: m["slow"])
@@ -356,7 +364,10 @@ def finished(c: sqlite3.Connection, job: str, state: str, outputs: dict, error: 
     r = c.execute("SELECT id FROM prompt_rewrites WHERE job = ?", (job,)).fetchone()
     if not r:
         return None
+    from . import peek
     text = answer(outputs) if state == "done" else None
+    if peek.stopped(r[0]) or text and peek.repeats(text):
+        text, error = None, peek.REPEATS
     if text:
         c.execute("UPDATE prompt_rewrites SET state = 'done', result = ? WHERE id = ?", (text, r[0]))
     else:

@@ -36,7 +36,7 @@ The language model writes **names, not pictures**: the script it gives back is r
 several at once where there is room. A long movie is many short answers, a small model does well enough, one bad answer
 costs one scene, and there is something to read after seconds.
 
-**Guidance goes by its size.** A large model knows what a sitcom in the style of Friends is, and three paragraphs of advice
+**Notes on the type go by the size of the model.** A large model knows what a sitcom in the style of Friends is, and three paragraphs of advice
 make it worse. One under 20 billion parameters is given the notes of the type (`kinds/*.md`). The setting forces either.
 
 **Its answers are plain lines**, not JSON, which small models get wrong:
@@ -83,6 +83,13 @@ each cut as a new picture, and filled the gap with the background of somebody's 
 The movie is saved as it is written. Nothing is made until **Queue**, which makes the scenes that are new or changed. A
 fingerprint of all a scene's video depends on says which: a scene edited and edited back keeps its video. The movie is
 joined again when every scene has its video.
+
+## Where its videos are
+
+Every video made for a movie is noted by its job (`x_movie_takes`). While the movie is not finished its scenes are in the gallery and
+their cards stand for the movie. Joined, they become artifacts of kind `part`, found by the movie's own job name (`own_job`), which
+every joined version shares. The script, a rejoin and an earlier script find them there (`library.made_by`). They are kept while the
+movie is, even if its joined video is deleted, and go back to the gallery when the script is deleted without one.
 
 ## Not known yet
 

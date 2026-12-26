@@ -111,7 +111,7 @@ test('a scene that has its video shows it in the side panel, and the movie is op
   try {
     const saved = await (await request.put(`/api/x/movies/movies/${m.id}`, { data: { ...m, scenes: [{ place: 'A road', shots: [{ text: 'A car passes.' }] }] } })).json();
     await page.route(new RegExp(`/api/x/movies/movies/${m.id}$`), r => r.fulfill({ json: { ...saved, to_make: 0, scenes: [{ ...saved.scenes[0], state: 'done', problem: null, video: { id: video.id, thumb: video.thumb, file: video.file } }] } }));
-    await page.route(/\/api\/x\/movies\/videos$/, r => r.fulfill({ json: { [video.id]: m.id } }));
+    await page.route(/\/api\/x\/movies\/videos$/, r => r.fulfill({ json: { of: { [video.id]: m.id }, open: [] } }));
     await page.goto('/#tab=gallery');
     const menu = async () => { await page.keyboard.press('Escape'); await page.locator('[data-gallery] [data-i="0"]').click({ button: 'right' }); return page.getByRole('menuitem', { name: 'Open its movie' }); };
     await expect(async () => { await expect(await menu()).toBeVisible({ timeout: 500 }); }).toPass();
@@ -119,6 +119,38 @@ test('a scene that has its video shows it in the side panel, and the movie is op
     await page.getByRole('button', { name: "Scene 1's video" }).click();
     await expect(page.getByRole('complementary', { name: 'Details' })).toContainText('Full graph');
     await expect(page.locator('[data-scene="1"]')).toBeVisible();
+  } finally { await request.delete(`/api/x/movies/movies/${m.id}`); }
+});
+
+test('the card of a scene opens its movie while the movie is not finished: a click its tab, a double click the side panel', async ({ page, request }) => {
+  const picture = (await (await request.get('/api/images?limit=1')).json()).items[0], m = await (await request.post('/api/x/movies/movies', { data: { title: 'Not finished' } })).json();
+  let open = [picture.id];
+  try {
+    await page.route(/\/api\/x\/movies\/videos$/, r => r.fulfill({ json: { of: { [picture.id]: m.id }, open } }));
+    await page.goto('/#tab=gallery');
+    const card = page.locator('[data-gallery] [data-i="0"]'), panel = page.getByRole('complementary', { name: 'Details' }), title = page.getByLabel('Title', { exact: true });
+    await expect(card.locator('[data-stands]')).toBeVisible();
+    await card.dblclick({ position: { x: 24, y: 24 } });
+    await expect(panel).toBeVisible();
+    await page.waitForTimeout(400);  // (longer than a click waits to know it is not a double one)
+    await expect(title).toHaveCount(0);
+    await panel.getByRole('button', { name: 'Close', exact: true }).click();
+    await card.click({ position: { x: 24, y: 24 } });
+    await expect(title).toHaveValue('Not finished');
+    await expect(panel).toHaveCount(0);
+    // open already: the same tab
+    await page.getByRole('tab', { name: 'Gallery' }).click();
+    await card.click({ position: { x: 24, y: 24 } });
+    await expect(title).toHaveValue('Not finished');
+    await expect(page.locator('[role=tab][data-tab^="movies"]')).toHaveCount(1);
+    // finished: a card as any other
+    open = [];
+    await page.goto('/#tab=gallery');
+    await page.reload();
+    await expect(card).toBeVisible();
+    await expect(card.locator('[data-stands]')).toHaveCount(0);
+    await card.click({ position: { x: 24, y: 24 } });
+    await expect(panel).toBeVisible();
   } finally { await request.delete(`/api/x/movies/movies/${m.id}`); }
 });
 
@@ -379,7 +411,7 @@ test('what the movie is to be: a type, a look, or words of its own; how a shot i
     await expect(reads).toHaveValue(/People face the way they move\./);
     await page.getByRole('button', { name: 'Settings...' }).click();
     const win = page.getByRole('dialog', { name: 'Movie settings' });
-    const always = win.getByLabel('Always', { exact: true });
+    const always = win.getByLabel('Rules for every scene', { exact: true });
     await always.fill('Nobody smiles.');
     await expect.poll(async () => (await saved()).scenes[0].told).toContain('Nobody smiles.');
     await win.getByRole('button', { name: 'Reset' }).click();
@@ -434,7 +466,7 @@ test('the movies from their icon: a menu to begin one, open one, and set what ne
     await page.getByRole('menuitem', { name: 'Settings for new movies...' }).click();
     const win = page.getByRole('dialog', { name: 'Settings for new movies' });
     await win.getByRole('tab', { name: 'Writing' }).click();
-    await win.getByLabel('People speak').fill('Spanish');
+    await win.getByLabel('Language of the dialogue').fill('Spanish');
     await win.getByRole('button', { name: 'Done' }).click();
     await expect.poll(async () => (await (await request.get('/api/x/movies/defaults')).json()).brief.speech).toBe('Spanish');
     // the same from their first page
@@ -461,7 +493,7 @@ test('what the models are told is read and changed, for every movie or for one, 
     await win.getByRole('tab', { name: 'Templates' }).click();
     await expect(win.getByRole('button', { name: 'Open in canvas' })).toHaveCount(3);
     // the wording: for every movie, then for this one
-    await win.getByRole('tab', { name: 'Wording' }).click();
+    await win.getByRole('tab', { name: 'Prompt wording' }).click();
     await win.getByRole('button', { name: 'Nobody speaks' }).click();
     const text = win.locator('[data-text="movies.said/voices.none"]');
     await text.getByLabel('Text').fill('Not a word.');

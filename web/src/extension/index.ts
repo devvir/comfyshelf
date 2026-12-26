@@ -11,6 +11,7 @@ import { queryClient, refresh } from '../api/queries';
 import { detailZoom } from '../features/detail/zoomRef';
 import { applicable, applicableNow } from '../features/apply/applying';
 import { onEvent } from '../lib/events';
+import { useShownArtifact } from '../features/artifacts/artifacts';
 import { session } from '../store/session';
 import { ui } from '../store/ui';
 
@@ -32,7 +33,7 @@ export { asked } from '../features/queue/asking';                          // wh
 export { firstReady, Needs, useNeeds, type Need } from '../features/needs/Needs';        // what it needs and does not have, offered: <Needs of="movies:writing" />
 export { useTemplate, TemplateSettings, TemplateMemory, type TemplateForm } from '../features/apply/form';  // a template's settings, in a view of the extension's own
 export type { Applicable, Card, ImageDetail, Queued } from '../api/types';
-export type { ImageAction } from '../app/imageMenu';                       // imageMenu
+export { standsChanged, type ImageAction } from '../app/imageMenu';                       // imageMenu
 export type { PanelSection } from '../app/panelSections';                  // sections
 export type { AppDef, AppProps } from '../app/work';                        // apps
 export { openWork, closeWork } from '../app/work';                         // openWork('movies', '12', 'Paula and George'): its work tab
@@ -76,6 +77,9 @@ export const gallery = {
   /** This file is the gallery's current one: outlined, and shown by the side panel when it is open. */
   goTo(id: number) { session().set({ current: id }); },
 };
+
+/** An artifact's details, in a window (a file that left the gallery to be a part of a result). */
+export const openArtifact = (id: number) => useShownArtifact.setState({ id });
 
 export const panel = {
   /** The side panel opened on this file, wherever the page is. */

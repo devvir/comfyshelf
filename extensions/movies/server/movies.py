@@ -16,6 +16,7 @@ import logging
 import random
 import re
 import time
+import uuid
 
 from app.extension import Loop, Outcome, Refused, database, events, library, queue, spaces, templates
 
@@ -70,10 +71,10 @@ def new(title: str = "", pictures: list[int] = (), path: str = "") -> int:
     """A movie begun, with these pictures as its cast, to be named."""
     cast = [{"name": f"Person {k}", "also": [], "what": "person", "look": "", "voice": "", "picture": p} for k, p in enumerate(dict.fromkeys(pictures), 1)]
     c, now, d = database(), time.time(), defaults()
-    id = c.execute("""INSERT INTO x_movies (space, user, title, cast_, path, official, created_at, changed_at, look, language, settings, music, keep, longest, brief)
-                      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+    id = c.execute("""INSERT INTO x_movies (space, user, title, cast_, path, official, created_at, changed_at, look, language, settings, music, keep, longest, brief, own_job)
+                      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                    (spaces.current(), spaces.user(), title.strip(), json.dumps(cast), d["path"] or path, int(d["official"]), now, now, d["look"], d["language"], json.dumps(d["settings"], sort_keys=True),
-                    int(d["music"]), int(d["keep"]), d["longest"], json.dumps(d["brief"], ensure_ascii=False, sort_keys=True))).lastrowid
+                    int(d["music"]), int(d["keep"]), d["longest"], json.dumps(d["brief"], ensure_ascii=False, sort_keys=True), f"movie-{uuid.uuid4().hex}")).lastrowid
     c.commit()
     changed(id, spaces.current())
     return id
@@ -102,6 +103,7 @@ def save(id: int, body: dict) -> None:
     _put_scenes(c, id, body["scenes"])
     c.commit()
     changed(id, m["space"])
+    joiner.wake()  # (where its scenes are to be may have been changed)
 
 
 def _put_scenes(c, id: int, told: list[dict]) -> None:
@@ -137,7 +139,9 @@ def delete(id: int) -> bool:
     c = database()
     from . import writer
     writer.stop(id)
-    for table in ("x_movie_scenes", "x_movie_versions", "x_movie_asked"):
+    if not library.made_by([m["own_job"]]):  # its scenes are nobody's part any more: in the gallery again
+        library.back([r["job"] for r in c.execute("SELECT job FROM x_movie_takes WHERE movie = ?", (id,))])
+    for table in ("x_movie_scenes", "x_movie_versions", "x_movie_asked", "x_movie_takes"):
         c.execute(f"DELETE FROM {table} WHERE movie = ?", (id,))
     c.execute("DELETE FROM x_movies WHERE id = ?", (id,))
     c.commit()
@@ -332,6 +336,7 @@ class SceneWork:
 
             def kept(pid, sid=sid, mark=mark_of(m, s)):
                 c.execute("UPDATE x_movie_scenes SET job = ?, mark = ?, error = NULL WHERE id = ?", (pid, mark, sid))
+                c.execute("INSERT OR IGNORE INTO x_movie_takes (job, movie, scene) VALUES (?,?,?)", (pid, m["id"], sid))
             try:
                 jobs.append(templates.job(how["path"], [p for p, _ in how["pictures"]], {**json.loads(m["settings"]), "Prompt": how["text"], "Seconds": how["seconds"], **how["maker"].seconds(how["seconds"])}, s["seed"],
                                           f"Scene {s['n']}{' · ' + m['title'] if m['title'] else ''}", also=kept, boxes=[b for _, b in how["pictures"]], shape=shape_of(m), alone=tuple(how["alone"])))
@@ -423,9 +428,11 @@ def join(id: int) -> int | None:
     for more in (0.1, 0.5, 2, None):
         try:
             with spaces.being(m["user"], m["space"]):
-                made = library.join([(s["video"]["id"], None, None) for s in told], name=_name(m), metadata=library.metadata(told[0]["video"]["path"], text_of(m, told)))
                 before = library.files([m["video"]]).get(m["video"]) if m["video"] else None
-                c.execute("UPDATE x_movies SET video = ? WHERE id = ?", (made, id))
+                # it is given what the movie before it had: its stars, its tags
+                made = library.join([(s["video"], None, None) for s in told], name=_name(m), metadata=library.metadata(told[0]["video"]["path"], text_of(m, told)),
+                                    job=m["own_job"], like=before["sha256"] if before else None)
+                c.execute("UPDATE x_movies SET video = ?, tagged = ? WHERE id = ?", (made, made if before and m["tagged"] == before["id"] else None, id))
                 c.commit()
                 if before and before["id"] != made and not m["keep"]:
                     library.trash(before)
@@ -445,11 +452,99 @@ def join(id: int) -> int | None:
     return made
 
 
+TAGS = {"movie_tags": ["Movie"], "scene_tags": ["Movie", "Scene"]}  # what a movie and its scenes are given, until it says otherwise
+
+
+def tags_of(m, which: str) -> list[str]:
+    said = json.loads(m["brief"]).get(which)
+    return TAGS[which] if said is None else said
+
+
+def finished(m) -> bool:
+    """Whether a movie is made of the videos its scenes have now, and is in the gallery. One of a single scene is that scene."""
+    jobs = [r["job"] for r in database().execute("SELECT job FROM x_movie_scenes WHERE movie = ? ORDER BY n, id", (m["id"],))]
+    made = library.made_by(j for j in jobs if j)
+    if not jobs or any(j not in made for j in jobs):
+        return False
+    return len(jobs) == 1 or bool(m["video"] and m["joined"] == json.dumps([made[j]["sha256"] for j in jobs]) and library.files([m["video"]]))
+
+
+def gather(id: int) -> None:
+    """The scenes of a movie that is finished, made a part of it: they are its artifacts, and leave the gallery unless the movie
+    says they stay. The takes before are there too, after them. Done once for the videos it is made of."""
+    c = database()
+    m = c.execute("SELECT * FROM x_movies WHERE id = ?", (id,)).fetchone()
+    if m is None or not m["video"] or not finished(m):
+        return
+    stay, was = json.loads(m["brief"]).get("scenes") == "gallery", json.loads(m["gathered"] or "null")
+    if was == [m["joined"], stay]:
+        return
+    now = [(r["id"], r["job"]) for r in c.execute("SELECT id, job FROM x_movie_scenes WHERE movie = ? ORDER BY n, id", (id,))]
+    if len(now) < 2:
+        return
+    nth, jobs = {sid: k for k, (sid, _) in enumerate(now, 1)}, {j for _, j in now}
+    others = [(r["job"], f"Scene {nth[r['scene']]}, earlier take" if r["scene"] in nth else "Removed scene")
+              for r in c.execute("SELECT job, scene FROM x_movie_takes WHERE movie = ? ORDER BY rowid", (id,)) if r["job"] not in jobs]
+    with spaces.being(m["user"], m["space"]):
+        c.execute("UPDATE images SET job = ? WHERE id = ? AND job IS NOT ?", (m["own_job"], m["video"], m["own_job"]))  # (one joined before this was)
+        c.commit()
+        # one of its scenes that somebody put back in the gallery stays there, but when it is said where they are to be
+        library.gather(m["own_job"], [*((j, f"Scene {k}") for k, (_, j) in enumerate(now, 1)), *others], stay, clear=bool(was) and was[1] != stay)
+        if stay and was and not was[1]:
+            library.show([j for _, j in now])
+    c.execute("UPDATE x_movies SET gathered = ? WHERE id = ?", (json.dumps([m["joined"], stay]), id))
+    c.commit()
+    changed(id, m["space"])
+
+
+def tag() -> None:
+    """The videos made for movies and the movies themselves, given their tags, once each: a tag taken off stays off."""
+    c = database()
+    new = c.execute("SELECT t.job, m.* FROM x_movie_takes t JOIN x_movies m ON m.id = t.movie WHERE t.tagged = 0").fetchall()
+    made = library.made_by(r["job"] for r in new)
+    for m in new:
+        f = made.get(m["job"])
+        if f is None:
+            continue
+        if "artifact" not in f.keys():
+            with spaces.being(m["user"], m["space"]):
+                library.tag([f["id"]], tags_of(m, "scene_tags"))
+        c.execute("UPDATE x_movie_takes SET tagged = 1 WHERE job = ?", (m["job"],))
+    for m in c.execute("SELECT * FROM x_movies WHERE video IS NOT NULL AND tagged IS NOT video").fetchall():
+        theirs = tags_of(m, "movie_tags")
+        with spaces.being(m["user"], m["space"]):  # (it was given what its first scene had)
+            library.tag([m["video"]], theirs, [t for t in tags_of(m, "scene_tags") if t.lower() not in {x.lower() for x in theirs}])
+        c.execute("UPDATE x_movies SET tagged = video WHERE id = ?", (m["id"],))
+    c.commit()
+
+
+def join_again(id: int) -> None:
+    """The movie joined from the videos its scenes have, though it was already: its video is gone."""
+    c, m = database(), row(id)
+    if m is None:
+        raise Refused("That movie no longer exists.")
+    c.execute("UPDATE x_movies SET joined = NULL, gathered = NULL, error = NULL WHERE id = ?", (id,))
+    c.commit()
+    joiner.wake()
+    changed(id, m["space"])
+
+
+def holds(jobs: list[str]) -> set[str]:
+    """Which of these are a movie's own: its scenes are kept while there is the movie, whatever becomes of the joined video."""
+    return {r[0] for i in range(0, len(jobs), 500) for r in database().execute(f"SELECT own_job FROM x_movies WHERE own_job IN ({','.join('?' * len(jobs[i:i + 500]))})", jobs[i:i + 500])}
+
+
 def tick() -> None:
-    """Every movie whose scenes are all there, joined."""
+    """Every video given its tags, and every movie whose scenes are all there joined, with its scenes a part of it."""
+    tag()
     for (id,) in database().execute("""SELECT id FROM x_movies m WHERE EXISTS (SELECT 1 FROM x_movie_scenes s WHERE s.movie = m.id)
                                        AND NOT EXISTS (SELECT 1 FROM x_movie_scenes s WHERE s.movie = m.id AND s.job IS NULL)""").fetchall():
-        join(id)
+        try:
+            join(id)
+            tag()
+            gather(id)
+        except OSError as e:  # a file on its way to its folder: at the next round
+            log.warning("the scenes of movie %s: %s", id, e)
 
 
 joiner = Loop("movies", 60, tick)  # by itself after a restart; else a scene's video says so

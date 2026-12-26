@@ -122,6 +122,21 @@ def test_what_went_wrong_is_said(server):
     assert "not answering" in _done(_ask("ollama:x")["id"], "failed")["error"]
 
 
+def test_minimax_h3s_text_encoder_is_not_offered_as_it_cannot_write(server):
+    """Its file ends at the 50th of 64 layers: it writes commas for ever."""
+    h3 = "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"
+    assert h3 not in [m["file"] for m in prompting.writers([h3])] and prompting.vision_model([h3]) is None
+
+
+def test_a_model_that_only_repeats_itself_is_stopped(server):
+    from app.prompting import peek
+    server.slow = True  # "word " for ever
+    rid = _ask("ollama:gemma4")["id"]
+    assert _done(rid, "failed")["error"] == peek.REPEATS
+    assert not peek.repeats("SCENE 1\n" + "-" * 80 + "\nAna walks in.") and not peek.repeats("She laughs. " * 8)
+    assert peek.repeats(", " * 300) and peek.repeats("A script.\n" + "SHOT: She turns to the door and laughs.\n" * 30)
+
+
 def test_one_left_by_a_restart_has_failed(server):
     c = db.connect()
     c.execute("INSERT INTO prompt_rewrites (profile, source, style, state, at) VALUES (0, 'x', 'y', 'waiting', ?)", (time.time() - 60,))
@@ -131,8 +146,10 @@ def test_one_left_by_a_restart_has_failed(server):
 
 
 def test_a_file_only_nvidia_cards_read_fast_comes_last_on_another(server):
-    have = [prompting.VISION[1][0], prompting.MODEL]
+    have = [prompting.VISION[0][0], prompting.MODEL]
     assert [m["slow"] for m in prompting.writers(have)] == [False] * 4
+    none = [m for m in prompting.writers([], nvidia=False) if m["url"]]
+    assert none and not any(m["slow"] or "fp4" in m["file"] or m["file"] not in m["url"] for m in none)  # what is offered to download is one it reads fast
     on_arc = prompting.writers(have, nvidia=False)
     assert on_arc[0]["type"] == servers.TYPE and on_arc[-1]["slow"] and "slow on this card" in on_arc[-1]["label"]
 

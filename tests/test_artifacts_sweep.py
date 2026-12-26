@@ -15,7 +15,9 @@ def _artifact(c, root, job: str, name: str, made: float):
     return p
 
 
-def test_artifacts_without_an_image_or_a_job_in_line_go_after_a_while(tmp_path):
+def test_artifacts_without_an_image_or_a_job_in_line_go_after_a_while(tmp_path, monkeypatch):
+    from app import extensions
+    monkeypatch.setattr(extensions, "of", lambda what: [])  # (this database has no tables of theirs)
     db.release()
     db.init(tmp_path / "t.sqlite")
     c = db.connect()
