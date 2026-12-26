@@ -11,7 +11,7 @@ shows them on the template's page. A template that works on one picture or video
 "videos") with its name in the menu: the Enhance menu of a picture or video of that kind lists it (routes/applying.py).
 keeps_source: the file it started from becomes an artifact of the result, out of the gallery (Extend a video). together: {min, max, names}: it makes one result from that many
 pictures picked together (Convert to video), each in a loader of its own, named so (Picture 1... when names has none): draw it with
-a loader for the most it takes, and those a job has no picture for are left out. scenes: it makes the scenes of a film too (app/films.py)."""
+a loader for the most it takes, and those a job has no picture for are left out. scenes: it makes the scenes of a movie too (extensions/movies)."""
 from __future__ import annotations
 
 import json

@@ -23,7 +23,7 @@ class Applicable(Out):
     family: str | None = None
     family_label: str | None = None
     together: Together | None = None
-    scenes: bool = False  # it can make the scenes of a film, from the pictures each names (app/films.py)
+    scenes: bool = False  # it can make the scenes of a movie, from the pictures of who is in each (extensions/movies)
     keeps_source: bool = False  # its source becomes an artifact of the result (Extend): it can be undone and tried again
 
 

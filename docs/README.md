@@ -13,7 +13,7 @@ The same pages are in the app, under Documentation in the menu.
 - [New task](guide/new-task.md)
 - [Enhancing images](guide/enhance.md)
 - [Video](guide/video.md)
-- [Scenes](guide/scenes.md)
+- [Movies](../extensions/movies/docs/movies.md)
 - [Video editor](guide/editor.md)
 
 ## Library

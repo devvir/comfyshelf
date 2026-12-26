@@ -15,7 +15,8 @@ The ComfyUI canvas stays one click away for when you want it.
 - **Generate from a form.** Pick a model, write a prompt, choose how many images. Templates cover common workflows,
   and the app offers to fetch any node pack or model a workflow needs. Nothing is downloaded without your OK.
 - **Make videos, and films.** Bring a picture to life with Wan, LTX or MiniMax H3, extend it, enlarge it, and cut it in
-  the built-in editor. Write a film scene by scene with the same characters, and get one video with its sound.
+  the built-in editor. Write a story in your own words, and get a movie with the same characters in every
+  scene.
 - **A real gallery.** Every image is indexed by its generation settings, so you can filter by prompt, model, LoRA,
   seed, or anything else. Organize with collections and tags, rate with stars, compare images side by side.
 - **Find flawed images.** Inspect looks for extra fingers, bad anatomy and other flaws, with the best checkers your

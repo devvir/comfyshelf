@@ -32,7 +32,6 @@ class Card(Out):
     extended_from: int | None = None  # a video made by extending another: the artifact that is the video before
     applied_from: int | None = None   # a file a template was applied to: the artifact that is the file it started from
     applied_with: str | None = None   # and that template's name in the Enhance menu
-    film: int | None = None           # the film it is, or is a scene of (app/films.py)
     id: int
     v: str
     thumb: str

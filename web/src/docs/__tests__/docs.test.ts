@@ -1,5 +1,11 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { groups, imageUrl, pageOf, pages, search, slug, target } from '..';
+import { groups, imageUrl, pageOf, pages, search, slug, target, withPages } from '..';
+
+// with the pages our extensions bring (extensions/*/docs)
+const root = `${import.meta.dirname}/../../../../extensions`, files = (d: string) => existsSync(d) ? readdirSync(d) : [];
+withPages(readdirSync(root).flatMap(id => files(`${root}/${id}/docs`).filter(f => f.endsWith('.md')).map(f => ({ name: f.slice(0, -3), text: readFileSync(`${root}/${id}/docs/${f}`, 'utf8'),
+  images: Object.fromEntries(files(`${root}/${id}/docs/images`).map(i => [i, `/${i}`])) }))));
 
 describe('the documentation', () => {
   it('has its pages with a title, a group and an order, in menu groups', () => {
@@ -15,6 +21,8 @@ describe('the documentation', () => {
     expect(target('guide/access', '../dev/extensions.md')).toEqual({ page: 'dev/extensions', anchor: '' });
     expect(target('dev/development', '../guide/')).toMatchObject({ page: pages.find(p => p.id.startsWith('guide/'))!.id });
     expect(target('guide/install', 'https://example.com/x')).toEqual({ web: 'https://example.com/x' });
+    expect(target('guide/video', '../../extensions/movies/docs/movies.md#music')).toEqual({ page: 'guide/movies', anchor: 'music' });  // an extension's page, and back
+    expect(target('guide/movies', '../../../docs/guide/video.md')).toEqual({ page: 'guide/video', anchor: '' });
     expect(target('guide/install', '../../app/prefs.py')).toBeNull();  // a file of the repository
   });
 
@@ -33,7 +41,7 @@ describe('the documentation', () => {
   });
 
   it('shows every picture a page names', () => {
-    for (const p of pages) for (const [, src] of p.body.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)) expect(imageUrl(src), `${p.id}: ${src}`).toBeTruthy();
+    for (const p of pages) for (const [, src] of p.body.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)) expect(imageUrl(src, p), `${p.id}: ${src}`).toBeTruthy();
   });
 
   it('finds the sections that have every word, with the words around them', () => {

@@ -7,7 +7,7 @@ order: 33
 # The menu, Tools and Library
 
 The tabs along the top are Start, Gallery, Queue, Canvas and Explore. Everything else is in the menu behind the
-avatar at the top right. The film icon beside it opens the video editor.
+avatar at the top right. The icons beside it open the video editor and Movies.
 
 ## The menu
 
@@ -44,7 +44,7 @@ works, and says why if an update fails. After ComfyShelf is updated, press **Rel
 
 | Page | Group | Tools |
 |---|---|---|
-| Library | Your library | Models, Workflows, Prompts, [Films](scenes.md), Clean up |
+| Library | Your library | Models, Workflows, Prompts, Clean up |
 | Library | The engine | Node packs, Model downloads, Import |
 | Tools | Image tools | Enhance, Auto enhance, Convert to video, Inspect |
 | Tools | The engine | ComfyUI (Start, Stop, Restart) |

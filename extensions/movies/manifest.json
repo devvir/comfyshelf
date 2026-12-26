@@ -1,0 +1,7 @@
+{
+  "id": "movies",
+  "label": "Movies",
+  "version": "1.0.0",
+  "description": "Turns a story in your own words into a film, scene by scene, with the same people in all of it.",
+  "api": 1
+}

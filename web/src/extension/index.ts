@@ -4,9 +4,13 @@
 // Every name here is a promise (docs/dev/extensions.md). One that changes or goes raises the number an extension's
 // manifest says ("api": app/extensions), and extensions made for the one before are switched off with a sentence saying
 // so. Something missing is added here, on purpose.
-import { request } from '../api/client';
-import { refresh } from '../api/queries';
+import { useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { ApiError, request } from '../api/client';
+import { queryClient, refresh } from '../api/queries';
 import { detailZoom } from '../features/detail/zoomRef';
+import { applicable, applicableNow } from '../features/apply/applying';
+import { onEvent } from '../lib/events';
 import { session } from '../store/session';
 
 export { create as createStore } from 'zustand';                         // a small store for what its views share
@@ -14,12 +18,18 @@ export { create as createStore } from 'zustand';                         // a sm
 export * from '../ui';                                                     // the components, toast, ask, showMenu...
 export { refresh };                                                        // lists read again: refresh.images(), refresh.queue()...
 export { useImage } from '../api/queries';                                 // everything known of a file, by its id
-export { isVideo } from '../lib/format';
-export type { Card, ImageDetail } from '../api/types';
+export { counted, dur, isVideo, plural } from '../lib/format';
+export { errorText } from '../api/client';
+export { download } from '../features/manager/actions';                    // a model file downloaded: download(url, folder, name)
+export { onEvent, useEvent } from '../lib/events';                        // what happens on the server: onEvent('image.arrived', e => ...)
+export { pick } from '../features/picker/picking';                         // files of the gallery, chosen in a window
+export { asked } from '../features/queue/asking';                          // what became of a request for jobs (queue.ask), told to the user
+export { useTemplate, TemplateSettings, TemplateMemory, type TemplateForm } from '../features/apply/form';  // a template's settings, in a view of the extension's own
+export type { Applicable, Card, ImageDetail, Queued } from '../api/types';
 export type { ImageAction } from '../app/imageMenu';                       // imageMenu
 export type { PanelSection } from '../app/panelSections';                  // sections
 export type { AppDef, AppProps } from '../app/work';                        // apps
-export { openWork } from '../app/work';                                    // openWork('movies', '12', 'Paula and George'): its work tab
+export { openWork, closeWork } from '../app/work';                         // openWork('movies', '12', 'Paula and George'): its work tab
 export type { ToolDef } from '../app/tools';                               // tools
 export type { WindowDef } from '../app/windows';                           // windows
 export type { StatusDef } from '../app/status';                            // status
@@ -31,6 +41,21 @@ export type { ModuleUI, TypeUI } from '../features/attributes/ui';         // ui
 /** A request to the server: call('POST', '/api/x/trim/videos/12', { start: 1 }). Its answer; a refusal throws, with a
  *  sentence to show (toastError). */
 export const call = request;
+/** The status a refusal came with (409, ...). */
+export const statusOf = (e: unknown): number | null => e instanceof ApiError ? e.status : null;
+
+/** What the server has at an address of the extension's, kept while it is shown and read again when one of these events
+ *  happens (and when the page is back in touch with the server). null: nothing to ask yet. */
+export function useServer<T>(path: string | null, events: string[] = []) {
+  const key = events.join();
+  useEffect(() => path == null ? undefined : onEvent([...key.split(',').filter(Boolean), 'stream.back'], () => void queryClient.invalidateQueries({ queryKey: ['x', path] })), [path, key]);
+  return useQuery<T>({ queryKey: ['x', path], enabled: path != null, queryFn: () => request('GET', path!) as Promise<T> });
+}
+/** What the server answered to a change, shown at once by every view of that address. */
+export const setServer = <T>(path: string, value: T) => { queryClient.setQueryData(['x', path], value); };
+
+/** The templates that work on files of the gallery: as read (now: maybe none yet), or once they are. */
+export const templates = { now: applicableNow, read: applicable };
 
 /** The video the side panel plays, if it shows one. */
 export const player = (): HTMLVideoElement | null => detailZoom()?.video() ?? null;
@@ -41,7 +66,9 @@ export const gallery = {
 };
 
 export const panel = {
-  /** The side panel on this file, which is the gallery's current one from now on. */
+  /** The side panel opened on this file, wherever the page is. */
+  open(id: number) { session().set({ current: id, detail: { kind: 'image', id } }); },
+  /** The side panel, if it is open, on this file, which is the gallery's current one from now on. */
   show(id: number) {
     const s = session();
     s.set({ current: id, ...(s.detail?.kind === 'image' && { detail: { kind: 'image' as const, id } }) });

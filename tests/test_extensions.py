@@ -144,3 +144,36 @@ def test_ours_say_what_they_are(d):
     m = json.loads((d / "manifest.json").read_text())
     assert m["id"] == d.name and m["label"] and m["version"] and m["description"].endswith(".") and m["api"] == 1
     assert not (d / "page").is_dir() or (d / "page.js").is_file()
+
+
+def test_ours_can_be_installed_from_a_zip_like_anybody_s(tmp_path):
+    """Each of ours, taken out of the repository, packed and installed in a ComfyShelf that came with none, runs as it
+    did: nothing of it lives outside its folder."""
+    (tmp_path / "none").mkdir()
+    out = _in_a_process(tmp_path, START.format(shipped=str(tmp_path / "none")) + f"""
+import io, zipfile
+def packed(d):
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        for f in sorted(d.rglob("*")):
+            if f.is_file() and "__pycache__" not in f.parts and f.relative_to(d).parts[0] not in ("page", "tests"):
+                z.write(f, f"{{d.name}}-main/{{f.relative_to(d)}}")
+    return b.getvalue()
+ours = {[str(d) for d in OURS]!r}
+with TestClient(web.app) as c:
+    for d in map(Path, ours):
+        r = c.post("/api/extensions/install", content=packed(d), headers={{"content-type": "application/zip"}})
+        assert r.status_code == 200, (d.name, r.json())
+    every = {{e["id"]: e for e in c.get("/api/extensions").json()}}
+    assert set(every) == {{Path(d).name for d in ours}} and not any(e["error"] or e["shipped"] for e in every.values()), every
+    for e in every.values():
+        for address in [e["page"], *e["docs"]]:
+            assert c.get(address).status_code == 200, address
+    m = c.post("/api/x/movies/movies", json={{"title": "One"}}).json()
+    assert c.get("/api/x/movies/movies").json()[0]["title"] == "One"
+    assert c.delete("/api/extensions/movies").json() == {{"ok": True}} and c.get("/api/x/movies/movies").status_code == 404
+    c.post("/api/extensions/install", content=packed(Path(next(d for d in ours if d.endswith("movies")))), headers={{"content-type": "application/zip"}})
+    assert c.get(f"/api/x/movies/movies/{{m['id']}}").json()["title"] == "One"  # what it kept is there again
+    print("ok")
+""")
+    assert out.strip().endswith("ok")

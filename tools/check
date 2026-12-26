@@ -13,7 +13,7 @@ has() { [ $all = 1 ] || echo "$files" | grep -qE "$1"; }
 if has '^(app|extensions|tests|tools|templates|builder|engine)/|^shelf$|^requirements|^ruff|^\.env\.example$|^docker-compose|^web/src/api/openapi\.json$'; then
   echo "== server: lint, tests"
   ruff check .
-  python -m pytest tests -q -x
+  python -m pytest tests extensions -q -x
 fi
 if has '^editor/'; then
   echo "== video editor: lint, tests (its renders need melt and ffmpeg), its page"

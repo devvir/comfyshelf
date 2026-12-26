@@ -1,15 +1,29 @@
 // Documentation (opened from the menu): the documentation (docs/), a menu of its pages by group, a search over every page, and links that
 // open the page they name. Where you are is the ui store's doc (page#heading), so Back and a bookmark return there.
 import { useEffect, useRef } from 'react';
-import { groups, imageUrl, pageOf, pages, search, slug, target } from '../../docs';
+import { useQuery } from '@tanstack/react-query';
+import { groups, imageUrl, pageOf, pages, search, slug, target, withPages } from '../../docs';
+import { useExtensions, type Extension } from '../../extension/run';
 import { useUi } from '../../store/ui';
 import { Hint, Markdown, NavLayout, TextField } from '../../ui';
 import s from './Help.module.css';
 
 const FIRST = pages[0]?.id ?? '';
+/** The pages of the extensions that are on, put among ComfyShelf's. */
+async function theirs(list: Extension[]) {
+  const name = (url: string) => url.split('?')[0].split('/').pop()!;
+  const all = await Promise.all(list.map(async e => {
+    const images = Object.fromEntries(e.docs.filter(u => !name(u).endsWith('.md')).map(u => [name(u), u]));
+    return Promise.all(e.docs.filter(u => name(u).endsWith('.md')).map(async u => ({ name: name(u).replace(/\.md$/, ''), text: await (await fetch(u)).text(), images })));
+  }));
+  withPages(all.flat());
+  return all.flat().length;
+}
 const open = (doc: string) => useUi.getState().set({ doc, docq: '' });
 
 export default function HelpView() {
+  const list = useExtensions();
+  useQuery({ queryKey: ['extension-docs', list?.flatMap(e => e.docs)], enabled: !!list, queryFn: () => theirs(list!), staleTime: Infinity });
   const doc = useUi(u => u.doc), q = useUi(u => u.docq), set = useUi(u => u.set);
   const [id, anchor = ''] = doc.split('#');
   const page = pageOf(id) ?? pageOf(FIRST);
@@ -36,7 +50,7 @@ export default function HelpView() {
         </button>) : <Hint>No page has these words.</Hint>}
       </div> : page && <article className={s.page}>
         <h1 className={s.title}>{page.title}</h1>
-        <Markdown text={page.body} anchor={slug} image={imageUrl} onLink={href => {
+        <Markdown text={page.body} anchor={slug} image={src => imageUrl(src, page)} onLink={href => {
           const t = target(page.id, href);
           if (!t) return () => {};  // a file of the repository: nothing to open here
           return 'web' in t ? null : () => open(t.page + (t.anchor ? '#' + t.anchor : ''));

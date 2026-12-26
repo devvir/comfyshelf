@@ -8,7 +8,7 @@ order: 92
 
 An extension adds to ComfyShelf without changing it: a tool in the side panel, an attribute of images, a set of
 templates. ComfyShelf's own Trim is one, written as anybody would write it. Read `extensions/trim/` for a complete
-example of a few lines on each side, and `examples/extensions/` for two that add attributes.
+example of a few lines on each side, `extensions/movies/` for a large one with tables, jobs and an app of its own, and `examples/extensions/` for two that add attributes.
 
 ## What an extension is
 
@@ -20,6 +20,7 @@ A folder. Only the manifest is required.
 | `templates/` | Workflows, listed in the Templates window ([Writing a template](templates.md)) |
 | `server.py`, or `server/` | Code the server runs |
 | `page.js` | Code the page runs |
+| `docs/` | Its pages of the documentation, as Markdown with a `title`, `group` and `order` like ComfyShelf's, and `docs/images/` |
 
 ```json
 {
@@ -75,8 +76,8 @@ MIGRATIONS = [first]
 | `MODULE`, `TYPES` | Attributes of images (below) |
 | `MIGRATIONS` | Its tables: a list of functions of the database, each run once, in order. A later version adds to the end |
 | `WORKERS` | What runs behind the server |
-| `ORDERS` | Kinds of work asked for files of the library, by name |
-| `@events.on(name)` | A reaction to something that happened. `app/events.py` lists the events |
+| `ORDERS` | Kinds of work that make jobs, by name (below) |
+| `@events.on(name)` | A reaction to something that happened. `app/events.py` lists the events. An extension's own are named `x.<id>.<what>` |
 
 `app.extension` gives:
 
@@ -89,9 +90,45 @@ MIGRATIONS = [first]
 | `library.beside(path, word)` | A free name for a file made from another |
 | `library.join(parts, fit)` | Videos one after another as a new one |
 | `library.take_place(id, new, label, keep)` | Puts a new file in the place of one, which is kept as its artifact |
+| `library.files(ids)`, `library.made_by(jobs)` | Files by their ids, or by the jobs that made them |
+| `library.url(kind, file)` | The address of a file (`file`) or its thumbnail (`thumb`) |
+| `library.trash(file)` | Puts a file in the trash |
 | `media` | Reading and cutting videos and pictures |
+| `queue`, `templates` | Making jobs (below) |
+| `writing` | The language models: `writing.ask(...)` queues a text, `prompt.rewritten` says when it is there, `writing.answer(...)` reads it |
+| `spaces` | The space and the user a request is from |
+| `Loop` | A worker that runs a function when woken, and every so many seconds |
+| `Refused` | What to raise in a kind of work that cannot be done, with a sentence for the user |
 | `events` | `events.on`, `events.emit` |
 | `attribute`, `Attribute`, `Module`, `Type`, `Hooks`, `Show`, `by_name` | For attributes |
+
+### Making jobs
+
+Asking for work only writes it down: the request answers at once, and the jobs are made behind it. `ORDERS` names each
+kind of work. `queue.ask` asks for some, for a list of ids that mean whatever your extension says.
+
+```python
+from app.extension import Outcome, queue, templates
+
+class Portraits:
+    @staticmethod
+    def each(request):          # how many jobs one id becomes
+        return 1
+
+    @staticmethod
+    def work(db, ids, request):
+        jobs = [templates.job(request["path"], [i], {"Prompt": "a portrait"}, seed=1, task="Portrait") for i in ids]
+        return Outcome(len(queue.send(jobs)), 0, 0, {})
+
+ORDERS = {"portraits": Portraits}
+
+@router.post("/portraits", dependencies=[may.adds])
+def ask(body: Ask):
+    return queue.ask("portraits", body.ids, {"path": body.path})
+```
+
+`queue.states(jobs)` says how jobs are doing, and `library.made_by(jobs)` gives the files they made. On the page,
+`asked(answer, ...)` tells the user what became of the request.
 
 ## Adding on the page
 
@@ -151,6 +188,18 @@ server and throws a refusal with a sentence to show. Without a build step, the s
 
 For an extension kept in this repository, write `page/index.tsx` and run `npm run extensions` in `web/`. It writes
 `page.js`, which is committed with its source.
+
+### What the server has
+
+`useServer(path, events)` reads an address and reads it again when one of these events happens. `setServer(path, value)`
+shows an answer at once in every view of that address.
+
+```tsx
+const { data } = useServer<Note[]>('/api/x/notes/all', ['x.notes.changed']);
+```
+
+`useTemplate` and `TemplateSettings` put a template's settings in a view of yours, and `pick` asks for files of the
+gallery.
 
 ## Attributes of images
 

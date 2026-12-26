@@ -44,8 +44,6 @@ class RewriteBody(BaseModel):
     style: str | None = None     # a style's id; else the family's
     family: str | None = None
     parts: int | None = Field(default=None, ge=1, le=50)  # split the text into this many numbered parts instead (app/prompt_parts)
-    scenes: int | None = Field(default=None, ge=1, le=60)  # split it into the scenes of a film instead, numbered as parts are (app/films.py)
-    pictures: int = 0            # with scenes: how many pictures the film has, which the prompts call by their numbers
 
 
 class DescribeBody(BaseModel):

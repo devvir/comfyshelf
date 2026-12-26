@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# The documentation's screenshots, taken again: docs/images/*.webp, one for each picture named in web/shots.
+# The documentation's screenshots, taken again: docs/images/*.webp (extensions/<id>/docs/images/<id>.webp for an
+# extension's), one for each picture named in web/shots.
 #   tools/screenshots [NAME...]    all of them, or only those whose names have these words
 # They show the page as it is now, on a library drawn for them (tools/demo_library.py), so a change to the page needs
 # no picture made by hand: run this and look at what changed.
@@ -15,7 +16,8 @@ from pathlib import Path
 from PIL import Image
 src, out = map(Path, sys.argv[1:])
 for p in sorted(src.glob("*.png")):
-    at = out / f"{p.stem}.webp"
+    theirs = Path("extensions") / p.stem / "docs/images"  # an extension's, with its page
+    at = (theirs if theirs.is_dir() else out) / f"{p.stem}.webp"
     Image.open(p).convert("RGB").save(at, quality=82, method=6)
     print(f"{at}  {at.stat().st_size // 1024} KB")
 PY

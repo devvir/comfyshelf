@@ -25,7 +25,7 @@ show those values as fields, under the names you gave them. A few names have a m
 | Name | What it does |
 |---|---|
 | `Prompt` | Filled from the picture's or video's own prompt |
-| `Seconds` | The length of a video. Scenes needs it |
+| `Seconds` | The length of a video. Movies needs it |
 | `seed` | Shown as the seed choice, random unless one is typed |
 
 ## The template's card
@@ -56,7 +56,7 @@ Everything else ComfyShelf knows about a template is in the workflow's `extra.sh
 | `menu` | Its name in that menu |
 | `keeps_source` | `true`: the file it started from becomes an artifact of the result and leaves the gallery |
 | `together` | It makes one result from several pictures (below) |
-| `scenes` | `true`: it can make the scenes of a film. It needs `together`, a `Prompt` and `Seconds` |
+| `scenes` | `true`: it can make the scenes of a movie. It needs `together`, a `Prompt` and `Seconds` |
 | `own_model` | `true`: its model is not replaced by your default model of the same family |
 
 Saving a changed template from the canvas keeps these entries.

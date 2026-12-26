@@ -14,10 +14,13 @@ from . import events, may, media
 from .attributes import Attribute, Hooks, Module, Show, Type
 from .attributes.kit import attribute
 from .attributes.types.text import by_name
+from .choosing import GenError as Refused  # what a kind of work raises when it cannot be done, with a sentence for the user
 from .db import connect as database
+from .orders import Outcome
+from .workers import Loop
 
-__all__ = ["APIRouter", "Attribute", "BaseModel", "HTTPException", "Hooks", "Module", "Show", "Type", "attribute", "by_name", "database", "events", "library",
-           "may", "media"]
+__all__ = ["APIRouter", "Attribute", "BaseModel", "HTTPException", "Hooks", "Loop", "Module", "Outcome", "Refused", "Show", "Type", "attribute",
+           "by_name", "database", "events", "library", "may", "media", "queue", "spaces", "templates", "writing"]
 
 
 class library:  # noqa: N801 - used as a module is: library.file(id)
@@ -32,6 +35,42 @@ class library:  # noqa: N801 - used as a module is: library.file(id)
         if r is None:
             raise HTTPException(404, "That file is no longer in the gallery.")
         return r
+
+    @staticmethod
+    def files(ids) -> dict:
+        """Those of these files that are in the gallery: {id: row}, whatever their space (the caller knows whose they are)."""
+        from .states import IMG
+        ids = list(ids)
+        return {r["id"]: r for i in range(0, len(ids), 500) for r in database().execute(
+            f"SELECT id, sha256, path, kind, profile FROM images WHERE missing = {IMG.PRESENT} AND id IN ({','.join('?' * len(ids[i:i + 500]))})", ids[i:i + 500])}
+
+    @staticmethod
+    def made_by(jobs) -> dict:
+        """The file each of these jobs made, for those whose file is in the gallery: {job: row}."""
+        from .states import IMG
+        jobs, out = list(jobs), {}
+        for i in range(0, len(jobs), 500):
+            for r in database().execute(f"SELECT id, sha256, path, kind, job FROM images WHERE missing = {IMG.PRESENT} AND job IN ({','.join('?' * len(jobs[i:i + 500]))}) ORDER BY id", jobs[i:i + 500]):
+                out.setdefault(r["job"], r)
+        return out
+
+    @staticmethod
+    def url(kind: str, file) -> str:
+        """The address of a file (kind: file) or of its thumbnail (thumb), from its row."""
+        from .db import media_url
+        return media_url(kind, file["id"], file["sha256"])
+
+    @staticmethod
+    def trash(file) -> None:
+        """A file to the trash of the space the work is for."""
+        from . import context, trash, users
+        trash.delete(database(), context.settings, users.profile_id(), [(file["id"], file["sha256"])])
+
+    @staticmethod
+    def metadata(path: str, prompt: str) -> dict[str, str]:
+        """What a file says it was made with, with this as its prompt: for a file made from it (library.join)."""
+        from .routes.applying import described
+        return described(path, prompt)
 
     @staticmethod
     def beside(path, word: str):
@@ -58,3 +97,120 @@ class library:  # noqa: N801 - used as a module is: library.file(id)
         from . import context
         from .replacing import take_place
         return take_place(database(), context.settings, id, new, label, keep)
+
+
+class spaces:  # noqa: N801
+    """Who a request is from, and the space it is in."""
+
+    @staticmethod
+    def current() -> int:
+        from . import users
+        return users.profile_id()
+
+    @staticmethod
+    def user() -> int | None:
+        from . import users
+        w = users.current()
+        return w.user["id"] if w else None
+
+    @staticmethod
+    def being(user: int | None, space: int):
+        """With this, work done later is this user's, in this space: with spaces.being(user, space): ..."""
+        from . import users
+        return users.being(database(), user, space)
+
+
+class queue:  # noqa: N801
+    """The queue. Asking for work is a put: it is written down and answered, and the jobs are made behind (ORDERS)."""
+
+    @staticmethod
+    def ask(kind: str, ids: list[int], request: dict, front: bool = False) -> dict:
+        """Work of a kind of ORDERS, for these ids. What the page's `asked` says of it: sent, adding, failed, reasons."""
+        from . import orders
+        return orders.ask(database(), kind, ids, request, front) if ids else orders.NOTHING
+
+    @staticmethod
+    def asked(kind: str, key: str, value) -> bool:
+        """Whether work of a kind, asked with this in its request, is still being made into jobs."""
+        return database().execute("SELECT 1 FROM orders WHERE kind = ? AND json_extract(request, ?) = ? LIMIT 1", (kind, f"$.{key}", value)).fetchone() is not None
+
+    @staticmethod
+    def send(jobs: list) -> list[str]:
+        """Jobs (templates.job) in the queue, in their order. Their ids."""
+        from . import sending
+        return list(sending.queue(database(), jobs)[0].values())
+
+    @staticmethod
+    def states(jobs) -> dict[str, dict]:
+        """How each of these jobs is doing, those the queue still knows: {job: {state: waiting, running, done, failed or
+        cancelled, error, ended: when}}."""
+        from .states import JOB
+        jobs, says = list(jobs), {JOB.WAITING: "waiting", JOB.RUNNING: "running", JOB.DONE: "done", JOB.FAILED: "failed"}
+        return {r["id"]: {"state": says.get(r["state"], "cancelled"), "error": r["error"], "ended": r["finished_at"]}
+                for i in range(0, len(jobs), 500) for r in database().execute(
+                    f"SELECT id, state, error, finished_at FROM queue WHERE id IN ({','.join('?' * len(jobs[i:i + 500]))})", jobs[i:i + 500])}
+
+    @staticmethod
+    def cancel(jobs: list[str]) -> None:
+        """These jobs cancelled. The engine is told beside, never waited for."""
+        from . import context, jobqueue
+        if jobs:
+            jobqueue.cancel(database(), context.comfy_client, jobs, wait=False)
+
+
+class templates:  # noqa: N801
+    """Templates as makers of jobs."""
+
+    @staticmethod
+    def of_scenes(path: str) -> int:
+        """The most pictures a template takes, one that makes scenes: several pictures, a Prompt and a length in Seconds.
+        Refused, for one that does not."""
+        from .routes.applying import takes_scenes
+        return takes_scenes(path)
+
+    @staticmethod
+    def job(path: str, pictures: list[int], values: dict, seed: int, task: str, also=None):
+        """One job of a template that makes one thing of these pictures. values: its settings, by name. task: what the
+        Queue calls it. also(id): written together with the job. Refused, with a sentence, when it cannot be."""
+        from . import comfy
+        from .routes import applying
+        body = applying.ApplyIn(path=path, image_ids=pictures, values=values, seeds=applying.Seeds(mode="list", spec=str(seed)))
+        try:
+            made, _, why = applying.jobs_of(database(), body, groups=[pictures])
+        except HTTPException as e:
+            if e.status_code == 503:  # the engine is not answering: tried again later
+                raise comfy.ComfyError(str(e.detail)) from None
+            raise Refused(str(e.detail)) from None
+        if not made:
+            raise Refused(next(iter(why), "The job could not be queued."))
+        made[0].task, made[0].also = task, also
+        return made[0]
+
+
+class writing:  # noqa: N801
+    """The language models that write, run by the engine."""
+
+    @staticmethod
+    def models() -> list[dict]:
+        """The language models there are to write with, the most able first: {file, type, label, url, folder, here}."""
+        from . import comfy, context, prompting
+        try:
+            have = context.comfy_client.combo("CLIPLoader", "clip_name")
+        except comfy.ComfyError:
+            have = []
+        return prompting.writers(have)
+
+    @staticmethod
+    def ask(name: str, instructions: str, text: str, model: dict, length: int = 2000) -> dict:
+        """What a language model (one of models()) writes for this text, told these instructions: a job at the front of
+        the queue. {id, job}. The event prompt.rewritten (id) says when it is there. name: what kind of writing it is.
+        length: the most tokens it writes."""
+        from . import prompting, users
+        style = prompting.Style(name, name, (), "", instructions)
+        return prompting.submit(database(), users.profile_id(), text, style, max_tokens=length, model=(model["file"], model["type"]))
+
+    @staticmethod
+    def answer(id: int, space: int) -> dict | None:
+        """{state: waiting, done or failed, result, error, job}."""
+        from . import prompting
+        return prompting.get(database(), space, id)

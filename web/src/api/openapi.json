@@ -1409,6 +1409,32 @@
     "title": "BackInGallery",
     "type": "object"
    },
+   "Begin": {
+    "properties": {
+     "path": {
+      "default": "",
+      "title": "Path",
+      "type": "string"
+     },
+     "pictures": {
+      "default": [],
+      "items": {
+       "type": "integer"
+      },
+      "maxItems": 40,
+      "title": "Pictures",
+      "type": "array"
+     },
+     "title": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "title": "Begin",
+    "type": "object"
+   },
    "BuildState": {
     "additionalProperties": false,
     "properties": {
@@ -1887,17 +1913,6 @@
      "file": {
       "title": "File",
       "type": "string"
-     },
-     "film": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Film"
      },
      "has_meta": {
       "title": "Has Meta",
@@ -3127,6 +3142,40 @@
      "keys"
     ],
     "title": "DeviceIn",
+    "type": "object"
+   },
+   "Direct": {
+    "properties": {
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "scene": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scene"
+     },
+     "wish": {
+      "default": "",
+      "maxLength": 2000,
+      "title": "Wish",
+      "type": "string"
+     }
+    },
+    "title": "Direct",
     "type": "object"
    },
    "Disk": {
@@ -4735,6 +4784,13 @@
       "title": "Description",
       "type": "string"
      },
+     "docs": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Docs",
+      "type": "array"
+     },
      "enabled": {
       "title": "Enabled",
       "type": "boolean"
@@ -4784,7 +4840,8 @@
      "version",
      "description",
      "shipped",
-     "enabled"
+     "enabled",
+     "docs"
     ],
     "title": "Extension",
     "type": "object"
@@ -5364,364 +5421,6 @@
      }
     },
     "title": "Fill",
-    "type": "object"
-   },
-   "Film": {
-    "additionalProperties": false,
-    "properties": {
-     "common": {
-      "title": "Common",
-      "type": "string"
-     },
-     "error": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Error"
-     },
-     "id": {
-      "title": "Id",
-      "type": "integer"
-     },
-     "joining": {
-      "default": false,
-      "title": "Joining",
-      "type": "boolean"
-     },
-     "keep": {
-      "title": "Keep",
-      "type": "boolean"
-     },
-     "music": {
-      "title": "Music",
-      "type": "boolean"
-     },
-     "path": {
-      "title": "Path",
-      "type": "string"
-     },
-     "pictures": {
-      "items": {
-       "$ref": "#/components/schemas/FilmPicture"
-      },
-      "title": "Pictures",
-      "type": "array"
-     },
-     "scenes": {
-      "items": {
-       "$ref": "#/components/schemas/FilmScene"
-      },
-      "title": "Scenes",
-      "type": "array"
-     },
-     "settings": {
-      "additionalProperties": true,
-      "title": "Settings",
-      "type": "object"
-     },
-     "title": {
-      "title": "Title",
-      "type": "string"
-     },
-     "video": {
-      "anyOf": [
-       {
-        "$ref": "#/components/schemas/FilmVideo"
-       },
-       {
-        "type": "null"
-       }
-      ]
-     }
-    },
-    "required": [
-     "id",
-     "title",
-     "path",
-     "pictures",
-     "common",
-     "music",
-     "keep",
-     "settings",
-     "scenes"
-    ],
-    "title": "Film",
-    "type": "object"
-   },
-   "FilmIn": {
-    "properties": {
-     "common": {
-      "default": "",
-      "maxLength": 4000,
-      "title": "Common",
-      "type": "string"
-     },
-     "front": {
-      "default": false,
-      "title": "Front",
-      "type": "boolean"
-     },
-     "id": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Id"
-     },
-     "keep": {
-      "default": false,
-      "title": "Keep",
-      "type": "boolean"
-     },
-     "music": {
-      "default": false,
-      "title": "Music",
-      "type": "boolean"
-     },
-     "path": {
-      "title": "Path",
-      "type": "string"
-     },
-     "pictures": {
-      "items": {
-       "type": "integer"
-      },
-      "maxItems": 20,
-      "minItems": 1,
-      "title": "Pictures",
-      "type": "array"
-     },
-     "scenes": {
-      "items": {
-       "$ref": "#/components/schemas/SceneIn"
-      },
-      "title": "Scenes",
-      "type": "array"
-     },
-     "settings": {
-      "additionalProperties": true,
-      "default": {},
-      "title": "Settings",
-      "type": "object"
-     },
-     "title": {
-      "default": "",
-      "maxLength": 200,
-      "title": "Title",
-      "type": "string"
-     }
-    },
-    "required": [
-     "path",
-     "pictures",
-     "scenes"
-    ],
-    "title": "FilmIn",
-    "type": "object"
-   },
-   "FilmListed": {
-    "additionalProperties": false,
-    "properties": {
-     "changed_at": {
-      "title": "Changed At",
-      "type": "number"
-     },
-     "done": {
-      "title": "Done",
-      "type": "integer"
-     },
-     "failed": {
-      "title": "Failed",
-      "type": "integer"
-     },
-     "id": {
-      "title": "Id",
-      "type": "integer"
-     },
-     "scenes": {
-      "title": "Scenes",
-      "type": "integer"
-     },
-     "thumb": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Thumb"
-     },
-     "title": {
-      "title": "Title",
-      "type": "string"
-     },
-     "video": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Video"
-     }
-    },
-    "required": [
-     "id",
-     "title",
-     "scenes",
-     "done",
-     "failed",
-     "changed_at",
-     "thumb",
-     "video"
-    ],
-    "title": "FilmListed",
-    "type": "object"
-   },
-   "FilmPicture": {
-    "additionalProperties": false,
-    "properties": {
-     "id": {
-      "title": "Id",
-      "type": "integer"
-     },
-     "thumb": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Thumb"
-     }
-    },
-    "required": [
-     "id",
-     "thumb"
-    ],
-    "title": "FilmPicture",
-    "type": "object"
-   },
-   "FilmSaved": {
-    "additionalProperties": false,
-    "properties": {
-     "film": {
-      "$ref": "#/components/schemas/Film"
-     },
-     "queued": {
-      "$ref": "#/components/schemas/Queued"
-     }
-    },
-    "required": [
-     "film",
-     "queued"
-    ],
-    "title": "FilmSaved",
-    "type": "object"
-   },
-   "FilmScene": {
-    "additionalProperties": false,
-    "properties": {
-     "error": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Error"
-     },
-     "id": {
-      "title": "Id",
-      "type": "integer"
-     },
-     "job": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Job"
-     },
-     "prompt": {
-      "title": "Prompt",
-      "type": "string"
-     },
-     "seconds": {
-      "title": "Seconds",
-      "type": "number"
-     },
-     "seed": {
-      "title": "Seed",
-      "type": "integer"
-     },
-     "state": {
-      "title": "State",
-      "type": "string"
-     },
-     "video": {
-      "anyOf": [
-       {
-        "$ref": "#/components/schemas/FilmVideo"
-       },
-       {
-        "type": "null"
-       }
-      ]
-     }
-    },
-    "required": [
-     "id",
-     "prompt",
-     "seconds",
-     "seed",
-     "state"
-    ],
-    "title": "FilmScene",
-    "type": "object"
-   },
-   "FilmVideo": {
-    "additionalProperties": false,
-    "properties": {
-     "file": {
-      "title": "File",
-      "type": "string"
-     },
-     "id": {
-      "title": "Id",
-      "type": "integer"
-     },
-     "thumb": {
-      "title": "Thumb",
-      "type": "string"
-     }
-    },
-    "required": [
-     "id",
-     "thumb",
-     "file"
-    ],
-    "title": "FilmVideo",
     "type": "object"
    },
    "ForgetIn": {
@@ -6923,17 +6622,6 @@
      "file": {
       "title": "File",
       "type": "string"
-     },
-     "film": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Film"
      },
      "fps": {
       "anyOf": [
@@ -9415,6 +9103,25 @@
     "title": "MachineLoad",
     "type": "object"
    },
+   "Make": {
+    "properties": {
+     "again": {
+      "default": [],
+      "items": {
+       "type": "integer"
+      },
+      "title": "Again",
+      "type": "array"
+     },
+     "front": {
+      "default": false,
+      "title": "Front",
+      "type": "boolean"
+     }
+    },
+    "title": "Make",
+    "type": "object"
+   },
    "MakesIn": {
     "properties": {
      "file": {
@@ -9479,6 +9186,55 @@
      "of"
     ],
     "title": "Measure",
+    "type": "object"
+   },
+   "Member": {
+    "properties": {
+     "also": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Also",
+      "type": "array"
+     },
+     "look": {
+      "default": "",
+      "maxLength": 400,
+      "title": "Look",
+      "type": "string"
+     },
+     "name": {
+      "default": "",
+      "maxLength": 60,
+      "title": "Name",
+      "type": "string"
+     },
+     "picture": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Picture"
+     },
+     "voice": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Voice",
+      "type": "string"
+     },
+     "what": {
+      "default": "",
+      "maxLength": 30,
+      "title": "What",
+      "type": "string"
+     }
+    },
+    "title": "Member",
     "type": "object"
    },
    "MemoryNote": {
@@ -13182,24 +12938,6 @@
       ],
       "title": "Parts"
      },
-     "pictures": {
-      "default": 0,
-      "title": "Pictures",
-      "type": "integer"
-     },
-     "scenes": {
-      "anyOf": [
-       {
-        "maximum": 60.0,
-        "minimum": 1.0,
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Scenes"
-     },
      "style": {
       "anyOf": [
        {
@@ -13543,13 +13281,8 @@
     "title": "ScanResult",
     "type": "object"
    },
-   "SceneIn": {
+   "Scene": {
     "properties": {
-     "again": {
-      "default": false,
-      "title": "Again",
-      "type": "boolean"
-     },
      "id": {
       "anyOf": [
        {
@@ -13561,34 +13294,23 @@
       ],
       "title": "Id"
      },
-     "prompt": {
-      "maxLength": 7000,
-      "title": "Prompt",
+     "place": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Place",
       "type": "string"
      },
-     "seconds": {
-      "exclusiveMinimum": 0.0,
-      "maximum": 60.0,
-      "title": "Seconds",
-      "type": "number"
-     },
-     "seed": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Seed"
+     "shots": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/Shot"
+      },
+      "maxItems": 30,
+      "title": "Shots",
+      "type": "array"
      }
     },
-    "required": [
-     "prompt",
-     "seconds"
-    ],
-    "title": "SceneIn",
+    "title": "Scene",
     "type": "object"
    },
    "ScoreCounts": {
@@ -13613,6 +13335,80 @@
      "status"
     ],
     "title": "ScoreCounts",
+    "type": "object"
+   },
+   "Script": {
+    "properties": {
+     "cast": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/Member"
+      },
+      "maxItems": 40,
+      "title": "Cast",
+      "type": "array"
+     },
+     "keep": {
+      "default": false,
+      "title": "Keep",
+      "type": "boolean"
+     },
+     "language": {
+      "default": "en",
+      "title": "Language",
+      "type": "string"
+     },
+     "look": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Look",
+      "type": "string"
+     },
+     "music": {
+      "default": false,
+      "title": "Music",
+      "type": "boolean"
+     },
+     "path": {
+      "default": "",
+      "title": "Path",
+      "type": "string"
+     },
+     "rev": {
+      "title": "Rev",
+      "type": "integer"
+     },
+     "scenes": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/Scene"
+      },
+      "title": "Scenes",
+      "type": "array"
+     },
+     "settings": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Settings",
+      "type": "object"
+     },
+     "story": {
+      "default": "",
+      "maxLength": 60000,
+      "title": "Story",
+      "type": "string"
+     },
+     "title": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "rev"
+    ],
+    "title": "Script",
     "type": "object"
    },
    "SearchFacet": {
@@ -14208,6 +14004,36 @@
      "name"
     ],
     "title": "Shelved",
+    "type": "object"
+   },
+   "Shot": {
+    "properties": {
+     "fixed": {
+      "default": false,
+      "title": "Fixed",
+      "type": "boolean"
+     },
+     "seconds": {
+      "anyOf": [
+       {
+        "maximum": 60.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seconds"
+     },
+     "text": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "title": "Shot",
     "type": "object"
    },
    "ShowIn": {
@@ -19744,6 +19570,53 @@
     "summary": "Switch Extension"
    }
   },
+  "/api/extensions/{id}/docs/{name}": {
+   "get": {
+    "description": "A page of an extension's documentation, or a picture in one.",
+    "operationId": "documentation_api_extensions__id__docs__name__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Documentation"
+   }
+  },
   "/api/extensions/{id}/page.js": {
    "get": {
     "description": "An extension's page code. Its address changes with it (extension_list), so the browser keeps it.",
@@ -20275,143 +20148,6 @@
      }
     },
     "summary": "Search"
-   }
-  },
-  "/api/films": {
-   "get": {
-    "description": "The space's films, the last changed first.",
-    "operationId": "listed_api_films_get",
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "items": {
-          "$ref": "#/components/schemas/FilmListed"
-         },
-         "title": "Response Listed Api Films Get",
-         "type": "array"
-        }
-       }
-      },
-      "description": "Successful Response"
-     }
-    },
-    "summary": "Listed"
-   },
-   "post": {
-    "description": "The script stored, and the scenes that are new, changed or without a video queued. The film is joined once every\nscene is there.",
-    "operationId": "save_api_films_post",
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/FilmIn"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/FilmSaved"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Save"
-   }
-  },
-  "/api/films/{fid}": {
-   "delete": {
-    "description": "The script deleted. Its videos stay in the gallery.",
-    "operationId": "delete_api_films__fid__delete",
-    "parameters": [
-     {
-      "in": "path",
-      "name": "fid",
-      "required": true,
-      "schema": {
-       "title": "Fid",
-       "type": "integer"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Ok"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Delete"
-   },
-   "get": {
-    "operationId": "one_api_films__fid__get",
-    "parameters": [
-     {
-      "in": "path",
-      "name": "fid",
-      "required": true,
-      "schema": {
-       "title": "Fid",
-       "type": "integer"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Film"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "One"
    }
   },
   "/api/gen/common": {
@@ -26863,6 +26599,340 @@
      }
     },
     "summary": "Merge"
+   }
+  },
+  "/api/x/movies/movies": {
+   "get": {
+    "description": "The space's movies, the last changed first.",
+    "operationId": "movie_list_api_x_movies_movies_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Movie List"
+   },
+   "post": {
+    "operationId": "begin_api_x_movies_movies_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Begin"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Begin"
+   }
+  },
+  "/api/x/movies/movies/{id}": {
+   "delete": {
+    "operationId": "delete_api_x_movies_movies__id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete"
+   },
+   "get": {
+    "operationId": "one_api_x_movies_movies__id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "One"
+   },
+   "put": {
+    "description": "The script as it is written now. 409: it was changed elsewhere since it was read.",
+    "operationId": "save_api_x_movies_movies__id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Script"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Save"
+   }
+  },
+  "/api/x/movies/movies/{id}/direct": {
+   "delete": {
+    "operationId": "stop_api_x_movies_movies__id__direct_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Stop"
+   },
+   "post": {
+    "description": "The story written as scenes and shots by a language model (or one scene again). The movie says when it is there.",
+    "operationId": "direct_api_x_movies_movies__id__direct_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Direct"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Direct"
+   }
+  },
+  "/api/x/movies/movies/{id}/make": {
+   "post": {
+    "description": "The scenes that need a video, queued. The movie is joined once every scene has one.",
+    "operationId": "make_api_x_movies_movies__id__make_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Make"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Make"
+   }
+  },
+  "/api/x/movies/videos": {
+   "get": {
+    "description": "The movie each video is, or is a scene of: {video id: movie id}. For the menu of a video in the gallery.",
+    "operationId": "videos_api_x_movies_videos_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Videos"
+   }
+  },
+  "/api/x/movies/writers": {
+   "get": {
+    "description": "The language models there are to write with, the most able first.",
+    "operationId": "writers_api_x_movies_writers_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Writers"
    }
   },
   "/api/x/trim/videos/{id}": {

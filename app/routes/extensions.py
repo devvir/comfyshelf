@@ -2,6 +2,8 @@
 switches and removes them."""
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
@@ -18,7 +20,16 @@ def _shown(e: extensions.Extension) -> dict:
     runs = e.on and e.error is None
     f = e.dir / "page.js"
     return {"id": e.id, "label": e.label, "version": e.version, "description": e.description, "shipped": e.shipped, "enabled": e.on, "error": e.error,
-            "page": f"/api/extensions/{e.id}/page.js?v={f.stat().st_mtime_ns:x}" if runs and e.page else None}
+            "page": f"/api/extensions/{e.id}/page.js?v={f.stat().st_mtime_ns:x}" if runs and e.page else None,
+            "docs": [f"/api/extensions/{e.id}/docs/{d.relative_to(e.dir / 'docs').as_posix()}?v={d.stat().st_mtime_ns:x}" for d in _docs(e)] if runs else []}
+
+
+DOCS = {".md": "text/markdown", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg"}
+
+
+def _docs(e: extensions.Extension) -> list[Path]:
+    """Its pages of the documentation, and the pictures in them."""
+    return sorted(f for f in (e.dir / "docs").rglob("*") if f.suffix in DOCS and f.is_file())
 
 
 @router.get("/api/extensions", response_model=list[S.Extension])
@@ -34,6 +45,16 @@ def page(id: str):
     if e is None or not e.page:
         raise HTTPException(404, "no page code")
     return FileResponse(e.dir / "page.js", media_type="text/javascript", headers={"Cache-Control": "private, max-age=31536000, immutable"})
+
+
+@router.get("/api/extensions/{id}/docs/{name:path}")
+def documentation(id: str, name: str):
+    """A page of an extension's documentation, or a picture in one."""
+    e = next((e for e in extensions.every() if e.id == id and e.on), None)
+    f = next((f for f in _docs(e) if f.relative_to(e.dir / "docs").as_posix() == name), None) if e else None
+    if f is None:
+        raise HTTPException(404, "no such page")
+    return FileResponse(f, media_type=DOCS[f.suffix], headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
 
 class ExtensionIn(BaseModel):

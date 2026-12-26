@@ -1823,6 +1823,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/extensions/{id}/docs/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Documentation
+         * @description A page of an extension's documentation, or a picture in one.
+         */
+        get: operations["documentation_api_extensions__id__docs__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/extensions/{id}/page.js": {
         parameters: {
             query?: never;
@@ -1878,52 +1898,6 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/films": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Listed
-         * @description The space's films, the last changed first.
-         */
-        get: operations["listed_api_films_get"];
-        put?: never;
-        /**
-         * Save
-         * @description The script stored, and the scenes that are new, changed or without a video queued. The film is joined once every
-         *     scene is there.
-         */
-        post: operations["save_api_films_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/films/{fid}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** One */
-        get: operations["one_api_films__fid__get"];
-        put?: never;
-        post?: never;
-        /**
-         * Delete
-         * @description The script deleted. Its videos stay in the gallery.
-         */
-        delete: operations["delete_api_films__fid__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4269,6 +4243,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/x/movies/movies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Movie List
+         * @description The space's movies, the last changed first.
+         */
+        get: operations["movie_list_api_x_movies_movies_get"];
+        put?: never;
+        /** Begin */
+        post: operations["begin_api_x_movies_movies_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/x/movies/movies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One */
+        get: operations["one_api_x_movies_movies__id__get"];
+        /**
+         * Save
+         * @description The script as it is written now. 409: it was changed elsewhere since it was read.
+         */
+        put: operations["save_api_x_movies_movies__id__put"];
+        post?: never;
+        /** Delete */
+        delete: operations["delete_api_x_movies_movies__id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/x/movies/movies/{id}/direct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Direct
+         * @description The story written as scenes and shots by a language model (or one scene again). The movie says when it is there.
+         */
+        post: operations["direct_api_x_movies_movies__id__direct_post"];
+        /** Stop */
+        delete: operations["stop_api_x_movies_movies__id__direct_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/x/movies/movies/{id}/make": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make
+         * @description The scenes that need a video, queued. The movie is joined once every scene has one.
+         */
+        post: operations["make_api_x_movies_movies__id__make_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/x/movies/videos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Videos
+         * @description The movie each video is, or is a scene of: {video id: movie id}. For the menu of a video in the gallery.
+         */
+        get: operations["videos_api_x_movies_videos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/x/movies/writers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Writers
+         * @description The language models there are to write with, the most able first.
+         */
+        get: operations["writers_api_x_movies_writers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/x/trim/videos/{id}": {
         parameters: {
             query?: never;
@@ -4905,6 +5003,24 @@ export interface components {
             /** Id */
             id: number;
         };
+        /** Begin */
+        Begin: {
+            /**
+             * Path
+             * @default
+             */
+            path?: string;
+            /**
+             * Pictures
+             * @default []
+             */
+            pictures?: number[];
+            /**
+             * Title
+             * @default
+             */
+            title?: string;
+        };
         /** BuildState */
         BuildState: {
             /** Finished */
@@ -5056,8 +5172,6 @@ export interface components {
             family_label: string | null;
             /** File */
             file: string;
-            /** Film */
-            film?: number | null;
             /** Has Meta */
             has_meta: number;
             /** Height */
@@ -5503,6 +5617,18 @@ export interface components {
              * @default
              */
             name?: string;
+        };
+        /** Direct */
+        Direct: {
+            /** Model */
+            model?: string | null;
+            /** Scene */
+            scene?: number | null;
+            /**
+             * Wish
+             * @default
+             */
+            wish?: string;
         };
         /** Disk */
         Disk: {
@@ -5993,6 +6119,8 @@ export interface components {
         Extension: {
             /** Description */
             description: string;
+            /** Docs */
+            docs: string[];
             /** Enabled */
             enabled: boolean;
             /** Error */
@@ -6180,138 +6308,6 @@ export interface components {
             steps?: number | null;
             /** Width */
             width?: number | null;
-        };
-        /** Film */
-        Film: {
-            /** Common */
-            common: string;
-            /** Error */
-            error?: string | null;
-            /** Id */
-            id: number;
-            /**
-             * Joining
-             * @default false
-             */
-            joining?: boolean;
-            /** Keep */
-            keep: boolean;
-            /** Music */
-            music: boolean;
-            /** Path */
-            path: string;
-            /** Pictures */
-            pictures: components["schemas"]["FilmPicture"][];
-            /** Scenes */
-            scenes: components["schemas"]["FilmScene"][];
-            /** Settings */
-            settings: {
-                [key: string]: unknown;
-            };
-            /** Title */
-            title: string;
-            video?: components["schemas"]["FilmVideo"] | null;
-        };
-        /** FilmIn */
-        FilmIn: {
-            /**
-             * Common
-             * @default
-             */
-            common?: string;
-            /**
-             * Front
-             * @default false
-             */
-            front?: boolean;
-            /** Id */
-            id?: number | null;
-            /**
-             * Keep
-             * @default false
-             */
-            keep?: boolean;
-            /**
-             * Music
-             * @default false
-             */
-            music?: boolean;
-            /** Path */
-            path: string;
-            /** Pictures */
-            pictures: number[];
-            /** Scenes */
-            scenes: components["schemas"]["SceneIn"][];
-            /**
-             * Settings
-             * @default {}
-             */
-            settings?: {
-                [key: string]: unknown;
-            };
-            /**
-             * Title
-             * @default
-             */
-            title?: string;
-        };
-        /** FilmListed */
-        FilmListed: {
-            /** Changed At */
-            changed_at: number;
-            /** Done */
-            done: number;
-            /** Failed */
-            failed: number;
-            /** Id */
-            id: number;
-            /** Scenes */
-            scenes: number;
-            /** Thumb */
-            thumb: string | null;
-            /** Title */
-            title: string;
-            /** Video */
-            video: number | null;
-        };
-        /** FilmPicture */
-        FilmPicture: {
-            /** Id */
-            id: number;
-            /** Thumb */
-            thumb: string | null;
-        };
-        /** FilmSaved */
-        FilmSaved: {
-            film: components["schemas"]["Film"];
-            queued: components["schemas"]["Queued"];
-        };
-        /** FilmScene */
-        FilmScene: {
-            /** Error */
-            error?: string | null;
-            /** Id */
-            id: number;
-            /** Job */
-            job?: string | null;
-            /** Prompt */
-            prompt: string;
-            /** Seconds */
-            seconds: number;
-            /** Seed */
-            seed: number;
-            /** State */
-            state: string;
-            video?: components["schemas"]["FilmVideo"] | null;
-        };
-        /** FilmVideo */
-        FilmVideo: {
-            /** File */
-            file: string;
-            /** Id */
-            id: number;
-            /** Thumb */
-            thumb: string;
         };
         /** ForgetIn */
         ForgetIn: {
@@ -6723,8 +6719,6 @@ export interface components {
             family_label: string | null;
             /** File */
             file: string;
-            /** Film */
-            film?: number | null;
             /** Fps */
             fps?: number | null;
             /** Frame Count */
@@ -7443,6 +7437,19 @@ export interface components {
             /** Swap Used */
             swap_used?: number | null;
         };
+        /** Make */
+        Make: {
+            /**
+             * Again
+             * @default []
+             */
+            again?: number[];
+            /**
+             * Front
+             * @default false
+             */
+            front?: boolean;
+        };
         /** MakesIn */
         MakesIn: {
             /** File */
@@ -7464,6 +7471,36 @@ export interface components {
             of: number;
             /** Ready */
             ready: number;
+        };
+        /** Member */
+        Member: {
+            /**
+             * Also
+             * @default []
+             */
+            also?: string[];
+            /**
+             * Look
+             * @default
+             */
+            look?: string;
+            /**
+             * Name
+             * @default
+             */
+            name?: string;
+            /** Picture */
+            picture?: number | null;
+            /**
+             * Voice
+             * @default
+             */
+            voice?: string;
+            /**
+             * What
+             * @default
+             */
+            what?: string;
         };
         /**
          * MemoryNote
@@ -8649,13 +8686,6 @@ export interface components {
             family?: string | null;
             /** Parts */
             parts?: number | null;
-            /**
-             * Pictures
-             * @default 0
-             */
-            pictures?: number;
-            /** Scenes */
-            scenes?: number | null;
             /** Style */
             style?: string | null;
             /** Text */
@@ -8773,21 +8803,20 @@ export interface components {
             /** Unchanged */
             unchanged: number;
         };
-        /** SceneIn */
-        SceneIn: {
-            /**
-             * Again
-             * @default false
-             */
-            again?: boolean;
+        /** Scene */
+        Scene: {
             /** Id */
             id?: number | null;
-            /** Prompt */
-            prompt: string;
-            /** Seconds */
-            seconds: number;
-            /** Seed */
-            seed?: number | null;
+            /**
+             * Place
+             * @default
+             */
+            place?: string;
+            /**
+             * Shots
+             * @default []
+             */
+            shots?: components["schemas"]["Shot"][];
         };
         /** ScoreCounts */
         ScoreCounts: {
@@ -8797,6 +8826,63 @@ export interface components {
             of: number;
             /** Status */
             status: string;
+        };
+        /** Script */
+        Script: {
+            /**
+             * Cast
+             * @default []
+             */
+            cast?: components["schemas"]["Member"][];
+            /**
+             * Keep
+             * @default false
+             */
+            keep?: boolean;
+            /**
+             * Language
+             * @default en
+             */
+            language?: string;
+            /**
+             * Look
+             * @default
+             */
+            look?: string;
+            /**
+             * Music
+             * @default false
+             */
+            music?: boolean;
+            /**
+             * Path
+             * @default
+             */
+            path?: string;
+            /** Rev */
+            rev: number;
+            /**
+             * Scenes
+             * @default []
+             */
+            scenes?: components["schemas"]["Scene"][];
+            /**
+             * Settings
+             * @default {}
+             */
+            settings?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Story
+             * @default
+             */
+            story?: string;
+            /**
+             * Title
+             * @default
+             */
+            title?: string;
         };
         /**
          * SearchFacet
@@ -9024,6 +9110,21 @@ export interface components {
         Shelved: {
             /** Name */
             name: string;
+        };
+        /** Shot */
+        Shot: {
+            /**
+             * Fixed
+             * @default false
+             */
+            fixed?: boolean;
+            /** Seconds */
+            seconds?: number | null;
+            /**
+             * Text
+             * @default
+             */
+            text?: string;
         };
         /** ShowIn */
         ShowIn: {
@@ -12669,6 +12770,38 @@ export interface operations {
             };
         };
     };
+    documentation_api_extensions__id__docs__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     page_api_extensions__id__page_js_get: {
         parameters: {
             query?: never;
@@ -12788,121 +12921,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SearchFacet"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    listed_api_films_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FilmListed"][];
-                };
-            };
-        };
-    };
-    save_api_films_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FilmIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FilmSaved"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    one_api_films__fid__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                fid: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Film"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_api_films__fid__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                fid: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Ok"];
                 };
             };
             /** @description Validation Error */
@@ -16895,6 +16913,297 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    movie_list_api_x_movies_movies_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    begin_api_x_movies_movies_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Begin"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    one_api_x_movies_movies__id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_api_x_movies_movies__id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Script"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_api_x_movies_movies__id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    direct_api_x_movies_movies__id__direct_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Direct"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_api_x_movies_movies__id__direct_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_api_x_movies_movies__id__make_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Make"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    videos_api_x_movies_videos_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    writers_api_x_movies_writers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };

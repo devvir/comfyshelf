@@ -94,10 +94,10 @@ def system_prompt(style: Style, shown: list[tuple[str, str]]) -> str:
     return f"{style.instructions}\n\n{_shown(shown)}".strip()
 
 
-def graph(text: str, system: str, seed: int = 0, max_tokens: int = MAX_TOKENS) -> dict:
+def graph(text: str, system: str, seed: int = 0, max_tokens: int = MAX_TOKENS, model: tuple[str, str] = (MODEL, CLIP_TYPE)) -> dict:
     """The engine job of a rewrite: the language model loaded, the text generated, and the answer reported."""
     return {
-        "1": {"class_type": "CLIPLoader", "inputs": {"clip_name": MODEL, "type": CLIP_TYPE, "device": "default"}},
+        "1": {"class_type": "CLIPLoader", "inputs": {"clip_name": model[0], "type": model[1], "device": "default"}},
         "2": {"class_type": "TextGenerateV2", "inputs": {
             "clip": ["1", 0], "prompt": text, "max_length": max_tokens, "sampling_mode": "on", "sampling_mode.temperature": 0.4,
             "sampling_mode.top_k": 40, "sampling_mode.top_p": 0.9, "sampling_mode.min_p": 0.05, "sampling_mode.repetition_penalty": 1.05,
@@ -160,6 +160,17 @@ def submit_description(c: sqlite3.Connection, profile: int, image: tuple[str, st
     c.commit()
     jobqueue.queued(c)
     return get(c, profile, rid)
+
+
+def writers(have: list[str]) -> list[dict]:
+    """The language models that can write, the most able first: {file, type, label, url, here}. MiniMax H3's text
+    encoder is one, and is there wherever H3 is."""
+    from .. import families
+    out = []
+    for name, kind, url, label in ((*VISION[1], "MiniMax H3's (32B)"), (MODEL, CLIP_TYPE, MODEL_URL, "Qwen3 (4B)")):
+        found = name if name in have else families.find(name, have, "")
+        out.append({"file": found or name, "type": kind, "label": label, "url": url, "folder": MODEL_FOLDER, "here": bool(found)})
+    return out
 
 
 def answer(outputs: dict) -> str | None:
@@ -243,38 +254,13 @@ def split_style(n: int) -> Style:
     return Style(PARTS, "Parts", (), "a long video made in parts", SPLIT.format(n=n))
 
 
-SCENES = """You split a story into {n} scenes for a video model. Each scene is a shot of its own, made apart from the others, and
-the film cuts from one to the next.{who}
-
-Rules:
-- Exactly {n} scenes, in the order things happen.
-- Write in English, whatever language the user wrote in.
-- Each scene starts with the shot (wide shot, medium shot, close-up, over the shoulder) and the place, then who does
-  what, how, and what the camera does.
-- Vary the shots as a film does: show the place first, go close for a face or a detail, cut to whoever speaks or reacts.
-- Each scene is read alone: name in every scene who is in it and where it is, never "she" or "the same room".
-- Words somebody says are in quotes, with who says them. End each scene with "Audio:" and what is heard.
-- Keep everything the story asks for. Add nothing new to what happens.
-
-Answer with the scenes only, each on its own line starting with its number: "#1", "#2" and so on up to "#{n}"."""
-
-
-def scenes_style(n: int, pictures: int) -> Style:
-    """The style that splits a story into the scenes of a film (app/films.py), as numbered parts (app/prompt_parts).
-    pictures: how many pictures of its characters and places it has, which the prompts call by their numbers."""
-    who = "" if not pictures else ("\nThe film has {k} of its characters and places. When the story names one by its number, such as picture 1, write it the "
-                                   "same way in every scene it is in: \"the man in picture 1\". Never use a number the story does not.").format(
-                                       k="a picture" if pictures == 1 else f"{pictures} pictures")
-    return Style(PARTS, "Scenes", (), "the scenes of a film", SCENES.format(n=n, who=who))
-
-
-def submit(c: sqlite3.Connection, profile: int, text: str, style: Style, max_tokens: int = MAX_TOKENS) -> dict:
+def submit(c: sqlite3.Connection, profile: int, text: str, style: Style, max_tokens: int = MAX_TOKENS, model: tuple[str, str] = (MODEL, CLIP_TYPE)) -> dict:
     """A rewrite queued at the front (a person is waiting for it): its row, with the job that makes it."""
     from .. import jobqueue
-    shown = [] if style.id == PARTS else examples(c, profile, style.id, text)  # a split of another length is no example
+    shown = [] if style.id == PARTS or style.id not in styles() else examples(c, profile, style.id, text)  # a split of another length is no example, nor is an extension's own writing
     rid = c.execute("INSERT INTO prompt_rewrites (profile, style, source, examples, at) VALUES (?, ?, ?, ?, ?)",
                     (profile, style.id, text, len(shown), time.time())).lastrowid
-    job = jobqueue.add(c, graph(text, system_prompt(style, shown), seed=rid, max_tokens=max_tokens), front=True, source=jobqueue.TEXT_ONLY)
+    job = jobqueue.add(c, graph(text, system_prompt(style, shown), seed=rid, max_tokens=max_tokens, model=model), front=True, source=jobqueue.TEXT_ONLY)
     c.execute("UPDATE prompt_rewrites SET job = ? WHERE id = ?", (job, rid))
     c.commit()
     jobqueue.queued(c)

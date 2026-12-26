@@ -13,6 +13,8 @@ export interface Page {
   body: string;
   /** The page cut at its ## and ### headings; the first is the text before them (anchor ''). */
   sections: Section[];
+  /** Its own pictures, by their names: an extension's page has them beside it. */
+  images?: Record<string, string>;
 }
 export interface Group { title: string; pages: Page[] }
 
@@ -28,7 +30,7 @@ export const plain = (md: string) => md
   .replace(/```[\s\S]*?```/g, ' ').replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
   .replace(/[`*_>#|]/g, ' ').replace(/^-{3,}$/gm, ' ').replace(/\s+/g, ' ').trim();
 
-function parse(path: string, raw: string): Page | null {
+function parse(id: string, raw: string): Page | null {
   const m = raw.match(/^---\n([\s\S]*?)\n---\n/);
   if (!m) return null;  // not a page of the guide (a contents file)
   const meta = Object.fromEntries(m[1].split('\n').map(l => l.split(/:\s*/, 2)).filter(p => p.length === 2)) as Record<string, string>;
@@ -42,20 +44,26 @@ function parse(path: string, raw: string): Page | null {
     cur.text += line + '\n';
   }
   sections.push(cur);
-  const id = path.slice(ROOT.length).replace(/\.md$/, '');
   return { id, title: meta.title || id, group: meta.group || 'Guide', order: Number(meta.order) || 0, body,
     sections: sections.map(s => ({ ...s, text: plain(s.text) })).filter(s => s.title || s.text) };
 }
 
-export const pages: Page[] = Object.entries(files).map(([p, raw]) => parse(p, raw)).filter((p): p is Page => !!p)
-  .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
-
+const own = Object.entries(files).map(([p, raw]) => parse(p.slice(ROOT.length).replace(/\.md$/, ''), raw)).filter((p): p is Page => !!p);
+export let pages: Page[] = [];
 /** The pages by their group, in the groups' order (the order of their first page). */
-export const groups: Group[] = pages.reduce<Group[]>((out, p) => {
-  const g = out.find(x => x.title === p.group);
-  if (g) g.pages.push(p); else out.push({ title: p.group, pages: [p] });
-  return out;
-}, []);
+export let groups: Group[] = [];
+
+/** ComfyShelf's pages, with these of the extensions there are (by name: movies is guide/movies) in their places. */
+export function withPages(theirs: { name: string; text: string; images: Record<string, string> }[]) {
+  const more = theirs.flatMap(t => { const p = parse(`guide/${t.name}`, t.text); return p ? [{ ...p, images: t.images }] : []; });
+  pages = [...own, ...more.filter(p => !own.some(o => o.id === p.id))].sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+  groups = pages.reduce<Group[]>((out, p) => {
+    const g = out.find(x => x.title === p.group);
+    if (g) g.pages.push(p); else out.push({ title: p.group, pages: [p] });
+    return out;
+  }, []);
+}
+withPages([]);
 
 export const pageOf = (id: string): Page | undefined => pages.find(p => p.id === id);
 
@@ -66,6 +74,9 @@ export function target(from: string, href: string): Target {
   if (/^(https?:|mailto:)/.test(href)) return { web: href };
   const [path, anchor = ''] = href.split('#');
   if (!path) return { page: from, anchor };
+  // between ComfyShelf's docs/ and an extension's (../../../docs/guide/video.md, ../../extensions/movies/docs/movies.md)
+  const across = /(?:^|\/)docs\/(.+?)(?:\.md)?$/.exec(path)?.[1], there = across && [across, `guide/${across}`].find(id => pageOf(id));
+  if (there) return { page: there, anchor };
   const parts = from.split('/').slice(0, -1);
   for (const seg of path.replace(/\/$/, '').split('/')) {
     if (seg === '..') parts.pop(); else if (seg !== '.') parts.push(seg);
@@ -76,8 +87,8 @@ export function target(from: string, href: string): Target {
   return first ? { page: first.id, anchor } : null;
 }
 
-/** An image of docs/images/ by the path a page wrote (../images/gallery.png). */
-export const imageUrl = (src: string): string | undefined => images[ROOT + 'images/' + src.split('/').pop()];
+/** An image of docs/images/ by the path a page wrote (../images/gallery.png), or of an extension's page. */
+export const imageUrl = (src: string, from?: Page): string | undefined => { const name = src.split('/').pop()!; return from?.images?.[name] ?? images[ROOT + 'images/' + name]; };
 
 export interface Hit { page: Page; section: Section; snippet: string }
 

@@ -1,13 +1,16 @@
 // The settings on a template's box, as a window asks for them: what they are for a file, what was changed here, the model
 // files still needed, and their rows (those the user keeps in More settings in a window of their own). Shared by the
-// windows that queue a template (Apply.tsx, films/FilmWindow.tsx).
-import { useState } from 'react';
+// windows that queue a template (Apply.tsx, and extensions': useTemplate).
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { client, ok } from '../../api/client';
 import { queryClient } from '../../api/queries';
 import type { ApplySetting, ApplySettings } from '../../api/types';
 import { FormRow, MoreSettings, ValueField } from '../../ui';
 import { useStoredOnly } from '../archive/stored';
+import { MemoryNote } from '../task/MemoryNote';
 import { useInMore } from '../task/more';
+import { usePlanned } from '../task/planned';
 import { TaskNotices } from '../task/TaskNotices';
 
 /** key, load: the settings, and what they are asked by (null: not known yet for which file). had: the changes as they
@@ -59,4 +62,18 @@ export function TemplateSettings({ form, special, without = [] }: { form: Templa
     {!!fields.length && <FormRow full><MoreSettings changed={fields.filter(s => inMore(s.field) && s.name in edits && edits[s.name] !== s.value).length}>
       {fields.filter(s => inMore(s.field)).map(row)}</MoreSettings></FormRow>}
   </>;
+}
+
+/** The settings of a template for a picture (none yet: null), for a view that queues it in a way of its own. had: those
+ * changed, as they were left. */
+export const useTemplate = (path: string, picture: number | null, had?: Record<string, unknown>): TemplateForm =>
+  useTemplateForm(picture != null && path ? [path, picture] : null, () => ok(client.GET('/api/apply/{iid}/settings', { params: { path: { iid: picture! }, query: { path } } })), had);
+
+/** What a job of it asks of the machine, when that is worth knowing first, with the lighter file to use instead. pictures:
+ * those of the job; values: its settings that the form does not have. */
+export function TemplateMemory({ form, path, pictures, values = {} }: { form: TemplateForm; path: string; pictures: number[]; values?: Record<string, unknown> }) {
+  const said = JSON.stringify([path, pictures, { ...form.changed, ...values }]);
+  const body = useMemo(() => { const [p, ids, v] = JSON.parse(said) as [string, number[], Record<string, unknown>]; return ids.length ? { path: p, image_ids: ids, values: v, artifact: null, retry: false } : null; }, [said]);
+  const { plan } = usePlanned(form.data ? body : null, form.blocked, (b, signal) => ok(client.POST('/api/apply/plan', { body: b, signal })));
+  return plan?.memory ? <MemoryNote note={plan.memory} can={(f, u) => !!form.holds(f)?.options?.includes(u)} onUse={form.lighter} /> : null;
 }

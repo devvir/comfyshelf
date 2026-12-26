@@ -16,6 +16,8 @@ export interface ImageAction {
   order: number;
   /** Its entry (or entries) for this file; picked: the files selected with it, or it alone. None: not offered. */
   entry: (it: Card, picked: Card[]) => MenuEntry | MenuEntry[] | null;
+  /** In a submenu of the menu instead: video, Convert to video. */
+  inside?: 'video';
   /** A button of the bar under the selection, for these files. */
   button?: (picked: Card[]) => { label: string; run: () => void } | null;
   /** It changes nothing: offered in another user's space too. */
@@ -27,7 +29,7 @@ const found = import.meta.glob<{ imageMenu: ImageAction[] }>('../features/*/imag
 export const imageActions = point<ImageAction>('imageMenu', Object.values(found).flatMap(m => m.imageMenu), byOrder);
 
 /** The entries for a file, each named as its command. */
-export const entriesFor = (it: Card, picked: Card[], look: boolean): MenuEntry[] => imageActions.all().filter(a => a.looks || !look).flatMap(a => {
+export const entriesFor = (it: Card, picked: Card[], look: boolean, inside?: 'video'): MenuEntry[] => imageActions.all().filter(a => (a.looks || !look) && a.inside === inside).flatMap(a => {
   const got = a.entry(it, picked), list = Array.isArray(got) ? got : got ? [got] : [];
   return list.map((e, i) => typeof e === 'object' && !('h' in e) && !e.id && !i ? { ...e, id: `image.${a.id}` } : e);
 });

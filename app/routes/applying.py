@@ -602,21 +602,40 @@ def seeds_each(body: ApplyIn) -> int:
     return max(1, len(_seeds(body)))
 
 
-def takes_scenes(path: str, pictures: int) -> None:
-    """A template a film's scenes can be made with, of this many pictures: it takes several, and has a prompt and a length."""
+def takes_scenes(path: str) -> int:
+    """The most pictures of a template the scenes of a movie can be made with: it takes several, and has a prompt and a length."""
     template, _kind = _template(path)
     both, names = _together(template), {s["name"] for s in _settings(template, _defs().get)}
     if not both or not template["extra"]["shelf"].get("scenes") or not {"Prompt", "Seconds"} <= names:
         raise GenError("This template does not make scenes.")
-    if pictures > both["max"]:
-        raise GenError(f"A film has at most {both['max']} pictures.")
+    return both["max"]
+
+
+def described(video: str, text: str) -> dict[str, str]:
+    """What a file says it was made with (its job and its workflow), with this as the prompt."""
+    meta, out = media.info(video)[0], {}
+    for key in ("prompt", "workflow"):
+        try:
+            wf = json.loads(meta.get(key) or "null")
+        except ValueError:
+            continue
+        if not wf:
+            continue
+        if key == "prompt":
+            for n in wf.values():
+                if isinstance(n, dict) and (n.get("_meta") or {}).get("title") == "Prompt" and "value" in (n.get("inputs") or {}):
+                    n["inputs"]["value"] = text
+        else:
+            _set(wf, {"Prompt": text}, lambda _t: None)
+        out[key] = json.dumps(wf)
+    return out
 
 
 def jobs_of(c, body: ApplyIn, groups: list[list[int]] | None = None) -> tuple[list[sending.Job], int, dict[str, int]]:
     """The template's jobs for these files: (jobs, files skipped (of another kind, or gone), why others cannot be
     queued and how many). Each job remembers the file it started from: an extension keeps that video as an artifact
     (listeners/artifacts.py), and every result goes where its source is, with its tags.
-    groups: the files of each job, when it is not the template's to say (a film's scene, of the pictures it names)."""
+    groups: the files of each job, when it is not the template's to say (a movie's scene, of who is in it)."""
     from ..attributes import creation
     defs, profile = _defs(), users.profile_id()
     out, skipped, wrong = [], 0, Counter()

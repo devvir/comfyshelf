@@ -117,7 +117,7 @@ its id, its name, its icon, its view, and the page to show with nothing open. An
 | `trim` | `trimming.py`, `features/trim` | First: proves the loader |
 | `merge` | `merging.py`, `features/merge` | Proves the picture's menu, a window, a route |
 | `editor` | `routes/editor.py`, `features/editor` | Proves work tabs. Its service stays a service |
-| `movies` | `films.py`, `features/films`, the Scenes templates | Becomes the Movie Builder. Proves tables, orders, workers |
+| `movies` | Done: `extensions/movies` | A story made into a movie. It has tables, a kind of work, a worker, an app and its own documentation, and took over the films there were |
 | `compare` | `features/compare` | With its modes as a point |
 | `similar` | `similar.py`, `looks.py`, `core_similar` | Attribute with a process |
 | `scores` | `scores.py`, `scored` | Automatic stars. Stars themselves are core |
@@ -140,10 +140,11 @@ ComfyShelf something through one key, `{"ui": {"comfyshelf": [...]}}`, which pla
 1. The loader, the two modules an extension may use, the bare test. `trim`.
 2. The page's lists as points that change while the page is open. The picture's menu as one. `merge`.
 3. Work tabs. `editor`.
-4. Tables, orders and workers of an extension. `movies`, as it is.
-5. The Movie Builder, in `movies`, using only the interface (its own plan: `movie-builder.md`).
+4. Tables, orders and workers of an extension, with `movies`. Done.
+5. The Movie Builder, in `movies`, using only the interface (its own plan: `movie-builder.md`). Done.
 6. The others, each when it is next worked on. **From step 2 on, anything new is an extension.**
-7. `movies` in a repository of its own, installed from there: the proof. Then a list of extensions, in git.
+7. `movies` in a repository of its own, installed from there: the proof. (A test packs each of ours and installs it in a
+   ComfyShelf that came with none: `test_ours_can_be_installed_from_a_zip_like_anybody_s`.) Then a list of extensions, in git.
 
 ## What the five contributors found
 

@@ -7,8 +7,8 @@ import type { Card, Pref, VideoMenuEntry } from '../../api/types';
 import { isVideo } from '../../lib/format';
 import { reading, type MenuEntry } from '../../ui';
 import { applicable, applicableRead, togetherEntries } from '../apply/applying';
-import { filmEntries } from '../films/store';
 import { newTask } from '../gallery/actions';
+import { entriesFor } from '../../app/imageMenu';
 
 export const CUSTOM = 'custom';  // the user's own workflows, as the setting names them
 // kept while the page is open: a menu is built at once, with nothing else watching these
@@ -51,8 +51,8 @@ function submenu(it: Card, pictures: Card[]): MenuEntry[] {
     if (x.key === CUSTOM) return own.length ? [{ label: 'Custom', sub: own.map(entry) }] : [];
     return families.filter(f => f.key === x.key).map(entry);
   });
-  const film = filmEntries(pictures);
-  if (pictures.length < 2) return film.length ? [...each, ...(each.length ? ['-' as const] : []), ...film] : each;
-  const all = [...togetherEntries(pictures), ...film];
+  const more = entriesFor(it, pictures, false, 'video');
+  if (pictures.length < 2) return more.length ? [...each, ...(each.length ? ['-' as const] : []), ...more] : each;
+  const all = [...togetherEntries(pictures), ...more];
   return all.length ? [{ h: 'One video from all' }, ...all, ...(each.length ? ['-' as const, { h: 'A video of each' }, ...each] : [])] : each;
 }

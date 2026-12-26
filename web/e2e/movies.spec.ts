@@ -1,0 +1,110 @@
+// Movies (extensions/movies): a story and its cast, scenes and shots by name, what the model reads of them, queued.
+import { expect, test } from './fixtures';
+
+const cards = (page: import('@playwright/test').Page) => page.locator('[data-gallery] [data-i]');
+type Page = import('@playwright/test').Page;
+const engineHasIt = (page: Page) => page.route(/\/api\/apply\/\d+\/settings/, async r => { const a = await r.fetch(), body = await a.json(); await r.fulfill({ response: a, json: { ...body, missing: [] } }); });
+
+test('a movie: begun from pictures, written by name, queued a job a scene, and found again in its tab', async ({ page, request }) => {
+  test.setTimeout(120_000);
+  await request.put('/api/queue/paused', { data: { paused: true } });
+  await engineHasIt(page);
+  let id = 0;
+  try {
+    await page.goto('/#tab=gallery');
+    for (const k of [0, 1]) { await cards(page).nth(k).hover(); await cards(page).nth(k).locator('[data-select]').click(); }
+    await cards(page).nth(0).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Convert 2 to video' }).hover();
+    await page.getByRole('menuitem', { name: 'Movie...' }).click();
+    // its cast: the pictures, to be named
+    const cast = page.locator('[data-member]');
+    await expect(cast).toHaveCount(2);
+    id = Number(/movies(?:%2F|\/)(\d+)/.exec(page.url())![1]);
+    await page.getByLabel('Title', { exact: true }).fill('At the cafe');
+    await cast.nth(0).getByLabel('Name', { exact: true }).fill('Paula');
+    await cast.nth(1).getByLabel('Name', { exact: true }).fill('George');
+    await cast.nth(1).getByLabel('Name', { exact: true }).press('Enter');
+    await cast.nth(0).getByLabel('What Paula is').fill('woman');
+    await cast.nth(1).getByLabel('What George is').fill('man');
+    // a scene of two shots, by name; the model reads what the names stand for, and when each shot starts
+    await page.getByRole('button', { name: 'Add scene' }).click();
+    const one = page.locator('[data-scene="1"]');
+    await one.getByLabel('Scene 1, shot 1').fill('Wide shot. Paula looks at George.');
+    await one.getByRole('button', { name: 'Add shot' }).click();
+    await one.getByLabel('Scene 1, shot 2').fill('Close-up of George.');
+    await one.getByLabel('Length of shot 1 of scene 1').fill('4');
+    await one.getByRole('button', { name: 'What the model reads' }).click();
+    await expect(one.locator('[data-reads]')).toHaveText('Wide shot. The woman in picture 1 looks at the man in picture 2. At 4 seconds the camera cuts to another shot. Close-up of the man in picture 2. No background music.');
+    await expect(one.getByRole('img', { name: 'Paula' })).toBeVisible();
+    // somebody given another name is called so in the whole script
+    await cast.nth(1).getByLabel('Name', { exact: true }).fill('Jorge');
+    await cast.nth(1).getByLabel('Name', { exact: true }).press('Enter');
+    await expect(one.getByLabel('Scene 1, shot 2')).toHaveValue('Close-up of Jorge.');
+    // a scene that names nobody says so, and is not queued
+    await page.getByRole('button', { name: 'Add scene' }).click();
+    const two = page.locator('[data-scene="2"]');
+    await two.getByLabel('Scene 2, shot 1').fill('Rain on the street.');
+    await expect(two).toContainText('Scene 2 names nobody with a picture.');
+    await two.getByLabel('Scene 2, shot 1').fill('Paula walks away.');
+    await expect(two).not.toContainText('names nobody');
+    // moved up with its handle, its words go with it
+    await page.getByRole('button', { name: 'Move scene 2', exact: true }).focus();
+    await page.keyboard.press('ArrowUp');
+    await expect(page.getByLabel('Scene 1, shot 1')).toHaveValue('Paula walks away.');
+    const queue = page.getByRole('button', { name: /^Queue 2/ });
+    await queue.click();
+    await expect(page.getByText(/2 scenes accepted/)).toBeVisible();
+    await expect(page.locator('[data-state]').first()).not.toContainText('Not made');
+    // elsewhere and back: the tab is there, with all of it; closed, the movie is in the list
+    await page.getByRole('tab', { name: 'Gallery' }).click();
+    await page.getByRole('tab', { name: 'At the cafe' }).click();
+    await expect(page.getByLabel('Scene 2, shot 2')).toHaveValue('Close-up of Jorge.');
+    await page.reload();
+    await expect(page.getByLabel('Scene 2, shot 2')).toHaveValue('Close-up of Jorge.');
+    await page.getByRole('button', { name: 'All movies' }).click();
+    const listed = page.locator('[data-movie]').filter({ hasText: 'At the cafe' });
+    await expect(listed).toContainText('0 of 2 scenes made');
+    await listed.getByRole('button', { name: 'Delete At the cafe' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+    await expect(listed).toHaveCount(0);
+  } finally {
+    if (id) await request.delete(`/api/x/movies/movies/${id}`);
+    await request.post('/api/queue/adding/stop');
+    await request.post('/api/queue/clear');
+    await request.put('/api/queue/paused', { data: { paused: false } });
+  }
+});
+
+test('a movie changed in another tab is shown as it is now, and what is typed is not lost on leaving', async ({ page, request }) => {
+  const m = await (await request.post('/api/x/movies/movies', { data: { title: 'Two tabs' } })).json();
+  try {
+    await page.goto(`/#tab=movies%2F${m.id}`);
+    const story = page.getByLabel('Story', { exact: true });
+    await story.fill('Paula waits.');
+    await page.getByRole('tab', { name: 'Gallery' }).click();  // at once: before the moment it waits to save
+    await expect.poll(async () => (await (await request.get(`/api/x/movies/movies/${m.id}`)).json()).story).toBe('Paula waits.');
+    await page.getByRole('tab', { name: 'Two tabs' }).click();
+    const now = await (await request.get(`/api/x/movies/movies/${m.id}`)).json();
+    await request.put(`/api/x/movies/movies/${m.id}`, { data: { ...now, story: 'Paula leaves.' } });
+    await expect(story).toHaveValue('Paula leaves.');
+  } finally { await request.delete(`/api/x/movies/movies/${m.id}`); }
+});
+
+test('a scene that has its video shows it in the side panel, and the movie is opened from the video', async ({ page, request }) => {
+  const as = (x: object) => ({ ...x, path: 'videos/default/clip.webm', file: '/clip.webm' });  // the tests' library has no video: its first picture as one
+  await page.route(/\/api\/images\?/, async r => { const a = await r.fetch(), body = await a.json(); if (body.items?.[0]) body.items[0] = as(body.items[0]); await r.fulfill({ response: a, json: body }); });
+  const video = (await (await request.get('/api/images?limit=1')).json()).items[0];
+  const m = await (await request.post('/api/x/movies/movies', { data: { title: 'Made' } })).json();
+  try {
+    const saved = await (await request.put(`/api/x/movies/movies/${m.id}`, { data: { ...m, scenes: [{ place: 'A road', shots: [{ text: 'A car passes.' }] }] } })).json();
+    await page.route(new RegExp(`/api/x/movies/movies/${m.id}$`), r => r.fulfill({ json: { ...saved, to_make: 0, scenes: [{ ...saved.scenes[0], state: 'done', problem: null, video: { id: video.id, thumb: video.thumb, file: video.file } }] } }));
+    await page.route(/\/api\/x\/movies\/videos$/, r => r.fulfill({ json: { [video.id]: m.id } }));
+    await page.goto('/#tab=gallery');
+    const menu = async () => { await page.keyboard.press('Escape'); await page.locator('[data-gallery] [data-i="0"]').click({ button: 'right' }); return page.getByRole('menuitem', { name: 'Open its movie' }); };
+    await expect(async () => { await expect(await menu()).toBeVisible({ timeout: 500 }); }).toPass();
+    await page.getByRole('menuitem', { name: 'Open its movie' }).click();
+    await page.getByRole('button', { name: "Scene 1's video" }).click();
+    await expect(page.getByRole('complementary', { name: 'Details' })).toContainText('Full graph');
+    await expect(page.locator('[data-scene="1"]')).toBeVisible();
+  } finally { await request.delete(`/api/x/movies/movies/${m.id}`); }
+});

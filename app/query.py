@@ -70,7 +70,7 @@ def parse_made(spec: str) -> tuple[float, float] | None:
 # a card needs only these; prompts, the graph and file details load when an image is opened
 def card_cols() -> str:
     return ("id, sha256, family, path, width, height, duration, gen_w, gen_h, model, loras_json, seed, steps, cfg, sampler, scheduler, prompt_hash, has_meta, parse_error, trashed, "
-            f"coalesce({MINE}, 0) AS stars, {auto_sql()} AS auto, {AUTO_STATE} AS auto_state, {EXTENDED_FROM} AS extended_from, {APPLIED_FROM} AS applied_from, {APPLIED_WITH} AS applied_with, {FILM} AS film" + attribute_cols())
+            f"coalesce({MINE}, 0) AS stars, {auto_sql()} AS auto, {AUTO_STATE} AS auto_state, {EXTENDED_FROM} AS extended_from, {APPLIED_FROM} AS applied_from, {APPLIED_WITH} AS applied_with" + attribute_cols())
 
 
 # a video made by extending another: the version before its last extension (an artifact of its job), so its menu
@@ -84,9 +84,6 @@ EXTENDED_FROM = ("(SELECT x.id FROM artifacts x WHERE x.job = images.job AND x.k
 APPLIED_FROM = ("(SELECT x.id FROM artifacts x WHERE x.job = images.job AND x.kind = 'original' "
                 "AND EXISTS (SELECT 1 FROM submissions sb WHERE sb.prompt_id = images.job AND sb.kind = 'apply') "
                 "ORDER BY x.ord, x.id LIMIT 1)")
-# the film a video is, or is a scene of (films.py), so its menu opens the script
-FILM = ("coalesce((SELECT f.id FROM films f WHERE f.video = images.id), "
-        "(SELECT s.film FROM film_scenes s WHERE s.job = images.job))")
 APPLIED_WITH = "(SELECT sb.what FROM submissions sb WHERE sb.prompt_id = images.job AND sb.kind IN ('apply', 'extend') LIMIT 1)"
 
 
@@ -113,7 +110,7 @@ def card(r, aliases: dict, prompt_aliases: dict, groups: dict) -> dict:
     attrs = {a.id: v for a in attributes.all() if a.hooks.read for v in [a.hooks.read(a, r)] if v is not None}
     job = placeholders.job_of(r["sha256"])  # not generated yet: its job's
     return {"attrs": attrs, **({"making": job} if job else {}),
-        "id": r["id"], "v": r["sha256"][:12], "extended_from": r["extended_from"], "applied_from": r["applied_from"], "applied_with": r["applied_with"], "film": r["film"], "thumb": "" if job else db.media_url("thumb", r["id"], r["sha256"]),
+        "id": r["id"], "v": r["sha256"][:12], "extended_from": r["extended_from"], "applied_from": r["applied_from"], "applied_with": r["applied_with"], "thumb": "" if job else db.media_url("thumb", r["id"], r["sha256"]),
         "file": "" if job else db.media_url("file", r["id"], r["sha256"]),
         "path": rel(r["path"]), "width": r["width"], "height": r["height"],
         "duration": r["duration"] if "duration" in r.keys() and r["duration"] and r["duration"] > 0 else None, "made_size": [r["gen_w"], r["gen_h"]] if r["gen_w"] and r["gen_h"] else None,

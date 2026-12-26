@@ -41,8 +41,6 @@ export type Fact = S['Fact'];
 export type ApplySetting = S['ApplySetting'];
 export type ApplySettings = S['ApplySettings'];
 /** A script of several scenes (app/films.py). */
-export type Film = S['Film'];
-export type FilmScene = S['FilmScene'];
 export type PrefLora = S['PrefLora'];
 export type EnhanceSampling = S['EnhanceSampling'];
 export type ComfyOptions = S['ComfyOptions'];

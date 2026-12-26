@@ -94,6 +94,9 @@ def run(d: Path, id: str) -> ModuleType | None:
     path, name = _entry(d), f"{CODE}.{id}"
     if path is None:
         return None
+    if CODE not in sys.modules:  # the package they are all in: a package's own files import each other through it
+        sys.modules[CODE] = ModuleType(CODE)
+        sys.modules[CODE].__path__ = []  # type: ignore[attr-defined]
     spec = importlib.util.spec_from_file_location(name, path, submodule_search_locations=[str(path.parent)] if path.name == "__init__.py" else None)
     mod = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
     sys.modules[name] = mod

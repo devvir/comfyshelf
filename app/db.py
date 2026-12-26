@@ -177,38 +177,6 @@ CREATE TABLE IF NOT EXISTS orders (   -- what was asked for many files at once (
   created_at REAL
 );
 
-CREATE TABLE IF NOT EXISTS films (   -- videos of several scenes with the same characters: the script (films.py)
-  id         INTEGER PRIMARY KEY,
-  profile    INTEGER NOT NULL,             -- the space it is in
-  user       INTEGER,                      -- who wrote it (users.id): it is joined as theirs
-  title      TEXT NOT NULL DEFAULT '',
-  path       TEXT NOT NULL,                -- the template its scenes are made with
-  pictures   TEXT NOT NULL,                -- the pictures of its characters and places, in order (images.id, JSON)
-  common     TEXT NOT NULL DEFAULT '',     -- said of every scene
-  music      INTEGER NOT NULL DEFAULT 0,   -- its scenes may have music of their own
-  settings   TEXT NOT NULL DEFAULT '{}',   -- the template's settings changed (JSON)
-  keep       INTEGER NOT NULL DEFAULT 0,   -- the film as it was stays in the gallery when it is joined again
-  video      INTEGER,                      -- the film, as last joined (images.id)
-  joined     TEXT,                         -- the scenes' videos it was last joined from (their hashes, JSON)
-  error      TEXT,                         -- why it could not be joined
-  created_at REAL,
-  changed_at REAL
-);
-CREATE TABLE IF NOT EXISTS film_scenes (
-  id      INTEGER PRIMARY KEY,
-  film    INTEGER NOT NULL,
-  n       INTEGER NOT NULL,                -- its place in the film, from 1
-  prompt  TEXT NOT NULL,
-  seconds REAL NOT NULL,
-  seed    INTEGER NOT NULL,
-  mark    TEXT,                            -- what its video depends on, as a fingerprint: changed, it is made again
-  job     TEXT,                            -- the job that makes it (queue.id), which its video names too (images.job)
-  error   TEXT                             -- why it could not be queued
-);
-CREATE INDEX IF NOT EXISTS ix_film_scenes ON film_scenes(film, n);
-CREATE INDEX IF NOT EXISTS ix_film_scenes_job ON film_scenes(job);
-CREATE INDEX IF NOT EXISTS ix_films_video ON films(video);
-
 CREATE TABLE IF NOT EXISTS submissions (   -- jobs sent to ComfyUI
   id         INTEGER PRIMARY KEY,
   prompt_id  TEXT,                         -- ComfyUI's id

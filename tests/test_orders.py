@@ -96,7 +96,7 @@ def test_asking_for_many_files_is_a_put_whatever_is_asked(app, monkeypatch):
             assert took < 1.0, (path, took)
     assert _line() == [] and orders.left(db.connect()) == 10 * len(requests)
     every = {m_.name for m_ in __import__("pkgutil").iter_modules(orders.__path__)}
-    assert {r[0] for r in db.connect().execute("SELECT kind FROM orders")} == every - {"scene"}  # every kind there is (a film's scenes: test_films.py)
+    assert {r[0] for r in db.connect().execute("SELECT kind FROM orders")} == every  # every kind there is
     assert c.get("/api/comfy/status").json()["adding"] == 10 * len(requests)
     assert c.post("/api/queue/adding/stop").json() == {"stopped": 10 * len(requests)}
     assert _finish() == 0 and _line() == []
