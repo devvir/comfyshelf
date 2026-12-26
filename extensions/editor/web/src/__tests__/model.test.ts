@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fraction, mediaName, sourceAt, timecode } from '../model';
+import { fraction, mediaName, sourceAt, timecode, colour, colourOf, frameOf } from '../model';
 import { clip } from './fixtures';
 
 describe('readings of the project', () => {
@@ -22,4 +22,14 @@ describe('readings of the project', () => {
     expect(fraction(2)).toBe('2/1');
     expect(mediaName('library:edits/My trip.mp4')).toBe('My trip.mp4');
   });
+});
+
+it('reads a time as it is typed', () => {
+  expect(['5', '1:05', '1:05.12', '1:00:00', ' 2.03 ', '0:01,04'].map((t) => frameOf(t, 30))).toEqual([150, 1950, 1962, 108000, 63, 34]);
+  expect(['', 'x', '1:', '-3', '1:2:3:4'].map((t) => frameOf(t, 30))).toEqual([null, null, null, null, null]);
+});
+it('a plain colour is media of its own', () => {
+  expect(colour('#ff8800', 0.5)).toBe('color:#ff880080');
+  expect(colourOf('color:#ff880000')).toEqual({ colour: '#ff8800', solid: 0 });
+  expect([colourOf('color:#ff8800')?.solid, colourOf('output:a.mp4')]).toEqual([1, null]);
 });

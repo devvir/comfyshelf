@@ -3,6 +3,7 @@
 // here: the page's React and the 'comfyshelf' module, so there is one of each.
 import * as React from 'react';
 import * as jsx from 'react/jsx-runtime';
+import * as dom from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { client, ok } from '../api/client';
 import { queryClient } from '../api/queries';
@@ -18,7 +19,7 @@ export type Extension = components['schemas']['Extension'];
 
 declare global { interface Window { ComfyShelf?: unknown } }
 const NONE: string[] = [];
-window.ComfyShelf = { React, jsx, app, ui: app, version: 1,
+window.ComfyShelf = { React, jsx, dom, app, ui: app, version: 1,
   // for the look of a filter (docs/dev/extensions.md): its picked values, and the sidebar's class names
   api: { usePicked: (key: string) => useUi(u => u.f[key]) ?? NONE, setPicked: setSel, css } };
 

@@ -1,5 +1,6 @@
 // Built from page/ (npm run extensions in web/). Change that, not this.
-import { API, ApiError, Client, pickMedia, require__given_comfyshelf, require__given_react, require_jsx_runtime } from "./shared-D77wXXiP.js";
+import { __commonJSMin } from "./rolldown-runtime-CIef-jNj.js";
+import { API, ApiError, Client, pickMedia, require__given_comfyshelf, require__given_react, require_jsx_runtime } from "./shared-ConyuCd7.js";
 // ../extensions/editor/web/src/host.ts
 var import__given_react = require__given_react();
 var import__given_comfyshelf = require__given_comfyshelf();
@@ -34,6 +35,20 @@ function timecode(frame, rate) {
 	const s = whole % 60;
 	return `${m}:${String(s).padStart(2, "0")}.${String(f).padStart(2, "0")}`;
 }
+/** The frame a typed time is: "5" (seconds), "1:05", "1:00:05", each with frames after a dot. None when it is no time. */
+function frameOf(text, rate) {
+	const m = /^\s*(?:(?:(\d+):)?(\d+):)?(\d+)(?:[.,](\d+))?\s*$/.exec(text);
+	return m ? Math.ceil((Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3])) * rate - 1e-6) + Number(m[4] ?? 0) : null;
+}
+/** A plain colour as media: "color:#rrggbbaa". solid: how much of what is under it is hidden, 0 to 1. */
+function colourOf(media) {
+	const m = /^color:(#[0-9a-f]{6})([0-9a-f]{2})?$/.exec(media);
+	return m ? {
+		colour: m[1],
+		solid: m[2] ? parseInt(m[2], 16) / 255 : 1
+	} : null;
+}
+var colour = (c, solid) => `color:${c}${Math.round(solid * 255).toString(16).padStart(2, "0")}`;
 function findClip(p, id) {
 	for (const track of p.tracks) {
 		const clip = track.clips.find((c) => c.id === id);
@@ -86,6 +101,8 @@ var INITIAL = {
 	playhead: 0,
 	playing: false,
 	copied: [],
+	tool: "select",
+	pickingSound: null,
 	zoom: 60,
 	ripple: true,
 	snap: true,
@@ -147,6 +164,410 @@ function clipAt(t, frame) {
 	const hits = t.clips.filter((c) => c.start < frame && frame < c.start + c.length);
 	return hits[hits.length - 1];
 }
+/** What a clip goes by: its source's name, or for a plain colour the text on it. */
+function clipName(c, host) {
+	if (!colourOf(c.media)) return host.mediaName?.(c.media) ?? mediaName(c.media);
+	return String(c.effects.find((x) => x.kind === "text")?.params.text ?? "").trim().split("\n")[0] || "Colour";
+}
+/** What makes a clip appear and go: its Fade, or on a title the text's own, which lets the video under it show. */
+function fadeOf(c) {
+	return colourOf(c.media) && c.effects.find((x) => x.kind === "text") || c.effects.find((x) => x.kind === "fade");
+}
+/** The tracks as they are listed: the video ones, the one drawn over the others first, then the sound. */
+function asShown(p) {
+	return [...p.tracks.filter((t) => t.kind === "video").reverse(), ...p.tracks.filter((t) => t.kind === "audio")];
+}
+/** The tracks of a kind with nothing on them between two frames, bottom first. */
+function withRoom(p, kind, from, to) {
+	return p.tracks.filter((t) => t.kind === kind && !t.clips.some((c) => c.start < to && c.start + c.length > from));
+}
+// ../extensions/editor/web/src/state/commands.ts
+/** An id made in the page, so a batch can refer to what it creates (the server checks it is unique). */
+function newId(prefix) {
+	return `${prefix}_${crypto.getRandomValues(/* @__PURE__ */ new Uint32Array(2)).join("").slice(0, 12)}`;
+}
+function canSplit(e) {
+	const s = e.store.get();
+	return !!s.shown?.tracks.some((t) => clipAt(t, s.playhead));
+}
+/** Splits at the playhead: the selected clips under it, or every clip under it when none is selected. */
+function split(e) {
+	const s = e.store.get();
+	if (!s.shown) return;
+	const chosen = new Set(s.selection.clips);
+	const under = s.shown.tracks.map((t) => clipAt(t, s.playhead)).filter((c) => c && (!chosen.size || chosen.has(c.id)));
+	if (!under.length) return e.actions.say("There is no clip under the playhead to split.");
+	e.actions.edit(under.map((c) => ({
+		edit: "split",
+		clip: c.id,
+		at: s.playhead
+	})), "Split");
+}
+/** The video clip whose frame Freeze would hold: a selected one under the playhead, else the topmost one there. */
+function freezable(e) {
+	const s = e.store.get();
+	if (!s.shown) return null;
+	const chosen = new Set(s.selection.clips);
+	const under = s.shown.tracks.filter((t) => t.kind === "video").map((t) => clipOn(t, s.playhead)).filter((c) => c && c.facts.kind === "video" && num(c.speed) !== 0);
+	return under.find((c) => chosen.has(c.id)) ?? under[under.length - 1] ?? null;
+}
+/** Holds the frame under the playhead for two seconds, then plays on. Later clips on that track move along. */
+function freeze(e) {
+	const c = freezable(e);
+	if (!c) return e.actions.say("There is no video clip under the playhead to freeze.");
+	const s = e.store.get();
+	e.actions.edit([{
+		edit: "freeze",
+		clip: c.id,
+		at: s.playhead,
+		length: Math.round(2 * rateOf(s.shown)),
+		id: newId("clip")
+	}]);
+}
+function remove(e) {
+	const s = e.store.get();
+	const chosen = selectedClips(s).map((x) => x.clip.id);
+	if (s.selection.transition) e.actions.edit([{
+		edit: "remove_transition",
+		transition: s.selection.transition
+	}]);
+	else if (chosen.length) e.actions.edit([{
+		edit: "delete",
+		clips: chosen,
+		ripple: s.ripple
+	}]);
+	else return;
+	e.store.set({ selection: {
+		clips: [],
+		transition: null
+	} });
+}
+/** Two selected clips that touch on a track: blends the first into the second over half a second. */
+function addTransition(e) {
+	const pair = touchingPair(e);
+	if (!pair) return e.actions.say("Select two clips that touch on a track to put a transition between them.");
+	const s = e.store.get();
+	const half = Math.max(1, Math.round(rateOf(s.shown) / 2));
+	const length = Math.min(half, pair[0].length, pair[1].length);
+	e.actions.edit([{
+		edit: "add_transition",
+		left: pair[0].id,
+		right: pair[1].id,
+		length,
+		kind: s.caps?.transitions[0]?.name ?? "dissolve"
+	}]);
+}
+function touchingPair(e) {
+	const picked = selectedClips(e.store.get());
+	if (picked.length !== 2 || picked[0].track.id !== picked[1].track.id) return null;
+	const [a, b] = [picked[0].clip, picked[1].clip].sort((x, y) => x.start - y.start);
+	return b.start === a.start + a.length && !picked[0].track.transitions.some((t) => t.left === a.id && t.right === b.id) ? [a, b] : null;
+}
+function join(e) {
+	const pair = touchingPair(e);
+	if (!pair) return;
+	e.actions.edit([{
+		edit: "join",
+		left: pair[0].id,
+		right: pair[1].id
+	}]);
+	e.store.set({ selection: {
+		clips: [pair[0].id],
+		transition: null
+	} });
+}
+/** Adds media from the host's library at the playhead: pictures and videos on the first video track, sound on the
+* first audio track; a track of the right kind is added when there is none. */
+async function addMedia(e) {
+	if (!e.host.pickMedia) return;
+	const picked = await e.host.pickMedia("any", true);
+	const s = e.store.get();
+	if (!picked.length || !s.shown) return;
+	const facts = await Promise.all(picked.map((m) => e.client.facts(m)));
+	const edits = [];
+	let at = s.playhead;
+	const tracks = [...s.shown.tracks];
+	for (const [i, media] of picked.entries()) {
+		const kind = facts[i].kind === "audio" ? "audio" : "video";
+		let track = tracks.find((t) => t.kind === kind);
+		if (!track) {
+			const id = newId("track");
+			edits.push({
+				edit: "add_track",
+				kind,
+				id
+			});
+			track = {
+				id,
+				kind,
+				clips: [],
+				transitions: [],
+				muted: false,
+				hidden: false
+			};
+			tracks.push(track);
+		}
+		const id = newId("clip");
+		edits.push({
+			edit: "insert",
+			track: track.id,
+			media,
+			facts: facts[i],
+			at,
+			id
+		});
+		const length = facts[i].duration ? Math.floor(num(facts[i].duration) * rateOf(s.shown)) : 5 * Math.round(rateOf(s.shown));
+		at += length;
+	}
+	e.actions.edit(edits, picked.length > 1 ? `Add ${picked.length} clips` : `Add ${e.host.mediaName?.(picked[0]) ?? mediaName(picked[0])}`);
+}
+function addTrack(e, kind) {
+	e.actions.edit([{
+		edit: "add_track",
+		kind
+	}]);
+}
+function step(e, frames) {
+	const s = e.store.get();
+	const end = Math.max(0, (s.doc?.duration ?? 1) - 1);
+	e.store.set({
+		playhead: Math.min(end, Math.max(0, s.playhead + frames)),
+		playing: false
+	});
+}
+function seek(e, frame) {
+	const end = Math.max(0, (e.store.get().doc?.duration ?? 1) - 1);
+	e.store.set({ playhead: Math.min(end, Math.max(0, Math.round(frame))) });
+}
+function playPause(e) {
+	e.store.set((s) => ({ playing: !s.playing && (s.doc?.duration ?? 0) > 0 }));
+}
+function zoom(e, factor) {
+	e.store.set((s) => ({ zoom: Math.min(1200, Math.max(2, s.zoom * factor)) }));
+}
+/** The selected clips kept to paste, as they are now: they can be deleted meanwhile. */
+function copy(e) {
+	const picked = selectedClips(e.store.get());
+	if (picked.length) e.store.set({ copied: picked.map(({ track, clip }) => ({
+		track: track.id,
+		kind: track.kind,
+		clip
+	})) });
+}
+function cut(e) {
+	if (!selectedClips(e.store.get()).length) return;
+	copy(e);
+	remove(e);
+}
+/** What was copied, put at a frame: on the tracks it came from, or the first of their kind when those are gone. */
+function paste(e, at = e.store.get().playhead) {
+	const s = e.store.get();
+	if (!s.shown || !s.copied.length) return;
+	const edits = [];
+	const made = /* @__PURE__ */ new Map();
+	const trackFor = (kind, wanted) => {
+		const there = s.shown.tracks.find((t) => t.id === wanted) ?? s.shown.tracks.find((t) => t.kind === kind);
+		if (there) return there.id;
+		if (!made.has(kind)) {
+			made.set(kind, newId("track"));
+			edits.push({
+				edit: "add_track",
+				kind,
+				id: made.get(kind)
+			});
+		}
+		return made.get(kind);
+	};
+	const clips = s.copied.map((x) => ({
+		track: trackFor(x.kind, x.track),
+		clip: {
+			...x.clip,
+			id: newId("clip")
+		}
+	}));
+	edits.push({
+		edit: "paste",
+		clips,
+		at
+	});
+	e.actions.edit(edits, "Paste");
+	e.store.set({ selection: {
+		clips: clips.map((x) => x.clip.id),
+		transition: null
+	} });
+}
+/** The selected clips again, right after them. What was copied before stays copied. */
+function duplicate(e) {
+	const { copied } = e.store.get();
+	const picked = selectedClips(e.store.get());
+	if (!picked.length) return;
+	copy(e);
+	paste(e, Math.max(...picked.map((x) => x.clip.start + x.clip.length)));
+	e.store.set({ copied });
+}
+/** A clip's own sound off, or on again. */
+function silence(e, clip, silent) {
+	e.actions.edit([{
+		edit: "silence",
+		clip,
+		silent
+	}], silent ? "Mute" : "Turn the sound on");
+}
+function separateSound(e, clip) {
+	const id = newId("clip");
+	e.actions.edit([{
+		edit: "separate_sound",
+		clip,
+		id
+	}]);
+	e.store.set({ selection: {
+		clips: [id],
+		transition: null
+	} });
+}
+/** To the nearest cut before the playhead, or after it. */
+function toCut(e, way) {
+	const s = e.store.get();
+	const cuts = [...new Set(s.shown?.tracks.flatMap((t) => t.clips.flatMap((c) => [c.start, c.start + c.length])) ?? [])].sort((a, b) => a - b);
+	const to = way > 0 ? cuts.find((x) => x > s.playhead) : cuts.findLast((x) => x < s.playhead);
+	e.store.set({ playing: false });
+	if (to != null) seek(e, to);
+}
+/** One of the sounds the editor keeps, chosen by the person; none when they close the list. */
+function pickSound(e) {
+	return new Promise((done) => e.store.set({
+		pickingSound: done,
+		playing: false
+	}));
+}
+/** Music from the playhead on, over the video that is there: on an audio track with room, or a new one, and no longer than
+* the video. */
+async function addSound(e) {
+	const media = await pickSound(e);
+	const p = e.store.get().shown;
+	if (!media || !p) return;
+	let facts;
+	try {
+		facts = await e.client.facts(media);
+	} catch (err) {
+		return e.actions.say(err instanceof Error ? err.message : String(err), "error");
+	}
+	const { doc, playhead } = e.store.get();
+	const whole = Math.max(1, Math.floor(num(facts.duration) * rateOf(p)));
+	const left = (doc?.duration ?? 0) - playhead;
+	const at = left > 1 ? playhead : doc?.duration ?? 0;
+	const length = left > 1 ? Math.min(whole, left) : whole;
+	const edits = [];
+	let track = withRoom(p, "audio", at, at + length)[0]?.id;
+	if (!track) edits.push({
+		edit: "add_track",
+		kind: "audio",
+		id: track = newId("track")
+	});
+	const id = newId("clip");
+	edits.push({
+		edit: "insert",
+		track,
+		media,
+		facts,
+		at,
+		length,
+		id
+	});
+	e.actions.edit(edits, `Add ${mediaName(media)}`);
+	e.store.set({ selection: {
+		clips: [id],
+		transition: null
+	} });
+}
+/** Text over the video from the playhead on, for four seconds: on a track above all there is then, or a new one. */
+function addTitle(e) {
+	const { shown: p, playhead: at } = e.store.get();
+	if (!p) return;
+	const length = Math.round(4 * rateOf(p));
+	const busy = p.tracks.findLastIndex((t) => t.kind === "video" && t.clips.some((c) => c.start < at + length && c.start + c.length > at));
+	const edits = [];
+	let track = withRoom(p, "video", at, at + length).find((t) => p.tracks.indexOf(t) > busy)?.id;
+	if (!track) edits.push({
+		edit: "add_track",
+		kind: "video",
+		id: track = newId("track")
+	});
+	const id = newId("clip");
+	edits.push({
+		edit: "insert",
+		track,
+		media: colour("#000000", 0),
+		facts: {
+			kind: "image",
+			duration: null,
+			rate: null,
+			width: 0,
+			height: 0,
+			has_audio: false
+		},
+		at,
+		length,
+		id
+	}, {
+		edit: "add_effect",
+		clip: id,
+		kind: "text",
+		params: {
+			text: "Title",
+			place: "Middle",
+			size: 12
+		}
+	});
+	e.actions.edit(edits, "Add a title");
+	e.store.set({
+		selection: {
+			clips: [id],
+			transition: null
+		},
+		playing: false
+	});
+}
+/** How long a clip takes to appear, or to go, in seconds. 0 at both ends: it does not fade. */
+function setFade(e, clip, side, seconds) {
+	const p = e.store.get().shown;
+	const c = p && findClip(p, clip)?.clip;
+	const fade = c && fadeOf(c);
+	const other = side === "fade_in" ? "fade_out" : "fade_in";
+	if (!fade) e.actions.edit([{
+		edit: "add_effect",
+		clip,
+		kind: "fade",
+		params: { [side]: seconds }
+	}], "Fade");
+	else if (fade.kind === "fade" && !seconds && !Number(fade.params[other] ?? 0)) e.actions.edit([{
+		edit: "remove_effect",
+		clip,
+		effect: fade.id
+	}], "Fade");
+	else e.actions.edit([{
+		edit: "set_effect",
+		clip,
+		effect: fade.id,
+		params: { [side]: seconds }
+	}], "Fade");
+}
+function toggleCut(e) {
+	e.store.set((s) => ({ tool: s.tool === "cut" ? "select" : "cut" }));
+}
+/** A track in the place of the one listed over it (-1) or under it (1), among those of its kind. */
+function moveTrack(e, track, way) {
+	const p = e.store.get().shown;
+	if (!p) return;
+	const order = asShown(p);
+	const at = order.findIndex((t) => t.id === track);
+	const other = order[at + way];
+	if (at >= 0 && other?.kind === order[at].kind) e.actions.edit([{
+		edit: "move_track",
+		track,
+		to: p.tracks.findIndex((t) => t.id === other.id)
+	}]);
+}
 // ../extensions/editor/web/src/ui/icons.tsx
 var import_jsx_runtime = require_jsx_runtime();
 /** The editor's icons: plain strokes on a 24-unit grid, in the text colour. */
@@ -178,6 +599,7 @@ var PATHS = {
 	transition: "M4 18L20 6M4 6h7M13 18h7",
 	freeze: "M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10M9 4l3 2 3-2M9 20l3-2 3 2",
 	camera: "M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 100 7 3.5 3.5 0 000-7z",
+	more: "M5 12h.01M12 12h.01M19 12h.01",
 	copy: "M9 9h11v11H9zM5 15H4V4h11v1",
 	paste: "M9 4h6v3H9zM9 5H6v15h12V5h-3M9 12h6M9 16h4",
 	prevCut: "M5 5v14M19 6l-6 6 6 6",
@@ -217,6 +639,34 @@ function Button({ icon, children, tip, onClick, disabled, busy, tone = "plain", 
 		"data-tip": tip,
 		"aria-busy": busy,
 		children: [icon && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, { name: icon }), children && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children })]
+	});
+}
+// ../extensions/editor/web/src/ui/ColorField.tsx
+/** A colour (#rrggbb) from the browser's picker. The field follows the picker as it moves; the colour is taken when
+* the picker closes, so one choice is one change. */
+function ColorField({ label, tip, value, onChange }) {
+	const [shown, setShown] = (0, import__given_react.useState)(value);
+	const ref = (0, import__given_react.useRef)(null);
+	(0, import__given_react.useEffect)(() => setShown(value), [value]);
+	(0, import__given_react.useEffect)(() => {
+		const input = ref.current;
+		if (!input) return;
+		const taken = () => {
+			if (input.value !== value) onChange(input.value);
+		};
+		input.addEventListener("change", taken);
+		return () => input.removeEventListener("change", taken);
+	}, [value, onChange]);
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+		className: "reel-field",
+		"data-tip": tip,
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: label }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+			ref,
+			type: "color",
+			className: "reel-color",
+			value: shown,
+			onChange: (e) => setShown(e.target.value)
+		})]
 	});
 }
 // ../extensions/editor/web/src/ui/NumberField.tsx
@@ -318,34 +768,6 @@ function Toggle({ label, tip, value, onChange, disabled }) {
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: label })
 		]
-	});
-}
-// ../extensions/editor/web/src/ui/ColorField.tsx
-/** A colour (#rrggbb) from the browser's picker. The field follows the picker as it moves; the colour is taken when
-* the picker closes, so one choice is one change. */
-function ColorField({ label, tip, value, onChange }) {
-	const [shown, setShown] = (0, import__given_react.useState)(value);
-	const ref = (0, import__given_react.useRef)(null);
-	(0, import__given_react.useEffect)(() => setShown(value), [value]);
-	(0, import__given_react.useEffect)(() => {
-		const input = ref.current;
-		if (!input) return;
-		const taken = () => {
-			if (input.value !== value) onChange(input.value);
-		};
-		input.addEventListener("change", taken);
-		return () => input.removeEventListener("change", taken);
-	}, [value, onChange]);
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
-		className: "reel-field",
-		"data-tip": tip,
-		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: label }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-			ref,
-			type: "color",
-			className: "reel-color",
-			value: shown,
-			onChange: (e) => setShown(e.target.value)
-		})]
 	});
 }
 // ../extensions/editor/web/src/ui/TextArea.tsx
@@ -520,7 +942,14 @@ function ClipPanel({ id }) {
 	]);
 	if (!clip || !track) return null;
 	const speed = num(clip.speed);
-	const name = e.host.mediaName?.(clip.media) ?? mediaName(clip.media);
+	const name = clipName(clip, e.host);
+	const plain = colourOf(clip.media);
+	const paint = (c, solid) => e.actions.edit([{
+		edit: "replace",
+		clip: clip.id,
+		media: colour(c, solid),
+		facts: clip.facts
+	}], "Background");
 	const fits = (applies) => applies === "any" || (applies === "video" ? track.kind === "video" && clip.facts.kind !== "audio" : clip.facts.has_audio);
 	const picks = e.host.picks ?? [
 		"video",
@@ -532,7 +961,7 @@ function ClipPanel({ id }) {
 	const from = num(clip.source_in);
 	const span = clip.length * speed / rate;
 	const replace = async () => {
-		const [media] = await e.host.pickMedia?.(track.kind === "audio" ? "audio" : "any", false) ?? [];
+		const media = track.kind === "audio" ? await pickSound(e) : (await e.host.pickMedia?.("any", false))?.[0];
 		if (media) e.actions.edit([{
 			edit: "replace",
 			clip: clip.id,
@@ -552,18 +981,38 @@ function ClipPanel({ id }) {
 		className: "reel-panel",
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
-				title: clip.media,
+				title: plain ? void 0 : clip.media,
 				children: name
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
 				className: "reel-dim",
 				children: [
 					timecode(clip.length, rate),
-					" on the timeline · ",
-					speed === 0 ? `held frame at ${timecode(Math.round(from * rate), rate)}` : `source ${timecode(Math.round(from * rate), rate)} to ${timecode(Math.round((from + span) * rate), rate)}`
+					" on the timeline",
+					!plain && " · ",
+					plain ? null : speed === 0 ? `held frame at ${timecode(Math.round(from * rate), rate)}` : `source ${timecode(Math.round(from * rate), rate)} to ${timecode(Math.round((from + span) * rate), rate)}`
 				]
 			}),
-			speed !== 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			plain && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Toggle, {
+				label: "Background",
+				tip: "Fills the picture with a colour behind the text. Off: the video under it is seen.",
+				value: plain.solid > 0,
+				onChange: (v) => paint(plain.colour, v ? 1 : 0)
+			}), plain.solid > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ColorField, {
+				label: "Colour",
+				tip: "The colour of the background.",
+				value: plain.colour,
+				onChange: (c) => paint(c, plain.solid)
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Slider, {
+				label: "Opacity",
+				tip: "Percent. Lower lets the video under it show through.",
+				value: Math.round(plain.solid * 100),
+				min: 1,
+				max: 100,
+				step: 1,
+				onChange: (v) => paint(plain.colour, v / 100)
+			})] })] }),
+			speed !== 0 && !plain && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "reel-speeds",
 				role: "group",
 				"aria-label": "Speed",
@@ -603,7 +1052,7 @@ function ClipPanel({ id }) {
 			})] }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				className: "reel-row-buttons",
-				children: e.host.pickMedia && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+				children: !plain && (e.host.pickMedia || track.kind === "audio") && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
 					tip: "Show other media in this clip's place",
 					onClick: () => void replace(),
 					children: "Replace…"
@@ -1001,6 +1450,29 @@ var PREDICT = {
 			}))
 		};
 	},
+	replace: (e) => (p) => ({
+		...p,
+		tracks: p.tracks.map((t) => ({
+			...t,
+			clips: t.clips.map((c) => c.id === e.clip ? {
+				...c,
+				media: e.media,
+				...e.facts ? { facts: e.facts } : {}
+			} : c)
+		}))
+	}),
+	move_track: (e) => (p) => {
+		const t = p.tracks.find((x) => x.id === e.track);
+		const rest = p.tracks.filter((x) => x.id !== e.track);
+		return t ? {
+			...p,
+			tracks: [
+				...rest.slice(0, e.to),
+				t,
+				...rest.slice(e.to)
+			]
+		} : p;
+	},
 	silence: (e) => (p) => ({
 		...p,
 		tracks: p.tracks.map((t) => ({
@@ -1160,258 +1632,6 @@ var Actions = class {
 		}
 	}
 };
-// ../extensions/editor/web/src/state/commands.ts
-/** An id made in the page, so a batch can refer to what it creates (the server checks it is unique). */
-function newId(prefix) {
-	return `${prefix}_${crypto.getRandomValues(/* @__PURE__ */ new Uint32Array(2)).join("").slice(0, 12)}`;
-}
-function canSplit(e) {
-	const s = e.store.get();
-	return !!s.shown?.tracks.some((t) => clipAt(t, s.playhead));
-}
-/** Splits at the playhead: the selected clips under it, or every clip under it when none is selected. */
-function split(e) {
-	const s = e.store.get();
-	if (!s.shown) return;
-	const chosen = new Set(s.selection.clips);
-	const under = s.shown.tracks.map((t) => clipAt(t, s.playhead)).filter((c) => c && (!chosen.size || chosen.has(c.id)));
-	if (!under.length) return e.actions.say("There is no clip under the playhead to split.");
-	e.actions.edit(under.map((c) => ({
-		edit: "split",
-		clip: c.id,
-		at: s.playhead
-	})), "Split");
-}
-/** The video clip whose frame Freeze would hold: a selected one under the playhead, else the topmost one there. */
-function freezable(e) {
-	const s = e.store.get();
-	if (!s.shown) return null;
-	const chosen = new Set(s.selection.clips);
-	const under = s.shown.tracks.filter((t) => t.kind === "video").map((t) => clipOn(t, s.playhead)).filter((c) => c && c.facts.kind === "video" && num(c.speed) !== 0);
-	return under.find((c) => chosen.has(c.id)) ?? under[under.length - 1] ?? null;
-}
-/** Holds the frame under the playhead for two seconds, then plays on. Later clips on that track move along. */
-function freeze(e) {
-	const c = freezable(e);
-	if (!c) return e.actions.say("There is no video clip under the playhead to freeze.");
-	const s = e.store.get();
-	e.actions.edit([{
-		edit: "freeze",
-		clip: c.id,
-		at: s.playhead,
-		length: Math.round(2 * rateOf(s.shown)),
-		id: newId("clip")
-	}]);
-}
-function remove(e) {
-	const s = e.store.get();
-	const chosen = selectedClips(s).map((x) => x.clip.id);
-	if (s.selection.transition) e.actions.edit([{
-		edit: "remove_transition",
-		transition: s.selection.transition
-	}]);
-	else if (chosen.length) e.actions.edit([{
-		edit: "delete",
-		clips: chosen,
-		ripple: s.ripple
-	}]);
-	else return;
-	e.store.set({ selection: {
-		clips: [],
-		transition: null
-	} });
-}
-/** Two selected clips that touch on a track: blends the first into the second over half a second. */
-function addTransition(e) {
-	const pair = touchingPair(e);
-	if (!pair) return e.actions.say("Select two clips that touch on a track to put a transition between them.");
-	const s = e.store.get();
-	const half = Math.max(1, Math.round(rateOf(s.shown) / 2));
-	const length = Math.min(half, pair[0].length, pair[1].length);
-	e.actions.edit([{
-		edit: "add_transition",
-		left: pair[0].id,
-		right: pair[1].id,
-		length,
-		kind: s.caps?.transitions[0]?.name ?? "dissolve"
-	}]);
-}
-function touchingPair(e) {
-	const picked = selectedClips(e.store.get());
-	if (picked.length !== 2 || picked[0].track.id !== picked[1].track.id) return null;
-	const [a, b] = [picked[0].clip, picked[1].clip].sort((x, y) => x.start - y.start);
-	return b.start === a.start + a.length && !picked[0].track.transitions.some((t) => t.left === a.id && t.right === b.id) ? [a, b] : null;
-}
-function join(e) {
-	const pair = touchingPair(e);
-	if (!pair) return;
-	e.actions.edit([{
-		edit: "join",
-		left: pair[0].id,
-		right: pair[1].id
-	}]);
-	e.store.set({ selection: {
-		clips: [pair[0].id],
-		transition: null
-	} });
-}
-/** Adds media from the host's library at the playhead: pictures and videos on the first video track, sound on the
-* first audio track; a track of the right kind is added when there is none. */
-async function addMedia(e) {
-	if (!e.host.pickMedia) return;
-	const picked = await e.host.pickMedia("any", true);
-	const s = e.store.get();
-	if (!picked.length || !s.shown) return;
-	const facts = await Promise.all(picked.map((m) => e.client.facts(m)));
-	const edits = [];
-	let at = s.playhead;
-	const tracks = [...s.shown.tracks];
-	for (const [i, media] of picked.entries()) {
-		const kind = facts[i].kind === "audio" ? "audio" : "video";
-		let track = tracks.find((t) => t.kind === kind);
-		if (!track) {
-			const id = newId("track");
-			edits.push({
-				edit: "add_track",
-				kind,
-				id
-			});
-			track = {
-				id,
-				kind,
-				clips: [],
-				transitions: [],
-				muted: false,
-				hidden: false
-			};
-			tracks.push(track);
-		}
-		const id = newId("clip");
-		edits.push({
-			edit: "insert",
-			track: track.id,
-			media,
-			facts: facts[i],
-			at,
-			id
-		});
-		const length = facts[i].duration ? Math.floor(num(facts[i].duration) * rateOf(s.shown)) : 5 * Math.round(rateOf(s.shown));
-		at += length;
-	}
-	e.actions.edit(edits, picked.length > 1 ? `Add ${picked.length} clips` : `Add ${e.host.mediaName?.(picked[0]) ?? mediaName(picked[0])}`);
-}
-function addTrack(e, kind) {
-	e.actions.edit([{
-		edit: "add_track",
-		kind
-	}]);
-}
-function step(e, frames) {
-	const s = e.store.get();
-	const end = Math.max(0, (s.doc?.duration ?? 1) - 1);
-	e.store.set({
-		playhead: Math.min(end, Math.max(0, s.playhead + frames)),
-		playing: false
-	});
-}
-function seek(e, frame) {
-	const end = Math.max(0, (e.store.get().doc?.duration ?? 1) - 1);
-	e.store.set({ playhead: Math.min(end, Math.max(0, Math.round(frame))) });
-}
-function playPause(e) {
-	e.store.set((s) => ({ playing: !s.playing && (s.doc?.duration ?? 0) > 0 }));
-}
-function zoom(e, factor) {
-	e.store.set((s) => ({ zoom: Math.min(1200, Math.max(2, s.zoom * factor)) }));
-}
-/** The selected clips kept to paste, as they are now: they can be deleted meanwhile. */
-function copy(e) {
-	const picked = selectedClips(e.store.get());
-	if (picked.length) e.store.set({ copied: picked.map(({ track, clip }) => ({
-		track: track.id,
-		kind: track.kind,
-		clip
-	})) });
-}
-function cut(e) {
-	if (!selectedClips(e.store.get()).length) return;
-	copy(e);
-	remove(e);
-}
-/** What was copied, put at a frame: on the tracks it came from, or the first of their kind when those are gone. */
-function paste(e, at = e.store.get().playhead) {
-	const s = e.store.get();
-	if (!s.shown || !s.copied.length) return;
-	const edits = [];
-	const made = /* @__PURE__ */ new Map();
-	const trackFor = (kind, wanted) => {
-		const there = s.shown.tracks.find((t) => t.id === wanted) ?? s.shown.tracks.find((t) => t.kind === kind);
-		if (there) return there.id;
-		if (!made.has(kind)) {
-			made.set(kind, newId("track"));
-			edits.push({
-				edit: "add_track",
-				kind,
-				id: made.get(kind)
-			});
-		}
-		return made.get(kind);
-	};
-	const clips = s.copied.map((x) => ({
-		track: trackFor(x.kind, x.track),
-		clip: {
-			...x.clip,
-			id: newId("clip")
-		}
-	}));
-	edits.push({
-		edit: "paste",
-		clips,
-		at
-	});
-	e.actions.edit(edits, "Paste");
-	e.store.set({ selection: {
-		clips: clips.map((x) => x.clip.id),
-		transition: null
-	} });
-}
-/** The selected clips again, right after them. What was copied before stays copied. */
-function duplicate(e) {
-	const { copied } = e.store.get();
-	const picked = selectedClips(e.store.get());
-	if (!picked.length) return;
-	copy(e);
-	paste(e, Math.max(...picked.map((x) => x.clip.start + x.clip.length)));
-	e.store.set({ copied });
-}
-/** A clip's own sound off, or on again. */
-function silence(e, clip, silent) {
-	e.actions.edit([{
-		edit: "silence",
-		clip,
-		silent
-	}], silent ? "Mute" : "Turn the sound on");
-}
-function separateSound(e, clip) {
-	const id = newId("clip");
-	e.actions.edit([{
-		edit: "separate_sound",
-		clip,
-		id
-	}]);
-	e.store.set({ selection: {
-		clips: [id],
-		transition: null
-	} });
-}
-/** To the nearest cut before the playhead, or after it. */
-function toCut(e, way) {
-	const s = e.store.get();
-	const cuts = [...new Set(s.shown?.tracks.flatMap((t) => t.clips.flatMap((c) => [c.start, c.start + c.length])) ?? [])].sort((a, b) => a - b);
-	const to = way > 0 ? cuts.find((x) => x > s.playhead) : cuts.findLast((x) => x < s.playhead);
-	e.store.set({ playing: false });
-	if (to != null) seek(e, to);
-}
 // ../extensions/editor/web/src/state/keys.ts
 /** Keys are shortcuts for what the toolbar's buttons do, while the editor is on the page: wherever the focus is, except
 * in a field (typing is never taken) or a dialog over the page (its keys are its own). */
@@ -1437,6 +1657,11 @@ function keyHandler(e) {
 			case " ": return run(() => playPause(e));
 			case "s":
 			case "S": return run(() => split(e));
+			case "x":
+			case "X": return run(() => toggleCut(e));
+			case "Escape":
+				if (e.store.get().tool === "cut") return run(() => toggleCut(e));
+				return;
 			case "Delete":
 			case "Backspace": return run(() => remove(e));
 			case "t":
@@ -1456,8 +1681,9 @@ function keyHandler(e) {
 	};
 }
 // ../extensions/editor/web/src/ui/Menu.tsx
-/** A menu at the pointer, kept inside the window. A press anywhere else, or Escape, closes it. */
-function Menu({ at, onClose }) {
+/** A menu at the pointer, kept inside the window. A press anywhere else, or Escape, closes it. from: the button that opened
+* it, which closes it by itself. */
+function Menu({ at, onClose, from }) {
 	const box = (0, import__given_react.useRef)(null);
 	const [place, setPlace] = (0, import__given_react.useState)({
 		x: at.x,
@@ -1472,7 +1698,7 @@ function Menu({ at, onClose }) {
 	}, [at]);
 	(0, import__given_react.useEffect)(() => {
 		const away = (ev) => {
-			if (!box.current?.contains(ev.target)) onClose();
+			if (!box.current?.contains(ev.target) && !from?.current?.contains(ev.target)) onClose();
 		};
 		const key = (ev) => {
 			if (ev.key === "Escape") {
@@ -1486,7 +1712,7 @@ function Menu({ at, onClose }) {
 			document.removeEventListener("pointerdown", away, true);
 			document.removeEventListener("keydown", key, true);
 		};
-	}, [onClose]);
+	}, [onClose, from]);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 		ref: box,
 		className: "reel-menu reel-menu-at",
@@ -1510,6 +1736,99 @@ function Menu({ at, onClose }) {
 			})]
 		}, i))
 	});
+}
+// ../extensions/editor/web/src/ui/MenuButton.tsx
+var import__given_react_dom = (/* @__PURE__ */ __commonJSMin(((exports, module) => {
+	module.exports = window.ComfyShelf.dom;
+})))();
+/** A button that opens a menu under it. What the menu holds is asked as it opens. It is drawn over the whole editor, not
+* inside whatever the button is in. */
+function MenuButton({ icon, tip, items, children }) {
+	const anchor = (0, import__given_react.useRef)(null);
+	const [at, setAt] = (0, import__given_react.useState)(null);
+	const close = (0, import__given_react.useCallback)(() => setAt(null), []);
+	const open = () => {
+		const r = anchor.current.getBoundingClientRect();
+		setAt({
+			x: r.left,
+			y: r.bottom + 2,
+			items: items()
+		});
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+		className: "reel-menu-anchor",
+		ref: anchor,
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+			icon,
+			tip,
+			active: !!at,
+			onClick: () => at ? close() : open(),
+			children
+		}), at && (0, import__given_react_dom.createPortal)(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Menu, {
+			at,
+			onClose: close,
+			from: anchor
+		}), anchor.current.closest(".reel") ?? document.body)]
+	});
+}
+// ../extensions/editor/web/src/timeline/Fades.tsx
+var ROOM = 48;
+/** How the clip fades in and out, drawn over its corners, and a handle at each top corner to drag it longer. */
+function Fades({ clip, width, ppf, rate, selected }) {
+	const e = useEditor();
+	const [drag, setDrag] = (0, import__given_react.useState)(null);
+	const params = fadeOf(clip)?.params;
+	const kept = {
+		fade_in: Number(params?.fade_in ?? 0),
+		fade_out: Number(params?.fade_out ?? 0)
+	};
+	const now = drag ? {
+		...kept,
+		[drag.side]: drag.now
+	} : kept;
+	const px = (s) => Math.min(width, s * rate * ppf);
+	const handle = (side) => {
+		const start = side === "fade_in";
+		return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+			className: "reel-fade",
+			"data-side": side,
+			style: start ? { left: px(now[side]) } : { right: px(now[side]) },
+			"data-tip": start ? "Fade in" : "Fade out",
+			role: "presentation",
+			onPointerDown: (ev) => {
+				if (ev.button !== 0) return;
+				ev.stopPropagation();
+				ev.currentTarget.setPointerCapture(ev.pointerId);
+				setDrag({
+					side,
+					x: ev.clientX,
+					from: kept[side],
+					now: kept[side]
+				});
+			},
+			onPointerMove: (ev) => {
+				ev.stopPropagation();
+				if (!drag) return;
+				const most = Math.max(0, clip.length / rate - kept[start ? "fade_out" : "fade_in"]);
+				const to = drag.from + (ev.clientX - drag.x) * (start ? 1 : -1) / ppf / rate;
+				setDrag({
+					...drag,
+					now: Math.round(Math.min(most, 60, Math.max(0, to)) * 10) / 10
+				});
+			},
+			onPointerUp: (ev) => {
+				ev.stopPropagation();
+				if (drag && drag.now !== drag.from) setFade(e, clip.id, side, drag.now);
+				setDrag(null);
+			},
+			onPointerCancel: () => setDrag(null)
+		}, side);
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [(now.fade_in > 0 || now.fade_out > 0) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+		className: "reel-fades",
+		"aria-hidden": "true",
+		children: [now.fade_in > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("polygon", { points: `0,0 ${px(now.fade_in)},0 0,200` }), now.fade_out > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("polygon", { points: `${width},0 ${width - px(now.fade_out)},0 ${width},200` })]
+	}), (selected || drag) && width >= ROOM && ["fade_in", "fade_out"].map(handle)] });
 }
 // ../extensions/editor/web/src/timeline/limits.ts
 /** How far a clip's edges can go, and where a drag snaps: plain functions of the project, tested on their own. */
@@ -1572,6 +1891,15 @@ function snapMove(start, length, points, reach) {
 var TILE = 80;
 function Thumbs({ clip, width, rate }) {
 	const e = useEditor();
+	const plain = colourOf(clip.media);
+	if (plain) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "reel-thumbs",
+		"aria-hidden": "true",
+		style: {
+			background: plain.colour,
+			opacity: plain.solid
+		}
+	});
 	if (clip.facts.kind === "audio") return null;
 	const n = Math.max(1, Math.min(60, Math.ceil(width / TILE)));
 	const tiles = Array.from({ length: n }, (_, i) => {
@@ -1643,6 +1971,7 @@ function Timeline() {
 	const playing = useEditorState((s) => s.playing);
 	const selection = useEditorState((s) => s.selection);
 	const ripple = useEditorState((s) => s.ripple);
+	const tool = useEditorState((s) => s.tool);
 	const scroller = (0, import__given_react.useRef)(null);
 	const rows = (0, import__given_react.useRef)(/* @__PURE__ */ new Map());
 	const scrubbing = (0, import__given_react.useRef)(false);
@@ -1652,7 +1981,7 @@ function Timeline() {
 	const rate = rateOf(shown);
 	const ppf = zoomLevel / rate;
 	const project = (0, import__given_react.useMemo)(() => drag?.edit && shown ? predict(shown, [drag.edit]) : shown, [drag, shown]);
-	const order = (0, import__given_react.useMemo)(() => [...project?.tracks ?? []].reverse(), [project]);
+	const order = (0, import__given_react.useMemo)(() => project ? asShown(project) : [], [project]);
 	const length = Math.max(project ? durationOf(project) : 0, Math.ceil(rate * 10));
 	const width = (length + rate * 5) * ppf;
 	(0, import__given_react.useEffect)(() => {
@@ -1665,6 +1994,40 @@ function Timeline() {
 		playing,
 		ppf
 	]);
+	const held = (0, import__given_react.useRef)(null), was = (0, import__given_react.useRef)(ppf);
+	(0, import__given_react.useLayoutEffect)(() => {
+		const el = scroller.current, before = was.current;
+		was.current = ppf;
+		if (!el || before === ppf) return;
+		const seen = el.clientWidth - HEAD, line = e.store.get().playhead * before - el.scrollLeft;
+		const at = held.current ?? (line >= 0 && line <= seen ? {
+			frame: e.store.get().playhead,
+			x: line
+		} : {
+			frame: (el.scrollLeft + seen / 2) / before,
+			x: seen / 2
+		});
+		held.current = null;
+		const to = Math.max(0, at.frame * ppf - at.x);
+		el.firstElementChild.style.minWidth = `max(100%, ${el.clientWidth + to}px)`;
+		el.scrollLeft = to;
+	}, [ppf, e]);
+	(0, import__given_react.useEffect)(() => {
+		const el = scroller.current;
+		if (!el) return;
+		const wheel = (ev) => {
+			if (!ev.ctrlKey && !ev.metaKey) return;
+			ev.preventDefault();
+			const x = ev.clientX - el.getBoundingClientRect().left - HEAD;
+			held.current = x >= 0 ? {
+				frame: (x + el.scrollLeft) / was.current,
+				x
+			} : null;
+			zoom(e, Math.exp(-Math.max(-60, Math.min(60, ev.deltaY)) * .004));
+		};
+		el.addEventListener("wheel", wheel, { passive: false });
+		return () => el.removeEventListener("wheel", wheel);
+	}, [e, !project || !doc]);
 	const frameAt = (clientX) => {
 		const el = scroller.current;
 		return Math.max(0, Math.round((clientX - el.getBoundingClientRect().left - HEAD + el.scrollLeft) / ppf));
@@ -1679,6 +2042,15 @@ function Timeline() {
 	const press = (ev, kind, track, clip) => {
 		if (ev.button !== 0) return;
 		ev.stopPropagation();
+		if (tool === "cut") {
+			const at = frameAt(ev.clientX);
+			if (at > clip.start && at < clip.start + clip.length) e.actions.edit([{
+				edit: "split",
+				clip: clip.id,
+				at
+			}]);
+			return;
+		}
 		if (kind !== "move" && !ripple && track.transitions.some((t) => (kind === "start" ? t.right : t.left) === clip.id)) {
 			e.actions.say("That edge has a transition. Turn on Ripple to trim it.");
 			return;
@@ -1904,6 +2276,7 @@ function Timeline() {
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
 		className: "reel-timeline",
 		"aria-label": "Timeline",
+		"data-tool": tool,
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "reel-timeline-bar",
@@ -1942,12 +2315,6 @@ function Timeline() {
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				className: "reel-scroller",
 				ref: scroller,
-				onWheel: (ev) => {
-					if (ev.ctrlKey) {
-						ev.preventDefault();
-						zoom(e, ev.deltaY < 0 ? 1.2 : 1 / 1.2);
-					}
-				},
 				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "reel-lanes",
 					style: { width: width + HEAD },
@@ -1986,7 +2353,9 @@ function Timeline() {
 							},
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TrackHead, {
 								track: t,
-								name: trackName(project, t, order.length - 1 - i)
+								name: trackName(project, t),
+								top: order[i - 1]?.kind !== t.kind,
+								bottom: order[i + 1]?.kind !== t.kind
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "reel-lane",
 								onPointerDown: (ev) => {
@@ -2052,11 +2421,10 @@ function Timeline() {
 function durationOf(p) {
 	return Math.max(0, ...p.tracks.flatMap((t) => t.clips.map((c) => c.start + c.length)));
 }
-function trackName(p, t, index) {
-	const same = p.tracks.slice(0, index + 1).filter((x) => x.kind === t.kind).length;
-	return `${t.kind === "video" ? "V" : "A"}${same}`;
+function trackName(p, t) {
+	return `${t.kind === "video" ? "V" : "A"}${p.tracks.filter((x) => x.kind === t.kind).findIndex((x) => x.id === t.id) + 1}`;
 }
-function TrackHead({ track, name }) {
+function TrackHead({ track, name, top, bottom }) {
 	const e = useEditor();
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "reel-head",
@@ -2083,13 +2451,30 @@ function TrackHead({ track, name }) {
 					muted: !track.muted
 				}])
 			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
-				icon: "trash",
-				tip: "Remove the track",
-				onClick: () => e.actions.edit([{
-					edit: "remove_track",
-					track: track.id
-				}])
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MenuButton, {
+				icon: "more",
+				tip: `More for ${name}`,
+				items: () => [
+					{
+						label: "Move up",
+						disabled: top,
+						run: () => moveTrack(e, track.id, -1)
+					},
+					{
+						label: "Move down",
+						disabled: bottom,
+						run: () => moveTrack(e, track.id, 1)
+					},
+					"-",
+					{
+						label: "Remove the track",
+						danger: true,
+						run: () => e.actions.edit([{
+							edit: "remove_track",
+							track: track.id
+						}])
+					}
+				]
 			})
 		]
 	});
@@ -2098,7 +2483,7 @@ function ClipBox({ clip, track, ppf, rate, selected, ghost, onPress, onMove, onR
 	const e = useEditor();
 	const width = Math.max(2, clip.length * ppf);
 	const speed = num(clip.speed);
-	const name = e.host.mediaName?.(clip.media) ?? mediaName(clip.media);
+	const name = clipName(clip, e.host);
 	const stop = (f) => (ev) => {
 		ev.stopPropagation();
 		f(ev);
@@ -2130,6 +2515,13 @@ function ClipBox({ clip, track, ppf, rate, selected, ghost, onPress, onMove, onR
 				clip,
 				width,
 				rate
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Fades, {
+				clip,
+				width,
+				ppf,
+				rate,
+				selected
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 				className: "reel-clip-label",
@@ -2230,6 +2622,7 @@ function Toolbar({ onProject }) {
 	const frozen = useEditorState(() => freezable(e)?.id ?? null);
 	const anything = useEditorState((s) => selectedClips(s).length > 0 || !!s.selection.transition);
 	const chosen = useEditorState((s) => selectedClips(s).length > 0);
+	const cutting = useEditorState((s) => s.tool === "cut");
 	const copied = useEditorState((s) => s.copied.length > 0);
 	const pair = useEditorState(() => !!touchingPair(e));
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", {
@@ -2262,13 +2655,40 @@ function Toolbar({ onProject }) {
 				onClick: () => e.actions.redo()
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "reel-sep" }),
-			e.host.pickMedia && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MenuButton, {
 				icon: "plus",
-				tip: "Add media at the playhead",
-				onClick: () => void addMedia(e),
+				tip: "Add at the playhead",
+				items: () => [
+					...e.host.pickMedia ? [{
+						label: "Videos or pictures…",
+						run: () => void addMedia(e)
+					}] : [],
+					{
+						label: "Music or a sound…",
+						run: () => void addSound(e)
+					},
+					{
+						label: "Title",
+						run: () => addTitle(e)
+					},
+					"-",
+					{
+						label: "Video track",
+						run: () => addTrack(e, "video")
+					},
+					{
+						label: "Audio track",
+						run: () => addTrack(e, "audio")
+					}
+				],
 				children: "Add"
 			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TrackMenu, {}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+				icon: "scissors",
+				tip: "Cut where you click (X)",
+				active: cutting,
+				onClick: () => toggleCut(e)
+			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
 				icon: "split",
 				tip: "Split at the playhead (S)",
@@ -2327,38 +2747,6 @@ function Toolbar({ onProject }) {
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "reel-grow" }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ExportButton, {})
 		]
-	});
-}
-function TrackMenu() {
-	const e = useEditor();
-	const [open, setOpen] = (0, import__given_react.useState)(false);
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-		className: "reel-menu-anchor",
-		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
-			tip: "Add a track",
-			active: open,
-			onClick: () => setOpen(!open),
-			children: "Track"
-		}), open && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: "reel-menu",
-			role: "menu",
-			onMouseLeave: () => setOpen(false),
-			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-				role: "menuitem",
-				onClick: () => {
-					addTrack(e, "video");
-					setOpen(false);
-				},
-				children: "Video track"
-			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-				role: "menuitem",
-				onClick: () => {
-					addTrack(e, "audio");
-					setOpen(false);
-				},
-				children: "Audio track"
-			})]
-		})]
 	});
 }
 function ExportButton() {
@@ -2456,6 +2844,44 @@ function Frame({ src }) {
 		className: "reel-spinner reel-over",
 		"aria-label": "Loading the frame"
 	})] });
+}
+// ../extensions/editor/web/src/viewer/TimeField.tsx
+/** Where the playhead is, and a field to type where it should go: "12" seconds, "1:05", or with frames, "1:05.12". */
+function TimeField() {
+	const e = useEditor();
+	const rate = useEditorState((s) => rateOf(s.shown));
+	const playhead = useEditorState((s) => s.playhead);
+	const [typed, setTyped] = (0, import__given_react.useState)(null);
+	const go = () => {
+		const to = typed == null ? null : frameOf(typed, rate);
+		if (to != null) {
+			e.store.set({ playing: false });
+			seek(e, to);
+		}
+		setTyped(null);
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+		"data-tip": "Go to a time",
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+			className: "reel-at",
+			"aria-label": "Go to a time",
+			value: typed ?? timecode(playhead, rate),
+			onFocus: (ev) => {
+				setTyped(timecode(playhead, rate));
+				ev.target.select();
+			},
+			onChange: (ev) => setTyped(ev.target.value),
+			onBlur: go,
+			onKeyDown: (ev) => {
+				if (ev.key === "Enter") ev.currentTarget.blur();
+				if (ev.key === "Escape") {
+					setTyped(null);
+					const el = ev.currentTarget;
+					setTimeout(() => el.blur());
+				}
+			}
+		})
+	});
 }
 // ../extensions/editor/web/src/viewer/Viewer.tsx
 /** Preview widths: few, so sections rendered at one serve every window size near it. */
@@ -2620,7 +3046,7 @@ function Viewer() {
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 					className: "reel-time",
 					children: [
-						timecode(playhead, rate),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TimeField, {}),
 						" ",
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 							className: "reel-dim",
@@ -2656,6 +3082,138 @@ function SaveFrame() {
 		disabled: !doc?.duration,
 		busy: saving,
 		onClick: () => void save()
+	});
+}
+// ../extensions/editor/web/src/Sounds.tsx
+var length = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+/** The music and recordings the editor keeps: one is chosen (commands.pickSound), and more are brought from this computer. */
+function Sounds() {
+	const e = useEditor();
+	const answer = useEditorState((s) => s.pickingSound);
+	return answer ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Picker, { onPick: (media) => {
+		e.store.set({ pickingSound: null });
+		answer(media);
+	} }, "sounds") : null;
+}
+function Picker({ onPick }) {
+	const e = useEditor();
+	const [list, setList] = (0, import__given_react.useState)(null);
+	const [error, setError] = (0, import__given_react.useState)(null);
+	const [coming, setComing] = (0, import__given_react.useState)(0);
+	const [heard, setHeard] = (0, import__given_react.useState)(null);
+	const box = (0, import__given_react.useRef)(null);
+	const file = (0, import__given_react.useRef)(null);
+	const failed = (0, import__given_react.useCallback)((err) => setError(err instanceof Error ? err.message : String(err)), []);
+	const read = (0, import__given_react.useCallback)(() => e.client.sounds().then(setList, failed), [e, failed]);
+	(0, import__given_react.useEffect)(() => {
+		read();
+		box.current?.focus();
+	}, [read]);
+	const bring = async (files) => {
+		setError(null);
+		setComing((n) => n + files.length);
+		for (const f of files) {
+			await e.client.addSound(f).then((s) => setList((l) => [s, ...l ?? []]), failed);
+			setComing((n) => n - 1);
+		}
+	};
+	const forget = async (s) => {
+		setError(null);
+		if (heard === s.media) setHeard(null);
+		setList((l) => l?.filter((x) => x.media !== s.media) ?? null);
+		await e.client.removeSound(s.media).catch((err) => {
+			failed(err);
+			read();
+		});
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "reel-cover",
+		onPointerDown: (ev) => {
+			if (ev.target === ev.currentTarget) onPick(null);
+		},
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "reel-dialog",
+			role: "dialog",
+			"aria-label": "Music and sounds",
+			tabIndex: -1,
+			ref: box,
+			onKeyDown: (ev) => {
+				if (ev.key === "Escape") onPick(null);
+			},
+			onDragOver: (ev) => ev.preventDefault(),
+			onDrop: (ev) => {
+				ev.preventDefault();
+				bring([...ev.dataTransfer.files]);
+			},
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", { children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", { children: "Music and sounds" }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+						icon: "plus",
+						tone: "primary",
+						busy: coming > 0,
+						onClick: () => file.current?.click(),
+						children: "From this computer…"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+						icon: "close",
+						tip: "Close",
+						onClick: () => onPick(null)
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+						ref: file,
+						type: "file",
+						accept: "audio/*,video/*",
+						multiple: true,
+						hidden: true,
+						"aria-label": "Sound files",
+						onChange: (ev) => {
+							bring([...ev.target.files ?? []]);
+							ev.target.value = "";
+						}
+					})
+				] }),
+				error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					className: "reel-error",
+					role: "alert",
+					children: error
+				}),
+				!list && !error && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+					className: "reel-dim",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "reel-spinner" }), " Loading…"]
+				}),
+				list?.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					className: "reel-dim",
+					children: "No sounds yet."
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", { children: list?.map((s) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", { children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+						icon: heard === s.media ? "pause" : "play",
+						tip: heard === s.media ? `Stop ${s.name}` : `Listen to ${s.name}`,
+						onClick: () => setHeard(heard === s.media ? null : s.media)
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						className: "reel-project",
+						onClick: () => onPick(s.media),
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: s.name }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "reel-dim",
+							children: length(num(s.facts.duration))
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+						icon: "trash",
+						tip: `Delete ${s.name}`,
+						onClick: () => void forget(s)
+					})
+				] }, s.media)) }),
+				heard && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("audio", {
+					src: e.client.soundFile(heard),
+					autoPlay: true,
+					onEnded: () => setHeard(null)
+				}, heard)
+			]
+		})
 	});
 }
 // ../extensions/editor/web/src/StatusBar.tsx
@@ -2766,6 +3324,7 @@ function Workspace({ onProject }) {
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Timeline, {}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(StatusBar, {}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sounds, {}),
 			!loaded && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				className: "reel-loading",
 				"aria-live": "polite",

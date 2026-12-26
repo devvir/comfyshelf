@@ -14,6 +14,14 @@ async function twoVideos(request: APIRequestContext) {
   return before + 2;
 }
 
+/** A sound of so many seconds: a low tone. */
+function wav(seconds: number): Buffer {
+  const rate = 8000, n = rate * seconds, b = Buffer.alloc(44 + n);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write('data', 36); b.writeUInt32LE(n, 40);
+  for (let i = 0; i < n; i++) b[44 + i] = 128 + Math.round(60 * Math.sin(i * 2 * Math.PI * 220 / rate));
+  return b;
+}
 const clips = (page: Page) => page.locator('.reel-clip');
 
 test.beforeEach(async ({ page, request }) => {
@@ -47,7 +55,7 @@ test('the video editor: a project from two videos, cut, sped up, coloured, undon
   const ruler = page.locator('.reel-ruler');
   const box = (await ruler.boundingBox())!;
   await ruler.click({ position: { x: 132 + 150, y: box.height / 2 } });
-  await expect(page.locator('.reel-time')).toContainText('0:02.04');
+  await expect(page.getByRole('textbox', { name: 'Go to a time' })).toHaveValue('0:02.04');
   await page.getByRole('button', { name: 'Split at the playhead (S)' }).click();
   await expect(clips(page)).toHaveCount(3);
   await page.getByRole('button', { name: 'Undo Split' }).click();
@@ -61,10 +69,10 @@ test('the video editor: a project from two videos, cut, sped up, coloured, undon
   await page.mouse.down();
   await page.mouse.move(lanes.x + 92, lanes.y + lanes.height / 2, { steps: 4 });
   await page.mouse.up();
-  await expect(page.locator('.reel-time')).toContainText('0:01.04');
+  await expect(page.getByRole('textbox', { name: 'Go to a time' })).toHaveValue('0:01.04');
   await expect(clips(page)).toHaveCount(3);
   await page.mouse.click(lanes.x + 30, lanes.y + 10);
-  await expect(page.locator('.reel-time')).toContainText('0:00.04');
+  await expect(page.getByRole('textbox', { name: 'Go to a time' })).toHaveValue('0:00.04');
   await expect(clips(page).first()).toHaveAttribute('aria-pressed', 'true');
 
   // the first part twice as fast: it lasts half as long, and what follows moves up
@@ -148,6 +156,78 @@ test('clips are split, duplicated, moved together and brought back from their me
   await page.mouse.click(b.x + 20, b.y + 20, { button: 'right' });
   await page.getByRole('menuitem', { name: 'Close the gap' }).click();
   await expect.poll(async () => Math.round((await clips(page).nth(1).boundingBox())!.x)).toBe(Math.round(b.x));
+});
+
+test('music from this computer, a title, a fade, the cut tool, a typed time, zoom around the pointer and the order of tracks', async ({ page, request }) => {
+  await twoVideos(request);
+  await page.goto('/#tab=editor');
+  await page.getByRole('button', { name: 'New project' }).click();
+  const picker = page.getByRole('dialog', { name: 'Add media' });
+  await picker.locator('[aria-pressed]').nth(0).click();
+  await picker.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(clips(page)).toHaveCount(1);
+  const add = async (what: string) => { await page.getByRole('button', { name: 'Add at the playhead' }).click(); await page.getByRole('menuitem', { name: what }).click(); };
+  const settings = page.getByRole('complementary', { name: 'Settings' }), heads = page.locator('.reel-head strong');
+
+  // a time typed: the playhead goes there
+  const time = page.getByRole('textbox', { name: 'Go to a time' });
+  await time.click();
+  await page.keyboard.type('1');
+  await page.keyboard.press('Enter');
+  await expect(time).toHaveValue('0:01.00');
+
+  // a file that is no sound says so; a sound is kept, and goes from the playhead to the end of the video
+  await add('Music or a sound…');
+  const sounds = page.getByRole('dialog', { name: 'Music and sounds' });
+  await sounds.getByLabel('Sound files').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('nothing') });
+  await expect(sounds.getByRole('alert')).toHaveText('This file is not a sound that can be played.');
+  await sounds.getByLabel('Sound files').setInputFiles({ name: 'song.wav', mimeType: 'audio/wav', buffer: wav(20) });
+  await sounds.getByRole('button', { name: /^song.*0:20$/ }).first().click();
+  const song = clips(page).filter({ hasText: 'song' }), video = clips(page).filter({ hasNotText: /song|Title|The end/ });
+  await expect(song).toHaveCount(1);
+  const [a, b] = [(await song.boundingBox())!, (await video.first().boundingBox())!];
+  expect(Math.round(a.x - b.x)).toBe(60);
+  expect(Math.abs(a.x + a.width - b.x - b.width)).toBeLessThan(2);
+
+  // a title: on a track over the video, its words in the settings, and what is under it still seen
+  await add('Title');
+  await expect(clips(page).filter({ hasText: 'Title' })).toHaveCount(1);
+  await expect(heads.first()).toHaveText('V2');
+  await settings.getByRole('textbox', { name: 'Text' }).fill('The end');
+  await settings.getByRole('textbox', { name: 'Text' }).blur();
+  const title = clips(page).filter({ hasText: 'The end' });
+  await expect(title).toHaveCount(1);
+  // faded in by dragging its corner
+  const corner = (await title.locator('.reel-fade[data-side=fade_in]').boundingBox())!;
+  await page.mouse.move(corner.x + 6, corner.y + 6); await page.mouse.down(); await page.mouse.move(corner.x + 36, corner.y + 6, { steps: 4 }); await page.mouse.up();
+  await expect(settings.locator('.reel-slider').filter({ hasText: 'Fade in' }).locator('output')).toHaveText(/^0\.5/);
+
+  // cut where it is clicked, until the tool is put away
+  await page.getByRole('button', { name: 'Cut where you click (X)' }).click();
+  await video.last().click({ position: { x: 90, y: 40 } });
+  await expect(clips(page)).toHaveCount(4);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Cut where you click (X)' })).toHaveAttribute('aria-pressed', 'false');
+
+  // the title's track put under the video's
+  await page.getByRole('button', { name: 'More for V2' }).click();
+  await page.getByRole('menuitem', { name: 'Move down' }).click();
+  await expect.poll(async () => (await title.boundingBox())!.y - (await video.first().boundingBox())!.y).toBeGreaterThan(20);
+
+  // zoomed with the wheel, what is under the pointer stays there
+  const cut = async () => (await video.nth(1).boundingBox())!.x, wide = async () => (await video.nth(1).boundingBox())!.width, at = await cut(), before = await wide();
+  await page.mouse.move(at, b.y + 30);
+  await page.keyboard.down('Control'); await page.mouse.wheel(0, -240); await page.keyboard.up('Control');
+  await expect.poll(wide).toBeGreaterThan(before * 1.1);
+  expect(await page.locator('.reel-timeline').evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(page.viewportSize()!.width);  // it scrolls inside, and does not widen the editor
+  expect(Math.abs(await cut() - at)).toBeLessThan(12);
+  await expect(page.locator('img.reel-frame')).toBeVisible({ timeout: 20_000 });
+
+  // a sound in use is not forgotten
+  await add('Music or a sound…');
+  await sounds.getByRole('button', { name: /^Delete song/ }).first().click();
+  await expect(sounds.getByRole('alert')).toContainText('This sound is used in');
+  await expect(sounds.getByRole('button', { name: /^song/ }).first()).toBeVisible();
 });
 
 test("a video's menu opens it, or the videos selected with it, in the editor", async ({ page, request }) => {

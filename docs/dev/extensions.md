@@ -227,7 +227,7 @@ def ask(body: Ask):
 | `compareModes` | Ways to compare two images |
 | `uis` | How a type or an attribute looks (below) |
 
-React and ComfyShelf's components are given by the page: import them from `react` and `comfyshelf`, and build with
+React and ComfyShelf's components are given by the page: import them from `react`, `react-dom` and `comfyshelf`, and build with
 those two left out of the bundle.
 
 ```tsx
@@ -356,6 +356,7 @@ TYPES = [Type("colour", "Colour", "text", sort=by_name)]
 
 | Name | What it is |
 | --- | --- |
+| `dom` | The page's `react-dom`, for `createPortal` |
 | `React` | The page's React. Use `React.createElement`, or `jsx` (`react/jsx-runtime`) |
 | `ui` | The page's components: Button, TextField, Dropdown, TagsField, StarRating... |
 | `api.usePicked(key)` | The values picked in an attribute's filter |

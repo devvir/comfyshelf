@@ -119,3 +119,14 @@ def test_a_closed_event_stream_leaves_no_thread_waiting(editor, monkeypatch):
             with pytest.raises(asyncio.CancelledError):
                 await waiting
     asyncio.run(go())
+
+
+def test_a_sound_is_passed_on_as_it_is_and_another_spaces_is_refused(editor):
+    import app.web as web
+    with TestClient(web.app) as client:
+        editor.clear()
+        assert client.post("/api/x/editor/v1/projects/p/edits", json={"edits": [{"edit": "insert", "media": "sounds:7/song.mp3"}]}).status_code == 404
+        assert client.request("DELETE", "/api/x/editor/v1/sounds", params={"id": "sounds:7/song.mp3"}).status_code == 404 and editor == []
+        assert client.post("/api/x/editor/v1/projects/p/edits", json={"edits": [{"edit": "insert", "media": "sounds:0/song.mp3"}]}).status_code == 200
+        assert client.post("/api/x/editor/v1/sounds?name=a.mp3", content=b'"sound"', headers={"content-type": "audio/mpeg"}).status_code == 200
+        assert editor[-1]["path"] == "/v1/sounds?name=a.mp3" and editor[-1]["body"] == "sound"

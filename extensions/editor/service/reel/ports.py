@@ -41,6 +41,23 @@ class MediaStore(Protocol):
         ...
 
 
+class Sounds(Protocol):
+    """Sound the editor keeps itself: music and recordings a person brings, for a host whose library holds none. Each space
+    has its own, and each is media like any other (MediaStore.locate finds it)."""
+
+    def all(self, space: str) -> list[str]:
+        """The media ids of a space's sounds, by name."""
+        ...
+
+    def add(self, space: str, name: str, location: str) -> str:
+        """Keeps a file (moved from its location) under a name it may adjust. Returns its media id."""
+        ...
+
+    def remove(self, space: str, media: str) -> None:
+        """Raises KeyError if the space has no such sound."""
+        ...
+
+
 class Prober(Protocol):
     def probe(self, location: str) -> SourceFacts:
         """What a piece of media is. Raises ValueError if it cannot be read as video, sound or a picture."""

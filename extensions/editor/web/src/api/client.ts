@@ -1,6 +1,9 @@
 import type { EditorHost } from '../host';
 import type { Capabilities, DocView, Job, ProjectSummary, SourceFacts } from '../model';
 
+/** A piece of music or a recording the editor keeps. */
+export interface Sound { media: string; name: string; facts: SourceFacts }
+
 /** A refused request: the status and the server's sentence; on a conflict, the project as it is now. */
 export class ApiError extends Error {
   constructor(readonly status: number, message: string, readonly current?: DocView) {
@@ -54,6 +57,16 @@ export class Client {
   cancel = (id: string) => this.call<Job>('POST', `/jobs/${id}/cancel`);
   facts = (media: string) => this.call<SourceFacts>('GET', `/media/facts?id=${encodeURIComponent(media)}`);
   peaks = (media: string, perSecond: number) => this.call<number[]>('GET', `/media/peaks?id=${encodeURIComponent(media)}&per_second=${perSecond}`);
+
+  sounds = () => this.call<Sound[]>('GET', '/sounds');
+  addSound = async (file: File): Promise<Sound> => {
+    const res = await this.fetcher(this.url(`/sounds?name=${encodeURIComponent(file.name)}`), { method: 'POST', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new ApiError(res.status, data.detail || (res.status === 413 ? 'This file is too large.' : `The editor answered ${res.status}.`));
+    return data as Sound;
+  };
+  removeSound = (media: string) => this.call<void>('DELETE', `/sounds?id=${encodeURIComponent(media)}`);
+  soundFile = (media: string) => this.url(`/sounds/file?id=${encodeURIComponent(media)}`);
 
   playlist = (id: string, width: number, revision: number, look: string) =>
     this.url(`/projects/${id}/preview.m3u8?width=${width}&r=${revision}&l=${look}`);

@@ -18,7 +18,8 @@ from .domain.history import Document
 from .domain.media import PLAIN, SourceFacts, colour_of
 from .domain.model import Project, Track
 from .domain.time import rate_of
-from .ports import (Cache, Cancelled, Events, Ids, MediaStore, Prober, Projects, Renderer, ShotDetector, Stills, Target,
+from .ports import (Cache, Cancelled, Events, Ids, MediaStore, Prober, Projects, Renderer, ShotDetector, Sounds, Stills,
+                    Target,
                     Workers)
 
 
@@ -65,10 +66,11 @@ class Editor:
     made for, and a project, job or event of another space is not there for it."""
 
     def __init__(self, *, projects: Projects, media: MediaStore, prober: Prober, renderer: Renderer, stills: Stills,
-                 shots: ShotDetector, cache: Cache, ids: Ids, events: Events, workers: Workers,
+                 shots: ShotDetector, sounds: Sounds, cache: Cache, ids: Ids, events: Events, workers: Workers,
                  clock: Callable[[], float] = time.time):
         self.projects, self.media, self.prober, self.renderer = projects, media, prober, renderer
         self.stills, self.shot_detector, self.cache, self.ids = stills, shots, cache, ids
+        self.kept_sounds = sounds
         self.events, self.workers, self.clock = events, workers, clock
         self._locks: dict[str, threading.Lock] = {}
         self._guard = threading.Lock()
@@ -158,6 +160,42 @@ class Editor:
             except ValueError as e:
                 raise EditError(f"This file cannot be edited: {e}") from None
         return self._facts[media]
+
+    # --- sounds: music and recordings the editor keeps itself --------------------------------------------------------
+
+    def sounds(self, *, space: str = "") -> list[dict]:
+        return [self._sound(m) for m in self.kept_sounds.all(space)]
+
+    def add_sound(self, name: str, location: str, *, space: str = "") -> dict:
+        """Keeps a file that was brought, when there is sound in it."""
+        try:
+            facts = self.prober.probe(location)
+        except ValueError:
+            raise EditError("This file is not a sound that can be played.") from None
+        if not facts.has_audio:
+            raise EditError("There is no sound in this file.")
+        return self._sound(self.kept_sounds.add(space, name, location))
+
+    def remove_sound(self, media: str, *, space: str = "") -> None:
+        """Forgets a sound that no project plays, or could play again by undoing."""
+        used = [d.project.name for d in self.projects.all(space)
+                if any(c.media == media for p in (d.project, *(x.project for x in (*d.past, *d.future))) for t in p.tracks for c in t.clips)]
+        if used:
+            raise EditError(f"This sound is used in {used[0]}." if len(used) == 1 else f"This sound is used in {len(used)} projects.")
+        try:
+            self.kept_sounds.remove(space, media)
+        except KeyError:
+            raise NotFound(media) from None
+        self._facts.pop(media, None)
+
+    def _sound(self, media: str) -> dict:
+        return {"media": media, "name": media.rsplit("/", 1)[-1], "facts": codec.encode(self.facts(media))}
+
+    def sound(self, media: str, *, space: str = "") -> str:
+        """Where a sound is, to listen to it."""
+        if media not in self.kept_sounds.all(space):
+            raise NotFound(media)
+        return self._locate(media)
 
     # --- looking at sources ------------------------------------------------------------------------------------------
 

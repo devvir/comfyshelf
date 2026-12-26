@@ -65,6 +65,12 @@ const PREDICT: Record<string, (e: EditData) => Change | null> = {
     const moved = new Set(e.clips as string[]);
     return { ...p, tracks: p.tracks.map((t) => ({ ...t, clips: sorted(t.clips.map((c) => (moved.has(c.id) ? { ...c, start: c.start + (e.by as number) } : c))) })) };
   },
+  replace: (e) => (p) => ({ ...p, tracks: p.tracks.map((t) => ({ ...t, clips: t.clips.map((c) => (c.id === e.clip ? { ...c, media: e.media as string, ...(e.facts ? { facts: e.facts as Clip['facts'] } : {}) } : c)) })) }),
+  move_track: (e) => (p) => {
+    const t = p.tracks.find((x) => x.id === e.track);
+    const rest = p.tracks.filter((x) => x.id !== e.track);
+    return t ? { ...p, tracks: [...rest.slice(0, e.to as number), t, ...rest.slice(e.to as number)] } : p;
+  },
   silence: (e) => (p) => ({ ...p, tracks: p.tracks.map((t) => ({ ...t, clips: t.clips.map((c) => (c.id === e.clip ? { ...c, silent: e.silent as boolean } : c)) })) }),
   delete: (e) => (p) => {
     const gone = new Set(e.clips as string[]);

@@ -60,7 +60,7 @@ textarea.reel-text { height: auto; padding: 4px 8px; resize: vertical; }
 @keyframes reel-spin { to { transform: rotate(360deg); } }
 
 /* layout */
-.reel-workspace { position: relative; display: grid; grid-template-rows: auto minmax(200px, 1fr) minmax(180px, 38%) 26px; height: 100%; min-height: 0; }
+.reel-workspace { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(200px, 1fr) minmax(180px, 38%) 26px; height: 100%; min-height: 0; }
 .reel-toolbar { display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--reel-border); background: var(--reel-surface); flex-wrap: wrap; }
 .reel-middle { display: grid; grid-template-columns: minmax(0, 1fr) 320px; min-height: 0; }
 .reel-loading { position: absolute; inset: 0; display: grid; place-content: center; gap: 8px; background: var(--reel-background); color: var(--reel-dim); }
@@ -140,6 +140,24 @@ textarea.reel-text { height: auto; padding: 4px 8px; resize: vertical; }
 .reel-playhead:hover::before { left: 5px; width: 3px; }
 .reel-tip { position: absolute; bottom: 0; width: 14px; height: 14px; margin-left: -7px; background: var(--reel-playhead); clip-path: polygon(0 0, 100% 0, 100% 45%, 50% 100%, 0 45%); pointer-events: none; }
 @media (pointer: coarse) { .reel-playhead { width: 25px; margin-left: -12.5px; } .reel-playhead::before, .reel-playhead:hover::before { left: 11.5px; width: 2px; } }
+
+.reel-fades { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.reel-fades polygon { fill: #000a; }
+.reel-fade { position: absolute; top: 1px; z-index: 3; width: 13px; height: 13px; margin: 0 -6.5px; border: 2px solid var(--reel-accent); border-radius: 50%; background: #fff; cursor: ew-resize; touch-action: none; }
+.reel-fade[data-side=fade_in] { translate: 6.5px 0; }
+.reel-fade[data-side=fade_out] { translate: -6.5px 0; }
+.reel-timeline[data-tool=cut] .reel-clip, .reel-timeline[data-tool=cut] .reel-edge { cursor: crosshair; }
+.reel-timeline[data-tool=cut] .reel-playhead, .reel-timeline[data-tool=cut] .reel-fade { pointer-events: none; }
+.reel-at { width: 74px; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* what is over the editor: the sounds to choose from */
+.reel-cover { position: absolute; inset: 0; z-index: 70; display: grid; place-items: center; background: #0008; }
+.reel-dialog { display: flex; flex-direction: column; gap: 10px; width: min(560px, calc(100% - 24px)); max-height: 80%; padding: 14px 16px; border: 1px solid var(--reel-border); border-radius: 10px; background: var(--reel-surface); outline: none; }
+.reel-dialog header { display: flex; align-items: center; gap: 8px; }
+.reel-dialog h3 { flex: 1; margin: 0; font-size: 15px; }
+.reel-dialog p { margin: 0; }
+.reel-dialog ul { display: grid; gap: 4px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.reel-dialog li { display: flex; align-items: center; gap: 4px; }
 
 /* projects */
 .reel-projects { max-width: 760px; width: 100%; margin: 0 auto; padding: 24px 16px; overflow-y: auto; }

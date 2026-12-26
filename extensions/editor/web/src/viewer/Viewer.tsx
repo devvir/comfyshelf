@@ -5,6 +5,7 @@ import { useEditor, useEditorState } from '../state/context';
 import { rateOf } from '../state/selectors';
 import { Button } from '../ui/Button';
 import { Frame } from './Frame';
+import { TimeField } from './TimeField';
 
 /** Preview widths: few, so sections rendered at one serve every window size near it. */
 const WIDTHS = [320, 480, 640, 960, 1280, 1920];
@@ -101,7 +102,7 @@ export function Viewer() {
         <Button icon="nextCut" tip="Next cut (↓)" onClick={() => toCut(e, 1)} />
         <Button icon="last" tip="To the end" onClick={() => seek(e, end)} />
         <SaveFrame />
-        <span className="reel-time">{timecode(playhead, rate)} <span className="reel-dim">/ {timecode(doc?.duration ?? 0, rate)}</span></span>
+        <span className="reel-time"><TimeField /> <span className="reel-dim">/ {timecode(doc?.duration ?? 0, rate)}</span></span>
       </div>
     </section>
   );

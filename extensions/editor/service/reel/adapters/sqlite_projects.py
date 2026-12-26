@@ -23,7 +23,7 @@ class SqliteProjects:
         self.db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.executescript(SCHEMA)
-        self.lock = threading.Lock()
+        self.lock = threading.Lock()  # one connection for every request's thread: each use of it is made alone
         self.docs: OrderedDict[str, Document] = OrderedDict()
         self.keep = keep
 
@@ -44,7 +44,8 @@ class SqliteProjects:
             return doc
 
     def space_of(self, project_id: str) -> str | None:
-        row = self.db.execute("SELECT space FROM projects WHERE id = ?", (project_id,)).fetchone()
+        with self.lock:
+            row = self.db.execute("SELECT space FROM projects WHERE id = ?", (project_id,)).fetchone()
         return row[0] if row else None
 
     def save(self, doc: Document, space: str | None = None) -> None:
@@ -75,7 +76,8 @@ class SqliteProjects:
             self.docs.pop(project_id, None)
 
     def all(self, space: str) -> list[Document]:
-        ids = [r[0] for r in self.db.execute("SELECT id FROM projects WHERE space = ? ORDER BY changed DESC", (space,))]
+        with self.lock:
+            ids = [r[0] for r in self.db.execute("SELECT id FROM projects WHERE space = ? ORDER BY changed DESC", (space,))]
         return [d for d in (self.load(i) for i in ids) if d]
 
     def _keep(self, doc: Document) -> None:

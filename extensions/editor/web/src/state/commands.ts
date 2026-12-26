@@ -3,9 +3,9 @@
  * and reports what it could not do through the status line.
  */
 import type { EditData } from '../api/client';
-import { mediaName, num } from '../model';
+import { colour, findClip, mediaName, num, type SourceFacts } from '../model';
 import type { Editor } from './context';
-import { clipAt, clipOn, rateOf, selectedClips } from './selectors';
+import { asShown, clipAt, clipOn, fadeOf, rateOf, selectedClips, withRoom } from './selectors';
 
 /** An id made in the page, so a batch can refer to what it creates (the server checks it is unique). */
 export function newId(prefix: string): string {
@@ -194,4 +194,77 @@ export function toCut(e: Editor, way: -1 | 1): void {
   const to = way > 0 ? cuts.find((x) => x > s.playhead) : cuts.findLast((x) => x < s.playhead);
   e.store.set({ playing: false });
   if (to != null) seek(e, to);
+}
+
+/** One of the sounds the editor keeps, chosen by the person; none when they close the list. */
+export function pickSound(e: Editor): Promise<string | null> {
+  return new Promise((done) => e.store.set({ pickingSound: done, playing: false }));
+}
+
+/** Music from the playhead on, over the video that is there: on an audio track with room, or a new one, and no longer than
+ * the video. */
+export async function addSound(e: Editor): Promise<void> {
+  const media = await pickSound(e);
+  const p = e.store.get().shown;
+  if (!media || !p) return;
+  let facts: SourceFacts;
+  try {
+    facts = await e.client.facts(media);
+  } catch (err) {
+    return e.actions.say(err instanceof Error ? err.message : String(err), 'error');
+  }
+  const { doc, playhead } = e.store.get();
+  const whole = Math.max(1, Math.floor(num(facts.duration) * rateOf(p)));
+  const left = (doc?.duration ?? 0) - playhead;
+  const at = left > 1 ? playhead : doc?.duration ?? 0;  // (at the very end: after it)
+  const length = left > 1 ? Math.min(whole, left) : whole;
+  const edits: EditData[] = [];
+  let track = withRoom(p, 'audio', at, at + length)[0]?.id;
+  if (!track) edits.push({ edit: 'add_track', kind: 'audio', id: (track = newId('track')) });
+  const id = newId('clip');
+  edits.push({ edit: 'insert', track, media, facts, at, length, id });
+  e.actions.edit(edits, `Add ${mediaName(media)}`);
+  e.store.set({ selection: { clips: [id], transition: null } });
+}
+
+/** Text over the video from the playhead on, for four seconds: on a track above all there is then, or a new one. */
+export function addTitle(e: Editor): void {
+  const { shown: p, playhead: at } = e.store.get();
+  if (!p) return;
+  const length = Math.round(4 * rateOf(p));
+  const busy = p.tracks.findLastIndex((t) => t.kind === 'video' && t.clips.some((c) => c.start < at + length && c.start + c.length > at));
+  const edits: EditData[] = [];
+  let track = withRoom(p, 'video', at, at + length).find((t) => p.tracks.indexOf(t) > busy)?.id;
+  if (!track) edits.push({ edit: 'add_track', kind: 'video', id: (track = newId('track')) });
+  const id = newId('clip');
+  const facts: SourceFacts = { kind: 'image', duration: null, rate: null, width: 0, height: 0, has_audio: false };
+  edits.push({ edit: 'insert', track, media: colour('#000000', 0), facts, at, length, id },
+    { edit: 'add_effect', clip: id, kind: 'text', params: { text: 'Title', place: 'Middle', size: 12 } });
+  e.actions.edit(edits, 'Add a title');
+  e.store.set({ selection: { clips: [id], transition: null }, playing: false });
+}
+
+/** How long a clip takes to appear, or to go, in seconds. 0 at both ends: it does not fade. */
+export function setFade(e: Editor, clip: string, side: 'fade_in' | 'fade_out', seconds: number): void {
+  const p = e.store.get().shown;
+  const c = p && findClip(p, clip)?.clip;
+  const fade = c && fadeOf(c);
+  const other = side === 'fade_in' ? 'fade_out' : 'fade_in';
+  if (!fade) e.actions.edit([{ edit: 'add_effect', clip, kind: 'fade', params: { [side]: seconds } }], 'Fade');
+  else if (fade.kind === 'fade' && !seconds && !Number(fade.params[other] ?? 0)) e.actions.edit([{ edit: 'remove_effect', clip, effect: fade.id }], 'Fade');
+  else e.actions.edit([{ edit: 'set_effect', clip, effect: fade.id, params: { [side]: seconds } }], 'Fade');
+}
+
+export function toggleCut(e: Editor): void {
+  e.store.set((s) => ({ tool: s.tool === 'cut' ? 'select' : 'cut' }));
+}
+
+/** A track in the place of the one listed over it (-1) or under it (1), among those of its kind. */
+export function moveTrack(e: Editor, track: string, way: 1 | -1): void {
+  const p = e.store.get().shown;
+  if (!p) return;
+  const order = asShown(p);
+  const at = order.findIndex((t) => t.id === track);
+  const other = order[at + way];
+  if (at >= 0 && other?.kind === order[at].kind) e.actions.edit([{ edit: 'move_track', track, to: p.tracks.findIndex((t) => t.id === other.id) }]);
 }

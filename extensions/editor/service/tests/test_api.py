@@ -92,3 +92,22 @@ def test_the_space_header_keeps_spaces_apart_over_http(setup):
     assert pid not in [p["id"] for p in client.get("/v1/projects").json()]
     assert client.get(f"/v1/projects/{pid}").status_code == 404
     assert client.get(f"/v1/projects/{pid}", headers={"X-Reel-Space": "bob"}).status_code == 404
+
+
+def test_music_is_brought_listened_to_used_and_forgotten(setup):
+    client, _, library = setup
+    data = next(p for p in library.iterdir() if p.suffix in (".wav", ".mp3", ".m4a", ".flac")).read_bytes()
+    bring = lambda name, body, space="7": client.post("/v1/sounds", params={"name": name}, content=body, headers={"X-Reel-Space": space, "Content-Type": "audio/wav"})  # noqa: E731
+    assert bring("notes.wav", b"not a sound").json()["detail"] == "This file is not a sound that can be played."
+    one, two = bring("../My song (1).wav", data).json(), bring("My song (1).wav", data).json()
+    assert (one["media"], two["name"]) == ("sounds:7/My song (1).wav", "My song (1) 2.wav") and one["facts"]["has_audio"]
+    here = {"X-Reel-Space": "7"}
+    assert [s["name"] for s in client.get("/v1/sounds", headers=here).json()] == ["My song (1) 2.wav", "My song (1).wav"] and client.get("/v1/sounds").json() == []
+    assert client.get("/v1/sounds/file", params={"id": one["media"]}, headers=here).content == data
+    assert client.get("/v1/sounds/file", params={"id": one["media"]}).status_code == 404  # another space's
+    v = client.post("/v1/projects", json={"name": "Trip", "sources": [one["media"]]}, headers=here).json()
+    assert [c["media"] for c in v["project"]["tracks"][1]["clips"]] == [one["media"]]
+    forget = lambda media: client.delete("/v1/sounds", params={"id": media}, headers=here)  # noqa: E731
+    assert forget(one["media"]).json()["detail"] == "This sound is used in Trip." and forget(two["media"]).status_code == 204
+    client.delete(f"/v1/projects/{v['project']['id']}", headers=here)
+    assert forget(one["media"]).status_code == 204 and forget(one["media"]).status_code == 404

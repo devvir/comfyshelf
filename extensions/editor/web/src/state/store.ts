@@ -19,6 +19,8 @@ export interface EditorState {
   playhead: number;          // a frame
   playing: boolean;
   copied: Copied[];
+  tool: 'select' | 'cut';     // what a press on a clip does: choose and move it, or cut it there
+  pickingSound: ((media: string | null) => void) | null;  // the sounds are open to choose one: told which
   zoom: number;              // pixels per second of the timeline
   ripple: boolean;
   snap: boolean;
@@ -27,7 +29,7 @@ export interface EditorState {
 }
 
 export const INITIAL: EditorState = {
-  caps: null, doc: null, shown: null, sending: 0, selection: { clips: [], transition: null }, playhead: 0, playing: false, copied: [],
+  caps: null, doc: null, shown: null, sending: 0, selection: { clips: [], transition: null }, playhead: 0, playing: false, copied: [], tool: 'select', pickingSound: null,
   zoom: 60, ripple: true, snap: true, message: null, jobs: {},
 };
 

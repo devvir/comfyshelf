@@ -1,4 +1,4 @@
-import { addTransition, copy, cut, duplicate, freeze, paste, playPause, remove, seek, split, step, toCut, zoom } from './commands';
+import { addTransition, copy, cut, duplicate, freeze, paste, playPause, remove, seek, split, step, toCut, toggleCut, zoom } from './commands';
 import type { Editor } from './context';
 
 /** Keys are shortcuts for what the toolbar's buttons do, while the editor is on the page: wherever the focus is, except
@@ -22,6 +22,8 @@ export function keyHandler(e: Editor) {
     switch (ev.key) {
       case ' ': return run(() => playPause(e));
       case 's': case 'S': return run(() => split(e));
+      case 'x': case 'X': return run(() => toggleCut(e));
+      case 'Escape': if (e.store.get().tool === 'cut') return run(() => toggleCut(e)); return;
       case 'Delete': case 'Backspace': return run(() => remove(e));
       case 't': case 'T': return run(() => addTransition(e));
       case 'f': case 'F': return run(() => freeze(e));

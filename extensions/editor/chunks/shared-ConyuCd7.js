@@ -1,6 +1,5 @@
 // Built from page/ (npm run extensions in web/). Change that, not this.
-// \0rolldown/runtime.js
-var __commonJSMin = (cb, mod) => () => (mod || (cb((mod = { exports: {} }).exports, mod, mod.exports), cb = null), mod.exports);
+import { __commonJSMin } from "./rolldown-runtime-CIef-jNj.js";
 // \0given:react.cjs
 var require__given_react = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	module.exports = window.ComfyShelf.React;
@@ -86,6 +85,19 @@ var Client = class {
 	cancel = (id) => this.call("POST", `/jobs/${id}/cancel`);
 	facts = (media) => this.call("GET", `/media/facts?id=${encodeURIComponent(media)}`);
 	peaks = (media, perSecond) => this.call("GET", `/media/peaks?id=${encodeURIComponent(media)}&per_second=${perSecond}`);
+	sounds = () => this.call("GET", "/sounds");
+	addSound = async (file) => {
+		const res = await this.fetcher(this.url(`/sounds?name=${encodeURIComponent(file.name)}`), {
+			method: "POST",
+			headers: { "Content-Type": file.type || "application/octet-stream" },
+			body: file
+		});
+		const data = await res.json().catch(() => ({}));
+		if (!res.ok) throw new ApiError(res.status, data.detail || (res.status === 413 ? "This file is too large." : `The editor answered ${res.status}.`));
+		return data;
+	};
+	removeSound = (media) => this.call("DELETE", `/sounds?id=${encodeURIComponent(media)}`);
+	soundFile = (media) => this.url(`/sounds/file?id=${encodeURIComponent(media)}`);
 	playlist = (id, width, revision, look) => this.url(`/projects/${id}/preview.m3u8?width=${width}&r=${revision}&l=${look}`);
 	frame = (id, at, width, revision, look) => this.url(`/projects/${id}/frames/${at}.jpg?width=${width}&r=${revision}&l=${look}`);
 	still = (media, at, width) => this.url(`/media/still?id=${encodeURIComponent(media)}&at=${at.toFixed(3)}&width=${width}`);

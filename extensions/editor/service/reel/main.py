@@ -2,7 +2,7 @@
 and serves it. This is the only place that knows which adapters are used.
 
 Settings (environment):
-  REEL_DATA         a folder of its own: projects, the preview cache, working files
+  REEL_DATA         a folder of its own: projects, the sounds people bring, the preview cache, working files
   REEL_FOLDERS      the media folders it may read, as name=path pairs separated by ";" ("library=/media")
   REEL_DELIVER      where finished renders go: a folder name from REEL_FOLDERS, optionally with a subfolder
                     ("library/edits")
@@ -19,7 +19,7 @@ import os
 
 from .adapters.disk_cache import DiskCache
 from .adapters.ffmpeg import FFmpegStills, FFprobe
-from .adapters.folders import FolderMedia
+from .adapters.folders import FolderMedia, SoundFolder
 from .adapters.mlt.render import MeltRenderer
 from .adapters.runtime import Broadcast, RandomIds, ThreadWorkers
 from .adapters.shots import SceneDetectShots
@@ -44,11 +44,13 @@ def app_from_env(env=os.environ):
     deliver, _, sub = env.get("REEL_DELIVER", next(iter(media_folders))).partition("/")
     if deliver not in media_folders:
         raise SystemExit("REEL_DELIVER must start with one of the folder names in REEL_FOLDERS.")
+    sounds = SoundFolder(os.path.join(data, "sounds"))
     threads = int(env.get("REEL_THREADS", "2"))
     events = Broadcast()
     editor = Editor(
         projects=SqliteProjects(os.path.join(data, "projects.db")),
-        media=FolderMedia(media_folders, deliver, sub),
+        media=FolderMedia({**media_folders, sounds.NAME: sounds.root}, deliver, sub),
+        sounds=sounds,
         prober=FFprobe(),
         renderer=MeltRenderer(os.path.join(data, "work"), threads=threads, blend=env.get("REEL_BLEND", "frei0r.cairoblend"),
                               final=json.loads(env["REEL_FINAL"]) if env.get("REEL_FINAL") else None,

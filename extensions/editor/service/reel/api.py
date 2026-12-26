@@ -6,6 +6,7 @@ Errors: 404 for an unknown project, job or media; 409 when a `revision` is stale
 """
 import asyncio
 import json
+import os
 import queue
 from fractions import Fraction
 from typing import Any, Callable
@@ -53,6 +54,7 @@ class Shots(BaseModel):
 
 
 SPACE = "X-Reel-Space"
+MOST_SOUND = 200 * 1024 * 1024  # bytes of a sound brought
 
 
 def build(editor: Editor, listen: Callable[[], queue.Queue], stop: Callable[[queue.Queue], None], *, token: str | None = None) -> FastAPI:
@@ -162,6 +164,33 @@ def build(editor: Editor, listen: Callable[[], queue.Queue], stop: Callable[[que
     @app.get("/v1/media/peaks")
     def peaks(id: str, per_second: int = 20):
         return editor.peaks(id, max(1, min(per_second, 100)))
+
+    @app.get("/v1/sounds")
+    def sounds(sp: str = Depends(space)):
+        return editor.sounds(space=sp)
+
+    @app.post("/v1/sounds")
+    async def add_sound(request: Request, name: str, sp: str = Depends(space)):  # the file itself is the request's body
+        location, size = editor.media.scratch(os.path.splitext(name)[1][:8]), 0
+        try:
+            with open(location, "wb") as f:
+                async for chunk in request.stream():
+                    size += len(chunk)
+                    if size > MOST_SOUND:
+                        raise HTTPException(413, f"A sound can be at most {MOST_SOUND // 1024 ** 2} MB.")
+                    f.write(chunk)
+            return await asyncio.to_thread(editor.add_sound, name, location, space=sp)
+        finally:
+            if os.path.exists(location):  # refused: not kept
+                os.remove(location)
+
+    @app.delete("/v1/sounds", status_code=204)
+    def remove_sound(id: str, sp: str = Depends(space)):
+        editor.remove_sound(id, space=sp)
+
+    @app.get("/v1/sounds/file")
+    def sound(id: str, sp: str = Depends(space)):
+        return FileResponse(editor.sound(id, space=sp), headers={"Cache-Control": "private, max-age=3600"})
 
     @app.get("/v1/events")
     async def events(request: Request, sp: str = Depends(space)):

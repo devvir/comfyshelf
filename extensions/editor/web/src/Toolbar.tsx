@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { addMedia, addTrack, addTransition, canSplit, copy, freezable, freeze, join, paste, remove, split, touchingPair } from './state/commands';
+import { addMedia, addSound, addTitle, addTrack, addTransition, canSplit, copy, freezable, freeze, join, paste, remove, split, toggleCut, touchingPair } from './state/commands';
 import { useEditor, useEditorState } from './state/context';
 import { selectedClips } from './state/selectors';
 import { Button } from './ui/Button';
+import { MenuButton } from './ui/MenuButton';
 import { Progress } from './ui/Progress';
 import { TextField } from './ui/TextField';
 import { Toggle } from './ui/Toggle';
@@ -18,6 +19,7 @@ export function Toolbar({ onProject }: { onProject: (id: string | null) => void 
   const frozen = useEditorState(() => freezable(e)?.id ?? null);
   const anything = useEditorState((s) => selectedClips(s).length > 0 || !!s.selection.transition);
   const chosen = useEditorState((s) => selectedClips(s).length > 0);
+  const cutting = useEditorState((s) => s.tool === 'cut');
   const copied = useEditorState((s) => s.copied.length > 0);
   const pair = useEditorState(() => !!touchingPair(e));
   return (
@@ -28,8 +30,15 @@ export function Toolbar({ onProject }: { onProject: (id: string | null) => void 
       <Button icon="undo" tip={undo ? `Undo ${undo}` : 'Nothing to undo'} disabled={!undo} onClick={() => e.actions.undo()} />
       <Button icon="redo" tip={redo ? `Redo ${redo}` : 'Nothing to redo'} disabled={!redo} onClick={() => e.actions.redo()} />
       <span className="reel-sep" />
-      {e.host.pickMedia && <Button icon="plus" tip="Add media at the playhead" onClick={() => void addMedia(e)}>Add</Button>}
-      <TrackMenu />
+      <MenuButton icon="plus" tip="Add at the playhead" items={() => [
+        ...(e.host.pickMedia ? [{ label: 'Videos or pictures…', run: () => void addMedia(e) }] : []),
+        { label: 'Music or a sound…', run: () => void addSound(e) },
+        { label: 'Title', run: () => addTitle(e) },
+        '-',
+        { label: 'Video track', run: () => addTrack(e, 'video') },
+        { label: 'Audio track', run: () => addTrack(e, 'audio') },
+      ]}>Add</MenuButton>
+      <Button icon="scissors" tip="Cut where you click (X)" active={cutting} onClick={() => toggleCut(e)} />
       <Button icon="split" tip="Split at the playhead (S)" disabled={!splittable} onClick={() => split(e)} />
       <Button icon="freeze" tip="Hold the frame under the playhead for two seconds (F)" disabled={!frozen} onClick={() => freeze(e)} />
       <Button icon="copy" tip="Copy (Ctrl+C)" disabled={!chosen} onClick={() => copy(e)} />
@@ -45,22 +54,6 @@ export function Toolbar({ onProject }: { onProject: (id: string | null) => void 
       <span className="reel-grow" />
       <ExportButton />
     </header>
-  );
-}
-
-function TrackMenu() {
-  const e = useEditor();
-  const [open, setOpen] = useState(false);
-  return (
-    <span className="reel-menu-anchor">
-      <Button tip="Add a track" active={open} onClick={() => setOpen(!open)}>Track</Button>
-      {open && (
-        <div className="reel-menu" role="menu" onMouseLeave={() => setOpen(false)}>
-          <button role="menuitem" onClick={() => { addTrack(e, 'video'); setOpen(false); }}>Video track</button>
-          <button role="menuitem" onClick={() => { addTrack(e, 'audio'); setOpen(false); }}>Audio track</button>
-        </div>
-      )}
-    </span>
   );
 }
 

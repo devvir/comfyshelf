@@ -25,6 +25,21 @@ class Media:
         return f"media:{folder + '/' if folder else ''}{name}"
 
 
+class Sounds:
+    def __init__(self):
+        self.kept = {}
+
+    def all(self, space):
+        return sorted(self.kept.get(space, []))
+
+    def add(self, space, name, location):
+        self.kept.setdefault(space, set()).add(f"sounds:{space}/{name}")
+        return f"sounds:{space}/{name}"
+
+    def remove(self, space, media):
+        self.kept.get(space, set()).remove(media)
+
+
 class Prober:
     def __init__(self, known):
         self.known, self.calls = known, 0
@@ -161,5 +176,5 @@ def editor(known=None, workers=None, shots=()):
     from reel.service import Editor
     known = known or {}
     parts = dict(projects=Projects(), media=Media(known), prober=Prober(known), renderer=Renderer(), stills=Stills(),
-                 shots=Shots([Fraction(s) for s in shots]), cache=Cache(), ids=Counter(), events=Events(), workers=workers or Inline())
+                 shots=Shots([Fraction(s) for s in shots]), sounds=Sounds(), cache=Cache(), ids=Counter(), events=Events(), workers=workers or Inline())
     return Editor(**parts), parts

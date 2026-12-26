@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { build, minifySync } from 'vite';
 
 const web = resolve(dirname(fileURLToPath(import.meta.url)), '..'), root = resolve(web, '../extensions');
-const GIVEN = { react: 'React', 'react/jsx-runtime': 'jsx', comfyshelf: 'app' };
+const GIVEN = { react: 'React', 'react/jsx-runtime': 'jsx', 'react-dom': 'dom', comfyshelf: 'app' };
 
 const given = {
   name: 'given-by-the-page', enforce: 'pre',

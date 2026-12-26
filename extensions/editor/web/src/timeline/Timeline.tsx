@@ -1,12 +1,14 @@
-import { type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { EditData } from '../api/client';
-import { type Clip, mediaName, num, type Project, timecode, type Track } from '../model';
-import { copy, cut, duplicate, paste, remove, seek, separateSound, silence, zoom } from '../state/commands';
+import { type Clip, num, type Project, timecode, type Track } from '../model';
+import { copy, cut, duplicate, moveTrack, paste, remove, seek, separateSound, silence, zoom } from '../state/commands';
 import { useEditor, useEditorState } from '../state/context';
 import { predict } from '../state/predict';
-import { rateOf } from '../state/selectors';
+import { asShown, clipName, rateOf } from '../state/selectors';
 import { Button } from '../ui/Button';
 import { Menu, type MenuAt } from '../ui/Menu';
+import { MenuButton } from '../ui/MenuButton';
+import { Fades } from './Fades';
 import { edgeRange, snapMove, snapPoints, snapTo } from './limits';
 import { Thumbs, Wave } from './Media';
 
@@ -36,6 +38,7 @@ export function Timeline() {
   const playing = useEditorState((s) => s.playing);
   const selection = useEditorState((s) => s.selection);
   const ripple = useEditorState((s) => s.ripple);
+  const tool = useEditorState((s) => s.tool);
   const scroller = useRef<HTMLDivElement>(null);
   const rows = useRef(new Map<string, HTMLDivElement>());
   const scrubbing = useRef(false);  // the pointer is moving the playhead
@@ -45,7 +48,7 @@ export function Timeline() {
   const rate = rateOf(shown);
   const ppf = zoomLevel / rate;  // pixels per frame
   const project = useMemo(() => (drag?.edit && shown ? predict(shown, [drag.edit]) : shown), [drag, shown]);
-  const order = useMemo(() => [...(project?.tracks ?? [])].reverse(), [project]);  // the top track first, as it is drawn over the others
+  const order = useMemo(() => (project ? asShown(project) : []), [project]);
   const length = Math.max(project ? durationOf(project) : 0, Math.ceil(rate * 10));
   const width = (length + rate * 5) * ppf;
 
@@ -55,6 +58,33 @@ export function Timeline() {
     const x = playhead * ppf;
     if (x < el.scrollLeft || x > el.scrollLeft + el.clientWidth - HEAD - 40) el.scrollLeft = Math.max(0, x - 80);
   }, [playhead, playing, ppf]);
+
+  // zoomed, what is under the pointer stays there; by a button or a key, the playhead does (the middle, when it is out of sight)
+  const held = useRef<{ frame: number; x: number } | null>(null), was = useRef(ppf);
+  useLayoutEffect(() => {
+    const el = scroller.current, before = was.current;
+    was.current = ppf;
+    if (!el || before === ppf) return;
+    const seen = el.clientWidth - HEAD, line = e.store.get().playhead * before - el.scrollLeft;
+    const at = held.current ?? (line >= 0 && line <= seen ? { frame: e.store.get().playhead, x: line } : { frame: (el.scrollLeft + seen / 2) / before, x: seen / 2 });
+    held.current = null;
+    const to = Math.max(0, at.frame * ppf - at.x);
+    (el.firstElementChild as HTMLElement).style.minWidth = `max(100%, ${el.clientWidth + to}px)`;  // (room to scroll that far, in a short project)
+    el.scrollLeft = to;
+  }, [ppf, e]);
+  useEffect(() => {  // (not React's onWheel: the browser would zoom the whole page too)
+    const el = scroller.current;
+    if (!el) return;
+    const wheel = (ev: WheelEvent) => {
+      if (!ev.ctrlKey && !ev.metaKey) return;
+      ev.preventDefault();
+      const x = ev.clientX - el.getBoundingClientRect().left - HEAD;
+      held.current = x >= 0 ? { frame: (x + el.scrollLeft) / was.current, x } : null;
+      zoom(e, Math.exp(-Math.max(-60, Math.min(60, ev.deltaY)) * 0.004));
+    };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => el.removeEventListener('wheel', wheel);
+  }, [e, !project || !doc]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   const frameAt = (clientX: number) => {
     const el = scroller.current!;
@@ -72,6 +102,11 @@ export function Timeline() {
   const press = (ev: ReactPointerEvent, kind: Drag['kind'], track: Track, clip: Clip) => {
     if (ev.button !== 0) return;
     ev.stopPropagation();
+    if (tool === 'cut') {
+      const at = frameAt(ev.clientX);
+      if (at > clip.start && at < clip.start + clip.length) e.actions.edit([{ edit: 'split', clip: clip.id, at }]);
+      return;
+    }
     if (kind !== 'move' && !ripple && track.transitions.some((t) => (kind === 'start' ? t.right : t.left) === clip.id)) {
       e.actions.say('That edge has a transition. Turn on Ripple to trim it.');
       return;
@@ -191,7 +226,7 @@ export function Timeline() {
   if (!project || !doc) return <section className="reel-timeline" />;
   const chosen = new Set(selection.clips);
   return (
-    <section className="reel-timeline" aria-label="Timeline">
+    <section className="reel-timeline" aria-label="Timeline" data-tool={tool}>
       <div className="reel-timeline-bar">
         <Button icon="zoomOut" tip="Zoom out (−)" onClick={() => zoom(e, 1 / 1.5)} />
         <Button icon="zoomIn" tip="Zoom in (+)" onClick={() => zoom(e, 1.5)} />
@@ -201,7 +236,7 @@ export function Timeline() {
         }} />
         <span className="reel-dim">{project.width}×{project.height} · {Number(rate.toFixed(3))} fps</span>
       </div>
-      <div className="reel-scroller" ref={scroller} onWheel={(ev) => { if (ev.ctrlKey) { ev.preventDefault(); zoom(e, ev.deltaY < 0 ? 1.2 : 1 / 1.2); } }}>
+      <div className="reel-scroller" ref={scroller}>
         <div className="reel-lanes" style={{ width: width + HEAD }} onPointerDown={(ev) => { if (ev.target === ev.currentTarget) scrub(ev); }} {...moves}>
           <div className="reel-ruler" onPointerDown={scrub} {...moves}>
             <div className="reel-corner" style={{ width: HEAD }} />
@@ -211,7 +246,7 @@ export function Timeline() {
           {order.map((t, i) => (
             <div key={t.id} className={`reel-row reel-row-${t.kind}${t.hidden || t.muted ? ' reel-row-off' : ''}`} style={{ height: ROW[t.kind] }}
               ref={(el) => { if (el) rows.current.set(t.id, el); else rows.current.delete(t.id); }}>
-              <TrackHead track={t} name={trackName(project, t, order.length - 1 - i)} />
+              <TrackHead track={t} name={trackName(project, t)} top={order[i - 1]?.kind !== t.kind} bottom={order[i + 1]?.kind !== t.kind} />
               <div className="reel-lane" onPointerDown={(ev) => { if (ev.button === 0) e.store.set({ selection: { clips: [], transition: null } }); scrub(ev); }} {...moves} onContextMenu={(ev) => laneMenu(ev, t)}>
                 {t.clips.map((c) => (
                   <ClipBox key={c.id} clip={c} track={t} ppf={ppf} rate={rate} selected={chosen.has(c.id)}
@@ -242,12 +277,11 @@ function durationOf(p: Project): number {
   return Math.max(0, ...p.tracks.flatMap((t) => t.clips.map((c) => c.start + c.length)));
 }
 
-function trackName(p: Project, t: Track, index: number): string {
-  const same = p.tracks.slice(0, index + 1).filter((x) => x.kind === t.kind).length;
-  return `${t.kind === 'video' ? 'V' : 'A'}${same}`;
+function trackName(p: Project, t: Track): string {
+  return `${t.kind === 'video' ? 'V' : 'A'}${p.tracks.filter((x) => x.kind === t.kind).findIndex((x) => x.id === t.id) + 1}`;
 }
 
-function TrackHead({ track, name }: { track: Track; name: string }) {
+function TrackHead({ track, name, top, bottom }: { track: Track; name: string; top: boolean; bottom: boolean }) {
   const e = useEditor();
   return (
     <div className="reel-head" style={{ width: HEAD }}>
@@ -258,7 +292,12 @@ function TrackHead({ track, name }: { track: Track; name: string }) {
       )}
       <Button icon={track.muted ? 'mute' : 'sound'} tip={track.muted ? 'Turn the sound on' : 'Mute the track'} active={track.muted}
         onClick={() => e.actions.edit([{ edit: 'set_track', track: track.id, muted: !track.muted }])} />
-      <Button icon="trash" tip="Remove the track" onClick={() => e.actions.edit([{ edit: 'remove_track', track: track.id }])} />
+      <MenuButton icon="more" tip={`More for ${name}`} items={() => [
+        { label: 'Move up', disabled: top, run: () => moveTrack(e, track.id, -1) },
+        { label: 'Move down', disabled: bottom, run: () => moveTrack(e, track.id, 1) },
+        '-',
+        { label: 'Remove the track', danger: true, run: () => e.actions.edit([{ edit: 'remove_track', track: track.id }]) },
+      ]} />
     </div>
   );
 }
@@ -272,7 +311,7 @@ function ClipBox({ clip, track, ppf, rate, selected, ghost, onPress, onMove, onR
   const e = useEditor();
   const width = Math.max(2, clip.length * ppf);
   const speed = num(clip.speed);
-  const name = e.host.mediaName?.(clip.media) ?? mediaName(clip.media);
+  const name = clipName(clip, e.host);
   // (each stops here: the lane under it has moves of its own)
   const stop = (f: (ev: ReactPointerEvent) => void) => (ev: ReactPointerEvent) => { ev.stopPropagation(); f(ev); };
   const handlers = { onPointerMove: stop(onMove), onPointerUp: stop(onRelease), onPointerCancel: stop(onRelease) };
@@ -281,6 +320,7 @@ function ClipBox({ clip, track, ppf, rate, selected, ghost, onPress, onMove, onR
       style={{ left: clip.start * ppf, width }} role="button" aria-pressed={selected} aria-label={name} tabIndex={-1}
       onPointerDown={(ev) => onPress(ev, 'move', track, clip)} {...handlers} onContextMenu={(ev) => onMenu(ev, track, clip)}>
       {track.kind === 'video' ? <Thumbs clip={clip} width={width} rate={rate} /> : <Wave clip={clip} width={width} rate={rate} />}
+      <Fades clip={clip} width={width} ppf={ppf} rate={rate} selected={selected} />
       <span className="reel-clip-label">
         {name}
         {speed === 0 ? <em>held</em> : speed !== 1 && <em>{Number(speed.toFixed(2))}×</em>}

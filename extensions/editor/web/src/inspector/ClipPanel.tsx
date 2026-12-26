@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { findClip, fraction, mediaName, num, timecode } from '../model';
+import { colour, colourOf, findClip, fraction, num, timecode } from '../model';
 import { useEditor, useEditorState } from '../state/context';
-import { rateOf } from '../state/selectors';
+import { pickSound } from '../state/commands';
+import { clipName, rateOf } from '../state/selectors';
 import { Button } from '../ui/Button';
+import { ColorField } from '../ui/ColorField';
 import { NumberField } from '../ui/NumberField';
 import { Select } from '../ui/Select';
 import { Slider } from '../ui/Slider';
@@ -34,7 +36,9 @@ export function ClipPanel({ id }: { id: string }) {
 
   if (!clip || !track) return null;
   const speed = num(clip.speed);
-  const name = e.host.mediaName?.(clip.media) ?? mediaName(clip.media);
+  const name = clipName(clip, e.host);
+  const plain = colourOf(clip.media);
+  const paint = (c: string, solid: number) => e.actions.edit([{ edit: 'replace', clip: clip.id, media: colour(c, solid), facts: clip.facts }], 'Background');
   const fits = (applies: string) => applies === 'any' || (applies === 'video' ? track.kind === 'video' && clip.facts.kind !== 'audio' : clip.facts.has_audio);
   const picks: string[] = e.host.picks ?? ['video', 'audio', 'picture'];
   const suppliable = (k: { params: { type: string; accepts: string }[] }) =>
@@ -43,7 +47,7 @@ export function ClipPanel({ id }: { id: string }) {
   const from = num(clip.source_in);
   const span = (clip.length * speed) / rate;
   const replace = async () => {
-    const [media] = (await e.host.pickMedia?.(track.kind === 'audio' ? 'audio' : 'any', false)) ?? [];
+    const media = track.kind === 'audio' ? await pickSound(e) : (await e.host.pickMedia?.('any', false))?.[0];
     if (media) e.actions.edit([{ edit: 'replace', clip: clip.id, media }]);
   };
   const findShots = async () => {
@@ -57,13 +61,20 @@ export function ClipPanel({ id }: { id: string }) {
   };
   return (
     <div className="reel-panel">
-      <h3 title={clip.media}>{name}</h3>
+      <h3 title={plain ? undefined : clip.media}>{name}</h3>
       <p className="reel-dim">
-        {timecode(clip.length, rate)} on the timeline · {speed === 0
+        {timecode(clip.length, rate)} on the timeline{!plain && ' · '}{plain ? null : speed === 0
           ? `held frame at ${timecode(Math.round(from * rate), rate)}`
           : `source ${timecode(Math.round(from * rate), rate)} to ${timecode(Math.round((from + span) * rate), rate)}`}
       </p>
-      {speed !== 0 && <>
+      {plain && <>
+        <Toggle label="Background" tip="Fills the picture with a colour behind the text. Off: the video under it is seen." value={plain.solid > 0} onChange={(v) => paint(plain.colour, v ? 1 : 0)} />
+        {plain.solid > 0 && <>
+          <ColorField label="Colour" tip="The colour of the background." value={plain.colour} onChange={(c) => paint(c, plain.solid)} />
+          <Slider label="Opacity" tip="Percent. Lower lets the video under it show through." value={Math.round(plain.solid * 100)} min={1} max={100} step={1} onChange={(v) => paint(plain.colour, v / 100)} />
+        </>}
+      </>}
+      {speed !== 0 && !plain && <>
       <div className="reel-speeds" role="group" aria-label="Speed">
         <NumberField label="Speed" tip="How fast the clip plays. 2 is twice as fast and half as long; 0.5 is slow motion."
           value={Number(speed.toFixed(3))} min={0.05} max={20} step={0.05} suffix="×"
@@ -79,7 +90,7 @@ export function ClipPanel({ id }: { id: string }) {
       )}
       </>}
       <div className="reel-row-buttons">
-        {e.host.pickMedia && <Button tip="Show other media in this clip's place" onClick={() => void replace()}>Replace…</Button>}
+        {!plain && (e.host.pickMedia || track.kind === 'audio') && <Button tip="Show other media in this clip's place" onClick={() => void replace()}>Replace…</Button>}
       </div>
       {clip.facts.kind === 'video' && (
         <div className="reel-group">

@@ -46,12 +46,14 @@ of a second, so 30000/1001 stays exactly that and cuts never drift.
 | `Prober` | What a file is: video, sound or picture, its length and rate | `FFprobe` |
 | `Renderer` | A project, or a part of it, to a file; one frame to a picture | `MeltRenderer` (MLT) |
 | `Stills` | Pictures and sound shapes of sources, for the timeline | `FFmpegStills` |
+| `Sounds` | Music and recordings the editor keeps itself, for a host whose library has none | `SoundFolder`: a folder for each space |
 | `ShotDetector` | Where shots change in a source | `SceneDetectShots` (PySceneDetect) |
 | `Projects` | Where projects and their history are kept | `SqliteProjects` |
 | `Cache` | Rendered previews, by key | `DiskCache` |
 | `Ids`, `Events`, `Workers` | New ids, telling listeners what changed, running heavy work | `runtime.py` |
 
-The domain never sees a file path. Media is an opaque id, and the host decides what it means.
+The domain never sees a file path. Media is an opaque id, and the host decides what it means. The one exception is a plain
+colour (`color:#rrggbbaa`), which is no file: titles stand on a clear one.
 
 ## Adding things
 

@@ -134,6 +134,19 @@ export function timecode(frame: number, rate: number): string {
   return `${m}:${String(s).padStart(2, '0')}.${String(f).padStart(2, '0')}`;
 }
 
+/** The frame a typed time is: "5" (seconds), "1:05", "1:00:05", each with frames after a dot. None when it is no time. */
+export function frameOf(text: string, rate: number): number | null {
+  const m = /^\s*(?:(?:(\d+):)?(\d+):)?(\d+)(?:[.,](\d+))?\s*$/.exec(text);
+  return m ? Math.ceil((Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3])) * rate - 1e-6) + Number(m[4] ?? 0) : null;
+}
+
+/** A plain colour as media: "color:#rrggbbaa". solid: how much of what is under it is hidden, 0 to 1. */
+export function colourOf(media: string): { colour: string; solid: number } | null {
+  const m = /^color:(#[0-9a-f]{6})([0-9a-f]{2})?$/.exec(media);
+  return m ? { colour: m[1], solid: m[2] ? parseInt(m[2], 16) / 255 : 1 } : null;
+}
+export const colour = (c: string, solid: number) => `color:${c}${Math.round(solid * 255).toString(16).padStart(2, '0')}`;
+
 export function findClip(p: Project, id: string): { track: Track; clip: Clip } | null {
   for (const track of p.tracks) {
     const clip = track.clips.find((c) => c.id === id);

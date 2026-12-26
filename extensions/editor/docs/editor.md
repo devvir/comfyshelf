@@ -42,7 +42,10 @@ projects are behind the last button of the tab bar.
   Drag a clip to move it, or drag its edges to trim it.
 
 Video tracks higher in the list are drawn over the ones below. A video clip plays its own sound; audio tracks hold
-sound alone.
+sound alone. **Add** has new tracks, and the dots beside a track's name move it up or down or remove it.
+
+Zoom with the buttons over the timeline, or with the wheel while holding Ctrl. The place under the pointer stays where it
+is.
 
 ## Cutting and arranging
 
@@ -58,7 +61,9 @@ sound alone.
 | Mute a clip | Right-click it and choose **Mute** |
 | Edit a video's sound on its own | Right-click it and choose **Separate the sound**. The sound goes on an audio track, and the video is muted |
 | Join two parts back together | Select both and press **Join** |
-| Add more videos or pictures | **Add**: they are placed at the playhead |
+| Add more videos or pictures | **Add** > **Videos or pictures**: they are placed at the playhead |
+| Cut in several places | Press the scissors (X) and click each place. Press them again to go back to selecting |
+| Go to a time | Click the time under the viewer and type it: *12*, *1:05*, or *1:05.12* with frames |
 | Split a clip at every change of shot | Select it and press **Split at shots**. Raise **Shot sensitivity** to find subtler changes |
 | Hold a frame | Put the playhead on it and press **Freeze frame** (F). The frame is held for two seconds, then the video plays on |
 
@@ -86,6 +91,21 @@ kind or length:
 | Dip to black | The first clip fades to black, then the second fades in |
 
 The sound always crossfades.
+
+## Music and sounds
+
+**Add** > **Music or a sound** opens the sounds you have brought to the editor. Press **From this computer** to bring one, or
+drop files on the window. Listen to a sound with its play button, and click its name to use it.
+
+The sound starts at the playhead and ends with the video. Drag its end to change that. It goes on an audio track with
+room, or on a new one. The sound of a video file can be brought too. A file can be up to 200 MB.
+
+To make the music quieter under the voices, select it and add **Volume**.
+
+## Fades
+
+Select a clip and drag the round handle at its top left corner to make it appear slowly, or the one at the right to make it
+go slowly. The dark corner shows how long the fade is. The picture and the sound fade together.
 
 ## Effects
 
@@ -127,7 +147,11 @@ for a shot meant to stay still.
 
 ### Titles and captions
 
-Add **Text** to a clip and type what it should say. The text is shown for the whole clip. To show it over part of
+**Add** > **Title** puts a title over the video at the playhead, on a track of its own. Type its words in the settings on the
+right. Drag the title or its edges to choose when it is seen. **Background**, over the effects, fills the picture with a
+colour instead, for an opening or closing card.
+
+Text can also be part of a clip. Add **Text** to a clip and type what it should say. The text is shown for the whole clip. To show it over part of
 a clip only, split the clip first and add the text to one part. Choose where it sits with **Place** and **Align**.
 Switch on **Background** when the text is hard to read over the picture.
 
@@ -154,6 +178,7 @@ so you can undo after reopening it.
 | S | Split at the playhead |
 | Delete | Delete the selected clips or transition |
 | T | Put a transition between the two selected clips |
+| X | Cut where you click, or back to selecting |
 | F | Hold the frame under the playhead |
 | Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste at the playhead |
 | Ctrl+D | Duplicate |

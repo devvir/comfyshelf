@@ -29,7 +29,7 @@ async def forward(request: Request, service: str, path: str, body: bytes | None,
     at = urllib.parse.urlsplit(service if "://" in service else containers.address(service))
     conn = http.client.HTTPConnection(at.hostname or "127.0.0.1", at.port, timeout=TIMEOUT_S)
     token = shelf_token.headers().get(shelf_token.HEADER)
-    sent = {**headers, **({"Authorization": f"Bearer {token}"} if token else {}), **({"Content-Type": "application/json"} if body else {})}
+    sent = {**headers, **({"Authorization": f"Bearer {token}"} if token else {}), **({"Content-Type": "application/json"} if body and "Content-Type" not in headers else {})}
     target = path + (f"?{request.url.query}" if request.url.query else "")
     ask = functools.partial(asyncio.get_running_loop().run_in_executor, WAITING)
     try:

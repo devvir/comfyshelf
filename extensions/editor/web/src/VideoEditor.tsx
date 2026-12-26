@@ -10,6 +10,7 @@ import { Store } from './state/store';
 import { Timeline } from './timeline/Timeline';
 import { Toolbar } from './Toolbar';
 import { Viewer } from './viewer/Viewer';
+import { Sounds } from './Sounds';
 import { StatusBar } from './StatusBar';
 import { Button } from './ui/Button';
 import './editor.css';
@@ -89,6 +90,7 @@ function Workspace({ onProject }: { onProject: (id: string | null) => void }) {
       </div>
       <Timeline />
       <StatusBar />
+      <Sounds />
       {!loaded && (
         <div className="reel-loading" aria-live="polite">
           {failed ? <>
