@@ -152,8 +152,9 @@ test('the queue on a phone: the running job and the list fit the screen; the res
   expect(cancel!.x + cancel!.width).toBeLessThanOrEqual(width);
   expect(cancel!.width).toBeGreaterThan(50);
   if (await page.getByRole('button', { name: 'Minimise preview' }).isVisible()) await page.getByRole('button', { name: 'Minimise preview' }).click();
-  await page.getByRole('button', { name: 'Details' }).first().click();
-  await expect(page.getByText(/steps · .*seed \d+/).filter({ visible: true }).first()).toBeVisible();  // (the running job's are folded away in its own card)
+  await page.locator('[data-run]').first().getByRole('button', { name: 'Hide details' }).tap();
+  await rows.first().getByRole('button', { name: 'Details', exact: true }).click();
+  await expect(page.locator('table').getByText(/seed \d+/).first()).toBeVisible();
   // Select mode: a tap picks a job, another adds it; the bar acts on them all. Left, nothing is picked
   await rows.nth(0).tap(); await rows.nth(1).tap();
   await expect(page.locator('tr[data-job][aria-selected="true"]')).toHaveCount(1);
