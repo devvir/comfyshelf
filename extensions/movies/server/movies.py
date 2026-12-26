@@ -183,7 +183,7 @@ class SceneWork:
 
     @staticmethod
     def work(c, sources: list[int], request: dict) -> Outcome:
-        m = c.execute("SELECT * FROM x_movies WHERE id = ?", (request["movie"],)).fetchone()
+        m = c.execute("SELECT * FROM x_movies WHERE id = ?", (request.get("movie", request.get("film")),)).fetchone()  # (film: asked before films were movies)
         if m is None:
             raise Refused("That movie no longer exists.")
         jobs, wrong, of = [], {}, script_of(m)
