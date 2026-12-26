@@ -6,9 +6,9 @@ from typing import Any
 
 from pydantic import Field
 
-from app.extension import APIRouter, BaseModel, HTTPException, Refused, Response, database, library, may, spaces, writing
+from app.extension import APIRouter, BaseModel, HTTPException, Refused, Response, database, library, may, spaces, templates, writing
 
-from . import camera, guides, makers, movies, people, script, sense, writer
+from . import camera, makers, movies, people, script, sense, words, writer
 
 router = APIRouter(dependencies=[may.anyone])
 
@@ -42,6 +42,8 @@ class Scene(BaseModel):
     around: str = Field("", max_length=1000)  # who and what else is there, and what they do meanwhile
     seconds: float | None = Field(None, ge=0, le=120)  # as planned
     still: int | None = None        # the picture it starts from
+    own: str | None = Field(None, max_length=20000)  # what the video model reads, in its maker's words; none: worked out from the script
+    seed: int | None = Field(None, ge=0, le=2**63 - 1)  # none: as it is
     shots: list[Shot] = Field(default=[], max_length=30)
 
 
@@ -61,6 +63,8 @@ class Brief(BaseModel):
     shape_text: str = Field("", max_length=20)
     rules: str | None = Field(None, max_length=2000)    # what is said in every scene without saying (sense.py); none: the usual
     help: str = Field("", max_length=10)                # how much the writer is told of the craft: "" (by its size), full or light
+    texts: dict[str, dict[str, str]] = {}               # what this movie says otherwise of the space's texts (words.py): {"set/entry": {field: text}}
+    templates: dict[str, str] = {}                      # the templates its scenes are made with, in place of the model's own: refs, words, still
 
 
 class Script(BaseModel):
@@ -128,10 +132,10 @@ def _shown(id: int) -> dict:
         out.append({"id": s["id"], "place": s["place"], "about": s["about"], "around": s["around"], "planned": s["seconds"], "still": s["still"], "still_thumb": library.url("thumb", still) if still else None,
                     "shots": [{**x, "lasts": sec} for x, sec in zip(s["shots"], lengths)], "seconds": how["seconds"],
                     "told": how["text"], "who": [of["cast"][i]["name"] for i in script.who(of["cast"], s["place"], *(x["text"] for x in s["shots"]))],
-                    "problem": movies.problem(m, of, s, k), "advice": movies.advice(m, of, s), "state": s["state"], "stale": s["stale"], "error": s["error"], "job": s["job"], "video": _video(s["video"] or s["earlier"]), "old": not s["video"] and bool(s["earlier"])})
+                    "problem": movies.problem(m, of, s, k), "advice": movies.advice(m, of, s), "state": s["state"], "stale": s["stale"], "error": s["error"], "job": s["job"], "own": s["own"], "seed": s["seed"], "video": _video(s["video"] or s["earlier"]), "old": not s["video"] and bool(s["earlier"])})
     ready = len(told) > 1 and all(s["state"] == "done" and not s["stale"] for s in told)
     return {"id": m["id"], "rev": m["rev"], "title": m["title"], "story": m["story"], "look": m["look"], "language": m["language"], "path": m["path"], "settings": json.loads(m["settings"]),
-            "music": bool(m["music"]), "keep": bool(m["keep"]), "longest": m["longest"], "brief": {**Brief().model_dump(), **of["brief"]}, "official": of["official"], "every": guides.words(of["brief"]),
+            "music": bool(m["music"]), "keep": bool(m["keep"]), "longest": m["longest"], "brief": {**Brief().model_dump(), **of["brief"]}, "official": of["official"], "every": script.kind_says(of),
             "cast": [{**x, **_face(x, here.get(x.get("picture")))} for x in of["cast"]], "scenes": out, "video": _video(here.get(m["video"])), "error": m["error"], "note": m["note"],
             "maker": maker.id, "cuts": cuts, "uses": sorted(set(uses)) or [m["path"]] if m["path"] else [], "asks": writer.asks(m["id"]), "review": json.loads(m["review"]) if m["review"] else None,
             "unknown": [{"id": i, "thumb": library.url("thumb", here[i]), "file": library.url("file", here[i])} for i in here if i in asked and i != m["video"]],
@@ -260,12 +264,81 @@ def back(id: int, body: Back):
 @router.get("/choices")
 def choices():
     """What there is to choose from: types of movie, looks, video models, and what a shot can be."""
-    guide = lambda g: {"id": g.id, "label": g.label, "group": g.group, "words": g.words}  # noqa: E731
+    guide = lambda t: [{"id": g.id, "label": g.label, "group": g.group, "words": g.values["words"]} for g in words.of(t, {}).values()]  # noqa: E731
     term = lambda t: {"id": t.id, "label": t.label, "tip": t.tip}  # noqa: E731
-    return {"rules": sense.RULES, "kinds": [guide(g) for g in guides.kinds().values()], "styles": [guide(g) for g in guides.styles().values()],
+    return {"rules": sense.rules({}), "kinds": guide(words.KINDS), "styles": guide(words.STYLES),
             "camera": {k: [term(t) for t in terms] for k, terms in camera.FIELDS.items()},
             "makers": [{"id": m.id, "label": m.label, "tip": m.tip, "least": m.least, "best": m.best, "most": m.most, "shots": m.shots, "speaks": m.speaks, "official": m.id == "h3",
                         "ways": [{"path": w.path, "label": w.label, "refs": w.refs, "words": w.words, "still": w.still} for w in m.ways]} for m in makers.makers().values()]}
+
+
+@router.get("/templates")
+def scene_templates():
+    """The templates a scene can be made with, by what it starts from."""
+    return templates.for_scenes()
+
+
+class Defaults(BaseModel):
+    """What new movies start with: the settings of a movie."""
+    look: str = Field("", max_length=4000)
+    language: str = "en"
+    path: str = ""
+    settings: dict[str, Any] = {}
+    music: bool = False
+    keep: bool = False
+    longest: float = script.MAX
+    official: bool = True
+    brief: Brief = Brief()
+
+
+def _defaults() -> dict:
+    d = movies.defaults()
+    return {**d, "brief": {**Brief().model_dump(), **d["brief"]}, "own": d != movies.FIRST}
+
+
+@router.get("/defaults")
+def defaults():
+    return _defaults()
+
+
+@router.put("/defaults", dependencies=[may.adds])
+def set_defaults(body: Defaults):
+    movies.set_defaults(body.model_dump())
+    return _defaults()
+
+
+@router.delete("/defaults", dependencies=[may.adds])
+def no_defaults():
+    movies.set_defaults(None)
+    return _defaults()
+
+
+@router.get("/movies/{id}/asked")
+def asked(id: int):
+    """What was asked of a language model for this movie, the newest first."""
+    return writer.said_so_far(id)
+
+
+@router.get("/movies/{id}/asked/{ask}")
+def asked_one(id: int, ask: int):
+    got = writer.said(id, ask)
+    if got is None:
+        raise HTTPException(404, "That is no longer kept.")
+    return got
+
+
+@router.post("/movies/{id}/asking")
+def asking(id: int, body: Direct):
+    """What would be asked, without asking it."""
+    m = movies.row(id)
+    if m is None:
+        raise HTTPException(404, "That movie no longer exists.")
+    every = writing.models()
+    try:
+        first = writer.asked_for(m, body.what, next((x for x in every if x["file"] == body.model), every[0]), body.scene, body.wish)[0]
+    except Refused as e:
+        raise HTTPException(422, str(e)) from None
+    return {"instructions": first["instructions"], "text": first["text"]}
 
 
 @router.get("/faces/{id}")

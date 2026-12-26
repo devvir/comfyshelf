@@ -12,6 +12,7 @@ import { detailZoom } from '../features/detail/zoomRef';
 import { applicable, applicableNow } from '../features/apply/applying';
 import { onEvent } from '../lib/events';
 import { session } from '../store/session';
+import { ui } from '../store/ui';
 
 export { create as createStore } from 'zustand';                         // a small store for what its views share
 
@@ -23,6 +24,9 @@ export { errorText } from '../api/client';
 export { download } from '../features/manager/actions';                    // a model file downloaded: download(url, folder, name)
 export { WrittenSoFar, useWritten } from '../features/prompting/Written';       // what a language model has written so far (writing.ask's id)
 export { onEvent, useEvent } from '../lib/events';                        // what happens on the server: onEvent('image.arrived', e => ...)
+export { TextsEditor, type OwnTexts } from '../features/texts/TextsEditor'; // what a model is told, to read and change: <TextsEditor of="movies" />
+export { openTexts } from '../features/texts/open';                         // the same in a window of its own: openTexts('movies')
+export { openTemplate } from '../features/canvas/actions';                 // a template in the canvas
 export { pick } from '../features/picker/picking';                         // files of the gallery, chosen in a window
 export { asked } from '../features/queue/asking';                          // what became of a request for jobs (queue.ask), told to the user
 export { firstReady, Needs, useNeeds, type Need } from '../features/needs/Needs';        // what it needs and does not have, offered: <Needs of="movies:writing" />
@@ -39,6 +43,11 @@ export type { MenuDef } from '../app/menu';                                // me
 export type { Command } from '../app/commands';                            // commands
 export type { SettingsPageDef } from '../app/settingsPages';               // settingsPages
 export type { ModuleUI, TypeUI } from '../features/attributes/ui';         // uis
+
+/** A page of Settings, by its name. */
+export const openSettings = (page: string) => session().set({ settings: true, settingsPage: page });
+/** A page of the documentation. */
+export const openDoc = (doc: string) => ui().set({ tab: 'help', doc });
 
 /** A request to the server: call('POST', '/api/x/trim/videos/12', { start: 1 }). Its answer; a refusal throws, with a
  *  sentence to show (toastError). */

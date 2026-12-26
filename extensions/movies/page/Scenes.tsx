@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { askText, Button, call, Clickable, counted, dur, Hint, IconButton, NumberField, panel, pick, plural, setServer, SortHandle, Tag, TextArea, TextField, toastError, useSortable } from 'comfyshelf';
 import { Camera } from './Camera';
 import { divided, newScene, newShot, type DraftScene } from './draft';
+import { AskedButton } from './Asked';
 import { History } from './History';
 import { moviePath, sceneAsk, useWriters, wholeAsk, type Writing } from './movies';
 import { Asked } from './Story';
@@ -45,6 +46,7 @@ function Whole({ w }: { w: Writing }) {
       {bare > 0 && <Button size="compact-sm" tone="primary" disabled={!free} onClick={() => void w.direct('shots')}>Write {bare === draft!.scenes.length ? 'the shots' : `${plural(bare, 'scene')} more`}</Button>}
       <IconButton icon="undo" label="Undo" tip={movie?.back ? `Undo. ${movie.back}` : 'Nothing to undo'} size={28} iconSize={16} disabled={!movie?.back} onClick={() => void w.ask('POST', 'back', {})} />
       <IconButton icon="queued" label="Earlier scripts" size={28} iconSize={16} onClick={() => setHistory(true)} />
+      {movie && <AskedButton movie={movie}>{open => <IconButton icon="log" label="What was asked" size={28} iconSize={16} onClick={open} />}</AskedButton>}
     </form>
     {whole?.what === 'change' && <Asked id={whole.id} onStop={w.stop} says="Changing the script" />}
     {whole?.what === 'review' && <Asked id={whole.id} onStop={w.stop} says="Looking it over" />}
@@ -108,6 +110,10 @@ function Scene({ at, x, was, cast, longest, rows, handle, busy, locked, writes, 
       </div>
     </div>
     {writes != null && <Asked id={writes} onStop={onStop} says={`Writing scene ${at}`} />}
-    {told && was && <p className={s.reads} data-reads>{was.told}</p>}
+    {told && was && <div className={s.reading}>
+      <div className={s.asked}><b>What the model reads</b>{x.own != null && <Tag tone="info">Your words</Tag>}<span className={s.space} />
+        <label className={s.seed}><span title="The same seed and the same script make the same video">Seed</span><NumberField kind="int" size="xs" w={150} min={0} value={x.seed ?? was.seed} onChange={v => typeof v === 'number' && v >= 0 && set(y => ({ ...y, seed: v }))} aria-label={`Seed of scene ${at}`} /></label>
+        <Button size="compact-xs" disabled={x.own == null} title="Worked out from the script again" onClick={() => set(y => ({ ...y, own: null }))}>Reset</Button></div>
+      <TextArea size="xs" minRows={3} maxRows={24} value={x.own ?? was.told} onChange={v => set(y => ({ ...y, own: v }))} aria-label={`What the model reads of scene ${at}`} data-reads /></div>}
   </li>;
 }

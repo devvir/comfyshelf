@@ -153,6 +153,7 @@ MIGRATIONS = [first]
 | `MIGRATIONS` | Its tables: a list of functions of the database, each run once, in order. A later version adds to the end |
 | `WORKERS` | What runs behind the server |
 | `ORDERS` | Kinds of work that make jobs, by name (below) |
+| `TEXTS` | What it tells a model, for the user to read and change (below) |
 | `@events.on(name)` | A reaction to something that happened. `app/events.py` lists the events. An extension's own are named `x.<id>.<what>` |
 
 `app.extension` gives:
@@ -174,12 +175,33 @@ MIGRATIONS = [first]
 | `media` | Reading and cutting videos and pictures |
 | `queue`, `templates` | Making jobs (below) |
 | `forward(request, id, path, body, headers, away)` | Passes a request on to the extension's own container, with ComfyShelf's key. `away` is what is said when it does not answer |
+| `templates.for_scenes()` | The templates that make a video from pictures of people, from words or from a first picture |
+| `Texts`, `TextEntry`, `TextField`, `texts` | What a model is told (above) |
 | `writing` | The language models: `writing.models()` lists them, with their `size` in billions of parameters when it is known, `writing.ask(...)` queues a text, `prompt.rewritten` says when it is there, `writing.answer(...)` reads it, `writing.stop(...)` stops it. On the page, `WrittenSoFar` shows the words as they are written |
 | `spaces` | The space and the user a request is from |
 | `Loop` | A worker that runs a function when woken, and every so many seconds |
 | `Refused` | What to raise in a kind of work that cannot be done, with a sentence for the user |
 | `events` | `events.on`, `events.emit` |
 | `attribute`, `Attribute`, `Module`, `Type`, `Hooks`, `Show`, `by_name` | For attributes |
+
+### Texts for a model
+
+Whatever an extension tells a language model, or adds to what an image or video model reads, is the user's to change. Declare
+it in `TEXTS`, and ask for it with `texts.of` when it is used. It is then listed in **Tools** > **Instructions**, and a page of
+the extension can show it with `<TextsEditor of="talk" />`.
+
+```python
+from app.extension import TextEntry, TextField, Texts, texts
+
+TASKS = Texts("talk.tasks", "Tasks", "Talk", (TextField("text", "Instructions", "What the language model is told."),),
+              lambda: [TextEntry("answer", "Answer", {"text": "Answer {name} in one sentence."}, holes={"name": "who asks"})])
+TEXTS = [TASKS]
+
+told = texts.fill(texts.of(TASKS)["answer"].values["text"], {"name": "Ana"})
+```
+
+The id of a set begins with the extension's. `grows` lets the user add entries, `switches` lets them turn one off, and `check`
+refuses a text that cannot work, with a sentence. `always` is what is added whatever the text says, and is shown with it.
 
 ### Making jobs
 
@@ -257,6 +279,9 @@ function Notes({ item, turn, rename }: AppProps) {
 
 export const apps: AppDef[] = [{ id: 'notes', label: 'Notes', icon: 'log', order: 50, View: Notes }];
 ```
+
+`menu` gives the entries of a right click on the app's icon and on its tabs, such as beginning something new or its settings. Each
+must also be reached from the app's first page.
 
 `turn(item, title)` takes this tab on to something else. `openWork('notes', '12', 'Shopping')` opens one from anywhere,
 or goes to its tab when it is open already. An app has an icon beside the menu.

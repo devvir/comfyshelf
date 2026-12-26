@@ -2,9 +2,7 @@
 own, the framing said again after it, and whoever is there described again, since a name says nothing to a model."""
 from __future__ import annotations
 
-import re
-
-from .. import camera, script, sense
+from .. import script, words
 
 
 def _again(r: script.Reading):
@@ -21,38 +19,6 @@ def _again(r: script.Reading):
 
 
 def paragraph(r: script.Reading, speaks: bool = True, cuts: bool = True) -> str:
-    lines = [script._sentence(r.named(x)) for x in (*r.every_scene(), r.scene.get("place") or "", r.scene.get("around") or "") if x.strip()]
-    again, heard = r.where(), set()
-    for k, s in enumerate(r.shots):
-        stands, frame = _again(r), script.framed(s)
-        begins = s.get("into") or "cut"
-        if k and cuts:
-            how = "A hard cut transitions to" if begins == "cut" else camera.said("into", begins)
-            lines.append(script._sentence(f"{how} {frame or 'a new shot'}{' in the same place' if again else ''}"))
-            if again:
-                lines.append(r.named(r.where(), stands))
-            lines += [x for x in (r.remain(k, stands),) if x]
-        elif frame:
-            lines.append(script._sentence(frame))
-        text = r.voiced(r.happens(s), heard) if speaks else unspoken(r.happens(s))
-        lines += [script._sentence(x) for x in (r.named(text, stands), camera.said("move", s.get("move") or "")) if x.strip()]
-        if speaks and (s.get("sound") or "").strip():
-            lines.append(script._sentence(f"Sound: {r.named(s['sound'].strip(), stands)}"))
-    if speaks:
-        lines.append(sense.heard(r.shots))
-    return " ".join(lines)
-
-
-_SAYS = r"(?:says|asks|replies|answers|whispers|shouts|yells|adds|cries|murmurs|screams|sings)"
-_QUOTE = r"(?:\"[^\"]*\"|“[^”]*”|«[^»]*»)"
-_WRITTEN = r"\b(?:sign|label|caption|screen|title|letter|note|headline|banner|poster|written|reads|text)\b"
-
-
-def unspoken(text: str) -> str:
-    """A shot without what is said in it, for a model that makes no sound: "Paula says: "Go."" is Paula talking. What is
-    written on a sign stays."""
-    text = re.sub(rf"{_QUOTE}\s*,?\s*{_SAYS}\s+([^.,;:!?\"“«]+)", r"\1 talks", text)
-    text = re.sub(rf"\b{_SAYS}\b[^\"“«.]{{0,40}}[:,]?\s*{_QUOTE}\.?", "talks.", text)
-    pieces = re.split(rf"({_QUOTE})", text)
-    pieces[1::2] = [q if re.search(_WRITTEN + r"[^.\"“«]*$", pieces[2 * k], re.I) else "" for k, q in enumerate(pieces[1::2])]
-    return re.sub(r"\s+([.,!?])", r"\1", re.sub(r"\s{2,}", " ", "".join(pieces))).strip(" ,")
+    said = lambda id: words.say(r.movie, words.SAID, id)  # noqa: E731
+    return script.spelled(r, "prose", lambda: _again(r), speaks, cuts, across=said("sound.cuts") if speaks and cuts and len(r.shots) > 1 else "",
+                          music=said("music.on" if r.movie.get("music") else "music.off") if speaks else "")

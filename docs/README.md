@@ -27,6 +27,7 @@ The same pages are in the app, under Documentation in the menu.
 - [Models](guide/models.md)
 - [The queue and the GPUs](guide/queue.md)
 - [The canvas](guide/canvas.md)
+- [Instructions](guide/instructions.md)
 - [The menu, Tools and Library](guide/tools.md)
 
 ## Setup

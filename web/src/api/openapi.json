@@ -1551,6 +1551,25 @@
       "title": "Style Text",
       "type": "string"
      },
+     "templates": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "default": {},
+      "title": "Templates",
+      "type": "object"
+     },
+     "texts": {
+      "additionalProperties": {
+       "additionalProperties": {
+        "type": "string"
+       },
+       "type": "object"
+      },
+      "default": {},
+      "title": "Texts",
+      "type": "object"
+     },
      "tone": {
       "default": "",
       "maxLength": 4000,
@@ -3066,6 +3085,74 @@
      "on"
     ],
     "title": "DefaultIn",
+    "type": "object"
+   },
+   "Defaults": {
+    "description": "What new movies start with: the settings of a movie.",
+    "properties": {
+     "brief": {
+      "$ref": "#/components/schemas/Brief",
+      "default": {
+       "freedom": "",
+       "help": "",
+       "kind": "",
+       "kind_text": "",
+       "pace": "",
+       "pace_text": "",
+       "shape": "",
+       "shape_text": "",
+       "speech": "",
+       "style": "",
+       "style_text": "",
+       "templates": {},
+       "texts": {},
+       "tone": ""
+      }
+     },
+     "keep": {
+      "default": false,
+      "title": "Keep",
+      "type": "boolean"
+     },
+     "language": {
+      "default": "en",
+      "title": "Language",
+      "type": "string"
+     },
+     "longest": {
+      "default": 15.0,
+      "title": "Longest",
+      "type": "number"
+     },
+     "look": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Look",
+      "type": "string"
+     },
+     "music": {
+      "default": false,
+      "title": "Music",
+      "type": "boolean"
+     },
+     "official": {
+      "default": true,
+      "title": "Official",
+      "type": "boolean"
+     },
+     "path": {
+      "default": "",
+      "title": "Path",
+      "type": "string"
+     },
+     "settings": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Settings",
+      "type": "object"
+     }
+    },
+    "title": "Defaults",
     "type": "object"
    },
    "DefaultsIn": {
@@ -11953,6 +12040,17 @@
      "style": {
       "title": "Style",
       "type": "string"
+     },
+     "told": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Told"
      }
     },
     "required": [
@@ -13584,6 +13682,18 @@
       ],
       "title": "Id"
      },
+     "own": {
+      "anyOf": [
+       {
+        "maxLength": 20000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Own"
+     },
      "place": {
       "default": "",
       "maxLength": 500,
@@ -13602,6 +13712,19 @@
        }
       ],
       "title": "Seconds"
+     },
+     "seed": {
+      "anyOf": [
+       {
+        "maximum": 9.223372036854776e+18,
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seed"
      },
      "shots": {
       "default": [],
@@ -13667,6 +13790,8 @@
        "speech": "",
        "style": "",
        "style_text": "",
+       "templates": {},
+       "texts": {},
        "tone": ""
       }
      },
@@ -14953,6 +15078,257 @@
      "workflow"
     ],
     "title": "TemplateIn",
+    "type": "object"
+   },
+   "TextAdded": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "title": "TextAdded",
+    "type": "object"
+   },
+   "TextBody": {
+    "properties": {
+     "group": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group"
+     },
+     "label": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label"
+     },
+     "off": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Off"
+     },
+     "values": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "default": {},
+      "title": "Values",
+      "type": "object"
+     }
+    },
+    "title": "TextBody",
+    "type": "object"
+   },
+   "TextEntry": {
+    "additionalProperties": false,
+    "properties": {
+     "changed": {
+      "title": "Changed",
+      "type": "boolean"
+     },
+     "first": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "string"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "First"
+     },
+     "group": {
+      "title": "Group",
+      "type": "string"
+     },
+     "holes": {
+      "items": {
+       "$ref": "#/components/schemas/TextHole"
+      },
+      "title": "Holes",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "off": {
+      "title": "Off",
+      "type": "boolean"
+     },
+     "own": {
+      "title": "Own",
+      "type": "boolean"
+     },
+     "tip": {
+      "title": "Tip",
+      "type": "string"
+     },
+     "values": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Values",
+      "type": "object"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "group",
+     "tip",
+     "holes",
+     "off",
+     "own",
+     "changed",
+     "values",
+     "first"
+    ],
+    "title": "TextEntry",
+    "type": "object"
+   },
+   "TextField": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "lines": {
+      "title": "Lines",
+      "type": "boolean"
+     },
+     "tip": {
+      "title": "Tip",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "tip",
+     "lines"
+    ],
+    "title": "TextField",
+    "type": "object"
+   },
+   "TextHole": {
+    "additionalProperties": false,
+    "properties": {
+     "is": {
+      "title": "Is",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "is"
+    ],
+    "title": "TextHole",
+    "type": "object"
+   },
+   "TextSet": {
+    "additionalProperties": false,
+    "properties": {
+     "always": {
+      "title": "Always",
+      "type": "string"
+     },
+     "entries": {
+      "items": {
+       "$ref": "#/components/schemas/TextEntry"
+      },
+      "title": "Entries",
+      "type": "array"
+     },
+     "fields": {
+      "items": {
+       "$ref": "#/components/schemas/TextField"
+      },
+      "title": "Fields",
+      "type": "array"
+     },
+     "group": {
+      "title": "Group",
+      "type": "string"
+     },
+     "grows": {
+      "title": "Grows",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "switches": {
+      "title": "Switches",
+      "type": "boolean"
+     },
+     "tip": {
+      "title": "Tip",
+      "type": "string"
+     },
+     "why": {
+      "title": "Why",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "group",
+     "tip",
+     "grows",
+     "switches",
+     "always",
+     "why",
+     "fields",
+     "entries"
+    ],
+    "title": "TextSet",
     "type": "object"
    },
    "Together": {
@@ -18051,7 +18427,7 @@
   },
   "/api/canvas/template": {
    "get": {
-    "description": "A template's workflow (name.json) or its thumbnail.",
+    "description": "A template's workflow (name.json) or its thumbnail. whole: one that takes several pictures, with a loader for the most\nit takes, so a copy of it can be given as many.",
     "operationId": "template_file_api_canvas_template_get",
     "parameters": [
      {
@@ -18061,6 +18437,16 @@
       "schema": {
        "title": "Path",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "whole",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Whole",
+       "type": "boolean"
       }
      }
     ],
@@ -26821,6 +27207,206 @@
     "summary": "Near"
    }
   },
+  "/api/texts": {
+   "get": {
+    "description": "Every set, or those of one part of the app (\"movies\").",
+    "operationId": "read_api_texts_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "of",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Of",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/TextSet"
+         },
+         "title": "Response Read Api Texts Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Read"
+   }
+  },
+  "/api/texts/{id}": {
+   "post": {
+    "description": "An entry of the user's own.",
+    "operationId": "add_api_texts__id__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TextBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TextAdded"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Add"
+   }
+  },
+  "/api/texts/{id}/{entry}": {
+   "delete": {
+    "description": "An entry as ComfyShelf has it again; one of the user's own gone.",
+    "operationId": "drop_api_texts__id___entry__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "entry",
+      "required": true,
+      "schema": {
+       "title": "Entry",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Drop"
+   },
+   "put": {
+    "operationId": "change_api_texts__id___entry__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "entry",
+      "required": true,
+      "schema": {
+       "title": "Entry",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TextBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Change"
+   }
+  },
   "/api/users": {
    "get": {
     "operationId": "listing_api_users_get",
@@ -27249,6 +27835,70 @@
     "summary": "Choices"
    }
   },
+  "/api/x/movies/defaults": {
+   "delete": {
+    "operationId": "no_defaults_api_x_movies_defaults_delete",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "No Defaults"
+   },
+   "get": {
+    "operationId": "defaults_api_x_movies_defaults_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Defaults"
+   },
+   "put": {
+    "operationId": "set_defaults_api_x_movies_defaults_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Defaults"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Defaults"
+   }
+  },
   "/api/x/movies/faces/{id}": {
    "get": {
     "description": "The part of a picture that is somebody of a cast, small.",
@@ -27463,6 +28113,138 @@
      }
     },
     "summary": "Save"
+   }
+  },
+  "/api/x/movies/movies/{id}/asked": {
+   "get": {
+    "description": "What was asked of a language model for this movie, the newest first.",
+    "operationId": "asked_api_x_movies_movies__id__asked_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Asked"
+   }
+  },
+  "/api/x/movies/movies/{id}/asked/{ask}": {
+   "get": {
+    "operationId": "asked_one_api_x_movies_movies__id__asked__ask__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "ask",
+      "required": true,
+      "schema": {
+       "title": "Ask",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Asked One"
+   }
+  },
+  "/api/x/movies/movies/{id}/asking": {
+   "post": {
+    "description": "What would be asked, without asking it.",
+    "operationId": "asking_api_x_movies_movies__id__asking_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Direct"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Asking"
    }
   },
   "/api/x/movies/movies/{id}/back": {
@@ -27784,6 +28566,23 @@
      }
     },
     "summary": "Versions"
+   }
+  },
+  "/api/x/movies/templates": {
+   "get": {
+    "description": "The templates a scene can be made with, by what it starts from.",
+    "operationId": "scene_templates_api_x_movies_templates_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Scene Templates"
    }
   },
   "/api/x/movies/videos": {

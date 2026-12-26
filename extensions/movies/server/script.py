@@ -14,13 +14,12 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
-from . import camera, guides, sense
+from . import camera, sense, words
 
 MIN, MAX = 5.0, 15.0      # what the model was made for, in seconds: a scene is no shorter, and no longer unless the movie says (longest)
 MOST = 60.0               # what a movie may say
 SHORTEST = 1.0            # a shot's
 STEP = 0.5                # lengths are in half seconds
-QUIET = "No background music."
 CLOSE = {"close", "extreme_close", "insert", "pov"}  # frames with room for one thing
 GONE = re.compile(r"\b(?:leaves?|left|exits?|walks? (?:away|off|out)|goes (?:away|off|out)|runs? (?:away|off|out)|disappears?|drives? (?:away|off)|se va|sale)\b", re.I)
 SPEECH = 2.4              # words said in a second
@@ -199,7 +198,7 @@ class Reading:
 
     def every_scene(self) -> list[str]:
         """What is true of every scene: what the movie's type and look say, and its writer."""
-        return [x for x in (guides.words(self.movie.get("brief") or {}), self.movie.get("look") or "", sense.rules(self.movie)) if x.strip()]
+        return [x for x in (kind_says(self.movie), self.movie.get("look") or "", sense.rules(self.movie)) if x.strip()]
 
     def where(self) -> str:
         """The place with what goes on in it, as it is said again after each cut: a shot that does not say where it is
@@ -222,11 +221,11 @@ class Reading:
     def remain(self, k: int, stands: Callable[[int], str]) -> str:
         """"The man and the woman are still there, where they were."""
         there = [stands(i) for i in self.still(k)]
-        return _sentence(f"{' and '.join(there)} {'are' if len(there) > 1 else 'is'} still there, where they were") if there else ""
+        return _sentence(words.say(self.movie, words.SAID, "still.more" if len(there) > 1 else "still.one", who=" and ".join(there))) if there else ""
 
     def happens(self, shot: dict) -> str:
         """A shot's text, with what its gestures are."""
-        more = sense.gestures(shot["text"])
+        more = sense.gestures(self.movie, shot["text"])
         return f"{_sentence(shot['text'])} {more}" if more else shot["text"]
 
     def times(self) -> list[float]:
@@ -254,12 +253,14 @@ class Reading:
                 continue
             heard.add(i)
             if by:
-                pieces[k + 2] = f"{after[:by.end()]}, in {self.voice(i)}{after[by.end():]}"
+                pieces[k + 2] = f"{after[:by.end()]}, {self.spoken(i)}{after[by.end():]}"
             else:
-                before = pieces[k].rstrip()
-                open_ = before.rstrip(":, ")
-                pieces[k] = f"{before} In {self.voice(i)}: " if not open_ or open_[-1] in ".!?" else f"{open_}, in {self.voice(i)}: "
+                pieces[k] = led(pieces[k], self.spoken(i))
         return "".join(pieces).lstrip()
+
+    def spoken(self, i: int) -> str:
+        """"in a low, hoarse voice"."""
+        return words.say(self.movie, words.SAID, "voice.before", voice=self.voice(i))
 
     def voice(self, i: int) -> str:
         """"a low, hoarse voice", or nothing."""
@@ -271,32 +272,68 @@ def _capital(text: str) -> str:
     return re.sub(r"(^|[.!?]\s+)([a-z])", lambda m: m[1] + m[2].upper(), text)
 
 
-def framed(shot: dict) -> str:
+def led(before: str, how: str) -> str:
+    """What leads to a line, with how it is said: "Paula says, in a low voice: "."""
+    before = before.rstrip()
+    open_ = before.rstrip(":, ")
+    if not how:
+        return before + " "
+    return f"{before} {how[:1].upper()}{how[1:]}: " if not open_ or open_[-1] in ".!?" else f"{open_}, {how}: "
+
+
+def framed(movie: dict, shot: dict) -> str:
     """How a shot is seen, as part of a sentence: "a close-up from a low angle"."""
-    size, angle = camera.said("size", shot.get("size") or ""), camera.said("angle", shot.get("angle") or "")
+    size, angle = camera.said(movie, "size", shot.get("size") or ""), camera.said(movie, "angle", shot.get("angle") or "")
     return " ".join(x for x in (size or ("a shot" if angle else ""), angle) if x)
+
+
+def kind_says(movie: dict) -> str:
+    """What the movie's type and look say in every scene."""
+    b = movie.get("brief") or {}
+    kind, style = words.of(words.KINDS, movie).get(b.get("kind") or ""), words.of(words.STYLES, movie).get(b.get("style") or "")
+    look = b.get("style_text") or "" if b.get("style") == "custom" else style.values["words"] if style else ""
+    return " ".join(x.strip() for x in (kind.values["words"] if kind else "", look) if x.strip())
+
+
+def spelled(r: Reading, form: str, stands: Callable[[], Callable[[int], str]], speaks: bool = True, cuts: bool = True, **more: str) -> str:
+    """A scene in sentences, as a form of words.FORMS lays them out (plain, prose). stands: what a name stands for, begun
+    anew for each shot. cuts: the model makes several shots. more: what else the form has room for."""
+    say = lambda id, **holes: words.say(r.movie, words.FORMS, f"{form}.{id}", **holes)  # noqa: E731
+    shots, heard = [], set()
+    for k, (s, at) in enumerate(zip(r.shots, r.times())):
+        who_, frame = stands(), framed(r.movie, s)
+        what = r.voiced(r.happens(s), heard) if speaks else unspoken(r.happens(s))
+        sound = words.say(r.movie, words.SAID, "sound", sound=r.named(s["sound"].strip(), who_)) if speaks and (s.get("sound") or "").strip() else ""
+        holes = {"what": _sentence(r.named(what, who_)), "move": _sentence(camera.said(r.movie, "move", s.get("move") or "")), "sound": _sentence(sound)}
+        if k and cuts:
+            shots.append(_sentence(say("next", time=_at(at), cut=camera.said(r.movie, "into", s.get("into") or "cut"), frame=frame or words.say(r.movie, words.SAID, "frame.other"),
+                                       place=r.named(r.where(), who_), still=r.remain(k, who_), **holes)))
+        else:
+            shots.append(say("first", frame=_sentence(frame), **holes))
+    return say("scene", every=" ".join(_sentence(r.named(x)) for x in r.every_scene()), place=r.named(r.where()), shots=" ".join(x for x in shots if x),
+               voices=sense.heard(r.movie, r.shots) if speaks else "", **more)
+
+
+_SAYS = r"(?:says|asks|replies|answers|whispers|shouts|yells|adds|cries|murmurs|screams|sings)"
+_QUOTE = r"(?:\"[^\"]*\"|“[^”]*”|«[^»]*»)"
+_WRITTEN = r"\b(?:sign|label|caption|screen|title|letter|note|headline|banner|poster|written|reads|text)\b"
+
+
+def unspoken(text: str) -> str:
+    """A shot without what is said in it, for a model that makes no sound: "Paula says: "Go."" is Paula talking. What is
+    written on a sign stays."""
+    text = re.sub(rf"{_QUOTE}\s*,?\s*{_SAYS}\s+([^.,;:!?\"“«]+)", r"\1 talks", text)
+    text = re.sub(rf"\b{_SAYS}\b[^\"“«.]{{0,40}}[:,]?\s*{_QUOTE}\.?", "talks.", text)
+    pieces = re.split(rf"({_QUOTE})", text)
+    pieces[1::2] = [q if re.search(_WRITTEN + r"[^.\"“«]*$", pieces[2 * k], re.I) else "" for k, q in enumerate(pieces[1::2])]
+    return re.sub(r"\s+([.,!?])", r"\1", re.sub(r"\s{2,}", " ", "".join(pieces))).strip(" ,")
 
 
 def told(movie: dict, scene: dict, refs: bool = True) -> tuple[str, list[tuple]]:
     """A scene in plain sentences, and what it is made from: (picture, the part of it or None) of who is there, in the
     order they are numbered."""
     r = Reading(movie, scene, refs)
-    lines = [_sentence(r.named(x)) for x in (*r.every_scene(), scene.get("place") or "", scene.get("around") or "") if x.strip()]
-    heard: set[int] = set()
-    for k, (s, at) in enumerate(zip(r.shots, r.times())):
-        frame, begins = framed(s), camera.said("into", s.get("into") or "cut")
-        if at:
-            lines.append(f"At {_at(at)} {begins} {frame or 'another shot'}{' in the same place' if r.where() else ''}.")
-            lines += [x for x in (r.named(r.where()), r.remain(k, r.stands_for)) if x]
-        elif frame:
-            lines.append(_sentence(frame))
-        lines += [_sentence(x) for x in (r.named(r.voiced(r.happens(s), heard)), camera.said("move", s.get("move") or "")) if x.strip()]
-        if (s.get("sound") or "").strip():
-            lines.append(_sentence(f"Sound: {r.named(s['sound'].strip())}"))
-    lines.append(sense.heard(r.shots))
-    if not movie.get("music"):
-        lines.append(QUIET)
-    return " ".join(lines), r.pictures
+    return spelled(r, "plain", lambda: r.stands_for, music="" if movie.get("music") else words.say(movie, words.SAID, "music.off")), r.pictures
 
 
 def _article(voice: str) -> str:

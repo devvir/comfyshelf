@@ -195,8 +195,8 @@ on.
 written prompts show on the canvas. A style node there may contain `{learned:tags}` (or another style's name): when
 the job is queued, ComfyShelf puts your past corrections there.
 
-To add a style of your own, put a file in the data folder's `prompt_styles/`, written like the files in
-`app/prompting/styles/`. A file with the same name as one of ComfyShelf's replaces it.
+**Instructions...** shows what the language model is told for the chosen style, and lets you change it or add a style of your
+own. See [Instructions](instructions.md).
 
 ## Putting a task aside
 

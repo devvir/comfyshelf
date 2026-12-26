@@ -95,4 +95,14 @@ def before(c) -> None:
             c.execute("UPDATE x_movie_scenes SET mark = ? WHERE id = ?", (movies.mark_of(m, {**dict(s), "shots": json.loads(s["shots"])}), s["id"]))
 
 
-MIGRATIONS = [first, longest, directed, people, around, before]
+def open_(c) -> None:
+    """A scene told in its maker's own words (own). What each language model was asked for a movie, kept (its answers are the
+    app's: writing.answer). What a new movie starts with, for each space."""
+    c.execute("ALTER TABLE x_movie_scenes ADD COLUMN own TEXT")
+    c.execute("""CREATE TABLE x_movie_asked (
+        id INTEGER PRIMARY KEY, movie INTEGER NOT NULL, what TEXT NOT NULL, scene INTEGER, model TEXT NOT NULL, wish TEXT NOT NULL DEFAULT '', at REAL NOT NULL)""")
+    c.execute("CREATE INDEX x_movie_asked_movie ON x_movie_asked(movie, id)")
+    c.execute("CREATE TABLE x_movie_defaults (space INTEGER PRIMARY KEY, said TEXT NOT NULL)")
+
+
+MIGRATIONS = [first, longest, directed, people, around, before, open_]

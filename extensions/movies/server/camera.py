@@ -72,10 +72,14 @@ def term(field: str, value: str) -> Term | None:
     return _BY[field].get(value or "")
 
 
-def said(field: str, value: str) -> str:
-    """How it is said in a sentence: the term's words, or its writer's own."""
-    t = term(field, value)
-    return t.says if t else (value or "").strip().rstrip(".")
+def said(movie: dict, field: str, value: str, h3: bool = False) -> str:
+    """How it is said in a sentence: the term's words (its user may have changed them: words.CAMERA), or its writer's own.
+    h3: by MiniMax H3's own name for it, where it has one."""
+    if not term(field, value):
+        return (value or "").strip().rstrip(".")
+    from . import words
+    e = words.of(words.CAMERA, movie)[f"{field}.{value}"].values
+    return ((h3 and e["h3"].strip()) or e["says"]).strip()
 
 
 def label(shot: dict) -> str:

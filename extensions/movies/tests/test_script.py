@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+import app.context  # noqa: F401 - the app first: it reads the extensions as it starts
+
 HERE = Path(__file__).resolve().parent.parent / "server"
 
 
@@ -17,7 +19,20 @@ def _load(name):
     return importlib.import_module(f"{pkg}.{name}")
 
 
-script, director, camera, guides, makers, sense = (_load(x) for x in ("script", "director", "camera", "guides", "makers", "sense"))
+script, director, camera, words, makers, sense = (_load(x) for x in ("script", "director", "camera", "words", "makers", "sense"))
+ALWAYS = words._said()[0].values["text"]
+
+
+@pytest.fixture(autouse=True)
+def nothing_changed(monkeypatch):
+    """The texts as ComfyShelf has them: no space changed one."""
+    from app import texts
+    monkeypatch.setattr(texts, "_changed", lambda _space: {})
+    texts._whole.clear()
+    yield
+    texts._whole.clear()
+
+
 
 PAULA = {"name": "Paula", "also": ["the waitress"], "what": "woman", "picture": 31, "look": "", "voice": "low, hoarse"}
 GEORGE = {"name": "George", "also": [], "what": "man", "picture": 7, "look": "", "voice": ""}
@@ -39,7 +54,7 @@ def test_names_become_what_the_model_reads_and_only_who_is_there_goes_with_it():
         shot("Paula looks at George and George pretends not to notice.", 4, True), shot("The camera shows John entering.", 3, True)]})
     assert pictures == [(7, None), (31, None), (40, None)]  # the cast's order, numbered anew for the scene
     assert text == ("The place in picture 3, at dusk. The woman in picture 2 looks at the man in picture 1 and the man in picture 1 pretends not to notice. "
-                    "At 4 seconds the camera cuts to another shot in the same place. The place in picture 3, at dusk. The man in picture 1 and the woman in picture 2 are still there, where they were. "
+                    "At 4 seconds the camera cuts to another view in the same place. The place in picture 3, at dusk. The man in picture 1 and the woman in picture 2 are still there, where they were. "
                     "The camera shows a tall man in a grey suit entering. Nobody speaks.")
     text, pictures = script.told(movie(), {"place": "", "shots": [shot("Close-up. Paula smiles.", 5, True)]})
     assert pictures == [(31, None)] and text == "Close-up. The woman in picture 1 smiles. Nobody speaks."
@@ -64,7 +79,7 @@ def test_two_people_of_one_picture_are_two_pictures_each_its_own_part():
 
 def test_a_voice_is_said_where_the_line_is_and_nowhere_else():
     text = script.told(movie(music=False), {"place": "", "shots": [shot('Paula says: "You came."', 3, True), shot('"I did," says George.', 3, True)]})[0]
-    assert 'The woman in picture 2 says, in a low, hoarse voice: "You came."' in text and text.count("voice") == 1 and text.endswith("Nobody says anything else. No background music.")
+    assert 'The woman in picture 2 says, in a low, hoarse voice: "You came."' in text and text.count("voice") == 1 and text.endswith("Nobody says anything else. There is no background music.")
     for t in ('George says: "Paula!"', "Paula speaks to George.", 'Paula reads a sign: "OPEN".', "Paula looks up."):
         for official in (True, False):
             for m, how in ((H3, "refs"), (H3, "words"), (LTX, "words")):
@@ -77,7 +92,7 @@ def test_a_voice_is_said_where_the_line_is_and_nowhere_else():
 
 
 def test_talk_without_words_is_a_murmur_and_silence_is_said():
-    of = lambda *t: sense.heard([shot(x) for x in t])  # noqa: E731
+    of = lambda *t: sense.heard({}, [shot(x) for x in t])  # noqa: E731
     assert of("Paula smiles.") == of('A sign reads "OPEN".') == "Nobody speaks." and of('Paula says: "Go."') == "Nobody says anything else."
     assert "low murmur" in of("Paula and George start discussing the exam.") and "Apart from the lines" in of("They chat.", 'Paula says: "Go."') and "murmur" in of("Ana y Luis hablan.")
     for m in (H3, LTX):
@@ -122,9 +137,9 @@ def test_h3_is_told_a_scene_in_its_own_format():
     assert "<Subject 2> (appears in [Shot 1]): fully_preserved - the face, hair, body and clothes. Only they are taken from the picture: what is behind them in it is not part of the video, and their pose is new." in text and "<Subject 1> (appears in [Shot 1], [Shot 2])" in text
     assert "<Subject 3> (appears in [Shot 1], [Shot 2]): fully_preserved - the place, its objects and its light." in text
     shots = text.split("detailed_description:\n")[1].split("\n\n")[0].split("\n")
-    assert shots[0] == guides.kinds()["webcam"].words + " 35mm film."
+    assert shots[0] == words.of(words.KINDS, {})["webcam"].values["words"] + " 35mm film."
     assert shots[1] == ("[Shot 1] A medium shot from a low angle. <Subject 3>, at dusk. The camera makes a Push In at slow speed. "
-                        "<Subject 2> looks at <Subject 1>. <Subject 2> (S1), with a low, hoarse voice, says softly: <d>[English] You came, at last!</d>")
+                        "<Subject 2> looks at <Subject 1>. <Subject 2> (S1) says softly, in a low, hoarse voice: <d>[English] You came, at last!</d>")
     assert shots[2] == '[Shot 2] At 00:04.000, the shot dissolves to a close-up in the same place. <Subject 3>, at dusk. <Subject 1> (S2) smiles. <d>[Spanish] ¿Y vos?</d> says <Subject 1>. A sign reads "OPEN".'
     assert text.endswith("overall_soundscape:\nCups; rain. Nobody says anything else.\n\nnon_diegetic_music:\nN/A")
 
@@ -164,13 +179,13 @@ def test_who_was_there_before_a_cut_is_there_after_it_unless_they_left():
 
 def test_what_goes_without_saying_is_said_where_it_happens():
     text = _hall(H3)
-    assert text.count("They walk forwards") == 1 and text.count("everyday greeting between friends") == 1 and sense.RULES in _hall(H3, brief={})
-    assert "Nobody runs." in _hall(H3, brief={"rules": "Nobody runs."}) and sense.RULES not in _hall(H3, brief={"rules": ""})
-    says = lambda t: sense.gestures(t)  # noqa: E731
+    assert text.count("They walk forwards") == 1 and text.count("everyday greeting between friends") == 1 and ALWAYS in _hall(H3, brief={})
+    assert "Nobody runs." in _hall(H3, brief={"rules": "Nobody runs."}) and ALWAYS not in _hall(H3, brief={"rules": ""})
+    says = lambda t: sense.gestures({}, t)  # noqa: E731
     assert says("Paula walks away, her back to us.") == says("Paula walks backwards.") == says('Paula says: "I walk a lot."') == says("Rain on the glass.") == ""
     assert "greeting" in says("Ana le da un beso en la mejilla a Luis.") and "greeting" in says("She kisses him lightly on the cheek.") and says("They kiss.") == ""
     assert "facing each other" in says("Paula and George walk in opposite directions.") and "facing each other" in says("They walk towards each other.")
-    assert sense.rules({}) == sense.RULES and sense.rules({"brief": {"rules": ""}}) == ""
+    assert sense.rules({}) == ALWAYS and sense.rules({"brief": {"rules": ""}}) == ""
 
 
 def test_people_are_cut_out_of_their_pictures_and_places_are_not():
@@ -188,7 +203,7 @@ def test_a_movie_may_be_told_in_plain_sentences():
 
 def test_ltx_reads_a_paragraph_and_wan_what_can_be_seen():
     text = _said(LTX, "words")
-    assert "A hard cut" not in text and "The image dissolves into a close-up in the same place. The place, at dusk." in text and '"You came... at last!"' in text and "Sound: Cups." in text and "Nobody says anything else." in text and text.endswith("There is no music.")
+    assert "A hard cut" not in text and "The image dissolves into a close-up in the same place. The place, at dusk." in text and '"You came... at last!"' in text and "Sound: Cups." in text and "Nobody says anything else." in text and text.endswith("There is no background music.")
     seen = _said(WAN, "words")
     assert seen.endswith('The woman talks. The camera slowly pushes in. A close-up. The man smiles. The man talks. A sign reads "OPEN".') and "Sound" not in seen
 
@@ -218,9 +233,10 @@ def test_a_line_too_short_to_tell_is_in_the_movies_language():
 
 
 def test_the_types_and_looks_are_whole():
-    assert len(guides.kinds()) > 25 and all(g.label and g.group and len(g.text) > 100 for g in guides.kinds().values())
-    assert all(g.label and g.group and g.words for g in guides.styles().values())
-    assert guides.words({"kind": "horror", "style": "custom", "style_text": "Oil painting."}) == "Oil painting."
+    kinds, styles = words.of(words.KINDS, {}), words.of(words.STYLES, {})
+    assert len(kinds) > 25 and all(g.label and g.group and len(g.values["text"]) > 100 for g in kinds.values())
+    assert all(g.label and g.group and g.values["words"] for g in styles.values())
+    assert script.kind_says({"brief": {"kind": "horror", "style": "custom", "style_text": "Oil painting."}}) == "Oil painting."
 
 
 def test_camera_words_are_read_wherever_they_are():

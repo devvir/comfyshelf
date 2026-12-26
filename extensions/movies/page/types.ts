@@ -20,12 +20,13 @@ export interface Scene {
   still: number | null; still_thumb: string | null;  // the picture it starts from
   told: string;                 // what the video model reads
   who: string[];                // who of the cast is in it
-  problem: string | null; advice: string | null; state: State; stale: boolean; error: string | null; job: string | null; video: Video | null; old: boolean /* the video it had before, while another is made */;
+  problem: string | null; advice: string | null; state: State; stale: boolean; error: string | null; job: string | null; own: string | null /* told in words of its own */; seed: number; video: Video | null; old: boolean /* the video it had before, while another is made */;
 }
 /** What its maker says of the movie. "custom": the words beside it, in place of one from the list. */
 export interface Brief {
   kind: string; kind_text: string; style: string; style_text: string; tone: string; seconds: number | null; pace: string; pace_text: string;
   freedom: string; speech: string; shape: string; shape_text: string; help: string; rules: string | null /* said in every scene; null: the usual (Choices.rules) */;
+  texts: Record<string, Record<string, string>> /* what it says otherwise of the texts every movie has */; templates: Partial<Record<From, string>> /* in place of the model's own */;
 }
 /** Something a language model is doing for it (server/writer.py). */
 export type What = 'movie' | 'plan' | 'shots' | 'scene' | 'change' | 'review' | 'idea';
@@ -37,6 +38,14 @@ export interface Movie {
   cast: Member[]; scenes: Scene[]; video: Video | null; error: string | null; note: string | null; unknown: { id: number; thumb: string; file: string }[] /* pictures nobody has said who is in */; asks: Ask[]; review: Finding[] | null; back: string | null /* what going back undoes */;
   to_make: number; joining: boolean;
 }
+/** What a scene starts from: the pictures of who is in it, words, or its first picture. */
+export type From = 'refs' | 'words' | 'still';
+export interface SceneTemplate { path: string; title: string; mine: boolean; settings: string[] }
+/** What a new movie starts with. */
+export interface Defaults { look: string; language: string; path: string; settings: Record<string, unknown>; music: boolean; keep: boolean; longest: number; official: boolean; brief: Brief }
+/** What was asked of a language model, and one of them whole. */
+export interface Asked { id: number; what: What; scene: number | null; model: string; wish: string; at: number; state: 'waiting' | 'done' | 'failed'; error: string | null }
+export interface AskedWhole { id: number; instructions: string; text: string; answer: string; error: string | null }
 export interface Version { id: number; at: number; why: string; scenes: number }
 /** What there is to choose from (server: kinds/, styles/, makers/, camera.py). */
 export interface Guide { id: string; label: string; group: string; words: string }

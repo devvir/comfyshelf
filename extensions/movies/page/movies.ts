@@ -10,8 +10,8 @@ export const moviePath = (id: number) => `${listPath}/${id}`;
 export const useMovies = () => useServer<Listed[]>(listPath, [CHANGED]);
 export const useWriters = () => useServer<Writer[]>(`${ROOT}/writers`, ['download.ended', 'engine.back', 'engine.nodes']);
 
-export const choicesPath = `${ROOT}/choices`;
-export const useChoices = () => useServer<Choices>(choicesPath).data;
+export const choicesPath = `${ROOT}/choices`, templatesPath = `${ROOT}/templates`, defaultsPath = `${ROOT}/defaults`;
+export const useChoices = () => useServer<Choices>(choicesPath, ['texts.changed']).data;
 /** The video model a movie is made with, and the way (its steps). */
 export function makerOf(all: Choices | undefined, path: string) {
   for (const m of all?.makers ?? []) for (const w of m.ways) if (w.path === path) return { maker: m, way: w };
@@ -43,7 +43,7 @@ const WAIT = 500;  // after the last key
  *  moment after each change. Changed elsewhere (another tab, a language model writing a scene): shown as it is now, with
  *  what was changed here meanwhile (draft.merged). */
 export function useMovie(id: number) {
-  const { data, error } = useServer<Movie>(moviePath(id), [CHANGED]);
+  const { data, error } = useServer<Movie>(moviePath(id), [CHANGED, 'texts.changed']);
   const [draft, setDraft] = useState<Draft | null>(null), [failed, setFailed] = useState<string | null>(null);
   const now = useRef<Draft | null>(null), base = useRef<Draft | null>(null) /* as the server had it when it was last in touch */, rev = useRef(-1), dirty = useRef(false), saving = useRef<Promise<boolean> | null>(null), timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const show = useCallback((d: Draft) => { now.current = d; setDraft(d); }, []);

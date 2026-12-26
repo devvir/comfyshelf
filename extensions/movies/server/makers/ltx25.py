@@ -7,10 +7,7 @@ from ._prose import paragraph
 
 
 def say(r, how: str) -> str:
-    text = paragraph(r)
-    if len(r.shots) > 1:
-        text += " The sound of the place continues across the cuts."
-    return text + (" " + ("Music plays softly throughout." if r.movie.get("music") else "There is no music."))
+    return paragraph(r)
 
 
 MAKER = Maker(

@@ -55,11 +55,26 @@ def _parse(path: Path) -> Style | None:
 
 
 def styles() -> dict[str, Style]:
-    """Every style: ComfyShelf's, then yours (the data folder's prompt_styles/), a file of yours replacing one of the
-    same name."""
-    from .. import context
+    """Every style, as the space has them now (app/texts: Tools > Instructions)."""
+    from .. import texts
+    out = {}
+    for e in texts.of(texts.sets()["prompting.styles"]).values():
+        families = tuple(x.strip().strip('"') for x in e.values["families"].split(",") if x.strip())
+        out[e.id] = Style(e.id, e.label, families, e.values["about"], e.values["instructions"])
+    return out
+
+
+def _task(id: str, **holes) -> str:
+    from .. import texts
+    return texts.fill(texts.of(texts.sets()["prompting.tasks"])[id].values["text"], holes)
+
+
+def shipped() -> dict[str, Style]:
+    """The styles that are files: ComfyShelf's, the extensions', then yours (the data folder's prompt_styles/), a file of
+    yours replacing one of the same name."""
+    from .. import context, extensions
     out: dict[str, Style] = {}
-    for root in (_HERE / "styles", context.settings.data_dir / "prompt_styles"):
+    for root in (_HERE / "styles", *(d for _, d in extensions.folders("prompt_styles")), context.settings.data_dir / "prompt_styles"):
         for f in sorted(root.glob("*.md")) if root.is_dir() else []:
             s = _parse(f)
             if s:
@@ -71,7 +86,7 @@ def style_for(family: str | None) -> Style:
     """The style for a model family: the one that names it, else the one for every family."""
     all_ = styles()
     named = next((s for s in all_.values() if family and family in s.families), None)
-    return named or next(s for s in all_.values() if "*" in s.families)
+    return named or next((s for s in all_.values() if "*" in s.families), None) or shipped()["natural"]
 
 
 # ---------------------------------------------------------------- learning from use
@@ -98,14 +113,26 @@ def system_prompt(style: Style, shown: list[tuple[str, str]]) -> str:
     return "\n\n".join(x for x in (style.instructions, "" if adult.allowed() else CLEAN, _shown(shown)) if x).strip()
 
 
+THOUGHT = 4000  # tokens more for a model that thinks first
+
+
+def room(tokens: int) -> int:
+    """How many tokens an answer may have, as the settings say: more or fewer than its kind usually gets, and what thinking takes."""
+    from .. import prefs
+    p = prefs.now().comfy.writing
+    return max(32, round(tokens * p.length / 100)) + (THOUGHT if p.think else 0)
+
+
 def graph(text: str, system: str, seed: int = 0, max_tokens: int = MAX_TOKENS, model: tuple[str, str] = (MODEL, CLIP_TYPE)) -> dict:
     """The engine job of a rewrite: the language model loaded, the text generated, and the answer reported."""
+    from .. import prefs
+    p = prefs.now().comfy.writing
     return {
         "1": {"class_type": "CLIPLoader", "inputs": {"clip_name": model[0], "type": model[1], "device": "default"}},
         "2": {"class_type": "TextGenerateV2", "inputs": {
-            "clip": ["1", 0], "prompt": text, "max_length": max_tokens, "sampling_mode": "on", "sampling_mode.temperature": 0.4,
-            "sampling_mode.top_k": 40, "sampling_mode.top_p": 0.9, "sampling_mode.min_p": 0.05, "sampling_mode.repetition_penalty": 1.05,
-            "sampling_mode.presence_penalty": 0.0, "sampling_mode.seed": seed, "thinking": False, "use_default_template": True,
+            "clip": ["1", 0], "prompt": text, "max_length": room(max_tokens), "sampling_mode": "on", "sampling_mode.temperature": p.temperature,
+            "sampling_mode.top_k": p.top_k, "sampling_mode.top_p": p.top_p, "sampling_mode.min_p": 0.05, "sampling_mode.repetition_penalty": p.repeat,
+            "sampling_mode.presence_penalty": 0.0, "sampling_mode.seed": seed, "thinking": p.think, "use_default_template": True,
             "mtp": "auto", "system_prompt": ["4", 0]}, "_meta": {"title": "Rewrite the prompt"}},
         "3": {"class_type": "PreviewAny", "inputs": {"source": ["2", 0]}, "_meta": {"title": "Rewritten prompt"}},
         "4": {"class_type": "PrimitiveStringMultiline", "inputs": {"value": system}, "_meta": {"title": "Style"}},  # a socket only, in ComfyUI
@@ -143,7 +170,7 @@ def vision_model(have: list[str]) -> tuple[str, str, str] | None:
 def describe_graph(picture: str, model: tuple[str, str], what: str, seed: int = 0) -> dict:
     """The engine job of a description: the picture loaded (picture: its name in the engine's input folder), the
     language model that sees, and the answer reported (node 3, as a rewrite's)."""
-    g = graph("Describe this picture.", DESCRIBE_SYSTEM.format(what=what), seed=seed)
+    g = graph("Describe this picture.", _task("describe", what=what), seed=seed)
     g["1"]["inputs"].update(clip_name=model[0], type=model[1])
     g["5"] = {"class_type": "LoadImage", "inputs": {"image": picture}, "_meta": {"title": "Picture"}}
     g["2"]["inputs"]["images.image1"] = ["5", 0]  # an Autogrow input: its first picture
@@ -157,8 +184,8 @@ def submit_description(c: sqlite3.Connection, profile: int, image: tuple[str, st
     """A description of a picture queued at the front: its row (style "describe"), with the job that writes it.
     image: (its file, its name in the engine's input folder), handed in with the job."""
     from .. import jobqueue
-    rid = c.execute("INSERT INTO prompt_rewrites (profile, style, source, examples, at) VALUES (?, ?, ?, 0, ?)",
-                    (profile, DESCRIBE, source, time.time())).lastrowid
+    rid = c.execute("INSERT INTO prompt_rewrites (profile, style, source, examples, at, told) VALUES (?, ?, ?, 0, ?, ?)",
+                    (profile, DESCRIBE, source, time.time(), _task("describe", what=what))).lastrowid
     job = jobqueue.add(c, describe_graph(image[1], model, what, seed=rid), front=True, source=jobqueue.TEXT_ONLY, inputs=[list(image)])
     c.execute("UPDATE prompt_rewrites SET job = ? WHERE id = ?", (job, rid))
     c.commit()
@@ -234,9 +261,10 @@ def fill(c: sqlite3.Connection, profile: int, graph: dict) -> dict:
 
 
 def _shown(ex: list[tuple[str, str]]) -> str:
-    if not ex:
-        return ""
-    return "The user corrected earlier prompts to these. Follow what they show:\n\n" + "\n\n".join(f"Asked: {a}\nPrompt: {b}" for a, b in ex)
+    return _task("learned", examples="\n\n".join(f"Asked: {a}\nPrompt: {b}" for a, b in ex)) if ex else ""
+
+
+LEARNED = "The user corrected earlier prompts to these. Follow what they show:\n\n{examples}"
 
 
 # ---------------------------------------------------------------- the rewrites
@@ -260,7 +288,7 @@ Answer with the parts only, each on its own line starting with its number: "#1",
 
 def split_style(n: int) -> Style:
     """The style that splits a story into n numbered parts (app/prompt_parts), for a video made a part at a time."""
-    return Style(PARTS, "Parts", (), "a long video made in parts", SPLIT.format(n=n))
+    return Style(PARTS, "Parts", (), "a long video made in parts", _task("parts", n=n))
 
 
 def submit(c: sqlite3.Connection, profile: int, text: str, style: Style, max_tokens: int = MAX_TOKENS, model: tuple[str, str] = (MODEL, CLIP_TYPE)) -> dict:
@@ -269,13 +297,14 @@ def submit(c: sqlite3.Connection, profile: int, text: str, style: Style, max_tok
     from .. import jobqueue
     from . import servers
     shown = [] if style.id == PARTS or style.id not in styles() else examples(c, profile, style.id, text)  # a split of another length is no example, nor is an extension's own writing
-    rid = c.execute("INSERT INTO prompt_rewrites (profile, style, source, examples, at) VALUES (?, ?, ?, ?, ?)",
-                    (profile, style.id, text, len(shown), time.time())).lastrowid
+    system = system_prompt(style, shown)
+    rid = c.execute("INSERT INTO prompt_rewrites (profile, style, source, examples, at, told) VALUES (?, ?, ?, ?, ?, ?)",
+                    (profile, style.id, text, len(shown), time.time(), system)).lastrowid
     if model[1] == servers.TYPE:  # a server writes it, beside the queue
         c.commit()
-        servers.write(rid, profile, model[0], system_prompt(style, shown), text, max_tokens)
+        servers.write(rid, profile, model[0], system, text, max_tokens)
         return get(c, profile, rid)
-    job = jobqueue.add(c, graph(text, system_prompt(style, shown), seed=rid, max_tokens=max_tokens, model=model), front=True, source=jobqueue.TEXT_ONLY)
+    job = jobqueue.add(c, graph(text, system, seed=rid, max_tokens=max_tokens, model=model), front=True, source=jobqueue.TEXT_ONLY)
     c.execute("UPDATE prompt_rewrites SET job = ? WHERE id = ?", (job, rid))
     c.commit()
     jobqueue.queued(c)
@@ -297,9 +326,10 @@ def submit_many(c: sqlite3.Connection, profile: int, texts: list[str], style: St
     out, before = [], None
     for text in texts:
         shown = examples(c, profile, style.id, text)
-        rid = c.execute("INSERT INTO prompt_rewrites (profile, style, source, examples, at) VALUES (?, ?, ?, ?, ?)",
-                        (profile, style.id, text, len(shown), time.time())).lastrowid
-        job = jobqueue.add(c, graph(text, system_prompt(style, shown), seed=rid), front=before is None, after=before, source=jobqueue.TEXT_ONLY)
+        system = system_prompt(style, shown)
+        rid = c.execute("INSERT INTO prompt_rewrites (profile, style, source, examples, at, told) VALUES (?, ?, ?, ?, ?, ?)",
+                        (profile, style.id, text, len(shown), time.time(), system)).lastrowid
+        job = jobqueue.add(c, graph(text, system, seed=rid), front=before is None, after=before, source=jobqueue.TEXT_ONLY)
         c.execute("UPDATE prompt_rewrites SET job = ? WHERE id = ?", (job, rid))
         c.commit()
         before = job
@@ -318,7 +348,7 @@ def get(c: sqlite3.Connection, profile: int, rid: int) -> dict | None:
             written(c, rid, None, servers.LOST)
             return get(c, profile, rid)
     return {"id": r["id"], "style": r["style"], "source": r["source"], "state": r["state"], "result": r["result"],
-            "final": r["final"], "error": r["error"], "examples": r["examples"], "job": r["job"]}
+            "final": r["final"], "error": r["error"], "examples": r["examples"], "job": r["job"], "told": r["told"]}
 
 
 def finished(c: sqlite3.Connection, job: str, state: str, outputs: dict, error: str | None) -> int | None:

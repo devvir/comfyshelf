@@ -6,35 +6,26 @@ and make up a story (idea).
 
 Its answers are plain lines that anybody could write by hand, and what it writes is a script like any other. The model
 knows what a comedy is: it is told what kind of movie this is, and the craft of it (kinds/) in full only when it is a
-small one, which forgets it otherwise (brief)."""
+small one, which forgets it otherwise (brief).
+
+The instructions themselves are texts their user can change (words.py); here their holes are filled."""
 from __future__ import annotations
 
 import re
 
-from . import camera, guides, script
+from . import camera, script, words
 from .makers import Maker
 
 SMALL = 20  # billions of parameters: a model with fewer gets the notes on the craft
-PACES = {"calm": "Take time: few cuts, shots of 4 to 8 seconds.", "normal": "", "take": "No cuts: every scene is ONE shot, however long. The camera moves to what matters instead: it follows, pushes in, turns to whoever speaks.", "fast": "Fast: many cuts, shots of 1 to 2.5 seconds."}
-FREEDOMS = {
-    "close": "Stay with the story as it is told. Add only what the camera needs to show it: where people are, how they move, the sounds. No new events, no new lines.",
-    "fill": "Keep everything the story tells, in its order. Fill in what it leaves out and a film has to show: how somebody gets there, what they feel, what they say when it is obvious (somebody who falls says \"Ouch!\").",
-    "free": "The story is where you start. Make it a better film: add moments, lines, complications and an ending, as long as it is still that story.",
-}
-RULES = "The movie is for a general audience, with no adult content."
-LANGUAGE = {"en": "Write in English, whatever language the story is in.", "story": "Write in the language of the story."}
 
 # ---------------------------------------------------------------- what it is told of the movie
 
 
-def _list(terms) -> str:
-    return ", ".join(t.label.lower() for t in terms if t.id != "cut")
-
-
-def _cast(cast: list[dict]) -> str:
+def _cast(movie: dict) -> str:
+    cast = movie["cast"]
     named = [m for m in cast if (m.get("name") or "").strip()]
     if not named:
-        return "The cast: nobody yet. Give everybody in the story a name."
+        return words.say(movie, words.CHOICES, "nobody")
     lines = []
     for m in named:
         also = f" (also called {', '.join(m['also'])})" if m.get("also") else ""
@@ -46,119 +37,59 @@ def _cast(cast: list[dict]) -> str:
 def brief(movie: dict, maker: Maker, size: float | None = None) -> str:
     """The movie in a few lines: what kind it is, how it looks and feels, how fast it is, how much may be made up, and
     what the video model can do. size: the language model's, in billions of parameters (None: not known, a small one)."""
-    b, out = movie.get("brief") or {}, []
-    kind, style = guides.kinds().get(b.get("kind") or ""), guides.styles().get(b.get("style") or "")
-    help_ = b.get("help") or "auto"
-    notes = kind and (help_ == "full" or help_ == "auto" and (size or 0) < SMALL)
-    if b.get("kind") == "custom" and b.get("kind_text"):
-        out.append(f"Type of movie: {b['kind_text'].strip()}")
-    elif kind:
-        out.append(f"Type of movie: {kind.label}" + (f"\n{kind.text}" if notes else ". Write, frame, light, cut and sound it as the best ones are."))
-    if b.get("style") == "custom" and b.get("style_text"):
-        out.append(f"How it looks: {b['style_text'].strip()}")
-    elif style:
-        out.append(f"How it looks: {style.words}")
-    if (b.get("tone") or "").strip():
-        out.append(f"What its maker is after: {b['tone'].strip()}")
-    if (movie.get("look") or "").strip():
-        out.append(f"True of every scene (do not repeat it): {movie['look'].strip()}")
-    pace = b.get("pace_text", "").strip() if b.get("pace") == "custom" else PACES.get(b.get("pace") or "", "")
-    if pace:
-        out.append(f"Pace: {pace}")
-    out.append(f"The video model: {maker.guide} A scene lasts from {maker.least:g} to {_longest(movie, maker):g} seconds.")
-    return "\n\n".join(out)
+    b = movie.get("brief") or {}
+    kind, style = words.of(words.KINDS, movie).get(b.get("kind") or ""), words.of(words.STYLES, movie).get(b.get("style") or "")
+    help_, own = b.get("help") or "auto", b.get("kind") == "custom"
+    notes = kind and kind.values["text"].strip() and (help_ == "full" or help_ == "auto" and (size or 0) < SMALL)
+    pace = b.get("pace") or ""
+    return words.say(movie, words.WRITER, "movie",
+                     type=(b.get("kind_text") or "").strip() if own else kind.label if kind else "",
+                     craft=kind.values["text"].strip() if notes else words.say(movie, words.CHOICES, "craft") if kind else "",
+                     look=(b.get("style_text") or "").strip() if b.get("style") == "custom" else style.values["words"] if style else "",
+                     after=(b.get("tone") or "").strip(), every=(movie.get("look") or "").strip(),
+                     pace=(b.get("pace_text") or "").strip() if pace == "custom" else words.say(movie, words.CHOICES, f"pace.{pace}") if pace else "",
+                     model=words.say(movie, words.MODELS, maker.id), least=f"{maker.least:g}", longest=f"{_longest(movie, maker):g}")
 
 
 def _longest(movie: dict, maker: Maker) -> float:
     return min(movie.get("longest") or maker.best, maker.most)
 
 
+def _choice(movie: dict, id: str, /, **holes) -> str:
+    return words.say(movie, words.CHOICES, id, **holes)
+
+
 def _speech(movie: dict) -> str:
     spoken = ((movie.get("brief") or {}).get("speech") or "").strip()
-    return (LANGUAGE.get(movie.get("language") or "en", LANGUAGE["en"])
-            + (f" What people say is in {spoken}." if spoken else " What people say stays in the language of the story."))
+    shots = _choice(movie, "language.story" if movie.get("language") == "story" else "language.en")
+    return " ".join(x for x in (shots, _choice(movie, "speech.said", language=spoken) if spoken else _choice(movie, "speech.story")) if x)
 
 
-# ---------------------------------------------------------------- the forms of its answers
-PLAN_FORM = """Answer in exactly this form, with nothing before or after:
+def _freedom(movie: dict) -> str:
+    return _choice(movie, f"freedom.{(movie.get('brief') or {}).get('freedom') or 'fill'}")
 
-TITLE: a short title
-PERSON: name | man, woman, boy, girl, dog, car, place... | how they look, in one line: age, build, hair, clothes | how their voice sounds
-SCENE 12s: the place and the time of day | what happens in it, from its start to its end, in two or three sentences | who and what else is there, and what they do meanwhile
 
-One PERSON line for everybody and every important thing or place that is not in the cast yet, then one SCENE line for each scene. Its last part is what fills the place: "about fifteen students and teachers walk past in both directions, some stop to talk". A place that is empty says so."""
-
-SHOTS_FORM = """Answer in exactly this form, with nothing before or after: one line for who and what else is in the place, then one line for each shot.
-
-AROUND: about ten customers eat and talk at the other tables, a waiter goes past with a tray
-SHOT 3s | close-up, low angle, push in | Paula looks up and freezes. Paula says: "You came." | a spoon falls on the floor
-
-The four parts of a shot are: its seconds, the camera, what happens and is said, what is heard besides the voices."""
-
-CAMERA = f"""The camera is one size, and when it helps an angle and a move:
-- size: {_list(camera.SIZES)}
-- angle: {_list(camera.ANGLES)}
-- move: {_list(camera.MOVES)}
-- a shot that does not begin with a plain cut says how: {_list(camera.BEGINS)}"""
-
-HOW = """How to write a shot:
-- Say who does what, step by step, as it can be seen. Feelings are faces, hands and pauses.
-- Who moves says where to and which side of them is seen: "Ana walks down the hallway towards the camera, her face to us", "George walks away, his back to us". People walk forwards.
-- Two people who meet come from two places: "Ana comes from the far end of the hallway towards the camera. George comes in beside the camera and walks towards her. They stop face to face." Never "in the opposite direction": a video model makes somebody walk backwards.
-- A touch says what it is between these people, who touches what, and how briefly: "They greet as colleagues do, with one quick kiss on the cheek, and step back."
-- After a cut the video model forgets who was there. A shot names everybody who is in its frame, and where each one is: "George, at the left by the lockers".
-- Each thing happens once. A shot goes on from where the one before it ended, and never shows it again.
-- A crowd is people doing things: say about how many, and what they do. The line AROUND says it for the whole scene, so a shot does not repeat it.
-- Call people, places and things by their names, exactly as in the cast. Never "she", "the man" or "the same room": each shot is read alone. Do not describe how somebody of the cast looks.
-- What somebody says is in double quotes, with who says it and how: Paula says quietly: "You came."
-- Whoever talks has words. Never "they talk" or "they discuss the exam": the video model makes up a language. Write the lines.
-- Give every shot the seconds it needs: about two and a half words are said in a second, and a reaction needs one.
-- Do not leave the obvious out: somebody who falls cries out, a door that shuts is heard, whoever is spoken to reacts."""
+def _camera(movie: dict) -> str:
+    names = lambda terms: ", ".join(t.label.lower() for t in terms if t.id != "cut")  # noqa: E731
+    return words.say(movie, words.WRITER, "camera", sizes=names(camera.SIZES), angles=names(camera.ANGLES), moves=names(camera.MOVES), begins=names(camera.BEGINS))
 
 
 # ---------------------------------------------------------------- what is asked
+def _told(movie: dict, maker: Maker, size: float | None, id: str, /, **holes) -> str:
+    """One of the instructions, whole, and what is added whatever they say."""
+    return words.say(movie, words.WRITER, id, movie=brief(movie, maker, size), cast=_cast(movie), language=_speech(movie), **holes) + f"\n\n{words.AUDIENCE}"
+
+
 def plan(movie: dict, maker: Maker, size: float | None = None) -> str:
-    b = movie.get("brief") or {}
-    long_ = b.get("seconds")
-    length = (f"The whole movie lasts about {_time(long_)}: about {max(1, round(long_ / min(12, _longest(movie, maker))))} scenes." if long_
-              else "The movie is as long as its story needs and no longer. A few sentences are one or two scenes.")
-    return f"""You are a film director and screenwriter. You plan a short movie, scene by scene. Somebody else writes the shots after you.
-
-{brief(movie, maker, size)}
-
-{_cast(movie["cast"])}
-
-How to plan it:
-- A scene is one place at one time. A new one starts when the place or the time changes, or when this one would be longer than a scene can be.
-- {length}
-- Work out how long each scene takes, by how much happens in it and how much is said.
-- {FREEDOMS.get(b.get("freedom") or "fill", FREEDOMS["fill"])}
-- Every scene moves the story: something is different at its end. The first one catches us, the last one ends it.
-- {_speech(movie)}
-- {RULES}
-
-{PLAN_FORM}"""
+    long_ = (movie.get("brief") or {}).get("seconds")
+    length = _choice(movie, "length.about", length=_time(long_), scenes=max(1, round(long_ / min(12, _longest(movie, maker))))) if long_ else _choice(movie, "length.free")
+    return _told(movie, maker, size, "plan", length=length, freedom=_freedom(movie))
 
 
 def scene(movie: dict, maker: Maker, size: float | None = None) -> str:
     shots = "exactly ONE shot" if maker.shots == 1 else f"at most {maker.shots} shots" if maker.shots else "as many shots as it needs"
-    talk = "" if maker.speaks else "\n- The movie has no sound. Nobody is heard: tell it with what is seen."
-    return f"""You are a film director. You write the shots of one scene of a movie. A shot is one take of the camera.
-
-{brief(movie, maker, size)}
-
-{_cast(movie["cast"])}
-
-The scene has {shots}. Cut as films do: show where we are, go close for a face or a detail, cut to whoever speaks or reacts.
-
-{HOW}{talk}
-- {FREEDOMS.get((movie.get("brief") or {}).get("freedom") or "fill", FREEDOMS["fill"])}
-- {_speech(movie)}
-- {RULES}
-
-{CAMERA}
-
-{SHOTS_FORM}"""
+    return _told(movie, maker, size, "shots", shots=shots, how=words.say(movie, words.WRITER, "how"), sound="" if maker.speaks else _choice(movie, "silent"),
+                 freedom=_freedom(movie), camera=_camera(movie))
 
 
 def scene_asked(movie: dict, scenes: list[dict], at: int, wish: str = "", whole: bool = False) -> str:
@@ -195,73 +126,24 @@ def written(scenes: list[dict]) -> str:
 
 
 def change(movie: dict, maker: Maker, size: float | None = None) -> str:
-    return f"""You are a film director. You change the script of a movie as its maker asks.
-
-{brief(movie, maker, size)}
-
-{_cast(movie["cast"])}
-
-{HOW}
-- {_speech(movie)}
-- {RULES}
-
-{CAMERA}
-
-Answer with the scenes that change and nothing else, each one whole, in this form:
-
-SCENE 2 12s: the place and the time of day | what happens in it
-AROUND: who and what else is there, and what they do meanwhile
-SHOT 3s | close-up, push in | Paula looks up. Paula says: "You came." | rain
-SHOT 2s | medium shot | George sits down. | a chair
-
-A scene that is new says after which one it comes: NEW SCENE AFTER 2 10s: ... with its shots. (AFTER 0: before the first.)
-A scene that goes: REMOVE SCENE 3
-Somebody new: PERSON: name | man, woman, dog, place... | how they look | how their voice sounds
-Scenes that stay as they are: do not write them."""
+    return _told(movie, maker, size, "change", how=words.say(movie, words.WRITER, "how"), camera=_camera(movie))
 
 
 def review(movie: dict, maker: Maker, size: float | None = None) -> str:
-    return f"""You are an experienced film editor. You look over the script of a movie before it is filmed, because filming is slow and expensive.
-
-{brief(movie, maker, size)}
-
-{_cast(movie["cast"])}
-
-Look for what an audience would notice:
-- something missing: a reaction, how somebody got there, a sound, an ending
-- somebody or something that appears, disappears or changes with no reason between scenes
-- too much for the seconds it has, or too little
-- a line nobody would say, a joke or a scare without its beat
-- a place that should be full and is empty, or people whose way of moving or greeting could be taken wrong
-- what does not fit the type of movie or what its maker is after
-
-Answer with one line for each thing worth changing, the most important first, at most 8, in exactly this form:
-
-SCENE 2 | what is wrong, in one sentence | what to do about it, in one sentence
-
-If nothing is worth changing, answer: GOOD"""
+    return _told(movie, maker, size, "review")
 
 
 def idea(movie: dict, maker: Maker, size: float | None = None) -> str:
-    b = movie.get("brief") or {}
-    long_ = b.get("seconds") or 40
-    return f"""You make up stories for short movies.
-
-{brief(movie, maker, size)}
-
-{_cast(movie["cast"])}
-
-Write one story for a movie of about {_time(long_)}: original, simple to film, with few people and few places, a beginning that catches us, a turn and an ending. Tell it plainly, as you would tell it to a friend, with the important lines in quotes. Between 60 and {max(90, min(400, int(long_ * 3)))} words. {RULES}
-
-Answer with the story only: no title, no notes."""
+    long_ = (movie.get("brief") or {}).get("seconds") or 40
+    return _told(movie, maker, size, "idea", length=_time(long_), words=max(90, min(400, int(long_ * 3))))
 
 
 def idea_asked(movie: dict) -> str:
     story = (movie.get("story") or "").strip()
     if story:
-        return f"Make a better, fuller story of this one. Keep its people, its idea and its language:\n\n{story}"
+        return _choice(movie, "improve", story=story)
     language = ((movie.get("brief") or {}).get("speech") or "").strip()
-    return "Surprise me." + (f" Write it in {language}." if language else "")
+    return _choice(movie, "surprise") + (f" Write it in {language}." if language else "")
 
 
 def _time(s: float) -> str:

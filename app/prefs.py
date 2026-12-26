@@ -235,6 +235,13 @@ class Writing(Section):  # language models that write (app/prompting/servers.py)
                           tip="The address of a language model server, such as Ollama, llama.cpp, LM Studio or vLLM. Its models are offered wherever a language model writes. "
                               "The address shown at first is where Ollama answers on this machine. What is written is sent to that server.")
     key: Text = S("", "Server key", "secret", "if it asks for one", needs=".server", tip="The key the language model server asks for. A server on your own machine rarely needs one.")
+    temperature: float = S(0.4, "Temperature", "float", "0 = the same each time", ge=0, le=2, tip="How freely a language model chooses its words. Low values keep to the instructions. High values surprise more, and break the form of an answer more often.")
+    top_p: float = S(0.9, "Top P", "float", "", ge=0.05, le=1, tip="Only the likeliest words are chosen from, until they add up to this share. Lower is safer and plainer.")
+    top_k: int = S(40, "Top K", "int", "words", ge=1, le=1000, tip="How many of the likeliest words each word is chosen from. OpenAI's API has no such setting, so servers that use it ignore this.")
+    repeat: float = S(1.05, "Repetition penalty", "float", "1 = none", ge=0.5, le=2, tip="Keeps a language model from saying the same words again and again. High values make it avoid names it needs. Servers that use OpenAI's API ignore this.")
+    think: Bool = S(False, "Think first", "bool", "slower", tip="Lets a language model that can reason do so before it answers. Answers follow long instructions better, and take several times longer.")
+    length: int = S(100, "Length of answers", "int", "% of the usual", ge=25, le=1000, tip="How long an answer may get. Raise it when answers stop before the end, such as a long script.")
+    context: int = S(0, "Context", "int", "tokens, 0 = as needed", ge=0, le=1048576, tip="How much text the language model holds at once, asked of Ollama. As needed is worked out from the length of what is asked. A larger one takes more memory.")
 
 
 class Comfy(Page):

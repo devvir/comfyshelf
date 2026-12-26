@@ -25,6 +25,9 @@ You need to know nothing about film to use it. If you do know, everything it wri
 The story has the page until there are scenes, then the two share it. Drag the line between them to give either more room.
 What you write is saved as you type. Each movie has a tab of its own beside ComfyShelf's, and **All movies** lists them.
 
+A right click on the **Movies** icon begins a movie, opens a recent one, and has the settings new movies start with. The
+list of movies has the same as buttons.
+
 ## What kind of movie
 
 | Setting | What it changes |
@@ -135,7 +138,7 @@ say of time, such as "for a few seconds". The length it will have is shown in gr
 A scene is made in one go, and each video model has a longest one. Lengths that are worked out are adjusted to fit. When a
 scene is still too long, **Divide it** makes two of it.
 
-MiniMax H3 was made for scenes of 5 to 15 seconds, and can often go further. **Settings...** > **Longest scene** lets the
+MiniMax H3 was made for scenes of 5 to 15 seconds, and can often go further. **Settings...** > **Video** > **Longest scene** lets the
 scenes of a movie last up to 60 seconds. A longer scene keeps its people, place and voices together for longer, and needs
 more memory.
 
@@ -144,7 +147,7 @@ more memory.
 Video models know little of what is obvious to a person. ComfyShelf says some of it for you: that people walk forwards, that a
 kiss on the cheek is a greeting, where a shot is, and who is still there after a cut.
 
-**Settings...** > **Always** is a text said in every scene, which you can change. MiniMax H3 reads no negative prompt, so
+**Settings...** > **Video** > **Always** is a text said in every scene, which you can change. MiniMax H3 reads no negative prompt, so
 write what should happen, and not what should not. LTX-2.5 and HunyuanVideo 1.5 show their negative prompt in the settings
 too.
 
@@ -162,6 +165,11 @@ A cut is where most of these happen. With **Pace** on **No cuts**, each scene is
 
 The button with this name on a scene shows the text the video model is given, with the names replaced and the time of each
 cut. Each video model is told a scene the way it was taught, so the same script reads differently for each. Look there first when a scene does not come out as you wrote it.
+
+You can write in it. The scene is then made from your words exactly, whatever its shots say, until you press **Reset**. The
+people and places the shots name still decide which pictures are given.
+
+**Seed** is there too. The same seed with the same script makes the same video.
 
 ## Written by a language model
 
@@ -195,11 +203,16 @@ and are the better choice on an Intel or AMD card, where MiniMax H3's own langua
 [the ComfyUI settings](../../../docs/guide/settings.md#comfyui) for the address of the server.
 
 A large model knows what a horror film or a sitcom is. A small one writes better when it is reminded, so it is given notes
-on the type of movie. **Settings...** > **Guidance** changes how much is said.
+on the type of movie. **Settings...** > **Writing** > **Guidance** changes how much is said.
+
+### What it is told
+
+**Settings...** > **Writing** > **Preview...** shows the instructions and the text a language model would be given now.
+**What was asked**, above the scenes, keeps the last 100 requests of the movie, with the answers as they came.
 
 ## Which video model
 
-**Settings...** > **Model** chooses it. The script stays the same, so a movie can be made with one and then with another.
+**Settings...** > **Video** > **Model** chooses it. The script stays the same, so a movie can be made with one and then with another.
 
 | Model | Characters | Sound | Scenes |
 |---|---|---|---|
@@ -211,6 +224,39 @@ on the type of movie. **Settings...** > **Guidance** changes how much is said.
 MiniMax H3 has two versions. The one with 8 steps needs less than half the time of the 20-step one, and its motion and
 sound can be a little softer. A good way to work is to write and correct with 8 steps, then choose the other and queue
 the movie again.
+
+## Change how it works
+
+Everything between your story and the video can be changed in **Settings...**. Nothing there is needed to make a movie.
+
+| Page | What is there |
+|---|---|
+| Video | The model, its version, the shape, the longest scene, what is always said |
+| Templates | The ComfyUI templates the scenes are made with, and their settings |
+| Writing | The language model, the pace, how much it may add, the languages |
+| Instructions | What the language model is told: to plan, to write shots, to change and to look over, and the notes on each type of movie |
+| Wording | What the video model is told beside your script: looks, camera words, who is still there after a cut, voices, gestures, and the order of it all |
+
+**Instructions** and **Wording** can be changed for every movie, or with **This movie** for the one you are in. See
+**Instructions** in the documentation for how to write them.
+
+**Use for new movies** makes the model, the templates and the way of writing of this movie what new ones start with.
+
+### A template of your own
+
+Scenes are made with ComfyUI templates. To change one:
+
+1. In **Settings...** > **Templates**, press **Open in canvas** beside it.
+2. Change what you like, and choose **Save as template** in the canvas.
+3. Back in **Templates**, choose yours from the list.
+
+A template can be chosen when its settings include one named *Prompt*. With one named *Seconds* it makes videos as long as
+their scenes. One made from the cast's pictures must begin as a copy of a template that already does that.
+
+### Explained when it happens
+
+A video model can take a gesture wrong. **Wording** has a list of words to look for in a shot, and what is added when they are
+there. A kiss on the cheek is an everyday greeting, for example. Add your own with **Add**, or switch one off.
 
 ## While it is made
 

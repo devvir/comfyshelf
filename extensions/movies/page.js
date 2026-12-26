@@ -1,5 +1,5 @@
 // Built from page/ (npm run extensions in web/). Change that, not this.
-document.head.appendChild(Object.assign(document.createElement('style'), { textContent: ".movies_space{flex:1}.movies_title{width:260px}.movies_status{color:var(--cs-muted);white-space:nowrap;text-overflow:ellipsis;min-width:0;font-size:13px;overflow:hidden}.movies_fits{height:100%;container-type:size}.movies_page{grid-template-columns:minmax(300px, 360px) minmax(280px, var(--story)) 6px minmax(0, 1fr);height:100%;display:grid}.movies_page[data-alone]{grid-template-columns:minmax(300px,360px) minmax(0,1fr)}.movies_side{flex-direction:column;gap:22px;min-width:0;padding:14px 16px 20px;display:flex;overflow:auto}.movies_part{min-width:0}.movies_story{flex-direction:column;min-width:0;min-height:0;padding:14px 16px 14px 8px;display:flex}.movies_tale{flex:1;min-height:160px}.movies_tale>div,.movies_tale textarea{height:100%}.movies_tale textarea{resize:none;padding:14px 18px;font-family:inherit;font-size:15px;line-height:1.65}.movies_peek{flex-direction:column;flex:0 45%;min-height:200px;margin-top:10px;display:flex}.movies_peek>:last-child{flex:1;min-height:0}.movies_whole .movies_peek,.movies_scene .movies_peek{flex:none;height:200px;margin:0}.movies_right{min-width:0;padding:14px 16px 40px;overflow:auto}.movies_head{align-items:baseline;gap:10px;margin-bottom:8px;font-size:13px;display:flex}.movies_head h3{margin:0;font-size:15px;font-weight:600}.movies_cast{flex-direction:column;gap:6px;margin:0 0 8px;padding:0;list-style:none;display:flex}.movies_member{grid-template-columns:56px minmax(0,1fr) minmax(64px,92px) 26px 26px;align-items:center;gap:6px;display:grid}.movies_face{border:1px solid var(--cs-line);width:56px;height:56px;color:var(--cs-muted);border-radius:8px;flex:none;place-items:center;display:grid;overflow:hidden}.movies_face:hover{border-color:var(--cs-acc)}.movies_face img{object-fit:cover;width:100%;height:100%}.movies_called,.movies_what{min-width:0}.movies_member [data-on]{color:var(--cs-acc)}.movies_absent{color:var(--cs-muted);grid-column:2/-1;margin-top:-4px}.movies_cut{grid-template-columns:minmax(0,1fr) 260px;align-items:start;gap:18px;display:grid}.movies_cutPicture{text-align:center;min-width:0}.movies_cutRows{flex-direction:column;align-items:flex-start;gap:8px;display:flex}.movies_cutRow{border:1px solid var(--cs-line);border-radius:8px;grid-template-columns:minmax(0,1fr) 84px 26px;align-items:center;gap:6px;width:100%;padding:8px;display:grid}.movies_cutRow[data-active]{border-color:var(--cs-acc)}.movies_cutRow small{grid-column:1/-1}@media (width<=48em){.movies_cut{grid-template-columns:minmax(0,1fr)}}.movies_write{margin-top:8px}.movies_look{flex-direction:column;gap:6px;margin-top:16px;font-size:13px;display:flex}.movies_look>span{font-size:15px;font-weight:600}.movies_scenes{flex-direction:column;gap:10px;margin:0 0 10px;padding:0;list-style:none;display:flex}.movies_scene{border:1px solid var(--cs-line);background:#ffffff04;border-radius:10px;padding:8px 10px 10px}.movies_scene[data-busy]{opacity:.6}.movies_bar{flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px;font-size:13px;display:flex}.movies_who{color:var(--cs-muted);align-items:center;gap:4px;display:flex}.movies_who img{object-fit:cover;border-radius:50%;width:22px;height:22px}.movies_told{align-items:flex-start;gap:10px;display:flex}.movies_video{flex:none;width:132px}.movies_video img{object-fit:cover;border-radius:6px;width:100%;max-height:150px;display:block}.movies_video[data-old]{opacity:.45}.movies_words{flex-direction:column;flex:1;gap:6px;min-width:0;display:flex}.movies_shot{align-items:flex-start;gap:6px;display:flex}.movies_text{flex-direction:column;flex:1;align-items:flex-start;gap:4px;min-width:0;display:flex}.movies_text>:first-child{width:100%}.movies_after{flex-wrap:wrap;align-items:center;gap:10px;display:flex}.movies_reads{background:var(--cs-line);font-family:var(--cs-mono);white-space:pre-wrap;-webkit-user-select:text;user-select:text;border-radius:6px;margin:10px 0 0;padding:8px 10px;font-size:12px;line-height:1.5}.movies_list{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;display:grid}.movies_movie{border:1px solid var(--cs-line);border-radius:10px;position:relative;overflow:hidden}.movies_movie:hover{border-color:var(--cs-acc)}.movies_open{text-align:left;width:100%;display:block}.movies_still{aspect-ratio:16/9;object-fit:cover;background:var(--cs-line);width:100%;display:block}.movies_name{text-overflow:ellipsis;white-space:nowrap;padding:8px 10px 0;font-weight:600;display:block;overflow:hidden}.movies_says{color:var(--cs-muted);padding:2px 44px 10px 10px;font-size:13px;display:block}.movies_drop{position:absolute;bottom:6px;right:6px}@container (width<=82rem){.movies_page{grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(280px,38%) minmax(0,1fr)}.movies_page[data-alone]{grid-template-rows:minmax(0,1fr)}.movies_page:not([data-alone]) .movies_side{grid-column:1;max-height:46cqh}.movies_page:not([data-alone]) .movies_story{grid-area:2/1;padding-left:16px}.movies_divider{display:none}.movies_right{grid-area:1/2/3}}@container (width<=52rem){.movies_page,.movies_page[data-alone]{display:block;overflow:auto}.movies_side,.movies_right{overflow:visible;max-height:none!important}.movies_story{padding-left:16px}.movies_tale textarea{min-height:45vh}}@media (width<=48em){.movies_title{flex:100px;width:130px}.movies_status{display:none}.movies_video{width:76px}}.movies_whole{flex-direction:column;gap:8px;margin-bottom:10px;display:flex}.movies_ask{flex-wrap:wrap;align-items:center;gap:6px;display:flex}.movies_wish{flex:180px;min-width:120px}.movies_asked{align-items:center;gap:8px;margin-bottom:6px;font-size:13px;display:flex}.movies_found{border:1px solid var(--cs-line);border-radius:10px;padding:8px 10px;font-size:13px}.movies_found ul{flex-direction:column;gap:6px;margin:0;padding:0;list-style:none;display:flex}.movies_found li{align-items:flex-start;gap:6px;display:flex}.movies_found li>span{flex:1;min-width:0}.movies_firstPicture{align-items:center;gap:2px;display:inline-flex}.movies_firstPicture img{border-radius:4px;height:34px;display:block}.movies_versions{flex-direction:column;gap:6px;margin:10px 0 0;padding:0;font-size:13px;list-style:none;display:flex}.movies_versions li{align-items:center;gap:10px;display:flex}.movies_why{flex:1;min-width:0}.movies_people{flex-direction:column;gap:10px;margin:12px 0 0;padding:0;list-style:none;display:flex}.movies_people li{align-items:center;gap:14px;display:flex}.movies_people img{object-fit:cover;border-radius:8px;width:96px;height:96px}\n/*$vite$:1*/" }));
+document.head.appendChild(Object.assign(document.createElement('style'), { textContent: ".movies_space{flex:1}.movies_title{width:260px}.movies_status{color:var(--cs-muted);white-space:nowrap;text-overflow:ellipsis;min-width:0;font-size:13px;overflow:hidden}.movies_fits{height:100%;container-type:size}.movies_page{grid-template-columns:minmax(300px, 360px) minmax(280px, var(--story)) 6px minmax(0, 1fr);height:100%;display:grid}.movies_page[data-alone]{grid-template-columns:minmax(300px,360px) minmax(0,1fr)}.movies_side{flex-direction:column;gap:22px;min-width:0;padding:14px 16px 20px;display:flex;overflow:auto}.movies_part{min-width:0}.movies_story{flex-direction:column;min-width:0;min-height:0;padding:14px 16px 14px 8px;display:flex}.movies_tale{flex:1;min-height:160px}.movies_tale>div,.movies_tale textarea{height:100%}.movies_tale textarea{resize:none;padding:14px 18px;font-family:inherit;font-size:15px;line-height:1.65}.movies_peek{flex-direction:column;flex:0 45%;min-height:200px;margin-top:10px;display:flex}.movies_peek>:last-child{flex:1;min-height:0}.movies_whole .movies_peek,.movies_scene .movies_peek{flex:none;height:200px;margin:0}.movies_right{min-width:0;padding:14px 16px 40px;overflow:auto}.movies_head{align-items:baseline;gap:10px;margin-bottom:8px;font-size:13px;display:flex}.movies_head h3{margin:0;font-size:15px;font-weight:600}.movies_cast{flex-direction:column;gap:6px;margin:0 0 8px;padding:0;list-style:none;display:flex}.movies_member{grid-template-columns:56px minmax(0,1fr) minmax(64px,92px) 26px 26px;align-items:center;gap:6px;display:grid}.movies_face{border:1px solid var(--cs-line);width:56px;height:56px;color:var(--cs-muted);border-radius:8px;flex:none;place-items:center;display:grid;overflow:hidden}.movies_face:hover{border-color:var(--cs-acc)}.movies_face img{object-fit:cover;width:100%;height:100%}.movies_called,.movies_what{min-width:0}.movies_member [data-on]{color:var(--cs-acc)}.movies_absent{color:var(--cs-muted);grid-column:2/-1;margin-top:-4px}.movies_cut{grid-template-columns:minmax(0,1fr) 260px;align-items:start;gap:18px;display:grid}.movies_cutPicture{text-align:center;min-width:0}.movies_cutRows{flex-direction:column;align-items:flex-start;gap:8px;display:flex}.movies_cutRow{border:1px solid var(--cs-line);border-radius:8px;grid-template-columns:minmax(0,1fr) 84px 26px;align-items:center;gap:6px;width:100%;padding:8px;display:grid}.movies_cutRow[data-active]{border-color:var(--cs-acc)}.movies_cutRow small{grid-column:1/-1}@media (width<=48em){.movies_cut{grid-template-columns:minmax(0,1fr)}}.movies_write{margin-top:8px}.movies_look{flex-direction:column;gap:6px;margin-top:16px;font-size:13px;display:flex}.movies_look>span{font-size:15px;font-weight:600}.movies_scenes{flex-direction:column;gap:10px;margin:0 0 10px;padding:0;list-style:none;display:flex}.movies_scene{border:1px solid var(--cs-line);background:#ffffff04;border-radius:10px;padding:8px 10px 10px}.movies_scene[data-busy]{opacity:.6}.movies_bar{flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px;font-size:13px;display:flex}.movies_who{color:var(--cs-muted);align-items:center;gap:4px;display:flex}.movies_who img{object-fit:cover;border-radius:50%;width:22px;height:22px}.movies_told{align-items:flex-start;gap:10px;display:flex}.movies_video{flex:none;width:132px}.movies_video img{object-fit:cover;border-radius:6px;width:100%;max-height:150px;display:block}.movies_video[data-old]{opacity:.45}.movies_words{flex-direction:column;flex:1;gap:6px;min-width:0;display:flex}.movies_shot{align-items:flex-start;gap:6px;display:flex}.movies_text{flex-direction:column;flex:1;align-items:flex-start;gap:4px;min-width:0;display:flex}.movies_text>:first-child{width:100%}.movies_after{flex-wrap:wrap;align-items:center;gap:10px;display:flex}.movies_reading{background:var(--cs-line);border-radius:6px;margin:10px 0 0;padding:8px 10px}.movies_seed{color:var(--cs-muted);align-items:center;gap:6px;font-size:12px;display:flex}.movies_texts{box-sizing:border-box;height:100%;padding:10px 0 4px}.movies_foot{border-top:1px solid #222832;align-items:center;gap:10px;padding:10px 22px;display:flex}.movies_asks{min-width:0}.movies_which{gap:8px;margin-bottom:8px;display:flex}.movies_record{grid-template-columns:240px minmax(0,1fr);gap:18px;display:grid}.movies_record nav{flex-direction:column;gap:2px;max-height:70vh;display:flex;overflow-y:auto}.movies_record nav button{color:inherit;font:inherit;text-align:left;cursor:pointer;background:0 0;border:0;border-radius:7px;flex-wrap:wrap;align-items:center;gap:2px 8px;padding:7px 10px;font-size:13px;display:flex}.movies_record nav button:hover{background:#1b212b}.movies_record nav button[aria-current]{background:#232a35}.movies_record nav small{width:100%;color:var(--cs-muted);text-overflow:ellipsis;white-space:nowrap;overflow:hidden}.movies_list{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;display:grid}.movies_movie{border:1px solid var(--cs-line);border-radius:10px;position:relative;overflow:hidden}.movies_movie:hover{border-color:var(--cs-acc)}.movies_open{text-align:left;width:100%;display:block}.movies_still{aspect-ratio:16/9;object-fit:cover;background:var(--cs-line);width:100%;display:block}.movies_name{text-overflow:ellipsis;white-space:nowrap;padding:8px 10px 0;font-weight:600;display:block;overflow:hidden}.movies_says{color:var(--cs-muted);padding:2px 44px 10px 10px;font-size:13px;display:block}.movies_drop{position:absolute;bottom:6px;right:6px}@container (width<=82rem){.movies_page{grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(280px,38%) minmax(0,1fr)}.movies_page[data-alone]{grid-template-rows:minmax(0,1fr)}.movies_page:not([data-alone]) .movies_side{grid-column:1;max-height:46cqh}.movies_page:not([data-alone]) .movies_story{grid-area:2/1;padding-left:16px}.movies_divider{display:none}.movies_right{grid-area:1/2/3}}@container (width<=52rem){.movies_page,.movies_page[data-alone]{display:block;overflow:auto}.movies_side,.movies_right{overflow:visible;max-height:none!important}.movies_story{padding-left:16px}.movies_tale textarea{min-height:45vh}}@media (width<=48em){.movies_title{flex:100px;width:130px}.movies_status{display:none}.movies_video{width:76px}}.movies_whole{flex-direction:column;gap:8px;margin-bottom:10px;display:flex}.movies_ask{flex-wrap:wrap;align-items:center;gap:6px;display:flex}.movies_wish{flex:180px;min-width:120px}.movies_asked{align-items:center;gap:8px;margin-bottom:6px;font-size:13px;display:flex}.movies_found{border:1px solid var(--cs-line);border-radius:10px;padding:8px 10px;font-size:13px}.movies_found ul{flex-direction:column;gap:6px;margin:0;padding:0;list-style:none;display:flex}.movies_found li{align-items:flex-start;gap:6px;display:flex}.movies_found li>span{flex:1;min-width:0}.movies_firstPicture{align-items:center;gap:2px;display:inline-flex}.movies_firstPicture img{border-radius:4px;height:34px;display:block}.movies_versions{flex-direction:column;gap:6px;margin:10px 0 0;padding:0;font-size:13px;list-style:none;display:flex}.movies_versions li{align-items:center;gap:10px;display:flex}.movies_why{flex:1;min-width:0}.movies_people{flex-direction:column;gap:10px;margin:12px 0 0;padding:0;list-style:none;display:flex}.movies_people li{align-items:center;gap:14px;display:flex}.movies_people img{object-fit:cover;border-radius:8px;width:96px;height:96px}@media (width<=48em){.movies_record{grid-template-columns:minmax(0,1fr)}.movies_record nav{max-height:180px}}\n/*$vite$:1*/" }));
 // \0rolldown/runtime.js
 var __commonJSMin = (cb, mod) => () => (mod || (cb((mod = { exports: {} }).exports, mod, mod.exports), cb = null), mod.exports);
 // \0given:comfyshelf.cjs
@@ -42,6 +42,7 @@ var newScene = (place = "") => ({
 	around: "",
 	seconds: null,
 	still: null,
+	own: null,
 	shots: [newShot()]
 });
 var newMember = (x = {}) => ({
@@ -81,6 +82,8 @@ function draftOf(m, had) {
 			around: s.around,
 			seconds: s.planned,
 			still: s.still,
+			own: s.own,
+			seed: s.seed,
 			shots: s.shots.map(shotOf)
 		}))
 	};
@@ -177,6 +180,8 @@ function scenesOf(base, mine, theirs) {
 			around: three(b.around, m.around, t.around),
 			seconds: three(b.seconds, m.seconds, t.seconds),
 			still: three(b.still, m.still, t.still),
+			own: three(b.own, m.own, t.own),
+			seed: three(b.seed, m.seed, t.seed),
 			shots: three(b.shots, m.shots, t.shots)
 		}];
 	};
@@ -292,7 +297,9 @@ var useWriters = () => (0, import__given_comfyshelf.useServer)(`${ROOT}/writers`
 	"engine.nodes"
 ]);
 var choicesPath = `${ROOT}/choices`;
-var useChoices = () => (0, import__given_comfyshelf.useServer)(choicesPath).data;
+var templatesPath = `${ROOT}/templates`;
+var defaultsPath = `${ROOT}/defaults`;
+var useChoices = () => (0, import__given_comfyshelf.useServer)(choicesPath, ["texts.changed"]).data;
 /** The video model a movie is made with, and the way (its steps). */
 function makerOf(all, path) {
 	for (const m of all?.makers ?? []) for (const w of m.ways) if (w.path === path) return {
@@ -327,7 +334,7 @@ var WAIT = 500;
 *  moment after each change. Changed elsewhere (another tab, a language model writing a scene): shown as it is now, with
 *  what was changed here meanwhile (draft.merged). */
 function useMovie(id) {
-	const { data, error } = (0, import__given_comfyshelf.useServer)(moviePath(id), [CHANGED]);
+	const { data, error } = (0, import__given_comfyshelf.useServer)(moviePath(id), [CHANGED, "texts.changed"]);
 	const [draft, setDraft] = (0, import__given_react.useState)(null), [failed, setFailed] = (0, import__given_react.useState)(null);
 	const now = (0, import__given_react.useRef)(null), base = (0, import__given_react.useRef)(null), rev = (0, import__given_react.useRef)(-1), dirty = (0, import__given_react.useRef)(false), saving = (0, import__given_react.useRef)(null), timer = (0, import__given_react.useRef)(void 0);
 	const show = (0, import__given_react.useCallback)((d) => {
@@ -508,7 +515,13 @@ var Movie_module_default = {
 	shot: "movies_shot",
 	text: "movies_text",
 	after: "movies_after",
-	reads: "movies_reads",
+	reading: "movies_reading",
+	seed: "movies_seed",
+	texts: "movies_texts",
+	foot: "movies_foot",
+	asks: "movies_asks",
+	which: "movies_which",
+	record: "movies_record",
 	list: "movies_list",
 	movie: "movies_movie",
 	open: "movies_open",
@@ -526,87 +539,203 @@ var Movie_module_default = {
 	why: "movies_why",
 	people: "movies_people"
 };
-// ../extensions/movies/page/Home.tsx
+// ../extensions/movies/page/Asked.tsx
 var import_jsx_runtime = (/* @__PURE__ */ __commonJSMin(((exports, module) => {
 	module.exports = window.ComfyShelf.jsx;
 })))();
-async function drop(m) {
-	if (!await (0, import__given_comfyshelf.ask)({
-		title: `Delete ${nameOf(m)}?`,
-		message: "The script will be deleted. The movie and its scenes stay in the gallery.",
-		action: "Delete",
-		danger: true
-	})) return;
-	try {
-		await (0, import__given_comfyshelf.call)("DELETE", moviePath(m.id));
-	} catch (e) {
-		(0, import__given_comfyshelf.toastError)(e);
-	}
-}
-function Home({ open }) {
-	const { data } = useMovies();
-	const start = async () => {
-		try {
-			const m = await begin();
-			open(m.id, nameOf(m));
-		} catch (e) {
-			(0, import__given_comfyshelf.toastError)(e);
-		}
-	};
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.TabView, {
-		keep: "movies",
-		tools: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Text, {
-				size: "sm",
-				c: "dimmed",
-				children: data ? (0, import__given_comfyshelf.plural)(data.length, "movie") : "Loading…"
+var NAMES = {
+	movie: "Write the movie",
+	plan: "Only the scenes",
+	shots: "Write the shots",
+	scene: "Write a scene",
+	change: "Change",
+	review: "Look it over",
+	idea: "Make up a story"
+};
+var when$1 = (t) => (/* @__PURE__ */ new Date(t * 1e3)).toLocaleString(void 0, {
+	dateStyle: "medium",
+	timeStyle: "short"
+});
+function Whole$1({ said }) {
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: Movie_module_default.asks,
+		children: [
+			said.answer !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.SectionTitle, {
+					as: "h4",
+					children: "Answer"
+				}),
+				said.error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Hint, {
+					tone: "error",
+					children: said.error
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.TextBlock, {
+					maxHeight: 360,
+					children: said.answer || "Nothing yet"
+				})
+			] }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.SectionTitle, {
+				as: "h4",
+				children: "Instructions"
 			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: Movie_module_default.space }),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
-				size: "compact-sm",
-				tone: "primary",
-				onClick: start,
-				children: "New movie"
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.TextBlock, {
+				maxHeight: 360,
+				children: said.instructions || "Not kept"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.SectionTitle, {
+				as: "h4",
+				children: "Given with them"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.TextBlock, {
+				maxHeight: 360,
+				children: said.text || "Nothing"
 			})
-		] }),
-		children: [data && !data.length && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Hint, { children: "Write a story, say who is in it, and it is made scene by scene and joined." }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-			className: Movie_module_default.list,
-			children: data?.map((m) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: Movie_module_default.movie,
-				"data-movie": m.id,
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.Clickable, {
-					className: Movie_module_default.open,
-					onClick: () => open(m.id, nameOf(m)),
-					"aria-label": `Open ${nameOf(m)}`,
-					children: [
-						m.thumb ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
-							className: Movie_module_default.still,
-							src: m.thumb,
-							alt: "",
-							loading: "lazy"
-						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: Movie_module_default.still }),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: Movie_module_default.name,
-							children: nameOf(m)
-						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: Movie_module_default.says,
-							children: !m.scenes ? "No scenes yet" : m.done === m.scenes ? (0, import__given_comfyshelf.plural)(m.scenes, "scene") : `${m.done} of ${(0, import__given_comfyshelf.plural)(m.scenes, "scene")} made`
-						})
-					]
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-					className: Movie_module_default.drop,
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.IconButton, {
-						icon: "trash",
-						label: `Delete ${nameOf(m)}`,
-						size: 28,
-						iconSize: 16,
-						onClick: () => void drop(m)
-					})
-				})]
-			}, m.id))
-		})]
+		]
 	});
+}
+/** What would be sent, before it is. */
+function AskingButton({ w }) {
+	const [open, setOpen] = (0, import__given_react.useState)(false), [what, setWhat] = (0, import__given_react.useState)("plan"), [scene, setScene] = (0, import__given_react.useState)(null), [said, setSaid] = (0, import__given_react.useState)(), [why, setWhy] = (0, import__given_react.useState)();
+	const scenes = w.movie?.scenes ?? [], at = scene ?? scenes[0]?.id ?? null, id = w.movie.id, rev = w.movie.rev;
+	(0, import__given_react.useEffect)(() => {
+		if (!open) return;
+		let here = true;
+		(0, import__given_comfyshelf.call)("POST", `${moviePath(id)}/asking`, {
+			what,
+			model: chosenWriter(),
+			scene: what === "scene" ? at : null,
+			wish: what === "change" ? "(what you ask for)" : ""
+		}).then((x) => {
+			if (here) {
+				setSaid(x);
+				setWhy(void 0);
+			}
+		}, (e) => {
+			if (here) {
+				setSaid(void 0);
+				setWhy((0, import__given_comfyshelf.errorText)(e));
+			}
+		});
+		return () => {
+			here = false;
+		};
+	}, [
+		open,
+		what,
+		at,
+		id,
+		rev
+	]);
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
+		size: "compact-sm",
+		title: "What the language model would be told now",
+		onClick: () => setOpen(true),
+		children: "Preview..."
+	}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Dialog, {
+		opened: open,
+		onClose: () => setOpen(false),
+		title: "What would be asked",
+		size: 860,
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.DialogBody, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: Movie_module_default.which,
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Dropdown, {
+				size: "xs",
+				w: 200,
+				data: [
+					"plan",
+					"scene",
+					"change",
+					"review",
+					"idea"
+				].map((x) => ({
+					value: x,
+					label: x === "plan" ? NAMES.movie : NAMES[x]
+				})),
+				value: what,
+				onChange: (x) => setWhat(x),
+				"aria-label": "What is asked"
+			}), what === "scene" && scenes.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Dropdown, {
+				size: "xs",
+				w: 130,
+				data: scenes.map((x, i) => ({
+					value: String(x.id),
+					label: `Scene ${i + 1}`
+				})),
+				value: String(at),
+				onChange: (x) => setScene(Number(x)),
+				"aria-label": "Scene"
+			})]
+		}), why ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Hint, {
+			tone: "error",
+			children: why
+		}) : said && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Whole$1, { said })] })
+	})] });
+}
+/** What was sent, and what came back. */
+function AskedButton({ movie, children }) {
+	const [open, setOpen] = (0, import__given_react.useState)(false), [all, setAll] = (0, import__given_react.useState)(), [at, setAt] = (0, import__given_react.useState)(null), [said, setSaid] = (0, import__given_react.useState)(), now = at ?? all?.[0]?.id ?? null;
+	(0, import__given_react.useEffect)(() => {
+		if (open) (0, import__given_comfyshelf.call)("GET", `${moviePath(movie.id)}/asked`).then(setAll).catch(import__given_comfyshelf.toastError);
+	}, [
+		open,
+		movie.id,
+		movie.rev
+	]);
+	(0, import__given_react.useEffect)(() => {
+		if (!open || now == null) return;
+		let here = true;
+		(0, import__given_comfyshelf.call)("GET", `${moviePath(movie.id)}/asked/${now}`).then((x) => {
+			if (here) setSaid(x);
+		}, import__given_comfyshelf.toastError);
+		return () => {
+			here = false;
+		};
+	}, [
+		open,
+		now,
+		movie.id,
+		movie.rev
+	]);
+	const nth = (id) => id == null ? "" : ` ${movie.scenes.findIndex((x) => x.id === id) + 1 || ""}`;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [children ? children(() => setOpen(true)) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
+		size: "compact-sm",
+		title: "What the language model was told, and its answers",
+		onClick: () => setOpen(true),
+		children: "What was asked..."
+	}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Dialog, {
+		opened: open,
+		onClose: () => setOpen(false),
+		title: "What was asked",
+		size: 1020,
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.DialogBody, { children: [all && !all.length && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Hint, { children: "Nothing was asked of a language model for this movie yet." }), !!all?.length && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: Movie_module_default.record,
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("nav", {
+				"aria-label": "What was asked",
+				children: all.map((x) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+					type: "button",
+					"aria-current": x.id === now ? "true" : void 0,
+					onClick: () => setAt(x.id),
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: x.what === "scene" ? `Scene${nth(x.scene)}` : NAMES[x.what] }),
+						x.state === "failed" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Tag, {
+							tone: "warn",
+							children: "Failed"
+						}),
+						x.state === "waiting" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Tag, {
+							tone: "info",
+							children: "Being written"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("small", { children: [
+							when$1(x.at),
+							" · ",
+							x.model
+						] }),
+						x.wish && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: x.wish })
+					]
+				}, x.id))
+			}), said && said.id === now && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Whole$1, { said })]
+		})] })
+	})] });
 }
 // ../extensions/movies/page/Preset.tsx
 var CUSTOM = "custom";
@@ -660,6 +789,722 @@ function Preset({ label, options, value, onChange, text, onText, none, placehold
 			minRows: 2,
 			maxRows: 8
 		}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.TextField, { ...words }))]
+	});
+}
+// ../extensions/movies/page/Settings.tsx
+var SHAPES = [
+	{
+		id: "wide",
+		label: "Wide, 16:9"
+	},
+	{
+		id: "tall",
+		label: "Tall, 9:16"
+	},
+	{
+		id: "square",
+		label: "Square"
+	},
+	{
+		id: "classic",
+		label: "Classic, 4:3"
+	},
+	{
+		id: "cinema",
+		label: "Cinema, 21:9"
+	}
+];
+var PACES = [
+	{
+		id: "calm",
+		label: "Calm",
+		tip: "Few cuts, long shots"
+	},
+	{
+		id: "normal",
+		label: "Normal"
+	},
+	{
+		id: "fast",
+		label: "Fast",
+		tip: "Many cuts, short shots"
+	},
+	{
+		id: "take",
+		label: "No cuts",
+		tip: "The camera moves instead: people and places stay the same"
+	}
+];
+var FREEDOM = [
+	{
+		value: "",
+		label: "Fill in what is missing"
+	},
+	{
+		value: "close",
+		label: "Stay close to the story"
+	},
+	{
+		value: "free",
+		label: "Make it a better story"
+	}
+];
+var HELP = [
+	{
+		value: "",
+		label: "By its size"
+	},
+	{
+		value: "full",
+		label: "All of it"
+	},
+	{
+		value: "light",
+		label: "Only the names"
+	}
+];
+var SPOKEN = [
+	"English",
+	"Spanish",
+	"French",
+	"German",
+	"Italian",
+	"Portuguese",
+	"Chinese",
+	"Japanese",
+	"Korean",
+	"Russian",
+	"Arabic",
+	"Hindi"
+];
+var STARTS = [
+	{
+		from: "refs",
+		label: "From the cast's pictures",
+		tip: "Makes the scenes with somebody or some place that has a picture. Only templates that take several pictures and make scenes are listed."
+	},
+	{
+		from: "words",
+		label: "From words",
+		tip: "Makes the scenes where nobody has a picture."
+	},
+	{
+		from: "still",
+		label: "From a first picture",
+		tip: "Makes the scenes given a first picture."
+	}
+];
+function Video({ value: v, change, all, movie }) {
+	const now = makerOf(all, v.path), b = v.brief, set = (x) => change({ brief: {
+		...b,
+		...x
+	} }), most = Math.min(60, now?.maker.most ?? 60);
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.FormGrid, { children: [
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
+			label: "Model",
+			tip: "The video model that makes the scenes. The script is the same for all of them: each is told it the way it was taught.",
+			hint: now?.maker.tip ?? "",
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Dropdown, {
+				data: all?.makers.map((m) => ({
+					value: m.id,
+					label: m.label
+				})) ?? [],
+				value: now?.maker.id ?? null,
+				auto: movie ? void 0 : "The first that is ready",
+				"aria-label": "Model",
+				onChange: async (id) => {
+					const m = all?.makers.find((x) => x.id === id);
+					if (m) change({
+						path: (await readyWay(m)).path,
+						settings: {},
+						longest: Math.min(v.longest, m.most),
+						brief: {
+							...b,
+							templates: {}
+						}
+					});
+					else change({
+						path: "",
+						settings: {}
+					});
+				}
+			})
+		}),
+		!!now && now.maker.ways.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
+			label: "Version",
+			tip: "A faster one to try the movie with, or the full one. Changing it makes every scene again.",
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Dropdown, {
+				data: now.maker.ways.map((x) => ({
+					value: x.path,
+					label: x.label
+				})),
+				value: now.way.path,
+				onChange: (path) => change({
+					path,
+					settings: {}
+				}),
+				"aria-label": "Version"
+			})
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
+			label: "Shape",
+			tip: "How wide the picture is for its height. Custom: two numbers, such as 3:2. A scene that starts from a picture has the picture's shape.",
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Preset, {
+				label: "Shape",
+				size: "sm",
+				none: "The model's own",
+				options: SHAPES,
+				value: b.shape,
+				onChange: (shape) => set({ shape }),
+				text: b.shape_text,
+				onText: (shape_text) => set({ shape_text }),
+				placeholder: "3:2"
+			})
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
+			label: "Longest scene",
+			tip: "How long a scene may be. A longer scene keeps its people, place and voices together for longer, but takes more memory, and may be longer than the model was made for.",
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.NumberField, {
+				kind: "int",
+				min: Math.min(5, most),
+				max: most,
+				suffix: " s",
+				value: Math.min(v.longest, most),
+				onChange: (x) => typeof x === "number" && x >= Math.min(5, most) && change({ longest: Math.min(most, x) }),
+				"aria-label": "Longest scene"
+			})
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
+			label: "Always",
+			tip: "Said in every scene to keep the video model from its usual mistakes, such as people who walk backwards. Say what should happen: MiniMax H3 reads no list of what should not. Empty: nothing is said.",
+			action: b.rules != null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
+				size: "compact-xs",
+				onClick: () => set({ rules: null }),
+				children: "Reset"
+			}),
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.TextArea, {
+				minRows: 2,
+				maxRows: 8,
+				value: b.rules ?? all?.rules ?? "",
+				onChange: (rules) => set({ rules }),
+				"aria-label": "Always"
+			})
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
+			label: "Music",
+			tip: "Lets each scene have background music of its own. The music of one scene does not go on in the next, so without it one track can be laid over the whole movie in the video editor.",
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Toggle, {
+				checked: v.music,
+				onChange: (music) => change({ music }),
+				label: "Each scene has its own"
+			})
+		}),
+		now?.maker.official && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
+			label: "Told as",
+			tip: `${now.maker.label} was taught with prompts of a fixed form: who is in each picture, each shot with its time, then the sounds. Off: the scenes are told in plain sentences.`,
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Toggle, {
+				checked: v.official,
+				onChange: (official) => change({ official }),
+				label: `${now.maker.label}'s own form`
+			})
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
+			full: true,
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.SectionTitle, { children: "Joined movie" })
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.KeepOriginal, {
+			value: v.keep,
+			onChange: (keep) => change({ keep }),
+			label: "Keep earlier versions",
+			tip: "When scenes change and the movie is joined again, the one before stays in the gallery. Off: it goes to the trash."
+		})
+	] });
+}
+/** The templates the scenes are made with: the model's own, or any other, and what each has to set. */
+function Templates({ value: v, change, all, movie, w, leave }) {
+	const { data } = (0, import__given_comfyshelf.useServer)(templatesPath, ["engine.nodes"]), now = makerOf(all, v.path), own = v.brief.templates;
+	const pick = (from, path) => {
+		const { [from]: _, ...rest } = own;
+		change({ brief: {
+			...v.brief,
+			templates: path ? {
+				...rest,
+				[from]: path
+			} : rest
+		} });
+	};
+	const list = (from) => {
+		const t = data?.[from] ?? [], entry = (x) => ({
+			value: x.path,
+			label: x.title
+		});
+		return [{
+			group: "Yours",
+			items: t.filter((x) => x.mine).map(entry)
+		}, {
+			group: "ComfyShelf",
+			items: t.filter((x) => !x.mine).map(entry)
+		}].filter((g) => g.items.length);
+	};
+	const title = (from, path) => data?.[from].find((x) => x.path === path)?.title;
+	const cast = w?.draft?.cast.flatMap((m) => m.picture != null && m.thumb ? [m.picture] : []) ?? [], refs = own.refs ?? now?.way.refs, pictures = refs ? cast : [], path = pictures.length ? refs : own.words ?? now?.way.words ?? "";
+	const form = (0, import__given_comfyshelf.useTemplate)(path, path ? pictures[0] ?? 0 : null, v.settings), changed = JSON.stringify(form.changed), longest = Math.max(5, ...movie?.scenes.map((x) => x.seconds) ?? []);
+	(0, import__given_react.useEffect)(() => {
+		if (changed !== JSON.stringify(v.settings) && form.data) change({ settings: JSON.parse(changed) });
+	}, [changed]);
+	if (!now) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Hint, { children: "Choose a video model first. Its templates are shown here." });
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.FormGrid, { children: [
+		STARTS.map(({ from, label, tip }) => {
+			const its = now.way[from], used = own[from] ?? its;
+			return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
+				label,
+				tip,
+				action: used && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
+					size: "compact-xs",
+					onClick: () => {
+						leave();
+						(0, import__given_comfyshelf.openTemplate)(used, { whole: true });
+					},
+					children: "Open in canvas"
+				}),
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Dropdown, {
+					data: list(from),
+					auto: its ? `${title(from, its) ?? now.maker.label} (the model's own)` : "None",
+					value: own[from] ?? "",
+					onChange: (x) => pick(from, x),
+					searchable: true,
+					"aria-label": label
+				})
+			}, from);
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
+			full: true,
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Hint, { children: "To change one, open it in the canvas and save it as a template. Yours are then listed here. A template needs a box with a setting named Prompt, and one named Seconds to be as long as its scene." })
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
+			full: true,
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.SectionTitle, { children: "Settings of the template" })
+		}),
+		path ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.TemplateSettings, {
+			form,
+			without: ["Prompt", "Seconds"]
+		}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
+			full: true,
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Hint, { children: movie ? "They are shown once somebody in the cast has a picture." : "They depend on the pictures of each movie, and are in its own settings." })
+		}),
+		path && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
+			full: true,
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.TemplateMemory, {
+				form,
+				path,
+				pictures: pictures.slice(0, 2),
+				values: { Seconds: longest }
+			})
+		})
+	] });
+}
+function Written$1({ value: v, change, w, movie, leave }) {
+	const b = v.brief, set = (x) => change({ brief: {
+		...b,
+		...x
+	} }), { data: writers } = useWriters(), [chosen, setChosen] = (0, import__given_react.useState)(chosenWriter), here = writers?.filter((x) => x.here) ?? [];
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.FormGrid, { children: [
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
+			label: "Language model",
+			tip: "The model that writes. Larger ones follow long instructions better. Those of a language model server, such as Ollama, are listed too.",
+			action: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
+				size: "compact-xs",
+				onClick: () => {
+					leave();
+					(0, import__given_comfyshelf.openSettings)("ComfyUI");
+				},
+				children: "How it writes..."
+			}),
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Dropdown, {
+				data: here.map((x) => ({
+					value: x.file,
+					label: x.label
+				})),
+				value: (here.find((x) => x.file === chosen) ?? here[0])?.file ?? null,
+				onChange: (x) => {
+					setChosen(x);
+					chooseWriter(x);
+				},
+				placeholder: "None is installed",
+				"aria-label": "Language model"
+			})
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
+			label: "Pace",
+			tip: "How often it cuts. Custom: say it in your own words.",
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Preset, {
+				label: "Pace",
+				size: "sm",
+				none: "As its type asks",
+				options: PACES,
+				value: b.pace,
+				onChange: (pace) => set({ pace }),
+				text: b.pace_text,
+				onText: (pace_text) => set({ pace_text }),
+				placeholder: "Slow at first, frantic by the end"
+			})
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
+			label: "Freedom",
+			tip: "How much the language model may add to your story. A film shows things a story leaves out: how somebody gets there, what they say when they fall.",
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Dropdown, {
+				data: FREEDOM.slice(1),
+				auto: FREEDOM[0].label,
+				value: b.freedom,
+				onChange: (freedom) => set({ freedom }),
+				"aria-label": "Freedom"
+			})
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
+			label: "People speak",
+			tip: "The language of what people say. Empty: the language of the story.",
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Suggest, {
+				value: b.speech,
+				data: SPOKEN,
+				onChange: (speech) => set({ speech }),
+				placeholder: "The story's language",
+				"aria-label": "People speak"
+			})
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
+			label: "Shots in",
+			tip: "The language the shots are written in. Video models follow English best. What somebody says stays in its own language.",
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Dropdown, {
+				data: [{
+					value: "en",
+					label: "English"
+				}, {
+					value: "story",
+					label: "The language of the story"
+				}],
+				value: v.language,
+				onChange: (language) => change({ language }),
+				"aria-label": "Shots in"
+			})
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
+			label: "Guidance",
+			tip: "How much the language model is told of the craft of this type of movie. A large one knows what a horror film is, and too much advice holds it back. A small one writes better with all of it.",
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Dropdown, {
+				data: HELP.slice(1),
+				auto: HELP[0].label,
+				value: b.help,
+				onChange: (help) => set({ help }),
+				"aria-label": "Guidance"
+			})
+		}),
+		w && movie && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
+			full: true,
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.Group, {
+				gap: "xs",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(AskingButton, { w }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AskedButton, { movie })]
+			})
+		})
+	] });
+}
+var WRITER = [
+	"movies.writer",
+	"movies.choices",
+	"movies.models",
+	"movies.kinds"
+];
+var WORDING = [
+	"movies.said",
+	"movies.gestures",
+	"movies.camera",
+	"movies.styles",
+	"movies.forms"
+];
+/** One window for both. */
+function All({ title, opened, onClose, foot, ...x }) {
+	const [page, setPage] = (0, import__given_react.useState)("video");
+	const own = x.movie && {
+		label: "This movie",
+		all: "Every movie",
+		values: x.value.brief.texts,
+		onChange: (texts) => x.change({ brief: {
+			...x.value.brief,
+			texts
+		} })
+	};
+	const pages = [
+		{
+			key: "video",
+			label: "Video",
+			icon: "video",
+			content: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Video, { ...x })
+		},
+		{
+			key: "templates",
+			label: "Templates",
+			icon: "canvas",
+			content: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Templates, {
+				...x,
+				leave: onClose
+			})
+		},
+		{
+			key: "writing",
+			label: "Writing",
+			icon: "edit",
+			content: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Written$1, {
+				...x,
+				leave: onClose
+			})
+		},
+		{
+			key: "instructions",
+			label: "Instructions",
+			icon: "log",
+			content: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: Movie_module_default.texts,
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.TextsEditor, {
+					of: "movies",
+					sets: WRITER,
+					own,
+					tools: x.w && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AskingButton, { w: x.w })
+				})
+			})
+		},
+		{
+			key: "wording",
+			label: "Wording",
+			icon: "palette",
+			content: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: Movie_module_default.texts,
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.TextsEditor, {
+					of: "movies",
+					sets: WORDING,
+					own
+				})
+			})
+		}
+	];
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.Dialog, {
+		opened,
+		onClose,
+		title,
+		size: 1080,
+		flush: true,
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.SidebarLayout, {
+			pages: pages.map((p) => ({
+				...p,
+				content: opened && p.key === page ? p.content : null
+			})),
+			value: page,
+			onChange: setPage
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: Movie_module_default.foot,
+			children: [
+				foot,
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: Movie_module_default.space }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
+					tone: "primary",
+					onClick: onClose,
+					children: "Done"
+				})
+			]
+		})]
+	});
+}
+function Settings({ w, movie, opened, onClose }) {
+	const d = w.draft, value = {
+		look: d.look,
+		language: d.language,
+		path: d.path,
+		settings: d.settings,
+		music: d.music,
+		keep: d.keep,
+		longest: d.longest,
+		official: d.official,
+		brief: d.brief
+	};
+	const keep = async () => {
+		const said = {
+			...value,
+			look: "",
+			brief: {
+				...value.brief,
+				tone: "",
+				seconds: null,
+				texts: {}
+			}
+		};
+		try {
+			(0, import__given_comfyshelf.setServer)(defaultsPath, await (0, import__given_comfyshelf.call)("PUT", defaultsPath, said));
+			(0, import__given_comfyshelf.toast)("New movies start with these settings.");
+		} catch (e) {
+			(0, import__given_comfyshelf.toastError)(e);
+		}
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(All, {
+		title: "Movie settings",
+		opened,
+		onClose,
+		value,
+		change: w.change,
+		all: useChoices(),
+		w,
+		movie,
+		foot: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
+			size: "compact-sm",
+			title: "The video model, the templates and how it is written",
+			onClick: () => void keep(),
+			children: "Use for new movies"
+		})
+	});
+}
+var useOpen = (0, import__given_comfyshelf.createStore)(() => ({ open: false }));
+var openDefaults = () => useOpen.setState({ open: true });
+var closeDefaults = () => useOpen.setState({ open: false });
+function DefaultSettings() {
+	const { open } = useOpen(), all = useChoices(), { data } = (0, import__given_comfyshelf.useServer)(open ? defaultsPath : null, ["x.movies.changed"]), [edits, setEdits] = (0, import__given_react.useState)({});
+	const value = data && {
+		...data,
+		...edits
+	};
+	const save = async (next) => {
+		try {
+			(0, import__given_comfyshelf.setServer)(defaultsPath, await (0, import__given_comfyshelf.call)("PUT", defaultsPath, next));
+		} catch (e) {
+			(0, import__given_comfyshelf.toastError)(e);
+		}
+	};
+	(0, import__given_react.useEffect)(() => {
+		if (!value || !Object.keys(edits).length) return;
+		const t = setTimeout(() => void save(value).then(() => setEdits({})), 500);
+		return () => clearTimeout(t);
+	}, [edits]);
+	const close = () => {
+		if (value && Object.keys(edits).length) save(value).then(() => setEdits({}));
+		closeDefaults();
+	};
+	const reset = async () => {
+		if (!await (0, import__given_comfyshelf.ask)({
+			title: "Reset the settings for new movies?",
+			message: "New movies will start with the settings ComfyShelf came with. Movies you already have stay as they are.",
+			action: "Reset"
+		})) return;
+		try {
+			(0, import__given_comfyshelf.setServer)(defaultsPath, await (0, import__given_comfyshelf.call)("DELETE", defaultsPath));
+			setEdits({});
+		} catch (e) {
+			(0, import__given_comfyshelf.toastError)(e);
+		}
+	};
+	if (!value) return null;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(All, {
+		title: "Settings for new movies",
+		opened: open,
+		onClose: close,
+		value,
+		change: (x) => setEdits((e) => ({
+			...e,
+			...x
+		})),
+		all,
+		foot: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
+			size: "compact-sm",
+			disabled: !data?.own,
+			onClick: () => void reset(),
+			children: "Reset"
+		})
+	});
+}
+// ../extensions/movies/page/Home.tsx
+async function drop(m) {
+	if (!await (0, import__given_comfyshelf.ask)({
+		title: `Delete ${nameOf(m)}?`,
+		message: "The script will be deleted. The movie and its scenes stay in the gallery.",
+		action: "Delete",
+		danger: true
+	})) return;
+	try {
+		await (0, import__given_comfyshelf.call)("DELETE", moviePath(m.id));
+	} catch (e) {
+		(0, import__given_comfyshelf.toastError)(e);
+	}
+}
+function Home({ open }) {
+	const { data } = useMovies();
+	const start = async () => {
+		try {
+			const m = await begin();
+			open(m.id, nameOf(m));
+		} catch (e) {
+			(0, import__given_comfyshelf.toastError)(e);
+		}
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.TabView, {
+		keep: "movies",
+		tools: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Text, {
+				size: "sm",
+				c: "dimmed",
+				children: data ? (0, import__given_comfyshelf.plural)(data.length, "movie") : "Loading…"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: Movie_module_default.space }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
+				size: "compact-sm",
+				title: "What new movies start with",
+				onClick: openDefaults,
+				children: "Settings..."
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
+				size: "compact-sm",
+				title: "What the language model and the video model are told",
+				onClick: () => (0, import__given_comfyshelf.openTexts)("movies"),
+				children: "Instructions..."
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
+				size: "compact-sm",
+				tone: "primary",
+				onClick: start,
+				children: "New movie"
+			})
+		] }),
+		children: [data && !data.length && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Hint, { children: "Write a story, say who is in it, and it is made scene by scene and joined." }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			className: Movie_module_default.list,
+			children: data?.map((m) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: Movie_module_default.movie,
+				"data-movie": m.id,
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.Clickable, {
+					className: Movie_module_default.open,
+					onClick: () => open(m.id, nameOf(m)),
+					"aria-label": `Open ${nameOf(m)}`,
+					children: [
+						m.thumb ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+							className: Movie_module_default.still,
+							src: m.thumb,
+							alt: "",
+							loading: "lazy"
+						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: Movie_module_default.still }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: Movie_module_default.name,
+							children: nameOf(m)
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: Movie_module_default.says,
+							children: !m.scenes ? "No scenes yet" : m.done === m.scenes ? (0, import__given_comfyshelf.plural)(m.scenes, "scene") : `${m.done} of ${(0, import__given_comfyshelf.plural)(m.scenes, "scene")} made`
+						})
+					]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					className: Movie_module_default.drop,
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.IconButton, {
+						icon: "trash",
+						label: `Delete ${nameOf(m)}`,
+						size: 28,
+						iconSize: 16,
+						onClick: () => void drop(m)
+					})
+				})]
+			}, m.id))
+		})]
 	});
 }
 // ../extensions/movies/page/Brief.tsx
@@ -1640,6 +2485,16 @@ function Whole({ w }) {
 						size: 28,
 						iconSize: 16,
 						onClick: () => setHistory(true)
+					}),
+					movie && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AskedButton, {
+						movie,
+						children: (open) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.IconButton, {
+							icon: "log",
+							label: "What was asked",
+							size: 28,
+							iconSize: 16,
+							onClick: open
+						})
 					})
 				]
 			}),
@@ -2018,339 +2873,60 @@ function Scene({ at, x, was, cast, longest, rows, handle, busy, locked, writes, 
 				onStop,
 				says: `Writing scene ${at}`
 			}),
-			told && was && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-				className: Movie_module_default.reads,
-				"data-reads": true,
-				children: was.told
+			told && was && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: Movie_module_default.reading,
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: Movie_module_default.asked,
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: "What the model reads" }),
+						x.own != null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Tag, {
+							tone: "info",
+							children: "Your words"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: Movie_module_default.space }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+							className: Movie_module_default.seed,
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								title: "The same seed and the same script make the same video",
+								children: "Seed"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.NumberField, {
+								kind: "int",
+								size: "xs",
+								w: 150,
+								min: 0,
+								value: x.seed ?? was.seed,
+								onChange: (v) => typeof v === "number" && v >= 0 && set((y) => ({
+									...y,
+									seed: v
+								})),
+								"aria-label": `Seed of scene ${at}`
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
+							size: "compact-xs",
+							disabled: x.own == null,
+							title: "Worked out from the script again",
+							onClick: () => set((y) => ({
+								...y,
+								own: null
+							})),
+							children: "Reset"
+						})
+					]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.TextArea, {
+					size: "xs",
+					minRows: 3,
+					maxRows: 24,
+					value: x.own ?? was.told,
+					onChange: (v) => set((y) => ({
+						...y,
+						own: v
+					})),
+					"aria-label": `What the model reads of scene ${at}`,
+					"data-reads": true
+				})]
 			})
 		]
-	});
-}
-// ../extensions/movies/page/Settings.tsx
-var SHAPES = [
-	{
-		id: "wide",
-		label: "Wide, 16:9"
-	},
-	{
-		id: "tall",
-		label: "Tall, 9:16"
-	},
-	{
-		id: "square",
-		label: "Square"
-	},
-	{
-		id: "classic",
-		label: "Classic, 4:3"
-	},
-	{
-		id: "cinema",
-		label: "Cinema, 21:9"
-	}
-];
-var PACES = [
-	{
-		id: "calm",
-		label: "Calm",
-		tip: "Few cuts, long shots"
-	},
-	{
-		id: "normal",
-		label: "Normal"
-	},
-	{
-		id: "fast",
-		label: "Fast",
-		tip: "Many cuts, short shots"
-	},
-	{
-		id: "take",
-		label: "No cuts",
-		tip: "The camera moves instead: people and places stay the same"
-	}
-];
-var FREEDOM = [
-	{
-		value: "",
-		label: "Fill in what is missing"
-	},
-	{
-		value: "close",
-		label: "Stay close to the story"
-	},
-	{
-		value: "free",
-		label: "Make it a better story"
-	}
-];
-var HELP = [
-	{
-		value: "",
-		label: "By its size"
-	},
-	{
-		value: "full",
-		label: "All of it"
-	},
-	{
-		value: "light",
-		label: "Only the names"
-	}
-];
-var SPOKEN = [
-	"English",
-	"Spanish",
-	"French",
-	"German",
-	"Italian",
-	"Portuguese",
-	"Chinese",
-	"Japanese",
-	"Korean",
-	"Russian",
-	"Arabic",
-	"Hindi"
-];
-function Settings({ w, movie, opened, onClose }) {
-	const draft = w.draft, { change } = w, all = useChoices(), now = makerOf(all, draft.path), b = draft.brief;
-	const set = (x) => change((d) => ({
-		...d,
-		brief: {
-			...d.brief,
-			...x
-		}
-	}));
-	const pictures = now && !now.way.refs ? [] : draft.cast.flatMap((m) => m.picture != null && m.thumb ? [m.picture] : []), path = pictures.length ? draft.path : now?.way.words ?? "";
-	const form = (0, import__given_comfyshelf.useTemplate)(path, path ? pictures[0] ?? 0 : null, movie.settings), changed = JSON.stringify(form.changed);
-	(0, import__given_react.useEffect)(() => {
-		if (changed !== JSON.stringify(draft.settings) && form.data) change({ settings: JSON.parse(changed) });
-	}, [changed]);
-	const [more, setMore] = (0, import__given_react.useState)(false);
-	const most = Math.min(60, now?.maker.most ?? 60), longest = Math.max(5, ...movie.scenes.map((x) => x.seconds));
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Dialog, {
-		opened,
-		onClose,
-		title: "Movie settings",
-		size: 620,
-		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.DialogBody, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.FormGrid, { children: [
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
-				full: true,
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.SectionTitle, { children: "Video" })
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
-				label: "Model",
-				tip: "The video model that makes the scenes. The script is the same for all of them: each is told it the way it was taught.",
-				hint: now?.maker.tip ?? "",
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Dropdown, {
-					data: all?.makers.map((m) => ({
-						value: m.id,
-						label: m.label
-					})) ?? [],
-					value: now?.maker.id ?? null,
-					"aria-label": "Model",
-					onChange: async (id) => {
-						const m = all?.makers.find((x) => x.id === id);
-						if (m) {
-							const way = await readyWay(m);
-							change({
-								path: way.path,
-								settings: {},
-								longest: Math.min(draft.longest, m.most)
-							});
-						}
-					}
-				})
-			}),
-			!!now && now.maker.ways.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
-				label: "Version",
-				tip: "A faster one to try the movie with, or the full one. Changing it makes every scene again.",
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Dropdown, {
-					data: now.maker.ways.map((x) => ({
-						value: x.path,
-						label: x.label
-					})),
-					value: now.way.path,
-					onChange: (v) => change({
-						path: v,
-						settings: {}
-					}),
-					"aria-label": "Version"
-				})
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
-				label: "Shape",
-				tip: "How wide the picture is for its height. Custom: two numbers, such as 3:2. A scene that starts from a picture has the picture's shape.",
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Preset, {
-					label: "Shape",
-					size: "sm",
-					none: "The model's own",
-					options: SHAPES,
-					value: b.shape,
-					onChange: (shape) => set({ shape }),
-					text: b.shape_text,
-					onText: (shape_text) => set({ shape_text }),
-					placeholder: "3:2"
-				})
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
-				label: "Always",
-				tip: "What is said in every scene to keep the video model from its usual mistakes, such as people who walk backwards. Say what should happen: MiniMax H3 reads no list of what should not. Empty: nothing is said.",
-				action: b.rules != null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
-					size: "compact-xs",
-					onClick: () => set({ rules: null }),
-					children: "Reset"
-				}),
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.TextArea, {
-					minRows: 2,
-					maxRows: 8,
-					value: b.rules ?? all?.rules ?? "",
-					onChange: (rules) => set({ rules }),
-					"aria-label": "Always"
-				})
-			}),
-			path ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
-				full: true,
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Collapsible, {
-					title: `Settings of ${now?.maker.label ?? "the template"}`,
-					open: more,
-					onToggle: () => setMore(!more),
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormGrid, { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.TemplateSettings, {
-						form,
-						without: ["Prompt", "Seconds"]
-					}) })
-				})
-			}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
-				full: true,
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Hint, { children: "The template's settings are shown once somebody in the cast has a picture." })
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
-				label: "Longest scene",
-				tip: "How long a scene may be. A longer scene keeps its people, place and voices together for longer, but takes more memory, and may be longer than the model was made for.",
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.NumberField, {
-					kind: "int",
-					min: Math.min(5, most),
-					max: most,
-					suffix: " s",
-					value: Math.min(draft.longest, most),
-					onChange: (v) => typeof v === "number" && v >= Math.min(5, most) && change({ longest: Math.min(most, v) }),
-					"aria-label": "Longest scene"
-				})
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
-				label: "Music",
-				tip: "Lets each scene have background music of its own. The music of one scene does not go on in the next, so without it one track can be laid over the whole movie in the video editor.",
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Toggle, {
-					checked: draft.music,
-					onChange: (v) => change({ music: v }),
-					label: "Each scene has its own"
-				})
-			}),
-			now?.maker.official && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
-				label: "Told as",
-				tip: `${now.maker.label} was taught with prompts of a fixed form: who is in each picture, each shot with its time, then the sounds. Off: the scenes are told in plain sentences.`,
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Toggle, {
-					checked: draft.official,
-					onChange: (v) => change({ official: v }),
-					label: `${now.maker.label}'s own form`
-				})
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
-				full: true,
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.SectionTitle, { children: "Writing" })
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
-				label: "Pace",
-				tip: "How often it cuts. Custom: say it in your own words.",
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Preset, {
-					label: "Pace",
-					size: "sm",
-					none: "As its type asks",
-					options: PACES,
-					value: b.pace,
-					onChange: (pace) => set({ pace }),
-					text: b.pace_text,
-					onText: (pace_text) => set({ pace_text }),
-					placeholder: "Slow at first, frantic by the end"
-				})
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
-				label: "Freedom",
-				tip: "How much the language model may add to your story. A film shows things a story leaves out: how somebody gets there, what they say when they fall.",
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Dropdown, {
-					data: FREEDOM.slice(1),
-					auto: FREEDOM[0].label,
-					value: b.freedom,
-					onChange: (freedom) => set({ freedom }),
-					"aria-label": "Freedom"
-				})
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
-				label: "People speak",
-				tip: "The language of what people say. Empty: the language of the story.",
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Suggest, {
-					value: b.speech,
-					data: SPOKEN,
-					onChange: (speech) => set({ speech }),
-					placeholder: "The story's language",
-					"aria-label": "People speak"
-				})
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
-				label: "Shots in",
-				tip: "The language the shots are written in. Video models follow English best. What somebody says stays in its own language.",
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Dropdown, {
-					data: [{
-						value: "en",
-						label: "English"
-					}, {
-						value: "story",
-						label: "The language of the story"
-					}],
-					value: draft.language,
-					onChange: (v) => change({ language: v }),
-					"aria-label": "Shots in"
-				})
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
-				label: "Guidance",
-				tip: "How much the language model is told of the craft of this type of movie. A large one knows what a horror film is, and too much advice holds it back. A small one writes better with all of it.",
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Dropdown, {
-					data: HELP.slice(1),
-					auto: HELP[0].label,
-					value: b.help,
-					onChange: (help) => set({ help }),
-					"aria-label": "Guidance"
-				})
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
-				full: true,
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.SectionTitle, { children: "Joined movie" })
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.KeepOriginal, {
-				value: draft.keep,
-				onChange: (v) => change({ keep: v }),
-				label: "Keep earlier versions",
-				tip: "When scenes change and the movie is joined again, the one before stays in the gallery. Off: it goes to the trash."
-			})
-		] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.Group, {
-			justify: "space-between",
-			mt: "md",
-			children: [
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.TemplateMemory, {
-					form,
-					path,
-					pictures: pictures.slice(0, 2),
-					values: { Seconds: longest }
-				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: Movie_module_default.space }),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
-					tone: "primary",
-					onClick: onClose,
-					children: "Done"
-				})
-			]
-		})] })
 	});
 }
 // ../extensions/movies/page/MovieView.tsx
@@ -2519,11 +3095,53 @@ function Written({ w, movie, home }) {
 	});
 }
 // ../extensions/movies/page/index.tsx
+var RECENT = 8;
+var start = () => void begin().then((m) => (0, import__given_comfyshelf.openWork)("movies", String(m.id), nameOf(m))).catch(import__given_comfyshelf.toastError);
+/** The movies last changed, once they are read. */
+var recent = async () => {
+	const all = await (0, import__given_comfyshelf.call)("GET", listPath);
+	return all.length ? all.slice(0, RECENT).map((m) => ({
+		label: nameOf(m),
+		run: () => (0, import__given_comfyshelf.openWork)("movies", String(m.id), nameOf(m))
+	})) : [{ h: "None yet" }];
+};
+var menu = () => [
+	{
+		label: "New movie",
+		run: start
+	},
+	(0, import__given_comfyshelf.reading)("movies.recent", "Open", recent()),
+	{
+		label: "All movies",
+		run: () => (0, import__given_comfyshelf.openWork)("movies")
+	},
+	"-",
+	{
+		label: "Settings for new movies...",
+		run: openDefaults
+	},
+	{
+		label: "Instructions...",
+		run: () => (0, import__given_comfyshelf.openTexts)("movies")
+	},
+	"-",
+	{
+		label: "Help",
+		run: () => (0, import__given_comfyshelf.openDoc)("guide/movies")
+	}
+];
+var windows = [{
+	name: "The settings for new movies",
+	View: DefaultSettings,
+	order: 60,
+	close: closeDefaults
+}];
 var apps = [{
 	id: "movies",
 	label: "Movies",
 	icon: "theater",
 	order: 20,
+	menu,
 	View: ({ item, turn, rename }) => /^\d+$/.test(item) ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MovieView, {
 		id: Number(item),
 		rename,
@@ -2552,4 +3170,4 @@ var imageMenu = [{
 		} : null;
 	}
 }];
-export { apps, imageMenu };
+export { apps, imageMenu, windows };

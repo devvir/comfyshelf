@@ -937,7 +937,8 @@ export interface paths {
         };
         /**
          * Template File
-         * @description A template's workflow (name.json) or its thumbnail.
+         * @description A template's workflow (name.json) or its thumbnail. whole: one that takes several pictures, with a loader for the most
+         *     it takes, so a copy of it can be given as many.
          */
         get: operations["template_file_api_canvas_template_get"];
         put?: never;
@@ -4111,6 +4112,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/texts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read
+         * @description Every set, or those of one part of the app ("movies").
+         */
+        get: operations["read_api_texts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/texts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add
+         * @description An entry of the user's own.
+         */
+        post: operations["add_api_texts__id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/texts/{id}/{entry}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change */
+        put: operations["change_api_texts__id___entry__put"];
+        post?: never;
+        /**
+         * Drop
+         * @description An entry as ComfyShelf has it again; one of the user's own gone.
+         */
+        delete: operations["drop_api_texts__id___entry__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users": {
         parameters: {
             query?: never;
@@ -4345,6 +4407,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/x/movies/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Defaults */
+        get: operations["defaults_api_x_movies_defaults_get"];
+        /** Set Defaults */
+        put: operations["set_defaults_api_x_movies_defaults_put"];
+        post?: never;
+        /** No Defaults */
+        delete: operations["no_defaults_api_x_movies_defaults_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/x/movies/faces/{id}": {
         parameters: {
             query?: never;
@@ -4403,6 +4484,63 @@ export interface paths {
         post?: never;
         /** Delete */
         delete: operations["delete_api_x_movies_movies__id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/x/movies/movies/{id}/asked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Asked
+         * @description What was asked of a language model for this movie, the newest first.
+         */
+        get: operations["asked_api_x_movies_movies__id__asked_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/x/movies/movies/{id}/asked/{ask}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Asked One */
+        get: operations["asked_one_api_x_movies_movies__id__asked__ask__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/x/movies/movies/{id}/asking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Asking
+         * @description What would be asked, without asking it.
+         */
+        post: operations["asking_api_x_movies_movies__id__asking_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4522,6 +4660,26 @@ export interface paths {
          * @description The script as it was before each change, the newest first.
          */
         get: operations["versions_api_x_movies_movies__id__versions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/x/movies/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Scene Templates
+         * @description The templates a scene can be made with, by what it starts from.
+         */
+        get: operations["scene_templates_api_x_movies_templates_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5296,6 +5454,22 @@ export interface components {
              */
             style_text?: string;
             /**
+             * Templates
+             * @default {}
+             */
+            templates?: {
+                [key: string]: string;
+            };
+            /**
+             * Texts
+             * @default {}
+             */
+            texts?: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
+            /**
              * Tone
              * @default
              */
@@ -5803,6 +5977,73 @@ export interface components {
             file: string;
             /** On */
             on: boolean;
+        };
+        /**
+         * Defaults
+         * @description What new movies start with: the settings of a movie.
+         */
+        Defaults: {
+            /**
+             * @default {
+             *       "freedom": "",
+             *       "help": "",
+             *       "kind": "",
+             *       "kind_text": "",
+             *       "pace": "",
+             *       "pace_text": "",
+             *       "shape": "",
+             *       "shape_text": "",
+             *       "speech": "",
+             *       "style": "",
+             *       "style_text": "",
+             *       "templates": {},
+             *       "texts": {},
+             *       "tone": ""
+             *     }
+             */
+            brief?: components["schemas"]["Brief"];
+            /**
+             * Keep
+             * @default false
+             */
+            keep?: boolean;
+            /**
+             * Language
+             * @default en
+             */
+            language?: string;
+            /**
+             * Longest
+             * @default 15
+             */
+            longest?: number;
+            /**
+             * Look
+             * @default
+             */
+            look?: string;
+            /**
+             * Music
+             * @default false
+             */
+            music?: boolean;
+            /**
+             * Official
+             * @default true
+             */
+            official?: boolean;
+            /**
+             * Path
+             * @default
+             */
+            path?: string;
+            /**
+             * Settings
+             * @default {}
+             */
+            settings?: {
+                [key: string]: unknown;
+            };
         };
         /** DefaultsIn */
         DefaultsIn: {
@@ -8682,6 +8923,8 @@ export interface components {
             state: string;
             /** Style */
             style: string;
+            /** Told */
+            told?: string | null;
         };
         /** PromptRow */
         PromptRow: {
@@ -9154,6 +9397,8 @@ export interface components {
             around?: string;
             /** Id */
             id?: number | null;
+            /** Own */
+            own?: string | null;
             /**
              * Place
              * @default
@@ -9161,6 +9406,8 @@ export interface components {
             place?: string;
             /** Seconds */
             seconds?: number | null;
+            /** Seed */
+            seed?: number | null;
             /**
              * Shots
              * @default []
@@ -9193,6 +9440,8 @@ export interface components {
              *       "speech": "",
              *       "style": "",
              *       "style_text": "",
+             *       "templates": {},
+             *       "texts": {},
              *       "tone": ""
              *     }
              */
@@ -9698,6 +9947,95 @@ export interface components {
             workflow: {
                 [key: string]: unknown;
             };
+        };
+        /** TextAdded */
+        TextAdded: {
+            /** Id */
+            id: string;
+        };
+        /** TextBody */
+        TextBody: {
+            /** Group */
+            group?: string | null;
+            /** Label */
+            label?: string | null;
+            /** Off */
+            off?: boolean | null;
+            /**
+             * Values
+             * @default {}
+             */
+            values?: {
+                [key: string]: string;
+            };
+        };
+        /** TextEntry */
+        TextEntry: {
+            /** Changed */
+            changed: boolean;
+            /** First */
+            first: {
+                [key: string]: string;
+            } | null;
+            /** Group */
+            group: string;
+            /** Holes */
+            holes: components["schemas"]["TextHole"][];
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Off */
+            off: boolean;
+            /** Own */
+            own: boolean;
+            /** Tip */
+            tip: string;
+            /** Values */
+            values: {
+                [key: string]: string;
+            };
+        };
+        /** TextField */
+        TextField: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Lines */
+            lines: boolean;
+            /** Tip */
+            tip: string;
+        };
+        /** TextHole */
+        TextHole: {
+            /** Is */
+            is: string;
+            /** Name */
+            name: string;
+        };
+        /** TextSet */
+        TextSet: {
+            /** Always */
+            always: string;
+            /** Entries */
+            entries: components["schemas"]["TextEntry"][];
+            /** Fields */
+            fields: components["schemas"]["TextField"][];
+            /** Group */
+            group: string;
+            /** Grows */
+            grows: string;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Switches */
+            switches: boolean;
+            /** Tip */
+            tip: string;
+            /** Why */
+            why: string;
         };
         /**
          * Together
@@ -11703,6 +12041,7 @@ export interface operations {
         parameters: {
             query: {
                 path: string;
+                whole?: boolean;
             };
             header?: never;
             path?: never;
@@ -17123,6 +17462,140 @@ export interface operations {
             };
         };
     };
+    read_api_texts_get: {
+        parameters: {
+            query?: {
+                of?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextSet"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_api_texts__id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TextBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextAdded"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_api_texts__id___entry__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                entry: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TextBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drop_api_texts__id___entry__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                entry: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listing_api_users_get: {
         parameters: {
             query?: never;
@@ -17487,6 +17960,79 @@ export interface operations {
             };
         };
     };
+    defaults_api_x_movies_defaults_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    set_defaults_api_x_movies_defaults_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Defaults"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    no_defaults_api_x_movies_defaults_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     face_api_x_movies_faces__id__get: {
         parameters: {
             query: {
@@ -17649,6 +18195,104 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    asked_api_x_movies_movies__id__asked_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    asked_one_api_x_movies_movies__id__asked__ask__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                ask: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    asking_api_x_movies_movies__id__asking_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Direct"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -17901,6 +18545,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scene_templates_api_x_movies_templates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };

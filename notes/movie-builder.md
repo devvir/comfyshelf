@@ -65,6 +65,12 @@ For each scene: the look, the place, then the shots with a time at each cut. Out
 woman in picture 1`; without a picture, the description, the same words every time. Only the pictures of who is in the
 scene go with it, numbered anew. A voice is said once, where the line is, and never without one: told of a voice with nothing to say, H3 makes the words up. `sense.heard` says that nobody (else) speaks. The page shows this text for every scene.
 
+## Whose the words are
+
+Every word of ours that a model reads is in `server/words.py`, as texts the user can change (`notes/texts.md`): for every movie of
+the space, or for one. The code fills their holes and never writes a sentence of its own for a model. What cannot be changed is
+`AUDIENCE`, which is shown as such. Changing a text does not make a movie's scenes old, unless it was changed for that movie.
+
 ## What goes without saying
 
 `sense.py` holds what a person would not think of saying. H3 and the few-step models sample without guidance, so a negative

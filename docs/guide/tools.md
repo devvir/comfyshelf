@@ -8,7 +8,7 @@ order: 33
 
 The tabs along the top are Start, Gallery, Queue, Canvas and Explore. Everything else is in the menu behind the
 avatar at the top right. The icons beside it open the [video editor](../../extensions/editor/docs/editor.md)
-and [Movies](../../extensions/movies/docs/movies.md).
+and [Movies](../../extensions/movies/docs/movies.md). A right click on one offers what it can begin or open.
 
 ## The menu
 
@@ -48,7 +48,7 @@ works, and says why if an update fails. After ComfyShelf is updated, press **Rel
 | Library | Your library | Models, Workflows, Prompts, Clean up |
 | Library | The engine | Node packs, Model downloads, Import |
 | Tools | Image tools | Enhance, Auto enhance, Convert to video, Inspect |
-| Tools | The engine | ComfyUI (Start, Stop, Restart) |
+| Tools | The engine | ComfyUI (Start, Stop, Restart), [Instructions](instructions.md) |
 
 The search above a page's tools narrows the open tool's list: models, workflows, prompts, node packs, downloads, or
 the settings of Enhance and Auto enhance. Every word typed must appear, as in every search (see

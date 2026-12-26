@@ -20,10 +20,14 @@ from .choosing import GenError as Refused  # what a kind of work raises when it 
 from .db import connect as database
 from .orders import Outcome
 from .services import forward  # a request passed on to a service of the extension's own (app/services.py)
+from . import texts
+from .texts import Entry as TextEntry
+from .texts import Field as TextField
+from .texts import Texts
 from .workers import Loop
 
-__all__ = ["APIRouter", "Attribute", "BaseModel", "HTTPException", "Hooks", "Loop", "Module", "Outcome", "Refused", "Request", "Response", "Show", "Type", "attribute",
-           "by_name", "database", "events", "forward", "library", "may", "media", "needs", "queue", "spaces", "templates", "writing"]
+__all__ = ["APIRouter", "Attribute", "BaseModel", "HTTPException", "Hooks", "Loop", "Module", "Outcome", "Refused", "Request", "Response", "Show", "TextEntry", "TextField", "Texts", "Type", "attribute",
+           "by_name", "database", "events", "forward", "library", "may", "media", "needs", "queue", "spaces", "templates", "texts", "writing"]
 
 
 class library:  # noqa: N801 - used as a module is: library.file(id)
@@ -202,6 +206,32 @@ class templates:  # noqa: N801
         Refused, for one that does not."""
         from .routes.applying import takes_scenes
         return takes_scenes(path)
+
+    @staticmethod
+    def for_scenes() -> dict[str, list[dict]]:
+        """The templates a scene of a movie can be made with, by what it starts from: the pictures of who is in it (refs), words
+        (words) or its first picture (still). Each: {path, title, mine: it is one of the user's, settings: their names}."""
+        import json
+
+        from . import converting
+        from . import templates as every
+        from .routes.applying import _box
+        out: dict[str, list[dict]] = {"refs": [], "words": [], "still": []}
+        for g in every.index():
+            for t in g["templates"]:
+                f = every.file(t["path"])
+                try:
+                    wf = json.loads(f.read_text()) if f else {}
+                    found, kind = _box(wf), converting.kind_of(wf)
+                except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                    continue
+                names = [i["name"] for i in found[0].get("inputs") or [] if i.get("widget")] if found else []
+                if "Prompt" not in names:
+                    continue
+                how = "refs" if t.get("together") and t.get("scenes") and "Seconds" in names else {"t2v": "words", "i2v": None if t.get("together") else "still"}.get(kind)
+                if how:
+                    out[how].append({"path": t["path"], "title": t["title"], "mine": not every.ours(t["path"]), "settings": names})
+        return out
 
     @staticmethod
     def job(path: str, pictures: list[int], values: dict, seed: int, task: str, also=None, boxes: list | None = None, shape: float | None = None,

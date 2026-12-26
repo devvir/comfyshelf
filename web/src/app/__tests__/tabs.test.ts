@@ -20,7 +20,7 @@ describe('tools', async () => {
     expect(toolGroups('library').map(g => [g.group, g.tools.map(t => t.id)])).toEqual([
       ['Your library', ['models', 'workflows', 'prompts', 'cleanup']], ['Engine', ['packs', 'downloads', 'import']]]);
     expect(toolGroups('tools').map(g => [g.group, g.tools.map(t => t.id)])).toEqual([
-      ['Image tools', ['enhance', 'auto', 'convert', 'inspect']], ['Engine', ['comfyui']]]);
+      ['Image tools', ['enhance', 'auto', 'convert', 'inspect']], ['Engine', ['comfyui', 'instructions']]]);
     expect(new Set(tools.all().map(t => t.id)).size).toBe(tools.all().length);
     expect(toolOf(undefined).id).toBe('models');
   });

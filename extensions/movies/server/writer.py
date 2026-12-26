@@ -16,7 +16,7 @@ import time
 
 from app.extension import Loop, Refused, database, events, spaces, writing
 
-from . import director, makers, movies, script
+from . import director, makers, movies, script, words
 
 WHATS = ("movie", "plan", "shots", "scene", "change", "review", "idea")
 
@@ -38,6 +38,8 @@ def _ask(m, what: str, model: dict, instructions: str, text: str, length: int, s
     c = database()
     asked = writing.ask("movie", instructions, text, model, length)
     c.execute("INSERT INTO x_movie_asks (id, movie, what, scene, data) VALUES (?,?,?,?,?)", (asked["id"], m["id"], what, scene, json.dumps({"model": model["file"], **data})))
+    c.execute("INSERT INTO x_movie_asked (id, movie, what, scene, model, wish, at) VALUES (?,?,?,?,?,?,?)", (asked["id"], m["id"], what, scene, model.get("label") or model["file"], data.get("wish") or "", time.time()))
+    c.execute("DELETE FROM x_movie_asked WHERE movie = ? AND id NOT IN (SELECT id FROM x_movie_asked WHERE movie = ? ORDER BY id DESC LIMIT ?)", (m["id"], m["id"], KEPT))
     c.commit()
     catcher.wake()  # (a quick one can have answered before this was written down: nobody was told)
 
@@ -50,53 +52,82 @@ def direct(id: int, what: str, model: str | None = None, scene: int | None = Non
     now = asks(id)
     if what != "scene" and now or any(a["scene"] in (None, scene) for a in now):
         raise Refused("This movie is being written already.")
-    of, with_ = movies.script_of(m), _model(model)
-    maker, size, told = makers.of(m["path"])[0], with_.get("size"), movies.scenes(m)
+    with_ = _model(model)
+    all_ = asked_for(m, what, with_, scene, wish)
     c.execute("UPDATE x_movies SET note = NULL WHERE id = ?", (id,))
+    for a in all_:
+        _ask(m, model=with_, **a)
+    movies.changed(id, m["space"])
+
+
+def asked_for(m, what: str, model: dict, scene: int | None = None, wish: str = "") -> list[dict]:
+    """The texts a language model is given for something: one, or one for each scene. Refused when there is nothing to ask."""
+    of, told = movies.script_of(m), movies.scenes(m)
+    maker, size = makers.of(m["path"])[0], model.get("size")
+    one = lambda instructions, text, length, **more: [{"what": what, "instructions": instructions, "text": text, "length": int(length), **more}]  # noqa: E731
     if what in ("movie", "plan"):
         if not m["story"].strip():
             raise Refused("Write the story first.")
         long_ = of["brief"].get("seconds") or 0
-        _ask(m, what, with_, director.plan(of, maker, size), m["story"].strip(), int(min(8000, 900 + 1.2 * len(m["story"]) / 3 + long_ * 12)))
-    elif what == "shots":
+        return one(director.plan(of, maker, size), m["story"].strip(), min(8000, 900 + 1.2 * len(m["story"]) / 3 + long_ * 12))
+    if what == "shots":
         bare = [k for k, s in enumerate(told) if not _written(s)]
         if not bare:
             raise Refused("Every scene has its shots.")
-        _shots(m, of, told, bare, with_)
-    elif what == "scene":
+        return _shots(of, told, bare, maker, size)
+    if what == "scene":
         at = next((k for k, s in enumerate(told) if s["id"] == scene), None)
         if at is None:
             raise Refused("That scene no longer exists.")
-        _shots(m, of, told, [at], with_, wish or ("Better: clearer shots, and cuts as a film has." if _written(told[at]) else ""))
-    elif what == "change":
+        return _shots(of, told, [at], maker, size, wish or (words.say(of, words.CHOICES, "better") if _written(told[at]) else ""))
+    if what == "change":
         if not wish.strip():
             raise Refused("Say what should change.")
         if not told:
             raise Refused("The movie has no scenes yet.")
         text = director.written(told)
-        _ask(m, what, with_, director.change(of, maker, size), f"The script:\n\n{text}\n\nWhat is asked: {wish.strip()}", int(min(12000, 800 + len(text) / 2.5)), wish=wish.strip()[:200])
-    elif what == "review":
+        return one(director.change(of, maker, size), f"The script:\n\n{text}\n\nWhat is asked: {wish.strip()}", min(12000, 800 + len(text) / 2.5), wish=wish.strip()[:200])
+    if what == "review":
         if not any(map(_written, told)):
             raise Refused("The movie has no shots to look over yet.")
         story = f"The story:\n{m['story'].strip()}\n\n" if m["story"].strip() else ""
-        _ask(m, what, with_, director.review(of, maker, size), f"{story}The script:\n\n{director.written(told)}", 900)
-    elif what == "idea":
-        _ask(m, what, with_, director.idea(of, maker, size), director.idea_asked(of), 1200)
-    else:
-        raise Refused("There is no such thing to ask.")
-    movies.changed(id, m["space"])
+        return one(director.review(of, maker, size), f"{story}The script:\n\n{director.written(told)}", 900)
+    if what == "idea":
+        return one(director.idea(of, maker, size), director.idea_asked(of), 1200)
+    raise Refused("There is no such thing to ask.")
 
 
 def _written(s: dict) -> bool:
     return any(x["text"].strip() for x in s["shots"])
 
 
-def _shots(m, of: dict, told: list[dict], which: list[int], model: dict, wish: str = "") -> None:
-    maker = makers.of(m["path"])[0]
-    instructions = director.scene(of, maker, model.get("size"))
+def _shots(of: dict, told: list[dict], which: list[int], maker, size: float | None, wish: str = "") -> list[dict]:
+    instructions = director.scene(of, maker, size)
     alone = not any((s.get("about") or "").strip() for s in told)  # a scene written by hand: the story says what it is about
-    for k in which:
-        _ask(m, "scene", model, instructions, director.scene_asked(of, told, k, wish, whole=alone or len(told) == 1), 1600, scene=told[k]["id"], wish=wish[:200])
+    return [{"what": "scene", "instructions": instructions, "text": director.scene_asked(of, told, k, wish, whole=alone or len(told) == 1), "length": 1600, "scene": told[k]["id"], "wish": wish[:200]} for k in which]
+
+
+KEPT = 100  # what was asked, kept for each movie
+
+
+def said_so_far(id: int) -> list[dict]:
+    """What was asked for a movie, the newest first: with which model, and how it went."""
+    m, out = movies.row(id), []
+    if m is None:
+        return []
+    for r in database().execute("SELECT * FROM x_movie_asked WHERE movie = ? ORDER BY id DESC", (id,)):
+        got = writing.answer(r["id"], m["space"])
+        if got:
+            out.append({"id": r["id"], "what": r["what"], "scene": r["scene"], "model": r["model"], "wish": r["wish"], "at": r["at"], "state": got["state"], "error": got["error"]})
+    return out
+
+
+def said(id: int, ask: int) -> dict | None:
+    """One of them whole: what the language model was told, what it was given, and its answer as it wrote it."""
+    m = movies.row(id)
+    r = m and database().execute("SELECT * FROM x_movie_asked WHERE movie = ? AND id = ?", (id, ask)).fetchone()
+    got = r and writing.answer(ask, m["space"])
+    return {"id": ask, "instructions": got["told"] or "", "text": got["source"], "answer": got["result"] or "", "error": got["error"]} if got else None
 
 
 def stop(id: int) -> None:
@@ -177,7 +208,9 @@ def _plan(c, m, of: dict, a, text: str, data: dict) -> str | None:
             told = movies.scenes(m)
             if bare := [k for k, s in enumerate(told) if not _written(s)]:
                 try:
-                    _shots(m, movies.script_of(m), told, bare, _model(data.get("model")))
+                    with_ = _model(data.get("model"))
+                    for x in _shots(movies.script_of(m), told, bare, makers.of(m["path"])[0], with_.get("size")):
+                        _ask(m, model=with_, **x)
                 except Refused as e:
                     return str(e)
     return None

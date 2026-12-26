@@ -393,8 +393,9 @@ def template_save(body: TemplateIn):
 
 
 @router.get("/api/canvas/template")
-def template_file(path: str):
-    """A template's workflow (name.json) or its thumbnail."""
+def template_file(path: str, whole: bool = False):
+    """A template's workflow (name.json) or its thumbnail. whole: one that takes several pictures, with a loader for the most
+    it takes, so a copy of it can be given as many."""
     from .. import templates as local
     if path.startswith("local:"):
         f = local.file(path)
@@ -403,6 +404,10 @@ def template_file(path: str):
         if f.suffix != ".json":
             return FileResponse(f, headers={"Cache-Control": "no-cache"})
         body, headers, cache = f.read_bytes(), {"Content-Type": "application/json"}, "no-cache"
+        shelf = (json.loads(body).get("extra") or {}).get("shelf") or {} if whole else {}
+        if shelf.get("spec") and shelf.get("together"):
+            from tools import templates as builder
+            body = json.dumps(builder.build(shelf["spec"], _defs().get, pictures=shelf["together"]["max"])[1]).encode()
     else:
         code, body, headers = _comfy(lambda: context.comfy_client.get_raw(_template_path(path)))
         if code != 200:

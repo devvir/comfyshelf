@@ -2,9 +2,9 @@
 // the file system...). What is happening is in the status bar along the bottom.
 import { BAR_TABS } from '../../app/tabs';
 import { useAccess, useRoot } from '../../app/who';
-import { apps, closeWork, openApp, useWork, workOf } from '../../app/work';
+import { apps, closeWork, openApp, useWork, workOf, type AppDef } from '../../app/work';
 import { useUi } from '../../store/ui';
-import { Icon, IconButton, showMenuAt, type MenuEntry } from '../../ui';
+import { Icon, IconButton, showMenu, showMenuAt, type MenuEntry } from '../../ui';
 import { switchProfile } from '../access/AccessGate';
 import { NewTaskButton } from '../create/NewTaskButton';
 import { Avatar } from './Avatar';
@@ -28,9 +28,15 @@ function Space() {
 }
 
 /** What is being worked on in an app of its own (app/work.ts): a tab each, closed with its cross or a middle click. */
+/** A right click on an app's icon or on one of its tabs. */
+const appMenu = (a: AppDef, more: MenuEntry[] = []) => (e: React.MouseEvent) => {
+  const entries = [...more, ...(more.length && a.menu ? ['-' as const] : []), ...(a.menu?.() ?? [])];
+  if (entries.length) { e.preventDefault(); showMenu(e.clientX, e.clientY, entries); }
+};
+
 function WorkTabs() {
   const tab = useUi(u => u.tab), set = useUi(u => u.set);
-  return useWork().map((w, i) => <span key={w.id} className={s.work} data-first={!i || undefined} data-on={tab === w.id || undefined}>
+  return useWork().map((w, i) => <span key={w.id} className={s.work} data-first={!i || undefined} data-on={tab === w.id || undefined} onContextMenu={appMenu(w.def, [{ label: 'Close', run: () => closeWork(w.id) }])}>
     <button role="tab" data-tab={w.id} className={s.tab} aria-selected={tab === w.id} title={w.title === w.def.label ? w.title : `${w.title} (${w.def.label})`}
       onClick={() => set({ tab: w.id })} onAuxClick={e => { if (e.button === 1) closeWork(w.id); }}><Icon name={w.def.icon} size={15} /><span className={s.title}>{w.title}</span></button>
     <button type="button" className={s.shut} aria-label={`Close ${w.title}`} onClick={() => closeWork(w.id)}>×</button>
@@ -53,7 +59,7 @@ export function Header() {
       <Space />
       <span className={s.tools}>
         {programs.map(a => <IconButton key={a.id} icon={a.icon} iconSize={20} size={36} label={a.label} data-tab={a.id}
-          aria-pressed={workOf(tab)?.app.id === a.id} onClick={() => openApp(a.id)} />)}
+          aria-pressed={workOf(tab)?.app.id === a.id} onClick={() => openApp(a.id)} onContextMenu={appMenu(a)} />)}
       </span>
       <Avatar />
     </header>

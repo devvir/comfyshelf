@@ -132,7 +132,7 @@ packs.
 | A way to compare two images | `web/src/features/compare/modes/<name>.tsx` exporting `mode: CompareMode` (id, label, order, View, optional Controls and options) |
 | A tool | `web/src/features/<name>/tool.tsx` exporting `tools: ToolDef[]` (id, label, page: Tools or Library, group, order, View, optional Alert); `web/src/app/tools.ts` finds them |
 | A settings page of its own | `web/src/features/<name>/settings.tsx` exporting `settingsPages` (like Access); a page of plain fields is a `Page` in `app/prefs.py` (`place="tools"` shows it as a tool instead) |
-| A prompt helper style | `app/prompting/styles/<name>.md`: `label`, `families` and `for` in its front matter, then the instructions the language model gets (yours: the data folder's `prompt_styles/`) |
+| A prompt helper style | `app/prompting/styles/<name>.md`: `label`, `families` and `for` in its front matter, then the instructions the language model gets (yours: Tools > Instructions, or the data folder's `prompt_styles/`) |
 | A model source | `app/sources/<name>.py` with `SOURCE = Source(id, label, search)`; it shows in Settings and in every model search |
 | A place New task's workflows come from | `app/choosing/<name>.py` with `ORDER`, `takes(ask)` and `offer(ask)` (`app/choosing/_base.py`): the requests that are its own, and the workflows it has for them |
 | A way to tell what a model file is | `app/traits/<name>.py` with `SOURCE = <a Source>` (`app/traits/_base.py`): its rank, and what it can say of a file. The first source that knows wins |

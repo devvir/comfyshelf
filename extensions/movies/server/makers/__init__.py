@@ -8,7 +8,7 @@ import importlib
 import math
 import pkgutil
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .. import script
 
@@ -64,6 +64,11 @@ def of(path: str) -> tuple[Maker, Way]:
                 return m, w
     h3 = makers()["h3"]
     return h3, (Way("Yours", refs=path) if path else h3.ways[0])
+
+
+def with_(w: Way, chosen: dict) -> Way:
+    """The way with the templates a movie chose in place of its own."""
+    return replace(w, **{k: v for k in ("refs", "words", "still") if (v := chosen.get(k))})
 
 
 def start(maker: Maker, w: Way, scene: dict, pictures: list) -> str:

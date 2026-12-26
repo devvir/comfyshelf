@@ -18,7 +18,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import anatomy, canvas, comfy, nodes_needed, comfymeta, context, converting, db, encoders, engine_files, extending, families, inpaint, jobqueue, loading, made, may, media, orders, sending, templates, traits, users, workflow
+from .. import anatomy, canvas, comfy, nodes_needed, comfymeta, context, converting, cutting, db, encoders, engine_files, extending, families, inpaint, jobqueue, loading, made, may, media, orders, sending, templates, traits, users, workflow
 from .. import graph as graph_mod
 from .. import schemas as S
 from ..states import IMG
@@ -706,6 +706,9 @@ def jobs_of(c, body: ApplyIn, groups: list[list[int]] | None = None, cuts: list[
             _set(wf, {**start, **{k: v for k, v in body.values.items() if not (shape and k.lower() in ("width", "height"))}, **({n: seed for n in seeded} if seed is not None else {})}, defs.get)
             try:
                 job = _job(c, wf, defs.get)
+                if alone and not (shelf_.get("spec") and shelf_.get("cuts_out")):  # (a copy of the user's: it has no such step)
+                    there = sorted(n["id"] for n in wf["nodes"] if n["type"] == LOADERS["images"])
+                    job = cutting.alone(job, [str(there[k]) for k in alone if k < len(there) and str(there[k]) in job])
                 problems = graph_mod.check(job, defs.get)
                 if problems:
                     raise HTTPException(422, "; ".join(problems[:5]))

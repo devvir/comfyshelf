@@ -82,6 +82,13 @@ In Settings, ComfyUI.
 |---|---|---|
 | Language model server | http://127.0.0.1:11434 | The address of a language model server, such as Ollama, llama.cpp, LM Studio or vLLM. Its models are offered wherever a language model writes. The address shown at first is where Ollama answers on this machine. What is written is sent to that server. |
 | Server key | None | The key the language model server asks for. A server on your own machine rarely needs one. |
+| Temperature | 0.4 | How freely a language model chooses its words. Low values keep to the instructions. High values surprise more, and break the form of an answer more often. |
+| Top P | 0.9 | Only the likeliest words are chosen from, until they add up to this share. Lower is safer and plainer. |
+| Top K | 40 | How many of the likeliest words each word is chosen from. OpenAI's API has no such setting, so servers that use it ignore this. |
+| Repetition penalty | 1.05 | Keeps a language model from saying the same words again and again. High values make it avoid names it needs. Servers that use OpenAI's API ignore this. |
+| Think first | Off | Lets a language model that can reason do so before it answers. Answers follow long instructions better, and take several times longer. |
+| Length of answers | 100 | How long an answer may get. Raise it when answers stop before the end, such as a long script. |
+| Context | As needed | How much text the language model holds at once, asked of Ollama. As needed is worked out from the length of what is asked. A larger one takes more memory. |
 
 **Downloads**
 

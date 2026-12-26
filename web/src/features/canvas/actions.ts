@@ -69,9 +69,10 @@ export const openApplied = async (iid: number, path: string, artifact?: number, 
   canvas().set({ needs: canvas().needs + 1 });
 };
 /** A template on the canvas; what it needs that's missing (models, nodes) offered at once. */
-export const openTemplate = async (path: string, _title?: string) => {
+/** whole: one that takes several pictures, with a loader for each it can take, to be changed and saved. */
+export const openTemplate = async (path: string, { whole = false }: { whole?: boolean } = {}) => {
   await tryOpen(async () => {
-    const r = await fetch(`/api/canvas/template?${new URLSearchParams({ path })}`);
+    const r = await fetch(`/api/canvas/template?${new URLSearchParams({ path, ...(whole && { whole: 'true' }) })}`);
     if (!r.ok) throw new Error(`no template ${path}`);
     return ok(client.POST('/api/canvas/open', { body: { data: await r.json() } }));
   }, null);

@@ -1,0 +1,32 @@
+.root { display: flex; flex-direction: column; min-height: 0; height: 100%; gap: 10px; }
+.window { height: min(680px, calc(100dvh - 180px)); }
+.bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.bar:empty { display: none; }
+.search { flex: 1; min-width: 160px; max-width: 320px; }
+.split { flex: 1; min-height: 0; display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 20px; }
+.list { overflow-y: auto; padding-right: 8px; border-right: 1px solid #222832; }
+.part { margin: 0 0 4px; font-size: 14px; color: var(--cs-ink); }
+.list > div + div > .part { margin-top: 18px; padding-top: 12px; border-top: 1px solid #222832; }
+.pick { display: flex; gap: 8px; align-items: center; }
+.group { font-size: 12px; color: var(--cs-muted); padding: 6px 8px 2px; }
+.item { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 5px 8px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.item:hover { background: #1b212b; }
+.item[aria-current] { background: #232a35; color: var(--cs-acc); }
+.item[data-off] { opacity: .5; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--cs-acc); flex: none; }
+.one { min-width: 0; overflow-y: auto; padding-right: 8px; }
+.head { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+.head h3 { margin: 0; font-size: 16px; }
+.space { flex: 1; }
+.fields { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.fields > * { display: block; }
+.says { min-height: 20px; padding-top: 2px; }
+.holes { margin: 8px 0 12px; font-size: 12.5px; }
+.holes > div { display: flex; gap: 10px; padding: 2px 0; }
+.holes dt { font-family: var(--mantine-font-family-monospace); color: var(--cs-acc); flex: none; min-width: 90px; }
+.holes dd { margin: 0; color: var(--cs-muted); }
+.always { margin: 8px 0 12px; }
+@media (max-width: 48em), (pointer: coarse) and (max-height: 32em) {
+  .root, .split, .window { height: auto; }
+  .split { display: flex; flex-direction: column; gap: 12px; }
+}

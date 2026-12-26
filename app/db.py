@@ -76,7 +76,14 @@ CREATE TABLE IF NOT EXISTS prompt_rewrites (   -- the prompt helper's rewrites (
   result    TEXT,                   -- what the language model wrote
   final     TEXT,                   -- the prompt finally used: the result, or the user's correction of it
   error     TEXT,
-  at        REAL
+  at        REAL,
+  told      TEXT                    -- the instructions the language model was given
+);
+CREATE TABLE IF NOT EXISTS texts (             -- what a space changed of the texts ComfyShelf tells a model (app/texts)
+    profile INTEGER NOT NULL, of TEXT NOT NULL, entry TEXT NOT NULL,   -- of: the set's id
+    own INTEGER NOT NULL DEFAULT 0, label TEXT, grp TEXT,              -- own: added by the user
+    vals TEXT NOT NULL DEFAULT '{}', off INTEGER NOT NULL DEFAULT 0,   -- vals: only what differs from ComfyShelf's
+    at REAL NOT NULL, PRIMARY KEY (profile, of, entry)
 );
 CREATE INDEX IF NOT EXISTS ix_rewrites_style ON prompt_rewrites(profile, style, id);
 CREATE INDEX IF NOT EXISTS ix_rewrites_job ON prompt_rewrites(job);

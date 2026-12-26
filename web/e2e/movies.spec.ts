@@ -44,9 +44,9 @@ test('a movie: begun from pictures, written by name, queued a job a scene, and f
     await one.getByLabel('Length of shot 1 of scene 1').fill('4');
     await one.getByRole('button', { name: 'What the model reads' }).click();
     const reads = one.locator('[data-reads]');
-    await expect(reads).toContainText('<Subject 1> is the woman in <Picture 1>.');
-    await expect(reads).toContainText('[Shot 1] Wide shot. <Subject 1> looks at <Subject 2>.');
-    await expect(reads).toContainText('[Shot 2] At 00:04.000, the camera cuts to');
+    await expect(reads).toHaveValue(/<Subject 1> is the woman in <Picture 1>\./);
+    await expect(reads).toHaveValue(/\[Shot 1\] Wide shot\. <Subject 1> looks at <Subject 2>\./);
+    await expect(reads).toHaveValue(/\[Shot 2\] At 00:04\.000, the camera cuts to/);
     await expect(one.getByRole('img', { name: 'Paula' })).toBeVisible();
     // somebody given another name is called so in the whole script
     await cast.nth(1).getByLabel('Name', { exact: true }).fill('Jorge');
@@ -96,8 +96,9 @@ test('a movie changed in another tab is shown as it is now, and what is typed is
     await page.getByRole('tab', { name: 'Gallery' }).click();  // at once: before the moment it waits to save
     await expect.poll(async () => (await (await request.get(`/api/x/movies/movies/${m.id}`)).json()).story).toBe('Paula waits.');
     await page.getByRole('tab', { name: 'Two tabs' }).click();
-    const now = await (await request.get(`/api/x/movies/movies/${m.id}`)).json();
-    await request.put(`/api/x/movies/movies/${m.id}`, { data: { ...now, story: 'Paula leaves.' } });
+    let now: { path: string } | undefined;
+    await expect.poll(async () => (now = await (await request.get(`/api/x/movies/movies/${m.id}`)).json())!.path).not.toBe('');  // (the page has chosen the video model: nothing of its own is left to save)
+    expect((await request.put(`/api/x/movies/movies/${m.id}`, { data: { ...now, story: 'Paula leaves.' } })).ok()).toBe(true);
     await expect(story).toHaveValue('Paula leaves.');
   } finally { await request.delete(`/api/x/movies/movies/${m.id}`); }
 });
@@ -370,12 +371,12 @@ test('what the movie is to be: a type, a look, or words of its own; how a shot i
     await expect(camera).toHaveText('Close-up · the camera falls to the floor');
     await page.getByRole('button', { name: 'What the model reads' }).click();
     const reads = page.locator('[data-reads]');
-    await expect(reads).toContainText('close-up');
-    await expect(reads).toContainText('integrated_multimodal_description:');
+    await expect(reads).toHaveValue(/close-up/);
+    await expect(reads).toHaveValue(/integrated_multimodal_description:/);
     // who else is there; and what is said in every scene, changed and put back
     await page.getByLabel('Around scene 1').fill('Students walk past.');
-    await expect(reads).toContainText('Students walk past.');
-    await expect(reads).toContainText('People face the way they move.');
+    await expect(reads).toHaveValue(/Students walk past\./);
+    await expect(reads).toHaveValue(/People face the way they move\./);
     await page.getByRole('button', { name: 'Settings...' }).click();
     const win = page.getByRole('dialog', { name: 'Movie settings' });
     const always = win.getByLabel('Always', { exact: true });
@@ -389,7 +390,7 @@ test('what the movie is to be: a type, a look, or words of its own; how a shot i
     await expect(win.getByLabel('Longest scene')).toBeVisible();
     await win.getByRole('button', { name: 'Done' }).click();
     await expect(reads).not.toContainText('integrated_multimodal_description:');
-    await expect(reads).toContainText('A door opens.');
+    await expect(reads).toHaveValue(/A door opens\./);
   } finally { await request.delete(`/api/x/movies/movies/${m.id}`); }
 });
 
@@ -416,4 +417,89 @@ test('Ctrl+Tab and Alt+W leave a movie while its story is being typed; what was 
     await page.keyboard.press('Alt+w');
     await expect(page.getByRole('tab', { name: 'Keys' })).toHaveCount(0);
   } finally { await request.delete(`/api/x/movies/movies/${m.id}`); }
+});
+
+test('the movies from their icon: a menu to begin one, open one, and set what new ones start with', async ({ page, request }) => {
+  const m = await (await request.post('/api/x/movies/movies', { data: { title: 'At the harbour' } })).json();
+  try {
+    await page.goto('/#tab=gallery');
+    const icon = page.getByRole('button', { name: 'Movies', exact: true });
+    await icon.click({ button: 'right' });
+    await expect(page.getByRole('menuitem', { name: 'New movie', exact: true })).toBeVisible();
+    await page.getByRole('menuitem', { name: 'Open', exact: true }).hover();
+    await page.getByRole('menuitem', { name: 'At the harbour' }).click();
+    await expect(page.getByLabel('Title', { exact: true })).toHaveValue('At the harbour');
+    // what new movies start with, without a movie open
+    await icon.click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Settings for new movies...' }).click();
+    const win = page.getByRole('dialog', { name: 'Settings for new movies' });
+    await win.getByRole('tab', { name: 'Writing' }).click();
+    await win.getByLabel('People speak').fill('Spanish');
+    await win.getByRole('button', { name: 'Done' }).click();
+    await expect.poll(async () => (await (await request.get('/api/x/movies/defaults')).json()).brief.speech).toBe('Spanish');
+    // the same from their first page
+    await icon.click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'All movies' }).click();
+    await page.getByRole('button', { name: 'Settings...' }).click();
+    await expect(win).toBeVisible();
+    await win.getByRole('button', { name: 'Reset' }).click();
+    await page.getByRole('dialog', { name: 'Reset the settings for new movies?' }).getByRole('button', { name: 'Reset' }).click();
+    await expect.poll(async () => (await (await request.get('/api/x/movies/defaults')).json()).own).toBe(false);
+  } finally { await request.delete(`/api/x/movies/movies/${m.id}`); await request.delete('/api/x/movies/defaults'); }
+});
+
+test('what the models are told is read and changed, for every movie or for one, and put back', async ({ page, request }) => {
+  await engineHasIt(page);
+  const m = await (await request.post('/api/x/movies/movies', { data: { title: 'Told', path: 'local:shelf/Video/h3_reference_to_video.json' } })).json();
+  const told = async (id = m.id) => (await (await request.get(`/api/x/movies/movies/${id}`)).json()).scenes[0].told as string;
+  try {
+    await request.put(`/api/x/movies/movies/${m.id}`, { data: { ...m, story: 'Rain falls.', scenes: [{ place: 'A road', shots: [{ text: 'Rain falls.' }] }] } });
+    await page.goto(`/#tab=movies%2F${m.id}`);
+    await page.getByRole('button', { name: 'Settings...' }).click();
+    const win = page.getByRole('dialog', { name: 'Movie settings' });
+    // the templates: the one used, others, and the canvas
+    await win.getByRole('tab', { name: 'Templates' }).click();
+    await expect(win.getByRole('button', { name: 'Open in canvas' })).toHaveCount(3);
+    // the wording: for every movie, then for this one
+    await win.getByRole('tab', { name: 'Wording' }).click();
+    await win.getByRole('button', { name: 'Nobody speaks' }).click();
+    const text = win.locator('[data-text="movies.said/voices.none"]');
+    await text.getByLabel('Text').fill('Not a word.');
+    await expect(text.getByText('Saved')).toBeVisible();
+    expect(await told()).toContain('Not a word.');
+    await expect(text.getByText('Changed')).toBeVisible();
+    await win.getByText('This movie', { exact: true }).click();
+    await text.getByLabel('Text').fill('Silence.');
+    await expect.poll(() => told()).toContain('Silence.');
+    await win.getByText('Every movie', { exact: true }).click();
+    await expect(text.getByLabel('Text')).toHaveValue('Not a word.');
+    await text.getByRole('button', { name: 'Reset' }).click();
+    await expect(text.getByLabel('Text')).toHaveValue('Nobody speaks.');
+    // a type of movie of one's own, there to choose at once
+    await win.getByRole('tab', { name: 'Instructions' }).click();
+    await win.locator('[data-set="movies.kinds"]').getByRole('button', { name: 'Add' }).click();
+    const name = page.getByRole('dialog', { name: 'New type of movie' });
+    await name.getByLabel('Name').fill('Telenovela');
+    await name.getByRole('button', { name: 'Add' }).click();
+    await win.getByLabel('Notes for the writer').fill('Everybody has a secret.');
+    await expect(win.getByText('Saved')).toBeVisible();
+    // what would be asked, whole
+    await win.getByRole('button', { name: 'Preview...' }).click();
+    const asking = page.getByRole('dialog', { name: 'What would be asked' });
+    await expect(asking.getByText('You are a film director and screenwriter.')).toBeVisible();
+    await expect(asking.getByText('Rain falls.')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await win.getByRole('button', { name: 'Done' }).click();
+    // a scene in words of one's own
+    await page.getByRole('button', { name: 'What the model reads' }).click();
+    const reads = page.getByLabel('What the model reads of scene 1');
+    await reads.fill('Only rain.');
+    await expect.poll(() => told()).toBe('Only rain.');
+    await expect(page.getByText('The video model reads this scene in your own words.')).toBeVisible();
+    await page.locator('[data-scene="1"]').getByRole('button', { name: 'Reset' }).click();
+    await expect.poll(() => told()).toContain('[Shot 1]');
+  } finally {
+    await request.delete(`/api/x/movies/movies/${m.id}`);
+    for (const set of await (await request.get('/api/texts')).json()) for (const e of set.entries) if (e.own || e.changed) await request.delete(`/api/texts/${set.id}/${e.id}`);
+  }
 });

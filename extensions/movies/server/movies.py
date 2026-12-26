@@ -19,7 +19,7 @@ import time
 
 from app.extension import Loop, Outcome, Refused, database, events, library, queue, spaces, templates
 
-from . import camera, makers, people, script, sense
+from . import camera, makers, people, script, sense, words
 
 log = logging.getLogger("comfyshelf.movies")
 KIND = "scene"      # the kind of work (ORDERS)
@@ -47,12 +47,33 @@ def script_of(m) -> dict:
             "official": bool(m["official"]), "longest": min(m["longest"], maker.most), "least": maker.least}
 
 
+FIRST = {"path": "", "look": "", "language": "en", "settings": {}, "music": False, "keep": False, "longest": script.MAX, "official": True, "brief": {}}  # what a movie has until something is said
+
+
+def defaults() -> dict:
+    """What a new movie of the space starts with."""
+    r = database().execute("SELECT said FROM x_movie_defaults WHERE space = ?", (spaces.current(),)).fetchone()
+    return {**FIRST, **({k: v for k, v in json.loads(r["said"]).items() if k in FIRST} if r else {})}
+
+
+def set_defaults(said: dict | None) -> None:
+    """What new movies start with from now on; none: ComfyShelf's own."""
+    c = database()
+    c.execute("DELETE FROM x_movie_defaults WHERE space = ?", (spaces.current(),))
+    if said:
+        c.execute("INSERT INTO x_movie_defaults (space, said) VALUES (?, ?)", (spaces.current(), json.dumps({k: said[k] for k in FIRST if k in said}, ensure_ascii=False)))
+    c.commit()
+    events.emit(CHANGED, spaces.current(), defaults=True)
+
+
 def new(title: str = "", pictures: list[int] = (), path: str = "") -> int:
     """A movie begun, with these pictures as its cast, to be named."""
     cast = [{"name": f"Person {k}", "also": [], "what": "person", "look": "", "voice": "", "picture": p} for k, p in enumerate(dict.fromkeys(pictures), 1)]
-    c, now = database(), time.time()
-    id = c.execute("INSERT INTO x_movies (space, user, title, cast_, path, official, created_at, changed_at) VALUES (?,?,?,?,?,1,?,?)",
-                   (spaces.current(), spaces.user(), title.strip(), json.dumps(cast), path, now, now)).lastrowid
+    c, now, d = database(), time.time(), defaults()
+    id = c.execute("""INSERT INTO x_movies (space, user, title, cast_, path, official, created_at, changed_at, look, language, settings, music, keep, longest, brief)
+                      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                   (spaces.current(), spaces.user(), title.strip(), json.dumps(cast), d["path"] or path, int(d["official"]), now, now, d["look"], d["language"], json.dumps(d["settings"], sort_keys=True),
+                    int(d["music"]), int(d["keep"]), d["longest"], json.dumps(d["brief"], ensure_ascii=False, sort_keys=True))).lastrowid
     c.commit()
     changed(id, spaces.current())
     return id
@@ -90,17 +111,17 @@ def _put_scenes(c, id: int, told: list[dict]) -> None:
     kept, left = set(), []  # left: the jobs nothing waits for any more
     for n, s in enumerate(told, 1):
         was = had.get(s.get("id")) if s.get("id") not in kept else None
-        now = {k: s[k] if k in s else (was or {}).get(k) for k in ("about", "around", "seconds", "still")}
-        vals = (n, s["place"].strip(), (now["about"] or "").strip(), (now["around"] or "").strip(), now["seconds"], now["still"], _shots(s["shots"]))
+        now = {k: s[k] if k in s else (was or {}).get(k) for k in ("about", "around", "seconds", "still", "own")}
+        vals = (n, s["place"].strip(), (now["about"] or "").strip(), (now["around"] or "").strip(), now["seconds"], now["still"], (now["own"] or "").strip() or None, _shots(s["shots"]))
         if was:
             kept.add(was["id"])
-            c.execute("UPDATE x_movie_scenes SET n = ?, place = ?, about = ?, around = ?, seconds = ?, still = ?, shots = ? WHERE id = ?", (*vals, was["id"]))
+            c.execute("UPDATE x_movie_scenes SET n = ?, place = ?, about = ?, around = ?, seconds = ?, still = ?, own = ?, shots = ?, seed = coalesce(?, seed) WHERE id = ?", (*vals, s.get("seed"), was["id"]))
             if s.get("job") and s["job"] != was["job"]:  # an earlier script, with the video it had
                 c.execute("UPDATE x_movie_scenes SET seed = ?, job = ?, mark = ?, error = NULL WHERE id = ?", (s["seed"], s["job"], s["mark"], was["id"]))
                 left.append(was["job"])
         else:  # (seed, job, mark: a scene that was taken out and is back, with its video)
-            kept.add(c.execute("INSERT INTO x_movie_scenes (n, place, about, around, seconds, still, shots, movie, seed, job, mark) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                               (*vals, id, s.get("seed") or random.randrange(2**32), s.get("job"), s.get("mark"))).lastrowid)
+            kept.add(c.execute("INSERT INTO x_movie_scenes (n, place, about, around, seconds, still, own, shots, movie, seed, job, mark) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                               (*vals, id, s["seed"] if s.get("seed") is not None else random.randrange(2**32), s.get("job"), s.get("mark"))).lastrowid)
     gone = [r for i, r in had.items() if i not in kept]
     c.executemany("DELETE FROM x_movie_scenes WHERE id = ?", [(r["id"],) for r in gone])
     c.commit()
@@ -116,7 +137,7 @@ def delete(id: int) -> bool:
     c = database()
     from . import writer
     writer.stop(id)
-    for table in ("x_movie_scenes", "x_movie_versions"):
+    for table in ("x_movie_scenes", "x_movie_versions", "x_movie_asked"):
         c.execute(f"DELETE FROM {table} WHERE movie = ?", (id,))
     c.execute("DELETE FROM x_movies WHERE id = ?", (id,))
     c.commit()
@@ -140,15 +161,22 @@ def changed(id: int, space: int) -> None:
 
 
 # ---------------------------------------------------------------- how it is doing
-def recipe(m, s: dict, of: dict | None = None) -> dict:
-    """What a scene is made with: the template, the pictures (and the part of each that is meant), its text and its length."""
-    of = of or script_of(m)
+def way_of(m, of: dict) -> tuple[makers.Maker, makers.Way]:
+    """The video model of a movie, and its templates: those the movie chose in place of the model's own."""
     maker, way = makers.of(m["path"])
+    return maker, makers.with_(way, of["brief"].get("templates") or {})
+
+
+def recipe(m, s: dict, of: dict | None = None, tell: bool = True) -> dict:
+    """What a scene is made with: the template, the pictures (and the part of each that is meant), its text and its length.
+    The text is the scene's own when its maker wrote one. tell: the text too (not needed to know whether it changed)."""
+    of = of or script_of(m)
+    maker, way = way_of(m, of)
     seen = script.pictures_of(of, s)[1]
     how = makers.start(maker, way, s, seen)
     use = [(s["still"], None)] if how == "still" else seen if how == "refs" else []
     r = script.Reading(of, s, refs=how == "refs")
-    return {"how": how, "path": getattr(way, how), "pictures": use, "alone": r.alone() if how == "refs" else [], "text": maker.say(r, how),
+    return {"how": how, "path": getattr(way, how), "pictures": use, "alone": r.alone() if how == "refs" else [], "text": (s.get("own") or "").strip() or (maker.say(r, how) if tell else ""),
             "seconds": script.length(s, of["longest"], of["least"]), "maker": maker}
 
 
@@ -166,13 +194,17 @@ def mark_of(m, s: dict, of: dict | None = None) -> str:
     """What a scene's video depends on, of all that somebody wrote or chose, as a fingerprint: the same, the same video. Not the
     text the model is given: ComfyShelf telling it better some day does not make a movie's scenes old."""
     of = of or script_of(m)
-    r, b = recipe(m, s, of), of["brief"]
+    r, b = recipe(m, s, of, tell=False), of["brief"]
     reading = script.Reading(of, s, refs=r["how"] == "refs")
     named = lambda t: reading.named(t or "", lambda i: f"<{reading.there.index(i) if i in reading.there else i}>")  # (somebody given another name is the same)  # noqa: E731
     who = [[(of["cast"][i].get(k) or "").strip() for k in ("what", "look", "voice")] + [reading.number.get(i)] for i in reading.there]
     shots = [[named(x["text"]), *((x.get(k) or "") for k in CAMERA), sec] for x, sec in zip(s["shots"], script.timed(s["shots"], of["longest"], of["least"]))]
     said = [r["path"], json.loads(m["settings"]), [[p, box] if box else p for p, box in r["pictures"]], r["alone"], r["seconds"], s["seed"], shape_of(m), of["official"], of["music"],
             [b.get(k) for k in ("kind", "kind_text", "style", "style_text", "speech", "rules")], *map(named, (of["look"], s["place"], s.get("around"), s.get("about"))), who, shots]
+    if s.get("own"):  # told in words of its own: what the script says makes no difference
+        said = [*said[:9], s["own"].strip()]
+    elif theirs := {k: v for k, v in sorted((b.get("texts") or {}).items()) if k.split("/")[0] in words.READ}:
+        said.append(theirs)
     return hashlib.sha256(json.dumps(said, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:32]
 
 
@@ -180,7 +212,7 @@ def problem(m, of: dict, s: dict, at: int) -> str | None:
     """Why a scene cannot be made, said for who wrote it. None: it can."""
     if not any(x["text"].strip() for x in s["shots"]):
         return f"Scene {at} has no shots yet."
-    maker, way = makers.of(m["path"])
+    maker, way = way_of(m, of)
     seconds = sum(script.timed(s["shots"], of["longest"], of["least"]))
     if seconds > of["longest"]:
         return f"Scene {at} lasts {seconds:g} seconds. {f'{maker.label} makes' if of['longest'] == maker.most else 'A scene of this movie can last'} {of['longest']:g}."
@@ -203,7 +235,9 @@ def problem(m, of: dict, s: dict, at: int) -> str | None:
 
 def advice(m, of: dict, s: dict) -> str | None:
     """What may make a scene come out other than meant, though it can be made."""
-    maker, way = makers.of(m["path"])
+    maker, way = way_of(m, of)
+    if s.get("own"):
+        return "The video model reads this scene in your own words. Changes to its shots do not change them."
     if maker.speaks and (k := next((k for k, x in enumerate(s["shots"], 1) if sense.wordless(x["text"])), None)):
         return f"Somebody talks in shot {k}, and the shot does not say what. Write the words in quotes, or only a murmur is heard."
     there, pictures = script.pictures_of(of, s)
@@ -299,7 +333,7 @@ class SceneWork:
             def kept(pid, sid=sid, mark=mark_of(m, s)):
                 c.execute("UPDATE x_movie_scenes SET job = ?, mark = ?, error = NULL WHERE id = ?", (pid, mark, sid))
             try:
-                jobs.append(templates.job(how["path"], [p for p, _ in how["pictures"]], {**json.loads(m["settings"]), "Prompt": how["text"], **how["maker"].seconds(how["seconds"])}, s["seed"],
+                jobs.append(templates.job(how["path"], [p for p, _ in how["pictures"]], {**json.loads(m["settings"]), "Prompt": how["text"], "Seconds": how["seconds"], **how["maker"].seconds(how["seconds"])}, s["seed"],
                                           f"Scene {s['n']}{' · ' + m['title'] if m['title'] else ''}", also=kept, boxes=[b for _, b in how["pictures"]], shape=shape_of(m), alone=tuple(how["alone"])))
             except Refused as e:
                 why = str(e)
@@ -318,7 +352,7 @@ SAID = ("title", "story", "look", "language", "cast_", "brief")
 def keep_version(m, why: str) -> None:
     """The script as it is now, kept (nothing when it is as it was last kept). The newest VERSIONS stay."""
     c = database()
-    told = [dict(r) for r in c.execute("SELECT id, place, about, around, seconds, still, shots, seed, job, mark FROM x_movie_scenes WHERE movie = ? ORDER BY n, id", (m["id"],))]
+    told = [dict(r) for r in c.execute("SELECT id, place, about, around, seconds, still, own, shots, seed, job, mark FROM x_movie_scenes WHERE movie = ? ORDER BY n, id", (m["id"],))]
     if not told and not m["story"].strip():
         return
     now = json.dumps({**{k: m[k] for k in SAID}, "scenes": told}, ensure_ascii=False, sort_keys=True)

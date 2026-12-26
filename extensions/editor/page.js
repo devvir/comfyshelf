@@ -15,7 +15,22 @@ var apps = [{
 	label: "Video editor",
 	icon: "video",
 	order: 10,
-	View: Editor
+	View: Editor,
+	menu: () => [
+		{
+			label: "New project",
+			run: () => void edit([])
+		},
+		{
+			label: "All projects",
+			run: () => (0, import__given_comfyshelf.openWork)("editor")
+		},
+		"-",
+		{
+			label: "Help",
+			run: () => (0, import__given_comfyshelf.openDoc)("guide/editor")
+		}
+	]
 }];
 async function edit(videos) {
 	try {

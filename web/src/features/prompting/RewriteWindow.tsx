@@ -7,8 +7,9 @@ import { client, ok } from '../../api/client';
 import { SAFETY, queryClient } from '../../api/queries';
 import type { components } from '../../api/schema';
 import { useEvent } from '../../lib/events';
-import { Button, Dialog, Dropdown, Group, Hint, Notice, SectionTitle, TextArea, toastError, useHeldStatus } from '../../ui';
+import { Button, Collapsible, Dialog, Dropdown, Group, Hint, Notice, SectionTitle, TextArea, TextBlock, toastError, useHeldStatus } from '../../ui';
 import { download } from '../manager/actions';
+import { openTexts } from '../texts/open';
 import { WrittenSoFar } from './Written';
 
 type Helper = components['schemas']['PromptHelper'];
@@ -37,6 +38,7 @@ export function RewriteWindow({ opened, text, family, picture, parts, onUse, onC
 }) {
   const { data: helper } = useHelper(opened);
   const [words, setWords] = useState(text), [style, setStyle] = useState<string | null>(null);
+  const [showTold, setShowTold] = useState(false);
   const [id, setId] = useState<number | null>(null), [edited, setEdited] = useState<string | null>(null);
   const { data: rw } = useRewrite(id);
   const chosen = style ?? styleFor(helper, family);
@@ -73,19 +75,22 @@ export function RewriteWindow({ opened, text, family, picture, parts, onUse, onC
     </Notice>}
     {picture ? <Group justify="space-between">
       <Hint>A language model looks at the picture and writes what it shows.</Hint>
+      <Button size="compact-sm" title="What the language model is told" onClick={() => openTexts('prompting', 'prompting.tasks/describe')}>Instructions...</Button>
       <Button tone={rw?.result ? 'default' : 'primary'} loading={writing} disabled={!m?.here} onClick={ask} data-autofocus>
         {rw?.result ? 'Describe again' : 'Describe'}</Button>
     </Group> : <>
       <SectionTitle as="h4" aside="Any language">{parts ? 'Your story' : 'Your words'}</SectionTitle>
       <TextArea minRows={3} maxRows={8} value={words} onChange={setWords} aria-label="Your words" data-autofocus />
       <Group mt="sm" justify="space-between">
-        {parts ? <Hint>One part for each stretch of the video</Hint>
+        <Group gap="xs">{parts ? <Hint>One part for each stretch of the video</Hint>
           : <Dropdown w={220} data={styles} value={chosen} onChange={v => setStyle(v)} aria-label="Style" />}
+          <Button size="compact-sm" title="What the language model is told" onClick={() => openTexts('prompting', parts ? 'prompting.tasks/parts' : `prompting.styles/${chosen}`)}>Instructions...</Button></Group>
         <Button tone={rw?.result ? 'default' : 'primary'} loading={writing} disabled={!words.trim() || !m?.here} onClick={ask}>
           {parts ? (rw?.result ? 'Split again' : 'Split') : rw?.result ? 'Rewrite again' : 'Rewrite'}</Button>
       </Group>
     </>}
     {writing && <WrittenSoFar id={id} />}
+    {rw?.told && !writing && <Collapsible title="What was asked" open={showTold} onToggle={() => setShowTold(!showTold)}><TextBlock maxHeight={260}>{`${rw.told}\n\n${rw.source}`}</TextBlock></Collapsible>}
     {rw?.state === 'failed' && <Notice>{rw.error}</Notice>}
     {!writing && rw?.result != null && <>
       <SectionTitle as="h4" aside={rw.examples ? `${rw.examples} past corrections used` : undefined}>Prompt</SectionTitle>

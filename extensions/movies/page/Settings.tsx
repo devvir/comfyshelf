@@ -1,9 +1,12 @@
-// The rest of what can be said of a movie: the video model and its settings, how it is written, what becomes of it.
+// The settings of a movie, and those new movies start with: the video model and the templates it uses, how it is written,
+// every text a model is told, and what becomes of the scenes. Nothing of it has to be touched to make a movie.
 import { useEffect, useState } from 'react';
-import { Button, Collapsible, Dialog, DialogBody, Dropdown, FormGrid, FormRow, Group, Hint, KeepOriginal, NumberField, SectionTitle, Suggest, TemplateMemory, TemplateSettings, TextArea, Toggle, useTemplate } from 'comfyshelf';
-import { makerOf, readyWay, useChoices, type Writing } from './movies';
+import { ask, Button, call, createStore, Dialog, Dropdown, FormGrid, FormRow, Group, Hint, KeepOriginal, NumberField, openSettings, openTemplate, SectionTitle, setServer, SidebarLayout, Suggest, TemplateMemory, TemplateSettings, TextArea,
+  TextsEditor, toast, toastError, Toggle, useServer, useTemplate, type OwnTexts, type SidebarPage } from 'comfyshelf';
+import { AskingButton, AskedButton } from './Asked';
+import { chooseWriter, chosenWriter, defaultsPath, makerOf, readyWay, templatesPath, useChoices, useWriters, type Writing } from './movies';
 import { Preset } from './Preset';
-import type { Brief, Movie } from './types';
+import type { Brief, Choices, Defaults, From, Movie, SceneTemplate } from './types';
 import s from './Movie.module.css';
 
 const SHAPES = [{ id: 'wide', label: 'Wide, 16:9' }, { id: 'tall', label: 'Tall, 9:16' }, { id: 'square', label: 'Square' }, { id: 'classic', label: 'Classic, 4:3' }, { id: 'cinema', label: 'Cinema, 21:9' }];
@@ -11,50 +14,129 @@ const PACES = [{ id: 'calm', label: 'Calm', tip: 'Few cuts, long shots' }, { id:
 const FREEDOM = [{ value: '', label: 'Fill in what is missing' }, { value: 'close', label: 'Stay close to the story' }, { value: 'free', label: 'Make it a better story' }];
 const HELP = [{ value: '', label: 'By its size' }, { value: 'full', label: 'All of it' }, { value: 'light', label: 'Only the names' }];
 const SPOKEN = ['English', 'Spanish', 'French', 'German', 'Italian', 'Portuguese', 'Chinese', 'Japanese', 'Korean', 'Russian', 'Arabic', 'Hindi'];
+const STARTS: { from: From; label: string; tip: string }[] = [
+  { from: 'refs', label: "From the cast's pictures", tip: 'Makes the scenes with somebody or some place that has a picture. Only templates that take several pictures and make scenes are listed.' },
+  { from: 'words', label: 'From words', tip: 'Makes the scenes where nobody has a picture.' },
+  { from: 'still', label: 'From a first picture', tip: 'Makes the scenes given a first picture.' }];
+
+/** What is set: a movie's own, or what new ones start with. */
+interface Set_ { value: Defaults; change: (x: Partial<Defaults>) => void; all: Choices | undefined; w?: Writing; movie?: Movie }
+
+function Video({ value: v, change, all, movie }: Set_) {
+  const now = makerOf(all, v.path), b = v.brief, set = (x: Partial<Brief>) => change({ brief: { ...b, ...x } }), most = Math.min(60, now?.maker.most ?? 60);
+  return <FormGrid>
+    <FormRow label="Model" tip="The video model that makes the scenes. The script is the same for all of them: each is told it the way it was taught." hint={now?.maker.tip ?? ''}>
+      <Dropdown data={all?.makers.map(m => ({ value: m.id, label: m.label })) ?? []} value={now?.maker.id ?? null} auto={movie ? undefined : 'The first that is ready'} aria-label="Model"
+        onChange={async id => { const m = all?.makers.find(x => x.id === id); if (m) { const way = await readyWay(m); change({ path: way.path, settings: {}, longest: Math.min(v.longest, m.most), brief: { ...b, templates: {} } }); } else change({ path: '', settings: {} }); }} /></FormRow>
+    {!!now && now.maker.ways.length > 1 && <FormRow label="Version" tip="A faster one to try the movie with, or the full one. Changing it makes every scene again.">
+      <Dropdown data={now.maker.ways.map(x => ({ value: x.path, label: x.label }))} value={now.way.path} onChange={path => change({ path, settings: {} })} aria-label="Version" /></FormRow>}
+    <FormRow label="Shape" tip="How wide the picture is for its height. Custom: two numbers, such as 3:2. A scene that starts from a picture has the picture's shape.">
+      <Preset label="Shape" size="sm" none="The model's own" options={SHAPES} value={b.shape} onChange={shape => set({ shape })} text={b.shape_text} onText={shape_text => set({ shape_text })} placeholder="3:2" /></FormRow>
+    <FormRow label="Longest scene" tip="How long a scene may be. A longer scene keeps its people, place and voices together for longer, but takes more memory, and may be longer than the model was made for.">
+      <NumberField kind="int" min={Math.min(5, most)} max={most} suffix=" s" value={Math.min(v.longest, most)} onChange={x => typeof x === 'number' && x >= Math.min(5, most) && change({ longest: Math.min(most, x) })} aria-label="Longest scene" /></FormRow>
+    <FormRow label="Always" tip="Said in every scene to keep the video model from its usual mistakes, such as people who walk backwards. Say what should happen: MiniMax H3 reads no list of what should not. Empty: nothing is said."
+      action={b.rules != null && <Button size="compact-xs" onClick={() => set({ rules: null })}>Reset</Button>}>
+      <TextArea minRows={2} maxRows={8} value={b.rules ?? all?.rules ?? ''} onChange={rules => set({ rules })} aria-label="Always" /></FormRow>
+    <FormRow label="Music" tip="Lets each scene have background music of its own. The music of one scene does not go on in the next, so without it one track can be laid over the whole movie in the video editor.">
+      <Toggle checked={v.music} onChange={music => change({ music })} label="Each scene has its own" /></FormRow>
+    {now?.maker.official && <FormRow label="Told as" tip={`${now.maker.label} was taught with prompts of a fixed form: who is in each picture, each shot with its time, then the sounds. Off: the scenes are told in plain sentences.`}>
+      <Toggle checked={v.official} onChange={official => change({ official })} label={`${now.maker.label}'s own form`} /></FormRow>}
+    <FormRow full><SectionTitle>Joined movie</SectionTitle></FormRow>
+    <KeepOriginal value={v.keep} onChange={keep => change({ keep })} label="Keep earlier versions" tip="When scenes change and the movie is joined again, the one before stays in the gallery. Off: it goes to the trash." />
+  </FormGrid>;
+}
+
+/** The templates the scenes are made with: the model's own, or any other, and what each has to set. */
+function Templates({ value: v, change, all, movie, w, leave }: Set_ & { leave: () => void }) {
+  const { data } = useServer<Record<From, SceneTemplate[]>>(templatesPath, ['engine.nodes']), now = makerOf(all, v.path), own = v.brief.templates;
+  const pick = (from: From, path: string) => { const { [from]: _, ...rest } = own; change({ brief: { ...v.brief, templates: path ? { ...rest, [from]: path } : rest } }); };
+  const list = (from: From) => { const t = data?.[from] ?? [], entry = (x: SceneTemplate) => ({ value: x.path, label: x.title }), groups = [{ group: 'Yours', items: t.filter(x => x.mine).map(entry) }, { group: 'ComfyShelf', items: t.filter(x => !x.mine).map(entry) }]; return groups.filter(g => g.items.length); };
+  const title = (from: From, path: string | null) => data?.[from].find(x => x.path === path)?.title;
+  // its settings, as they are for a picture of the cast when it is made from them, else for one made from words
+  const cast = w?.draft?.cast.flatMap(m => m.picture != null && m.thumb ? [m.picture] : []) ?? [], refs = own.refs ?? now?.way.refs, pictures = refs ? cast : [], path = pictures.length ? refs! : own.words ?? now?.way.words ?? '';
+  const form = useTemplate(path, path ? pictures[0] ?? 0 : null, v.settings), changed = JSON.stringify(form.changed), longest = Math.max(5, ...(movie?.scenes.map(x => x.seconds) ?? []));
+  useEffect(() => { if (changed !== JSON.stringify(v.settings) && form.data) change({ settings: JSON.parse(changed) as Record<string, unknown> }); }, [changed]);  // eslint-disable-line react-hooks/exhaustive-deps
+  if (!now) return <Hint>Choose a video model first. Its templates are shown here.</Hint>;
+  return <FormGrid>
+    {STARTS.map(({ from, label, tip }) => { const its = now.way[from], used = own[from] ?? its; return <FormRow key={from} label={label} tip={tip}
+      action={used && <Button size="compact-xs" onClick={() => { leave(); void openTemplate(used, { whole: true }); }}>Open in canvas</Button>}>
+      <Dropdown data={list(from)} auto={its ? `${title(from, its) ?? now.maker.label} (the model's own)` : 'None'} value={own[from] ?? ''} onChange={x => pick(from, x)} searchable aria-label={label} /></FormRow>; })}
+    <FormRow full><Hint>To change one, open it in the canvas and save it as a template. Yours are then listed here. A template needs a box with a setting named Prompt, and one named Seconds to be as long as its scene.</Hint></FormRow>
+    <FormRow full><SectionTitle>Settings of the template</SectionTitle></FormRow>
+    {path ? <TemplateSettings form={form} without={['Prompt', 'Seconds']} /> : <FormRow full><Hint>{movie ? 'They are shown once somebody in the cast has a picture.' : 'They depend on the pictures of each movie, and are in its own settings.'}</Hint></FormRow>}
+    {path && <FormRow full><TemplateMemory form={form} path={path} pictures={pictures.slice(0, 2)} values={{ Seconds: longest }} /></FormRow>}
+  </FormGrid>;
+}
+
+function Written({ value: v, change, w, movie, leave }: Set_ & { leave: () => void }) {
+  const b = v.brief, set = (x: Partial<Brief>) => change({ brief: { ...b, ...x } }), { data: writers } = useWriters(), [chosen, setChosen] = useState(chosenWriter), here = writers?.filter(x => x.here) ?? [];
+  return <FormGrid>
+    <FormRow label="Language model" tip="The model that writes. Larger ones follow long instructions better. Those of a language model server, such as Ollama, are listed too."
+      action={<Button size="compact-xs" onClick={() => { leave(); openSettings('ComfyUI'); }}>How it writes...</Button>}>
+      <Dropdown data={here.map(x => ({ value: x.file, label: x.label }))} value={(here.find(x => x.file === chosen) ?? here[0])?.file ?? null} onChange={x => { setChosen(x); chooseWriter(x); }} placeholder="None is installed" aria-label="Language model" /></FormRow>
+    <FormRow label="Pace" tip="How often it cuts. Custom: say it in your own words.">
+      <Preset label="Pace" size="sm" none="As its type asks" options={PACES} value={b.pace} onChange={pace => set({ pace })} text={b.pace_text} onText={pace_text => set({ pace_text })} placeholder="Slow at first, frantic by the end" /></FormRow>
+    <FormRow label="Freedom" tip="How much the language model may add to your story. A film shows things a story leaves out: how somebody gets there, what they say when they fall.">
+      <Dropdown data={FREEDOM.slice(1)} auto={FREEDOM[0].label} value={b.freedom} onChange={freedom => set({ freedom })} aria-label="Freedom" /></FormRow>
+    <FormRow label="People speak" tip="The language of what people say. Empty: the language of the story.">
+      <Suggest value={b.speech} data={SPOKEN} onChange={speech => set({ speech })} placeholder="The story's language" aria-label="People speak" /></FormRow>
+    <FormRow label="Shots in" tip="The language the shots are written in. Video models follow English best. What somebody says stays in its own language.">
+      <Dropdown data={[{ value: 'en', label: 'English' }, { value: 'story', label: 'The language of the story' }]} value={v.language} onChange={language => change({ language })} aria-label="Shots in" /></FormRow>
+    <FormRow label="Guidance" tip="How much the language model is told of the craft of this type of movie. A large one knows what a horror film is, and too much advice holds it back. A small one writes better with all of it.">
+      <Dropdown data={HELP.slice(1)} auto={HELP[0].label} value={b.help} onChange={help => set({ help })} aria-label="Guidance" /></FormRow>
+    {w && movie && <FormRow full><Group gap="xs"><AskingButton w={w} /><AskedButton movie={movie} /></Group></FormRow>}
+  </FormGrid>;
+}
+
+const WRITER = ['movies.writer', 'movies.choices', 'movies.models', 'movies.kinds'], WORDING = ['movies.said', 'movies.gestures', 'movies.camera', 'movies.styles', 'movies.forms'];
+
+/** One window for both. */
+function All({ title, opened, onClose, foot, ...x }: Set_ & { title: string; opened: boolean; onClose: () => void; foot?: React.ReactNode }) {
+  const [page, setPage] = useState('video');
+  const own: OwnTexts | undefined = x.movie && { label: 'This movie', all: 'Every movie', values: x.value.brief.texts, onChange: texts => x.change({ brief: { ...x.value.brief, texts } }) };
+  const pages: SidebarPage[] = [
+    { key: 'video', label: 'Video', icon: 'video', content: <Video {...x} /> },
+    { key: 'templates', label: 'Templates', icon: 'canvas', content: <Templates {...x} leave={onClose} /> },
+    { key: 'writing', label: 'Writing', icon: 'edit', content: <Written {...x} leave={onClose} /> },
+    { key: 'instructions', label: 'Instructions', icon: 'log', content: <div className={s.texts}><TextsEditor of="movies" sets={WRITER} own={own} tools={x.w && <AskingButton w={x.w} />} /></div> },
+    { key: 'wording', label: 'Wording', icon: 'palette', content: <div className={s.texts}><TextsEditor of="movies" sets={WORDING} own={own} /></div> }];
+  return <Dialog opened={opened} onClose={onClose} title={title} size={1080} flush>
+    <SidebarLayout pages={pages.map(p => ({ ...p, content: opened && p.key === page ? p.content : null }))} value={page} onChange={setPage} />
+    <div className={s.foot}>{foot}<span className={s.space} /><Button tone="primary" onClick={onClose}>Done</Button></div>
+  </Dialog>;
+}
 
 export function Settings({ w, movie, opened, onClose }: { w: Writing; movie: Movie; opened: boolean; onClose: () => void }) {
-  const draft = w.draft!, { change } = w, all = useChoices(), now = makerOf(all, draft.path), b = draft.brief;
-  const set = (x: Partial<Brief>) => change(d => ({ ...d, brief: { ...d.brief, ...x } }));
-  // its settings, as they are for a picture of the cast when it is made from them, else for one made from words
-  const pictures = now && !now.way.refs ? [] : draft.cast.flatMap(m => m.picture != null && m.thumb ? [m.picture] : []), path = pictures.length ? draft.path : now?.way.words ?? '';
-  const form = useTemplate(path, path ? pictures[0] ?? 0 : null, movie.settings), changed = JSON.stringify(form.changed);
-  useEffect(() => { if (changed !== JSON.stringify(draft.settings) && form.data) change({ settings: JSON.parse(changed) as Record<string, unknown> }); }, [changed]);  // eslint-disable-line react-hooks/exhaustive-deps
-  const [more, setMore] = useState(false);
-  const most = Math.min(60, now?.maker.most ?? 60), longest = Math.max(5, ...movie.scenes.map(x => x.seconds));
-  return <Dialog opened={opened} onClose={onClose} title="Movie settings" size={620}>
-    <DialogBody><FormGrid>
-      <FormRow full><SectionTitle>Video</SectionTitle></FormRow>
-      <FormRow label="Model" tip="The video model that makes the scenes. The script is the same for all of them: each is told it the way it was taught." hint={now?.maker.tip ?? ''}>
-        <Dropdown data={all?.makers.map(m => ({ value: m.id, label: m.label })) ?? []} value={now?.maker.id ?? null} aria-label="Model"
-          onChange={async id => { const m = all?.makers.find(x => x.id === id); if (m) { const way = await readyWay(m); change({ path: way.path, settings: {}, longest: Math.min(draft.longest, m.most) }); } }} /></FormRow>
-      {!!now && now.maker.ways.length > 1 && <FormRow label="Version" tip="A faster one to try the movie with, or the full one. Changing it makes every scene again.">
-        <Dropdown data={now.maker.ways.map(x => ({ value: x.path, label: x.label }))} value={now.way.path} onChange={v => change({ path: v, settings: {} })} aria-label="Version" /></FormRow>}
-      <FormRow label="Shape" tip="How wide the picture is for its height. Custom: two numbers, such as 3:2. A scene that starts from a picture has the picture's shape.">
-        <Preset label="Shape" size="sm" none="The model's own" options={SHAPES} value={b.shape} onChange={shape => set({ shape })} text={b.shape_text} onText={shape_text => set({ shape_text })} placeholder="3:2" /></FormRow>
-      <FormRow label="Always" tip="What is said in every scene to keep the video model from its usual mistakes, such as people who walk backwards. Say what should happen: MiniMax H3 reads no list of what should not. Empty: nothing is said."
-        action={b.rules != null && <Button size="compact-xs" onClick={() => set({ rules: null })}>Reset</Button>}>
-        <TextArea minRows={2} maxRows={8} value={b.rules ?? all?.rules ?? ''} onChange={rules => set({ rules })} aria-label="Always" /></FormRow>
-      {path ? <FormRow full><Collapsible title={`Settings of ${now?.maker.label ?? 'the template'}`} open={more} onToggle={() => setMore(!more)}><FormGrid><TemplateSettings form={form} without={['Prompt', 'Seconds']} /></FormGrid></Collapsible></FormRow> : <FormRow full><Hint>The template's settings are shown once somebody in the cast has a picture.</Hint></FormRow>}
-      <FormRow label="Longest scene" tip="How long a scene may be. A longer scene keeps its people, place and voices together for longer, but takes more memory, and may be longer than the model was made for.">
-        <NumberField kind="int" min={Math.min(5, most)} max={most} suffix=" s" value={Math.min(draft.longest, most)} onChange={v => typeof v === 'number' && v >= Math.min(5, most) && change({ longest: Math.min(most, v) })} aria-label="Longest scene" /></FormRow>
-      <FormRow label="Music" tip="Lets each scene have background music of its own. The music of one scene does not go on in the next, so without it one track can be laid over the whole movie in the video editor.">
-        <Toggle checked={draft.music} onChange={v => change({ music: v })} label="Each scene has its own" /></FormRow>
-      {now?.maker.official && <FormRow label="Told as" tip={`${now.maker.label} was taught with prompts of a fixed form: who is in each picture, each shot with its time, then the sounds. Off: the scenes are told in plain sentences.`}>
-        <Toggle checked={draft.official} onChange={v => change({ official: v })} label={`${now.maker.label}'s own form`} /></FormRow>}
-      <FormRow full><SectionTitle>Writing</SectionTitle></FormRow>
-      <FormRow label="Pace" tip="How often it cuts. Custom: say it in your own words.">
-        <Preset label="Pace" size="sm" none="As its type asks" options={PACES} value={b.pace} onChange={pace => set({ pace })} text={b.pace_text} onText={pace_text => set({ pace_text })} placeholder="Slow at first, frantic by the end" /></FormRow>
-      <FormRow label="Freedom" tip="How much the language model may add to your story. A film shows things a story leaves out: how somebody gets there, what they say when they fall.">
-        <Dropdown data={FREEDOM.slice(1)} auto={FREEDOM[0].label} value={b.freedom} onChange={freedom => set({ freedom })} aria-label="Freedom" /></FormRow>
-      <FormRow label="People speak" tip="The language of what people say. Empty: the language of the story.">
-        <Suggest value={b.speech} data={SPOKEN} onChange={speech => set({ speech })} placeholder="The story's language" aria-label="People speak" /></FormRow>
-      <FormRow label="Shots in" tip="The language the shots are written in. Video models follow English best. What somebody says stays in its own language.">
-        <Dropdown data={[{ value: 'en', label: 'English' }, { value: 'story', label: 'The language of the story' }]} value={draft.language} onChange={v => change({ language: v })} aria-label="Shots in" /></FormRow>
-      <FormRow label="Guidance" tip="How much the language model is told of the craft of this type of movie. A large one knows what a horror film is, and too much advice holds it back. A small one writes better with all of it.">
-        <Dropdown data={HELP.slice(1)} auto={HELP[0].label} value={b.help} onChange={help => set({ help })} aria-label="Guidance" /></FormRow>
-      <FormRow full><SectionTitle>Joined movie</SectionTitle></FormRow>
-      <KeepOriginal value={draft.keep} onChange={v => change({ keep: v })} label="Keep earlier versions" tip="When scenes change and the movie is joined again, the one before stays in the gallery. Off: it goes to the trash." />
-    </FormGrid>
-      <Group justify="space-between" mt="md"><TemplateMemory form={form} path={path} pictures={pictures.slice(0, 2)} values={{ Seconds: longest }} /><span className={s.space} /><Button tone="primary" onClick={onClose}>Done</Button></Group></DialogBody>
-  </Dialog>;
+  const d = w.draft!, value: Defaults = { look: d.look, language: d.language, path: d.path, settings: d.settings, music: d.music, keep: d.keep, longest: d.longest, official: d.official, brief: d.brief };
+  const keep = async () => {
+    // what belongs to this movie alone stays with it: its story's tone and length, and its texts
+    const said = { ...value, look: '', brief: { ...value.brief, tone: '', seconds: null, texts: {} } };
+    try { setServer(defaultsPath, await call<Defaults>('PUT', defaultsPath, said)); toast('New movies start with these settings.'); } catch (e) { toastError(e); }
+  };
+  return <All title="Movie settings" opened={opened} onClose={onClose} value={value} change={w.change} all={useChoices()} w={w} movie={movie}
+    foot={<Button size="compact-sm" title="The video model, the templates and how it is written" onClick={() => void keep()}>Use for new movies</Button>} />;
+}
+
+// ---- what new movies start with: opened from the menu of Movies and from its first page
+const useOpen = createStore<{ open: boolean }>(() => ({ open: false }));
+export const openDefaults = () => useOpen.setState({ open: true });
+export const closeDefaults = () => useOpen.setState({ open: false });
+
+export function DefaultSettings() {
+  const { open } = useOpen(), all = useChoices(), { data } = useServer<Defaults & { own: boolean }>(open ? defaultsPath : null, ['x.movies.changed']), [edits, setEdits] = useState<Partial<Defaults>>({});
+  const value = data && { ...data, ...edits };
+  const save = async (next: Defaults) => { try { setServer(defaultsPath, await call<Defaults>('PUT', defaultsPath, next)); } catch (e) { toastError(e); } };
+  useEffect(() => {
+    if (!value || !Object.keys(edits).length) return;
+    const t = setTimeout(() => void save(value).then(() => setEdits({})), 500);
+    return () => clearTimeout(t);
+  }, [edits]);  // eslint-disable-line react-hooks/exhaustive-deps
+  const close = () => { if (value && Object.keys(edits).length) void save(value).then(() => setEdits({})); closeDefaults(); };
+  const reset = async () => {
+    if (!await ask({ title: 'Reset the settings for new movies?', message: 'New movies will start with the settings ComfyShelf came with. Movies you already have stay as they are.', action: 'Reset' })) return;
+    try { setServer(defaultsPath, await call<Defaults>('DELETE', defaultsPath)); setEdits({}); } catch (e) { toastError(e); }
+  };
+  if (!value) return null;
+  return <All title="Settings for new movies" opened={open} onClose={close} value={value} change={x => setEdits(e => ({ ...e, ...x }))} all={all}
+    foot={<Button size="compact-sm" disabled={!data?.own} onClick={() => void reset()}>Reset</Button>} />;
 }

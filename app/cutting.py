@@ -66,3 +66,24 @@ def sweep(c, data_dir: Path) -> None:
     for f in old:
         if str(f) not in wanted:
             f.unlink(missing_ok=True)
+
+
+REMOVER = "birefnet.safetensors"
+
+
+def alone(job: dict, loaders: list[str]) -> dict:
+    """A job with whoever is in these pictures (their loaders) cut out of them, on plain grey: for a template that has no such
+    step of its own, as a changed copy of ours (tools/template_specs/_parts.py: cut_out draws the same)."""
+    out = {k: {**n, "inputs": dict(n["inputs"])} for k, n in job.items()}
+    if loaders:
+        out["cut"] = {"class_type": "LoadBackgroundRemovalModel", "inputs": {"bg_removal_name": REMOVER}, "_meta": {"title": "Background removal"}}
+    for at in loaders:
+        whole = [at, 0]
+        for n in out.values():
+            n["inputs"] = {k: [f"cut-{at}", 0] if v == whole else v for k, v in n["inputs"].items()}
+        out |= {
+            f"cut-{at}-size": {"class_type": "GetImageSize", "inputs": {"image": whole}},
+            f"cut-{at}-plain": {"class_type": "EmptyImage", "inputs": {"width": [f"cut-{at}-size", 0], "height": [f"cut-{at}-size", 1], "batch_size": 1, "color": 0x9A9A9A}},
+            f"cut-{at}-mask": {"class_type": "RemoveBackground", "inputs": {"bg_removal_model": ["cut", 0], "image": whole}},
+            f"cut-{at}": {"class_type": "ImageCompositeMasked", "inputs": {"destination": [f"cut-{at}-plain", 0], "source": whole, "x": 0, "y": 0, "resize_source": False, "mask": [f"cut-{at}-mask", 0]}}}
+    return out

@@ -78,7 +78,7 @@ export function Templates({ opened, onClose }: { opened: boolean; onClose: () =>
   const pick = (t: Item) => { at.current = scroller()?.scrollTop ?? 0; setPage(t); };
   const back = () => setPage(null);
   useLayoutEffect(() => { const el = scroller(); if (el) el.scrollTop = page ? 0 : at.current; }, [page]);
-  const open = (t: Item) => { setPage(null); onClose(); void openTemplate(t.path, t.title); };
+  const open = (t: Item) => { setPage(null); onClose(); void openTemplate(t.path); };
   const close = () => { setPage(null); onClose(); };
   return <Dialog opened={opened} onClose={close} title="Templates" size="80%">
     {page && <TemplatePage t={page} file={file(page.path)} onOpen={() => open(page)} onBack={back} />}

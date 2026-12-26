@@ -8,7 +8,7 @@
 import type { ComponentType } from 'react';
 import { byOrder, point } from '../lib/points';
 import { ui, useUi, type OpenWork } from '../store/ui';
-import type { IconName } from '../ui';
+import type { IconName, MenuEntry } from '../ui';
 import { TABS } from './tabs';
 import { accessNow, useAccess } from './who';
 
@@ -27,6 +27,9 @@ export interface AppDef {
   /** Among the icons at the right of the bar, smallest first. */
   order: number;
   View: ComponentType<AppProps>;
+  /** What its icon and its tabs offer with a right click: to begin something, open something, its settings. Each must also be
+   * reached from its first page. */
+  menu?: () => MenuEntry[];
 }
 
 const found = import.meta.glob<{ apps: AppDef[] }>('../features/*/app.tsx', { eager: true });

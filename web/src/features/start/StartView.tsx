@@ -110,7 +110,7 @@ function StartTemplates() {
   return <section>
     <SectionTitle apart extra={<Button size="xs" onClick={() => { ui().set({ tab: 'canvas' }); canvas().set({ templates: true }); }}>All templates...</Button>}>
       Start from a template</SectionTitle>
-    <div className={s.templates}>{picks.map(t => <TemplateCard key={t.path} t={t} onPick={x => void openTemplate(x.path, x.title)} />)}</div>
+    <div className={s.templates}>{picks.map(t => <TemplateCard key={t.path} t={t} onPick={x => void openTemplate(x.path)} />)}</div>
   </section>;
 }
 

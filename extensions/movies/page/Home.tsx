@@ -1,5 +1,6 @@
 // The movies of the space, the last changed first.
-import { ask, Button, call, Clickable, Hint, IconButton, plural, TabView, Text, toastError } from 'comfyshelf';
+import { ask, Button, call, Clickable, Hint, IconButton, openTexts, plural, TabView, Text, toastError } from 'comfyshelf';
+import { openDefaults } from './Settings';
 import { begin, moviePath, nameOf, useMovies } from './movies';
 import type { Listed } from './types';
 import s from './Movie.module.css';
@@ -13,6 +14,8 @@ export function Home({ open }: { open: (id: number, title: string) => void }) {
   const { data } = useMovies();
   const start = async () => { try { const m = await begin(); open(m.id, nameOf(m)); } catch (e) { toastError(e); } };
   return <TabView keep="movies" tools={<><Text size="sm" c="dimmed">{data ? plural(data.length, 'movie') : 'Loading…'}</Text><span className={s.space} />
+    <Button size="compact-sm" title="What new movies start with" onClick={openDefaults}>Settings...</Button>
+    <Button size="compact-sm" title="What the language model and the video model are told" onClick={() => openTexts('movies')}>Instructions...</Button>
     <Button size="compact-sm" tone="primary" onClick={start}>New movie</Button></>}>
     {data && !data.length && <Hint>Write a story, say who is in it, and it is made scene by scene and joined.</Hint>}
     <div className={s.list}>{data?.map(m => <div key={m.id} className={s.movie} data-movie={m.id}>

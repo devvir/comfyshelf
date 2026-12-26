@@ -90,12 +90,15 @@ def _read(base: str) -> list[dict]:
 
 def _ask(how: str, model: str, system: str, text: str, length: int):
     """The request for an answer, streamed: the open answer."""
+    from .. import prefs
+    from . import room as roomy
+    p, length = prefs.now().comfy.writing, roomy(length)
     told = [{"role": "system", "content": system}, {"role": "user", "content": text}]
     if how == "ollama":
         # its context is 4,096 tokens unless said: a longer story would lose its beginning without a word
-        room = min(65536, (len(system) + len(text)) // 3 + length + 512)
-        return _open("/api/chat", {"model": model, "messages": told, "stream": True, "think": False, "options": {"num_ctx": room, "num_predict": length, "temperature": 0.4}}, SILENT_S)
-    return _open("/v1/chat/completions", {"model": model, "messages": told, "stream": True, "max_tokens": length, "temperature": 0.4}, SILENT_S)
+        room = p.context or min(65536, (len(system) + len(text)) // 3 + length + 512)
+        return _open("/api/chat", {"model": model, "messages": told, "stream": True, "think": p.think, "options": {"num_ctx": room, "num_predict": length, "temperature": p.temperature, "top_p": p.top_p, "top_k": p.top_k, "repeat_penalty": p.repeat}}, SILENT_S)
+    return _open("/v1/chat/completions", {"model": model, "messages": told, "stream": True, "max_tokens": length, "temperature": p.temperature, "top_p": p.top_p}, SILENT_S)
 
 
 def _pieces(how: str, answer):
