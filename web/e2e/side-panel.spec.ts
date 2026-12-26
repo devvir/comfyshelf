@@ -164,3 +164,33 @@ test("the prompt's hash shows that prompt's images", async ({ page, request }) =
 async function total(request: APIRequestContext, params: Record<string, string>): Promise<number> {
   return (await (await request.get('/api/images', { params: { limit: 1, kind: 'images', meta: 'with', ...params } })).json()).total;
 }
+
+test("a file's name: its hash until it has one, edited where it is read, copied, found by the search, and taken away", async ({ page, request }) => {
+  await open(page, 1);
+  const id = await shownId(page), { sha256 } = await (await request.get(`/api/images/${id}`)).json();
+  const row = panel(page).locator('[data-name]'), field = row.getByRole('textbox', { name: 'Name' });
+  try {
+    await expect(row).toContainText(sha256.slice(0, 16));
+    await expect(row.getByRole('button', { name: 'Copy hash' })).toBeVisible();
+    await row.getByText(sha256.slice(0, 16)).dblclick();
+    await expect(field).toHaveValue('');
+    await field.fill('Paula');
+    await field.press('ArrowLeft');  // a key of the field's, not the gallery's
+    await field.press('Enter');
+    await expect(row).toContainText('Paula');
+    await expect.poll(() => shownId(page)).toBe(id);
+    // the button does the same; Escape leaves it as it was, and the panel open
+    await row.getByRole('button', { name: 'Edit name' }).click();
+    await expect(field).toHaveValue('Paula');
+    await field.fill('Nobody'); await field.press('Escape');
+    await expect(row).toContainText('Paula');
+    await expect(row.getByRole('button', { name: 'Copy name' })).toBeVisible();
+    const search = page.getByPlaceholder('Search name, prompt, path or #hash');
+    await search.fill('paul');
+    await expect(cards(page)).toHaveCount(1);
+    await search.fill('');
+    await row.getByRole('button', { name: 'Edit name' }).click();
+    await field.fill(''); await field.press('Enter');
+    await expect(row).toContainText(sha256.slice(0, 16));
+  } finally { await request.put('/api/attributes/name/values', { data: { images: [id], value: null } }); }
+});

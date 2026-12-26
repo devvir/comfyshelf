@@ -9,7 +9,7 @@ import { tools } from '../../app/tools';
 import { accessNow, isRoot } from '../../app/who';
 import { apps, closeWork, openApp, workOf } from '../../app/work';
 import { ui } from '../../store/ui';
-import { comboOf } from '../../lib/shortcuts';
+import { MAC, comboOf } from '../../lib/shortcuts';
 import { lookOnly } from '../../api/queries';
 import { session } from '../../store/session';
 import { goBack, goForward, nextTab, staying } from './stay';
@@ -17,6 +17,9 @@ import { goBack, goForward, nextTab, staying } from './stay';
 /** Keys that are the browser's too (Alt+←, Alt+1): left to it when the user asked for that (Keep browser shortcuts
  *  inside ComfyShelf, off). Other keys the user chose are never the browser's. */
 const kept = (keys: string[], act: () => unknown) => ({ keys, run: (e: KeyboardEvent) => staying() || !keys.includes(comboOf(e) ?? '') ? act() : false });
+/** Going to another tab works while typing too: a tab with a text in it has the keyboard in a field most of the time.
+ *  Not with Alt on a Mac, where it types a sign (Option+2: @ on some keyboards). */
+const fromAField = { also: 'typing' } as const, fromAFieldAlt = MAC ? {} : fromAField;
 const all = (group: string, list: Omit<Command, 'area' | 'group'>[]): Command[] => list.map(c => ({ ...c, group, area: 'everywhere' }));
 
 export const commands = (): Command[] => [
@@ -25,11 +28,11 @@ export const commands = (): Command[] => [
     { id: 'page.find', label: 'Search in the tab', keys: ['Ctrl+F', '/'], also: 'typing', run: e => (e.key === '/' && typing(e)) ? false : findInTab() },
     { id: 'page.back', label: 'Back', ...kept(['Alt+ArrowLeft'], goBack), also: 'always' },
     { id: 'page.forward', label: 'Forward', ...kept(['Alt+ArrowRight'], goForward), also: 'always' },
-    { id: 'page.close_tab', label: 'Close the work tab', keys: ['Alt+W'], run: () => workOf(ui().tab) ? closeWork(ui().tab) : false },
-    { id: 'page.next_tab', label: 'Next tab of the bar', ...kept(['Ctrl+Tab'], () => nextTab(1)) },
-    { id: 'page.previous_tab', label: 'Previous tab of the bar', ...kept(['Ctrl+Shift+Tab'], () => nextTab(-1)) },
+    { id: 'page.close_tab', label: 'Close the work tab', keys: ['Alt+W'], ...fromAFieldAlt, run: () => workOf(ui().tab) ? closeWork(ui().tab) : false },
+    { id: 'page.next_tab', label: 'Next tab of the bar', ...kept(['Ctrl+Tab'], () => nextTab(1)), ...fromAField },
+    { id: 'page.previous_tab', label: 'Previous tab of the bar', ...kept(['Ctrl+Shift+Tab'], () => nextTab(-1)), ...fromAField },
   ]),
-  ...all('Go to', [...BAR_TABS.map((t, i) => ({ id: `go.${t.id}`, label: t.label, ...kept(i < 9 ? [`Alt+${i + 1}`] : [], () => goTab(t.id)) })),
+  ...all('Go to', [...BAR_TABS.map((t, i) => ({ id: `go.${t.id}`, label: t.label, ...kept(i < 9 ? [`Alt+${i + 1}`] : [], () => goTab(t.id)), ...fromAFieldAlt })),
     ...apps.all().map(a => ({ id: `go.${a.id}`, label: a.label, run: () => openApp(a.id) }))]),
   ...all('Menu', menuFor(accessNow(), isRoot()).map(m => ({ id: `menu.${m.id}`, label: m.label, keys: m.keys, run: () => m.run() }))),
   ...all('Tools and Library', tools.all().map(t => ({ id: `tool.${t.id}`, label: t.label, run: () => goTool(t.id) }))),

@@ -7,7 +7,7 @@ order: 21
 # Attributes
 
 Everything an image can be filtered by is an attribute. Some come from the image's file and never change: the model,
-LoRAs, seed, steps, CFG, sampler, scheduler and prompt. Others are given by people: the collection, tags and stars.
+LoRAs, seed, steps, CFG, sampler, scheduler and prompt. Others are given by people: the name, collection, tags and stars.
 The app also keeps a few of its own, such as when an image was generated.
 
 **Settings > Attributes** has three parts:

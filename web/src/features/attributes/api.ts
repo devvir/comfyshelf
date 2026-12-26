@@ -6,20 +6,25 @@ import { queryClient } from '../../api/queries';
 import type { components } from '../../api/schema';
 import { matchModes, type UiState } from '../../store/ui';
 import { extensionsRun } from '../../extension/run';
+import { hasLook } from './ui';
 
 export type Attribute = components['schemas']['Attribute'];
 export type AttributeType = components['schemas']['AttributeType'];
 
 const KEY = ['attributes'];
-/** The attributes, once the extensions' page code has added its look. */
+const OURS = /^(core_|custom$)/;
+/** The attributes. Those of an extension, or of a type of one, wait for its page code, which has their look; no others do. */
 const load = async () => {
-  const [got] = await Promise.all([ok(client.GET('/api/attributes')), extensionsRun()]);
+  const run = extensionsRun().catch(() => {}), got = await ok(client.GET('/api/attributes'));
+  if (got.attributes.some(a => !OURS.test(a.module) || !hasLook(a.type))) await run;
   matchModes.clear();
   for (const a of got.attributes) for (const p of a.params) if (p.mode) matchModes.set(p.name, a.key);
   return got;
 };
 export const loadAll = load;
 export const useAttributes = () => useQuery({ queryKey: KEY, queryFn: load, staleTime: Infinity }).data?.attributes;
+/** Whether they are known (or could not be read): the cards wait for it, as their captions and menus are made of them. */
+export const useAttributesRead = () => useQuery({ queryKey: KEY, queryFn: load, staleTime: Infinity }).isFetched;
 /** Once they are read. */
 export const attributesRead = () => queryClient.ensureQueryData({ queryKey: KEY, queryFn: load, staleTime: Infinity }).then(d => d.attributes);
 /** As far as they are known (loaded once the page has asked). */

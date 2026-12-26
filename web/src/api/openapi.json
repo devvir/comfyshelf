@@ -19972,6 +19972,18 @@
      },
      {
       "in": "query",
+      "name": "name",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Name",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
       "name": "enhanced",
       "required": false,
       "schema": {
@@ -20809,6 +20821,18 @@
      },
      {
       "in": "query",
+      "name": "name",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Name",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
       "name": "enhanced",
       "required": false,
       "schema": {
@@ -21434,6 +21458,18 @@
      },
      {
       "in": "query",
+      "name": "name",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Name",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
       "name": "enhanced",
       "required": false,
       "schema": {
@@ -21922,6 +21958,18 @@
         "type": "string"
        },
        "title": "Tag",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "name",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Name",
        "type": "array"
       }
      },
@@ -24863,6 +24911,18 @@
         "type": "string"
        },
        "title": "Tag",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "name",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Name",
        "type": "array"
       }
      },

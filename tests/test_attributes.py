@@ -18,10 +18,10 @@ def test_the_sidebar_is_described_as_it_is():
     from app import facets, query
     keys = [a.key for a in A.in_sidebar()]
     assert keys == ["kind", "coll", "tag", "stars", "checked", "flaws", "auto", "enhanced", "model", "lora", "sampler", "scheduler", "steps", "cfg", "seed", "made", "meta"]
-    assert facets.keys() == ["prompt", "model", "lora", "lora_strength", "sampler", "scheduler", "steps", "cfg", "seed", "dims", "checked", "flaws", "coll", "tag", "enhanced", "stars", "auto"]
+    assert facets.keys() == ["prompt", "model", "lora", "lora_strength", "sampler", "scheduler", "steps", "cfg", "seed", "dims", "checked", "flaws", "coll", "tag", "name", "enhanced", "stars", "auto"]
     # the address: every filter's list and extra value, as before
     import inspect
-    assert set(inspect.signature(query.image_filter).parameters) == {"prompt", "model", "lora", "sampler", "scheduler", "steps", "cfg", "seed", "coll", "tag",
+    assert set(inspect.signature(query.image_filter).parameters) == {"prompt", "model", "lora", "sampler", "scheduler", "steps", "cfg", "seed", "coll", "tag", "name",
                                                                      "stars", "auto", "enhanced", "seeds", "lstr", "lora_strength", "dims", "starsby", "tagmode", "made", "meta", "q", "missing", "focus", "request",
                                                                      "checked", "flaws", "flaws_mode", "kept", "queued", "trashed", "kind", "lora_mode", "like", "likeby", "likecut"}
 

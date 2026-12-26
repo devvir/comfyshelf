@@ -18,8 +18,8 @@ test('the gallery on a phone: tab bar, filters sheet, Select mode, a long press,
   await expect(page.getByRole('button', { name: /^Filters/ })).toBeVisible();
   await page.getByRole('button', { name: /^Filters/ }).click();  // the sheet
   const sheet = page.getByRole('dialog');
-  await expect(sheet.getByPlaceholder('Search prompt, path or #hash')).toBeVisible();
-  await sheet.getByPlaceholder('Search prompt, path or #hash').fill('photo');
+  await expect(sheet.getByPlaceholder('Search name, prompt, path or #hash')).toBeVisible();
+  await sheet.getByPlaceholder('Search name, prompt, path or #hash').fill('photo');
   await page.keyboard.press('Enter');
   if (await sheet.isVisible()) await sheet.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('button', { name: 'Filters (1)' })).toBeVisible();

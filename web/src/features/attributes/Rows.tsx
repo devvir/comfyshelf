@@ -8,6 +8,7 @@ import { session } from '../../store/session';
 import { Clickable, IconButton, KeyValues } from '../../ui';
 import { addToFilters } from '../gallery/actions';
 import { useAttributes, type Attribute } from './api';
+import { NAME } from './Name';
 import { textOf } from './ui';
 import { useLookOnly } from '../access/AccessGate';
 
@@ -19,10 +20,7 @@ function ToFilters({ a, value }: { a: Attribute; value: unknown }) {
     onClick={() => addToFilters(a.key, a.label, vals)} />;
 }
 
-const rowsOf = (all: Attribute[], d: Card, onPrompt: boolean) => all.filter(a => a.settable && a.show.panel && a.on_prompt === onPrompt && d.attrs?.[a.id]);
-/** The image has attributes shown in the side panel. */
-export const hasRows = (all: Attribute[], d: Card) => all.some(a => a.settable && a.show.panel && d.attrs?.[a.id]);
-
+const rowsOf = (all: Attribute[], d: Card, onPrompt: boolean) => all.filter(a => a.settable && a.show.panel && a.id !== NAME && a.on_prompt === onPrompt && d.attrs?.[a.id]);
 /** The values an image's prompt has, read when the image overrides one of them: what the override is over. */
 function usePromptValues(hash: string | null | undefined, wanted: boolean) {
   return useQuery({ queryKey: ['shared-attrs', [hash]], enabled: wanted && !!hash, staleTime: 0, retry: false,

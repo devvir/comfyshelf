@@ -90,6 +90,15 @@ function valued(attr: string, given: unknown, which: (c: Card) => boolean, own: 
   ];
 }
 
+/** A value given to these images alone, where it is shown: seen at once, and as it was when it is refused, with the reason. */
+export async function giveImages(attr: string, images: Card[], value: unknown): Promise<void> {
+  const ids = images.map(i => i.id), mine = new Set(ids);
+  try {
+    await hopeful(valued(attr, value, c => mine.has(c.id), true), () => ok(client.PUT('/api/attributes/{id}/values', { params: { path: { id: attr } }, body: { images: ids, value } })));
+  } catch (e) { toastError(e); }
+  await settle(ids);  // a card changed out of the filters stays, dimmed
+}
+
 type Valued = { attrs?: Record<string, { value?: unknown; own?: boolean }> };  // a card
 
 /** What some prompts have in common (the server's), as a field starts: the value, or Mixed. */

@@ -987,7 +987,7 @@ test('grouped, the rows follow the sort: each row placed by its edge image, a pa
 
 test('Ctrl+F goes to the open tab\'s own search; Tools has one that narrows the open tool', async ({ page }) => {
   await page.keyboard.press('Control+f');
-  await expect(page.getByPlaceholder('Search prompt, path or #hash')).toBeFocused();
+  await expect(page.getByPlaceholder('Search name, prompt, path or #hash')).toBeFocused();
   await page.getByRole('tab', { name: /^Queue/ }).click();
   await expect(page.getByPlaceholder('Filter: text, seed or #hash')).toBeVisible();  // the tab is there before the key is pressed
   await page.locator('body').click({ position: { x: 5, y: 300 } });
@@ -2441,7 +2441,7 @@ test("an image's artifacts: what its job kept on the way, in the side panel, eac
     await expect(own.getByRole('button', { name: "Copy the file's hash" })).toBeVisible();
     await own.getByRole('button', { name: 'Add to gallery' }).click();  // now an image like any other: in the side panel
     await expect(own).toHaveCount(0);
-    await expect(panel.getByText(artifact.sha256.slice(0, 16))).toHaveCount(0);  // (its File group is closed until opened)
+    await expect(panel.locator('[data-name]')).toContainText(artifact.sha256.slice(0, 16));  // its name, until it has one
     const found = await (await request.get('/api/images', { params: { q: artifact.sha256, meta: 'all' } })).json();
     expect(found.items.length).toBe(2);  // found by its hash: itself, and the image it is an artifact of
     await request.post('/api/images/delete', { data: { items: found.items.filter((x: { id: number }) => x.id !== made.id).map((x: { id: number; v: string }) => ({ id: x.id, v: x.v })), for_good: true } });
@@ -3234,6 +3234,19 @@ for (const grouped of [false, true]) test(`the gallery keeps its order through a
   if (grouped) { await page.getByLabel('Group by').first().click(); await page.getByRole('option', { name: 'none', exact: true }).click(); }
 });
 
+test('the attributes slow to come: Ctrl+F works meanwhile, and the cards come whole, with every entry in their menu', async ({ page }) => {
+  await page.route('**/api/attributes', async r => { await new Promise(done => setTimeout(done, 1500)); await r.continue(); });
+  await page.goto('about:blank'); await page.goto('/');
+  const search = page.getByPlaceholder('Search name, prompt, path or #hash');
+  await expect(search).toBeVisible();
+  await expect(cards(page)).toHaveCount(0);
+  await page.keyboard.press('Control+f');
+  await expect(search).toBeFocused();
+  await cards(page).first().click({ button: 'right' });
+  await expect(menu(page).getByText('Attributes...')).toBeVisible();
+  await page.keyboard.press('Escape');
+});
+
 test('the gallery draws only the cards near the view, and keeps every place while scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 320 });
   const all = page.locator('[data-gallery] [data-i]'), drawn = page.locator('[data-gallery] [role=option][data-i]');
@@ -3654,7 +3667,7 @@ test('top: jobs picked in the queue order, then sorted over several pages, go to
 test('gallery tabs: a new one is a copy, shown arriving; each keeps its own search and order; Back returns to the tab before', async ({ page }) => {
   const strip = page.getByRole('tablist', { name: 'Gallery tabs' });
   const tabs = strip.getByRole('tab');
-  const search = page.getByPlaceholder('Search prompt, path or #hash');
+  const search = page.getByPlaceholder('Search name, prompt, path or #hash');
   const direction = page.getByRole('button', { name: /^Sort direction/ });
   await expect(tabs).toHaveCount(1);
   await expect(strip.getByRole('button', { name: /^Close/ })).toHaveCount(0);  // the last tab is not closed

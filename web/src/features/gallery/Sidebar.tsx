@@ -17,7 +17,7 @@ function Search() {
   const [v, setV] = useState(q);
   useEffect(() => setV(q), [q]);
   const apply = useDebouncedCallback((x: string) => set({ q: x.trim() }), 300);
-  return <TextField data-find="gallery" placeholder="Search prompt, path or #hash" value={v} onChange={x => { setV(x); apply(x); }} />;
+  return <TextField data-find="gallery" placeholder="Search name, prompt, path or #hash" value={v} onChange={x => { setV(x); apply(x); }} />;
 }
 
 export function Sidebar() {
@@ -44,7 +44,7 @@ export function Sidebar() {
     if (pruned.length) { u.set({ f }); toast(`The ${pruned.join(', ')} filter was cleared because no ${shownWord(u.p.kind)} match.`); }
   }, [F]);  // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!F || !attrs) return <aside className={s.side} />;
+  if (!F || !attrs) return <aside className={s.side}><Search /></aside>;  // the search needs nothing read: Ctrl+F finds it from the start
   for (const a of attrs) if (!away(a) && F.values[a.key]) last.current[a.key] = F.values[a.key];
   const filter = (a: (typeof attrs)[number]) => {
     if (!away(a)) return <FilterOf key={a.id} a={a} F={F} />;

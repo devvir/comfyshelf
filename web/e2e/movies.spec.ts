@@ -252,3 +252,28 @@ test('a language model server writes the scenes: its words are shown as they com
     server.closeAllConnections(); server.close();
   }
 });
+
+test('Ctrl+Tab and Alt+W leave a movie while its story is being typed; what was typed is there on coming back', async ({ page, request }) => {
+  await page.addInitScript(() => {  // the installed app, which gets Ctrl+Tab (a browser keeps it)
+    const real = window.matchMedia.bind(window);
+    window.matchMedia = (q: string) => q.includes('display-mode: standalone') ? { ...real(q), matches: true, media: q } as MediaQueryList : real(q);
+  });
+  const m = await (await request.post('/api/x/movies/movies', { data: { title: 'Keys' } })).json();
+  try {
+    await page.goto(`/#tab=movies%2F${m.id}`);
+    const story = page.getByLabel('Story', { exact: true }), on = page.locator('header [role=tab][aria-selected=true]');
+    await story.fill('Two teachers cross.');
+    await page.keyboard.press('Control+Shift+Tab');
+    await expect(on).toContainText('Explore');
+    await page.keyboard.press('Control+Tab');
+    await expect(on).toContainText('Keys');
+    await expect(story).toHaveValue('Two teachers cross.');
+    await story.click();
+    await page.keyboard.press('Control+Tab');
+    await expect(on).toContainText('Start');
+    await page.keyboard.press('Control+Shift+Tab');
+    await story.click();
+    await page.keyboard.press('Alt+w');
+    await expect(page.getByRole('tab', { name: 'Keys' })).toHaveCount(0);
+  } finally { await request.delete(`/api/x/movies/movies/${m.id}`); }
+});

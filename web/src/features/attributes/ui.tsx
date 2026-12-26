@@ -51,6 +51,9 @@ export function register(x: TypeUI | ModuleUI) {
   else if ('module' in x && x.module) modules[x.module] = { ...modules[x.module], ...x, filters: { ...modules[x.module]?.filters, ...x.filters }, texts: { ...modules[x.module]?.texts, ...x.texts } };
 }
 
+/** Whether the page has a look for a type (an extension's comes with its page code). */
+export const hasLook = (type: string) => type in types;
+
 const NONE = { items: [], total: 0 };
 
 /** An attribute's filter in the sidebar: its module's own, else its type's (none: not shown). */

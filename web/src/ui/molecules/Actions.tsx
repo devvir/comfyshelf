@@ -65,18 +65,20 @@ export function InlineEdit({ value, save, placeholder, label, named, suggestions
 }
 
 /** A title as text that a double click turns into a field to rename it, as ComfyUI's canvas does: Enter or leaving
- *  the field renames, Escape leaves it as it was; an empty or unchanged name changes nothing. The keys typed stay in
- *  the field (the canvas around it does not see them). */
-export function TitleEdit({ value, rename, label, className, fieldClassName, title, ...rest }: {
-  value: string; rename: (v: string) => void; label: string; className?: string; fieldClassName?: string; title?: string;
+ *  the field renames, Escape leaves it as it was; an unchanged name changes nothing, nor does an empty one. The keys
+ *  typed stay in the field (the canvas around it does not see them). unnamed: what is shown while there is no name; the
+ *  name can then be emptied, which takes it away. button: an edit button beside it, which says this. */
+export function TitleEdit({ value, rename, label, className, fieldClassName, title, unnamed, button, maxLength, ...rest }: {
+  value: string; rename: (v: string) => void; label: string; className?: string; fieldClassName?: string; title?: string; unnamed?: React.ReactNode; button?: string; maxLength?: number;
   [data: `data-${string}`]: unknown }) {
   const [naming, setNaming] = useState(false);
-  const done = (t: string) => { setNaming(false); const v = t.trim(); if (v && v !== value) rename(v); };
+  const done = (t: string) => { setNaming(false); const v = t.trim(); if ((v || unnamed != null) && v !== value) rename(v); };
   return naming
-    ? <input className={fieldClassName} aria-label={label} defaultValue={value} autoFocus onFocus={e => e.currentTarget.select()}
+    ? <input className={fieldClassName ?? s.naming} aria-label={label} defaultValue={value} maxLength={maxLength} autoFocus onFocus={e => e.currentTarget.select()}
         onBlur={e => done(e.currentTarget.value)}
         onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') done(e.currentTarget.value); if (e.key === 'Escape') setNaming(false); }} />
-    : <span className={className} title={title} {...rest} onDoubleClick={() => setNaming(true)}>{value}</span>;
+    : <><span className={className} title={title} {...rest} onDoubleClick={() => setNaming(true)}>{value || unnamed}</span>
+      {button && <IconButton icon="edit" iconSize={14} size={22} label={button} onClick={() => setNaming(true)} />}</>;
 }
 
 /** A download link; when its file name says nothing (diffusion_pytorch_model.safetensors), what to save it as, and where. */

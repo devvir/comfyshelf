@@ -26,7 +26,7 @@ export interface Command {
   also?: 'typing' | 'always';
 }
 
-const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+export const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 const NAMES: Record<string, string> = { ' ': 'Space' };
 const ALONE = /^(Control|Shift|Alt|AltGraph|Meta|OS|CapsLock|NumLock|Dead|Process|Unidentified|Escape|Tab)$/;
 

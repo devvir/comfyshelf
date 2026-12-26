@@ -80,6 +80,7 @@ class Filter:
 
     def where(self) -> tuple[str, list]:
         from .. import users
+        from .modules import core_name
         w, a = ["profile = ?"], [users.profile_id()]  # the request's space
         for attr in attributes.all():
             if not attributes.applies(attr, self.kind):  # (its values stay picked for when that kind is listed again)
@@ -98,6 +99,7 @@ class Filter:
             if not m or not (m.group(1) or len(m.group(2)) >= SURELY):  # (a few hex letters may be a word too)
                 ways.append(("fold(positive) LIKE ? OR fold(negative) LIKE ? OR fold(path) LIKE ?",  # in any case, accented letters too
                              [matching.like(q)] * 3))  # "out/dre": the parts of a path (matching.py)
+                ways.append(core_name.named(matching.like(q)))
             w.append("(" + " OR ".join(sql for sql, _ in ways) + ")")
             a += [v for _, vals in ways for v in vals]
         if self.focus:

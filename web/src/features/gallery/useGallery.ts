@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { create } from 'zustand';
 import { localPages, queryClient, useImages, usePref, usePromptNav } from '../../api/queries';
+import { useAttributesRead } from '../attributes/api';
 import { lastGallery, listKey, useLastGallery } from './last';
 import type { Card, NavPrompt } from '../../api/types';
 import { filterQuery, listQuery, listSig, focusOn, useUi } from '../../store/ui';
@@ -111,12 +112,13 @@ export function useGallery() {
   // view of rated ones) and the list read again without it: the panel moves on to the image after it, as it does
   // when its image is deleted, or to the one before when it was the last. (Left as it was, the panel's keys found
   // no such card and went to the first of the page.)
+  const ready = useAttributesRead();  // the cards are shown whole: drawn before, their captions grew under the pointer, and their menus lacked entries
   const stale = useSession(x => x.stale), left = useRef(stale);
   if (stale.size) left.current = stale;
   useEffect(() => {
     // the list could not be read (the server refused it): the cards shown stay, and the gallery says why (GalleryView);
     // published empty, they would read as a library with nothing in it
-    if (images.error && !images.data) return;
+    if (!ready || images.error && !images.data) return;
     const before = useGalleryPage.getState().items, ss = session(), cur = ss.current;
     if (ss.detail?.kind === 'current' && cur != null && left.current.has(cur) && !read.some(x => x.id === cur)) {
       const still = new Set(read.map(x => x.id)), i = before.findIndex(x => x.id === cur);
@@ -138,14 +140,14 @@ export function useGallery() {
         requestAnimationFrame(() => document.querySelector(`[data-gallery] [data-i="${galleryItems().findIndex(x => x.id === to.id)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
       }
     }
-  }, [read, total, pages, list, images.isPlaceholderData, images.error]);  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready, read, total, pages, list, images.isPlaceholderData, images.error]);  // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { useGalleryPage.setState({ nav: navList }); }, [navList]);
   const shown = useGalleryPage();
   return { items: shown.items, total: shown.total, pages: shown.pages, rows: !!rows, navList, focus, page, size,
     // loading: something else is being listed (filters, order, page), and the old cards stand in until it comes.
     // A refresh of the same list (new images, a change elsewhere) reads quietly: the cards stay usable meanwhile
     // (a page worked out here from the one before is what will be listed: not dimmed while the server confirms it)
-    loading: !valid || nav.isPlaceholderData || (images.isPlaceholderData && !(images.data && localPages.has(images.data))) || (images.isPending && images.fetchStatus === 'fetching'),
+    loading: !valid || !ready || nav.isPlaceholderData || (images.isPlaceholderData && !(images.data && localPages.has(images.data))) || (images.isPending && images.fetchStatus === 'fetching'),
     // confirming: the page shown was worked out here (cards taken away at once); the server's answer is on its way
     confirming: images.isPlaceholderData && !!images.data && localPages.has(images.data),
     error: nav.error || images.error };

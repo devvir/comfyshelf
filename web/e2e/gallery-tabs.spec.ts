@@ -13,7 +13,7 @@ test.beforeEach(async ({ page }) => {
 const strip = (page: Page) => page.getByRole('tablist', { name: 'Gallery tabs' });
 const tabs = (page: Page) => strip(page).getByRole('tab');
 const menu = (page: Page) => page.getByRole('menu').first();
-const search = (page: Page) => page.getByPlaceholder('Search prompt, path or #hash');
+const search = (page: Page) => page.getByPlaceholder('Search name, prompt, path or #hash');
 
 test("a tab's menu: Rename keeps the name given whatever it shows, until Name by what it shows", async ({ page }) => {
   await expect(tabs(page).first()).toHaveText(/All images/);

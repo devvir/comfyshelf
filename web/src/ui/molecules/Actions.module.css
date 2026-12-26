@@ -1,4 +1,6 @@
 .saved { border-color: var(--cs-acc) !important; }
+/* a name being typed where it is read (TitleEdit) */
+.naming { width: 100%; min-width: 0; font: inherit; color: inherit; background: #10141a; border: 1px solid var(--cs-acc); border-radius: 4px; padding: 0 6px; height: 22px; box-sizing: border-box; display: block; }
 .kv { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 4px 10px; font-size: 13px; margin: 8px 0 12px; }
 .kv dt { color: var(--cs-muted); }
 .kv dd { margin: 0; font-family: var(--cs-mono); overflow-wrap: anywhere; white-space: pre-line; }

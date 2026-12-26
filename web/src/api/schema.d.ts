@@ -12984,6 +12984,7 @@ export interface operations {
                 flaws?: string[];
                 coll?: string[];
                 tag?: string[];
+                name?: string[];
                 enhanced?: string[];
                 stars?: string[];
                 auto?: string[];
@@ -13231,6 +13232,7 @@ export interface operations {
                 flaws?: string[];
                 coll?: string[];
                 tag?: string[];
+                name?: string[];
                 enhanced?: string[];
                 stars?: string[];
                 auto?: string[];
@@ -13428,6 +13430,7 @@ export interface operations {
                 flaws?: string[];
                 coll?: string[];
                 tag?: string[];
+                name?: string[];
                 enhanced?: string[];
                 stars?: string[];
                 auto?: string[];
@@ -13559,6 +13562,7 @@ export interface operations {
                 flaws?: string[];
                 coll?: string[];
                 tag?: string[];
+                name?: string[];
                 enhanced?: string[];
                 stars?: string[];
                 auto?: string[];
@@ -15723,6 +15727,7 @@ export interface operations {
                 flaws?: string[];
                 coll?: string[];
                 tag?: string[];
+                name?: string[];
                 enhanced?: string[];
                 stars?: string[];
                 auto?: string[];

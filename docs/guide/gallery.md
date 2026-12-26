@@ -172,12 +172,24 @@ any piece of its part. `out/dre` finds `outdoors/dresses`, and also `outdoors/su
 The filter lists also match letters typed in order, such as `odrs` for `outdoors`, after every closer match. The
 closest match is listed first, and Enter takes it.
 
+## Names
+
+An image or a video can have a name of its own. **Name** is the first row under **Attributes** in the side panel. It shows
+the file's hash until you give it one: double-click it, or click the pencil beside it. Empty the name to take it away.
+
+A name is only yours to read. Several files can have the same one, and the hash is still what tells them apart. The file
+on the disk is not renamed. To name several files at once, select them and choose **Attributes...**.
+
+The search box finds a file by any part of its name, and lists every file with that name. **Name** is also in the **Sort**
+list.
+
 ## Prompts
 
 Every prompt has a short hash. The side panel shows the hash of the image's prompt. Click the hash to see that
 prompt's images, or type a hash in the search box.
 
-The search box also takes the hash of a file. The side panel lists it as **sha256**, under the file's details. Type or
+The search box also takes the hash of a file. The side panel lists it as **sha256**, under **File**, and
+as the name of a file that has none. Type or
 paste all of it, or six characters or more from its start, and the image or video is found whatever its name. The
 results that keep that file as an artifact are listed too.
 

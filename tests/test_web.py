@@ -2476,7 +2476,7 @@ def test_the_gallery_sorts_by_any_attribute_that_can_in_both_directions():
         attrs = {a["id"]: a for a in c.get("/api/attributes").json()["attributes"]}
         # the Sort list: what each attribute says of itself (its place, its heading); others can still be sorted by in the address
         listed = sorted((a["show"]["sort"], a["show"]["sort_group"] or "", a["label"]) for a in attrs.values() if a["sorts"])
-        assert [x[2] for x in listed if not x[1]] == ["Generated", "Dimensions", "Collection", "Prompt", "Model", "LoRA"]
+        assert [x[2] for x in listed if not x[1]] == ["Generated", "Dimensions", "Name", "Collection", "Prompt", "Model", "LoRA"]
         assert [x[2] for x in listed if x[1] == "Sampling"] == ["CFG", "Denoise", "Sampler", "Scheduler", "Seed", "Steps"]
         assert not any(attrs[k]["sorts"] for k in ("stars", "tags", "lora_strength", "checked", "flaws", "enhanced"))
         page = lambda **p: c.get("/api/images", params={"limit": 200, "meta": "with", **p}).json()["items"]
@@ -2750,6 +2750,26 @@ def test_the_gallery_search_ignores_case_also_of_accented_letters():
         total = lambda q: c.get("/api/images", params={"q": q, "seed": [771201], "meta": "with"}).json()["total"]  # noqa: E731
         assert [total(q) for q in ("niña", "NIÑA", "café", "CAFÉ", "Luz Cálida", "ACCENTS/N1", "playa")] == [1, 1, 1, 1, 1, 1, 0]
         assert c.get("/api/facets/prompt", params={"q": "NIÑA EN UN CAFÉ"}).json()["total"] == 1
+
+
+def test_a_file_has_a_name_that_the_search_finds_and_that_others_may_have_too():
+    """A friendly name, in the place of its hash: found by any part, in any case; nothing says it must be one file's."""
+    import app.web as web
+    from tests.samples import graph, write_png
+    with TestClient(web.app) as c:
+        for i in range(3):
+            write_png(TMP / "images" / "named" / f"m{i}.png", graph(seed=771300 + i, scene="A plain wall"))
+        c.post("/api/jobs/scan"); _wait(c)
+        get = lambda **q: c.get("/api/images", params={"seed": [771300, 771301, 771302], "meta": "with", **q}).json()["items"]  # noqa: E731
+        ids = [x["id"] for x in get(sort="seed", desc=False)]
+        give = lambda which, v: c.put("/api/attributes/name/values", json={"images": which, "value": v}).status_code  # noqa: E731
+        assert give(ids[:2], "  La   Niña del pasillo ") == 200 and give(ids[2:], "Movie 12") == 200
+        found = lambda q: sorted(x["id"] for x in get(q=q))  # noqa: E731
+        assert [found(q) for q in ("la niña", "PASILLO", "movie 1", "mov", "nobody")] == [ids[:2], ids[:2], ids[2:], ids[2:], []]
+        d = c.get(f"/api/images/{ids[0]}").json()
+        assert d["attrs"]["name"]["value"] == "La Niña del pasillo" and found(d["sha256"][:20]) == [ids[0]]  # the hash still finds the one file
+        assert [x["id"] for x in get(sort="name", desc=False)] == [*ids[:2], ids[2]] or [x["id"] for x in get(sort="name", desc=False)] == [ids[1], ids[0], ids[2]]
+        assert give(ids[:1], None) == 200 and found("pasillo") == [ids[1]] and c.get(f"/api/images/{ids[0]}").json()["attrs"]["name"]["value"] is None
 
 
 def test_waiting_jobs_are_read_for_the_gallery_only_when_asked():

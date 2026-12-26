@@ -57,6 +57,10 @@ def test_the_page_asks_by_name_or_as_written(here):
     from fastapi.testclient import TestClient
 
     import app.web as web
+    from app import context, db, prefs
+    db._local.__dict__.clear()
+    db.init(context.settings.db_path)
+    prefs.forget()
     with TestClient(web.app) as c:
         assert c.post("/api/needs", json={"of": ["movies:writing"]}).json() == {"missing": [], "unknown": None}
         del here["text_encoders/qwen_3_4b.safetensors"]
