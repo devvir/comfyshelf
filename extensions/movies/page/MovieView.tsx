@@ -1,7 +1,8 @@
-// One movie: who is in it and the story on one side, its scenes on the other. What is written is saved as it is typed.
+// One movie: who is in it, the story, and its scenes, each scrolling by itself. The story has the page until there are
+// scenes, then they share it, as the divider between them says. What is written is saved as it is typed.
 // Queue makes the scenes that are new or changed, each a job of its own, and they are joined once all are there.
-import { useEffect, useState } from 'react';
-import { asked, Button, Dialog, DialogBody, Dropdown, errorText, FormGrid, FormRow, Group, Hint, KeepOriginal, panel, QueueButton, TabView, TemplateMemory, TemplateSettings, TextField, Toggle, toast, useTemplate, type Queued } from 'comfyshelf';
+import { useEffect, useRef, useState } from 'react';
+import { asked, Button, Dialog, DialogBody, Dropdown, errorText, FormGrid, FormRow, Group, Hint, KeepOriginal, panel, QueueButton, Resizer, TabView, TemplateMemory, TemplateSettings, TextArea, TextField, Toggle, toast, useTemplate, type Queued } from 'comfyshelf';
 import { Cast } from './Cast';
 import { nameOf, useMovie, useWays, wayOf, type Writing } from './movies';
 import { Scenes } from './Scenes';
@@ -16,11 +17,17 @@ export function MovieView({ id, rename, home }: { id: number; rename: (title: st
   return <Written w={w} movie={w.movie} home={home} />;
 }
 
+const STORY = 34, KEPT = 'comfyshelf.movies.story';  // the story's share of the page beside its scenes, in %, as left on this device
+function useStoryShare() {
+  const [share, set] = useState(() => { try { return Number(localStorage.getItem(KEPT)) || STORY; } catch { return STORY; } });
+  return [share, (v: number) => { set(v); try { localStorage.setItem(KEPT, String(v)); } catch { /* not kept */ } }] as const;
+}
+
 function Written({ w, movie, home }: { w: Writing; movie: Movie; home: () => void }) {
   const draft = w.draft!, ways = useWays(), [settings, setSettings] = useState(false), [busy, setBusy] = useState(false);
   const pictures = draft.cast.flatMap(m => m.picture != null && m.thumb ? [m.picture] : []);
   const form = useTemplate(draft.path, pictures[0] ?? null, movie.settings), changed = JSON.stringify(form.changed);
-  const { change } = w;
+  const { change } = w, page = useRef<HTMLDivElement>(null), [share, setShare] = useStoryShare(), split = draft.scenes.length > 0;
   useEffect(() => { if (changed !== JSON.stringify(draft.settings) && form.data) change({ settings: JSON.parse(changed) as Record<string, unknown> }); }, [changed]);  // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (ways.length && !ways.some(t => t.path === draft.path)) change({ path: ways[0].path }); }, [ways, draft.path, change]);
   const n = movie.to_make, missing = form.missing?.length;
@@ -37,7 +44,7 @@ function Written({ w, movie, home }: { w: Writing; movie: Movie; home: () => voi
     : missing ? <span className="warn">Model files are missing</span> : movie.joining ? 'The scenes are being joined'
     : wrong ? wrong : !movie.scenes.length ? '' : movie.scenes.length < 2 ? 'Joined from two scenes on' : n ? '' : movie.scenes.some(x => x.state !== 'done') ? 'Being made' : 'Made';
   const longest = Math.max(5, ...movie.scenes.map(x => x.seconds));
-  return <TabView keep={`movie-${movie.id}`} tools={<>
+  return <TabView flush tools={<>
     <Button size="compact-sm" onClick={home}>All movies</Button>
     <TextField className={s.title} size="xs" value={draft.title} onChange={v => change({ title: v })} placeholder="Untitled movie" aria-label="Title" />
     <span className={s.status} data-status>{says}</span>
@@ -46,9 +53,14 @@ function Written({ w, movie, home }: { w: Writing; movie: Movie; home: () => voi
     <Button size="compact-sm" onClick={() => setSettings(true)}>Settings...</Button>
     <QueueButton label={n ? `Queue ${n}` : 'Queue'} busy={busy} disabled={!n || !!missing || !!movie.writing} onQueue={f => void make(f)} />
   </>}>
-    <div className={s.fits}><div className={s.page}>
-      <div className={s.side}><Cast w={w} there={new Set(movie.scenes.flatMap(x => x.who))} /><Story w={w} /></div>
-      <Scenes w={w} onAgain={x => void make(false, [x])} />
+    <div className={s.fits}><div ref={page} className={s.page} data-alone={!split || undefined} style={{ '--story': `${share}%` } as React.CSSProperties}>
+      <div className={s.side}><Cast w={w} there={new Set(movie.scenes.flatMap(x => x.who))} />
+        <label className={s.look}><span>In every scene</span>
+          <TextArea minRows={2} maxRows={8} value={draft.look} onChange={v => change({ look: v })} placeholder="35mm film, warm light, muted colours." aria-label="In every scene" /></label></div>
+      <Story w={w} />
+      {split && <Resizer className={s.divider} label="Resize the story" sign={1} reset={innerWidth * STORY / 100} get={() => page.current?.querySelector<HTMLElement>('[data-story]')?.offsetWidth ?? 0}
+        set={px => { const whole = page.current?.offsetWidth; if (whole) setShare(Math.max(15, Math.min(65, px / whole * 100))); }} />}
+      {split && <Scenes w={w} onAgain={x => void make(false, [x])} />}
     </div></div>
     <Dialog opened={settings} onClose={() => setSettings(false)} title="Movie settings" size={620}>
       <DialogBody><FormGrid>

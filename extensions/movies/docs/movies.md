@@ -9,7 +9,7 @@ order: 13
 **Movies** turns a story in your own words into a movie. You say who is in it and give each a picture. The story becomes
 scenes, each scene is made as a video with its sound, and the scenes are joined.
 
-![A movie, with its cast and story on the left and its scenes on the right](images/movies.webp)
+![A movie: its cast, its story and its scenes side by side](images/movies.webp)
 
 ## Make a movie
 
@@ -19,6 +19,7 @@ scenes, each scene is made as a video with its sound, and the scenes are joined.
 3. Write the **story**, in any language, and press **Write the scenes**. You can also write the scenes yourself.
 4. Read the scenes, change what you like, and press **Queue**.
 
+The story has the page until there are scenes, then the two share it. Drag the line between them to give either more room.
 What you write is saved as you type. Each movie has a tab of its own beside ComfyShelf's, and **All movies** lists them.
 
 ## The cast

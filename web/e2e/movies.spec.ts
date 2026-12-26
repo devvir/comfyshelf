@@ -27,7 +27,7 @@ test('a movie: begun from pictures, written by name, queued a job a scene, and f
     await cast.nth(0).getByLabel('What Paula is').fill('woman');
     await cast.nth(1).getByLabel('What George is').fill('man');
     // a scene of two shots, by name; the model reads what the names stand for, and when each shot starts
-    await page.getByRole('button', { name: 'Add scene' }).click();
+    await page.getByRole('button', { name: 'Add a scene by hand' }).click();
     const one = page.locator('[data-scene="1"]');
     await one.getByLabel('Scene 1, shot 1').fill('Wide shot. Paula looks at George.');
     await one.getByRole('button', { name: 'Add shot' }).click();
@@ -106,5 +106,34 @@ test('a scene that has its video shows it in the side panel, and the movie is op
     await page.getByRole('button', { name: "Scene 1's video" }).click();
     await expect(page.getByRole('complementary', { name: 'Details' })).toContainText('Full graph');
     await expect(page.locator('[data-scene="1"]')).toBeVisible();
+  } finally { await request.delete(`/api/x/movies/movies/${m.id}`); }
+});
+
+test('the story has the page until there are scenes, then shares it with them; a divider says how much, and is kept', async ({ page, request }) => {
+  await page.setViewportSize({ width: 2000, height: 1000 });
+  const m = await (await request.post('/api/x/movies/movies', { data: { title: 'Room' } })).json();
+  const size = async (of: import('@playwright/test').Locator) => (await of.boundingBox())!;
+  try {
+    await page.goto(`/#tab=movies%2F${m.id}`);
+    const story = page.getByLabel('Story', { exact: true });
+    await expect(story).toBeVisible();
+    const alone = await size(story);
+    expect(alone.width).toBeGreaterThan(1500);
+    expect(alone.height).toBeGreaterThan(700);
+    await page.getByRole('button', { name: 'Add a scene by hand' }).click();
+    const shot = page.getByLabel('Scene 1, shot 1');
+    await shot.fill('Wide shot. Paula and George sit at a table by the window, and the rain runs down the glass while neither of them says anything at all for a long time.');
+    const shared = await size(story), before = await size(shot);
+    expect(shared.width).toBeLessThan(800);
+    expect(shared.height).toBeGreaterThan(700);
+    // the divider dragged to the right: the story wider, and a shot that breaks into more lines shows all of them
+    const divider = page.getByRole('separator', { name: 'Resize the story' }), at = await size(divider);
+    await page.mouse.move(at.x + 3, 500); await page.mouse.down(); await page.mouse.move(at.x + 500, 500, { steps: 4 }); await page.mouse.up();
+    await expect.poll(async () => (await size(story)).width).toBeGreaterThan(shared.width + 400);
+    await expect.poll(async () => (await size(shot)).height).toBeGreaterThan(before.height);
+    expect(await shot.evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+    const wide = (await size(story)).width;
+    await page.reload();
+    await expect.poll(async () => Math.round((await size(story)).width / 10)).toBe(Math.round(wide / 10));
   } finally { await request.delete(`/api/x/movies/movies/${m.id}`); }
 });

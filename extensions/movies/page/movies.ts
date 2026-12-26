@@ -93,6 +93,15 @@ export function useMovie(id: number) {
     timer.current = setTimeout(() => void save(), WAIT);
   }, [save, show]);
   useEffect(() => () => { void save(); }, [save]);  // left before the last change was saved
+  useEffect(() => {  // the browser's tab closed or loaded again before it was: sent all the same, with nobody left to hear the answer
+    const last = () => {
+      if (!dirty.current || !now.current || saving.current) return;
+      dirty.current = false;
+      void fetch(moviePath(id), { method: 'PUT', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...sent(now.current), rev: rev.current }) });
+    };
+    addEventListener('pagehide', last);
+    return () => removeEventListener('pagehide', last);
+  }, [id]);
 
   /** Asked of the movie once what is written is saved. Its answer is the movie. */
   const ask = useCallback(async <T,>(method: 'POST' | 'DELETE', what: string, body?: unknown, movie: (r: T) => Movie = r => r as unknown as Movie): Promise<T | null> => {

@@ -9,14 +9,12 @@ import s from './Movie.module.css';
 const STATE: Record<string, string> = { adding: 'Adding to the queue', waiting: 'Waiting', running: 'Being made', done: 'Done', failed: 'Failed', none: 'Not made' };
 
 export function Scenes({ w, onAgain }: { w: Writing; onAgain: (id: number) => void }) {
-  const { draft, change, movie } = w, { scenes, look } = draft!, saved = new Map(movie?.scenes.map(x => [x.id, x]));
+  const { draft, change, movie } = w, { scenes } = draft!, saved = new Map(movie?.scenes.map(x => [x.id, x]));
   const total = movie?.scenes.reduce((a, x) => a + x.seconds, 0) ?? 0;
   const order = useSortable(scenes.map(x => x.key), keys => change(d => ({ ...d, scenes: keys.flatMap(k => d.scenes.find(x => x.key === k) ?? []) })));
   const set = (key: string, f: (x: DraftScene) => DraftScene | DraftScene[]) => change(d => ({ ...d, scenes: d.scenes.flatMap(x => x.key === key ? f(x) : x) }));
-  return <section className={s.part}>
+  return <section className={s.right}>
     <header className={s.head}><h3>{scenes.length || ''} {counted(scenes.length, 'Scene')}</h3><span className="muted">{total ? dur(total) : ''}</span></header>
-    <label className={s.look}><span>In every scene</span>
-      <TextArea minRows={1} maxRows={5} value={look} onChange={v => change({ look: v })} placeholder="35mm film, warm light, muted colours." aria-label="In every scene" /></label>
     <ol className={s.scenes}>{order.ids.map((key, i) => { const x = scenes.find(y => y.key === key); return x && <Scene key={key} at={i + 1} x={x} was={x.id != null ? saved.get(x.id) : undefined} cast={draft!.cast} rows={order.row(key)}
       busy={!!movie?.writing && (movie.writing.scene == null || movie.writing.scene === x.id)} locked={!!movie?.writing} handle={<SortHandle {...order.handle(key, `Move scene ${i + 1}`)} />}
       set={f => set(key, f)} onRemove={() => change(d => ({ ...d, scenes: d.scenes.filter(y => y.key !== key) }))} onAgain={onAgain}
