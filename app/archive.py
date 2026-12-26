@@ -462,13 +462,42 @@ def from_archive(c, graph: dict) -> list[str]:
     return out
 
 
-def used(c, graph: dict) -> list[str]:
+def used(c, graph: dict, job_id: str | None = None) -> list[str]:
     """The models a job sent to an engine loads from the archive: asked to be restored, as models used now. A put:
-    the job does not wait for it."""
+    the job does not wait for it. The copy waits for the job to have loaded them (loaded): two readers at once
+    would have a rotating drive go back and forth, and once the engine has read a file the copy finds most of it
+    in the machine's memory."""
     out = from_archive(c, graph)
     if out:
+        for rel in out if job_id else ():
+            _loading.setdefault(rel, job_id)
         ask(c, out, RESTORE, why="used")
     return out
+
+
+_loading: dict[str, str] = {}  # a stored model an engine is reading: the job that loads it (its restore waits for that)
+
+
+def loaded(job_id: str) -> None:
+    """A job has its models in memory (its first step was made), or ended: the copies that waited for it go."""
+    mine = [rel for rel, j in _loading.items() if j == job_id]
+    for rel in mine:
+        _loading.pop(rel, None)
+    if mine:
+        _wake()
+
+
+def _being_loaded(c, rel: str) -> bool:
+    """Whether a restore still waits for the job that loads the file. A job no longer running does not hold it
+    (its end was not heard: the server started again, say)."""
+    job = _loading.get(rel)
+    if job is None:
+        return False
+    from .states import JOB
+    if c.execute("SELECT 1 FROM queue WHERE id = ? AND state IN (?, ?)", (job, JOB.WAITING, JOB.RUNNING)).fetchone():
+        return True
+    _loading.pop(rel, None)
+    return False
 
 
 def hold(c, job_id: str, rels: list[str]) -> None:
@@ -539,6 +568,8 @@ def work() -> None:
     for r in c.execute("SELECT rel, action FROM model_moves WHERE error IS NULL ORDER BY action = 'copy', asked_at").fetchall():
         if not reachable():  # the drive went away during the round: the rest wait
             return
+        if r["action"] == RESTORE and _being_loaded(c, r["rel"]):
+            continue  # an engine is reading it from the store: copied once that job has it in memory
         moved = None
         try:
             {ARCHIVE: _archive, RESTORE: _restore, COPY: _copy_in}[r["action"]](c, r["rel"])

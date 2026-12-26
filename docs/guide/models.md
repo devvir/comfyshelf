@@ -48,8 +48,9 @@ again.
 
 **Where models load from.** ComfyUI lists every folder, mains first. A model in two folders loads from the main. A
 model in the archive or backup is never missing while its drive is mounted. A job that needs one loads it from there,
-which takes longer, and the window that queues it says so. Once the job is sent, the model is copied back to a main
-in the background, so the next job loads it quickly.
+which takes longer, and the window that queues it says so. Once the job has loaded the model, the model is copied
+back to a main in the background, so the next job loads it quickly. The copy waits for the job, so the drive is
+never read twice at once.
 
 **Downloads.** New downloads go to the first main that is under its max size, or to the main chosen in **Downloads
 go to**. When the chosen folder cannot be reached, they go to the first main with room. A model that any main already

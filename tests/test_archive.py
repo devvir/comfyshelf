@@ -322,6 +322,31 @@ def test_a_model_loaded_from_the_archive_is_restored_after_without_holding_the_j
     assert (models / REL).exists() and archive.used(c, graph) == []  # in the models folder now: nothing more to bring
 
 
+def test_a_model_an_engine_is_loading_from_the_store_is_copied_back_only_once_the_job_has_it(arch):
+    """Two readers at once would have a rotating drive go back and forth: the copy waits for the job's first step
+    (or its end), and does not wait for a job that is gone."""
+    c, models, where, told = arch
+    _mount(where)
+    _put(where / REL)
+    archive.work()
+    from app import jobqueue
+    graph = {"1": {"class_type": "UNETLoader", "inputs": {"unet_name": "Wan/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors"}}}
+    job = jobqueue.add(c, graph)
+    job = job if isinstance(job, str) else c.execute("SELECT id FROM queue ORDER BY rowid DESC LIMIT 1").fetchone()[0]
+    assert archive.used(c, graph, job) == [REL]
+    archive.work()
+    assert not (models / REL).exists() and archive.state(c)["moves"][0]["error"] is None  # still asked for, not yet copied
+    archive.loaded(job)
+    archive.work()
+    assert (models / REL).exists()
+    (models / REL).unlink()  # and a job that ended unheard holds nothing
+    _put(where / REL)
+    archive.work()
+    assert archive.used(c, graph, "gone") == [REL]
+    archive.work()
+    assert (models / REL).exists()
+
+
 def _arrived_long_ago(monkeypatch):
     """Every model in the mains first seen long ago (as on an install that has run for a while)."""
     real = archive._seen
