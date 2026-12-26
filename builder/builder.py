@@ -155,7 +155,9 @@ def build() -> None:
         (CONFIG / "build.log").write_text("\n".join(log) + "\n")
 
 
-# ./shelf on this machine: a container of this image that sees the whole disk at /host and changes into it as you
+# ./shelf on this machine: a container of this image that sees the whole disk at /host and changes into it as you. It is on
+# the machine's own network: from there on, names are looked up as the machine does (its resolv.conf), and on most Linux
+# systems that asks a service at 127.0.0.53, which a network of Docker's does not have: git found no updates
 SHELL = 'h=$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6); export HOME="${h:-/tmp}"; cd "$1" && shift && ./shelf "$@"'
 
 
@@ -164,7 +166,7 @@ def on_host(*args: str, env: dict[str, str] | None = None) -> list[str]:
         return ["python3", "/opt/to_host.py", *(f"{k}={v}" for k, v in (env or {}).items()), "--", *args]
     e = [x for k, v in (env or {}).items() for x in ("-e", f"{k}={v}")]
     user = f"{os.environ.get('PUID', '1000')}:{os.environ.get('PGID', '1000')}"
-    return ["docker", "run", "--rm", "-v", "/:/host", *e, "--entrypoint", "chroot", os.environ.get("BUILDER_IMAGE", "comfyshelf-builder:latest"),
+    return ["docker", "run", "--rm", "--network", "host", "-v", "/:/host", *e, "--entrypoint", "chroot", os.environ.get("BUILDER_IMAGE", "comfyshelf-builder:latest"),
             f"--userspec={user}", f"--groups={os.environ.get('DOCKER_GID', '0')}", "/host", "/bin/sh", "-c", SHELL, "sh", os.getcwd(), *args]
 
 

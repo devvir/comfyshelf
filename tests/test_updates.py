@@ -2,7 +2,9 @@
 side by side, one that cannot be reached hides nothing, and the engine gets exactly the versions that were shown."""
 from __future__ import annotations
 
+import os
 import re
+import shutil
 import subprocess
 import urllib.request
 
@@ -72,7 +74,7 @@ def test_the_builder_reads_what_the_launcher_found(b, monkeypatch):  # noqa: F81
         urllib.request.urlopen(f"{b.url}/update")
 
 
-def test_the_launcher_says_how_far_behind_a_clone_is(tmp_path):
+def test_the_launcher_says_how_far_behind_a_clone_is(tmp_path, monkeypatch):
     git = lambda *a, cwd: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=cwd, check=True, capture_output=True, text=True)  # noqa: E731
     src, here = tmp_path / "src", tmp_path / "here"
     src.mkdir()
@@ -87,9 +89,34 @@ def test_the_launcher_says_how_far_behind_a_clone_is(tmp_path):
     for m in ("Two: a fix", "Three"):
         git("commit", "-q", "--allow-empty", "-m", m, cwd=src)
     assert check().stdout.splitlines()[1:] == ["behind 2", "new Three", "new Two: a fix"]
+    # what git says is passed on, and not only that it failed
+    git("remote", "set-url", "origin", str(tmp_path / "nowhere"), cwd=here)
+    p = check()
+    assert p.returncode and "The ComfyShelf updates could not be reached. Git says: " in p.stderr and "nowhere" in p.stderr
+    # cloned from GitHub over SSH, whose key only a terminal can open: read over HTTPS
+    git("remote", "set-url", "origin", "git@github.com:devvir/comfyshelf", cwd=here)
+    (tmp_path / "bin").mkdir()
+    fake = tmp_path / "bin" / "git"
+    fake.write_text(f"""#!/bin/sh
+case "$*" in
+  *insteadOf*fetch*) echo "$*" > {tmp_path}/asked ;;
+  fetch*) echo "git@github.com: Permission denied (publickey)." >&2; exit 128 ;;
+  *) exec {shutil.which("git")} "$@" ;;
+esac
+""")
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{fake.parent}:{os.environ['PATH']}")
+    assert check().returncode == 0 and "url.https://github.com/.insteadOf=git@github.com:" in (tmp_path / "asked").read_text()
     git("checkout", "-q", "--detach", cwd=here)
     p = check()
     assert p.returncode and "not on a branch that gets updates" in p.stderr
+
+
+def test_the_launcher_run_by_the_page_is_on_the_machines_own_network(b):  # noqa: F811
+    """Where names are looked up as the machine does: on a network of Docker's, most Linux systems' own service for it is
+    not there, and git reached nothing."""
+    cmd = b.on_host("update", "--check")
+    assert cmd[:2] == ["docker", "run"] and cmd[cmd.index("--network") + 1] == "host"
 
 
 def test_the_helper_on_docker_desktop_runs_every_command_the_builder_asks_for():

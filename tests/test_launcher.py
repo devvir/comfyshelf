@@ -558,7 +558,7 @@ def test_dev_mode_holds_for_later_commands(project):
         lines = seen.read_text().splitlines()[before:]
         ups = [x for x in lines if "compose up -d --build" in x]
         assert ups and all(x.split("|")[0].endswith(":compose.dev.yml") for x in ups), (again, lines)
-        assert again[0] != "update" or any(x.startswith("git pull --ff-only") for x in lines)
+        assert again[0] != "update" or any(x.startswith("git merge --ff-only") for x in lines)
         assert "SHELF_DEV=1" in (p / ".env").read_text()
     go("-d")
     go("remote", "off")
