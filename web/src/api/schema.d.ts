@@ -3170,6 +3170,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/needs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Missing
+         * @description What of these is not here.
+         */
+        post: operations["missing_api_needs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/needs/sizes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sizes
+         * @description How large the files at these addresses are, for those whose site says.
+         */
+        get: operations["sizes_api_needs_sizes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notes": {
         parameters: {
             query?: never;
@@ -4259,6 +4299,26 @@ export interface paths {
         put?: never;
         /** Merge */
         post: operations["merge_api_x_merge_videos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/x/movies/faces/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Face
+         * @description The part of a picture that is somebody of a cast, small.
+         */
+        get: operations["face_api_x_movies_faces__id__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6153,6 +6213,11 @@ export interface components {
             id: string;
             /** Label */
             label: string;
+            /**
+             * Needs
+             * @default []
+             */
+            needs?: components["schemas"]["ExtensionNeed"][];
             /** Page */
             page?: string | null;
             /** Shipped */
@@ -6164,6 +6229,18 @@ export interface components {
         ExtensionIn: {
             /** Enabled */
             enabled: boolean;
+        };
+        /** ExtensionNeed */
+        ExtensionNeed: {
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /**
+             * Optional
+             * @default false
+             */
+            optional?: boolean;
         };
         /** FacetItem */
         FacetItem: {
@@ -7503,6 +7580,8 @@ export interface components {
              * @default []
              */
             also?: string[];
+            /** Box */
+            box?: number[] | null;
             /**
              * Look
              * @default
@@ -7915,6 +7994,20 @@ export interface components {
             address: string;
             /** Name */
             name: string;
+        };
+        /** Needs */
+        Needs: {
+            /** Missing */
+            missing: components["schemas"]["Missing"][];
+            /** Unknown */
+            unknown?: string | null;
+        };
+        /** NeedsIn */
+        NeedsIn: {
+            /** Of */
+            of: (string | {
+                [key: string]: unknown;
+            })[];
         };
         /** NewUser */
         NewUser: {
@@ -15195,6 +15288,72 @@ export interface operations {
             };
         };
     };
+    missing_api_needs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NeedsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Needs"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sizes_api_needs_sizes_get: {
+        parameters: {
+            query: {
+                url: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_note_api_notes_put: {
         parameters: {
             query?: never;
@@ -16973,6 +17132,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Merged"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    face_api_x_movies_faces__id__get: {
+        parameters: {
+            query: {
+                box: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

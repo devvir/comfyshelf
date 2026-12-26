@@ -3,7 +3,7 @@ import { expect, test } from './fixtures';
 
 const cards = (page: import('@playwright/test').Page) => page.locator('[data-gallery] [data-i]');
 type Page = import('@playwright/test').Page;
-const engineHasIt = (page: Page) => page.route(/\/api\/apply\/\d+\/settings/, async r => { const a = await r.fetch(), body = await a.json(); await r.fulfill({ response: a, json: { ...body, missing: [] } }); });
+const engineHasIt = (page: Page) => page.route(/\/api\/needs$/, r => r.fulfill({ json: { missing: [], unknown: null } }));
 
 test('a movie: begun from pictures, written by name, queued a job a scene, and found again in its tab', async ({ page, request }) => {
   test.setTimeout(120_000);
@@ -178,5 +178,31 @@ test('two people cut out of one picture: a box dragged around each, and only tha
     await again.getByRole('button', { name: 'Remove the part: Paula' }).click();
     await again.getByRole('button', { name: 'Done' }).click();
     await expect.poll(async () => (await saved())[0].box).toBe(null);
+  } finally { await request.delete(`/api/x/movies/movies/${m.id}`); }
+});
+
+test('what an extension needs and does not have is offered where it is needed, and in Settings', async ({ page, request }) => {
+  const m = await (await request.post('/api/x/movies/movies', { data: { title: 'Needs', path: 'local:shelf/Video/h3_reference_to_video.json' } })).json();
+  try {
+    await page.route(/\/api\/needs\/sizes/, r => r.fulfill({ json: Object.fromEntries(new URL(r.request().url()).searchParams.getAll('url').map(u => [u, 21.5e9])) }));
+    await page.goto(`/#tab=movies%2F${m.id}`);
+    const button = page.getByRole('button', { name: /^Download \d+ missing models\.\.\./ });  // the tests' engine has none of them
+    await button.click();
+    const win = page.getByRole('dialog', { name: 'What is missing' });
+    await expect(win.getByText(/minimax_h3_ref2va\S*\.safetensors/).first()).toBeVisible();
+    await expect(win.getByText(/21\.5 GB/).first()).toBeVisible();
+    await expect(win.getByRole('button', { name: 'Download', exact: true }).first()).toBeEnabled();
+    await expect(win.getByRole('button', { name: 'Download all' })).toBeVisible();
+    // had meanwhile: the button goes by itself
+    await engineHasIt(page);
+    await page.keyboard.press('Escape');
+    await page.reload();
+    await expect(page.getByLabel('Story', { exact: true })).toBeVisible();
+    await expect(button).toHaveCount(0);
+    await page.unroute(/\/api\/needs$/);
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('menuitem', { name: 'Settings' }).click();
+    await page.getByRole('dialog').getByText('Extensions', { exact: true }).first().click();
+    await expect(page.getByRole('row', { name: /^Movies/ }).getByText('Making the scenes')).toBeVisible();
   } finally { await request.delete(`/api/x/movies/movies/${m.id}`); }
 });

@@ -4,7 +4,14 @@ import { client, errorText, ok } from '../../api/client';
 import { hopeful, over } from '../../api/hopeful';
 import type { SettingsPageDef } from '../../app/settingsPages';
 import { extensionsChanged, useExtensions, type Extension } from '../../extension/run';
+import { Needs, useNeeds } from '../needs/Needs';
 import { ask, Button, FormRow, FormSection, Group, Stack, Table, Tag, Text, TextField, toast, toastError, Toggle } from '../../ui';
+
+/** What it needs and does not have: what that is for, and how to get it. */
+function NeedsLine({ name, label, optional }: { name: string; label: string; optional?: boolean }) {
+  const { missing } = useNeeds(name);
+  return missing.length ? <Group gap="xs" mt={4}><Text size="sm" c="dimmed">{label}{optional ? ' (optional)' : ''}</Text><Needs of={name} size="compact-xs" /></Group> : null;
+}
 
 function List({ all }: { all: Extension[] }) {
   // shown at once (api/hopeful.ts): refused, the switch is back and the reason is said
@@ -25,6 +32,7 @@ function List({ all }: { all: Extension[] }) {
     <tbody>{all.map(e => <tr key={e.id}>
       <td><Group gap="xs"><Text size="sm" fw={600}>{e.label}</Text>{e.version && <Text size="xs" c="dimmed">{e.version}</Text>}{!e.shipped && <Tag>installed</Tag>}</Group>
         {e.description && <Text size="sm" c="dimmed">{e.description}</Text>}
+        {e.enabled && e.needs?.map(n => <NeedsLine key={n.name} name={n.name} label={n.label} optional={n.optional} />)}
         {e.enabled && e.error && <Text size="sm" c="red">This extension does not run. {e.error}</Text>}</td>
       <td><Toggle label={`Use ${e.label}`} checked={e.enabled} onChange={v => turn(e, v)} /></td>
       <td>{!e.shipped && <Button size="compact-xs" tone="danger" onClick={() => remove(e)}>Remove</Button>}</td>

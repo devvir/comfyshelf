@@ -1,6 +1,6 @@
 // The story, in its writer's own words, and the language model that makes scenes and shots of it.
 import { useState } from 'react';
-import { ask, Button, download, Dropdown, Group, Notice, TextArea } from 'comfyshelf';
+import { ask, Button, Dropdown, Group, Needs, Notice, TextArea } from 'comfyshelf';
 import { newScene } from './draft';
 import { useWriters, type Writing } from './movies';
 import s from './Movie.module.css';
@@ -17,12 +17,10 @@ export function Story({ w }: { w: Writing }) {
     <header className={s.head}><h3>Story</h3><span className="muted">Any language</span></header>
     <TextArea className={s.tale} autosize={false} value={draft!.story} onChange={v => change({ story: v })} aria-label="Story"
       placeholder={'Paula looks at George, and George pretends not to notice. John comes in and stares at them for a few seconds. "You came," says Paula.'} />
-    {writers && !here.length && <Notice tone="warn" title="No language model is installed">
-      Writing the scenes from the story needs a language model. The scenes can also be written by hand.
-      <Group mt="xs">{writers.slice(-1).map(x => <Button key={x.file} size="xs" tone="primary" onClick={() => download(x.url, x.folder, x.file)}>Download {x.label}</Button>)}</Group></Notice>}
     {!!movie?.note && !writing && <Notice tone="warn">{movie.note}</Notice>}
     <Group gap={6} className={s.write}>
       {here.length > 1 && <Dropdown size="xs" w={170} data={here.map(x => ({ value: x.file, label: x.label }))} value={model?.file ?? null} onChange={v => setChosen(v)} aria-label="Language model" title="The language model that writes the scenes" />}
+      <Needs of="movies:writing" />
       <span className={s.space} />
       {!draft!.scenes.length && <Button size="compact-sm" onClick={() => change({ scenes: [newScene()] })}>Add a scene by hand</Button>}
       {writing && <Button size="compact-sm" onClick={() => void w.ask('DELETE', 'direct')}>Stop</Button>}

@@ -21,7 +21,7 @@ import re
 import sys
 import threading
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -43,6 +43,7 @@ class Extension:
     shipped: bool
     mark: tuple                      # its files as they were when it was read: changed, it is read again
     on: bool = True
+    needs: dict[str, dict] = field(default_factory=dict)  # what it needs to work, by name (app/needs)
     code: ModuleType | None = None
     error: str | None = None         # why its code does not run
 
@@ -151,7 +152,8 @@ def load(off: set[str], types: dict) -> None:
                 continue
             changed = True
             forget(id)
-            e = now[id] = Extension(id, str(m.get("label") or id), str(m.get("version") or ""), str(m.get("description") or ""), d, ours, mark, on)
+            e = now[id] = Extension(id, str(m.get("label") or id), str(m.get("version") or ""), str(m.get("description") or ""), d, ours, mark, on,
+                                      {str(k): v for k, v in needs.items() if isinstance(v, dict)} if isinstance(needs := m.get("needs"), dict) else {})
             if not on:
                 continue
             if m.get("api", API) != API:

@@ -24,6 +24,7 @@ export { download } from '../features/manager/actions';                    // a 
 export { onEvent, useEvent } from '../lib/events';                        // what happens on the server: onEvent('image.arrived', e => ...)
 export { pick } from '../features/picker/picking';                         // files of the gallery, chosen in a window
 export { asked } from '../features/queue/asking';                          // what became of a request for jobs (queue.ask), told to the user
+export { firstReady, Needs, useNeeds, type Need } from '../features/needs/Needs';        // what it needs and does not have, offered: <Needs of="movies:writing" />
 export { useTemplate, TemplateSettings, TemplateMemory, type TemplateForm } from '../features/apply/form';  // a template's settings, in a view of the extension's own
 export type { Applicable, Card, ImageDetail, Queued } from '../api/types';
 export type { ImageAction } from '../app/imageMenu';                       // imageMenu

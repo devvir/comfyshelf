@@ -2,7 +2,7 @@
 // scenes, then they share it, as the divider between them says. What is written is saved as it is typed.
 // Queue makes the scenes that are new or changed, each a job of its own, and they are joined once all are there.
 import { useEffect, useRef, useState } from 'react';
-import { asked, Button, Dialog, DialogBody, Dropdown, errorText, FormGrid, FormRow, Group, Hint, KeepOriginal, panel, QueueButton, Resizer, TabView, TemplateMemory, TemplateSettings, TextArea, TextField, Toggle, toast, useTemplate, type Queued } from 'comfyshelf';
+import { asked, Button, Dialog, DialogBody, Dropdown, errorText, FormGrid, FormRow, Group, Hint, KeepOriginal, Needs, panel, QueueButton, Resizer, TabView, TemplateMemory, TemplateSettings, TextArea, TextField, Toggle, toast, useNeeds, useTemplate, type Need, type Queued } from 'comfyshelf';
 import { Cast } from './Cast';
 import { nameOf, useMovie, useWays, wayOf, type Writing } from './movies';
 import { Scenes } from './Scenes';
@@ -30,7 +30,7 @@ function Written({ w, movie, home }: { w: Writing; movie: Movie; home: () => voi
   const { change } = w, page = useRef<HTMLDivElement>(null), [share, setShare] = useStoryShare(), split = draft.scenes.length > 0;
   useEffect(() => { if (changed !== JSON.stringify(draft.settings) && form.data) change({ settings: JSON.parse(changed) as Record<string, unknown> }); }, [changed]);  // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (ways.length && !ways.some(t => t.path === draft.path)) change({ path: ways[0].path }); }, [ways, draft.path, change]);
-  const n = movie.to_make, missing = form.missing?.length;
+  const n = movie.to_make, needs: Need = { template: draft.path, values: form.changed }, missing = useNeeds(draft.path ? needs : null).ready === false;
   const make = async (front: boolean, again: number[] = []) => {
     setBusy(true);
     const r = await w.ask<{ movie: Movie; queued: Queued }>('POST', 'make', { front, again }, x => x.movie);
@@ -41,17 +41,18 @@ function Written({ w, movie, home }: { w: Writing; movie: Movie; home: () => voi
   };
   const wrong = movie.scenes.find(x => x.problem && (x.stale || x.state === 'none' || x.state === 'failed'))?.problem;
   const says = w.failed ? <span className="bad">Not saved. {w.failed}</span> : movie.error ? <span className="bad">{movie.error}</span>
-    : missing ? <span className="warn">Model files are missing</span> : movie.joining ? 'The scenes are being joined'
+    : movie.joining ? 'The scenes are being joined'
     : wrong ? wrong : !movie.scenes.length ? '' : movie.scenes.length < 2 ? 'Joined from two scenes on' : n ? '' : movie.scenes.some(x => x.state !== 'done') ? 'Being made' : 'Made';
   const longest = Math.max(5, ...movie.scenes.map(x => x.seconds));
   return <TabView flush tools={<>
     <Button size="compact-sm" onClick={home}>All movies</Button>
     <TextField className={s.title} size="xs" value={draft.title} onChange={v => change({ title: v })} placeholder="Untitled movie" aria-label="Title" />
     <span className={s.status} data-status>{says}</span>
+    {draft.path && <Needs of={needs} />}
     <span className={s.space} />
     {movie.video && <Button size="compact-sm" onClick={() => panel.open(movie.video!.id)}>Show the movie</Button>}
     <Button size="compact-sm" onClick={() => setSettings(true)}>Settings...</Button>
-    <QueueButton label={n ? `Queue ${n}` : 'Queue'} busy={busy} disabled={!n || !!missing || !!movie.writing} onQueue={f => void make(f)} />
+    <QueueButton label={n ? `Queue ${n}` : 'Queue'} busy={busy} disabled={!n || missing || !!movie.writing} onQueue={f => void make(f)} />
   </>}>
     <div className={s.fits}><div ref={page} className={s.page} data-alone={!split || undefined} style={{ '--story': `${share}%` } as React.CSSProperties}>
       <div className={s.side}><Cast w={w} there={new Set(movie.scenes.flatMap(x => x.who))} />

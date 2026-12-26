@@ -12,7 +12,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from . import events, may, media
+from . import events, may, media, needs
 from .attributes import Attribute, Hooks, Module, Show, Type
 from .attributes.kit import attribute
 from .attributes.types.text import by_name
@@ -23,7 +23,7 @@ from .services import forward  # a request passed on to a service of the extensi
 from .workers import Loop
 
 __all__ = ["APIRouter", "Attribute", "BaseModel", "HTTPException", "Hooks", "Loop", "Module", "Outcome", "Refused", "Request", "Response", "Show", "Type", "attribute",
-           "by_name", "database", "events", "forward", "library", "may", "media", "queue", "spaces", "templates", "writing"]
+           "by_name", "database", "events", "forward", "library", "may", "media", "needs", "queue", "spaces", "templates", "writing"]
 
 
 class library:  # noqa: N801 - used as a module is: library.file(id)

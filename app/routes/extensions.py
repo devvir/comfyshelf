@@ -21,6 +21,7 @@ def _shown(e: extensions.Extension) -> dict:
     f = e.dir / "page.js"
     return {"id": e.id, "label": e.label, "version": e.version, "description": e.description, "shipped": e.shipped, "enabled": e.on, "error": e.error,
             "page": f"/api/extensions/{e.id}/page.js?v={f.stat().st_mtime_ns:x}" if runs and e.page else None,
+            "needs": [{"name": f"{e.id}:{k}", "label": str(n.get("for") or e.label), "optional": bool(n.get("optional"))} for k, n in e.needs.items()] if runs else [],
             "docs": [f"/api/extensions/{e.id}/docs/{d.relative_to(e.dir / 'docs').as_posix()}?v={d.stat().st_mtime_ns:x}" for d in _docs(e)] if runs else []}
 
 

@@ -378,6 +378,18 @@ def _missing(wf: dict, defs) -> list[dict]:
     return out
 
 
+def lacks(path: str, values: dict) -> list[dict]:
+    """What a template's jobs use that is not here, with these settings (by name), whatever picture they are for."""
+    wf, _kind = _template(path)
+    for fresh in (False, True):  # the engine's lists may be older than a file moved or downloaded since
+        defs, mine = _defs(fresh=fresh).get, copy.deepcopy(wf)
+        _set(mine, values, defs)
+        got = _missing(mine, defs)
+        if not got:
+            break
+    return got + nodes_needed.needs(nodes_needed.unknown(mine, defs))
+
+
 def _box_values(c, iid: int, sub_id: str) -> dict:
     """The settings an image was made with, when the same template made it: its file's workflow, the box's values by
     name (an extension tried again starts as the try was)."""

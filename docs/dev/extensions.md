@@ -35,6 +35,41 @@ A folder. Only the manifest is required.
 `id` is the folder's name: lowercase letters, digits and `_`. `api` is the version of ComfyShelf's interface the
 extension was written for. An extension written for another one is not run, and Settings says so.
 
+## What it needs
+
+An extension says what it needs to work, and ComfyShelf looks whether it is there and offers what is missing: the files,
+their sizes, Download, Download all, an archive to restore them from, a node pack to install. The extension writes none
+of that.
+
+```json
+"needs": {
+  "video": { "for": "Making the scenes", "template": "local:shelf/Video/h3_reference_to_video.json" },
+  "writing": { "for": "Writing the scenes", "optional": true, "any": [
+    { "model": "big_writer.safetensors", "folder": "text_encoders", "url": "https://..." },
+    { "model": "small_writer.safetensors", "folder": "text_encoders", "url": "https://..." }
+  ] }
+}
+```
+
+| A need | Is met when |
+|---|---|
+| `model`, with `folder` and `url` | The file is in that model folder, in any precision, or in the archive |
+| `template`, with `values` for settings changed | Every model and node its jobs use is there |
+| `nodes` | The engine has these nodes, whatever pack they come from |
+| `any` | One of the needs in the list is met. If none is, the one that lacks least is offered |
+| `all` | Every need in the list is met |
+
+`for` says what it is for, and `optional` that the extension works without it. **Settings** > **Extensions** shows what is
+missing of each. In a page of the extension, `<Needs of="movies:writing" />` is a button that is there only while
+something is missing. `of` also takes needs as written above, for those that depend on a choice of the user's:
+
+```tsx
+<Needs of={{ template: chosen, values }} />
+```
+
+`useNeeds(of).ready` says whether they are met. On the server, `needs.missing(needs.named("movies:writing"))` lists what
+is not there.
+
 ## Installing and removing
 
 Root installs an extension in **Settings** > **Extensions**, from a `.zip` of its folder or from an `https` link to one.

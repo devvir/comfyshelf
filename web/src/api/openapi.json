@@ -4819,6 +4819,14 @@
       "title": "Label",
       "type": "string"
      },
+     "needs": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/ExtensionNeed"
+      },
+      "title": "Needs",
+      "type": "array"
+     },
      "page": {
       "anyOf": [
        {
@@ -4862,6 +4870,30 @@
      "enabled"
     ],
     "title": "ExtensionIn",
+    "type": "object"
+   },
+   "ExtensionNeed": {
+    "additionalProperties": false,
+    "properties": {
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "optional": {
+      "default": false,
+      "title": "Optional",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "name",
+     "label"
+    ],
+    "title": "ExtensionNeed",
     "type": "object"
    },
    "FacetItem": {
@@ -9203,6 +9235,22 @@
       "title": "Also",
       "type": "array"
      },
+     "box": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "number"
+        },
+        "maxItems": 4,
+        "minItems": 4,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Box"
+     },
      "look": {
       "default": "",
       "maxLength": 400,
@@ -10327,6 +10375,59 @@
      "name"
     ],
     "title": "NearbyShelf",
+    "type": "object"
+   },
+   "Needs": {
+    "additionalProperties": false,
+    "properties": {
+     "missing": {
+      "items": {
+       "$ref": "#/components/schemas/Missing"
+      },
+      "title": "Missing",
+      "type": "array"
+     },
+     "unknown": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unknown"
+     }
+    },
+    "required": [
+     "missing"
+    ],
+    "title": "Needs",
+    "type": "object"
+   },
+   "NeedsIn": {
+    "properties": {
+     "of": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "additionalProperties": true,
+         "type": "object"
+        }
+       ]
+      },
+      "maxItems": 50,
+      "title": "Of",
+      "type": "array"
+     }
+    },
+    "required": [
+     "of"
+    ],
+    "title": "NeedsIn",
     "type": "object"
    },
    "NewUser": {
@@ -24083,6 +24184,91 @@
     "summary": "Model Use"
    }
   },
+  "/api/needs": {
+   "post": {
+    "description": "What of these is not here.",
+    "operationId": "missing_api_needs_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NeedsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Needs"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Missing"
+   }
+  },
+  "/api/needs/sizes": {
+   "get": {
+    "description": "How large the files at these addresses are, for those whose site says.",
+    "operationId": "sizes_api_needs_sizes_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "url",
+      "required": true,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 50,
+       "title": "Url",
+       "type": "array"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Sizes Api Needs Sizes Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Sizes"
+   }
+  },
   "/api/notes": {
    "put": {
     "operationId": "set_note_api_notes_put",
@@ -26679,6 +26865,53 @@
      }
     },
     "summary": "Merge"
+   }
+  },
+  "/api/x/movies/faces/{id}": {
+   "get": {
+    "description": "The part of a picture that is somebody of a cast, small.",
+    "operationId": "face_api_x_movies_faces__id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "box",
+      "required": true,
+      "schema": {
+       "title": "Box",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Face"
    }
   },
   "/api/x/movies/movies": {

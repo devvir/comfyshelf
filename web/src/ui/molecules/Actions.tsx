@@ -87,7 +87,7 @@ export function DownloadLink({ url, file, folder, label = 'download' }: { url: s
     {folder && <> to {folder}</>}</>;
 }
 
-export interface Needed { name: string; url: string; where: string; optional?: string | null }
+export interface Needed { name: string; url: string; where: string; optional?: string | null; size?: string }
 /** What ComfyUI lacks, each with where to get it and where it goes. blocking: can't go on without them. action: a
  * control beside each (Download, Install); all: one for every item at once; note: a line under the list. */
 export function MissingNotice({ items, blocking, action, all, note }: {
@@ -96,7 +96,7 @@ export function MissingNotice({ items, blocking, action, all, note }: {
     <List size="sm" spacing={6}>{items.map(m => <List.Item key={m.name}>
       <Group gap={8} wrap="wrap" justify="space-between">
         {/* a file name has no spaces: it breaks anywhere rather than push the button out; with no room beside it, the button goes under */}
-        <span style={{ flex: '1 1 14rem', minWidth: 0, overflowWrap: 'anywhere' }}><Link href={m.url}>{m.name}</Link> → {m.where}{m.optional ? ` (${m.optional})` : ''}</span>
+        <span style={{ flex: '1 1 14rem', minWidth: 0, overflowWrap: 'anywhere' }}><Link href={m.url}>{m.name}</Link> → {m.where}{m.optional ? ` (${m.optional})` : ''}{m.size ? ` · ${m.size}` : ''}</span>
         {action && <div style={{ flexShrink: 0, marginLeft: 'auto' }}>{action(m)}</div>}
       </Group>
     </List.Item>)}</List>

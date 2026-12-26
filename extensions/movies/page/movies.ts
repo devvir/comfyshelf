@@ -1,6 +1,6 @@
 // The movies as the server has them, and the page's own copy of the one being written, saved as it is typed.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { call, createStore, onEvent, openWork, setServer, statusOf, templates, toast, toastError, useServer, type Applicable, type Card } from 'comfyshelf';
+import { call, createStore, firstReady, onEvent, openWork, setServer, statusOf, templates, toast, toastError, useServer, type Applicable, type Card } from 'comfyshelf';
 import { draftOf, identified, sent, type Draft } from './draft';
 import type { Listed, Movie, Writer } from './types';
 
@@ -22,7 +22,8 @@ export function useWays(): Applicable[] {
 /** A movie begun with these pictures as its cast. */
 export async function begin(pictures: Pick<Card, 'id'>[] = []): Promise<Movie> {
   await templates.read();
-  const m = await call<Movie>('POST', listPath, { pictures: pictures.map(p => p.id), path: waysNow()[0]?.path ?? '' });
+  const way = await firstReady(waysNow(), t => ({ template: t.path }));
+  const m = await call<Movie>('POST', listPath, { pictures: pictures.map(p => p.id), path: way?.path ?? '' });
   setServer(moviePath(m.id), m);
   return m;
 }

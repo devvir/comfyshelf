@@ -87,8 +87,7 @@ cut. Look there first when a scene does not come out as you wrote it.
 into scenes and shots, gives each a length, and fills in what a movie has to show and the story does not say. People
 in the story who are not in the cast are added to it, without a picture.
 
-The largest language model you have is used. MiniMax H3 brings one that is good at this. Without it, a smaller one is
-offered for download.
+The model is chosen beside the button. With none installed, a **Download** button is there instead.
 
 **Write again...**, on a scene, writes that scene alone again. Say what should change, such as "make it tense" or "George
 should answer".

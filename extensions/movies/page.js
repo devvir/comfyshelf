@@ -195,9 +195,10 @@ function useWays() {
 /** A movie begun with these pictures as its cast. */
 async function begin(pictures = []) {
 	await import__given_comfyshelf.templates.read();
+	const way = await (0, import__given_comfyshelf.firstReady)(waysNow(), (t) => ({ template: t.path }));
 	const m = await (0, import__given_comfyshelf.call)("POST", listPath, {
 		pictures: pictures.map((p) => p.id),
-		path: waysNow()[0]?.path ?? ""
+		path: way?.path ?? ""
 	});
 	(0, import__given_comfyshelf.setServer)(moviePath(m.id), m);
 	return m;
@@ -1118,19 +1119,6 @@ function Story({ w }) {
 				"aria-label": "Story",
 				placeholder: "Paula looks at George, and George pretends not to notice. John comes in and stares at them for a few seconds. \"You came,\" says Paula."
 			}),
-			writers && !here.length && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.Notice, {
-				tone: "warn",
-				title: "No language model is installed",
-				children: ["Writing the scenes from the story needs a language model. The scenes can also be written by hand.", /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Group, {
-					mt: "xs",
-					children: writers.slice(-1).map((x) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.Button, {
-						size: "xs",
-						tone: "primary",
-						onClick: () => (0, import__given_comfyshelf.download)(x.url, x.folder, x.file),
-						children: ["Download ", x.label]
-					}, x.file))
-				})]
-			}),
 			!!movie?.note && !writing && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Notice, {
 				tone: "warn",
 				children: movie.note
@@ -1151,6 +1139,7 @@ function Story({ w }) {
 						"aria-label": "Language model",
 						title: "The language model that writes the scenes"
 					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Needs, { of: "movies:writing" }),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: Movie_module_default.space }),
 					!draft.scenes.length && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
 						size: "compact-sm",
@@ -1230,7 +1219,10 @@ function Written({ w, movie, home }) {
 		draft.path,
 		change
 	]);
-	const n = movie.to_make, missing = form.missing?.length;
+	const n = movie.to_make, needs = {
+		template: draft.path,
+		values: form.changed
+	}, missing = (0, import__given_comfyshelf.useNeeds)(draft.path ? needs : null).ready === false;
 	const make = async (front, again = []) => {
 		setBusy(true);
 		const r = await w.ask("POST", "make", {
@@ -1253,9 +1245,6 @@ function Written({ w, movie, home }) {
 	}) : movie.error ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 		className: "bad",
 		children: movie.error
-	}) : missing ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-		className: "warn",
-		children: "Model files are missing"
 	}) : movie.joining ? "The scenes are being joined" : wrong ? wrong : !movie.scenes.length ? "" : movie.scenes.length < 2 ? "Joined from two scenes on" : n ? "" : movie.scenes.some((x) => x.state !== "done") ? "Being made" : "Made";
 	const longest = Math.max(5, ...movie.scenes.map((x) => x.seconds));
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.TabView, {
@@ -1279,6 +1268,7 @@ function Written({ w, movie, home }) {
 				"data-status": true,
 				children: says
 			}),
+			draft.path && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Needs, { of: needs }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: Movie_module_default.space }),
 			movie.video && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
 				size: "compact-sm",
@@ -1293,7 +1283,7 @@ function Written({ w, movie, home }) {
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.QueueButton, {
 				label: n ? `Queue ${n}` : "Queue",
 				busy,
-				disabled: !n || !!missing || !!movie.writing,
+				disabled: !n || missing || !!movie.writing,
 				onQueue: (f) => void make(f)
 			})
 		] }),

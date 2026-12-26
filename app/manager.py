@@ -327,6 +327,25 @@ def apply() -> None:
 
 
 
+_sizes: dict[str, int | None] = {}
+
+
+def size_at(url: str) -> int | None:
+    """How large a file to download is, as its site says (asked once). None: it does not say."""
+    if url not in _sizes:
+        if not url.startswith("https://"):
+            return None
+        try:
+            req = urllib.request.Request(url, headers=UA, method="HEAD")
+            req.seen = {}  # type: ignore[attr-defined]
+            with _OPENER.open(req, timeout=8) as r:
+                size = r.headers.get("content-length")
+                _sizes[url] = int(size) if size and size.isdigit() else None
+        except (OSError, ValueError):  # not now (no network, a file that asks for a key): asked again another time
+            return None
+    return _sizes[url]
+
+
 _following = threading.Lock()
 _follow_until = [0.0]  # followed at least until then: each request to the builder moves it on
 

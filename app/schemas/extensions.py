@@ -4,6 +4,12 @@ from __future__ import annotations
 from ._base import Out
 
 
+class ExtensionNeed(Out):
+    name: str                # as the page asks for it: movies:writing
+    label: str               # what it is for
+    optional: bool = False   # it works without
+
+
 class Extension(Out):
     id: str
     label: str
@@ -13,4 +19,5 @@ class Extension(Out):
     enabled: bool
     error: str | None = None  # why it does not run, though it is on
     page: str | None = None   # its page code's address, with a mark of its version
+    needs: list[ExtensionNeed] = []  # what it needs to work, by name (app/needs)
     docs: list[str]           # its pages of the documentation and their pictures (docs/): their addresses

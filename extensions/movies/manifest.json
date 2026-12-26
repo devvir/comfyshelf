@@ -3,5 +3,34 @@
   "label": "Movies",
   "version": "1.0.0",
   "description": "Turns a story in your own words into a film, scene by scene, with the same people in all of it.",
-  "api": 1
+  "api": 1,
+  "needs": {
+    "scenes": {
+      "for": "Making the scenes",
+      "any": [
+        {
+          "template": "local:shelf/Video/h3_reference_to_video_turbo.json"
+        },
+        {
+          "template": "local:shelf/Video/h3_reference_to_video.json"
+        }
+      ]
+    },
+    "writing": {
+      "for": "Writing the scenes from a story",
+      "optional": true,
+      "any": [
+        {
+          "model": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+          "folder": "text_encoders",
+          "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"
+        },
+        {
+          "model": "qwen_3_4b.safetensors",
+          "folder": "text_encoders",
+          "url": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors"
+        }
+      ]
+    }
+  }
 }
