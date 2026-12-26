@@ -124,6 +124,32 @@ test('the video editor: a project from two videos, cut, sped up, coloured, undon
   await expect(page.getByRole('button', { name: /2 videos|Untitled/ }).first()).toBeVisible();
 });
 
+test('clips are split, duplicated, moved together and brought back from their menu', async ({ page, request }) => {
+  await twoVideos(request);
+  await page.goto('/#tab=editor');
+  await page.getByRole('button', { name: 'New project' }).click();
+  const picker = page.getByRole('dialog', { name: 'Add media' });
+  await picker.locator('[aria-pressed]').nth(0).click();
+  await picker.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(clips(page)).toHaveCount(1);
+  const pick = async (n: number, name: string) => { await clips(page).nth(n).click({ button: 'right' }); await page.getByRole('menuitem', { name }).click(); };
+  await pick(0, 'Split here');
+  await expect(clips(page)).toHaveCount(2);
+  await pick(1, 'Duplicate');
+  await expect(clips(page)).toHaveCount(3);
+  // the last two moved together: they stay as far apart as they were
+  await clips(page).nth(1).click();
+  await clips(page).nth(2).click({ modifiers: ['Control'] });
+  const [b, c] = [(await clips(page).nth(1).boundingBox())!, (await clips(page).nth(2).boundingBox())!];
+  await page.mouse.move(c.x + 40, c.y + 20); await page.mouse.down(); await page.mouse.move(c.x + 160, c.y + 20, { steps: 5 }); await page.mouse.up();
+  await expect.poll(async () => Math.round((await clips(page).nth(1).boundingBox())!.x - b.x)).toBeGreaterThan(100);
+  expect(Math.round((await clips(page).nth(2).boundingBox())!.x - (await clips(page).nth(1).boundingBox())!.x)).toBe(Math.round(c.x - b.x));
+  // the gap they left is closed from the empty place
+  await page.mouse.click(b.x + 20, b.y + 20, { button: 'right' });
+  await page.getByRole('menuitem', { name: 'Close the gap' }).click();
+  await expect.poll(async () => Math.round((await clips(page).nth(1).boundingBox())!.x)).toBe(Math.round(b.x));
+});
+
 test("a video's menu opens it, or the videos selected with it, in the editor", async ({ page, request }) => {
   await twoVideos(request);
   await page.goto('/#tab=gallery');

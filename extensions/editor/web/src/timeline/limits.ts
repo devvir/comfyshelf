@@ -23,10 +23,10 @@ export function edgeRange(track: Track, c: Clip, edge: 'start' | 'end', rate: nu
   return { min: c.start + 1, max: Math.min(end + room(after), ripple ? Infinity : next) };
 }
 
-/** The frames worth snapping to: every clip edge on every track, and the playhead. */
-export function snapPoints(p: Project, playhead: number, except: string): number[] {
+/** The frames worth snapping to: every clip edge on every track but those of the clips that move, and the playhead. */
+export function snapPoints(p: Project, playhead: number, ...except: string[]): number[] {
   const points = new Set<number>([0, playhead]);
-  for (const t of p.tracks) for (const c of t.clips) if (c.id !== except) { points.add(c.start); points.add(c.start + c.length); }
+  for (const t of p.tracks) for (const c of t.clips) if (!except.includes(c.id)) { points.add(c.start); points.add(c.start + c.length); }
   return [...points];
 }
 

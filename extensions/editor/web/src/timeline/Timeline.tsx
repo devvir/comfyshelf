@@ -1,11 +1,12 @@
-import { type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { EditData } from '../api/client';
 import { type Clip, mediaName, num, type Project, timecode, type Track } from '../model';
-import { seek, zoom } from '../state/commands';
+import { copy, cut, duplicate, paste, remove, seek, separateSound, silence, zoom } from '../state/commands';
 import { useEditor, useEditorState } from '../state/context';
 import { predict } from '../state/predict';
 import { rateOf } from '../state/selectors';
 import { Button } from '../ui/Button';
+import { Menu, type MenuAt } from '../ui/Menu';
 import { edgeRange, snapMove, snapPoints, snapTo } from './limits';
 import { Thumbs, Wave } from './Media';
 
@@ -39,6 +40,8 @@ export function Timeline() {
   const rows = useRef(new Map<string, HTMLDivElement>());
   const scrubbing = useRef(false);  // the pointer is moving the playhead
   const [drag, setDrag] = useState<Drag | null>(null);
+  const [menu, setMenu] = useState<MenuAt | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
   const rate = rateOf(shown);
   const ppf = zoomLevel / rate;  // pixels per frame
   const project = useMemo(() => (drag?.edit && shown ? predict(shown, [drag.edit]) : shown), [drag, shown]);
@@ -90,11 +93,16 @@ export function Timeline() {
     const dx = ev.clientX - drag.x;
     if (!drag.moved && Math.abs(dx) < DRAG_PX && Math.abs(ev.clientY - drag.y) < DRAG_PX) return;
     const s = e.store.get();
-    const points = s.snap ? snapPoints(shown, s.playhead, drag.clip.id) : [];
+    const together = drag.kind === 'move' && s.selection.clips.length > 1 && s.selection.clips.includes(drag.clip.id) ? s.selection.clips : null;
+    const points = s.snap ? snapPoints(shown, s.playhead, ...(together ?? [drag.clip.id])) : [];
     const reach = SNAP_PX / ppf;
     const c = drag.clip;
     let edit: EditData | null;
-    if (drag.kind === 'move') {
+    if (together) {  // several move as one, each on its track, none before the start
+      const first = Math.min(...shown.tracks.flatMap((t) => t.clips.filter((x) => together.includes(x.id)).map((x) => x.start)));
+      const by = Math.max(-first, snapMove(c.start + Math.round(dx / ppf), c.length, points, reach) - c.start);
+      edit = by ? { edit: 'shift', clips: together, by } : null;
+    } else if (drag.kind === 'move') {
       const target = trackAt(ev.clientY, drag.track.kind) ?? drag.track;
       const start = Math.max(0, snapMove(c.start + Math.round(dx / ppf), c.length, points, reach));
       edit = start === c.start && target.id === drag.track.id ? null : { edit: 'move', clip: c.id, start, ...(target.id !== drag.track.id ? { track: target.id } : {}) };
@@ -150,6 +158,36 @@ export function Timeline() {
     scrub(ev);
   };
 
+  const clipMenu = (ev: ReactMouseEvent, track: Track, clip: Clip) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const at = frameAt(ev.clientX), s = e.store.get(), has = clip.facts.has_audio && num(clip.speed) !== 0;
+    if (!s.selection.clips.includes(clip.id)) e.store.set({ selection: { clips: [clip.id], transition: null } });
+    setMenu({ x: ev.clientX, y: ev.clientY, items: [
+      { label: 'Split here', disabled: at <= clip.start || at >= clip.start + clip.length, run: () => e.actions.edit([{ edit: 'split', clip: clip.id, at }]) },
+      '-',
+      { label: 'Cut', keys: 'Ctrl+X', run: () => cut(e) },
+      { label: 'Copy', keys: 'Ctrl+C', run: () => copy(e) },
+      { label: 'Paste here', disabled: !s.copied.length, run: () => paste(e, at) },
+      { label: 'Duplicate', keys: 'Ctrl+D', run: () => duplicate(e) },
+      '-',
+      { label: clip.silent ? 'Turn the sound on' : 'Mute', disabled: !has, run: () => silence(e, clip.id, !clip.silent) },
+      ...(track.kind === 'video' ? [{ label: 'Separate the sound', disabled: !has || !!clip.silent, run: () => separateSound(e, clip.id) }] : []),
+      { label: 'Select what follows', run: () => e.store.set({ selection: { clips: track.clips.filter((c) => c.start >= clip.start).map((c) => c.id), transition: null } }) },
+      '-',
+      { label: 'Delete', keys: 'Del', danger: true, run: () => remove(e) },
+    ] });
+  };
+  const laneMenu = (ev: ReactMouseEvent, track: Track) => {
+    ev.preventDefault();
+    const at = frameAt(ev.clientX), after = track.clips.filter((c) => c.start > at);
+    const gap = after.length ? Math.min(...after.map((c) => c.start)) - Math.max(0, ...track.clips.filter((c) => c.start <= at).map((c) => c.start + c.length)) : 0;
+    setMenu({ x: ev.clientX, y: ev.clientY, items: [
+      { label: 'Paste here', disabled: !e.store.get().copied.length, run: () => paste(e, at) },
+      { label: 'Close the gap', disabled: gap <= 0, run: () => e.actions.edit([{ edit: 'shift', clips: after.map((c) => c.id), by: -gap }], 'Close the gap') },
+    ] });
+  };
+
   if (!project || !doc) return <section className="reel-timeline" />;
   const chosen = new Set(selection.clips);
   return (
@@ -174,10 +212,10 @@ export function Timeline() {
             <div key={t.id} className={`reel-row reel-row-${t.kind}${t.hidden || t.muted ? ' reel-row-off' : ''}`} style={{ height: ROW[t.kind] }}
               ref={(el) => { if (el) rows.current.set(t.id, el); else rows.current.delete(t.id); }}>
               <TrackHead track={t} name={trackName(project, t, order.length - 1 - i)} />
-              <div className="reel-lane" onPointerDown={(ev) => { if (ev.button === 0) e.store.set({ selection: { clips: [], transition: null } }); scrub(ev); }} {...moves}>
+              <div className="reel-lane" onPointerDown={(ev) => { if (ev.button === 0) e.store.set({ selection: { clips: [], transition: null } }); scrub(ev); }} {...moves} onContextMenu={(ev) => laneMenu(ev, t)}>
                 {t.clips.map((c) => (
                   <ClipBox key={c.id} clip={c} track={t} ppf={ppf} rate={rate} selected={chosen.has(c.id)}
-                    ghost={!!drag?.moved && drag.clip.id === c.id} onPress={press} onMove={move} onRelease={release} />
+                    ghost={!!drag?.moved && drag.clip.id === c.id} onPress={press} onMove={move} onRelease={release} onMenu={clipMenu} />
                 ))}
                 {t.transitions.map((x) => {
                   const b = t.clips.find((c) => c.id === x.right);
@@ -195,6 +233,7 @@ export function Timeline() {
           <div className="reel-playhead" data-playhead="true" style={{ left: HEAD + playhead * ppf }} aria-hidden="true" onPointerDown={hold} {...moves} />
         </div>
       </div>
+      {menu && <Menu at={menu} onClose={closeMenu} />}
     </section>
   );
 }
@@ -224,10 +263,11 @@ function TrackHead({ track, name }: { track: Track; name: string }) {
   );
 }
 
-function ClipBox({ clip, track, ppf, rate, selected, ghost, onPress, onMove, onRelease }: {
+function ClipBox({ clip, track, ppf, rate, selected, ghost, onPress, onMove, onRelease, onMenu }: {
   clip: Clip; track: Track; ppf: number; rate: number; selected: boolean; ghost: boolean;
   onPress: (ev: ReactPointerEvent, kind: Drag['kind'], track: Track, clip: Clip) => void;
   onMove: (ev: ReactPointerEvent) => void; onRelease: (ev: ReactPointerEvent) => void;
+  onMenu: (ev: ReactMouseEvent, track: Track, clip: Clip) => void;
 }) {
   const e = useEditor();
   const width = Math.max(2, clip.length * ppf);
@@ -239,12 +279,13 @@ function ClipBox({ clip, track, ppf, rate, selected, ghost, onPress, onMove, onR
   return (
     <div className={`reel-clip reel-clip-${track.kind}${selected ? ' reel-selected' : ''}${ghost ? ' reel-dragging' : ''}`}
       style={{ left: clip.start * ppf, width }} role="button" aria-pressed={selected} aria-label={name} tabIndex={-1}
-      onPointerDown={(ev) => onPress(ev, 'move', track, clip)} {...handlers}>
+      onPointerDown={(ev) => onPress(ev, 'move', track, clip)} {...handlers} onContextMenu={(ev) => onMenu(ev, track, clip)}>
       {track.kind === 'video' ? <Thumbs clip={clip} width={width} rate={rate} /> : <Wave clip={clip} width={width} rate={rate} />}
       <span className="reel-clip-label">
         {name}
         {speed === 0 ? <em>held</em> : speed !== 1 && <em>{Number(speed.toFixed(2))}×</em>}
         {clip.reversed && <em>reversed</em>}
+        {clip.silent && <em>muted</em>}
         {clip.effects.length > 0 && <em>fx {clip.effects.length}</em>}
       </span>
       <span className="reel-edge reel-edge-start" onPointerDown={(ev) => onPress(ev, 'start', track, clip)} {...handlers} aria-hidden="true" />

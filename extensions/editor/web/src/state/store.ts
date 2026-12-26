@@ -1,11 +1,14 @@
 /** The page's one store: everything the views show is read from here, the same way by each. */
 import { useSyncExternalStore } from 'react';
-import type { Capabilities, DocView, Job, Project } from '../model';
+import type { Capabilities, Clip, DocView, Job, Project } from '../model';
 
 export interface Selection {
   clips: string[];
   transition: string | null;
 }
+
+/** Clips as they were copied, each with the track it was on. */
+export interface Copied { track: string; kind: 'video' | 'audio'; clip: Clip }
 
 export interface EditorState {
   caps: Capabilities | null;
@@ -15,6 +18,7 @@ export interface EditorState {
   selection: Selection;
   playhead: number;          // a frame
   playing: boolean;
+  copied: Copied[];
   zoom: number;              // pixels per second of the timeline
   ripple: boolean;
   snap: boolean;
@@ -23,7 +27,7 @@ export interface EditorState {
 }
 
 export const INITIAL: EditorState = {
-  caps: null, doc: null, shown: null, sending: 0, selection: { clips: [], transition: null }, playhead: 0, playing: false,
+  caps: null, doc: null, shown: null, sending: 0, selection: { clips: [], transition: null }, playhead: 0, playing: false, copied: [],
   zoom: 60, ripple: true, snap: true, message: null, jobs: {},
 };
 

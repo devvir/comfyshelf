@@ -132,3 +132,66 @@ export function playPause(e: Editor): void {
 export function zoom(e: Editor, factor: number): void {
   e.store.set((s) => ({ zoom: Math.min(1200, Math.max(2, s.zoom * factor)) }));
 }
+
+/** The selected clips kept to paste, as they are now: they can be deleted meanwhile. */
+export function copy(e: Editor): void {
+  const picked = selectedClips(e.store.get());
+  if (picked.length) e.store.set({ copied: picked.map(({ track, clip }) => ({ track: track.id, kind: track.kind, clip })) });
+}
+
+export function cut(e: Editor): void {
+  if (!selectedClips(e.store.get()).length) return;
+  copy(e);
+  remove(e);
+}
+
+/** What was copied, put at a frame: on the tracks it came from, or the first of their kind when those are gone. */
+export function paste(e: Editor, at = e.store.get().playhead): void {
+  const s = e.store.get();
+  if (!s.shown || !s.copied.length) return;
+  const edits: EditData[] = [];
+  const made = new Map<string, string>();
+  const trackFor = (kind: 'video' | 'audio', wanted: string) => {
+    const there = s.shown!.tracks.find((t) => t.id === wanted) ?? s.shown!.tracks.find((t) => t.kind === kind);
+    if (there) return there.id;
+    if (!made.has(kind)) {
+      made.set(kind, newId('track'));
+      edits.push({ edit: 'add_track', kind, id: made.get(kind)! });
+    }
+    return made.get(kind)!;
+  };
+  const clips = s.copied.map((x) => ({ track: trackFor(x.kind, x.track), clip: { ...x.clip, id: newId('clip') } }));
+  edits.push({ edit: 'paste', clips, at });
+  e.actions.edit(edits, 'Paste');
+  e.store.set({ selection: { clips: clips.map((x) => x.clip.id), transition: null } });
+}
+
+/** The selected clips again, right after them. What was copied before stays copied. */
+export function duplicate(e: Editor): void {
+  const { copied } = e.store.get();
+  const picked = selectedClips(e.store.get());
+  if (!picked.length) return;
+  copy(e);
+  paste(e, Math.max(...picked.map((x) => x.clip.start + x.clip.length)));
+  e.store.set({ copied });
+}
+
+/** A clip's own sound off, or on again. */
+export function silence(e: Editor, clip: string, silent: boolean): void {
+  e.actions.edit([{ edit: 'silence', clip, silent }], silent ? 'Mute' : 'Turn the sound on');
+}
+
+export function separateSound(e: Editor, clip: string): void {
+  const id = newId('clip');
+  e.actions.edit([{ edit: 'separate_sound', clip, id }]);
+  e.store.set({ selection: { clips: [id], transition: null } });
+}
+
+/** To the nearest cut before the playhead, or after it. */
+export function toCut(e: Editor, way: -1 | 1): void {
+  const s = e.store.get();
+  const cuts = [...new Set(s.shown?.tracks.flatMap((t) => t.clips.flatMap((c) => [c.start, c.start + c.length])) ?? [])].sort((a, b) => a - b);
+  const to = way > 0 ? cuts.find((x) => x > s.playhead) : cuts.findLast((x) => x < s.playhead);
+  e.store.set({ playing: false });
+  if (to != null) seek(e, to);
+}

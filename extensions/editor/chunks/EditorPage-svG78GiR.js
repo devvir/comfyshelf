@@ -85,6 +85,7 @@ var INITIAL = {
 	},
 	playhead: 0,
 	playing: false,
+	copied: [],
 	zoom: 60,
 	ripple: true,
 	snap: true,
@@ -177,6 +178,10 @@ var PATHS = {
 	transition: "M4 18L20 6M4 6h7M13 18h7",
 	freeze: "M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10M9 4l3 2 3-2M9 20l3-2 3 2",
 	camera: "M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 100 7 3.5 3.5 0 000-7z",
+	copy: "M9 9h11v11H9zM5 15H4V4h11v1",
+	paste: "M9 4h6v3H9zM9 5H6v15h12V5h-3M9 12h6M9 16h4",
+	prevCut: "M5 5v14M19 6l-6 6 6 6",
+	nextCut: "M19 5v14M5 6l6 6-6 6",
 	scissors: "M6 7a2 2 0 100-.1M6 17a2 2 0 100-.1M8 8l12 9M8 16l12-9"
 };
 function Icon({ name, size = 18 }) {
@@ -983,6 +988,29 @@ var PREDICT = {
 			])
 		}));
 	},
+	shift: (e) => (p) => {
+		const moved = new Set(e.clips);
+		return {
+			...p,
+			tracks: p.tracks.map((t) => ({
+				...t,
+				clips: sorted(t.clips.map((c) => moved.has(c.id) ? {
+					...c,
+					start: c.start + e.by
+				} : c))
+			}))
+		};
+	},
+	silence: (e) => (p) => ({
+		...p,
+		tracks: p.tracks.map((t) => ({
+			...t,
+			clips: t.clips.map((c) => c.id === e.clip ? {
+				...c,
+				silent: e.silent
+			} : c)
+		}))
+	}),
 	delete: (e) => (p) => {
 		const gone = new Set(e.clips);
 		return {
@@ -1296,6 +1324,94 @@ function playPause(e) {
 function zoom(e, factor) {
 	e.store.set((s) => ({ zoom: Math.min(1200, Math.max(2, s.zoom * factor)) }));
 }
+/** The selected clips kept to paste, as they are now: they can be deleted meanwhile. */
+function copy(e) {
+	const picked = selectedClips(e.store.get());
+	if (picked.length) e.store.set({ copied: picked.map(({ track, clip }) => ({
+		track: track.id,
+		kind: track.kind,
+		clip
+	})) });
+}
+function cut(e) {
+	if (!selectedClips(e.store.get()).length) return;
+	copy(e);
+	remove(e);
+}
+/** What was copied, put at a frame: on the tracks it came from, or the first of their kind when those are gone. */
+function paste(e, at = e.store.get().playhead) {
+	const s = e.store.get();
+	if (!s.shown || !s.copied.length) return;
+	const edits = [];
+	const made = /* @__PURE__ */ new Map();
+	const trackFor = (kind, wanted) => {
+		const there = s.shown.tracks.find((t) => t.id === wanted) ?? s.shown.tracks.find((t) => t.kind === kind);
+		if (there) return there.id;
+		if (!made.has(kind)) {
+			made.set(kind, newId("track"));
+			edits.push({
+				edit: "add_track",
+				kind,
+				id: made.get(kind)
+			});
+		}
+		return made.get(kind);
+	};
+	const clips = s.copied.map((x) => ({
+		track: trackFor(x.kind, x.track),
+		clip: {
+			...x.clip,
+			id: newId("clip")
+		}
+	}));
+	edits.push({
+		edit: "paste",
+		clips,
+		at
+	});
+	e.actions.edit(edits, "Paste");
+	e.store.set({ selection: {
+		clips: clips.map((x) => x.clip.id),
+		transition: null
+	} });
+}
+/** The selected clips again, right after them. What was copied before stays copied. */
+function duplicate(e) {
+	const { copied } = e.store.get();
+	const picked = selectedClips(e.store.get());
+	if (!picked.length) return;
+	copy(e);
+	paste(e, Math.max(...picked.map((x) => x.clip.start + x.clip.length)));
+	e.store.set({ copied });
+}
+/** A clip's own sound off, or on again. */
+function silence(e, clip, silent) {
+	e.actions.edit([{
+		edit: "silence",
+		clip,
+		silent
+	}], silent ? "Mute" : "Turn the sound on");
+}
+function separateSound(e, clip) {
+	const id = newId("clip");
+	e.actions.edit([{
+		edit: "separate_sound",
+		clip,
+		id
+	}]);
+	e.store.set({ selection: {
+		clips: [id],
+		transition: null
+	} });
+}
+/** To the nearest cut before the playhead, or after it. */
+function toCut(e, way) {
+	const s = e.store.get();
+	const cuts = [...new Set(s.shown?.tracks.flatMap((t) => t.clips.flatMap((c) => [c.start, c.start + c.length])) ?? [])].sort((a, b) => a - b);
+	const to = way > 0 ? cuts.find((x) => x > s.playhead) : cuts.findLast((x) => x < s.playhead);
+	e.store.set({ playing: false });
+	if (to != null) seek(e, to);
+}
 // ../extensions/editor/web/src/state/keys.ts
 /** Keys are shortcuts for what the toolbar's buttons do, while the editor is on the page: wherever the focus is, except
 * in a field (typing is never taken) or a dialog over the page (its keys are its own). */
@@ -1310,6 +1426,12 @@ function keyHandler(e) {
 		};
 		if (mod && ev.key.toLowerCase() === "z") return run(() => ev.shiftKey ? e.actions.redo() : e.actions.undo());
 		if (mod && ev.key.toLowerCase() === "y") return run(() => e.actions.redo());
+		if (mod && !ev.shiftKey && !ev.altKey) {
+			if (ev.key === "c" && !String(getSelection() ?? "")) return run(() => copy(e));
+			if (ev.key === "x") return run(() => cut(e));
+			if (ev.key === "v") return run(() => paste(e));
+			if (ev.key === "d") return run(() => duplicate(e));
+		}
 		if (mod) return;
 		switch (ev.key) {
 			case " ": return run(() => playPause(e));
@@ -1323,11 +1445,71 @@ function keyHandler(e) {
 			case "F": return run(() => freeze(e));
 			case "ArrowLeft": return run(() => step(e, ev.shiftKey ? -10 : -1));
 			case "ArrowRight": return run(() => step(e, ev.shiftKey ? 10 : 1));
+			case "ArrowUp": return run(() => toCut(e, -1));
+			case "ArrowDown": return run(() => toCut(e, 1));
+			case "Home": return run(() => seek(e, 0));
+			case "End": return run(() => seek(e, 1e400));
 			case "+":
 			case "=": return run(() => zoom(e, 1.5));
 			case "-": return run(() => zoom(e, 1 / 1.5));
 		}
 	};
+}
+// ../extensions/editor/web/src/ui/Menu.tsx
+/** A menu at the pointer, kept inside the window. A press anywhere else, or Escape, closes it. */
+function Menu({ at, onClose }) {
+	const box = (0, import__given_react.useRef)(null);
+	const [place, setPlace] = (0, import__given_react.useState)({
+		x: at.x,
+		y: at.y
+	});
+	(0, import__given_react.useLayoutEffect)(() => {
+		const el = box.current;
+		if (el) setPlace({
+			x: Math.max(4, Math.min(at.x, innerWidth - el.offsetWidth - 4)),
+			y: Math.max(4, Math.min(at.y, innerHeight - el.offsetHeight - 4))
+		});
+	}, [at]);
+	(0, import__given_react.useEffect)(() => {
+		const away = (ev) => {
+			if (!box.current?.contains(ev.target)) onClose();
+		};
+		const key = (ev) => {
+			if (ev.key === "Escape") {
+				ev.stopPropagation();
+				onClose();
+			}
+		};
+		document.addEventListener("pointerdown", away, true);
+		document.addEventListener("keydown", key, true);
+		return () => {
+			document.removeEventListener("pointerdown", away, true);
+			document.removeEventListener("keydown", key, true);
+		};
+	}, [onClose]);
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		ref: box,
+		className: "reel-menu reel-menu-at",
+		role: "menu",
+		style: {
+			left: place.x,
+			top: place.y
+		},
+		children: at.items.map((x, i) => x === "-" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("hr", {}, i) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+			type: "button",
+			role: "menuitem",
+			disabled: x.disabled,
+			className: x.danger ? "reel-danger" : void 0,
+			onClick: () => {
+				onClose();
+				x.run();
+			},
+			children: [x.label, x.keys && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("kbd", {
+				"aria-hidden": "true",
+				children: x.keys
+			})]
+		}, i))
+	});
 }
 // ../extensions/editor/web/src/timeline/limits.ts
 /** How far a clip's edges can go, and where a drag snaps: plain functions of the project, tested on their own. */
@@ -1355,10 +1537,10 @@ function edgeRange(track, c, edge, rate, ripple) {
 		max: Math.min(end + room(after), ripple ? 1e400 : next)
 	};
 }
-/** The frames worth snapping to: every clip edge on every track, and the playhead. */
-function snapPoints(p, playhead, except) {
+/** The frames worth snapping to: every clip edge on every track but those of the clips that move, and the playhead. */
+function snapPoints(p, playhead, ...except) {
 	const points = /* @__PURE__ */ new Set([0, playhead]);
-	for (const t of p.tracks) for (const c of t.clips) if (c.id !== except) {
+	for (const t of p.tracks) for (const c of t.clips) if (!except.includes(c.id)) {
 		points.add(c.start);
 		points.add(c.start + c.length);
 	}
@@ -1465,6 +1647,8 @@ function Timeline() {
 	const rows = (0, import__given_react.useRef)(/* @__PURE__ */ new Map());
 	const scrubbing = (0, import__given_react.useRef)(false);
 	const [drag, setDrag] = (0, import__given_react.useState)(null);
+	const [menu, setMenu] = (0, import__given_react.useState)(null);
+	const closeMenu = (0, import__given_react.useCallback)(() => setMenu(null), []);
 	const rate = rateOf(shown);
 	const ppf = zoomLevel / rate;
 	const project = (0, import__given_react.useMemo)(() => drag?.edit && shown ? predict(shown, [drag.edit]) : shown, [drag, shown]);
@@ -1527,11 +1711,20 @@ function Timeline() {
 		const dx = ev.clientX - drag.x;
 		if (!drag.moved && Math.abs(dx) < DRAG_PX && Math.abs(ev.clientY - drag.y) < DRAG_PX) return;
 		const s = e.store.get();
-		const points = s.snap ? snapPoints(shown, s.playhead, drag.clip.id) : [];
+		const together = drag.kind === "move" && s.selection.clips.length > 1 && s.selection.clips.includes(drag.clip.id) ? s.selection.clips : null;
+		const points = s.snap ? snapPoints(shown, s.playhead, ...together ?? [drag.clip.id]) : [];
 		const reach = SNAP_PX / ppf;
 		const c = drag.clip;
 		let edit;
-		if (drag.kind === "move") {
+		if (together) {
+			const first = Math.min(...shown.tracks.flatMap((t) => t.clips.filter((x) => together.includes(x.id)).map((x) => x.start)));
+			const by = Math.max(-first, snapMove(c.start + Math.round(dx / ppf), c.length, points, reach) - c.start);
+			edit = by ? {
+				edit: "shift",
+				clips: together,
+				by
+			} : null;
+		} else if (drag.kind === "move") {
 			const target = trackAt(ev.clientY, drag.track.kind) ?? drag.track;
 			const start = Math.max(0, snapMove(c.start + Math.round(dx / ppf), c.length, points, reach));
 			edit = start === c.start && target.id === drag.track.id ? null : {
@@ -1614,145 +1807,246 @@ function Timeline() {
 		}
 		scrub(ev);
 	};
+	const clipMenu = (ev, track, clip) => {
+		ev.preventDefault();
+		ev.stopPropagation();
+		const at = frameAt(ev.clientX), s = e.store.get(), has = clip.facts.has_audio && num(clip.speed) !== 0;
+		if (!s.selection.clips.includes(clip.id)) e.store.set({ selection: {
+			clips: [clip.id],
+			transition: null
+		} });
+		setMenu({
+			x: ev.clientX,
+			y: ev.clientY,
+			items: [
+				{
+					label: "Split here",
+					disabled: at <= clip.start || at >= clip.start + clip.length,
+					run: () => e.actions.edit([{
+						edit: "split",
+						clip: clip.id,
+						at
+					}])
+				},
+				"-",
+				{
+					label: "Cut",
+					keys: "Ctrl+X",
+					run: () => cut(e)
+				},
+				{
+					label: "Copy",
+					keys: "Ctrl+C",
+					run: () => copy(e)
+				},
+				{
+					label: "Paste here",
+					disabled: !s.copied.length,
+					run: () => paste(e, at)
+				},
+				{
+					label: "Duplicate",
+					keys: "Ctrl+D",
+					run: () => duplicate(e)
+				},
+				"-",
+				{
+					label: clip.silent ? "Turn the sound on" : "Mute",
+					disabled: !has,
+					run: () => silence(e, clip.id, !clip.silent)
+				},
+				...track.kind === "video" ? [{
+					label: "Separate the sound",
+					disabled: !has || !!clip.silent,
+					run: () => separateSound(e, clip.id)
+				}] : [],
+				{
+					label: "Select what follows",
+					run: () => e.store.set({ selection: {
+						clips: track.clips.filter((c) => c.start >= clip.start).map((c) => c.id),
+						transition: null
+					} })
+				},
+				"-",
+				{
+					label: "Delete",
+					keys: "Del",
+					danger: true,
+					run: () => remove(e)
+				}
+			]
+		});
+	};
+	const laneMenu = (ev, track) => {
+		ev.preventDefault();
+		const at = frameAt(ev.clientX), after = track.clips.filter((c) => c.start > at);
+		const gap = after.length ? Math.min(...after.map((c) => c.start)) - Math.max(0, ...track.clips.filter((c) => c.start <= at).map((c) => c.start + c.length)) : 0;
+		setMenu({
+			x: ev.clientX,
+			y: ev.clientY,
+			items: [{
+				label: "Paste here",
+				disabled: !e.store.get().copied.length,
+				run: () => paste(e, at)
+			}, {
+				label: "Close the gap",
+				disabled: gap <= 0,
+				run: () => e.actions.edit([{
+					edit: "shift",
+					clips: after.map((c) => c.id),
+					by: -gap
+				}], "Close the gap")
+			}]
+		});
+	};
 	if (!project || !doc) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", { className: "reel-timeline" });
 	const chosen = new Set(selection.clips);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
 		className: "reel-timeline",
 		"aria-label": "Timeline",
-		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: "reel-timeline-bar",
-			children: [
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
-					icon: "zoomOut",
-					tip: "Zoom out (−)",
-					onClick: () => zoom(e, 1 / 1.5)
-				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
-					icon: "zoomIn",
-					tip: "Zoom in (+)",
-					onClick: () => zoom(e, 1.5)
-				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
-					icon: "fit",
-					tip: "Fit the timeline",
-					onClick: () => {
-						const el = scroller.current;
-						if (el) e.store.set({ zoom: Math.max(2, (el.clientWidth - HEAD - 24) / Math.max(1, durationOf(project)) * rate) });
-					}
-				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-					className: "reel-dim",
-					children: [
-						project.width,
-						"×",
-						project.height,
-						" · ",
-						Number(rate.toFixed(3)),
-						" fps"
-					]
-				})
-			]
-		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-			className: "reel-scroller",
-			ref: scroller,
-			onWheel: (ev) => {
-				if (ev.ctrlKey) {
-					ev.preventDefault();
-					zoom(e, ev.deltaY < 0 ? 1.2 : 1 / 1.2);
-				}
-			},
-			children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "reel-lanes",
-				style: { width: width + HEAD },
-				onPointerDown: (ev) => {
-					if (ev.target === ev.currentTarget) scrub(ev);
-				},
-				...moves,
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "reel-timeline-bar",
 				children: [
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "reel-ruler",
-						onPointerDown: scrub,
-						...moves,
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: "reel-corner",
-								style: { width: HEAD }
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ticks, {
-								length: length + rate * 5,
-								rate,
-								ppf
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", {
-								className: "reel-tip",
-								style: { left: HEAD + playhead * ppf },
-								"aria-hidden": "true"
-							})
-						]
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+						icon: "zoomOut",
+						tip: "Zoom out (−)",
+						onClick: () => zoom(e, 1 / 1.5)
 					}),
-					order.map((t, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: `reel-row reel-row-${t.kind}${t.hidden || t.muted ? " reel-row-off" : ""}`,
-						style: { height: ROW[t.kind] },
-						ref: (el) => {
-							if (el) rows.current.set(t.id, el);
-							else rows.current.delete(t.id);
-						},
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TrackHead, {
-							track: t,
-							name: trackName(project, t, order.length - 1 - i)
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "reel-lane",
-							onPointerDown: (ev) => {
-								if (ev.button === 0) e.store.set({ selection: {
-									clips: [],
-									transition: null
-								} });
-								scrub(ev);
-							},
-							...moves,
-							children: [t.clips.map((c) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ClipBox, {
-								clip: c,
-								track: t,
-								ppf,
-								rate,
-								selected: chosen.has(c.id),
-								ghost: !!drag?.moved && drag.clip.id === c.id,
-								onPress: press,
-								onMove: move,
-								onRelease: release
-							}, c.id)), t.transitions.map((x) => {
-								const b = t.clips.find((c) => c.id === x.right);
-								if (!b) return null;
-								return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-									className: `reel-transition${selection.transition === x.id ? " reel-selected" : ""}`,
-									style: {
-										left: b.start * ppf,
-										width: Math.max(6, x.length * ppf)
-									},
-									"data-tip": `${x.kind.replace(/_/g, " ")} · ${timecode(x.length, rate)}`,
-									"aria-label": `Transition: ${x.kind.replace(/_/g, " ")}`,
-									onPointerDown: (ev) => {
-										ev.stopPropagation();
-										e.store.set({ selection: {
-											clips: [],
-											transition: x.id
-										} });
-									}
-								}, x.id);
-							})]
-						})]
-					}, t.id)),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "reel-playhead",
-						"data-playhead": "true",
-						style: { left: HEAD + playhead * ppf },
-						"aria-hidden": "true",
-						onPointerDown: hold,
-						...moves
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+						icon: "zoomIn",
+						tip: "Zoom in (+)",
+						onClick: () => zoom(e, 1.5)
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+						icon: "fit",
+						tip: "Fit the timeline",
+						onClick: () => {
+							const el = scroller.current;
+							if (el) e.store.set({ zoom: Math.max(2, (el.clientWidth - HEAD - 24) / Math.max(1, durationOf(project)) * rate) });
+						}
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+						className: "reel-dim",
+						children: [
+							project.width,
+							"×",
+							project.height,
+							" · ",
+							Number(rate.toFixed(3)),
+							" fps"
+						]
 					})
 				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "reel-scroller",
+				ref: scroller,
+				onWheel: (ev) => {
+					if (ev.ctrlKey) {
+						ev.preventDefault();
+						zoom(e, ev.deltaY < 0 ? 1.2 : 1 / 1.2);
+					}
+				},
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "reel-lanes",
+					style: { width: width + HEAD },
+					onPointerDown: (ev) => {
+						if (ev.target === ev.currentTarget) scrub(ev);
+					},
+					...moves,
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "reel-ruler",
+							onPointerDown: scrub,
+							...moves,
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "reel-corner",
+									style: { width: HEAD }
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ticks, {
+									length: length + rate * 5,
+									rate,
+									ppf
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", {
+									className: "reel-tip",
+									style: { left: HEAD + playhead * ppf },
+									"aria-hidden": "true"
+								})
+							]
+						}),
+						order.map((t, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: `reel-row reel-row-${t.kind}${t.hidden || t.muted ? " reel-row-off" : ""}`,
+							style: { height: ROW[t.kind] },
+							ref: (el) => {
+								if (el) rows.current.set(t.id, el);
+								else rows.current.delete(t.id);
+							},
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TrackHead, {
+								track: t,
+								name: trackName(project, t, order.length - 1 - i)
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "reel-lane",
+								onPointerDown: (ev) => {
+									if (ev.button === 0) e.store.set({ selection: {
+										clips: [],
+										transition: null
+									} });
+									scrub(ev);
+								},
+								...moves,
+								onContextMenu: (ev) => laneMenu(ev, t),
+								children: [t.clips.map((c) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ClipBox, {
+									clip: c,
+									track: t,
+									ppf,
+									rate,
+									selected: chosen.has(c.id),
+									ghost: !!drag?.moved && drag.clip.id === c.id,
+									onPress: press,
+									onMove: move,
+									onRelease: release,
+									onMenu: clipMenu
+								}, c.id)), t.transitions.map((x) => {
+									const b = t.clips.find((c) => c.id === x.right);
+									if (!b) return null;
+									return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										className: `reel-transition${selection.transition === x.id ? " reel-selected" : ""}`,
+										style: {
+											left: b.start * ppf,
+											width: Math.max(6, x.length * ppf)
+										},
+										"data-tip": `${x.kind.replace(/_/g, " ")} · ${timecode(x.length, rate)}`,
+										"aria-label": `Transition: ${x.kind.replace(/_/g, " ")}`,
+										onPointerDown: (ev) => {
+											ev.stopPropagation();
+											e.store.set({ selection: {
+												clips: [],
+												transition: x.id
+											} });
+										}
+									}, x.id);
+								})]
+							})]
+						}, t.id)),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "reel-playhead",
+							"data-playhead": "true",
+							style: { left: HEAD + playhead * ppf },
+							"aria-hidden": "true",
+							onPointerDown: hold,
+							...moves
+						})
+					]
+				})
+			}),
+			menu && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Menu, {
+				at: menu,
+				onClose: closeMenu
 			})
-		})]
+		]
 	});
 }
 function durationOf(p) {
@@ -1800,7 +2094,7 @@ function TrackHead({ track, name }) {
 		]
 	});
 }
-function ClipBox({ clip, track, ppf, rate, selected, ghost, onPress, onMove, onRelease }) {
+function ClipBox({ clip, track, ppf, rate, selected, ghost, onPress, onMove, onRelease, onMenu }) {
 	const e = useEditor();
 	const width = Math.max(2, clip.length * ppf);
 	const speed = num(clip.speed);
@@ -1826,6 +2120,7 @@ function ClipBox({ clip, track, ppf, rate, selected, ghost, onPress, onMove, onR
 		tabIndex: -1,
 		onPointerDown: (ev) => onPress(ev, "move", track, clip),
 		...handlers,
+		onContextMenu: (ev) => onMenu(ev, track, clip),
 		children: [
 			track.kind === "video" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Thumbs, {
 				clip,
@@ -1842,6 +2137,7 @@ function ClipBox({ clip, track, ppf, rate, selected, ghost, onPress, onMove, onR
 					name,
 					speed === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("em", { children: "held" }) : speed !== 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("em", { children: [Number(speed.toFixed(2)), "×"] }),
 					clip.reversed && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("em", { children: "reversed" }),
+					clip.silent && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("em", { children: "muted" }),
 					clip.effects.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("em", { children: ["fx ", clip.effects.length] })
 				]
 			}),
@@ -1933,6 +2229,8 @@ function Toolbar({ onProject }) {
 	const splittable = useEditorState(() => canSplit(e));
 	const frozen = useEditorState(() => freezable(e)?.id ?? null);
 	const anything = useEditorState((s) => selectedClips(s).length > 0 || !!s.selection.transition);
+	const chosen = useEditorState((s) => selectedClips(s).length > 0);
+	const copied = useEditorState((s) => s.copied.length > 0);
 	const pair = useEditorState(() => !!touchingPair(e));
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", {
 		className: "reel-toolbar",
@@ -1982,6 +2280,18 @@ function Toolbar({ onProject }) {
 				tip: "Hold the frame under the playhead for two seconds (F)",
 				disabled: !frozen,
 				onClick: () => freeze(e)
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+				icon: "copy",
+				tip: "Copy (Ctrl+C)",
+				disabled: !chosen,
+				onClick: () => copy(e)
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+				icon: "paste",
+				tip: "Paste at the playhead (Ctrl+V)",
+				disabled: !copied,
+				onClick: () => paste(e)
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
 				icon: "trash",
@@ -2276,6 +2586,11 @@ function Viewer() {
 					onClick: () => seek(e, 0)
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+					icon: "prevCut",
+					tip: "Cut before (↑)",
+					onClick: () => toCut(e, -1)
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
 					icon: "back",
 					tip: "One frame back (←)",
 					onClick: () => step(e, -1)
@@ -2290,6 +2605,11 @@ function Viewer() {
 					icon: "forward",
 					tip: "One frame on (→)",
 					onClick: () => step(e, 1)
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+					icon: "nextCut",
+					tip: "Next cut (↓)",
+					onClick: () => toCut(e, 1)
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
 					icon: "last",

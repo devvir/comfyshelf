@@ -52,6 +52,11 @@ sound alone.
 | Remove a clip | Select it and press **Delete** (Del) |
 | Shorten or lengthen a clip | Drag its left or right edge |
 | Move a clip | Drag it along its track, or to another track of the same kind |
+| Copy, paste or duplicate clips | Right-click a clip, or use Ctrl+C, Ctrl+V and Ctrl+D. A copy keeps its speed and effects, and what is in the way moves later |
+| Select several clips | Click them with Ctrl held, or choose **Select what follows** in a clip's menu. They then move together |
+| Close an empty space | Right-click it and choose **Close the gap** |
+| Mute a clip | Right-click it and choose **Mute** |
+| Edit a video's sound on its own | Right-click it and choose **Separate the sound**. The sound goes on an audio track, and the video is muted |
 | Join two parts back together | Select both and press **Join** |
 | Add more videos or pictures | **Add**: they are placed at the playhead |
 | Split a clip at every change of shot | Select it and press **Split at shots**. Raise **Shot sensitivity** to find subtler changes |
@@ -150,6 +155,10 @@ so you can undo after reopening it.
 | Delete | Delete the selected clips or transition |
 | T | Put a transition between the two selected clips |
 | F | Hold the frame under the playhead |
+| Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste at the playhead |
+| Ctrl+D | Duplicate |
+| ↑ ↓ | To the cut before, or the next one |
+| Home, End | To the start, or the end |
 | ← → | One frame back or on (with Shift: ten) |
 | + − | Zoom the timeline in or out |
 | Ctrl+Z, Ctrl+Shift+Z | Undo, redo |

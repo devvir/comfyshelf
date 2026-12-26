@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { timecode } from '../model';
-import { playPause, seek, step } from '../state/commands';
+import { playPause, seek, step, toCut } from '../state/commands';
 import { useEditor, useEditorState } from '../state/context';
 import { rateOf } from '../state/selectors';
 import { Button } from '../ui/Button';
@@ -94,9 +94,11 @@ export function Viewer() {
       </div>
       <div className="reel-transport">
         <Button icon="first" tip="To the start" onClick={() => seek(e, 0)} />
+        <Button icon="prevCut" tip="Cut before (↑)" onClick={() => toCut(e, -1)} />
         <Button icon="back" tip="One frame back (←)" onClick={() => step(e, -1)} />
         <Button icon={playing ? 'pause' : 'play'} tip={playing ? 'Pause (Space)' : 'Play (Space)'} disabled={!doc?.duration} onClick={() => playPause(e)} />
         <Button icon="forward" tip="One frame on (→)" onClick={() => step(e, 1)} />
+        <Button icon="nextCut" tip="Next cut (↓)" onClick={() => toCut(e, 1)} />
         <Button icon="last" tip="To the end" onClick={() => seek(e, end)} />
         <SaveFrame />
         <span className="reel-time">{timecode(playhead, rate)} <span className="reel-dim">/ {timecode(doc?.duration ?? 0, rate)}</span></span>

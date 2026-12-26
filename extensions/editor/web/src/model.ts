@@ -26,6 +26,7 @@ export interface Clip {
   source_in: Fraction;
   speed: Fraction;
   reversed: boolean;
+  silent?: boolean;  // its own sound is off
   effects: Effect[];
 }
 

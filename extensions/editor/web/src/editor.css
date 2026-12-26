@@ -69,6 +69,11 @@ textarea.reel-text { height: auto; padding: 4px 8px; resize: vertical; }
 .reel-menu { position: absolute; top: 100%; left: 0; z-index: 40; display: grid; min-width: 140px; padding: 4px; border: 1px solid var(--reel-border); border-radius: var(--reel-radius); background: var(--reel-raised); }
 .reel-menu button { padding: 6px 8px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 4px; }
 .reel-menu button:hover { background: var(--reel-border); }
+.reel-menu button:disabled { opacity: .4; cursor: default; }
+.reel-menu button kbd { float: right; margin-left: 18px; color: var(--reel-dim); font: inherit; }
+.reel-menu hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--reel-border); }
+.reel-menu .reel-danger { color: var(--reel-danger); }
+.reel-menu-at { position: fixed; right: auto; z-index: 60; min-width: 190px; }
 .reel-export { display: inline-flex; align-items: center; gap: 8px; }
 
 /* viewer */
