@@ -81,7 +81,7 @@ def test_the_template_of_a_job_is_found_from_the_job_alone(tmp_path, monkeypatch
     from app import templates
     from tools import templates as builder
     monkeypatch.setattr(templates, "roots", lambda: {"shelf": ("ComfyShelf", ROOT / "templates")})
-    monkeypatch.setattr(ct, "_INDEX", {"stamp": None, "by": {}})
+    monkeypatch.setattr(ct, "_KNOWN", {})
     t = time.time()
     _, wf = builder.build("video/ltx25_long_video", DEFS, parts=12)   # not the number of parts the file ships with
     flat = canvas.to_api(wf, DEFS, random.Random(0))
@@ -94,3 +94,29 @@ def test_the_template_of_a_job_is_found_from_the_job_alone(tmp_path, monkeypatch
     assert ct.of_job(_changed(job), DEFS) is not None
     assert time.time() - t < max(1.0, first)                          # the templates are read once
     assert ct.of_job({"1": {"class_type": "KSampler", "inputs": {}}}, DEFS) is None
+
+
+def test_a_job_is_found_by_working_out_the_few_templates_that_can_make_it(monkeypatch):
+    """The first job opened after a start waited for every template, in every number of parts, to be worked out: seconds."""
+    from app import templates
+    monkeypatch.setattr(ct, "_KNOWN", {})
+    made, real = [], ct._jobs
+    monkeypatch.setattr(ct, "_jobs", lambda path, defs: made.append(path) or real(path, defs))
+    every = [t["path"] for g in templates.index() for t in g["templates"]]
+    path = next(p for p in every if p.endswith("wan22_long_video_svi.json"))
+    wf = json.loads(templates.file(path).read_text())
+    parts = wf["extra"]["shelf"]["choose_parts"]
+    job = canvas.to_api(ct._built(wf, parts["max"], DEFS), DEFS, random.Random(0))
+    assert ct._find(job, lambda t: None) is None  # the engine is not up yet...
+    assert ct._find(job, DEFS) == (path, parts["max"])  # ...and that is not remembered as "no template makes it"
+    assert path in made and len(set(made)) <= 6, made
+
+
+def test_a_job_has_no_kind_of_node_its_template_does_not(monkeypatch):
+    """What the search leaves out by: true of every template, in every number of parts."""
+    from app import templates
+    monkeypatch.setattr(ct, "_KNOWN", {})
+    for t in (t for g in templates.index() for t in g["templates"]):
+        kinds = ct._known(t["path"])["kinds"]
+        for sign in ct._jobs(t["path"], DEFS):
+            assert {k for _, k in sign} <= kinds, t["path"]

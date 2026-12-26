@@ -11,6 +11,7 @@ on the node inside, in a copy of the subgraph that is that box's alone, since th
 from __future__ import annotations
 
 import copy
+import json
 import random
 import uuid
 from typing import Any
@@ -166,31 +167,53 @@ def fill(template: dict, job: dict, defs: Defs) -> dict | None:
         return None
 
 
-_INDEX: dict = {"stamp": None, "by": {}}
+_KNOWN: dict[str, dict] = {}  # by template: its file's time, the kinds of node in it, and the jobs it makes, once asked
 
 
-def _index(defs: Defs) -> dict[tuple, tuple[str, int | None]]:
-    """Every template (and, of one made in parts, every number of parts) by its job's signature. Made once, and again
-    when the templates on disk changed."""
-    files = [(t["path"], templates.file(t["path"])) for g in templates.index() for t in g["templates"]]
-    stamp = tuple(sorted((p, f.stat().st_mtime_ns) for p, f in files if f is not None))
-    if _INDEX["stamp"] == stamp:
-        return _INDEX["by"]
-    import json
-    by: dict[tuple, tuple[str, int | None]] = {}
-    for path, f in files:
-        if f is None:
+def _known(path: str) -> dict | None:
+    """What is known of a template, read again when its file changed."""
+    f = templates.file(path)
+    try:
+        at = f.stat().st_mtime_ns if f else None
+        have = _KNOWN.get(path)
+        if at is None or (have and have["at"] == at):
+            return have if at is not None else None
+        wf = json.loads(f.read_text())
+        graphs = [wf, *subgraphs(wf).values()]
+        kinds = frozenset(str(n.get("type")) for g in graphs for n in g.get("nodes") or [])
+    except (OSError, ValueError, AttributeError, TypeError):
+        return None
+    _KNOWN[path] = {"at": at, "kinds": kinds, "jobs": None}
+    return _KNOWN[path]
+
+
+def _jobs(path: str, defs: Defs) -> dict[tuple, int | None]:
+    """The signatures of the jobs a template makes: one, or one for every number of parts."""
+    wf, out = json.loads(templates.file(path).read_text()), {}
+    shelf = (wf.get("extra") or {}).get("shelf") or {}
+    ch = shelf.get("choose_parts") if shelf.get("spec") else None
+    for parts in (range(ch["min"], ch["max"] + 1) if isinstance(ch, dict) else (None,)):
+        out.setdefault(signature(canvas.to_api(_built(wf, parts, defs), defs, random.Random(0))), parts)
+    return out
+
+
+def _find(job: dict, defs: Defs) -> tuple[str, int | None] | None:
+    """The template that makes a job, and in how many parts. Only those with every kind of node the job has are worked
+    out: the first job opened would otherwise wait for all of them. One the engine cannot run (a node not installed,
+    or the engine is not up yet) is not remembered as such: the next job asks again."""
+    kinds, sign = {str(n.get("class_type")) for n in job.values()}, signature(job)
+    for t in (t for g in templates.index() for t in g["templates"]):
+        known = _known(t["path"])
+        if known is None or not kinds <= known["kinds"]:
             continue
-        try:
-            wf = json.loads(f.read_text())
-            shelf = (wf.get("extra") or {}).get("shelf") or {}
-            ch = shelf.get("choose_parts") if shelf.get("spec") else None
-            for parts in (range(ch["min"], ch["max"] + 1) if isinstance(ch, dict) else (None,)):
-                by.setdefault(signature(canvas.to_api(_built(wf, parts, defs), defs, random.Random(0))), (path, parts))
-        except (OSError, ValueError, KeyError, TypeError, canvas.CanvasError):
-            continue  # a template this engine cannot run (a node not installed): not one a job here was made from
-    _INDEX.update(stamp=stamp, by=by)
-    return by
+        if known["jobs"] is None:
+            try:
+                known["jobs"] = _jobs(t["path"], defs)
+            except (OSError, ValueError, KeyError, TypeError, AttributeError, canvas.CanvasError):
+                continue
+        if sign in known["jobs"]:
+            return t["path"], known["jobs"][sign]
+    return None
 
 
 def _built(wf: dict, parts: int | None, defs: Defs) -> dict:
@@ -204,11 +227,10 @@ def _built(wf: dict, parts: int | None, defs: Defs) -> dict:
 def of_job(job: dict, defs: Defs) -> dict | None:
     """The template a job was made from, with the job's values: a workflow of a few boxes, not of every node. None:
     no template makes this job (made on the canvas, or changed since: a LoRA added, a node swapped)."""
-    found = _index(defs).get(signature(job))
+    found = _find(job, defs)
     if found is None:
         return None
     f = templates.file(found[0])
     if f is None:
         return None
-    import json
     return fill(_built(json.loads(f.read_text()), found[1], defs), job, defs)
