@@ -14,8 +14,21 @@ from tests.asking import ask  # noqa: E402
 from tests.samples import label, make_demo  # noqa: E402
 
 
+PATIENT = 1200  # looks of a wait that ends as soon as what it waits for is there: a minute or more on a busy machine
+
+
+def _until(there, seconds: float = 60) -> bool:
+    """Whether it comes true (what the background does has no moment of its own)."""
+    end = time.monotonic() + seconds
+    while not there():
+        if time.monotonic() > end:
+            return False
+        time.sleep(0.05)
+    return True
+
+
 def _wait(c):
-    for _ in range(100):
+    for _ in range(PATIENT):
         j = c.get("/api/jobs").json()
         if not j["running"]:
             return j
@@ -246,14 +259,16 @@ def test_generate_and_preview_endpoints():
             blank = {"blank": True, "model": b["model"], "workflow": b["workflow"], "prompt": {"positive": "a quiet cafe", "negative": ""}, "size": [832, 1216],
                      "settings": {"steps": 28}, "seed_mode": "list", "seed_spec": "7"}
             assert c.post("/api/gen/plan", json=blank).json()["send"] == 1  # queued for real in the browser tests (explore.spec.ts)
-            for _ in range(100):
+            for _ in range(PATIENT):
                 s = c.get("/api/comfy/status").json()
                 if s["ours"] == 0:
                     break
                 time.sleep(0.05)
             assert s["ok"]
-            c.post("/api/jobs/watch"); _wait(c)  # what the jobs made, indexed and filed now (not whenever the watch comes by)
-            assert c.post("/api/gen/plan", json=body).json()["exist"] == 3
+            def made():
+                c.post("/api/jobs/watch"); _wait(c)  # what the jobs made, indexed and filed now (not whenever the watch comes by)
+                return c.post("/api/gen/plan", json=body).json()["exist"] == 3
+            assert _until(made)
             pv = c.get("/api/comfy/preview")
             assert pv.status_code == 200 and pv.headers["content-type"] == "image/png" and pv.headers["x-refresh-ms"] == "1000"
             assert c.get("/api/comfy/preview", headers={"if-none-match": pv.headers["etag"]}).status_code == 304
@@ -449,7 +464,7 @@ def _follow(c, fc, iid):
         assert pid in found("yours/own")
     finally:
         fc.paused = False
-    for _ in range(200):
+    for _ in range(PATIENT):
         if c.get("/api/comfy/status").json()["ours"] == 0:
             break
         time.sleep(0.05)
@@ -512,7 +527,7 @@ def _enhance(c, fc, it):
     assert every["upscale"]["step"] == "upscale" and every["samplers"] and every["sampling"]["steps"] is None
     r = c.post("/api/enhance", json={"keep_original": True, "image_ids": [shown["ids"][6]], "kind": "all"}).json()
     assert r["sent"] == 1 and sum(n["class_type"] == "FaceDetailer" for n in _queued(1)[0].values()) == 2  # face and people
-    for _ in range(200):
+    for _ in range(PATIENT):
         if c.get("/api/comfy/status").json()["ours"] == 0:
             break
         time.sleep(0.05)
@@ -531,7 +546,7 @@ def _enhance(c, fc, it):
 
 
 def _idle(c):
-    for _ in range(200):
+    for _ in range(PATIENT):
         if c.get("/api/comfy/status").json()["ours"] == 0:
             break
         time.sleep(0.05)
@@ -645,14 +660,14 @@ def test_live_task_over_websocket():
     workers.register(context.monitor)  # in place of the one the server registered
     try:
         with TestClient(web.app) as c:
-            for _ in range(50):
+            for _ in range(PATIENT):
                 if context.monitor.connected:
                     break
                 time.sleep(0.05)
             it = c.get("/api/images", params={"meta": "with", "limit": 1, "sort": "old"}).json()["items"][0]  # a plain one, not an enhancement
             assert c.post("/api/gen/submit", json={"image_id": it["id"], "seed_mode": "list", "seed_spec": "777"}).json()["sent"] == 1
             prog = None
-            for _ in range(100):
+            for _ in range(PATIENT):
                 s = c.get("/api/comfy/status").json()
                 prog = (s.get("live") or {}).get("progress")
                 if prog and prog["value"] >= 2:
@@ -662,7 +677,7 @@ def test_live_task_over_websocket():
             assert prog["max"] == 8 and prog["node_title"].startswith("KSampler") and prog["sec_per_step"] and prog["left"] is not None
             pv = c.get("/api/comfy/preview")
             assert pv.status_code == 200 and pv.headers["etag"].startswith('"ws-') and pv.headers["content-type"] == "image/png"
-            for _ in range(100):
+            for _ in range(PATIENT):
                 s = c.get("/api/comfy/status").json()
                 if not s["task"]["running"]:
                     break
@@ -716,7 +731,7 @@ def _scores(c, ids):
     prefs.put("gallery.scores.threads", 1)
     prefs.put("gallery.scores.on", True)  # switching it on starts it
     try:
-        for _ in range(150):
+        for _ in range(PATIENT):
             status = c.get("/api/facets").json()["scores"]["status"]
             if status.startswith("error"):
                 break
@@ -815,13 +830,13 @@ def test_process_worker_restarts_and_stops(tmp_path):
     from app.workers import Process
     p = Process("t", "http.server", lambda: ["0", "--bind", "127.0.0.1", "--directory", str(tmp_path)], pause=0.2)
     p.start()
-    for _ in range(50):
+    for _ in range(PATIENT):
         if p.status()["alive"]:
             break
         time.sleep(0.1)
     first = p.status()["pid"]
     p._proc.kill()
-    for _ in range(100):
+    for _ in range(PATIENT):
         s = p.status()
         if s["alive"] and s["pid"] != first:
             break
@@ -886,7 +901,7 @@ def test_every_route_answers_as_declared():
             ok(c.get("/api/comfy/options"))
             assert ok(c.post("/api/queue/cancel", json={"ids": [pids[1]]}))["cancelled"] == 1
             fc.paused = False
-            for _ in range(100):
+            for _ in range(PATIENT):
                 if not fc.pending and not fc.running:
                     break
                 time.sleep(0.05)
@@ -933,7 +948,7 @@ def test_canvas_opens_saves_and_runs_a_workflow():
     workers.register(context.monitor)
     try:
         with TestClient(web.app) as c:
-            for _ in range(50):
+            for _ in range(PATIENT):
                 if context.monitor.connected:
                     break
                 time.sleep(0.1)
@@ -1092,7 +1107,7 @@ def test_canvas_opens_saves_and_runs_a_workflow():
             r = c.post("/api/canvas/run", json={"workflow": wf})
             assert r.status_code == 200, r.json()
             pid = r.json()["prompt_id"]
-            for _ in range(100):
+            for _ in range(PATIENT):
                 st = c.get(f"/api/canvas/run/{pid}").json()
                 if st["finished"]:
                     break
@@ -1125,7 +1140,7 @@ def test_canvas_opens_saves_and_runs_a_workflow():
             pid2 = c.post("/api/canvas/run", json={"workflow": mine}).json()["prompt_id"]
             from app import placeholders
             placeholders.sync(db.connect())  # as the queue's tick does: the image it will be, in the gallery
-            for _ in range(100):
+            for _ in range(PATIENT):
                 if c.get(f"/api/canvas/run/{pid2}").json()["finished"]:
                     break
                 time.sleep(0.05)
@@ -1275,7 +1290,7 @@ def test_manager_routes_and_applying_through_the_builder(monkeypatch):
     live.start()
     try:
         with TestClient(web.app) as c:
-            for _ in range(100):
+            for _ in range(PATIENT):
                 if live.connected:
                     break
                 time.sleep(0.05)
@@ -1685,7 +1700,7 @@ def test_bringing_in_another_comfyuis_queue():
             chk = c.get("/api/manager/queue-import", params={"url": url}).json()
             assert chk["manager"] and chk["manager_pending"] == 4 and chk["comfyui"] == 0
             assert c.post("/api/manager/queue-import", json={"url": url, "source": "manager"}).json() == {"ok": True}
-            for _ in range(100):
+            for _ in range(PATIENT):
                 st = c.get("/api/manager/queue-import/state").json()
                 if not st["running"]:
                     break
@@ -1697,7 +1712,7 @@ def test_bringing_in_another_comfyuis_queue():
             assert [json.loads(r["extra"])["extra_pnginfo"]["workflow"]["n"] for r in waiting] == [0, 1, 2]
             assert all(r["source"] == "import" for r in waiting) and here.received == []  # nothing handed over yet: paused
             c.post("/api/manager/queue-import", json={"url": url, "source": "manager"})
-            for _ in range(100):
+            for _ in range(PATIENT):
                 st = c.get("/api/manager/queue-import/state").json()
                 if not st["running"]:
                     break
@@ -1705,7 +1720,7 @@ def test_bringing_in_another_comfyuis_queue():
             assert (st["added"], st["skipped"]) == (0, 3) and len(jobqueue.waiting(db.connect())) == 3  # once
             queue_import._brought = None  # the app restarted: still once
             c.post("/api/manager/queue-import", json={"url": url, "source": "manager"})
-            for _ in range(100):
+            for _ in range(PATIENT):
                 st = c.get("/api/manager/queue-import/state").json()
                 if not st["running"]:
                     break
@@ -1713,7 +1728,7 @@ def test_bringing_in_another_comfyuis_queue():
             assert st["skipped"] == 3 and len(jobqueue.waiting(db.connect())) == 3
             queue_import._brought = set()  # brought by an earlier version (ids not kept): still waiting here, still once
             c.post("/api/manager/queue-import", json={"url": url, "source": "manager"})
-            for _ in range(100):
+            for _ in range(PATIENT):
                 st = c.get("/api/manager/queue-import/state").json()
                 if not st["running"]:
                     break
@@ -1893,7 +1908,7 @@ def test_explorer(monkeypatch):
             from app.explore import mine as mine_mod
             assert c.post("/api/explore/identify", params={"source": "civitai"}).status_code == 404
             assert c.post("/api/explore/identify", params={"source": "mine"}).json()["running"] is True
-            for _ in range(100):
+            for _ in range(PATIENT):
                 st = c.get("/api/explore/identify", params={"source": "mine"}).json()
                 if not st["running"]:
                     break
@@ -1906,7 +1921,7 @@ def test_explorer(monkeypatch):
             assert mine_mod.words() == {"Cafe_Style_v2.safetensors": ["cafe"]}
             n = len(asked)
             c.post("/api/explore/identify", params={"source": "mine"})  # again: nothing read or asked twice within a day
-            for _ in range(100):
+            for _ in range(PATIENT):
                 if not c.get("/api/explore/identify", params={"source": "mine"}).json()["running"]:
                     break
                 time.sleep(0.05)
@@ -2168,7 +2183,7 @@ def test_notifications(monkeypatch):
     monkeypatch.setattr(pywebpush, "webpush", fake)
 
     def arrived(n):
-        for _ in range(200):
+        for _ in range(PATIENT):
             if len(got) >= n:
                 time.sleep(0.05)
                 return
@@ -2608,13 +2623,13 @@ def test_an_engine_that_went_away_is_asked_again_when_it_is_back():
     mon = Monitor(client.url, "lost-test", ws_url=f"ws://127.0.0.1:{ws.socket.getsockname()[1]}/ws", lost=client.restarting)
     mon.start()
     try:
-        for _ in range(100):
+        for _ in range(PATIENT):
             if mon.connected:
                 break
             time.sleep(0.05)
         assert mon.connected and client.object_info() and "/object_info" in client._cache
         fc.sockets["lost-test"].close()  # the engine closes the connection: it is going away
-        for _ in range(100):
+        for _ in range(PATIENT):
             if "/object_info" not in client._cache:
                 break
             time.sleep(0.05)
@@ -2650,7 +2665,7 @@ def test_an_image_that_arrives_gets_its_thumbnail_in_the_background(monkeypatch)
         it = c.get("/api/images", params={"seed": [551177], "meta": "with"}).json()["items"][0]
         sha = db.connect().execute("SELECT sha256 FROM images WHERE id = ?", (it["id"],)).fetchone()[0]
         small = thumbs.path_of(context.settings.thumb_dir, sha)
-        for _ in range(100):
+        for _ in range(PATIENT):
             if small.exists():
                 break
             time.sleep(0.1)
@@ -2823,7 +2838,8 @@ def test_waiting_jobs_are_read_for_the_gallery_only_when_asked():
             assert c.post("/api/queue/images", json={"ids": [jobs[0]["making"]]}).json()["items"][0]["id"] == jid
             assert c.post("/api/queue/cancel", json={"ids": r["prompt_ids"]}).status_code < 300
             assert not any(x.get("making") for x in page(limit=5, sort="new", queued="1")["items"])
-            assert not con.execute("SELECT 1 FROM attribute_values WHERE target LIKE 'job-%'").fetchone()  # the rating went with its job
+            # the rating goes with its job
+            assert _until(lambda: not con.execute("SELECT 1 FROM attribute_values WHERE target LIKE 'job-%'").fetchone())
     finally:
         srv.shutdown()
         _fresh_queue()
