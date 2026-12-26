@@ -70,7 +70,7 @@ you typed as the prompt goes to every part, and each part's prompt can then be c
 
 ### Long videos
 
-These make one continuous shot. For a video that cuts from one shot to the next, see [Scenes](scenes.md).
+These make one continuous shot. For a film of several scenes, see [Scenes](scenes.md).
 
 | Template | Sound | Keeps the same person | Prompts | Each part |
 |---|---|---|---|---|

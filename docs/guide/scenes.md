@@ -6,9 +6,11 @@ order: 13
 
 # Scenes
 
-A film cuts from one shot to the next: the street, a face, the hand on the door. **Scenes** makes such a video. You give
-the pictures of the characters and places once and write a prompt for each scene. ComfyShelf makes the scenes and joins
-them into one video with its sound.
+**Scenes** makes a film: several scenes with the same characters, joined into one video with its sound. You give the
+pictures of the characters and places once and write a prompt for each scene.
+
+A **shot** is one continuous take of the camera, between two cuts. A **scene** is one or more shots that belong
+together, usually in one place and at one time.
 
 ![The Scenes window, with a film of three scenes](../images/scenes.webp)
 
@@ -39,19 +41,31 @@ scene that names no picture is made from all of them.
 **Say who is in every scene.** Each scene is made on its own, and knows nothing of the others. Write "the woman in
 picture 2", not "she".
 
-**Start with the shot**: a wide shot of the cafe, a close-up of her face, over his shoulder. Then say what happens, how
-the camera moves, and what is heard. Put spoken words in quotes.
+**Write the shots of a scene in its prompt.** Start with the first one: a wide shot of the cafe, a close-up of her
+face, over his shoulder. Then say what happens, how the camera moves, and what is heard. Put spoken words in quotes.
+MiniMax H3 follows the cuts you write.
 
 ```
-Scene 1   Wide shot of a small cafe at dusk. The man in picture 1 opens the door and looks around. Audio: cups, low voices.
-Scene 2   Close-up of the woman in picture 2 at a table by the window. She looks up and says: "You came."
-Scene 3   Over her shoulder, the man in picture 1 sits down across from the woman in picture 2 and smiles.
+Scene 1   Wide shot of a small cafe at dusk. The man in picture 1 opens the door and looks around. At 4 seconds the
+          camera cuts to a close-up of the woman in picture 2 at a table by the window. She looks up and says: "You came."
+Scene 2   Night, a wet street. The man in picture 1 and the woman in picture 2 walk under one umbrella. Audio: rain.
 ```
-
-One scene can hold several shots as well. MiniMax H3 follows cuts written in the prompt: "At 4 seconds the camera cuts
-to a close-up of his hands."
 
 A scene of 5 to 15 seconds suits the model. A film can have up to 60 scenes.
+
+## One scene or two?
+
+The shots inside a scene are made together, so the place, the light and the voices go on from one to the next. Two
+scenes share only what you give both of them.
+
+| | Between the shots of a scene | Between two scenes |
+|---|---|---|
+| Characters | Kept | Kept, from their pictures |
+| Place and light | Kept | As far as a picture or **Every scene** describes them |
+| Voices | Kept | Can change |
+| Music | Goes on | Starts anew |
+
+Keep a conversation in one scene. Start a new scene when the place or the time changes.
 
 ## While it is made
 
@@ -83,7 +97,7 @@ Deleting a film in Library > **Films** deletes its script. The film and its scen
 
 ## Music and sound
 
-Each scene is made with its own sound. Music would start anew at every cut, so scenes are made without background music
+Each scene is made with its own sound. Music would start anew with every scene, so scenes are made without background music
 unless you turn **Music** on. For one track over the whole film, open the film in the
 [video editor](editor.md) and add the track there.
 
