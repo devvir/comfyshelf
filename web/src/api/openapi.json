@@ -24,6 +24,10 @@
       "title": "Level",
       "type": "string"
      },
+     "now": {
+      "title": "Now",
+      "type": "number"
+     },
      "profile": {
       "anyOf": [
        {
@@ -70,7 +74,8 @@
      "profile",
      "profiles",
      "can_add",
-     "install"
+     "install",
+     "now"
     ],
     "title": "Access",
     "type": "object"
@@ -18497,8 +18502,20 @@
   },
   "/api/events": {
    "get": {
-    "description": "Server-sent events, one `data:` line each: {\"name\", \"profile\", \"data\", \"at\", \"origin\"}; the space's own, and\neveryone's (profile null). The first is {\"name\": \"hello\"}: a page that lost the stream gets it again when it is\nback, and should read again what it shows (what happened meanwhile was not kept for it).",
+    "description": "Server-sent events, one `data:` line each: {\"name\", \"profile\", \"data\", \"at\", \"origin\"}; the space's own, and\neveryone's (profile null). The first is {\"name\": \"hello\"}: a page that lost the stream gets it again when it is\nback, and should read again what it shows (what happened meanwhile was not kept for it).\nsince: when the page began to read what it shows (now, in GET /api/access); what happened from then on is sent first. Not\nto a stream that is back (the browser asks with the id it was given): its page reads everything again.",
     "operationId": "stream_api_events_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "since",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "title": "Since",
+       "type": "number"
+      }
+     }
+    ],
     "responses": {
      "200": {
       "content": {
@@ -18507,6 +18524,16 @@
        }
       },
       "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
      }
     },
     "summary": "Stream"

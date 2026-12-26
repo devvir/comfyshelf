@@ -69,14 +69,16 @@ export function spaced(fn: () => void, ms: number): () => void {
 }
 
 let source: EventSource | null = null;
+let from = 0;  // the server's time when what the page shows began to be read (GET /api/access: now)
 let again: ReturnType<typeof setTimeout> | undefined;
 
-/** The stream opened anew: for another user or space (the server fixes both when it opens: features/access/identity.ts). */
-export function reconnect(): void {
+/** The stream opened anew: for another user or space (the server fixes both when it opens: features/access/identity.ts). at: the server's time when it said who. */
+export function reconnect(at: number): void {
   clearTimeout(again);
   open = false;
   source?.close();
   source = null;
+  from = at;
   seen = false;  // someone else's stream now: its first hello is a first one
   connect();
 }
@@ -99,7 +101,9 @@ export function whileDown(fn: () => void, ms = 3000): () => void {
  * a session that ended) it does not, so that is tried again here. */
 export function connect(): void {
   if (source || typeof EventSource === 'undefined') return;
-  const mine = source = new EventSource('/api/events');
+  // what happened since then is sent first: the page reads what it shows before its stream is open
+  // (one that was there before is back: everything is read again, stream.back)
+  const mine = source = new EventSource(seen ? '/api/events' : `/api/events?since=${from}`);
   mine.onerror = () => {
     open = false;
     if (mine.readyState !== EventSource.CLOSED || source !== mine) return;  // the browser is retrying, or another stream took over

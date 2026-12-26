@@ -7,10 +7,10 @@ import { Group, Text } from '../../ui';
 import type { NavPrompt } from '../../api/types';
 import { MAX_AXES, axes as fields, axisLabel } from '../../lib/compare';
 import { count as short, exact, shortHash } from '../../lib/format';
-import { narrowing, useAttributes } from '../attributes/api';
+import { type Attribute, attributesRead, narrowing, useAttributes } from '../attributes/api';
 import { layersOf } from '../../lib/stack';
 import { focusOn, setAxes, ui, useParam, useUi } from '../../store/ui';
-import { Button, Dropdown, GhostButton, Icon, IconButton, OrderedPicker, Pager as PagerUi, Segmented, Slider, SortControl, Tip, ToolbarField, copy, showMenuAt, usePhone } from '../../ui';
+import { Button, Dropdown, GhostButton, Icon, IconButton, OrderedPicker, Pager as PagerUi, Segmented, Slider, SortControl, Tip, ToolbarField, copy, showMenuAt, showMenuOnceRead, usePhone } from '../../ui';
 import { useSession } from '../../store/session';
 import { useGalleryPage, CUSTOM } from './useGallery';
 import { setFilters } from './actions';
@@ -140,7 +140,8 @@ export function Toolbar({ nav, focus, total, size, rows }: { nav: NavPrompt[]; f
     data={[{ value: '', label: phone ? 'Group by' : 'none' }, ...fields().map(([value, label]) => ({ value, label }))]} />;
   // the Sort list, as the attributes say: each one's place, and the heading some stand under (a submenu, A-Z)
   const attrs = useAttributes();  // undefined until read (the server restarting after an update): no order is judged meanwhile
-  const sortable = (attrs ?? []).filter(a => a.sorts).sort((a, b) => a.show.sort! - b.show.sort! || a.label.localeCompare(b.label));
+  const sortsOf = (all: Attribute[]) => all.filter(a => a.sorts).sort((a, b) => a.show.sort! - b.show.sort! || a.label.localeCompare(b.label));
+  const sortable = sortsOf(attrs ?? []);
   // "Similar" is open: the order is that view's own (by closeness, the first in the list, or another picked there);
   // the gallery's own order is left as it was
   const like = useSimilar();
@@ -154,9 +155,12 @@ export function Toolbar({ nav, focus, total, size, rows }: { nav: NavPrompt[]; f
   // before, every saved order would look gone, and the user's own was lost at each restart
   useEffect(() => { if (attrs && sortNow !== order.sort) setSort({ sort: sortNow }); }, [attrs, sortNow, order.sort, setSort]);
   const sortMenu = (under: Element) => {
+    if (attrs) showMenuAt(under, sortEntries(sortable)); else showMenuOnceRead(under, attributesRead().then(all => sortEntries(sortsOf(all))));
+  };
+  const sortEntries = (sortable: Attribute[]) => {
     const pick = (a: typeof sortable[number]) => ({ label: a.label, on: a.key === sortNow, run: () => setSort({ sort: a.key }) });
     const headings = [...new Set(sortable.map(a => a.show.sort_group).filter((g): g is string => !!g))];
-    showMenuAt(under, [...[...likeness, ...custom].map(o => ({ label: o.label, on: o.value === sortNow, run: () => setSort({ sort: o.value, desc: true }) })), ...sortable.filter(a => !a.show.sort_group).map(pick), ...headings.map(h => ({ label: h, sub: sortable.filter(a => a.show.sort_group === h).map(pick) }))]);
+    return [...[...likeness, ...custom].map(o => ({ label: o.label, on: o.value === sortNow, run: () => setSort({ sort: o.value, desc: true }) })), ...sortable.filter(a => !a.show.sort_group).map(pick), ...headings.map(h => ({ label: h, sub: sortable.filter(a => a.show.sort_group === h).map(pick) }))];
   };
   const sortBy = <SortControl width={phone ? 96 : 120} value={sortNow} options={sorts} desc={order.desc} onPick={sortMenu} directionless={sortNow === CUSTOM}
     onChange={v => setSort({ sort: v })} onDirection={d => setSort({ desc: d })} />;

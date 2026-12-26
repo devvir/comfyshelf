@@ -21,13 +21,15 @@ def sent_to(profile: int, user: int | None):
 
 
 @router.get("/api/events")
-async def stream(request: Request):
+async def stream(request: Request, since: float = 0):
     """Server-sent events, one `data:` line each: {"name", "profile", "data", "at", "origin"}; the space's own, and
     everyone's (profile null). The first is {"name": "hello"}: a page that lost the stream gets it again when it is
-    back, and should read again what it shows (what happened meanwhile was not kept for it)."""
+    back, and should read again what it shows (what happened meanwhile was not kept for it).
+    since: when the page began to read what it shows (now, in GET /api/access); what happened from then on is sent first. Not
+    to a stream that is back (the browser asks with the id it was given): its page reads everything again."""
     from .. import access
     profile, w = users.profile_id(), users.current()
-    q, stop = events.stream(sent_to(profile, w.user["id"] if w else None))
+    q, stop = events.stream(sent_to(profile, w.user["id"] if w else None), 0 if request.headers.get("last-event-id") else since)
     token = request.cookies.get(access.COOKIE)
 
     def still_in() -> bool:
@@ -38,7 +40,7 @@ async def stream(request: Request):
     async def lines():
         checked = time.monotonic()
         try:
-            yield f"data: {json.dumps({'name': 'hello', 'profile': profile})}\n\n"
+            yield f"id: 1\ndata: {json.dumps({'name': 'hello', 'profile': profile})}\n\n"
             while not await request.is_disconnected():
                 if time.monotonic() - checked > KEEPALIVE_S:
                     checked = time.monotonic()

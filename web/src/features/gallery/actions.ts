@@ -352,7 +352,9 @@ export function workOn(it: Card, sel: Card[]): { extend: MenuEntry[]; enhance: M
 export const imageMenu = (it: Card, picked: Card[], x: number, y: number, more = false) => showMenu(x, y, actionsFor(it, picked, more));
 
 /** What can be done with an image: its menu's entries. One with an id is a command too (commands.ts). */
-function actionsFor(it: Card, picked: Card[], more: boolean): MenuEntry[] {
+function actionsFor(it: Card, given: Card[], more: boolean): MenuEntry[] {
+  // the card itself among those picked with it: everything selected is read from the server, its own copy of it too
+  const picked = given.map(c => c.id === it.id ? it : c);
   const all = picked, sel = picked.filter(c => !c.making);  // New task takes an image being made too (its job); the rest act on files
   const ids = sel.map(s => s.id), n = ids.length, many = n > 1 && ids.includes(it.id), E: MenuEntry[] = [];
   const look = lookOnly();  // root in another user's own space: nothing here that changes it, except deleting

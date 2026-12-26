@@ -67,13 +67,13 @@ def root_only() -> users.Who:
 @router.get("/api/access", response_model=S.Access)
 def state():
     """Who is signed in, in which space, and what the page is open to."""
-    c = db.connect()
+    at, c = time.time(), db.connect()
     w = users.current()
     plist = users.profiles_of(c, w.user) if w else []
     return {"protected": access.protected(), "signed_in": w is not None, "asked": access.asked(), "level": access.level(), "guest": users.guest_enabled(),
             "user": _user_out(c, w.user) if w else None, "profile": _profile_out(c, w.profile, w) if w else None,
             "profiles": [_profile_out(c, p, w) for p in plist], "can_add": bool(w and w.can_add),
-            "install": nearby.install_id()}
+            "install": nearby.install_id(), "now": at}
 
 
 class SignIn(BaseModel):

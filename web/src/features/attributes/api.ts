@@ -20,6 +20,8 @@ const load = async () => {
 };
 export const loadAll = load;
 export const useAttributes = () => useQuery({ queryKey: KEY, queryFn: load, staleTime: Infinity }).data?.attributes;
+/** Once they are read. */
+export const attributesRead = () => queryClient.ensureQueryData({ queryKey: KEY, queryFn: load, staleTime: Infinity }).then(d => d.attributes);
 /** As far as they are known (loaded once the page has asked). */
 export const known = () => queryClient.getQueryData<Awaited<ReturnType<typeof load>>>(KEY)?.attributes ?? [];
 

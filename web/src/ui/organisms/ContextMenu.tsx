@@ -69,6 +69,12 @@ export function showMenu(x: number, y: number, entries: MenuEntry[]) {
 }
 /** Under an element (a toolbar button). */
 export function showMenuAt(el: Element, entries: MenuEntry[]) { const r = el.getBoundingClientRect(); showMenu(r.left, r.bottom + 4, entries); }
+/** Under an element, what it lists still being read: open at once, and filled in when it is there, if it is still open. */
+export function showMenuOnceRead(el: Element, later: Promise<MenuEntry[]>) {
+  showMenuAt(el, [{ h: 'Reading…' }]);
+  const at = useMenu.getState().at;
+  void later.catch((): MenuEntry[] => [{ h: 'None' }]).then(entries => { if (useMenu.getState().at === at) showMenuAt(el, entries); });
+}
 export const closeMenu = () => useMenu.setState({ at: null });
 export const menuOpen = () => useMenu.getState().at !== null;
 

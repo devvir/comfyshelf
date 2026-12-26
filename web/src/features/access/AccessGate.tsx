@@ -126,7 +126,9 @@ export function AccessGate({ children }: { children: ReactNode }) {
     return () => { serverDown.delete(f); };
   }, []);
   const uid = data?.signed_in ? data.user?.id ?? null : null, space = data?.profile?.id ?? null, root = data?.user?.role === 'root', known = !!data;
-  useEffect(() => { if (known) identity({ user: uid, root, space }); }, [known, uid, root, space]);
+  const at = useRef(0);
+  at.current = data?.now ?? 0;
+  useEffect(() => { if (known) identity({ user: uid, root, space }, at.current); }, [known, uid, root, space]);
   // asked again, the error is gone until the answer: the card stays through that (it went blank and came back at each
   // try, and its count of tries started over), until the server answers
   const failed = useRef<unknown>(null);

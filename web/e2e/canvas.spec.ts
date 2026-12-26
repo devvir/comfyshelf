@@ -919,7 +919,7 @@ test('a node is dragged by its title like the rest of its bar; the toolbox is aw
 test('a missing model downloaded from the canvas is seen there once it is in, even with no events coming through', async ({ browser }) => {
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });  // the page's own requests, seen by the test
   const page = await ctx.newPage();
-  await page.route('**/api/events', () => { /* held: never answered */ });  // a proxy that holds the page's events back: the list of downloads still tells
+  await page.route(/\/api\/events/, () => { /* held: never answered */ });  // a proxy that holds the page's events back: the list of downloads still tells
   await page.goto('/');
   await page.getByRole('tab', { name: 'Canvas' }).click();
   await page.getByRole('button', { name: 'Open', exact: true }).click();

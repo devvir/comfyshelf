@@ -179,6 +179,43 @@ test('a finished job is listed under Finished with its mark; Clear empties the l
   await request.post('/api/test/unmake');
 });
 
+test('a job that ends after the page read the queue, before its event stream is open, does not stay as running', async ({ browser, request }) => {
+  const ctx = await browser.newContext({ serviceWorkers: 'block' }), page = await ctx.newPage();
+  try {
+    await request.post('/api/test/engine?paused=true');
+    await request.put('/api/queue/paused', { data: { paused: false } });
+    await queue(request, '48101');
+    await expect.poll(async () => (await (await request.get('/api/comfy/status')).json()).running_ids?.length).toBe(1);
+    let go!: () => void;
+    const held = new Promise<void>(r => { go = r; });
+    await page.route(/\/api\/events/, async r => { await held; await r.continue(); });
+    // until then the queue is as the page first read it (without the stream it is read again every few seconds)
+    let open_ = false;
+    const first = new Map<string, string>();
+    await page.route(/\/api\/queue(\?|\/finished|\/totals|$)/, async r => {
+      if (open_ || r.request().method() !== 'GET') return r.continue();
+      const url = r.request().url();
+      if (!first.has(url)) first.set(url, await (await r.fetch()).text());
+      await r.fulfill({ contentType: 'application/json', body: first.get(url)! });
+    });
+    await open(page);
+    const running = page.getByText(/seed 48101/).first();
+    await expect(running).toBeVisible();  // running, as the page read it
+    await request.post('/api/test/engine?paused=false&seconds=0.1');
+    await expect.poll(async () => (await (await request.get('/api/comfy/status')).json()).running_ids?.length, { timeout: 20_000 }).toBe(0);
+    const opened = page.waitForResponse(/\/api\/events/);
+    go();
+    await opened;
+    open_ = true;
+    await expect(page.locator('table').filter({ has: page.locator('th', { hasText: 'Took' }) }).locator('tbody tr').filter({ hasText: '48101' })).toBeVisible();
+    await expect(page.getByText('The queue is empty.')).toBeVisible();
+    await expect(running).toHaveCount(0);
+  } finally {
+    await ctx.close();
+    await request.post('/api/test/unmake');
+  }
+});
+
 test('Pause and Resume: the queue says it is paused, and jobs wait until it is resumed', async ({ page, request }) => {
   await queue(request, '49001');
   await open(page);

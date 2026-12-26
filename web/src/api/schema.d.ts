@@ -1342,6 +1342,8 @@ export interface paths {
          * @description Server-sent events, one `data:` line each: {"name", "profile", "data", "at", "origin"}; the space's own, and
          *     everyone's (profile null). The first is {"name": "hello"}: a page that lost the stream gets it again when it is
          *     back, and should read again what it shows (what happened meanwhile was not kept for it).
+         *     since: when the page began to read what it shows (now, in GET /api/access); what happened from then on is sent first. Not
+         *     to a stream that is back (the browser asks with the id it was given): its page reads everything again.
          */
         get: operations["stream_api_events_get"];
         put?: never;
@@ -4511,6 +4513,8 @@ export interface components {
             install: string;
             /** Level */
             level: string;
+            /** Now */
+            now: number;
             profile: components["schemas"]["ProfileOut"] | null;
             /** Profiles */
             profiles: components["schemas"]["ProfileOut"][];
@@ -11998,7 +12002,9 @@ export interface operations {
     };
     stream_api_events_get: {
         parameters: {
-            query?: never;
+            query?: {
+                since?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -12012,6 +12018,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

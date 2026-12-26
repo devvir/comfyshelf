@@ -102,6 +102,7 @@ class Access(Out):
     profiles: list[ProfileOut]  # the spaces they may switch to (one: no switching shown)
     can_add: bool            # may put images in this space (not root in another user's own)
     install: str             # this install's id: another one finding it on the network knows it is not itself
+    now: float                   # the server's clock as it answered: what happens from then on, the page's stream says (GET /api/events since)
 
 
 class Reach(Out):

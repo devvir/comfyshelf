@@ -2313,6 +2313,19 @@ test.describe(() => {
   });
 });
 
+test('the Sort menu opened before what it lists is read fills in once it is', async ({ browser }) => {
+  const ctx = await browser.newContext({ serviceWorkers: 'block' }), page = await ctx.newPage();
+  let go!: () => void;
+  const held = new Promise<void>(r => { go = r; });
+  await page.route(/\/api\/attributes$/, async r => { await held; await r.continue(); });
+  await page.goto('/#tab=gallery');
+  await page.getByRole('button', { name: 'Sort by' }).click();
+  await expect(menu(page)).toContainText('Reading');
+  go();
+  await expect(menu(page).getByRole('menuitem', { name: 'Dimensions', exact: true })).toBeVisible();
+  await ctx.close();
+});
+
 test('a row dragged past the bottom of the gallery scrolls it, and goes in a row that was out of view', async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 520 });
   await page.getByText('Matrix', { exact: true }).click();

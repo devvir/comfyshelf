@@ -16,6 +16,7 @@ space it shows as a stream (/api/events, web/src/lib/events.ts).
 from __future__ import annotations
 
 import asyncio
+import collections
 import contextvars
 import importlib
 import logging
@@ -91,6 +92,9 @@ Listener = Callable[[Event], None]
 _listeners: dict[str, list[Listener]] = {}
 _queue: queue.Queue[Event | threading.Event] = queue.Queue()  # a threading.Event: set once what came before is handled
 _streams: set[tuple[asyncio.AbstractEventLoop, asyncio.Queue, Callable[[Event], bool]]] = set()
+_recent: collections.deque[Event] = collections.deque(maxlen=1000)  # the last ones, for a page whose stream opens a moment after it read what it shows (stream)
+_offering = threading.Lock()  # held while an event is put there and sent to the streams, and while a stream is added: each has it once
+PASSING = {"job.progress", "machine.load", "engine.log", "download.progress"}  # said again and again: a page needs only the next one
 _lock = threading.Lock()
 _thread: threading.Thread | None = None
 
@@ -112,10 +116,14 @@ def forget(module: str) -> None:
         _listeners[name] = [fn for fn in fns if not f"{getattr(fn, '__module__', '')}.".startswith(module + ".")]
 
 
-def emit(event: str, profile: int | None = None, /, **data: Any) -> None:
-    """That something happened (once it is saved). Returns at once: the listeners run on the events thread."""
+def _known(event: str) -> None:
     if event not in EVENTS and not event.startswith(THEIRS):
         raise ValueError(f"no such event: {event}")
+
+
+def emit(event: str, profile: int | None = None, /, **data: Any) -> None:
+    """That something happened (once it is saved). Returns at once: the listeners run on the events thread."""
+    _known(event)
     _start()
     _queue.put(Event(event, profile, data, origin=origin.get()))
 
@@ -151,8 +159,7 @@ class Batch:
         self.held: list[tuple[str, int | None, dict]] = []
 
     def add(self, event: str, profile: int | None = None, /, **data: Any) -> None:
-        if event not in EVENTS:
-            raise ValueError(f"no such event: {event}")
+        _known(event)
         self.held.append((event, profile, data))
 
     def flush(self) -> None:
@@ -185,14 +192,18 @@ def _run() -> None:
                 db.owned(fn)(e)  # what a failed listener half-wrote is undone, not left for the next one to commit
             except Exception:  # one listener failing must not keep the event from the others
                 log.exception("listener %s for %s", getattr(fn, "__qualname__", fn), e.name)
-        for loop, q, wants in list(_streams):
-            if wants(e):
-                try:
-                    loop.call_soon_threadsafe(_offer, q, e)
-                except RuntimeError:  # its loop is closed: the page went away
-                    _streams.discard((loop, q, wants))
+        with _offering:
+            if e.name not in PASSING:
+                _recent.append(e)
+            for loop, q, wants in list(_streams):
+                if wants(e):
+                    try:
+                        loop.call_soon_threadsafe(_offer, q, e)
+                    except RuntimeError:  # its loop is closed: the page went away
+                        _streams.discard((loop, q, wants))
 
 
+KEPT_S = 60  # how far back a page is told what it missed: longer than a page takes to open
 RESYNC = "hello"  # sent to a page in place of events it could not be given: it reads again what it shows
 
 
@@ -215,12 +226,22 @@ def drain(timeout: float = 5.0) -> None:
     done.wait(timeout)
 
 
-def stream(wants: Callable[[Event], bool]) -> tuple[asyncio.Queue, Callable[[], None]]:
-    """The events a page is sent (wants: those of its space), and how to stop."""
+def stream(wants: Callable[[Event], bool], since: float = 0) -> tuple[asyncio.Queue, Callable[[], None]]:
+    """The events a page is sent (wants: those of its space), and how to stop. since: when the page began to read
+    what it shows (time.time()). What happened from then on comes first: a job that ended after the page read the
+    queue, and before its stream opened, would be shown as running for ever."""
     _start()
     loop, q = asyncio.get_running_loop(), asyncio.Queue(maxsize=1000)
     entry = (loop, q, wants)
-    _streams.add(entry)
+    since = max(since, time.time() - KEPT_S) if since else 0
+    with _offering:
+        missed = [e for e in _recent if e.at >= since] if since else []
+        if since and len(_recent) == _recent.maxlen and _recent[0].at >= since:  # more than are kept
+            missed = [Event(RESYNC)]
+        for e in missed:
+            if e.name == RESYNC or wants(e):
+                q.put_nowait(e)
+        _streams.add(entry)
     return q, lambda: _streams.discard(entry)
 
 

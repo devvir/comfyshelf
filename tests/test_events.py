@@ -54,3 +54,38 @@ def test_a_page_is_sent_its_own_space_events_only():
 
     got = asyncio.run(run())
     assert [(e.name, e.data) for e in got] == [("image.restored", {"ids": [2]}), ("engine.stopped", {})]
+
+
+def test_a_page_is_told_what_happened_between_reading_what_it_shows_and_its_stream_opening():
+    """A job that ended in that moment was shown as running for ever."""
+    import asyncio
+    import time
+
+    from app.routes.events import sent_to
+
+    async def given(since):
+        q, stop = events.stream(sent_to(0, None), since)
+        stop()
+        return [(e.name, e.data) for e in iter(lambda: None if q.empty() else q.get_nowait(), None)]
+
+    events.emit("image.restored", 0, ids=[1])
+    events.drain()
+    read = time.time()
+    events.emit("image.restored", 0, ids=[2])
+    events.emit("image.restored", 7, ids=[3])       # another space's
+    events.emit("job.progress", None, id="x")       # the next one says it again
+    events.emit("job.ended", None, id="x", state="done")
+    events.drain()
+    assert asyncio.run(given(read)) == [("image.restored", {"ids": [2]}), ("job.ended", {"id": "x", "state": "done"})]
+    assert asyncio.run(given(0)) == []              # a stream that is back: its page reads everything again
+    for k in range(events._recent.maxlen + 1):      # more than are kept: told to read again instead
+        events.emit("image.restored", 0, ids=[k])
+    events.drain()
+    assert asyncio.run(given(read)) == [(events.RESYNC, {})]
+
+
+def test_an_extension_s_events_can_be_gathered_too():
+    b = events.Batch()
+    b.add("x.notes.changed", 0, id=1)
+    with pytest.raises(ValueError):
+        b.add("no.such")
