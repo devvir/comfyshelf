@@ -71,4 +71,28 @@ def people(c) -> None:
         space INTEGER NOT NULL, sha256 TEXT NOT NULL, said TEXT NOT NULL, user INTEGER, at REAL NOT NULL, PRIMARY KEY (space, sha256))""")
 
 
-MIGRATIONS = [first, longest, directed, people]
+def around(c) -> None:
+    """Who and what else is in the place of a scene, and what they do meanwhile."""
+    c.execute("ALTER TABLE x_movie_scenes ADD COLUMN around TEXT NOT NULL DEFAULT ''")
+
+
+def before(c) -> None:
+    """The job that made the video a scene had before it was made again, so the video is still seen. And what each video was
+    made from, noted the way it is from now on (movies.mark_of): those there are count as right, in earlier scripts too.
+    How a scene is told is no longer part of that, so the movies from before "directed" are told as well as the others."""
+    from . import movies
+    c.execute("ALTER TABLE x_movie_scenes ADD COLUMN before TEXT")
+    c.execute("UPDATE x_movies SET official = 1 WHERE cast_ NOT LIKE '%<Picture %'")  # (not the films': their people are called "the man in picture 1")
+    for m in c.execute("SELECT * FROM x_movies").fetchall():
+        for v in c.execute("SELECT id, script FROM x_movie_versions WHERE movie = ?", (m["id"],)).fetchall():
+            old = json.loads(v["script"])
+            as_then = {**dict(m), **{k: x for k, x in old.items() if k != "scenes"}, "official": 1}
+            for s in old["scenes"]:
+                if s.get("job"):
+                    s["mark"] = movies.mark_of(as_then, {**s, "shots": json.loads(s["shots"])})
+            c.execute("UPDATE x_movie_versions SET script = ? WHERE id = ?", (json.dumps(old, ensure_ascii=False, sort_keys=True), v["id"]))
+        for s in c.execute("SELECT * FROM x_movie_scenes WHERE movie = ? AND job IS NOT NULL", (m["id"],)).fetchall():
+            c.execute("UPDATE x_movie_scenes SET mark = ? WHERE id = ?", (movies.mark_of(m, {**dict(s), "shots": json.loads(s["shots"])}), s["id"]))
+
+
+MIGRATIONS = [first, longest, directed, people, around, before]

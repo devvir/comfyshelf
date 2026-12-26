@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 
-from .. import camera, script
+from .. import camera, script, sense
 from . import Maker, way
 
 # a language, by the little words it cannot do without: a line is said in the one most of its words are of
@@ -20,7 +20,6 @@ _WORDS = {
 _SETS = {k: set(v.split()) for k, v in _WORDS.items()}
 _SCRIPTS = (("Japanese", r"[\u3040-\u30ff]"), ("Korean", r"[\uac00-\ud7af]"), ("Chinese", r"[\u4e00-\u9fff]"), ("Russian", r"[\u0400-\u04ff]"), ("Arabic", r"[\u0600-\u06ff]"),
             ("Hindi", r"[\u0900-\u097f]"), ("Greek", r"[\u0370-\u03ff]"))
-_WRITTEN = re.compile(r"\b(sign|label|caption|screen|title|letter|note|headline|banner|poster|written|reads|reading|text)\b[^.\"“«]*$", re.I)
 
 
 def language(text: str, usual: str = "") -> str:
@@ -46,11 +45,11 @@ def _line(text: str, usual: str) -> str:
 
 def _spoken(r: script.Reading, text: str, ids: dict[int, int], heard: set[int], usual: str, stands) -> str:
     """A shot's text with who is who, and each line said in its tags, its speaker numbered: "<Subject 1> (S1) says:"."""
-    pieces = script._QUOTED.split(text)
-    out, last = [], None
+    pieces, said = script._QUOTED.split(text), sense.lines(text)
+    out, last, late = [], None, None
     for k, p in enumerate(pieces):
         if k % 2:
-            if _WRITTEN.search(pieces[k - 1]):  # words on a sign, not said
+            if k // 2 not in said:  # words on a sign, not said
                 out.append(f'"{p.strip("\"“”«» ")}"')
                 continue
             who = last
@@ -63,11 +62,20 @@ def _spoken(r: script.Reading, text: str, ids: dict[int, int], heard: set[int], 
                 name, before = stands(who), "".join(out)
                 at = max(before.rfind(name), before.rfind(name[:1].upper() + name[1:]))
                 if at >= 0:
-                    out = [before[:at + len(name)] + f" (S{n}){voice}" + before[at + len(name):]]
+                    rest = before[at + len(name):]
+                    if voice and re.match(r"['’]", rest):  # "Paula's eyes widen. She says:": the voice is the line's, not the eyes'
+                        rest, voice = f"{rest.rstrip(' :,')}{' In' if rest.rstrip(' :,')[-1:] in '.!?' else ', in'} {r.voice(who)}: ", ""
+                    out = [before[:at + len(name)] + f" (S{n}){voice}" + rest]
             out.append(_line(p, usual))
+            if last is None and who is not None and who not in heard and r.voice(who):
+                heard.add(who)
+                late = who  # its voice goes where it is named, after the line
         else:
             for m in r.find.finditer(p) if r.find else ():
                 last = r.whose[m[1]]
+            if late is not None:
+                m, late, v = r.find.search(p), None, r.voice(late)
+                p = f"{p[:m.end()]}, in {v}{p[m.end():]}"
             p = r.find.sub(lambda m: stands(r.whose[m[1]]), p) if r.find else p
             out.append(re.sub(r"(^|[.!?]\s+)([a-z])" if not k else r"([.!?]\s+)([a-z])", lambda m: m[1] + m[2].upper(), p))
     return re.sub(r"</d>\s*[.,](?=\s|$)", "</d>", "".join(out)).strip()
@@ -89,7 +97,7 @@ def _move(shot: dict) -> str:
 
 def say(r: script.Reading, how: str) -> str:
     usual = (r.movie.get("brief") or {}).get("speech") or ""
-    if not r.movie.get("official"):  # a movie from before this: its scenes are as they were made
+    if not r.movie.get("official"):  # plain sentences are asked for
         return script.told(r.movie, r.scene, refs=how == "refs")[0]
     refs = how == "refs"
     told: set[int] = set()
@@ -106,19 +114,23 @@ def say(r: script.Reading, how: str) -> str:
     heard: set[int] = set()
     shots, seen = [], {}
     for k, (s, at) in enumerate(zip(r.shots, r.times()), 1):
-        for i in script.who(r.cast, *( [r.scene.get("place") or ""] if k == 1 else []), s["text"]):
+        for i in sorted({*script.who(r.cast, r.where(), s["text"]), *r.still(k - 1)}):
             seen.setdefault(i, []).append(k)
         frame, parts = script.framed(s), []
         if k > 1:
-            parts.append(f"At {_clock(at)}, {(camera.term('into', s.get('into') or 'cut') or camera.BEGINS[0]).h3} {frame or 'another view'}.")
+            parts.append(f"At {_clock(at)}, {(camera.term('into', s.get('into') or 'cut') or camera.BEGINS[0]).h3} {frame or 'another view'} in the same place.")
+            if r.where():
+                parts.append(r.named(r.where(), stands))
+            parts += [x for x in (r.remain(k - 1, stands),) if x]
         else:
-            parts += [script._sentence(x) for x in (frame, r.named(r.scene.get("place") or "", stands)) if x.strip()]
-        what = _spoken(r, s["text"], ids, heard, usual, stands)
+            parts += [script._sentence(x) for x in (frame, r.named(r.where(), stands)) if x.strip()]
+        what = _spoken(r, r.happens(s), ids, heard, usual, stands)
         parts += [x for x in (script._sentence(_move(s)) if _move(s) else "", what if what.endswith("</d>") else script._sentence(what)) if x]
         shots.append(f"[Shot {k}] " + " ".join(parts))
     style = " ".join(script._sentence(r.named(x, stands)) for x in r.every_scene())
     sounds = list(dict.fromkeys(s["sound"].strip().rstrip(".") for s in r.shots if (s.get("sound") or "").strip()))
     heard_ = script._sentence(r.named("; ".join(sounds), stands)) if sounds else "The natural sounds of the place and of what happens in it."
+    heard_ += " " + sense.heard(r.shots)
     music = "Music that fits the mood of the scene." if r.movie.get("music") else "N/A"
     end = f"overall_soundscape:\n{heard_}\n\nnon_diegetic_music:\n{music}"
     if not refs:
@@ -127,7 +139,8 @@ def say(r: script.Reading, how: str) -> str:
     who = {n: i for i, n in reversed(list(r.number.items())) if n}
     is_ = lambda n: f"the {(r.cast[who[n]].get('what') or 'subject').strip()} in <Picture {n}>"  # noqa: E731
     look = lambda n: f", {x[0].lower() + x[1:]}" if (x := (r.cast[who[n]].get("look") or "").strip().rstrip(".")) else ""  # noqa: E731
-    kept = lambda n: "the place, its objects and its light" if (r.cast[who[n]].get("what") or "").strip().lower() in ("place", "room", "street", "cafe", "house") else "the face, hair, body and clothes"  # noqa: E731
+    kept = lambda n: ("the face, hair, body and clothes. Only they are taken from the picture: what is behind them in it is not part of the video, and their pose is new"  # noqa: E731
+                      if script.alone(r.cast[who[n]]) else "the place, its objects and its light")
     subjects = "\n".join(f"<Subject {n}> is {is_(n)}{look(n)}." for n in sorted(who))
     about = r.named(r.scene.get("about") or "", stands).strip() or r.named(script._QUOTED.sub("", r.shots[0]["text"]) if r.shots else "", stands).strip()
     keep = "\n".join(f"<Subject {n}> (appears in {', '.join(f'[Shot {k}]' for k in seen.get(who[n], [1]))}): fully_preserved - {kept(n)}." for n in sorted(who))

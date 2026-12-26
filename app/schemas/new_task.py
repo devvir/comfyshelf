@@ -146,6 +146,7 @@ class MemoryNote(Out):
     """What a job will ask of this machine, said before it is queued (forecast.py)."""
     text: str
     use: dict[str, str] = {}  # a model file it loads -> the version of the same model here that takes less
+    short: bool = True        # there is less than it needs: it may fail. Else it only runs alone
 
 
 class Planned(Out):

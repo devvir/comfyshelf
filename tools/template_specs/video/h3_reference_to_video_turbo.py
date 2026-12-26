@@ -13,5 +13,5 @@ SPEC = {
 }
 
 
-def build(b, pictures=2):
-    base.build(b, pictures, turbo=True)
+def build(b, pictures=2, alone=()):
+    base.build(b, pictures, turbo=True, alone=alone)

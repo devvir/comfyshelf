@@ -8,7 +8,7 @@ from pydantic import Field
 
 from app.extension import APIRouter, BaseModel, HTTPException, Refused, Response, database, library, may, spaces, writing
 
-from . import camera, guides, makers, movies, people, script, writer
+from . import camera, guides, makers, movies, people, script, sense, writer
 
 router = APIRouter(dependencies=[may.anyone])
 
@@ -20,6 +20,7 @@ class Member(BaseModel):
     look: str = Field("", max_length=400)
     voice: str = Field("", max_length=200)
     picture: int | None = None
+    cut: str = Field("", max_length=5)  # cut out of the picture, so what is behind them is not used: "yes", "no", or "" (yes but for a place)
     box: list[float] | None = Field(None, min_length=4, max_length=4)  # the part of the picture that is them: left, top, width, height, as shares of it
 
 
@@ -38,6 +39,7 @@ class Scene(BaseModel):
     id: int | None = None           # one the movie has already
     place: str = Field("", max_length=500)
     about: str = Field("", max_length=2000)  # what happens in it
+    around: str = Field("", max_length=1000)  # who and what else is there, and what they do meanwhile
     seconds: float | None = Field(None, ge=0, le=120)  # as planned
     still: int | None = None        # the picture it starts from
     shots: list[Shot] = Field(default=[], max_length=30)
@@ -57,6 +59,7 @@ class Brief(BaseModel):
     speech: str = Field("", max_length=40)              # the language people speak; none: the story's
     shape: str = Field("", max_length=20)
     shape_text: str = Field("", max_length=20)
+    rules: str | None = Field(None, max_length=2000)    # what is said in every scene without saying (sense.py); none: the usual
     help: str = Field("", max_length=10)                # how much the writer is told of the craft: "" (by its size), full or light
 
 
@@ -85,7 +88,7 @@ class Begin(BaseModel):
 
 class Make(BaseModel):
     front: bool = False
-    again: list[int] = []           # scenes made again with another seed, though nothing changed
+    again: list[int] = []           # only these scenes; one that has its video is made with another seed
 
 
 class Direct(BaseModel):
@@ -115,21 +118,22 @@ def _shown(id: int) -> dict:
     here = library.files({x["picture"] for x in of["cast"] if x.get("picture") is not None} | {s["still"] for s in told if s["still"]} | ({m["video"]} if m["video"] else set()))
     maker = makers.of(m["path"])[0]
     asked = people.unanswered(here)
-    out, uses = [], []
+    out, uses, cuts = [], [], False
     for k, s in enumerate(told, 1):
         how = movies.recipe(m, s, of)
         uses.append(how["path"])
+        cuts |= bool(how["alone"])
         lengths = script.timed(s["shots"], of["longest"], of["least"])
         still = here.get(s["still"])
-        out.append({"id": s["id"], "place": s["place"], "about": s["about"], "planned": s["seconds"], "still": s["still"], "still_thumb": library.url("thumb", still) if still else None,
+        out.append({"id": s["id"], "place": s["place"], "about": s["about"], "around": s["around"], "planned": s["seconds"], "still": s["still"], "still_thumb": library.url("thumb", still) if still else None,
                     "shots": [{**x, "lasts": sec} for x, sec in zip(s["shots"], lengths)], "seconds": how["seconds"],
                     "told": how["text"], "who": [of["cast"][i]["name"] for i in script.who(of["cast"], s["place"], *(x["text"] for x in s["shots"]))],
-                    "problem": movies.problem(m, of, s, k), "advice": movies.advice(m, of, s), "state": s["state"], "stale": s["stale"], "error": s["error"], "job": s["job"], "video": _video(s["video"])})
+                    "problem": movies.problem(m, of, s, k), "advice": movies.advice(m, of, s), "state": s["state"], "stale": s["stale"], "error": s["error"], "job": s["job"], "video": _video(s["video"] or s["earlier"]), "old": not s["video"] and bool(s["earlier"])})
     ready = len(told) > 1 and all(s["state"] == "done" and not s["stale"] for s in told)
     return {"id": m["id"], "rev": m["rev"], "title": m["title"], "story": m["story"], "look": m["look"], "language": m["language"], "path": m["path"], "settings": json.loads(m["settings"]),
             "music": bool(m["music"]), "keep": bool(m["keep"]), "longest": m["longest"], "brief": {**Brief().model_dump(), **of["brief"]}, "official": of["official"], "every": guides.words(of["brief"]),
             "cast": [{**x, **_face(x, here.get(x.get("picture")))} for x in of["cast"]], "scenes": out, "video": _video(here.get(m["video"])), "error": m["error"], "note": m["note"],
-            "maker": maker.id, "uses": sorted(set(uses)) or [m["path"]] if m["path"] else [], "asks": writer.asks(m["id"]), "review": json.loads(m["review"]) if m["review"] else None,
+            "maker": maker.id, "cuts": cuts, "uses": sorted(set(uses)) or [m["path"]] if m["path"] else [], "asks": writer.asks(m["id"]), "review": json.loads(m["review"]) if m["review"] else None,
             "unknown": [{"id": i, "thumb": library.url("thumb", here[i]), "file": library.url("file", here[i])} for i in here if i in asked and i != m["video"]],
             "back": next((v["why"] for v in movies.versions(m["id"])), None),
             "to_make": len(movies.to_make(told)), "joining": ready and not m["error"] and m["joined"] != json.dumps([s["video"]["sha256"] for s in told])}
@@ -258,7 +262,7 @@ def choices():
     """What there is to choose from: types of movie, looks, video models, and what a shot can be."""
     guide = lambda g: {"id": g.id, "label": g.label, "group": g.group, "words": g.words}  # noqa: E731
     term = lambda t: {"id": t.id, "label": t.label, "tip": t.tip}  # noqa: E731
-    return {"kinds": [guide(g) for g in guides.kinds().values()], "styles": [guide(g) for g in guides.styles().values()],
+    return {"rules": sense.RULES, "kinds": [guide(g) for g in guides.kinds().values()], "styles": [guide(g) for g in guides.styles().values()],
             "camera": {k: [term(t) for t in terms] for k, terms in camera.FIELDS.items()},
             "makers": [{"id": m.id, "label": m.label, "tip": m.tip, "least": m.least, "best": m.best, "most": m.most, "shots": m.shots, "speaks": m.speaks, "official": m.id == "h3",
                         "ways": [{"path": w.path, "label": w.label, "refs": w.refs, "words": w.words, "still": w.still} for w in m.ways]} for m in makers.makers().values()]}

@@ -66,6 +66,7 @@ function Scene({ at, x, was, cast, longest, rows, handle, busy, locked, writes, 
   const [thumb, setThumb] = useState<{ id: number; thumb: string } | null>(null);  // of the first picture chosen here, until the server says it
   const shot = (i: number, v: Partial<Shot>) => set(y => ({ ...y, shots: y.shots.map((z, k) => k === i ? { ...z, ...v } : z) }));
   const state = was?.stale ? 'Changed since' : busy ? 'Being written' : bare ? 'No shots yet' : STATE[was?.state ?? 'none'];
+  const fresh = was?.state === 'done' && !was.stale;  // it has the video of what is written
   const again = async () => { const wish = await askText({ title: `Write scene ${at} again`, message: 'A language model writes this scene again. Say what should change, or leave it empty for a better one.', action: 'Write', input: { label: 'What should change', value: '', multiline: true } }); if (wish != null) onWrite(wish); };
   const still = async () => { const [c] = await pick({ title: `Choose the first picture of scene ${at}`, kind: 'images', many: false }); if (c) { setThumb({ id: c.id, thumb: c.thumb }); set(y => ({ ...y, still: c.id })); } };
   const seen = x.still == null ? null : thumb?.id === x.still ? thumb.thumb : was?.still_thumb;
@@ -76,15 +77,16 @@ function Scene({ at, x, was, cast, longest, rows, handle, busy, locked, writes, 
       <span className={s.who}>{was?.who.map(n => { const m = cast.find(c => c.name === n); return m?.thumb ? <img key={n} src={m.thumb} alt={n} title={n} /> : <small key={n}>{n}</small>; })}</span>
       <span className={s.space} />
       <IconButton icon="auto" label="Write again..." size={28} iconSize={16} disabled={locked || x.id == null || bare} onClick={() => void again()} />
-      <IconButton icon="scan" label="Make again" tip="Make again with another seed" size={28} iconSize={16} disabled={!was?.video} onClick={() => onAgain(was!.id)} />
+      <IconButton icon="scan" label={fresh ? 'Make again' : 'Make this scene'} tip={fresh ? 'Only this scene, with another seed' : 'Only this scene'} size={28} iconSize={16} disabled={!was || bare || locked || !!was.problem || was.state === 'adding'} onClick={() => onAgain(was!.id)} />
       <IconButton icon="details" label="What the model reads" size={28} iconSize={16} aria-pressed={told} disabled={!was} onClick={() => setTold(!told)} />
       <IconButton icon="trash" label={`Remove scene ${at}`} size={28} iconSize={16} onClick={onRemove} />
     </div>
     <div className={s.told}>
-      {was?.video && <Clickable className={s.video} title="Show in the side panel" aria-label={`Scene ${at}'s video`} onClick={() => panel.open(was.video!.id)}><img src={was.video.thumb} alt="" /></Clickable>}
+      {was?.video && <Clickable className={s.video} data-old={was.old || undefined} title={was.old ? 'The video before' : 'Show in the side panel'} aria-label={`Scene ${at}'s video`} onClick={() => panel.open(was.video!.id)}><img src={was.video.thumb} alt="" /></Clickable>}
       <div className={s.words}>
         <TextField size="xs" value={x.place} onChange={v => set(y => ({ ...y, place: v }))} placeholder="Place and time: the cafe, at dusk" aria-label={`Place of scene ${at}`} />
         <TextArea size="xs" minRows={1} maxRows={6} value={x.about} onChange={v => set(y => ({ ...y, about: v }))} placeholder="What happens" aria-label={`What happens in scene ${at}`} title="For the language model that writes the shots. The video model does not read it" />
+        <TextArea size="xs" minRows={1} maxRows={6} value={x.around} onChange={v => set(y => ({ ...y, around: v }))} placeholder="Around them: students and teachers walk past" aria-label={`Around scene ${at}`} title="Who and what else is there, said in every shot" />
         {x.shots.map((y, i) => <div key={i} className={s.shot} data-shot={i + 1}>
           <div className={s.text}><TextArea minRows={1} maxRows={10} value={y.text} onChange={v => shot(i, { text: v })} aria-label={`Scene ${at}, shot ${i + 1}`}
             placeholder={i ? 'George looks away.' : 'Paula looks at George. "You came," she says.'} />

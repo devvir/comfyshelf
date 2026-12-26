@@ -2,7 +2,7 @@
 import type { Brief, Member, Movie, Shot } from './types';
 
 /** key: this page's own name for it, which stays while it is moved, saved and given its id. */
-export interface DraftScene { key: string; id?: number; place: string; about: string; seconds: number | null; still: number | null; shots: Shot[] }
+export interface DraftScene { key: string; id?: number; place: string; about: string; around: string; seconds: number | null; still: number | null; shots: Shot[] }
 export interface Draft {
   title: string; story: string; look: string; language: string; path: string; settings: Record<string, unknown>; music: boolean; keep: boolean; longest: number; brief: Brief; official: boolean;
   cast: Member[]; scenes: DraftScene[];
@@ -13,8 +13,8 @@ const key = () => `new-${++made}`;
 /** What somebody or something can be, offered as the word is typed. */
 export const WHAT = ['woman', 'man', 'girl', 'boy', 'person', 'dog', 'cat', 'place', 'room', 'street', 'car', 'object'];
 export const newShot = (text = ''): Shot => ({ text, seconds: null, fixed: false });
-export const newScene = (place = ''): DraftScene => ({ key: key(), place, about: '', seconds: null, still: null, shots: [newShot()] });
-export const newMember = (x: Partial<Member> = {}): Member => ({ name: '', also: [], what: '', look: '', voice: '', picture: null, box: null, ...x });
+export const newScene = (place = ''): DraftScene => ({ key: key(), place, about: '', around: '', seconds: null, still: null, shots: [newShot()] });
+export const newMember = (x: Partial<Member> = {}): Member => ({ name: '', also: [], what: '', look: '', voice: '', picture: null, cut: '', box: null, ...x });
 
 const shotOf = ({ lasts: _l, ...x }: Shot): Shot => x;
 /** The server's movie as it is written on. had: the draft there was, whose names for the scenes stay (what is being typed in
@@ -22,7 +22,7 @@ const shotOf = ({ lasts: _l, ...x }: Shot): Shot => x;
 export function draftOf(m: Movie, had?: Draft | null): Draft {
   const keys = new Map(had?.scenes.flatMap(s => s.id != null ? [[s.id, s.key] as const] : []));
   return { title: m.title, story: m.story, look: m.look, language: m.language, path: m.path, settings: m.settings, music: m.music, keep: m.keep, longest: m.longest, brief: m.brief, official: m.official, cast: m.cast,
-    scenes: m.scenes.map(s => ({ key: keys.get(s.id) ?? `scene-${s.id}`, id: s.id, place: s.place, about: s.about, seconds: s.planned, still: s.still, shots: s.shots.map(shotOf) })) };
+    scenes: m.scenes.map(s => ({ key: keys.get(s.id) ?? `scene-${s.id}`, id: s.id, place: s.place, about: s.about, around: s.around, seconds: s.planned, still: s.still, shots: s.shots.map(shotOf) })) };
 }
 
 /** As it is sent. Somebody without a name yet is not sent: nothing in the script can be them. */
@@ -50,7 +50,7 @@ function castOf(base: Member[], mine: Member[], theirs: Member[]): Member[] {
     const b = by(base, m.name), t = by(theirs, m.name);
     if (!b) return [m];
     if (!t) return same({ ...m, thumb: 0, file: 0 }, { ...b, thumb: 0, file: 0 }) ? [] : [m];
-    return [{ name: m.name, also: three(b.also, m.also, t.also), what: three(b.what, m.what, t.what), look: three(b.look, m.look, t.look), voice: three(b.voice, m.voice, t.voice),
+    return [{ name: m.name, also: three(b.also, m.also, t.also), what: three(b.what, m.what, t.what), look: three(b.look, m.look, t.look), voice: three(b.voice, m.voice, t.voice), cut: three(b.cut, m.cut, t.cut),
       ...(same([b.picture, b.box], [m.picture, m.box]) ? { picture: t.picture, box: t.box, thumb: t.thumb, file: t.file } : { picture: m.picture, box: m.box, thumb: m.thumb, file: m.file }) }];
   }), ...theirs.filter(x => !known.has(x.name))];
 }
@@ -60,7 +60,7 @@ function scenesOf(base: DraftScene[], mine: DraftScene[], theirs: DraftScene[]):
     const b = m.id != null ? was.get(m.id) : undefined, t = m.id != null ? there.get(m.id) : undefined;
     if (!b) return [m];                                       // made here
     if (!t) return same({ ...m, key: '' }, { ...b, key: '' }) ? [] : [{ ...m, id: undefined }];  // taken out there: stays if it was written on here
-    return [{ key: m.key, id: m.id, place: three(b.place, m.place, t.place), about: three(b.about, m.about, t.about), seconds: three(b.seconds, m.seconds, t.seconds), still: three(b.still, m.still, t.still), shots: three(b.shots, m.shots, t.shots) }];
+    return [{ key: m.key, id: m.id, place: three(b.place, m.place, t.place), about: three(b.about, m.about, t.about), around: three(b.around, m.around, t.around), seconds: three(b.seconds, m.seconds, t.seconds), still: three(b.still, m.still, t.still), shots: three(b.shots, m.shots, t.shots) }];
   };
   const out = mine.flatMap(one), here = new Set(mine.map(s => s.id));
   if (same(mine.map(s => s.id), base.map(s => s.id))) out.sort((a, b) => theirs.findIndex(s => s.id === a.id) - theirs.findIndex(s => s.id === b.id));  // (put in another order there only)

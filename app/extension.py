@@ -204,17 +204,19 @@ class templates:  # noqa: N801
         return takes_scenes(path)
 
     @staticmethod
-    def job(path: str, pictures: list[int], values: dict, seed: int, task: str, also=None, boxes: list | None = None, shape: float | None = None):
+    def job(path: str, pictures: list[int], values: dict, seed: int, task: str, also=None, boxes: list | None = None, shape: float | None = None,
+            alone: tuple[int, ...] = ()):
         """One job of a template that makes one thing of these pictures, or of words alone (no pictures). shape: how wide for how
         high it is made, where the template has a width and a height. boxes: for each, the part of it to use
-        (library.box), or None for all of it. values: its settings, by name. task: what the Queue calls it. also(id): written together with the job. Refused, with a sentence, when it cannot be."""
+        (library.box), or None for all of it. alone: those (0, 1...) whose people are cut out of the picture first, so what is behind them is
+        not seen, where the template can. values: its settings, by name. task: what the Queue calls it. also(id): written together with the job. Refused, with a sentence, when it cannot be."""
         from . import comfy, context, cutting
         from .routes import applying
         files = library.files(pictures) if boxes and any(boxes) else {}
         body = applying.ApplyIn(path=path, image_ids=pictures, values=values, seeds=applying.Seeds(mode="list", spec=str(seed)))
         try:
             cuts = [cutting.cut(context.settings.data_dir, files[p]["path"], files[p]["sha256"], b) if b and p in files else None for p, b in zip(pictures, boxes)] if files else None
-            made, _, why = applying.jobs_of(database(), body, groups=[pictures], cuts=cuts, shape=shape)
+            made, _, why = applying.jobs_of(database(), body, groups=[pictures], cuts=cuts, shape=shape, alone=alone)
         except OSError:
             raise Refused("A picture could not be read.") from None
         except HTTPException as e:

@@ -1496,6 +1496,18 @@
       "title": "Pace Text",
       "type": "string"
      },
+     "rules": {
+      "anyOf": [
+       {
+        "maxLength": 2000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rules"
+     },
      "seconds": {
       "anyOf": [
        {
@@ -9387,6 +9399,12 @@
       ],
       "title": "Box"
      },
+     "cut": {
+      "default": "",
+      "maxLength": 5,
+      "title": "Cut",
+      "type": "string"
+     },
      "look": {
       "default": "",
       "maxLength": 400,
@@ -9430,6 +9448,11 @@
     "additionalProperties": false,
     "description": "What a job will ask of this machine, said before it is queued (forecast.py).",
     "properties": {
+     "short": {
+      "default": true,
+      "title": "Short",
+      "type": "boolean"
+     },
      "text": {
       "title": "Text",
       "type": "string"
@@ -13542,6 +13565,12 @@
       "default": "",
       "maxLength": 2000,
       "title": "About",
+      "type": "string"
+     },
+     "around": {
+      "default": "",
+      "maxLength": 1000,
+      "title": "Around",
       "type": "string"
      },
      "id": {

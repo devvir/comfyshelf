@@ -170,7 +170,7 @@ MIGRATIONS = [first]
 | `library.files(ids)`, `library.made_by(jobs)` | Files by their ids, or by the jobs that made them |
 | `library.url(kind, file)` | The address of a file (`file`) or its thumbnail (`thumb`) |
 | `library.trash(file)` | Puts a file in the trash |
-| `library.box(value)`, `library.part(file, box)` | A part of a picture, and how it looks. `templates.job(..., boxes=...)` gives a template only those parts, and `shape=16 / 9` makes the result that wide for its height. With no pictures, the job is made from words |
+| `library.box(value)`, `library.part(file, box)` | A part of a picture, and how it looks. `templates.job(..., boxes=...)` gives a template only those parts, and `shape=16 / 9` makes the result that wide for its height. `alone=[0]` cuts whoever is in those pictures (from 0) out of their background, in a template made with `cuts_out`. With no pictures, the job is made from words |
 | `media` | Reading and cutting videos and pictures |
 | `queue`, `templates` | Making jobs (below) |
 | `forward(request, id, path, body, headers, away)` | Passes a request on to the extension's own container, with ComfyShelf's key. `away` is what is said when it does not answer |

@@ -63,7 +63,14 @@ people.
 
 For each scene: the look, the place, then the shots with a time at each cut. Outside quotes, each name becomes `the
 woman in picture 1`; without a picture, the description, the same words every time. Only the pictures of who is in the
-scene go with it, numbered anew. A voice is said once for whoever speaks. The page shows this text for every scene.
+scene go with it, numbered anew. A voice is said once, where the line is, and never without one: told of a voice with nothing to say, H3 makes the words up. `sense.heard` says that nobody (else) speaks. The page shows this text for every scene.
+
+## What goes without saying
+
+`sense.py` holds what a person would not think of saying. H3 and the few-step models sample without guidance, so a negative
+prompt has no effect: what should happen is said instead. A gesture's explanation is said only in a shot that has the
+gesture, because naming one makes the model draw it. Each shot says its place, what fills it, and who is still there: H3 takes
+each cut as a new picture, and filled the gap with the background of somebody's reference picture.
 
 ## Living document
 

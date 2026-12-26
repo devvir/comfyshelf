@@ -68,7 +68,7 @@ def test_the_page_asks_by_name_or_as_written(here):
         assert [m["name"] for m in got] == ["qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", "a.safetensors"]
         assert c.post("/api/needs", json={"of": ["movies:nothing"]}).status_code == 422
         movies = next(e for e in c.get("/api/extensions").json() if e["id"] == "movies")
-        assert {n["name"]: n["optional"] for n in movies["needs"]} == {"movies:scenes": False, "movies:writing": True}
+        assert {n["name"]: n["optional"] for n in movies["needs"]} == {"movies:scenes": False, "movies:writing": True, "movies:cutting": True}
 
 
 @pytest.mark.parametrize("d", sorted((ROOT / "extensions").iterdir()), ids=lambda d: d.name)

@@ -74,7 +74,7 @@ test('several images selected are enhanced together: the menu counts them and on
   await expect.poll(async () => (await waiting(request)).length).toBe(3);
 });
 
-const heavy = { text: 'This job needs about 80 GB of memory, and the machine has 64 GB. It may run slowly or fail.', use: {} as Record<string, string> };
+const heavy = { text: 'This job needs about 80 GB of RAM, and the machine has 64 GB. It may run slowly or fail.', use: {} as Record<string, string> };
 
 test('Enhance says what a job asks of the machine, for the settings as they stand', async ({ page }) => {
   await page.route('**/api/enhance/plan', r => r.fulfill({ json: { memory: r.request().postDataJSON().sampling.steps === 77 ? heavy : null } }));

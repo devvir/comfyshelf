@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from .. import camera, script
+from .. import camera, script, sense
 
 
 def _again(r: script.Reading):
@@ -21,19 +21,25 @@ def _again(r: script.Reading):
 
 
 def paragraph(r: script.Reading, speaks: bool = True, cuts: bool = True) -> str:
-    lines = [script._sentence(r.named(x)) for x in (*r.every_scene(), r.scene.get("place") or "") if x.strip()]
+    lines = [script._sentence(r.named(x)) for x in (*r.every_scene(), r.scene.get("place") or "", r.scene.get("around") or "") if x.strip()]
+    again, heard = r.where(), set()
     for k, s in enumerate(r.shots):
         stands, frame = _again(r), script.framed(s)
         begins = s.get("into") or "cut"
         if k and cuts:
             how = "A hard cut transitions to" if begins == "cut" else camera.said("into", begins)
-            lines.append(script._sentence(f"{how} {frame or 'a new shot'}"))
+            lines.append(script._sentence(f"{how} {frame or 'a new shot'}{' in the same place' if again else ''}"))
+            if again:
+                lines.append(r.named(r.where(), stands))
+            lines += [x for x in (r.remain(k, stands),) if x]
         elif frame:
             lines.append(script._sentence(frame))
-        text = s["text"] if speaks else unspoken(s["text"])
+        text = r.voiced(r.happens(s), heard) if speaks else unspoken(r.happens(s))
         lines += [script._sentence(x) for x in (r.named(text, stands), camera.said("move", s.get("move") or "")) if x.strip()]
         if speaks and (s.get("sound") or "").strip():
             lines.append(script._sentence(f"Sound: {r.named(s['sound'].strip(), stands)}"))
+    if speaks:
+        lines.append(sense.heard(r.shots))
     return " ".join(lines)
 
 

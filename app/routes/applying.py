@@ -168,16 +168,17 @@ def _groups(wf: dict, ids: list[int]) -> list[list[int]]:
     return [ids]
 
 
-def _for_file(c, wf: dict, iid: int, artifact: int | None = None, pictures: int = 1) -> dict:
+def _for_file(c, wf: dict, iid: int, artifact: int | None = None, pictures: int = 1, alone: tuple[int, ...] = ()) -> dict:
     """The template as this file needs it: one made in parts of a video (its shelf says how long a part is, and the
-    spec it is built from) is built again with as many parts as the video needs, so any length is done whole."""
+    spec it is built from) is built again with as many parts as the video needs, so any length is done whole.
+    alone: the pictures whose people are cut out of them first, for a template that can (its shelf: cuts_out)."""
     meta = (wf.get("extra") or {}).get("shelf") or {}
     if meta.get("extends"):
         return extending.for_video(wf, _path_of(c, iid, artifact))
     part, spec, both = meta.get("parts"), meta.get("spec"), _together(wf)
     if both and spec and both["max"] > both["min"]:  # a loader for each picture
         from tools import templates as builder
-        return builder.build(spec, _defs().get, pictures=max(1, min(both["max"], pictures)))[1]
+        return builder.build(spec, _defs().get, pictures=max(1, min(both["max"], pictures)), **({"alone": alone} if alone and meta.get("cuts_out") else {}))[1]
     if both and not spec:  # drawn with a loader for the most it takes
         loaders = sorted(n["id"] for n in wf["nodes"] if n["type"] == LOADERS["images"])
         return converting.without(wf, set(loaders[max(1, pictures):]), _defs().get) if len(loaders) > pictures else wf
@@ -666,13 +667,14 @@ def described(video: str, text: str) -> dict[str, str]:
 
 
 def jobs_of(c, body: ApplyIn, groups: list[list[int]] | None = None, cuts: list[Path | None] | None = None,
-            shape: float | None = None) -> tuple[list[sending.Job], int, dict[str, int]]:
+            shape: float | None = None, alone: tuple[int, ...] = ()) -> tuple[list[sending.Job], int, dict[str, int]]:
     """The template's jobs for these files: (jobs, files skipped (of another kind, or gone), why others cannot be
     queued and how many). Each job remembers the file it started from: an extension keeps that video as an artifact
     (listeners/artifacts.py), and every result goes where its source is, with its tags.
     groups: the files of each job, when it is not the template's to say (a movie's scene, of who is in it; none at all for one
     that works from words). cuts: for each file of a job, the part of it to give instead. shape: how wide for how high it is
-    made (tall: 9/16), for a template with a width and a height; its area stays."""
+    made (tall: 9/16), for a template with a width and a height; its area stays.
+    alone: the pictures (0, 1...) whose people are cut out of them first, where the template can."""
     from ..attributes import creation
     defs, profile = _defs(), users.profile_id()
     out, skipped, wrong = [], 0, Counter()
@@ -687,7 +689,7 @@ def jobs_of(c, body: ApplyIn, groups: list[list[int]] | None = None, cuts: list[
         iid = ids[0] if ids else None
         try:
             # the file goes to the engine with each job (jobqueue.hand_in): queueing asks the engine nothing
-            base, given = _with_files(c, _followed(c, copy.deepcopy(_for_file(c, template, iid, body.artifact, len(ids))), iid, body.artifact, defs.get),
+            base, given = _with_files(c, _followed(c, copy.deepcopy(_for_file(c, template, iid, body.artifact, len(ids), alone)), iid, body.artifact, defs.get),
                                       kind, ids, body.artifact, upload=False, cuts=cuts)
         except HTTPException:
             if both or groups is not None:  # one result from all of them: none without one

@@ -2,7 +2,7 @@
 database, the queue or a model: how each video model is told a scene is its maker's (makers/).
 
     cast    [{"name": "Paula", "also": ["the waitress"], "what": "woman", "picture": 12, "box": [0.1, 0, 0.4, 1], "look": "...", "voice": "..."}]
-    scene   {"place": "A small cafe at dusk", "about": "Paula sees George for the first time.", "shots": [
+    scene   {"place": "A small cafe at dusk", "about": "Paula sees George for the first time.", "around": "People talk at the other tables.", "shots": [
                 {"text": "Paula looks at George.", "size": "close", "angle": "", "move": "push_in", "into": "cut", "sound": "rain", "seconds": 4, "fixed": false}]}
 
 The script is written with names. A Reading is a scene as a model is to read it: each name outside quotes becomes what
@@ -14,13 +14,15 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
-from . import camera, guides
+from . import camera, guides, sense
 
 MIN, MAX = 5.0, 15.0      # what the model was made for, in seconds: a scene is no shorter, and no longer unless the movie says (longest)
 MOST = 60.0               # what a movie may say
 SHORTEST = 1.0            # a shot's
 STEP = 0.5                # lengths are in half seconds
 QUIET = "No background music."
+CLOSE = {"close", "extreme_close", "insert", "pov"}  # frames with room for one thing
+GONE = re.compile(r"\b(?:leaves?|left|exits?|walks? (?:away|off|out)|goes (?:away|off|out)|runs? (?:away|off|out)|disappears?|drives? (?:away|off)|se va|sale)\b", re.I)
 SPEECH = 2.4              # words said in a second
 _QUOTED = re.compile(r'("[^"]*"|“[^”]*”|«[^»]*»)')
 _NUMBERS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
@@ -28,6 +30,18 @@ _NUMBERS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "sev
 
 
 # ---------------------------------------------------------------- the cast
+PLACES = re.compile(r"""\b(?:place|room|\w+room|street|road|cafe|café|restaurant|bar|house|home|building|hall|hallway|corridor|school|office|shop|store|market|kitchen|garden|park|yard|
+    square|city|town|village|beach|forest|woods|mountain|hill|lake|river|sea|landscape|field|station|church|hospital|hotel|bridge|stairs|roof|cellar|attic|garage|studio|stage|background|
+    lugar|calle|casa|escuela|pasillo|oficina|cocina|jardín|parque|plaza|playa|bosque)\b""", re.I | re.X)
+
+
+def alone(member: dict) -> bool:
+    """Whether somebody is cut out of their picture, so what is behind them there does not come into the scene. A place is
+    its whole picture. cut: said by hand, "yes" or "no"."""
+    said = member.get("cut") or ""
+    return said == "yes" or said != "no" and not PLACES.search(member.get("what") or "")
+
+
 def _names(member: dict) -> list[str]:
     return [n for n in (member.get("name", "").strip(), *(a.strip() for a in member.get("also") or [])) if n]
 
@@ -149,7 +163,7 @@ def _seen(member: dict) -> tuple | None:
 def pictures_of(movie: dict, scene: dict) -> tuple[list[int], list[tuple]]:
     """Who is in a scene (their places in the cast), and what is seen of them, each once, in the cast's order."""
     cast = movie["cast"]
-    there = who(cast, movie.get("look") or "", scene.get("place") or "", *(s["text"] for s in scene["shots"]))
+    there = who(cast, movie.get("look") or "", scene.get("place") or "", scene.get("around") or "", *(s["text"] for s in scene["shots"]))
     return there, list(dict.fromkeys(x for i in there if (x := _seen(cast[i]))))
 
 
@@ -164,6 +178,11 @@ class Reading:
         self.number = {i: self.pictures.index(x) + 1 if refs and (x := _seen(self.cast[i])) else None for i in self.there}
         self.find, self.whose = _finder(self.cast)
 
+    def alone(self) -> list[int]:
+        """Which of the pictures (from 0) are of somebody to be cut out of them. One that shows a place too stays whole."""
+        shows = [[i for i in self.there if self.number.get(i) == n] for n in range(1, len(self.pictures) + 1)]
+        return [k for k, who_ in enumerate(shows) if who_ and all(alone(self.cast[i]) for i in who_)]
+
     def stands_for(self, i: int) -> str:
         return _stands_for(self.cast[i], self.number.get(i))
 
@@ -175,14 +194,40 @@ class Reading:
         pieces = _QUOTED.split(text)
         pieces[::2] = [self.find.sub(lambda m: stands(self.whose[m[1]]), p) for p in pieces[::2]]
         # a sentence starts with a capital, whoever it starts with
-        if not self.movie.get("official"):  # (what is said too, in a movie from before: its scenes are as they were made)
-            return _capital("".join(pieces))
         pieces[::2] = [_capital(p) if k == 0 else re.sub(r"([.!?]\s+)([a-z])", lambda m: m[1] + m[2].upper(), p) for k, p in enumerate(pieces[::2])]
         return "".join(pieces)
 
     def every_scene(self) -> list[str]:
         """What is true of every scene: what the movie's type and look say, and its writer."""
-        return [x for x in (guides.words(self.movie.get("brief") or {}), self.movie.get("look") or "") if x.strip()]
+        return [x for x in (guides.words(self.movie.get("brief") or {}), self.movie.get("look") or "", sense.rules(self.movie)) if x.strip()]
+
+    def where(self) -> str:
+        """The place with what goes on in it, as it is said again after each cut: a shot that does not say where it is
+        can be anywhere, such as where somebody's picture was taken."""
+        place, around = (self.scene.get(k) or "" for k in ("place", "around"))
+        return " ".join(x.strip().rstrip(".") + "." for x in (place, around) if x.strip())
+
+    def still(self, k: int) -> list[int]:
+        """Who was seen in the scene before its shot k (from 0) and is there yet, though the shot does not name them: a
+        model forgets them at a cut. Not where the frame has no room for them, and not who left."""
+        if (self.shots[k].get("size") or "") in CLOSE:
+            return []
+        last: dict[int, str] = {}
+        for s in self.shots[:k]:
+            for i in who(self.cast, s["text"]):
+                last[i] = s["text"]
+        now = who(self.cast, self.scene.get("place") or "", self.scene.get("around") or "", self.shots[k]["text"])
+        return [i for i, text in sorted(last.items()) if i not in now and alone(self.cast[i]) and not GONE.search(" ".join(_QUOTED.split(text)[::2]))]
+
+    def remain(self, k: int, stands: Callable[[int], str]) -> str:
+        """"The man and the woman are still there, where they were."""
+        there = [stands(i) for i in self.still(k)]
+        return _sentence(f"{' and '.join(there)} {'are' if len(there) > 1 else 'is'} still there, where they were") if there else ""
+
+    def happens(self, shot: dict) -> str:
+        """A shot's text, with what its gestures are."""
+        more = sense.gestures(shot["text"])
+        return f"{_sentence(shot['text'])} {more}" if more else shot["text"]
 
     def times(self) -> list[float]:
         """When each shot begins."""
@@ -192,8 +237,29 @@ class Reading:
             at += sec
         return out
 
-    def speakers(self) -> list[int]:
-        return _speakers(self.cast, self.find, self.whose, self.shots)
+    def voiced(self, text: str, heard: set[int]) -> str:
+        """A shot's text with the voice of whoever speaks said right where the line is, once a scene (heard: whose was).
+        Never apart from a line: a model told of a voice with nothing to say makes the words up."""
+        pieces, said, last = _QUOTED.split(text), sense.lines(text), None
+        for k in range(0, len(pieces), 2):
+            for m in self.find.finditer(pieces[k]) if self.find else ():
+                last = self.whose[m[1]]
+            if k + 1 >= len(pieces) or k // 2 not in said:
+                continue
+            i, after = last, pieces[k + 2]
+            by = self.find.search(after) if i is None and self.find else None  # "Go," says Paula.
+            if by:
+                i = self.whose[by[1]]
+            if i is None or i in heard or not self.voice(i):
+                continue
+            heard.add(i)
+            if by:
+                pieces[k + 2] = f"{after[:by.end()]}, in {self.voice(i)}{after[by.end():]}"
+            else:
+                before = pieces[k].rstrip()
+                open_ = before.rstrip(":, ")
+                pieces[k] = f"{before} In {self.voice(i)}: " if not open_ or open_[-1] in ".!?" else f"{open_}, in {self.voice(i)}: "
+        return "".join(pieces).lstrip()
 
     def voice(self, i: int) -> str:
         """"a low, hoarse voice", or nothing."""
@@ -215,18 +281,19 @@ def told(movie: dict, scene: dict, refs: bool = True) -> tuple[str, list[tuple]]
     """A scene in plain sentences, and what it is made from: (picture, the part of it or None) of who is there, in the
     order they are numbered."""
     r = Reading(movie, scene, refs)
-    lines = [_sentence(r.named(x)) for x in (*r.every_scene(), scene.get("place") or "") if x.strip()]
-    for s, at in zip(r.shots, r.times()):
+    lines = [_sentence(r.named(x)) for x in (*r.every_scene(), scene.get("place") or "", scene.get("around") or "") if x.strip()]
+    heard: set[int] = set()
+    for k, (s, at) in enumerate(zip(r.shots, r.times())):
         frame, begins = framed(s), camera.said("into", s.get("into") or "cut")
         if at:
-            lines.append(f"At {_at(at)} {begins} {frame or 'another shot'}.")
+            lines.append(f"At {_at(at)} {begins} {frame or 'another shot'}{' in the same place' if r.where() else ''}.")
+            lines += [x for x in (r.named(r.where()), r.remain(k, r.stands_for)) if x]
         elif frame:
             lines.append(_sentence(frame))
-        lines += [_sentence(x) for x in (r.named(s["text"]), camera.said("move", s.get("move") or "")) if x.strip()]
+        lines += [_sentence(x) for x in (r.named(r.voiced(r.happens(s), heard)), camera.said("move", s.get("move") or "")) if x.strip()]
         if (s.get("sound") or "").strip():
             lines.append(_sentence(f"Sound: {r.named(s['sound'].strip())}"))
-    # a voice, for whoever speaks: the one named last before the quote
-    lines += [_sentence(f"{r.stands_for(i)} speaks with {r.voice(i)}") for i in r.speakers() if r.voice(i)]
+    lines.append(sense.heard(r.shots))
     if not movie.get("music"):
         lines.append(QUIET)
     return " ".join(lines), r.pictures
@@ -235,20 +302,3 @@ def told(movie: dict, scene: dict, refs: bool = True) -> tuple[str, list[tuple]]
 def _article(voice: str) -> str:
     voice = voice if "voice" in voice.lower() else f"{voice} voice"
     return ("an " if voice[0].lower() in "aeiou" else "a ") + voice
-
-
-def _speakers(cast: list[dict], find: re.Pattern | None, whose: dict[str, int], shots: list[dict]) -> list[int]:
-    out: list[int] = []
-    for s in shots if find else []:
-        last = None
-        pieces = _QUOTED.split(s["text"])
-        for k, p in enumerate(pieces):
-            if k % 2:
-                after = next(iter(find.finditer(pieces[k + 1])), None) if k + 1 < len(pieces) else None
-                speaker = last if last is not None else whose[after[1]] if after else None  # "Go," says Paula.
-                if speaker is not None and speaker not in out:
-                    out.append(speaker)
-            else:
-                for m in find.finditer(p):
-                    last = whose[m[1]]
-    return out

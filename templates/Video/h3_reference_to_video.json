@@ -27,6 +27,7 @@
     "max": 9,
     "tag": "<Picture {n}>"
    },
+   "cuts_out": true,
    "scenes": true,
    "own_model": true,
    "tips": {

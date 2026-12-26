@@ -1,5 +1,5 @@
 from .._h3 import FPS, H3, MODELS  # noqa: F401 - MODELS: their download links
-from .._parts import load_image, save_video
+from .._parts import cut_out, load_image, save_video
 
 SPEC = {
     "title": 'Characters from pictures to video (MiniMax H3)',
@@ -9,6 +9,7 @@ SPEC = {
     "vram": 32,
     "applies_to": "images", "menu": "Characters in a new scene (MiniMax H3)",  # Convert to video, with several pictures picked
     "together": {"min": 2, "max": 9, "tag": "<Picture {n}>"},  # one video from all of them (built again with as many)
+    "cuts_out": True,  # it can take who is in a picture without what is behind them (alone)
     "scenes": True,  # it makes the scenes of a film too, each from the pictures it names (app/films.py)
     "own_model": True,  # the reference model is no version of the family's others: your default does not take its place
     "tips": {
@@ -21,8 +22,8 @@ SPEC = {
 }
 
 
-def build(b, pictures=2, turbo=False):
-    """turbo: with LightX2V's LoRA, in 8 steps (h3_reference_to_video_turbo.py)."""
+def build(b, pictures=2, turbo=False, alone=()):
+    """alone: the pictures (0, 1...) whose people are cut out of them first. turbo: with LightX2V's LoRA, in 8 steps (h3_reference_to_video_turbo.py)."""
     m = H3(b, "minimax_h3_ref2va_pruned_int8_convrot.safetensors", "MiniMax H3 reference model")
     model, steps = m.model, {}
     if turbo:
@@ -33,6 +34,9 @@ def build(b, pictures=2, turbo=False):
     prompt = m.prompt(b, 'The man in <Picture 1> and the woman in <Picture 2> sit across a small table in a cafe. He slides a gift box toward her; she opens it and laughs. The camera moves from a wide shot to a close-up of her face. Audio: soft jazz, cups clinking.')
     with b.stage("Pictures"):
         given = [load_image(b, f"Picture {i}")[0] for i in range(1, pictures + 1)]
+        if alone:
+            cutter = b.add("LoadBackgroundRemovalModel", title="Background removal model", bg_removal_name="birefnet.safetensors")[0]
+            given = [cut_out(b, p, cutter, f"Picture {i + 1}") if i in alone else p for i, p in enumerate(given)]
     with b.stage("Size and length"):
         _, width, height = m.size(b)
         frames = m.length(b)

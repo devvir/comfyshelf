@@ -15,13 +15,13 @@ from . import camera, guides, script
 from .makers import Maker
 
 SMALL = 20  # billions of parameters: a model with fewer gets the notes on the craft
-PACES = {"calm": "Take time: few cuts, shots of 4 to 8 seconds.", "normal": "", "fast": "Fast: many cuts, shots of 1 to 2.5 seconds."}
+PACES = {"calm": "Take time: few cuts, shots of 4 to 8 seconds.", "normal": "", "take": "No cuts: every scene is ONE shot, however long. The camera moves to what matters instead: it follows, pushes in, turns to whoever speaks.", "fast": "Fast: many cuts, shots of 1 to 2.5 seconds."}
 FREEDOMS = {
     "close": "Stay with the story as it is told. Add only what the camera needs to show it: where people are, how they move, the sounds. No new events, no new lines.",
     "fill": "Keep everything the story tells, in its order. Fill in what it leaves out and a film has to show: how somebody gets there, what they feel, what they say when it is obvious (somebody who falls says \"Ouch!\").",
     "free": "The story is where you start. Make it a better film: add moments, lines, complications and an ending, as long as it is still that story.",
 }
-RULES = "No nudity and nothing sexual."
+RULES = "The movie is for a general audience, with no adult content."
 LANGUAGE = {"en": "Write in English, whatever language the story is in.", "story": "Write in the language of the story."}
 
 # ---------------------------------------------------------------- what it is told of the movie
@@ -84,15 +84,16 @@ PLAN_FORM = """Answer in exactly this form, with nothing before or after:
 
 TITLE: a short title
 PERSON: name | man, woman, boy, girl, dog, car, place... | how they look, in one line: age, build, hair, clothes | how their voice sounds
-SCENE 12s: the place and the time of day | what happens in it, from its start to its end, in two or three sentences
+SCENE 12s: the place and the time of day | what happens in it, from its start to its end, in two or three sentences | who and what else is there, and what they do meanwhile
 
-One PERSON line for everybody and every important thing or place that is not in the cast yet, then one SCENE line for each scene."""
+One PERSON line for everybody and every important thing or place that is not in the cast yet, then one SCENE line for each scene. Its last part is what fills the place: "about fifteen students and teachers walk past in both directions, some stop to talk". A place that is empty says so."""
 
-SHOTS_FORM = """Answer with one line for each shot, in exactly this form, with nothing before or after:
+SHOTS_FORM = """Answer in exactly this form, with nothing before or after: one line for who and what else is in the place, then one line for each shot.
 
+AROUND: about ten customers eat and talk at the other tables, a waiter goes past with a tray
 SHOT 3s | close-up, low angle, push in | Paula looks up and freezes. Paula says: "You came." | a spoon falls on the floor
 
-The four parts are: its seconds, the camera, what happens and is said, what is heard besides the voices."""
+The four parts of a shot are: its seconds, the camera, what happens and is said, what is heard besides the voices."""
 
 CAMERA = f"""The camera is one size, and when it helps an angle and a move:
 - size: {_list(camera.SIZES)}
@@ -102,8 +103,15 @@ CAMERA = f"""The camera is one size, and when it helps an angle and a move:
 
 HOW = """How to write a shot:
 - Say who does what, step by step, as it can be seen. Feelings are faces, hands and pauses.
+- Who moves says where to and which side of them is seen: "Ana walks down the hallway towards the camera, her face to us", "George walks away, his back to us". People walk forwards.
+- Two people who meet come from two places: "Ana comes from the far end of the hallway towards the camera. George comes in beside the camera and walks towards her. They stop face to face." Never "in the opposite direction": a video model makes somebody walk backwards.
+- A touch says what it is between these people, who touches what, and how briefly: "They greet as colleagues do, with one quick kiss on the cheek, and step back."
+- After a cut the video model forgets who was there. A shot names everybody who is in its frame, and where each one is: "George, at the left by the lockers".
+- Each thing happens once. A shot goes on from where the one before it ended, and never shows it again.
+- A crowd is people doing things: say about how many, and what they do. The line AROUND says it for the whole scene, so a shot does not repeat it.
 - Call people, places and things by their names, exactly as in the cast. Never "she", "the man" or "the same room": each shot is read alone. Do not describe how somebody of the cast looks.
 - What somebody says is in double quotes, with who says it and how: Paula says quietly: "You came."
+- Whoever talks has words. Never "they talk" or "they discuss the exam": the video model makes up a language. Write the lines.
 - Give every shot the seconds it needs: about two and a half words are said in a second, and a reaction needs one.
 - Do not leave the obvious out: somebody who falls cries out, a door that shuts is heard, whoever is spoken to reacts."""
 
@@ -170,11 +178,11 @@ def scene_asked(movie: dict, scenes: list[dict], at: int, wish: str = "", whole:
 
 def _line(s: dict) -> str:
     about = (s.get("about") or "").strip() or " ".join(x["text"] for x in s["shots"])[:300]
-    return " | ".join(x for x in ((s.get("place") or "").strip(), about) if x) or "nothing yet"
+    return " | ".join(x for x in ((s.get("place") or "").strip(), about, (s.get("around") or "").strip()) if x) or "nothing yet"
 
 
 def shots_text(s: dict) -> str:
-    out = []
+    out = [f"AROUND: {s['around'].strip()}"] if (s.get("around") or "").strip() else []
     for x in s["shots"]:
         sec = x.get("seconds") or script.estimate(x["text"])
         out.append(f"SHOT {sec:g}s | {camera.label(x)} | {x['text']}" + (f" | {x['sound']}" if x.get("sound") else ""))
@@ -202,6 +210,7 @@ def change(movie: dict, maker: Maker, size: float | None = None) -> str:
 Answer with the scenes that change and nothing else, each one whole, in this form:
 
 SCENE 2 12s: the place and the time of day | what happens in it
+AROUND: who and what else is there, and what they do meanwhile
 SHOT 3s | close-up, push in | Paula looks up. Paula says: "You came." | rain
 SHOT 2s | medium shot | George sits down. | a chair
 
@@ -223,6 +232,7 @@ Look for what an audience would notice:
 - somebody or something that appears, disappears or changes with no reason between scenes
 - too much for the seconds it has, or too little
 - a line nobody would say, a joke or a scare without its beat
+- a place that should be full and is empty, or people whose way of moving or greeting could be taken wrong
 - what does not fit the type of movie or what its maker is after
 
 Answer with one line for each thing worth changing, the most important first, at most 8, in exactly this form:
@@ -264,6 +274,7 @@ _SEC = r"\(?~?\s*(\d+(?:[.,]\d+)?)\s*s(?:ec\w*)?\.?\s*\)?"
 _SCENE = re.compile(_LEAD + r"(new\s+)?scene\b\s*(?:after\s+(\d+)|#?(\d+)\b(?!\s*s(?:ec\w*)?\b))?[\s,\-–(]*(?:" + _SEC + r")?\s*\**\s*[:.|\-–—]?\s*\**\s*(.*)$", re.I)
 _SHOT = re.compile(_LEAD + r"shot\b\s*(?:#?\d+\s*[,;:\-–(|]\s*|#?\d+\s+(?=[\d(]))?(?:" + _SEC + r")?\s*\**\s*[:|\-–—]?\s*\**\s*(.*)$", re.I)
 _PERSON = re.compile(_LEAD + r"(?:person|people|character|thing|place)\b\s*\**\s*:\s*\**\s*(.+)$", re.I)
+_AROUND = re.compile(_LEAD + r"(?:around|background)\b\s*\**\s*[:|]\s*\**\s*(.+)$", re.I)
 _REMOVE = re.compile(_LEAD + r"(?:remove|delete|cut)\s+scene\s+#?(\d+)", re.I)
 _TITLE = re.compile(_LEAD + r"title\b\s*\**\s*:\s*\**\s*(.+)$", re.I)
 _THINK = re.compile(r"<think>.*?(?:</think>|$)", re.S | re.I)
@@ -305,8 +316,12 @@ def shot(rest: str, seconds: float | None) -> dict | None:
     return {**out, "text": text, "seconds": script.half(max(seconds or script.estimate(text), script.spoken(text))), "fixed": False}
 
 
+def _blank() -> dict:
+    return {"place": "", "about": "", "around": "", "seconds": None, "shots": [], "at": None, "after": None}
+
+
 def read(text: str) -> dict:
-    """An answer: {title, people, scenes, removed}. A scene: {place, about, seconds, shots, at: its number (or None), after:
+    """An answer: {title, people, scenes, removed}. A scene: {place, about, around, seconds, shots, at: its number (or None), after:
     the one a new one comes after}. A line that is none of these goes on with the one before."""
     out: dict = {"title": "", "people": [], "scenes": [], "removed": []}
     scenes = out["scenes"]
@@ -318,12 +333,16 @@ def read(text: str) -> dict:
             out["removed"].append(int(m[1]))
         elif m := _SHOT.match(line):
             if not scenes:
-                scenes.append({"place": "", "about": "", "seconds": None, "shots": [], "at": None, "after": None})
+                scenes.append(_blank())
             if s := shot(m[2], _number(m[1])):
                 scenes[-1]["shots"].append(s)
+        elif m := _AROUND.match(line):
+            if not scenes:
+                scenes.append(_blank())
+            scenes[-1]["around"] = _clean(m[1])[:1000]
         elif m := _SCENE.match(line):
-            place, _, about = _clean(m[5]).partition("|")
-            scenes.append({"place": place.strip()[:500], "about": about.strip()[:2000], "seconds": _number(m[4]), "shots": [],
+            place, about, around = ([x.strip() for x in _clean(m[5]).split("|", 2)] + ["", ""])[:3]
+            scenes.append({"place": place[:500], "about": about[:2000], "around": around[:1000], "seconds": _number(m[4]), "shots": [],
                            "at": int(m[3]) if m[3] and not m[1] else None, "after": int(m[2]) if m[2] else None, "new": bool(m[1])})
         elif not scenes and (m := _TITLE.match(line)):
             out["title"] = _clean(m[1]).strip("\"“”")[:200]

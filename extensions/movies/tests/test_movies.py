@@ -75,7 +75,7 @@ def _movie(c, known=True, **over):
     m = c.post("/api/x/movies/movies", json={"title": "Coffee: a film", "path": PATH}).json()
     if known:
         _known(c, m["id"])
-    return _save(c, m, **{"cast": _cast(c), "look": "35mm film", "scenes": SCENES, "official": False, **over})  # (told in plain sentences: how each model is told is test_script's)
+    return _save(c, m, **{"cast": _cast(c), "look": "35mm film", "scenes": SCENES, "official": False, "brief": {**m["brief"], "rules": ""}, **over})  # (told in plain sentences: how each model is told is test_script's)
 
 
 def _save(c, m, **over):
@@ -144,9 +144,9 @@ def test_each_scene_is_a_job_made_from_the_pictures_of_who_is_in_it(app):
         told.append((row["task"], [name.removeprefix("shelf-").split(".")[0] for _, name in json.loads(row["inputs"])], text, seconds))
     sha = [con.execute("SELECT sha256 FROM images WHERE id = ?", (i,)).fetchone()[0][:16] for i in c.pictures]
     assert told == [
-        ("Scene 1 · Coffee: a film", [sha[0]], "35mm film. Wide shot. The man in <Picture 1> opens the door." + QUIET, 5),
-        ("Scene 2 · Coffee: a film", sha, "35mm film. The place in <Picture 2>, inside. Close-up of the woman in <Picture 3>. She looks up. At 3 seconds the camera cuts to another shot. The man in <Picture 1> sits down." + QUIET, 6.5),
-        ("Scene 3 · Coffee: a film", [sha[2]], "35mm film. The woman in <Picture 1> laughs." + QUIET, 5)]
+        ("Scene 1 · Coffee: a film", [sha[0]], "35mm film. Wide shot. The man in <Picture 1> opens the door. Nobody speaks." + QUIET, 5),
+        ("Scene 2 · Coffee: a film", sha, "35mm film. The place in <Picture 2>, inside. Close-up of the woman in <Picture 3>. She looks up. At 3 seconds the camera cuts to another shot in the same place. The place in <Picture 2>, inside. The woman in <Picture 3> is still there, where they were. The man in <Picture 1> sits down. Nobody speaks." + QUIET, 6.5),
+        ("Scene 3 · Coffee: a film", [sha[2]], "35mm film. The woman in <Picture 1> laughs. Nobody speaks." + QUIET, 5)]
 
 
 def test_only_the_part_of_a_picture_that_is_somebody_goes_to_the_model(app):
@@ -367,11 +367,12 @@ def test_a_story_is_planned_then_each_scene_is_written_on_its_own(app, writes):
     assert "Write scene 2: The cafe, at the door | John enters." in writes.told(1) and "1. The cafe, at dusk | Paula looks" in writes.told(1)
     # what is changed by hand while they come stays
     m = _save(c, m, look="black and white")
-    m = writes.answer(m, "SHOT 4s | wide shot | Paula looks at George. | cups\nSHOT 3s | close-up, push in | George looks away.", "SHOT 5s | medium shot, low angle | John enters.")
+    m = writes.answer(m, "AROUND: two waiters pass\nSHOT 4s | wide shot | Paula looks at George. | cups\nSHOT 3s | close-up, push in | George looks away.", "SHOT 5s | medium shot, low angle | John enters.")
     assert m["asks"] == [] and m["look"] == "black and white" and m["note"] is None
     one, two = m["scenes"]
+    assert one["around"] == "two waiters pass" and one["told"].count("Two waiters pass.") == 2  # (said again after the cut)
     assert [(x["size"], x["text"], x["seconds"], x.get("sound", "")) for x in one["shots"]] == [("wide", "Paula looks at George.", 4, "cups"), ("close", "George looks away.", 3, "")]
-    assert "A close-up" not in one["told"] and "the camera cuts to a close-up. The man in picture 1 looks away. The camera slowly pushes in." in one["told"] and two["shots"][0]["angle"] == "low"
+    assert "A close-up" not in one["told"] and "the camera cuts to a close-up in the same place. " in one["told"] and "Two waiters pass. The man in picture 1 looks away. The camera slowly pushes in." in one["told"] and two["shots"][0]["angle"] == "low"
 
 
 def test_only_the_plan_then_the_shots_of_the_scenes_without_any(app, writes):
@@ -495,6 +496,54 @@ def test_a_model_that_makes_one_shot_at_a_time_says_so(app):
     assert m["scenes"][0]["advice"] == "Wan 2.2 knows George by words only. Say how George looks in the cast."
 
 
+def test_one_scene_is_made_alone_and_every_earlier_video_stays_in_sight(app, monkeypatch):
+    from app import db, events
+    c = app
+    m = _movie(c, official=True, brief={})
+    _make(c, m)
+    _queue()
+    first = _jobs(c, m)
+    _made(c, first)
+    events.drain()
+    done = _get(c, m)
+    videos = [s["video"]["id"] for s in done["scenes"]]
+    # what the app says of a scene gets better: that is no change of the movie's
+    sense = __import__("sys").modules[c.movies.__name__.replace(".movies.movies", ".movies.sense")]
+    with monkeypatch.context() as mp:
+        mp.setattr(sense, "RULES", "Something better.")
+        assert [s["stale"] for s in _get(c, m)["scenes"]] == [False] * 3 and "Something better." in _get(c, m)["scenes"][0]["told"]
+    # every scene needs making again; only the first is asked for
+    m = _save(c, done, look="Super 8")
+    assert m["to_make"] == 3
+    r = _make(c, m, again=[m["scenes"][0]["id"]])
+    assert r["queued"]["adding"] + r["queued"]["sent"] == 1 and [(s["stale"], s["old"]) for s in r["movie"]["scenes"]] == [(False, True), (True, False), (True, False)]
+    assert [s["video"]["id"] for s in r["movie"]["scenes"]] == videos
+    _queue()
+    now = _jobs(c, m)
+    assert now[0] != first[0] and now[1:] == first[1:]
+    assert [s["video"]["id"] for s in _get(c, m)["scenes"]] == videos
+    # the script as it was made before is back with the video it had
+    [v] = [v for v in c.get(f"/api/x/movies/movies/{m['id']}/versions").json() if v["why"] == "Made"][:1]
+    back = c.post(f"/api/x/movies/movies/{m['id']}/back", json={"version": v["id"]}).json()
+    assert _jobs(c, m) == first and [s["video"]["id"] for s in back["scenes"]] == videos and not back["scenes"][0]["old"]
+    assert db.connect().execute("SELECT state FROM queue WHERE id = ?", (now[0],)).fetchone()[0] == "cancelled"
+
+
+def test_people_are_cut_out_of_their_pictures_in_the_job(app):
+    from app import db, jobqueue
+    m = _movie(app, official=True)
+    assert m["cuts"]
+    _make(app, m)
+    _queue()
+    con, cut = db.connect(), []
+    for job in _jobs(app, m):
+        g = jobqueue.graph_of(con, job)
+        cut.append([sum(n["class_type"] == t for n in g.values()) for t in ("LoadImage", "RemoveBackground")])
+    assert cut == [[1, 1], [3, 2], [1, 1]]  # (the cafe stays whole)
+    same = _save(app, m, cast=[{**x, "cut": "no"} for x in m["cast"]])
+    assert not same["cuts"] and _states(same) and all(s["stale"] for s in same["scenes"])
+
+
 def test_who_is_in_a_picture_is_said_before_a_scene_is_made_of_it(app):
     from app import db
     c, con = app, db.connect()
@@ -521,7 +570,7 @@ def test_who_is_in_a_picture_is_said_before_a_scene_is_made_of_it(app):
 
 def test_what_there_is_to_choose_from(app):
     got = app.get("/api/x/movies/choices").json()
-    assert {"kinds", "styles", "camera", "makers"} == set(got) and any(k["id"] == "horror" and k["group"] == "Fiction" for k in got["kinds"])
+    assert {"rules", "kinds", "styles", "camera", "makers"} == set(got) and any(k["id"] == "horror" and k["group"] == "Fiction" for k in got["kinds"])
     from app import templates
     for m in got["makers"]:
         for w in m["ways"]:
@@ -548,9 +597,30 @@ def test_films_of_the_scenes_window_are_movies_and_keep_their_videos(app):
         step(con)
     con.commit()
     m = c.get("/api/x/movies/movies/4").json()
-    assert [s["told"] for s in m["scenes"]] == ["Night. The man in picture 1 waves." + QUIET, "Night. Picture 1 falls." + QUIET]
+    RULES = c.get("/api/x/movies/choices").json()["rules"]
+    assert [s["told"] for s in m["scenes"]] == [f"Night. {RULES} {x} Nobody speaks." + QUIET for x in ("The man in picture 1 waves.", "Picture 1 falls.")]
     assert [(s["seconds"], s["stale"]) for s in m["scenes"]] == [(6.5, False), (5, False)]
     assert not con.execute("SELECT 1 FROM sqlite_master WHERE name LIKE 'film%'").fetchall()
+
+
+def test_a_movie_from_before_is_told_as_the_others_are_and_its_videos_still_count(app):
+    """The step that adds "before": the plain sentences of older movies go, and nothing is made again for it."""
+    from app import db
+    c = app
+    before = __import__("sys").modules[f"{c.movies.__package__}.tables"].before
+    m = _movie(c)
+    _make(c, m)
+    _queue()
+    _made(c, _jobs(c, m))
+    con = db.connect()
+    con.execute("ALTER TABLE x_movie_scenes DROP COLUMN before")
+    con.execute("UPDATE x_movie_scenes SET mark = 'old'")
+    before(con)
+    con.commit()
+    now = _get(c, m)
+    assert now["official"] and [(s["state"], s["stale"]) for s in now["scenes"]] == [("done", False)] * 3
+    [v] = [v for v in c.get(f"/api/x/movies/movies/{m['id']}/versions").json() if v["why"] == "Made"][:1]
+    assert json.loads(con.execute("SELECT script FROM x_movie_versions WHERE id = ?", (v["id"],)).fetchone()[0])["scenes"][0]["mark"] is None  # (kept before it was made)
 
 
 def test_every_template_that_makes_scenes_does_with_any_number_of_pictures():

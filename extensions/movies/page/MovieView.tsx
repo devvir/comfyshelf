@@ -30,7 +30,7 @@ function Written({ w, movie, home }: { w: Writing; movie: Movie; home: () => voi
   const draft = w.draft!, all = useChoices(), [settings, setSettings] = useState(false), [busy, setBusy] = useState(false);
   const { change } = w, page = useRef<HTMLDivElement>(null), [share, setShare] = useStoryShare(), split = draft.scenes.length > 0;
   useEffect(() => { if (all && !makerOf(all, draft.path)) void readyWay(all.makers[0]).then(x => change({ path: x.path })); }, [all, draft.path, change]);  // (none, or one that is gone)
-  const n = movie.to_make, needs = movie.uses.map((template): Need => ({ template, values: movie.settings })), missing = useNeeds(needs.length ? needs : null).ready === false;
+  const n = movie.to_make, needs: Need[] = [...movie.uses.map((template): Need => ({ template, values: movie.settings })), ...(movie.cuts ? ['movies:cutting'] : [])], missing = useNeeds(needs.length ? needs : null).ready === false;
   const make = async (front: boolean, again: number[] = []) => {
     setBusy(true);
     const r = await w.ask<{ movie: Movie; queued: Queued }>('POST', 'make', { front, again }, x => x.movie);

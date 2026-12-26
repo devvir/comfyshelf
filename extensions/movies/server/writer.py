@@ -169,7 +169,7 @@ def _plan(c, m, of: dict, a, text: str, data: dict) -> str | None:
     longest, most = _limits(m, of)
     put = []
     for s in said["scenes"]:
-        put += director.fitting({"place": s["place"], "about": s["about"], "seconds": min(longest, s["seconds"]) if s["seconds"] else None, "shots": s["shots"]}, longest, most)
+        put += director.fitting({"place": s["place"], "about": s["about"], "around": s["around"], "seconds": min(longest, s["seconds"]) if s["seconds"] else None, "shots": s["shots"]}, longest, most)
     movies._put_scenes(c, m["id"], put)
     if a["what"] == "movie":
         with spaces.being(m["user"], m["space"]):
@@ -185,13 +185,13 @@ def _plan(c, m, of: dict, a, text: str, data: dict) -> str | None:
 
 def _have(m) -> list[dict]:
     """The scenes as they are put back: by their ids."""
-    return [{k: s[k] for k in ("id", "place", "about", "seconds", "still", "shots")} for s in movies.scenes(m)]
+    return [{k: s[k] for k in ("id", "place", "about", "around", "seconds", "still", "shots")} for s in movies.scenes(m)]
 
 
 def _parts(m, of: dict, s: dict, was: dict | None = None) -> list[dict]:
     """A scene of an answer as those that fit, the first of them in the place of the one there was."""
     longest, most = _limits(m, of)
-    base = {"place": s["place"] or (was or {}).get("place", ""), "about": s["about"] or (was or {}).get("about", ""), "seconds": s["seconds"] or (was or {}).get("seconds"), "shots": s["shots"]}
+    base = {"place": s["place"] or (was or {}).get("place", ""), "about": s["about"] or (was or {}).get("about", ""), "around": s["around"] or (was or {}).get("around", ""), "seconds": s["seconds"] or (was or {}).get("seconds"), "shots": s["shots"]}
     first, *more = director.fitting(base, longest, most)
     return [{**({"id": was["id"], "still": was["still"]} if was else {}), **first}, *more]
 
@@ -207,7 +207,7 @@ def _scene(c, m, of: dict, a, text: str, data: dict) -> str | None:
         return f"Scene {at + 1} was not written: {NO_SCRIPT[0].lower()}{NO_SCRIPT[1:]}"
     if data.get("wish"):
         movies.keep_version(m, f"Before scene {at + 1} was written again")
-    movies._put_scenes(c, m["id"], [*have[:at], *_parts(m, of, {"place": "", "about": "", "seconds": None, "shots": shots}, have[at]), *have[at + 1:]])
+    movies._put_scenes(c, m["id"], [*have[:at], *_parts(m, of, {"place": "", "about": "", "around": next((x["around"] for x in said if x["around"]), ""), "seconds": None, "shots": shots}, have[at]), *have[at + 1:]])
     return None
 
 

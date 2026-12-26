@@ -150,8 +150,8 @@ def test_the_queueing_window_says_when_a_job_asks_a_lot_of_the_machine():
     say = forecast.said
     assert say(20 * GB, 20 * GB, [32 * GB], 64 * GB) is None
     assert say(38 * GB, 20 * GB, [32 * GB, 24 * GB], 64 * GB) == "This job needs about 38 GB of card memory, and the largest card has 32 GB. It may run slowly or fail."
-    assert say(20 * GB, 80 * GB, [32 * GB], 64 * GB).startswith("This job needs about 80 GB of memory, and the machine has 64 GB.")
-    assert say(20 * GB, 40 * GB, [32 * GB, 32 * GB], 64 * GB).endswith("Only one such job runs at a time.")
+    assert say(20 * GB, 80 * GB, [32 * GB], 64 * GB).startswith("This job needs about 80 GB of RAM, and the machine has 64 GB.")
+    assert say(20 * GB, 40 * GB, [32 * GB, 32 * GB], 64 * GB).endswith("There is room for one such job at a time, so two cards do not run it together.")
     assert say(20 * GB, 40 * GB, [32 * GB], 64 * GB) is None  # one card: never two at a time
     assert say(None, None, [], None) is None and say(90 * GB, None, [], 64 * GB) is None  # nothing known of the cards (or none): nothing said
 
@@ -165,4 +165,4 @@ def test_the_forecast_reads_what_the_models_were_seen_to_take(two, monkeypatch):
     g = graph(1)
     assert forecast.of(c, g, None) is None  # files not found, never run
     c.execute("INSERT INTO needs (models, peak, at, ram) VALUES (?, ?, 0, ?)", (jobqueue._key(dispatch.models_of(g)), 21 * GB, 41 * GB))
-    assert forecast.of(c, g, None) == {"text": "This job needs about 41 GB of the machine's 64 GB of memory. Only one such job runs at a time.", "use": {}}
+    assert forecast.of(c, g, None) == {"text": "This job needs about 41 GB of RAM, and the machine has 64 GB. There is room for one such job at a time, so two cards do not run it together.", "use": {}, "short": False}

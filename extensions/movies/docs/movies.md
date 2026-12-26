@@ -61,6 +61,17 @@ A real person has to agree before you make a movie with them. ComfyShelf cannot 
 picture that was not made from words alone. No scene is made with a picture until you answer. If somebody has not agreed,
 take their picture out of the movie.
 
+### Pictures and their backgrounds
+
+Everybody in the cast is cut out of their picture before the video model sees it. What is behind them there would turn up in
+the scene, most often after a cut. Places keep the whole picture. The settings button beside a name has **Background**, which
+changes this for one of the cast. Cutting out needs a small model of its own, which is offered when it is missing.
+
+### Somebody in other clothes
+
+Add them to the cast twice, each with a picture and a name of its own: *Ana* and *Ana in her coat*. The script then says
+which one is there: *Ana in her coat comes in*. The longer name is found first, so the two are not mixed up.
+
 ### Several people in one picture
 
 When a picture has more than one person in it, drag a box around each in the window that opens as you choose it. Each box
@@ -90,6 +101,11 @@ one time. The shots of a scene are made together, so the place, the light and th
 Keep a conversation in one scene. Start a new scene when the place or the time changes.
 
 Say who does what in each shot. Put spoken words in quotes, with who says them: *Paula says: "You came."*
+Somebody who talks needs a line. The video model makes up words when it is told that people talk and not what they say.
+
+**Around them** says who and what else is there, such as *about twenty students and teachers walk past, talking*. It is said
+again in every shot, so the place does not empty at a cut. A busy place needs it: "a busy hallway" alone often comes out
+empty.
 
 **What happens** is a note for the language model that writes the shots. The video model does not read it.
 
@@ -122,6 +138,25 @@ scene is still too long, **Divide it** makes two of it.
 MiniMax H3 was made for scenes of 5 to 15 seconds, and can often go further. **Settings...** > **Longest scene** lets the
 scenes of a movie last up to 60 seconds. A longer scene keeps its people, place and voices together for longer, and needs
 more memory.
+
+### When something looks wrong
+
+Video models know little of what is obvious to a person. ComfyShelf says some of it for you: that people walk forwards, that a
+kiss on the cheek is a greeting, where a shot is, and who is still there after a cut.
+
+**Settings...** > **Always** is a text said in every scene, which you can change. MiniMax H3 reads no negative prompt, so
+write what should happen, and not what should not. LTX-2.5 and HunyuanVideo 1.5 show their negative prompt in the settings
+too.
+
+| What goes wrong | What helps |
+|---|---|
+| Somebody walks backwards | Say where to and which side is seen: *walks towards the camera, her face to us*. For two people who meet, say where each comes from, and never *in the opposite direction* |
+| People disappear after a cut | Name them in that shot too, with where they are: *George, at the left* |
+| The place changes after a cut | Give it a picture in the cast, or set **Pace** to **No cuts** |
+| Somebody says words that mean nothing | Write what they say in quotes. Not *they discuss the exam*, but the lines |
+| A gesture is taken wrong | Say what it means and how brief it is |
+
+A cut is where most of these happen. With **Pace** on **No cuts**, each scene is one shot and the camera moves instead.
 
 ### What the model reads
 
@@ -188,7 +223,8 @@ Open the movie again from its tab, from **All movies**, or with **Open its movie
 its scenes in the gallery.
 
 - **Change a scene** and press **Queue**. Only the scenes you changed are made again.
-- **Make again** makes a scene again with another seed, for another take of the same words.
+- **Make this scene**, on a scene, makes only that one, whatever the others need. Use it to go through a movie scene by
+  scene. Once a scene has its video the button is **Make again**, which makes another take of the same words.
 - **Move or remove scenes** and press **Queue**. The movie is joined again from the videos it has.
 
 The new movie takes the place of the old one, which goes to the trash. **Keep earlier versions** in the settings leaves it

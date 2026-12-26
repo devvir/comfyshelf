@@ -1,13 +1,13 @@
 // The rest of what can be said of a movie: the video model and its settings, how it is written, what becomes of it.
 import { useEffect, useState } from 'react';
-import { Button, Collapsible, Dialog, DialogBody, Dropdown, FormGrid, FormRow, Group, Hint, KeepOriginal, NumberField, SectionTitle, Suggest, TemplateMemory, TemplateSettings, Toggle, useTemplate } from 'comfyshelf';
+import { Button, Collapsible, Dialog, DialogBody, Dropdown, FormGrid, FormRow, Group, Hint, KeepOriginal, NumberField, SectionTitle, Suggest, TemplateMemory, TemplateSettings, TextArea, Toggle, useTemplate } from 'comfyshelf';
 import { makerOf, readyWay, useChoices, type Writing } from './movies';
 import { Preset } from './Preset';
 import type { Brief, Movie } from './types';
 import s from './Movie.module.css';
 
 const SHAPES = [{ id: 'wide', label: 'Wide, 16:9' }, { id: 'tall', label: 'Tall, 9:16' }, { id: 'square', label: 'Square' }, { id: 'classic', label: 'Classic, 4:3' }, { id: 'cinema', label: 'Cinema, 21:9' }];
-const PACES = [{ id: 'calm', label: 'Calm', tip: 'Few cuts, long shots' }, { id: 'normal', label: 'Normal' }, { id: 'fast', label: 'Fast', tip: 'Many cuts, short shots' }];
+const PACES = [{ id: 'calm', label: 'Calm', tip: 'Few cuts, long shots' }, { id: 'normal', label: 'Normal' }, { id: 'fast', label: 'Fast', tip: 'Many cuts, short shots' }, { id: 'take', label: 'No cuts', tip: 'The camera moves instead: people and places stay the same' }];
 const FREEDOM = [{ value: '', label: 'Fill in what is missing' }, { value: 'close', label: 'Stay close to the story' }, { value: 'free', label: 'Make it a better story' }];
 const HELP = [{ value: '', label: 'By its size' }, { value: 'full', label: 'All of it' }, { value: 'light', label: 'Only the names' }];
 const SPOKEN = ['English', 'Spanish', 'French', 'German', 'Italian', 'Portuguese', 'Chinese', 'Japanese', 'Korean', 'Russian', 'Arabic', 'Hindi'];
@@ -31,6 +31,9 @@ export function Settings({ w, movie, opened, onClose }: { w: Writing; movie: Mov
         <Dropdown data={now.maker.ways.map(x => ({ value: x.path, label: x.label }))} value={now.way.path} onChange={v => change({ path: v, settings: {} })} aria-label="Version" /></FormRow>}
       <FormRow label="Shape" tip="How wide the picture is for its height. Custom: two numbers, such as 3:2. A scene that starts from a picture has the picture's shape.">
         <Preset label="Shape" size="sm" none="The model's own" options={SHAPES} value={b.shape} onChange={shape => set({ shape })} text={b.shape_text} onText={shape_text => set({ shape_text })} placeholder="3:2" /></FormRow>
+      <FormRow label="Always" tip="What is said in every scene to keep the video model from its usual mistakes, such as people who walk backwards. Say what should happen: MiniMax H3 reads no list of what should not. Empty: nothing is said."
+        action={b.rules != null && <Button size="compact-xs" onClick={() => set({ rules: null })}>Reset</Button>}>
+        <TextArea minRows={2} maxRows={8} value={b.rules ?? all?.rules ?? ''} onChange={rules => set({ rules })} aria-label="Always" /></FormRow>
       {path ? <FormRow full><Collapsible title={`Settings of ${now?.maker.label ?? 'the template'}`} open={more} onToggle={() => setMore(!more)}><FormGrid><TemplateSettings form={form} without={['Prompt', 'Seconds']} /></FormGrid></Collapsible></FormRow> : <FormRow full><Hint>The template's settings are shown once somebody in the cast has a picture.</Hint></FormRow>}
       <FormRow label="Longest scene" tip="How long a scene may be. A longer scene keeps its people, place and voices together for longer, but takes more memory, and may be longer than the model was made for.">
         <NumberField kind="int" min={Math.min(5, most)} max={most} suffix=" s" value={Math.min(draft.longest, most)} onChange={v => typeof v === 'number' && v >= Math.min(5, most) && change({ longest: Math.min(most, v) })} aria-label="Longest scene" /></FormRow>

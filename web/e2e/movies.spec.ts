@@ -121,6 +121,26 @@ test('a scene that has its video shows it in the side panel, and the movie is op
   } finally { await request.delete(`/api/x/movies/movies/${m.id}`); }
 });
 
+test('one scene is asked for alone, and the video it had stays in sight', async ({ page, request }) => {
+  const picture = (await (await request.get('/api/images?limit=1')).json()).items[0], m = await (await request.post('/api/x/movies/movies', { data: { title: 'One by one' } })).json();
+  try {
+    await engineHasIt(page);
+    const saved = await (await request.put(`/api/x/movies/movies/${m.id}`, { data: { ...m, scenes: [{ place: 'A road', shots: [{ text: 'A car passes.' }] }, { place: 'A yard', shots: [{ text: 'Rain.' }] }] } })).json();
+    const video = { id: picture.id, thumb: picture.thumb, file: picture.file }, asked: unknown[] = [];
+    let old = false;
+    const shown = () => ({ ...saved, rev: saved.rev, to_make: 1, scenes: saved.scenes.map((x: object, i: number) => ({ ...x, problem: null, video, state: i || !old ? 'done' : 'running', stale: i === 1, old: !i && old })) });
+    await page.route(new RegExp(`/api/x/movies/movies/${m.id}$`), r => r.fulfill({ json: shown() }));
+    await page.route(new RegExp(`/api/x/movies/movies/${m.id}/make$`), r => { asked.push(r.request().postDataJSON()); old = true; return r.fulfill({ json: { movie: shown(), queued: { sent: 1, adding: 0, failed: 0, skipped: 0 } } }); });
+    await page.goto(`/#tab=movies%2F${m.id}`);
+    const one = page.locator('[data-scene="1"]'), two = page.locator('[data-scene="2"]');
+    await expect(two.getByRole('button', { name: 'Make this scene' })).toBeEnabled();  // changed since its video
+    await one.getByRole('button', { name: 'Make again' }).click();
+    await expect(one.getByRole('button', { name: "Scene 1's video" })).toHaveAttribute('data-old', 'true');
+    await expect(two.getByRole('button', { name: "Scene 2's video" })).not.toHaveAttribute('data-old', 'true');
+    expect(asked).toEqual([{ front: false, again: [saved.scenes[0].id] }]);
+  } finally { await request.delete(`/api/x/movies/movies/${m.id}`); }
+});
+
 test('the story has the page until there are scenes, then shares it with them; a divider says how much, and is kept', async ({ page, request }) => {
   await page.setViewportSize({ width: 2000, height: 1000 });
   const m = await (await request.post('/api/x/movies/movies', { data: { title: 'Room' } })).json();
@@ -352,9 +372,18 @@ test('what the movie is to be: a type, a look, or words of its own; how a shot i
     const reads = page.locator('[data-reads]');
     await expect(reads).toContainText('close-up');
     await expect(reads).toContainText('integrated_multimodal_description:');
-    // another video model: the same script, told its way
+    // who else is there; and what is said in every scene, changed and put back
+    await page.getByLabel('Around scene 1').fill('Students walk past.');
+    await expect(reads).toContainText('Students walk past.');
+    await expect(reads).toContainText('People face the way they move.');
     await page.getByRole('button', { name: 'Settings...' }).click();
     const win = page.getByRole('dialog', { name: 'Movie settings' });
+    const always = win.getByLabel('Always', { exact: true });
+    await always.fill('Nobody smiles.');
+    await expect.poll(async () => (await saved()).scenes[0].told).toContain('Nobody smiles.');
+    await win.getByRole('button', { name: 'Reset' }).click();
+    await expect(always).toHaveValue(/^People face the way they move/);
+    // another video model: the same script, told its way
     await pick('Model', 'LTX-2.5', win);
     await expect.poll(async () => (await saved()).maker).toBe('ltx25');
     await expect(win.getByLabel('Longest scene')).toBeVisible();

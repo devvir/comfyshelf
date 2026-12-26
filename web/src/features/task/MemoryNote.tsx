@@ -13,7 +13,7 @@ export function MemoryNote({ note, can, onUse }: { note: Note; can?: (file: stri
   const use = Object.fromEntries(Object.entries(note.use ?? {}).filter(([f, u]) => onUse && (!can || can(f, u))));
   const files = Object.values(use).map(baseName);
   return <span className={s.note} data-memory>
-    <small className={`warn ${s.text}`} title={note.text}>{note.text}</small>
+    <small className={`${note.short === false ? 'muted' : 'warn'} ${s.text}`} title={note.text}>{note.text}</small>
     {files.length > 0 && <Button size="compact-xs" title={`Use ${files.join(' and ')}`} onClick={() => onUse!(use)}>Use the lighter file{files.length > 1 ? 's' : ''}</Button>}
   </span>;
 }

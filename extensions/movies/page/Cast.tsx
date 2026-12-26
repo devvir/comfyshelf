@@ -1,6 +1,6 @@
 // The cast: everybody and everything the script calls by name, and what each name stands for.
 import { useState } from 'react';
-import { Button, Clickable, Dialog, DialogBody, FormGrid, FormRow, Group, Hint, Icon, IconButton, pick, Suggest, TagsField, TextArea, TextField } from 'comfyshelf';
+import { Button, Clickable, Dialog, DialogBody, Dropdown, FormGrid, FormRow, Group, Hint, Icon, IconButton, pick, Suggest, TagsField, TextArea, TextField } from 'comfyshelf';
 import { Cut, type Picture } from './Cut';
 import { newMember, renamed, taken, WHAT } from './draft';
 import type { Writing } from './movies';
@@ -47,6 +47,8 @@ export function Cast({ w, there }: { w: Writing; there: Set<string> /* who is in
           <TextArea minRows={2} maxRows={6} value={shown.look} onChange={v => set(open!, { look: v })} placeholder="a tall man in a grey suit" aria-label="Look" /></FormRow>
         <FormRow label="Voice" tip="How they sound when they speak. It is said in every scene they speak in, so the voice changes less from one scene to the next.">
           <TextField value={shown.voice} onChange={v => set(open!, { voice: v })} placeholder="low, a little hoarse" aria-label="Voice" /></FormRow>
+        {shown.picture != null && <FormRow label="Background" tip="What is behind somebody in their picture can turn up in the scene. Cut out: only they are taken from it. By default everybody is cut out, and a place stays whole.">
+          <Dropdown auto="Cut out, but for a place" value={shown.cut} onChange={v => set(open!, { cut: v })} data={[{ value: 'yes', label: 'Cut out' }, { value: 'no', label: 'Keep the whole picture' }]} aria-label="Background" /></FormRow>}
       </FormGrid><Group justify="flex-end" mt="md"><Button tone="primary" onClick={() => setOpen(null)}>Done</Button></Group></DialogBody>}
     </Dialog>
   </section>;

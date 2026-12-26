@@ -113,8 +113,8 @@ the job without waiting.
 When nothing is left to try, the job fails. Its error says what was tried. **Queue again** starts over.
 
 New task, Enhance and the windows of the templates, such as Convert to video and Extend, say before you queue when a
-job needs more memory than a card or the machine has, or when only one such job fits in the machine's memory at a
-time. The message names the file that takes the most. When a version of the same model that takes less is installed,
+job needs more memory than a card has, more RAM than the machine has, or so much RAM that only one such job fits at a
+time. This is the machine's working memory, and not the space on its disk. The message names the file that takes the most. When a version of the same model that takes less is installed,
 **Use the lighter file** puts it in the window.
 
 ## What a model file costs

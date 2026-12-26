@@ -24,6 +24,14 @@ WAN_NEGATIVE = ("oversaturated colors, overexposed, static, blurry details, subt
                 "three legs, crowded background, walking backwards")
 
 
+def cut_out(b: Builder, picture: Out, model: Out, name: str) -> Out:
+    """Who is in a picture, on plain grey: what is behind them says nothing to a model that takes them as a reference."""
+    size = b.add("GetImageSize", title=f"{name}: size", image=picture)
+    plain = b.add("EmptyImage", title=f"{name}: plain", width=size[0], height=size[1], batch_size=1, color=0x9A9A9A)[0]
+    mask = b.add("RemoveBackground", title=f"{name}: who is in it", bg_removal_model=model, image=picture)[0]
+    return b.add("ImageCompositeMasked", title=f"{name}: cut out", destination=plain, source=picture, x=0, y=0, resize_source=False, mask=mask)[0]
+
+
 class Family:
     """What a pass needs from a model family: its model, text encoder, VAE and sampling, and its prompts."""
 

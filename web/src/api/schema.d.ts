@@ -5266,6 +5266,8 @@ export interface components {
              * @default
              */
             pace_text?: string;
+            /** Rules */
+            rules?: string | null;
             /** Seconds */
             seconds?: number | null;
             /**
@@ -7786,6 +7788,11 @@ export interface components {
             /** Box */
             box?: number[] | null;
             /**
+             * Cut
+             * @default
+             */
+            cut?: string;
+            /**
              * Look
              * @default
              */
@@ -7813,6 +7820,11 @@ export interface components {
          * @description What a job will ask of this machine, said before it is queued (forecast.py).
          */
         MemoryNote: {
+            /**
+             * Short
+             * @default true
+             */
+            short?: boolean;
             /** Text */
             text: string;
             /**
@@ -9135,6 +9147,11 @@ export interface components {
              * @default
              */
             about?: string;
+            /**
+             * Around
+             * @default
+             */
+            around?: string;
             /** Id */
             id?: number | null;
             /**
