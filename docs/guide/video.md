@@ -139,6 +139,9 @@ A template's model setting also lists GGUF files of the same family, when the GG
 any other model: the job then uses the GGUF loader. A GGUF file is read through the system's file cache, so it takes
 less of the machine's memory than a plain fp8 or fp16 file of the same model.
 
+This works for MiniMax H3 too, the reference model included. The GGUF nodes alone refuse H3 files, and other
+programs ask you to patch them. ComfyShelf's engine does that itself.
+
 ## Trimming a video
 
 The Frames strip has a handle at each end, as a phone's video editor has. Use it to cut a video to the part you

@@ -78,6 +78,7 @@ COPY comfyshelf_artifacts /opt/comfyui/custom_nodes/comfyshelf_artifacts
 COPY comfyshelf_video /opt/comfyui/custom_nodes/comfyshelf_video
 # Photographs: a photograph kept as it is, with the colours and tones of a restored picture of it
 COPY comfyshelf_photo /opt/comfyui/custom_nodes/comfyshelf_photo
+COPY comfyshelf_gguf /opt/comfyui/custom_nodes/comfyshelf_gguf
 # TEMPORARY: undoes the colour cast of videos trimmed before 2026-12-20 (remove once those are repaired)
 COPY comfyshelf_repair /opt/comfyui/custom_nodes/comfyshelf_repair
 # the engine runs as your user (compose): packs may write their own config files next to themselves
