@@ -5969,6 +5969,17 @@
       ],
       "title": "Model"
      },
+     "owner": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Owner"
+     },
      "prompt": {
       "anyOf": [
        {

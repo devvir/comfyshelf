@@ -7112,6 +7112,8 @@ export interface components {
             loras_mode?: "set" | "add";
             /** Model */
             model?: string | null;
+            /** Owner */
+            owner?: string | null;
             /** Prompt */
             prompt?: {
                 [key: string]: string | null;

@@ -1990,18 +1990,27 @@ function Cast({ w, there }) {
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.Group, {
 				gap: 6,
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
-					size: "compact-sm",
-					onClick: () => void add(),
-					children: "Add from pictures..."
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
-					size: "compact-sm",
-					onClick: () => change((d) => ({
-						...d,
-						cast: [...d.cast, newMember()]
-					})),
-					children: "Add without a picture"
-				})]
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
+						size: "compact-sm",
+						onClick: () => void add(),
+						children: "Add from pictures..."
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
+						size: "compact-sm",
+						title: "A place, a person or a thing drawn from your words",
+						onClick: () => (0, import__given_comfyshelf.makeOwnPicture)(OWN),
+						children: "Create a picture..."
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
+						size: "compact-sm",
+						onClick: () => change((d) => ({
+							...d,
+							cast: [...d.cast, newMember()]
+						})),
+						children: "Add without a picture"
+					})
+				]
 			}),
 			cutting && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Cut, {
 				pictures: cutting.pictures,

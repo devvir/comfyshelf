@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { client, ok } from '../../api/client';
 import { useImages } from '../../api/queries';
 import type { Card as GalleryCard } from '../../api/types';
+import { useEvent } from '../../lib/events';
 import { isVideo } from '../../lib/format';
 import { ask, Button, Clickable, Dialog, Group, Hint, IconButton, Segmented, TextField, toastError, useDebouncedValue } from '../../ui';
 import { useLookOnly } from '../access/AccessGate';
@@ -37,6 +38,7 @@ export function Picker() {
   const list = useImages({ kind: shown, q: query, sort: 'made', desc: true, limit: 120 }, !!req && !mine);
   const owned = useQuery({ queryKey: ['owned', own?.id], enabled: !!own, queryFn: async () => (await ok(client.GET('/api/owned/{owner}', { params: { path: { owner: own!.id } } }))) as Card[] });
   const [taking, setTaking] = useState(false);
+  useEvent('owned.changed', () => { if (own) void qc.invalidateQueries({ queryKey: ['owned', own.id] }); });  // one made by a job, or kept in another tab
   // it opens on the extension's own pictures when there are some, else on the gallery: an empty list is no place to start
   const opened = useRef<unknown>(null);
   useEffect(() => {

@@ -585,3 +585,33 @@ test('a movie copied in All movies: another one written the same, opened at once
     expect((await (await request.get(`/api/x/movies/movies/${made.id}`)).json()).story).toBe('A man finds a letter.');
   } finally { for (const id of ids) await request.delete(`/api/x/movies/movies/${id}`); }
 });
+
+test('a picture created for Movies: New task from words, and what is made is kept with Movies\' pictures, never in the gallery', async ({ page, request }) => {
+  const m = await (await request.post('/api/x/movies/movies', { data: { title: 'A place of its own' } })).json();
+  const total = async () => (await (await request.get('/api/images?meta=all&limit=1')).json()).total as number;
+  const mine = async () => await (await request.get('/api/owned/movies')).json() as { id: number }[];
+  const before = await total(), had = (await mine()).map(x => x.id);
+  try {
+    await request.post('/api/test/engine?paused=false&seconds=0.1');
+    await page.goto(`/#tab=movies%2F${m.id}`);
+    await page.getByRole('button', { name: 'Create a picture...' }).click();
+    const task = page.getByRole('dialog', { name: /New task/ });
+    await expect(task.getByText('a picture for Movies')).toBeVisible();
+    await expect(task.getByText('The pictures are made for Movies. They are kept there, not in the gallery.')).toBeVisible();
+    await expect(task.getByRole('radiogroup', { name: 'Seeds' })).toBeVisible();
+    // (queued as the window does, with a prompt of this test's own)
+    const sent = await request.post('/api/gen/submit', { data: { blank: true, owner: 'movies', prompt: { positive: `an empty cafe at dusk ${Date.now()}` }, seed_mode: 'list', seed_spec: '77123' } });
+    expect(sent.ok(), await sent.text()).toBe(true);
+    await expect.poll(async () => (await mine()).filter(x => !had.includes(x.id)).length, { timeout: 40_000 }).toBe(1);
+    await expect.poll(total, { timeout: 15_000 }).toBe(before);  // made, and not the gallery's
+    // and it is there to choose, under Movies
+    await task.getByRole('button', { name: 'Close' }).click();
+    await page.getByRole('button', { name: 'Add from pictures...' }).click();
+    const picker = page.getByRole('dialog', { name: 'Add to the cast' });
+    await expect(picker.getByRole('radiogroup', { name: 'Pictures of' }).getByRole('radio', { name: 'Movies' })).toBeChecked();
+    await expect(picker.locator('button[aria-pressed]').first()).toBeVisible();
+  } finally {
+    for (const x of (await mine()).filter(x => !had.includes(x.id))) await request.delete(`/api/owned/movies/${x.id}`);
+    await request.delete(`/api/x/movies/movies/${m.id}`);
+  }
+});

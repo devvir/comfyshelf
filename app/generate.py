@@ -687,6 +687,9 @@ def queue(c, worked: dict, req: dict) -> dict:
             files = given + [x for x in library_inputs(c, j["graph"]) if x[1] not in {g[1] for g in given}]
             jobs.append(sending.Job(j["graph"], j["sig"], "task", row["id"], task_of(j["graph"], req.get("enhance")), seed=j["seed"], inputs=files or None, values=own))
     ids, late = sending.queue(c, jobs, bool(req.get("front")), batch)
+    if req.get("owner") and ids:  # pictures made for an extension: its own as they arrive, never the gallery's (owned.py)
+        from . import owned
+        owned.expect(c, list(ids.values()), req["owner"], users.profile_id())
     return {"sent": len(ids), "skipped": worked["exist"] + worked["trashed"] + worked["queued"] + sum(late.values()),
             "failed": worked["failed"], "why": worked["why"], "prompt_ids": list(ids.values())}
 

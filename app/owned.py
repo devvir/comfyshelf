@@ -11,9 +11,10 @@ from __future__ import annotations
 
 import hashlib
 import sqlite3
+import time
 from pathlib import Path
 
-from . import events, whole  # noqa: F401
+from . import events, whole
 from .states import IMG
 
 
@@ -53,6 +54,7 @@ def keep(c: sqlite3.Connection, settings, profile: int, owner: str, name: str, d
     whole.write(dest, data)
     iid = _row(c, dest, sha, profile, owner)
     c.commit()
+    events.emit("owned.changed", profile, owner=owner)
     return iid
 
 
@@ -62,7 +64,11 @@ def copy(c: sqlite3.Connection, settings, profile: int, owner: str, iid: int) ->
     folders are on one drive, so it takes no room, else a copy. Its id; the same picture taken again is the same one.
     One that is the extension's already is itself. None: no such picture in this space."""
     from . import artifacts
-    r = c.execute(f"SELECT id, path, sha256, missing, owner FROM images WHERE id = ? AND profile = ? AND missing IN ({IMG.PRESENT}, {IMG.OWNED})", (iid, profile)).fetchone()
+    for wait in (0.1, 0.3, 0.6, None):  # (a new file is filed into its folder a moment before its row says where it is)
+        r = c.execute(f"SELECT id, path, sha256, missing, owner FROM images WHERE id = ? AND profile = ? AND missing IN ({IMG.PRESENT}, {IMG.OWNED})", (iid, profile)).fetchone()
+        if r is None or Path(r["path"]).is_file() or wait is None:
+            break
+        time.sleep(wait)
     if r is None or not Path(r["path"]).is_file():
         return None
     if r["missing"] == IMG.OWNED:
@@ -77,7 +83,41 @@ def copy(c: sqlite3.Connection, settings, profile: int, owner: str, iid: int) ->
         artifacts.fork(src, dest)
     new = _row(c, dest, r["sha256"], profile, owner)
     c.commit()
+    events.emit("owned.changed", profile, owner=owner)
     return new
+
+
+def expect(c: sqlite3.Connection, jobs, owner: str, profile: int) -> None:
+    """These jobs make pictures for the extension: each one, when it arrives, is the extension's own (arrived)."""
+    c.executemany("INSERT OR REPLACE INTO owned_jobs (job, owner, profile, at) VALUES (?,?,?,?)", [(j, owner, profile, time.time()) for j in jobs])
+    c.execute("DELETE FROM owned_jobs WHERE at < ?", (time.time() - 30 * 86400,))  # (a job long gone)
+    c.commit()
+
+
+def arrived(c: sqlite3.Connection, settings, profile: int, iid: int, job: str | None) -> bool:
+    """A new picture of the gallery that a job made for an extension: taken as the extension's own, and gone from the
+    gallery for good (it was never meant for it). False: not such a picture."""
+    from . import trash
+    r = c.execute("SELECT owner FROM owned_jobs WHERE job = ? AND profile = ?", (job, profile)).fetchone() if job else None
+    if r is None:
+        return False
+    new = None
+    for wait in (0.3, None):  # (its file moved between the look and the link: once more, from where it is)
+        try:
+            new = copy(c, settings, profile, r["owner"], iid)
+            break
+        except OSError:
+            if wait is None:
+                break
+            time.sleep(wait)
+    if new is None:
+        return False
+    row = c.execute("SELECT sha256 FROM images WHERE id = ?", (iid,)).fetchone()
+    if row is not None:
+        trash.delete(c, settings, profile, [(iid, row["sha256"][:12])])
+        trash.destroy(c, settings, profile, [iid])
+    events.emit("owned.changed", profile, owner=r["owner"])
+    return True
 
 
 def of(c: sqlite3.Connection, profile: int, owner: str, q: str = "", limit: int = 200) -> list[sqlite3.Row]:
@@ -94,6 +134,7 @@ def drop(c: sqlite3.Connection, profile: int, owner: str, iid: int) -> bool:
     Path(r["path"]).unlink(missing_ok=True)
     c.execute("DELETE FROM images WHERE id = ?", (iid,))
     c.commit()
+    events.emit("owned.changed", profile, owner=owner)
     return True
 
 

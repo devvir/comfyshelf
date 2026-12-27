@@ -82,3 +82,32 @@ def test_the_window_that_chooses_pictures_is_answered_cards_of_an_extensions_own
         assert c.post("/api/owned/movies/of/999999999").status_code == 404
         assert c.delete(f"/api/owned/movies/{kept['id']}").json() == {"ok": True} and c.delete(f"/api/owned/movies/{kept['id']}").status_code == 404
         assert c.get("/api/owned/movies").json() == []
+
+
+def test_a_picture_a_job_made_for_an_extension_is_its_own_as_it_arrives_and_never_stays_in_the_gallery():
+    from app import web
+    from app.extension import pictures
+    with TestClient(web.app) as c:
+        before, had = c.get("/api/images", params={"meta": "all"}).json()["total"], {r["id"] for r in pictures.of("movies")}
+        sha = c.post("/api/images/add", params={"name": "made.jpg"}, content=_picture((3, 99, 180))).json()["sha256"]
+        iid = None
+        for _ in range(200):
+            iid = c.get(f"/api/images/added/{sha}").json()["id"]
+            if iid is not None:
+                break
+            time.sleep(0.05)
+        assert iid is not None
+        con = db.connect()
+        assert not owned.arrived(con, context.settings, users.profile_id(), iid, "a-job-of-nobody")  # any other job's picture: the gallery's
+        assert not owned.arrived(con, context.settings, users.profile_id(), iid, None)
+        path = con.execute("SELECT path FROM images WHERE id = ?", (iid,)).fetchone()["path"]
+        owned.expect(con, ["job-for-movies"], "movies", users.profile_id())
+        assert owned.arrived(con, context.settings, users.profile_id(), iid, "job-for-movies")
+        mine = [r for r in pictures.of("movies") if r["id"] not in had]
+        assert len(mine) == 1 and mine[0]["sha256"] == sha and open(mine[0]["path"], "rb").read()
+        assert c.get("/api/images", params={"meta": "all"}).json()["total"] == before  # gone from the gallery, and not to its trash
+        assert c.get("/api/images", params={"meta": "all", "status": ["trash"]}).json()["total"] == 0 or iid not in [x["id"] for x in c.get("/api/images", params={"meta": "all", "status": ["trash"]}).json()["items"]]
+        assert con.execute("SELECT 1 FROM images WHERE id = ?", (iid,)).fetchone() is None and not __import__("os").path.exists(path)
+        assert pictures.drop("movies", mine[0]["id"])
+        # asked for an extension there is not: refused
+        assert c.post("/api/gen/submit", json={"blank": True, "owner": "nothing"}).status_code == 404

@@ -47,6 +47,9 @@ export type { ModuleUI, TypeUI } from '../features/attributes/ui';         // ui
 
 /** A page of Settings, by its name. */
 export const openSettings = (page: string) => session().set({ settings: true, settingsPage: page });
+/** New task, from words, for pictures that are the extension's own (pick's `own`): what it makes is kept with the
+ * extension's pictures, never in the gallery. */
+export const makeOwnPicture = (own: { id: string; label: string }) => session().set({ gen: { owner: own } });
 /** A page of the documentation. */
 export const openDoc = (doc: string) => ui().set({ tab: 'help', doc });
 

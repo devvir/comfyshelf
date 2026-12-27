@@ -1,7 +1,7 @@
 // The cast: everybody and everything the script calls by name, and what each name stands for.
 import { OWN } from './movies';
 import { useState } from 'react';
-import { Button, Clickable, Dialog, DialogBody, Dropdown, FormGrid, FormRow, Group, Hint, Icon, IconButton, pick, Suggest, TagsField, TextArea, TextField } from 'comfyshelf';
+import { makeOwnPicture, Button, Clickable, Dialog, DialogBody, Dropdown, FormGrid, FormRow, Group, Hint, Icon, IconButton, pick, Suggest, TagsField, TextArea, TextField } from 'comfyshelf';
 import { Cut, type Picture } from './Cut';
 import { newMember, renamed, taken, WHAT } from './draft';
 import type { Writing } from './movies';
@@ -38,6 +38,7 @@ export function Cast({ w, there }: { w: Writing; there: Set<string> /* who is in
       {draft!.scenes.length > 0 && m.name.trim() && !there.has(m.name.trim()) && <small className={s.absent}>In no scene</small>}
     </li>)}</ul>
     <Group gap={6}><Button size="compact-sm" onClick={() => void add()}>Add from pictures...</Button>
+      <Button size="compact-sm" title="A place, a person or a thing drawn from your words" onClick={() => makeOwnPicture(OWN)}>Create a picture...</Button>
       <Button size="compact-sm" onClick={() => change(d => ({ ...d, cast: [...d.cast, newMember()] }))}>Add without a picture</Button></Group>
     {cutting && <Cut pictures={cutting.pictures} member={cutting.at != null ? { at: cutting.at, ...cast[cutting.at] } : undefined} onClose={() => setCutting(null)}
       onDone={all => { change(d => taken(d, all)); setCutting(null); }} />}

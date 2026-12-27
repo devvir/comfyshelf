@@ -37,6 +37,7 @@ EVENTS: dict[str, str] = {
     "image.changed": "Images were given something: stars, a collection, tags, an attribute. ids, what (the attribute's id).",
     "image.gone": "Images left the library. ids, how: trashed, deleted (for good: shas and their jobs too), missing, or replaced (another picture in its file). was: [card, waiting card] for a job back in line.",
     "image.restored": "Images came back from the trash. ids.",
+    "owned.changed": "An extension's own pictures changed in a space (app/owned.py): one kept, taken, made or dropped. owner (the extension's id).",
     "image.followed": "An image was made from another, which it now stands for (an enhancement, an extension, a template's result): what shows the other one shows this one. was, now (image ids).",
     "artifact.kept": "Pictures were kept as artifacts of the images of these jobs (artifacts.py). jobs.",
     "artifact.deleted": "Artifacts of these jobs were deleted (artifacts.py: the user trimmed an image's history). jobs.",

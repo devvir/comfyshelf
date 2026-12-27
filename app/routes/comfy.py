@@ -41,6 +41,7 @@ class GenIn(BaseModel):
     loras_mode: Literal["set", "add"] = "set"  # a batch: add puts them on top of each image's own
     enhance: list[Literal["face", "hands", "people", "textures", "upscale"]] = []  # Then enhance: these steps after the generation, in the same job
     sound: str | None = None    # the sound file given to a workflow that takes one (its id, /api/sounds)
+    owner: str | None = None    # an extension the pictures are made for: they are its own (app/owned.py), not the gallery's
     seed_mode: str = "list"     # same | random | list
     seed_spec: str = ""
     count: int = 10
@@ -51,6 +52,10 @@ class GenIn(BaseModel):
 def _asked(c, body: GenIn) -> tuple[list, dict]:
     """A form's request as the orders take it: the sources (orders/new_task.py), and what is asked of each."""
     rest = body.model_dump(exclude={"front", "image_ids", "task_ids", "image_id", "task_id", "blank"})
+    if rest.get("owner"):
+        from .. import extensions
+        if rest["owner"] not in {x.id for x in extensions.known()}:
+            raise HTTPException(404, "There is no such extension.")
     if body.image_ids or body.task_ids:  # a batch, without the jobs of other spaces
         return [*users.own_jobs(c, body.task_ids or []), *(body.image_ids or [])], rest
     return [{"image_id": body.image_id, "task_id": body.task_id, "blank": body.blank}], rest

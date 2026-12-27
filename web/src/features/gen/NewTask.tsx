@@ -145,7 +145,7 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
         loras: form.lorasMode === 'own' && !forAll(t) ? null : lorasOut(form.loras, t.lora_clip),
         loras_mode: form.lorasMode === 'add' && !forAll(t) ? 'add' as const : 'set' as const,
         seed_mode: seeds.mode, seed_spec: seeds.spec, count: seeds.count, enhance: t.can_enhance ? form.enhance as Step[] : [],
-        sound: t.sound ? sound?.id ?? null : null,
+        sound: t.sound ? sound?.id ?? null : null, owner: src.owner?.id ?? null,
       };
     }
     return {
@@ -153,7 +153,7 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
       prompt: p.editable ? (p.kind === 'gl' ? { g: form.prompt.g, l: form.prompt.l, negative: form.prompt.negative } as Record<string, string> : { positive: form.prompt.positive, negative: form.prompt.negative }) : null,
       size: t.resizable ? form.size : null, settings: form.settings, loras: lorasOut(form.loras, t.lora_clip),
       seed_mode: seeds.mode, seed_spec: seeds.spec, count: seeds.count, enhance: t.can_enhance ? form.enhance as Step[] : [],
-      sound: t.sound ? sound?.id ?? null : null,
+      sound: t.sound ? sound?.id ?? null : null, owner: src.owner?.id ?? null,
     };
   }, [t, form, batch, batchModel, blank, adds, sound]);  // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -412,12 +412,13 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
     </Group>
   </FormRow>;
   return <>
-    <DialogHeader title="New task" subtitle={template ? `${sub} · ${template}` : sub} onClose={close} />
+    <DialogHeader title="New task" subtitle={src.owner ? `a picture for ${src.owner.label}` : template ? `${sub} · ${template}` : sub} onClose={close} />
     <DialogBody>
       <DialogLayout aside={aside} asideWidth="1fr" mainWidth="1.1fr">
         <FormGrid>
           <TaskNotices engine={tt.comfy} problem={tt.problem} warning={tt.warning} missing={[...tt.missing.map(neededModel), ...(tt.nodes ?? []), ...stepNeeds]} archived={[...new Set([...(tt.archived ?? []), ...storedLoras])]} onFilesChanged={() => refresh.workflows()} />
-          <CreateRows shown={sourceValues} varies={varies} changed={given} onChange={setGiven} locked={!promptEdited} />
+          {src.owner && <Hint>The pictures are made for {src.owner.label}. They are kept there, not in the gallery.</Hint>}
+          {!src.owner && <CreateRows shown={sourceValues} varies={varies} changed={given} onChange={setGiven} locked={!promptEdited} />}
           {tt.models.length > 1 && <FormRow label="Family">
             <Dropdown aria-label="Family" value={groupNow} data={[{ value: '', label: 'Any' }, ...tt.models.map(g => ({ value: g.key, label: g.label }))]}
               onChange={v => {

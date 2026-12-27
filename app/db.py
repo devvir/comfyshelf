@@ -80,6 +80,7 @@ CREATE TABLE IF NOT EXISTS prompt_rewrites (   -- the prompt helper's rewrites (
   at        REAL,
   told      TEXT                    -- the instructions the language model was given
 );
+CREATE TABLE IF NOT EXISTS owned_jobs (job TEXT PRIMARY KEY, owner TEXT NOT NULL, profile INTEGER NOT NULL, at REAL NOT NULL);  -- jobs that make a picture for an extension (owned.py)
 CREATE TABLE IF NOT EXISTS texts (             -- what a space changed of the texts ComfyShelf tells a model (app/texts)
     profile INTEGER NOT NULL, of TEXT NOT NULL, entry TEXT NOT NULL,   -- of: the set's id
     own INTEGER NOT NULL DEFAULT 0, label TEXT, grp TEXT,              -- own: added by the user

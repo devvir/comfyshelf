@@ -60,6 +60,15 @@ Movies keeps the pictures of its casts apart from the gallery. The window that c
   they are two pictures: enhancing, moving or deleting the one in the gallery changes nothing in your movies.
 - The bin on a picture under **Movies** deletes it for good. A movie that used it asks for another.
 
+### Creating a picture
+
+**Create a picture...** under the cast opens New task for a picture made from your words: a place, a person or a
+thing. Describe it, choose the model, and queue as many takes as you like. For a place, say that it is empty, so
+nobody of the picture turns up in every scene.
+
+What is made goes to Movies' pictures, not to the gallery. Choose it under **Movies** in the window that chooses
+pictures, and give it a name and a word for what it is, such as *the cafe, place*.
+
 | In the cast | What it is |
 |---|---|
 | Picture | What they look like. Press it to cut somebody out of it, or to choose another |
