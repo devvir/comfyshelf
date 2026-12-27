@@ -29,6 +29,7 @@ test('a movie: begun from pictures, written by name, queued a job a scene, and f
     await cast.nth(1).getByLabel('What George is').fill('man');
     // who is in each picture is said before anything is made of it
     const asks = page.getByRole('button', { name: 'Answer...' });
+    await asks.waitFor({ state: 'visible', timeout: 4000 }).catch(() => {});  // (asked a moment after the cast is written, when a picture is of somebody not said yet)
     if (await asks.count()) {
       await asks.click();
       const win = page.getByRole('dialog', { name: 'Who is in the pictures?' });
