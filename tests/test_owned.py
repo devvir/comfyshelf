@@ -65,3 +65,20 @@ def test_a_picture_kept_for_an_extension_is_read_by_its_id_and_the_gallery_never
         assert c.get("/api/images", params={"meta": "all"}).json()["total"] == before - 1
         assert not pictures.drop("other", iid) and pictures.drop("movies", iid) and pictures.of("movies") == []
         assert db.connect().execute("SELECT 1 FROM images WHERE id = ?", (iid,)).fetchone() is None
+
+
+def test_the_window_that_chooses_pictures_is_answered_cards_of_an_extensions_own():
+    from app import web
+    with TestClient(web.app) as c:
+        assert c.get("/api/owned/nothing").status_code == 404
+        assert c.get("/api/owned/movies").json() == []
+        r = c.post("/api/owned/movies", params={"name": "C:\\pictures\\cafe.jpg"}, content=_picture((10, 20, 200)))
+        assert r.status_code == 200, r.text
+        kept = r.json()
+        assert kept["thumb"] and kept["file"] and (kept["width"], kept["height"]) == (48, 32) and not kept["has_meta"]
+        assert [x["id"] for x in c.get("/api/owned/movies").json()] == [kept["id"]]
+        assert c.get(f"/api/images/{kept['id']}").json()["id"] == kept["id"]  # read by its id, as any picture
+        assert c.post("/api/owned/movies", params={"name": "notes.txt"}, content=b"x").status_code == 400
+        assert c.post("/api/owned/movies/of/999999999").status_code == 404
+        assert c.delete(f"/api/owned/movies/{kept['id']}").json() == {"ok": True} and c.delete(f"/api/owned/movies/{kept['id']}").status_code == 404
+        assert c.get("/api/owned/movies").json() == []

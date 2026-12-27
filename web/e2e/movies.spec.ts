@@ -536,26 +536,33 @@ test('what the models are told is read and changed, for every movie or for one, 
   }
 });
 
-test('a picture that is not in the gallery: added from the device in the window that chooses pictures, and chosen', async ({ page, request }) => {
-  const m = await (await request.post('/api/x/movies/movies', { data: { title: 'From the device' } })).json();
-  let added: { id: number; v: string } | null = null;
+test('Movies keeps pictures of its own: one from the device never goes to the gallery, one of the gallery is taken as another picture', async ({ page, request }) => {
+  const m = await (await request.post('/api/x/movies/movies', { data: { title: 'Its own pictures' } })).json();
+  const total = async () => (await (await request.get('/api/images?meta=all&limit=1')).json()).total as number;
+  const mine = async () => await (await request.get('/api/owned/movies')).json() as { id: number; width: number }[];
+  const before = await total(), had = (await mine()).map(x => x.id);
   try {
     await page.goto(`/#tab=movies%2F${m.id}`);
     await page.getByRole('button', { name: 'Add from pictures...' }).click();
-    const picker = page.getByRole('dialog', { name: 'Add to the cast' });
-    await expect(picker.getByRole('button', { name: 'From your device...' })).toBeVisible();
+    const picker = page.getByRole('dialog', { name: 'Add to the cast' }), from = picker.getByRole('radiogroup', { name: 'Pictures of' });
+    await expect(from).toBeVisible();
     // a picture of this test's own: drawn by the page, so no other test's file is the same
     const png = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 96; c.height = 64; const g = c.getContext('2d')!; g.fillStyle = '#2a6'; g.fillRect(0, 0, 96, 64); g.fillStyle = '#fff'; g.fillText(String(Math.random()), 4, 30); return c.toDataURL('image/png').split(',')[1]; });
     await picker.getByLabel('Files from your device').setInputFiles({ name: 'uncle.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
-    await expect(picker.locator('button[aria-pressed="true"]')).toHaveCount(1, { timeout: 30_000 });  // added, and chosen
+    await expect(picker.locator('button[aria-pressed="true"]')).toHaveCount(1, { timeout: 30_000 });  // kept, shown among Movies' own, and chosen
+    await expect(from.getByRole('radio', { name: 'Movies' })).toBeChecked();
+    // and one of the gallery beside it
+    await from.getByText('Gallery').click();
+    await picker.locator('button[aria-pressed="false"]').first().click();
     await picker.getByRole('button', { name: 'Add', exact: true }).click();
     const win = page.getByRole('dialog', { name: 'Who is in the picture?' });
     await expect(win.getByRole('img', { name: 'The picture' })).toBeVisible();
-    const found = (await (await request.get('/api/images?meta=&sort=made&desc=true&limit=1')).json()).items[0];
-    expect(found.width).toBe(96);
-    added = { id: found.id, v: found.v };
+    const now = (await mine()).filter(x => !had.includes(x.id));
+    expect(now).toHaveLength(2);                    // both are Movies' own now
+    expect(now.some(x => x.width === 96)).toBe(true);
+    expect(await total()).toBe(before);             // and the gallery has what it had: nothing added, nothing taken away
   } finally {
-    if (added) await request.post('/api/images/delete', { data: { items: [added], for_good: true } });
+    for (const x of (await mine()).filter(x => !had.includes(x.id))) await request.delete(`/api/owned/movies/${x.id}`);
     await request.delete(`/api/x/movies/movies/${m.id}`);
   }
 });

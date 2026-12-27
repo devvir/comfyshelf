@@ -1,6 +1,7 @@
 // Who is in a picture: each person, place or thing taken from it gets a row (a name, what it is) and, when it is only a
 // part of the picture, a box around it. With no box, it is the whole picture. Opened for the pictures just chosen, one
 // after another, or for somebody of the cast; more people can be taken from the same picture either way.
+import { OWN } from './movies';
 import { useState } from 'react';
 import { BoxPicker, Button, Dialog, DialogBody, Group, Hint, IconButton, pick, Suggest, TextField, type Box } from 'comfyshelf';
 import { WHAT } from './draft';
@@ -25,7 +26,7 @@ export function Cut({ pictures, member, onDone, onClose }: { pictures: Picture[]
     if (free) { set(free.key, { box }); setActive(free.key); } else { const more = row({ box }); setRows(was => [...was, more]); setActive(more.key); }
   };
   const other = async () => {
-    const [c] = await pick({ title: 'Choose another picture', kind: 'images', many: false });
+    const [c] = await pick({ title: 'Choose another picture', kind: 'images', own: OWN, many: false });
     if (c) setAll(was => was.map((x, i) => i === k ? { picture: { id: c.id, thumb: c.thumb, file: c.file }, rows: x.rows.map(r => ({ ...r, box: null })) } : x));
   };
   return <Dialog opened onClose={onClose} size={980} title={member?.name ? `Picture of ${member.name}` : 'Who is in the picture?'} subtitle={all.length > 1 ? `${k + 1} of ${all.length}` : undefined}>

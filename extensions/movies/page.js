@@ -289,6 +289,11 @@ var faceOf = (p, box) => box ? `/api/x/movies/faces/${p.id}?box=${box.join(",")}
 var ROOT = "/api/x/movies";
 var CHANGED = "x.movies.changed";
 var listPath = `${ROOT}/movies`;
+/** Movies keeps pictures of its own (a place drawn for a movie, a picture of somebody of a cast): they are not the gallery's. */
+var OWN = {
+	id: "movies",
+	label: "Movies"
+};
 var moviePath = (id) => `${listPath}/${id}`;
 var useMovies = () => (0, import__given_comfyshelf.useServer)(listPath, [CHANGED]);
 var useWriters = () => (0, import__given_comfyshelf.useServer)(`${ROOT}/writers`, [
@@ -1749,6 +1754,7 @@ function Cut({ pictures, member, onDone, onClose }) {
 		const [c] = await (0, import__given_comfyshelf.pick)({
 			title: "Choose another picture",
 			kind: "images",
+			own: OWN,
 			many: false
 		});
 		if (c) setAll((was) => was.map((x, i) => i === k ? {
@@ -1889,6 +1895,7 @@ function Cast({ w, there }) {
 		const [c] = await (0, import__given_comfyshelf.pick)({
 			title: `Choose a picture of ${m.name || "them"}`,
 			kind: "images",
+			own: OWN,
 			many: false
 		});
 		if (c) setCutting({
@@ -1900,6 +1907,7 @@ function Cast({ w, there }) {
 		const cards = await (0, import__given_comfyshelf.pick)({
 			title: "Add to the cast",
 			kind: "images",
+			own: OWN,
 			many: true
 		});
 		if (cards.length) setCutting({ pictures: cards.map(pictureOf) });
@@ -2674,6 +2682,7 @@ function Scene({ at, x, was, cast, longest, rows, handle, busy, locked, writes, 
 		const [c] = await (0, import__given_comfyshelf.pick)({
 			title: `Choose the first picture of scene ${at}`,
 			kind: "images",
+			own: OWN,
 			many: false
 		});
 		if (c) {

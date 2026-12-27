@@ -4,3 +4,8 @@
 .item[data-picked] { outline-color: var(--mantine-primary-color-filled); }
 .order { position: absolute; top: 6px; left: 6px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px;
   background: var(--mantine-primary-color-filled); color: var(--mantine-primary-color-contrast); font-size: 12px; line-height: 22px; text-align: center; }
+.cell { position: relative; display: block; }
+.drop { position: absolute; right: 4px; top: 4px; opacity: 0; background: var(--cs-bg); border-radius: 6px; }
+.cell:hover .drop, .cell:focus-within .drop { opacity: 1; }
+@media (hover: none) { .drop { opacity: 1; } }
+.cell .item { display: block; width: 100%; }

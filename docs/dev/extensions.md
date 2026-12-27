@@ -170,6 +170,7 @@ MIGRATIONS = [first]
 | `library.join(parts, fit)` | Videos one after another as a new one. `job=` is a name of yours that its artifacts are found by |
 | `library.gather(job, parts, stay)` | Makes the files a result was joined from its artifacts. They leave the gallery, unless `stay` is set. `library.back(jobs)` puts them back |
 | `library.tag(ids, add, remove)` | Gives files tags beside those they have |
+| `pictures.keep(owner, name, data)`, `pictures.copy(owner, id)`, `pictures.of(owner)`, `pictures.drop(owner, id)` | Pictures that are your extension's own. They have ids and are read like any file (`library.file`, `library.url`, `templates.job`), and are not in the gallery. `copy` takes one of the gallery as another picture. In the page, `pick({ ..., own: { id, label } })` lists them beside the gallery's and answers only pictures of your own |
 | `library.take_place(id, new, label, keep)` | Puts a new file in the place of one, which is kept as its artifact |
 | `library.files(ids)`, `library.made_by(jobs)` | Files by their ids, or by the jobs that made them. A row with `artifact` is a part of a result, no longer in the gallery |
 | `library.url(kind, file)` | The address of a file (`file`) or its thumbnail (`thumb`) |

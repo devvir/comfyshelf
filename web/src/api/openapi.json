@@ -25316,6 +25316,204 @@
     "summary": "Test"
    }
   },
+  "/api/owned/{owner}": {
+   "get": {
+    "description": "The extension's pictures in the space the user is in, the newest first.",
+    "operationId": "of_api_owned__owner__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "owner",
+      "required": true,
+      "schema": {
+       "title": "Owner",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 200,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Card"
+         },
+         "title": "Response Of Api Owned  Owner  Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Of"
+   },
+   "post": {
+    "description": "A picture from the device (the request's body), kept as the extension's. It does not go to the gallery.",
+    "operationId": "keep_api_owned__owner__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "owner",
+      "required": true,
+      "schema": {
+       "title": "Owner",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Card"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Keep"
+   }
+  },
+  "/api/owned/{owner}/of/{iid}": {
+   "post": {
+    "description": "A picture of the gallery made the extension's own too. The gallery's stays, and the two are apart from then on.",
+    "operationId": "copy_api_owned__owner__of__iid__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "owner",
+      "required": true,
+      "schema": {
+       "title": "Owner",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "iid",
+      "required": true,
+      "schema": {
+       "title": "Iid",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Card"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Copy"
+   }
+  },
+  "/api/owned/{owner}/{iid}": {
+   "delete": {
+    "operationId": "drop_api_owned__owner___iid__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "owner",
+      "required": true,
+      "schema": {
+       "title": "Owner",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "iid",
+      "required": true,
+      "schema": {
+       "title": "Iid",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Drop"
+   }
+  },
   "/api/prefs": {
    "get": {
     "operationId": "listing_api_prefs_get",

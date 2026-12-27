@@ -6,7 +6,7 @@ import { Camera } from './Camera';
 import { divided, newScene, newShot, type DraftScene } from './draft';
 import { AskedButton } from './Asked';
 import { History } from './History';
-import { moviePath, sceneAsk, showVideo, useWriters, wholeAsk, type Writing } from './movies';
+import { moviePath, sceneAsk, showVideo, useWriters, wholeAsk, type Writing, OWN } from './movies';
 import { Asked } from './Story';
 import type { Member, Movie, Scene as Saved, Shot } from './types';
 import s from './Movie.module.css';
@@ -70,7 +70,7 @@ function Scene({ at, x, was, cast, longest, rows, handle, busy, locked, writes, 
   const state = was?.stale ? 'Changed since' : busy ? 'Being written' : bare ? 'No shots yet' : STATE[was?.state ?? 'none'];
   const fresh = was?.state === 'done' && !was.stale;  // it has the video of what is written
   const again = async () => { const wish = await askText({ title: `Write scene ${at} again`, message: 'A language model writes this scene again. Say what should change, or leave it empty for a better one.', action: 'Write', input: { label: 'What should change', value: '', multiline: true } }); if (wish != null) onWrite(wish); };
-  const still = async () => { const [c] = await pick({ title: `Choose the first picture of scene ${at}`, kind: 'images', many: false }); if (c) { setThumb({ id: c.id, thumb: c.thumb }); set(y => ({ ...y, still: c.id })); } };
+  const still = async () => { const [c] = await pick({ title: `Choose the first picture of scene ${at}`, kind: 'images', own: OWN, many: false }); if (c) { setThumb({ id: c.id, thumb: c.thumb }); set(y => ({ ...y, still: c.id })); } };
   const seen = x.still == null ? null : thumb?.id === x.still ? thumb.thumb : was?.still_thumb;
   return <li data-scene={at} {...rows} className={`${s.scene} ${(rows.className as string) ?? ''}`} data-busy={busy || undefined}>
     <div className={s.bar}>{handle}<b>Scene {at}</b>

@@ -7,6 +7,10 @@ export interface PickRequest {
   kind: 'videos' | 'images' | 'all';
   many: boolean;
   most?: number;  // with many: no more than this
+  /** An extension that keeps pictures of its own (app/owned.py): the window lists them beside the gallery's, a file from
+   *  the device becomes one of them (not the gallery's), and a picture chosen from the gallery is taken as one too. What
+   *  is answered is then always one of the extension's own. label: what its pictures are called ("Movies"). */
+  own?: { id: string; label: string };
   done: (cards: Card[]) => void;
 }
 

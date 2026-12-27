@@ -49,8 +49,16 @@ people speak, and the shape of the picture.
 Use names. "Paula looks at George, and George pretends not to notice" is all you write. The video model has never heard
 of Paula, so ComfyShelf tells it "the woman in picture 1" wherever you say her name, and gives it her picture.
 
-The pictures come from the gallery. For a picture that is not there yet, such as a photograph on your phone, press
-**From your device...** in the window that chooses pictures. The picture is added to the gallery and chosen.
+### Movies' own pictures
+
+Movies keeps the pictures of its casts apart from the gallery. The window that chooses a picture lists them under
+**Movies**, and they are shared by all your movies.
+
+- **From your device...** adds a picture, such as a photograph on your phone, to Movies' pictures. It does not go to
+  the gallery.
+- **Gallery** lists the gallery's pictures. One you choose there is taken as a picture of Movies too. From then on
+  they are two pictures: enhancing, moving or deleting the one in the gallery changes nothing in your movies.
+- The bin on a picture under **Movies** deletes it for good. A movie that used it asks for another.
 
 | In the cast | What it is |
 |---|---|

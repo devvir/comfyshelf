@@ -6,6 +6,8 @@ import type { Ask, Choices, Listed, Maker, Movie, Video, What, Writer } from './
 
 const ROOT = '/api/x/movies', CHANGED = 'x.movies.changed';
 export const listPath = `${ROOT}/movies`;
+/** Movies keeps pictures of its own (a place drawn for a movie, a picture of somebody of a cast): they are not the gallery's. */
+export const OWN = { id: 'movies', label: 'Movies' };
 export const moviePath = (id: number) => `${listPath}/${id}`;
 export const useMovies = () => useServer<Listed[]>(listPath, [CHANGED]);
 export const useWriters = () => useServer<Writer[]>(`${ROOT}/writers`, ['download.ended', 'engine.back', 'engine.nodes']);

@@ -1,4 +1,5 @@
 // The cast: everybody and everything the script calls by name, and what each name stands for.
+import { OWN } from './movies';
 import { useState } from 'react';
 import { Button, Clickable, Dialog, DialogBody, Dropdown, FormGrid, FormRow, Group, Hint, Icon, IconButton, pick, Suggest, TagsField, TextArea, TextField } from 'comfyshelf';
 import { Cut, type Picture } from './Cut';
@@ -15,11 +16,11 @@ export function Cast({ w, there }: { w: Writing; there: Set<string> /* who is in
   const picture = async (i: number) => {
     const m = cast[i];
     if (m.picture != null && m.file) return setCutting({ at: i, pictures: [{ id: m.picture, thumb: m.box ? null : m.thumb ?? null, file: m.file }] });
-    const [c] = await pick({ title: `Choose a picture of ${m.name || 'them'}`, kind: 'images', many: false });
+    const [c] = await pick({ title: `Choose a picture of ${m.name || 'them'}`, kind: 'images', own: OWN, many: false });
     if (c) setCutting({ at: i, pictures: [pictureOf(c)] });
   };
   const add = async () => {
-    const cards = await pick({ title: 'Add to the cast', kind: 'images', many: true });
+    const cards = await pick({ title: 'Add to the cast', kind: 'images', own: OWN, many: true });
     if (cards.length) setCutting({ pictures: cards.map(pictureOf) });
   };
   const twice = (m: Member) => !!m.name.trim() && cast.filter(x => x.name.trim() === m.name.trim()).length > 1;

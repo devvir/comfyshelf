@@ -1,16 +1,26 @@
 // Choosing videos or pictures of the gallery, for whatever window asks (picking.ts): newest first, searched like the gallery.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { client, ok } from '../../api/client';
 import { useImages } from '../../api/queries';
-import type { Card } from '../../api/types';
+import type { Card as GalleryCard } from '../../api/types';
 import { isVideo } from '../../lib/format';
-import { Button, Clickable, Dialog, Group, Hint, Segmented, TextField, toastError, useDebouncedValue } from '../../ui';
+import { ask, Button, Clickable, Dialog, Group, Hint, IconButton, Segmented, TextField, toastError, useDebouncedValue } from '../../ui';
 import { useLookOnly } from '../access/AccessGate';
 import { ACCEPT, addOne } from '../adding/adding';
 import { usePicking } from './picking';
 import s from './Picker.module.css';
 
 type Kind = 'videos' | 'images' | 'all';
+
+type Card = GalleryCard & { owned?: boolean };  // owned: one of the asking extension's own pictures
+
+async function keepOwn(owner: string, f: File): Promise<Card> {
+  const r = await fetch(`/api/owned/${encodeURIComponent(owner)}?${new URLSearchParams({ name: f.name })}`, { method: 'POST', body: f, headers: { 'content-type': f.type || 'application/octet-stream' } });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof body.detail === 'string' ? body.detail : `${r.status} ${r.statusText}`);
+  return body as Card;
+}
 
 export function Picker() {
   const req = usePicking(x => x.request);
@@ -21,11 +31,43 @@ export function Picker() {
   const input = useRef<HTMLInputElement>(null), look = useLookOnly();
   const [adding, setAdding] = useState(0);  // files of the device being added to the gallery
   const shown = req && req.kind !== 'all' ? req.kind : kind;
-  const list = useImages({ kind: shown, q: query, sort: 'made', desc: true, limit: 120 }, !!req);
+  const own = req?.own ?? null, qc = useQueryClient();
+  const [from, setFrom] = useState<'own' | 'gallery'>('own');  // which pictures are listed, for an extension with pictures of its own
+  const mine = !!own && from === 'own';
+  const list = useImages({ kind: shown, q: query, sort: 'made', desc: true, limit: 120 }, !!req && !mine);
+  const owned = useQuery({ queryKey: ['owned', own?.id], enabled: !!own, queryFn: async () => (await ok(client.GET('/api/owned/{owner}', { params: { path: { owner: own!.id } } }))) as Card[] });
+  const [taking, setTaking] = useState(false);
+  // it opens on the extension's own pictures when there are some, else on the gallery: an empty list is no place to start
+  const opened = useRef<unknown>(null);
+  useEffect(() => {
+    if (!req || !own || opened.current === req || !owned.data) return;
+    opened.current = req;
+    setFrom(owned.data.length ? 'own' : 'gallery');
+  }, [req, own, owned.data]);
   if (!req) return null;
   const close = () => { setPicked([]); req.done([]); };
+  // what is answered to an extension with pictures of its own: each picture of the gallery taken as one of them
+  const done = async (cards: Card[]) => {
+    if (!own) return req.done(cards);
+    setTaking(true);
+    const out: Card[] = [];
+    for (const c of cards) {
+      try { out.push(c.owned ? c : { ...(await ok(client.POST('/api/owned/{owner}/of/{iid}', { params: { path: { owner: own.id, iid: c.id } } }))) as Card, owned: true }); }
+      catch (e) { toastError(e); }
+    }
+    setTaking(false);
+    void qc.invalidateQueries({ queryKey: ['owned', own.id] });
+    setPicked([]);
+    req.done(out);
+  };
+  const drop = async (c: Card) => {
+    if (!own || !await ask({ title: 'Delete this picture?', message: `The picture is deleted from ${own.label} for good. Where a movie uses it, the movie will ask for another.`, action: 'Delete', danger: true })) return;
+    try { await ok(client.DELETE('/api/owned/{owner}/{iid}', { params: { path: { owner: own.id, iid: c.id } } })); } catch (e) { toastError(e); }
+    setPicked(p => p.filter(x => x.id !== c.id));
+    void qc.invalidateQueries({ queryKey: ['owned', own.id] });
+  };
   const toggle = (it: Card) => {
-    if (!req.many) { setPicked([]); return req.done([it]); }
+    if (!req.many) { setPicked([]); return void done([it]); }
     setPicked(p => (p.some(x => x.id === it.id) ? p.filter(x => x.id !== it.id) : req.most && p.length >= req.most ? p : [...p, it]));
   };
   // Files of the device: each is added to the gallery (as its Add files does), then chosen like any file there. One
@@ -37,23 +79,26 @@ export function Picker() {
     setAdding(files.length);
     for (const f of req.many ? files : files.slice(0, 1)) {
       try {
-        const c = await ok(client.GET('/api/images/{iid}', { params: { path: { iid: await addOne(f) } } }));
-        if (wanted(c)) got.push(c); else toastError(new Error(`${f.name} was added to the gallery. It is not a ${shown === 'videos' ? 'video' : 'picture'}, so it was not chosen.`));
+        const c = own ? { ...(await keepOwn(own.id, f)), owned: true } : await ok(client.GET('/api/images/{iid}', { params: { path: { iid: await addOne(f) } } })) as Card;
+        if (wanted(c)) got.push(c); else toastError(new Error(`${f.name} was added to ${own ? own.label : 'the gallery'}. It is not a ${shown === 'videos' ? 'video' : 'picture'}, so it was not chosen.`));
       } catch (e) { toastError(e); }
     }
     setAdding(0);
-    void list.refetch();
+    if (own) { void qc.invalidateQueries({ queryKey: ['owned', own.id] }); setFrom('own'); } else void list.refetch();
     if (!got.length || usePicking.getState().request !== req) return;  // (the window was closed meanwhile: only added)
-    if (!req.many) { setPicked([]); return req.done([got[0]]); }
+    if (!req.many) { setPicked([]); return void done([got[0]]); }
     setPicked(p => { const all = [...p, ...got.filter(c => !p.some(x => x.id === c.id))]; return req.most ? all.slice(0, req.most) : all; });
   };
   const accept = ACCEPT.split(',').filter(t => req.kind === 'all' || (req.kind === 'videos') === (t.startsWith('video/') || t === '.mkv' || t === '.mov')).join(',');
-  const items = list.data?.items ?? [];
+  const text = query.trim().toLowerCase();
+  const items = mine ? (owned.data ?? []).map(c => ({ ...c, owned: true })).filter(c => !text || c.path.toLowerCase().includes(text) || c.v.startsWith(text)) : list.data?.items ?? [];
+  const loading = mine ? owned.isFetching : list.isFetching;
   return <Dialog opened onClose={close} title={req.title} size={900} onTop>
     <Group justify="space-between" mb="sm">
-      {req.kind === 'all'
-        ? <Segmented<Kind> data={[['videos', 'Videos'], ['images', 'Pictures']]} value={kind} onChange={setKind} />
-        : <span />}
+      <Group gap="xs">
+        {own && <Segmented<'own' | 'gallery'> aria-label="Pictures of" data={[['own', own.label], ['gallery', 'Gallery']]} value={from} onChange={setFrom} />}
+        {req.kind === 'all' && !mine && <Segmented<Kind> data={[['videos', 'Videos'], ['images', 'Pictures']]} value={kind} onChange={setKind} />}
+      </Group>
       <Group gap="xs">
         {!look && <Button size="compact-sm" loading={adding > 0} onClick={() => input.current?.click()}>From your device...</Button>}
         <input ref={input} type="file" multiple={req.many} hidden accept={accept} aria-label="Files from your device"
@@ -64,18 +109,21 @@ export function Picker() {
     <div className={s.grid}>
       {items.map(c => {
         const n = picked.findIndex(x => x.id === c.id);
-        return <Clickable key={c.id} className={s.item} data-picked={n >= 0 || undefined} aria-pressed={n >= 0} onClick={() => toggle(c)} title={c.path.split('/').pop()}>
-          <img src={c.thumb} alt="" loading="lazy" />
-          {n >= 0 && <span className={s.order}>{n + 1}</span>}
-        </Clickable>;
+        return <span key={c.id} className={s.cell}>
+          <Clickable className={s.item} data-picked={n >= 0 || undefined} aria-pressed={n >= 0} onClick={() => toggle(c)} title={mine ? undefined : c.path.split('/').pop()}>
+            <img src={c.thumb} alt="" loading="lazy" />
+            {n >= 0 && <span className={s.order}>{n + 1}</span>}
+          </Clickable>
+          {mine && !look && <span className={s.drop}><IconButton icon="trash" label="Delete this picture" size={24} iconSize={14} onClick={() => void drop(c)} /></span>}
+        </span>;
       })}
     </div>
-    {!items.length && <Hint>{list.isFetching ? 'Loading…' : 'Nothing here.'}</Hint>}
+    {!items.length && <Hint>{loading ? 'Loading…' : mine ? `${own!.label} has no pictures of its own yet. Choose From your device, or take one from the gallery.` : 'Nothing here.'}</Hint>}
     {req.many && <Group justify="space-between" mt="sm">
       <Hint>{picked.length ? `${picked.length} chosen, placed in this order` : req.most ? `Choose up to ${req.most}` : 'Choose one or more'}</Hint>
       <Group gap="xs">
         <Button tone="quiet" onClick={close}>Cancel</Button>
-        <Button tone="primary" disabled={!picked.length} onClick={() => { const all = picked; setPicked([]); req.done(all); }}>Add</Button>
+        <Button tone="primary" disabled={!picked.length} loading={taking} onClick={() => void done(picked)}>Add</Button>
       </Group>
     </Group>}
   </Dialog>;
