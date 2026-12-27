@@ -27,6 +27,12 @@ export async function begin(pictures: Pick<Card, 'id'>[] = []): Promise<Movie> {
   setServer(moviePath(m.id), m);
   return m;
 }
+/** Another movie written as this one is, with nothing made yet. */
+export async function copyOf(id: number): Promise<Movie> {
+  const m = await call<Movie>('POST', `${moviePath(id)}/copy`);
+  setServer(moviePath(m.id), m);
+  return m;
+}
 export const beginWith = (pictures: Card[]) => void begin(pictures).then(m => openWork('movies', String(m.id), nameOf(m))).catch(toastError);
 /** A scene's video: in the side panel, or in a window once it is a part of the movie. */
 export const showVideo = (v: Video) => v.artifact ? openArtifact(v.id) : panel.open(v.id);

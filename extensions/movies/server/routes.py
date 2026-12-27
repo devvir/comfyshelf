@@ -166,6 +166,15 @@ def begin(body: Begin):
     return _shown(movies.new(body.title, body.pictures, body.path))
 
 
+@router.post("/movies/{id}/copy", dependencies=[may.adds])
+def copy(id: int):
+    """Another movie, written as this one is and with nothing made yet."""
+    new = movies.copy(id)
+    if new is None:
+        raise HTTPException(404, "That movie no longer exists.")
+    return _shown(new)
+
+
 @router.get("/movies/{id}")
 def one(id: int):
     return _shown(id)

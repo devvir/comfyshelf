@@ -307,6 +307,14 @@ videos.
 
 If the movie's video was deleted, **Join the scenes** makes it again from the scenes it has.
 
+## Starting from another movie
+
+In **All movies**, the copy button on a movie makes a new one that starts as that movie is written: its story, cast,
+settings and scenes. The new movie is called the same with "(copy)" after it, and opens at once.
+
+Nothing made is copied. The new movie has no videos yet, and its scenes come out as new takes when you make them. The
+two movies are apart from then on: changing one never changes the other.
+
 ## Music
 
 Music would start anew with every scene, so scenes are made without it unless you turn **Music** on in the settings. For

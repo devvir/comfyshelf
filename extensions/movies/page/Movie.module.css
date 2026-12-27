@@ -71,7 +71,7 @@
 .still { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--cs-line); }
 .name { display: block; padding: 8px 10px 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .says { display: block; padding: 2px 44px 10px 10px; font-size: 13px; color: var(--cs-muted); }
-.drop { position: absolute; right: 6px; bottom: 6px; }
+.drop { position: absolute; right: 6px; bottom: 6px; display: flex; gap: 2px; }
 @container (max-width: 82rem) {
   .page { grid-template-columns: minmax(280px, 38%) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .page[data-alone] { grid-template-rows: minmax(0, 1fr); }

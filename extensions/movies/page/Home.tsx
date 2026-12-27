@@ -1,7 +1,7 @@
 // The movies of the space, the last changed first.
 import { ask, Button, call, Clickable, Hint, IconButton, openTexts, plural, TabView, Text, toastError } from 'comfyshelf';
 import { openDefaults } from './Settings';
-import { begin, moviePath, nameOf, useMovies } from './movies';
+import { begin, copyOf, moviePath, nameOf, useMovies } from './movies';
 import type { Listed } from './types';
 import s from './Movie.module.css';
 
@@ -12,6 +12,7 @@ async function drop(m: Listed) {
 
 export function Home({ open }: { open: (id: number, title: string) => void }) {
   const { data } = useMovies();
+  const copy = async (m: Listed) => { try { const made = await copyOf(m.id); open(made.id, nameOf(made)); } catch (e) { toastError(e); } };
   const start = async () => { try { const m = await begin(); open(m.id, nameOf(m)); } catch (e) { toastError(e); } };
   return <TabView keep="movies" tools={<><Text size="sm" c="dimmed">{data ? plural(data.length, 'movie') : 'Loading…'}</Text><span className={s.space} />
     <Button size="compact-sm" title="What new movies start with" onClick={openDefaults}>Settings...</Button>
@@ -24,7 +25,9 @@ export function Home({ open }: { open: (id: number, title: string) => void }) {
         <span className={s.name}>{nameOf(m)}</span>
         <span className={s.says}>{!m.scenes ? 'No scenes yet' : m.done === m.scenes ? plural(m.scenes, 'scene') : `${m.done} of ${plural(m.scenes, 'scene')} made`}</span>
       </Clickable>
-      <span className={s.drop}><IconButton icon="trash" label={`Delete ${nameOf(m)}`} size={28} iconSize={16} onClick={() => void drop(m)} /></span>
+      <span className={s.drop}>
+        <IconButton icon="copy" label={`Copy ${nameOf(m)}`} tip="A new movie that starts as this one" size={28} iconSize={16} onClick={() => copy(m)} />
+        <IconButton icon="trash" label={`Delete ${nameOf(m)}`} size={28} iconSize={16} onClick={() => void drop(m)} /></span>
     </div>)}</div>
   </TabView>;
 }

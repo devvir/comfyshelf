@@ -559,3 +559,22 @@ test('a picture that is not in the gallery: added from the device in the window 
     await request.delete(`/api/x/movies/movies/${m.id}`);
   }
 });
+
+test('a movie copied in All movies: another one written the same, opened at once, and the first as it was', async ({ page, request }) => {
+  const m = await (await request.post('/api/x/movies/movies', { data: { title: 'The first one' } })).json();
+  const ids: number[] = [m.id];
+  try {
+    await request.put(`/api/x/movies/movies/${m.id}`, { data: { ...m, story: 'A man finds a letter.', scenes: [{ place: 'A kitchen, in the morning', about: '', around: '', shots: [{ text: 'A man opens a letter.' }] }] } });
+    await page.goto('/#tab=movies');
+    const listed = page.locator(`[data-movie="${m.id}"]`);
+    await listed.hover();
+    await listed.getByRole('button', { name: 'Copy The first one' }).click();
+    await expect(page.getByLabel('Title', { exact: true })).toHaveValue('The first one (copy)');  // opened
+    await expect(page.getByLabel('Place of scene 1')).toHaveValue('A kitchen, in the morning');
+    const all = await (await request.get('/api/x/movies/movies')).json() as { id: number; title: string }[];
+    const made = all.find(x => x.title === 'The first one (copy)')!;
+    ids.push(made.id);
+    expect(all.filter(x => x.title === 'The first one')).toHaveLength(1);
+    expect((await (await request.get(`/api/x/movies/movies/${made.id}`)).json()).story).toBe('A man finds a letter.');
+  } finally { for (const id of ids) await request.delete(`/api/x/movies/movies/${id}`); }
+});

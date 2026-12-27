@@ -810,3 +810,28 @@ def test_every_template_that_makes_scenes_does_with_any_number_of_pictures():
             made = builder.build(wf["extra"]["shelf"]["spec"], DEFS, pictures=n)[1]
             assert sum(x["type"] == "LoadImage" for x in made["nodes"]) == n, (path, n)
             assert {"Prompt", "Seconds"} <= {s["name"] for s in applying._settings(made, DEFS)}, (path, n)
+
+
+def test_a_movie_copied_starts_as_the_other_is_written_with_nothing_made(app):
+    c = app
+    m = _movie(c, story="Paula meets George.")
+    _make(c, m)
+    _queue()
+    _made(c, _jobs(c, m))
+    app.movies.tick()
+    m = _get(c, m)
+    assert m["video"] and _states(m) == ["done"] * 3
+    r = c.post(f"/api/x/movies/movies/{m['id']}/copy")
+    assert r.status_code == 200, r.json()
+    new = r.json()
+    same = ("story", "look", "language", "cast", "path", "settings", "music", "keep", "brief", "official", "longest")
+    assert new["id"] != m["id"] and new["title"] == "Coffee: a film (copy)" and {k: new[k] for k in same} == {k: m[k] for k in same}
+    told = lambda x: [(s["place"], s["about"], s["around"], s["planned"], [(t["text"], t["seconds"]) for t in s["shots"]]) for s in x["scenes"]]  # noqa: E731
+    assert told(new) == told(m) and len(new["scenes"]) == 3
+    assert new["video"] is None and _states(new) == ["none"] * 3 and new["to_make"] == 3  # nothing made: it is another movie
+    assert not {s["id"] for s in new["scenes"]} & {s["id"] for s in m["scenes"]}
+    # the two are apart: the copy changed, the other as it was, with its video
+    _save(c, new, title="Tea", scenes=new["scenes"][:1])
+    assert (_get(c, m)["title"], _states(_get(c, m)), _get(c, m)["video"]["id"]) == ("Coffee: a film", ["done"] * 3, m["video"]["id"])
+    assert sorted(x["title"] for x in c.get("/api/x/movies/movies").json()) == ["Coffee: a film", "Tea"]
+    assert c.post("/api/x/movies/movies/999999/copy").status_code == 404

@@ -81,6 +81,32 @@ def new(title: str = "", pictures: list[int] = (), path: str = "") -> int:
     return id
 
 
+# what a copy does not take from the movie it is made from: who made it and when, what a language model was doing,
+# and everything already made (its video, its scenes' videos and seeds). The rest is copied, whatever is added later
+_OWN = {"x_movies": {"id", "space", "user", "title", "own_job", "rev", "created_at", "changed_at", "writing", "writing_scene", "note", "review", "video", "joined", "error", "tagged"},
+        "x_movie_scenes": {"id", "movie", "seed", "mark", "job", "before", "error"}}
+
+
+def copy(id: int) -> int | None:
+    """Another movie that starts as this one is written: its title, story, cast, settings and scenes, with nothing made
+    yet. Its scenes get seeds of their own, so made as they are they come out as other takes. None: no such movie."""
+    m = row(id)
+    if m is None:
+        return None
+    c, now = database(), time.time()
+    cols = lambda t: [r["name"] for r in c.execute(f"PRAGMA table_info({t})") if r["name"] not in _OWN[t]]  # noqa: E731
+    taken = cols("x_movies")
+    title = f"{m['title'].strip() or 'Untitled'} (copy)"
+    new_ = c.execute(f"INSERT INTO x_movies (space, user, title, own_job, created_at, changed_at, {', '.join(taken)}) VALUES (?,?,?,?,?,?,{','.join('?' * len(taken))})",
+                     (spaces.current(), spaces.user(), title, f"movie-{uuid.uuid4().hex}", now, now, *(m[k] for k in taken))).lastrowid
+    taken = cols("x_movie_scenes")
+    for s in c.execute("SELECT * FROM x_movie_scenes WHERE movie = ? ORDER BY n, id", (id,)).fetchall():
+        c.execute(f"INSERT INTO x_movie_scenes (movie, seed, {', '.join(taken)}) VALUES (?,?,{','.join('?' * len(taken))})", (new_, random.randrange(2**32), *(s[k] for k in taken)))
+    c.commit()
+    changed(new_, spaces.current())
+    return new_
+
+
 def _shots(shots: list[dict]) -> str:
     """As kept. fixed: its length was typed; else it is the language model's, or none (worked out: script.estimate)."""
     return json.dumps([{"text": s["text"].strip(), **{k: v for k in CAMERA if (v := (s.get(k) or "").strip())}, "seconds": max(script.SHORTEST, float(s["seconds"])) if s.get("seconds") else None,
