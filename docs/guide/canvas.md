@@ -124,6 +124,8 @@ worked out.
 minimap and the links. Hidden links still work; they are only not drawn. A phone has no minimap: the screen is too
 small for it.
 
+On a phone, tapping a field to type in it zooms the canvas to that node, so the text is large enough to read.
+
 **Resizing.** Drag any side or corner of a node, selected or not. A node is never shorter than what it shows.
 
 **Seeds.** The button beside a seed sets what the seed does after each run: fixed, increment, decrement or randomize.

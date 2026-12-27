@@ -318,9 +318,21 @@ export function Flow() {
   };
 
   const look = useCanvas(c => c.view), hand = look.hand;
+  // On a phone a workflow fitted to the screen has fields too small to read. A field taken to type in is brought to a
+  // size one can read: its node as wide as the screen, the field in the upper part (the keyboard takes the lower).
+  // A canvas already that close is left as it is.
+  const readable = (field: HTMLElement) => {
+    const node = field.closest<HTMLElement>('.react-flow__node'), area = wrap.current;
+    if (!node || !area) return;
+    const n = node.getBoundingClientRect(), r = field.getBoundingClientRect(), now = rf.getZoom();
+    const zoom = Math.min(1.4, Math.max(1, (area.clientWidth - 16) / (n.width / now)));
+    if (now >= zoom * 0.85) return;
+    const at = rf.screenToFlowPosition({ x: n.left + n.width / 2, y: r.top + r.height / 2 });
+    void rf.setCenter(at.x, at.y + area.clientHeight * 0.25 / zoom, { zoom, duration: 150 });
+  };
   const phone = usePhone();  // no minimap there: it covered a third of the canvas, nodes and their fields under it
   return <div ref={wrap} className={`${s.flow} ${linking ? s.linking : ''} ${look.links ? '' : s.noLinks} ${fitting ? s.fitting : ''}`} onDragOver={e => e.preventDefault()} onDrop={onDrop} onAuxClick={onAuxClick}
-    onFocus={e => setTyping(inField(e.target))} onBlur={e => setTyping(inField(e.relatedTarget))}
+    onFocus={e => { setTyping(inField(e.target)); if (phone && inField(e.target)) readable(e.target as HTMLElement); }} onBlur={e => setTyping(inField(e.relatedTarget))}
     onMouseMove={e => { const p = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }); live.pointer = [p.x, p.y]; }}
     onDoubleClick={e => { if ((e.target as Element).classList.contains('react-flow__pane')) addNodeAt(rf.screenToFlowPosition({ x: e.clientX, y: e.clientY })); }}>
     <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} edgesFocusable={false} colorMode="dark" minZoom={0.05} maxZoom={3} zoomOnDoubleClick={false}

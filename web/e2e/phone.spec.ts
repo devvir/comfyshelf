@@ -392,3 +392,29 @@ test("the queue on a phone: the Order list shows every choice, seed and time too
   await page.getByLabel('Sort by').first().tap();
   await page.getByRole('option', { name: 'queue' }).tap();
 });
+
+test('a phone: a field taken to type in is brought to a size one can read', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('tablist', { name: 'Tabs', exact: true }).getByRole('tab', { name: 'Canvas' }).click();
+  await page.getByRole('button', { name: 'Open the canvas anyway' }).click();
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('menu').getByText('From file...').click();
+  const text = (id: number) => ({ id, type: 'CLIPTextEncode', pos: [id * 520, id * 300], size: [400, 200], flags: {}, order: 0, mode: 0,
+    inputs: [{ name: 'clip', type: 'CLIP', link: null }], outputs: [{ name: 'CONDITIONING', type: 'CONDITIONING', links: [] }], properties: {}, widgets_values: ['a cat'] });
+  const wf = { last_node_id: 4, last_link_id: 0, links: [], groups: [], version: 0.4, nodes: [1, 2, 3, 4].map(text) };
+  await (await chooser).setFiles({ name: 'far.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(wf)) });
+  const field = page.locator('.react-flow__node textarea').nth(2);
+  await expect(field).toBeVisible();
+  const zoom = () => page.locator('.react-flow__viewport').evaluate(el => new DOMMatrix(getComputedStyle(el).transform).a);
+  await expect.poll(zoom).toBeLessThan(0.5);  // four nodes fitted to a phone: far too small to read
+  await field.focus();
+  await expect.poll(zoom).toBeGreaterThanOrEqual(0.9);
+  const b = (await field.boundingBox())!, v = page.viewportSize()!;
+  expect(b.x).toBeGreaterThanOrEqual(0);
+  expect(b.x + b.width).toBeLessThanOrEqual(v.width);       // the whole field across the screen
+  expect(b.y).toBeLessThan(v.height / 2);                    // and in the upper part: the keyboard takes the lower
+  const was = await zoom();
+  await page.locator('.react-flow__node textarea').nth(2).fill('a dog');
+  expect(await zoom()).toBe(was);                            // already readable: typing moves nothing
+});
