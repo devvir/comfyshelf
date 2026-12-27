@@ -125,3 +125,20 @@ def test_an_artifact_put_in_the_gallery_is_an_image_of_its_own_and_stays_an_arti
     assert (out / "gone.png").is_file() and p.is_file()  # where its source was; the artifact stays
     assert artifacts.in_gallery(c, sha, 0) == iid == artifacts.to_gallery(c, settings, aid)  # once
     assert found(sha) == found(sha[:8]) == [result, iid]
+
+
+def test_a_sound_the_task_was_given_is_kept_after_the_picture_to_be_heard(tmp_path):
+    c, settings, out = _setup(tmp_path)
+    pic, song = out / "pic.png", tmp_path / "sounds" / "0" / "0123456789abcdef.mp3"
+    pic.write_bytes(b"p")
+    song.parent.mkdir(parents=True)
+    song.write_bytes(b"ID3 a song")
+    c.execute("INSERT INTO images (sha256, size, mtime_ns, path) VALUES ('pp', 1, 1, ?)", (str(pic),))
+    assert artifacts.keep_input(c, settings, "vid", str(song), 0) and artifacts.keep_input(c, settings, "vid", str(pic), 0)
+    got = _list(c, "vid")
+    assert [(label, kind) for label, kind, _ in got] == [("Started from", "input"), ("Sound", "input")]  # the picture first, whichever came first
+    assert got[1][2].startswith("sound-") and got[1][2].endswith(".mp3") and artifacts.is_sound(got[1][2])
+    assert not artifacts.keep_input(c, settings, "vid", str(song), 0)  # once
+    song.unlink()  # the sound removed from where it was kept: the video's own stays
+    kept = c.execute("SELECT path FROM artifacts WHERE job = 'vid' AND label = 'Sound'").fetchone()["path"]
+    assert open(kept, "rb").read() == b"ID3 a song"

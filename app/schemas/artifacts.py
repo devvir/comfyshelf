@@ -15,6 +15,7 @@ class Artifact(Out):
     width: int | None = None
     height: int | None = None
     video: bool = False  # a video, else a picture
+    sound: bool = False  # a sound the task was given: heard, with no picture (thumb is empty)
     given: bool = False  # what a job not done yet is made from: its result will keep it. Nothing to undo or delete yet
     image: int | None = None  # the image of the gallery with the same content (given: id is then its own, below zero)
     sha256: str | None = None

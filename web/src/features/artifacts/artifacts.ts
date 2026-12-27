@@ -29,7 +29,7 @@ export async function addToGallery(aid: number): Promise<number> {
   return id;
 }
 /** Whether an artifact can be set beside its image: a picture beside a picture, a video beside a video. */
-export const comparable = (d: Card, a: Artifact) => isVideo(d.path) === !!a.video;
+export const comparable = (d: Card, a: Artifact) => !a.sound && isVideo(d.path) === !!a.video;
 /** The artifact whose details are shown (ArtifactWindow). */
 export const useShownArtifact = create<{ id: number | null }>(() => ({ id: null }));
 /** An artifact's details: the gallery's own side panel when the gallery has the same file, else a window. */

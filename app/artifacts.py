@@ -65,6 +65,12 @@ def _size(path: Path) -> tuple[int | None, int | None]:
         return None, None
 
 
+def is_sound(path) -> bool:
+    """A sound file (sounds.KINDS): an artifact that is heard, with no picture to show or compare."""
+    from . import sounds
+    return Path(str(path)).suffix.lower() in sounds.KINDS
+
+
 def fork(src: Path, dest: Path) -> None:
     """dest made the same file as src, with a life of its own: a hard link (no space taken), else a copy (another
     drive, or a file system without links)."""
@@ -98,6 +104,15 @@ def keep_input(c: sqlite3.Connection, settings, job: str, path: str, profile: in
         if a is None:
             return False
         copy_chain(c, a["id"], job)
+        c.commit()
+        return True
+    if is_sound(src):  # a sound the task was given (a voice, a song): kept after what the job started from, to be heard
+        sha = hashes.of_file(src)
+        dest = folder(settings) / job / f"sound-{sha[:16]}{src.suffix.lower()}"
+        if not dest.exists():
+            fork(src, dest)
+        c.execute("INSERT INTO artifacts(job, kind, label, ord, path, sha256, made_at, profile, source_path) VALUES (?, 'input', 'Sound', ?, ?, ?, ?, ?, ?)",
+                  (job, _next_ord(c, job), str(dest), sha, src.stat().st_mtime, profile, path))
         c.commit()
         return True
     r = c.execute("SELECT sha256, width, height, made_at, graph_json, job FROM images WHERE path = ?", (path,)).fetchone()

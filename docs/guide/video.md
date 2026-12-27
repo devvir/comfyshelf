@@ -54,6 +54,8 @@ the sound from your device. It takes MP3, WAV, FLAC, OGG, Opus, M4A and AAC.
 The file is kept by ComfyShelf, so the same task can be queued again without choosing the file a second time. A sound
 not used for 30 days is removed.
 
+The video keeps the sound it was made to among its artifacts, in the side panel. Press it there to hear it.
+
 The other LTX and MiniMax H3 templates make the sound themselves from the prompt, and need no file.
 
 Some templates write their prompts for you. A story in 3 parts has one box, **Your words**: write the whole story

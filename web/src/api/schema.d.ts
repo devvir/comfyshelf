@@ -5187,6 +5187,11 @@ export interface components {
             ord: number;
             /** Sha256 */
             sha256?: string | null;
+            /**
+             * Sound
+             * @default false
+             */
+            sound?: boolean;
             /** Thumb */
             thumb: string;
             /**

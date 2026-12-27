@@ -11,7 +11,10 @@ import { applicable, extendEntries, openApply } from '../apply/applying';
 import { addToGallery, asCard, comparable, deleteArtifacts, restoreArtifact, showArtifact, type Artifact } from './artifacts';
 
 /** What can be done with any artifact, whatever it is the artifact of. */
-const always = (a: Artifact, restores = false): MenuEntry[] => [
+const always = (a: Artifact, restores = false): MenuEntry[] => a.sound ? [  // a sound: heard, with no details, no copy and no card of its own
+  { label: 'Open in a new tab', run: () => void window.open(a.file, '_blank', 'noopener') },
+  ...(a.sha256 ? [{ label: 'Copy hash', run: () => copy(a.sha256!, 'Hash') }] : []),
+] : [
   { label: 'Show details', run: () => showArtifact(a) },
   { label: 'Open in a new tab', run: () => void window.open(a.file, '_blank', 'noopener') },
   ...(a.sha256 ? [{ label: 'Copy hash', title: 'Search the gallery by it', run: () => copy(a.sha256!, 'Hash') }] : []),
@@ -29,7 +32,7 @@ async function entries(d: ImageDetail, a: Artifact, all: Artifact[]): Promise<Me
   const extend = a.kind === 'extended' ? extendEntries(list, d, [d.id], a.id) : [];
   const again = a.kind === 'original' && d.applied_from === a.id ? list.find(t => !t.keeps_source && t.menu === d.applied_with) : undefined;
   return [
-    ...(comparable(d, a) ? [{ label: `Compare with the ${noun([d])}`, run: () => compareWith(asCard(d, a), d) }] : []),
+    ...(comparable(d, a) && !a.sound ? [{ label: `Compare with the ${noun([d])}`, run: () => compareWith(asCard(d, a), d) }] : []),
     ...always(a, earlier),
     ...(again ? [{ label: 'Retry', title: `${again.menu} again from this file, with other settings`,
       run: () => openApply({ path: again.path, menu: again.menu, it: d, ids: [d.id], artifact: a.id, retry: true }) }] : []),

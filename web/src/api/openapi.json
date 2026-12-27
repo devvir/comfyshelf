@@ -798,6 +798,11 @@
       ],
       "title": "Sha256"
      },
+     "sound": {
+      "default": false,
+      "title": "Sound",
+      "type": "boolean"
+     },
      "thumb": {
       "title": "Thumb",
       "type": "string"

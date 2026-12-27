@@ -48,8 +48,10 @@ def of_image(iid: int):
     if not c.execute("SELECT 1 FROM images WHERE id = ? AND profile = ?", (iid, users.profile_id())).fetchone():
         return []
     return [{"id": r["id"], "kind": r["kind"], "label": r["label"], "ord": r["ord"], "file": _url(r["id"], r["sha256"], "file"),
-             "thumb": _url(r["id"], r["sha256"], "thumb"), "width": r["width"], "height": r["height"], "video": media.is_video(r["path"]),
-             "sha256": r["sha256"], "image": artifacts.in_gallery(c, r["sha256"], users.profile_id())} for r in artifacts.of_image(c, iid)]
+             "thumb": "" if artifacts.is_sound(r["path"]) else _url(r["id"], r["sha256"], "thumb"), "width": r["width"], "height": r["height"],
+             "video": media.is_video(r["path"]), "sound": artifacts.is_sound(r["path"]),
+             "sha256": r["sha256"], "image": None if artifacts.is_sound(r["path"]) else artifacts.in_gallery(c, r["sha256"], users.profile_id())}
+            for r in artifacts.of_image(c, iid)]
 
 
 @router.get("/api/artifacts/{aid}", response_model=S.ArtifactDetail)

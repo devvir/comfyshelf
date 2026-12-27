@@ -4,6 +4,8 @@
 .pick { display: flex; flex-direction: column; gap: 3px; text-align: left; }
 .pick img { width: 96px; height: 96px; object-fit: cover; border-radius: 6px; border: 1px solid var(--cs-line); background: #0f1318; display: block; }
 .pick:hover img, .pick:focus-visible img { border-color: var(--cs-acc); }
+.sound { width: 96px; height: 96px; display: grid; place-items: center; border-radius: 6px; border: 1px solid var(--cs-line); background: #0f1318; color: var(--cs-muted); }
+.pick:hover .sound, .pick:focus-visible .sound, .sound[data-playing] { border-color: var(--cs-acc); color: var(--cs-acc); }
 .foot { display: flex; align-items: flex-start; gap: 2px; }
 .label { flex: 1; font-size: 11px; color: var(--cs-muted); line-height: 1.25; overflow-wrap: anywhere; padding-top: 2px; }
 /* an artifact's own window: the picture, and what is known of it beside it (under it on a phone) */
