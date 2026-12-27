@@ -271,6 +271,9 @@ the panel. A double click on the image or video does the same, both ways.
 A double click on a card in the gallery opens the image or video in full screen at once. Esc or a double click
 there returns to the gallery.
 
+A paused video is paused to be looked at. The player's large play button goes away after two seconds, and zooming or
+dragging the picture does not bring it back. A tap, a click or a key does.
+
 Zooming a video enlarges its picture inside the player. The player's controls stay where they are. In Firefox and
 Safari the whole player is enlarged.
 

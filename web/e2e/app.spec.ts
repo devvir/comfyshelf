@@ -3042,6 +3042,17 @@ test('a video plays in the side panel, fits it, and zooms inside its player', as
   expect(await video.boundingBox()).toEqual(before);
   await page.keyboard.press('0');
   await expect(video).not.toHaveAttribute('style', /inset\(/);
+  // paused to be looked at: the player's large play button goes after a moment, zooming does not bring it back, a key does
+  await video.evaluate((v: HTMLVideoElement) => v.pause());
+  await expect(video).toHaveAttribute('data-quiet', '', { timeout: 4000 });
+  await page.mouse.wheel(0, -200);
+  await page.waitForTimeout(300);
+  await expect(video).toHaveAttribute('data-quiet', '');
+  await page.keyboard.press('0');
+  await expect(video).not.toHaveAttribute('data-quiet');
+  await expect(video).toHaveAttribute('data-quiet', '', { timeout: 4000 });  // and goes again
+  await video.evaluate((v: HTMLVideoElement) => v.play());
+  await expect(video).not.toHaveAttribute('data-quiet');
   // a server that does not answer what the menu asks: the menu opens anyway, at once, without what it could not learn
   const hang = async (r: import('@playwright/test').Route) => { await new Promise(ok => setTimeout(ok, 5000)); await r.fallback().catch(() => {}); };
   await page.route(/\/api\/images\/\d+\/artifacts$/, hang);

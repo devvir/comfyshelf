@@ -38,6 +38,7 @@ interface Slide { dx: number; settle?: boolean; taken?: 'left' | 'right'; from?:
 
 // Whether the browser can show a part of a video inside its own box (Chrome, Edge). Where it cannot, a zoomed video is
 // enlarged whole, controls included, as a picture is.
+const QUIET_MS = 2000;  // how long a paused video's large play button stays
 const inFrame = typeof CSS !== 'undefined' && CSS.supports('object-view-box', 'inset(0)');
 
 export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full, alt = '', imgStyle, onImgLoad, onSingleClick, onSwipe, onSwipeUpDown, beside, placeholder, bare, tools, docked, video, play = { autoplay: true, loop: true }, children, className, ...rest }, ref) {
@@ -58,6 +59,26 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full
   // zoomed into a lighter picture: its full-size file is fetched, and takes its place once it is here (nothing blinks)
   const [sharp, setSharp] = useState<string | null>(null);
   useEffect(() => { setSharp(null); }, [src, full]);
+  // A paused video is paused to be looked at: the player's large play button, over the middle of the picture, goes
+  // after a moment, and zooming or dragging the picture does not bring it back. A tap, a click, a right click or a
+  // key does, as in any player, for another moment.
+  useEffect(() => {
+    const v = img.current as unknown as HTMLVideoElement | null, area = box.current;
+    if (!video || !v || !area || !(v instanceof HTMLVideoElement)) return;
+    let t: ReturnType<typeof setTimeout> | undefined, from: { x: number; y: number } | null = null;
+    const hide = () => { clearTimeout(t); t = setTimeout(() => { if (v.paused) v.dataset.quiet = ''; }, QUIET_MS); };
+    const shown = () => { clearTimeout(t); delete v.dataset.quiet; if (v.paused) hide(); };
+    const down = (e: PointerEvent) => { from = { x: e.clientX, y: e.clientY }; };
+    const up = (e: PointerEvent) => { if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) < 6) shown(); from = null; };  // (a drag moves the picture: not a tap)
+    const key = (e: KeyboardEvent) => { if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) shown(); };
+    v.addEventListener('pause', hide); v.addEventListener('play', shown);
+    area.addEventListener('pointerdown', down); area.addEventListener('pointerup', up); area.addEventListener('contextmenu', shown);
+    window.addEventListener('keydown', key);
+    if (v.paused) hide();
+    return () => { clearTimeout(t); v.removeEventListener('pause', hide); v.removeEventListener('play', shown);
+      area.removeEventListener('pointerdown', down); area.removeEventListener('pointerup', up); area.removeEventListener('contextmenu', shown);
+      window.removeEventListener('keydown', key); };
+  }, [video, src, over?.src, sharp]);  // (the element is another one for each file shown)
   useEffect(() => {
     if (!zoomed || !full || full === src || sharp === full) return;
     const i = new Image();
