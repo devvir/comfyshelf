@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from app import comfymeta, db, labels, mover, naming, scanner
+from app import comfymeta, db, events, labels, mover, naming, scanner
 from tests.samples import CHAR, graph, make_demo, write_png
 
 FIX = Path(__file__).parent / "fixtures"
@@ -418,6 +418,7 @@ def test_a_scan_makes_no_thumbnails_the_background_pass_and_the_first_request_do
     from app import thumbs
     tdir = tmp_path / "thumbs"
     s = scanner.scan([lib], [], log=lambda *_: None)
+    events.drain()  # (the listeners are told a moment after the scan: all of it heard before what they left is cleared)
     thumbs._wanted.clear()  # what arrived before (this scan's images, where the app's listeners are loaded): the walk's, not this test's
     c = db.connect()
     rows = c.execute("SELECT sha256, path FROM images").fetchall()
