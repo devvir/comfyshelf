@@ -32,7 +32,8 @@ def roots() -> dict[str, tuple[str, list[Path]]]:
 
 
 def _title(stem: str) -> str:
-    return re.sub(r"[_-]+", " ", stem).strip().capitalize()
+    words = re.sub(r"[_-]+", " ", stem).strip()
+    return words[:1].upper() + words[1:]  # (capitals a name has stay: a folder named 3D is 3D)
 
 
 def together(wf: dict) -> dict | None:

@@ -29,6 +29,7 @@ export { onEvent, useEvent } from '../lib/events';                        // wha
 export { TextsEditor, type OwnTexts } from '../features/texts/TextsEditor'; // what a model is told, to read and change: <TextsEditor of="movies" />
 export { openTexts } from '../features/texts/open';                         // the same in a window of its own: openTexts('movies')
 export { openTemplate } from '../features/canvas/actions';                 // a template in the canvas
+export { newTask } from '../features/gallery/actions';                     // New task opened on files of the gallery: newTask(it, picked, 'kind:i2v'), for a kind or a template
 export { pick } from '../features/picker/picking';                         // files of the gallery, chosen in a window
 export { asked } from '../features/queue/asking';                          // what became of a request for jobs (queue.ask), told to the user
 export { firstReady, Needs, useNeeds, type Need } from '../features/needs/Needs';        // what it needs and does not have, offered: <Needs of="movies:writing" />

@@ -10,8 +10,8 @@ from typing import Callable
 from . import comfymeta, db, workflow
 
 SIG_VERSION = "3"  # 2: node numbers and how a number is written no longer count; 3: nor any node's file name prefix
-PARSE_VERSION = "5"  # 2: any sampler layout, model family, zeroed-out negatives; 3: all template families; 4: a prompt chosen by a switch;
-# 5: a file with no workflow is not an error
+PARSE_VERSION = "6"  # 2: any sampler layout, model family, zeroed-out negatives; 3: all template families; 4: a prompt chosen by a switch;
+# 5: a file with no workflow is not an error; 6: a job told what to make by a picture, with no words, is described too
 
 
 def resign(c) -> None:

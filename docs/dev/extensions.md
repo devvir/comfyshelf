@@ -255,8 +255,7 @@ def picture(path, at):
     """The file as a PIL image. Its thumbnail is made from this."""
     yield drawn(path)
 
-KINDS = [Kind("models", "3D models", "3D model", (".glb",), out=frozenset({"SaveGLB"}), info=info, picture=picture,
-              load="Load3D", load_input="model_file")]
+KINDS = [Kind("3d", "3D models", "3D model", (".glb",), out=frozenset({"SaveGLB"}), info=info, picture=picture, letter="m")]
 ```
 
 | Field | What it says |
@@ -268,6 +267,7 @@ KINDS = [Kind("models", "3D models", "3D model", (".glb",), out=frozenset({"Save
 | `picture` | The file as a picture, for its thumbnail. `at` is how far into the file, from 0 to 1, where that means something |
 | `slow` | An engine writes the file over some time, so a file that just changed is left alone until it is finished |
 | `load`, `load_input` | The node a workflow reads such a file with, and that node's input. A template whose `applies_to` is the kind's `id` is then offered for these files |
+| `letter`, `ins` | One letter for the kind, and the nodes that read such a file into a workflow. With a letter, New task knows what a template makes from what: `m` gives "Image to 3D model" (`i2m`), and `newTask(it, picked, 'kind:i2m')` opens New task on the templates that do that |
 
 On the page, `kinds` says the same endings, and may bring the view that shows a file in the side panel and over the
 whole screen. Without a view, the file's thumbnail is shown.
@@ -275,12 +275,14 @@ whole screen. Without a view, the file's thumbnail is shown.
 ```tsx
 import type { PageKind } from 'comfyshelf';
 
-export const kinds: PageKind[] = [{ id: 'models', one: '3D model', ext: ['.glb'], mark: '3D', View: Turned }];
+export const kinds: PageKind[] = [{ id: '3d', one: '3D model', ext: ['.glb'], mark: '3D', View: Turned }];
 ```
 
 `View` is given the address of the file, its thumbnail, a text for it, and whether it has the whole screen. What happens inside the
 view is the view's: zooming and dragging are not handled for it. `isPicture(path)` and `kindOf(path)` tell an entry
 of `imageMenu` what it was opened on.
+
+The `models3d` extension is written this way, and is the example to read.
 
 When the extension is switched off, its kinds go with it. The files stay where they are and are the gallery's again
 when the extension is back.
@@ -350,6 +352,13 @@ it are kept in `chunks/`, beside `page.js`.
 
 For an extension kept in this repository, write `page/index.tsx` and run `npm run extensions` in `web/`. It writes
 `page.js` and `chunks/`, which are committed with their source.
+
+A package the page code imports, such as `three` for the 3D view, is installed in `web/` as a development dependency.
+It is built into a part of its own under `chunks/`, so the page fetches it only when it is first needed.
+
+Its templates can be built from specs too. A spec in `extensions/<id>/template_specs/<Group>/<name>.py` is built into
+`extensions/<id>/templates/<Group>/` by `python -m tools.templates "<id>:<Group>/<name>"`
+([Writing a template](templates.md)).
 
 ### What the server has
 

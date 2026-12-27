@@ -699,7 +699,7 @@ def to_workflow(graph: dict, defs: Defs) -> dict:
             if w["prompt"]:
                 v = given.get(w["input"])
                 values.append(unwrap(v) if v is not None and not (isinstance(v, list) and len(v) == 2 and str(v[0]) in graph)
-                              else _default(w["spec"]))  # (a dynamic list's own fields are in no definition's list)
+                              else _default(w["spec"]) if w["spec"] is not None else "")  # (a dynamic list's own fields are in no definition's list; a field the page makes itself, a 3D view, has no definition: empty)
             else:
                 values.append("fixed" if w["name"] == "control_after_generate" else "image" if w["name"] == "upload" else "")
         wnames = {w["input"] for w in layout if w["prompt"]}

@@ -1,0 +1,2691 @@
+{
+ "last_node_id": 38,
+ "last_link_id": 74,
+ "config": {},
+ "extra": {
+  "ds": {
+   "scale": 0.6,
+   "offset": [
+    60,
+    120
+   ]
+  },
+  "shelf": {
+   "title": "Image to 3D model (TRELLIS.2)",
+   "purpose": "Make a 3D model of what a picture shows, with TRELLIS.2.",
+   "description": "Give it a picture of one object, a character or a piece of furniture. TRELLIS.2 makes a 3D model of it, with its colours as textures, and makes up the sides the picture does not show. The model is saved as a GLB file, which the gallery shows and games and 3D programs open. A model takes a few minutes.",
+   "tags": [
+    "3D",
+    "Image to 3D",
+    "TRELLIS.2"
+   ],
+   "vram": 24,
+   "tips": {
+    "Picture of the object": "One object, whole and in plain sight. What is behind it is removed before the model is made.",
+    "seed": "Another number gives another model of the same picture.",
+    "Triangles": "How many triangles the model's surface is made of. Fewer make a smaller file that opens faster, with less fine detail.",
+    "Texture size": "The side of the model's textures, in pixels. 2048 makes a smaller file. 4096 keeps the most detail.",
+    "TRELLIS.2 model": "The model that makes the 3D model."
+   },
+   "stages": [
+    "Models",
+    "Picture",
+    "Where it is",
+    "Shape",
+    "Colours",
+    "Surface",
+    "Textures",
+    "Save"
+   ]
+  }
+ },
+ "version": 0.4,
+ "nodes": [
+  {
+   "id": 5,
+   "type": "LoadImage",
+   "pos": [
+    -420,
+    0
+   ],
+   "size": [
+    340,
+    134
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      67
+     ],
+     "slot_index": 0
+    },
+    {
+     "name": "MASK",
+     "type": "MASK",
+     "links": [],
+     "slot_index": 1
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage"
+   },
+   "widgets_values": [
+    "example.png",
+    "image"
+   ],
+   "title": "Picture of the object"
+  },
+  {
+   "id": 38,
+   "type": "e5e0a398-ada5-583e-bd6d-2b757776db11",
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    340,
+    204
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "title": "Image to 3D model (TRELLIS.2)",
+   "inputs": [
+    {
+     "name": "Picture of the object",
+     "type": "IMAGE",
+     "link": 67
+    },
+    {
+     "name": "TRELLIS.2 model",
+     "type": "COMBO",
+     "widget": {
+      "name": "TRELLIS.2 model"
+     },
+     "link": null
+    },
+    {
+     "name": "Triangles",
+     "type": "INT",
+     "widget": {
+      "name": "Triangles"
+     },
+     "link": null
+    },
+    {
+     "name": "Texture size",
+     "type": "INT",
+     "widget": {
+      "name": "Texture size"
+     },
+     "link": null
+    },
+    {
+     "name": "seed",
+     "type": "INT",
+     "widget": {
+      "name": "seed"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [],
+   "properties": {},
+   "widgets_values": [
+    "trellis_2_int8_convrot.safetensors",
+    700000,
+    4096,
+    0
+   ]
+  }
+ ],
+ "links": [
+  [
+   67,
+   5,
+   0,
+   38,
+   0,
+   "IMAGE"
+  ]
+ ],
+ "groups": [],
+ "definitions": {
+  "subgraphs": [
+   {
+    "id": "e5e0a398-ada5-583e-bd6d-2b757776db11",
+    "version": 1,
+    "revision": 0,
+    "config": {},
+    "name": "Image to 3D model (TRELLIS.2)",
+    "state": {
+     "lastGroupId": 8,
+     "lastNodeId": 37,
+     "lastLinkId": 74,
+     "lastRerouteId": 0
+    },
+    "inputNode": {
+     "id": -10,
+     "bounding": [
+      -260,
+      0,
+      120,
+      140
+     ]
+    },
+    "outputNode": {
+     "id": -20,
+     "bounding": [
+      13040,
+      0,
+      120,
+      40
+     ]
+    },
+    "inputs": [
+     {
+      "name": "Picture of the object",
+      "type": "IMAGE",
+      "linkIds": [
+       2,
+       3
+      ],
+      "label": "Picture of the object",
+      "id": "2029a924-aa55-568c-8375-c71cb2db07aa"
+     },
+     {
+      "name": "TRELLIS.2 model",
+      "type": "COMBO",
+      "linkIds": [
+       68
+      ],
+      "label": "TRELLIS.2 model",
+      "id": "37a01f1b-4e60-55b4-b777-cfcbd8e26ec7"
+     },
+     {
+      "name": "Triangles",
+      "type": "INT",
+      "linkIds": [
+       69
+      ],
+      "label": "Triangles",
+      "id": "3f23491e-336f-5825-9732-f10439a993e2"
+     },
+     {
+      "name": "Texture size",
+      "type": "INT",
+      "linkIds": [
+       70
+      ],
+      "label": "Texture size",
+      "id": "acd32bce-22a9-5a91-a1b7-ca8196f2337e"
+     },
+     {
+      "name": "seed",
+      "type": "INT",
+      "linkIds": [
+       71,
+       72,
+       73,
+       74
+      ],
+      "label": "seed",
+      "id": "41a7a858-cbd9-5e53-8276-c65c2068bc27"
+     }
+    ],
+    "outputs": [],
+    "widgets": [],
+    "nodes": [
+     {
+      "id": 1,
+      "type": "UNETLoader",
+      "pos": [
+       0,
+       0
+      ],
+      "size": [
+       340,
+       140
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "unet_name",
+        "type": "COMBO",
+        "widget": {
+         "name": "unet_name"
+        },
+        "link": 68
+       }
+      ],
+      "outputs": [
+       {
+        "name": "MODEL",
+        "type": "MODEL",
+        "links": [
+         7,
+         16,
+         38
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "UNETLoader",
+       "models": [
+        {
+         "name": "trellis_2_int8_convrot.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/TRELLIS.2/resolve/main/diffusion_models/trellis_2_int8_convrot.safetensors",
+         "directory": "diffusion_models"
+        }
+       ]
+      },
+      "widgets_values": [
+       "trellis_2_int8_convrot.safetensors",
+       "default"
+      ],
+      "title": "TRELLIS.2 model"
+     },
+     {
+      "id": 2,
+      "type": "CLIPVisionLoader",
+      "pos": [
+       0,
+       190
+      ],
+      "size": [
+       340,
+       108
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+       {
+        "name": "CLIP_VISION",
+        "type": "CLIP_VISION",
+        "links": [
+         5
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "CLIPVisionLoader",
+       "models": [
+        {
+         "name": "dino_v3_L_naf_fp32.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/Pixal3D/resolve/main/clip_vision/dino_v3_L_naf_fp32.safetensors",
+         "directory": "clip_vision"
+        }
+       ]
+      },
+      "widgets_values": [
+       "dino_v3_L_naf_fp32.safetensors"
+      ]
+     },
+     {
+      "id": 3,
+      "type": "VAELoader",
+      "pos": [
+       0,
+       348
+      ],
+      "size": [
+       340,
+       108
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+       {
+        "name": "VAE",
+        "type": "VAE",
+        "links": [
+         15,
+         28,
+         34
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "VAELoader",
+       "models": [
+        {
+         "name": "trellis_2_shape_vae_bf16.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/Pixal3D/resolve/main/vae/trellis_2_shape_vae_bf16.safetensors",
+         "directory": "vae"
+        }
+       ]
+      },
+      "widgets_values": [
+       "trellis_2_shape_vae_bf16.safetensors"
+      ],
+      "title": "Shape VAE"
+     },
+     {
+      "id": 4,
+      "type": "VAELoader",
+      "pos": [
+       0,
+       506
+      ],
+      "size": [
+       340,
+       108
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+       {
+        "name": "VAE",
+        "type": "VAE",
+        "links": [
+         43
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "VAELoader",
+       "models": [
+        {
+         "name": "trellis_2_texture_vae_bf16.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/Pixal3D/resolve/main/vae/trellis_2_texture_vae_bf16.safetensors",
+         "directory": "vae"
+        }
+       ]
+      },
+      "widgets_values": [
+       "trellis_2_texture_vae_bf16.safetensors"
+      ],
+      "title": "Texture VAE"
+     },
+     {
+      "id": 6,
+      "type": "LoadBackgroundRemovalModel",
+      "pos": [
+       480,
+       184
+      ],
+      "size": [
+       340,
+       108
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+       {
+        "name": "bg_model",
+        "type": "BACKGROUND_REMOVAL",
+        "links": [
+         1
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "LoadBackgroundRemovalModel",
+       "models": [
+        {
+         "name": "birefnet.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/BiRefNet/resolve/main/background_removal/birefnet.safetensors",
+         "directory": "background_removal"
+        }
+       ]
+      },
+      "widgets_values": [
+       "birefnet.safetensors"
+      ]
+     },
+     {
+      "id": 13,
+      "type": "EmptyTrellis2LatentStructure",
+      "pos": [
+       2160,
+       0
+      ],
+      "size": [
+       340,
+       108
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+       {
+        "name": "LATENT",
+        "type": "LATENT",
+        "links": [
+         13
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "EmptyTrellis2LatentStructure"
+      },
+      "widgets_values": [
+       1
+      ]
+     },
+     {
+      "id": 27,
+      "type": "PrimitiveInt",
+      "pos": [
+       8800,
+       0
+      ],
+      "size": [
+       340,
+       108
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "value",
+        "type": "INT",
+        "widget": {
+         "name": "value"
+        },
+        "link": 69
+       }
+      ],
+      "outputs": [
+       {
+        "name": "INT",
+        "type": "INT",
+        "links": [
+         47
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "PrimitiveInt"
+      },
+      "widgets_values": [
+       700000,
+       "fixed"
+      ],
+      "title": "Triangles"
+     },
+     {
+      "id": 30,
+      "type": "PrimitiveInt",
+      "pos": [
+       10480,
+       0
+      ],
+      "size": [
+       340,
+       108
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "value",
+        "type": "INT",
+        "widget": {
+         "name": "value"
+        },
+        "link": 70
+       }
+      ],
+      "outputs": [
+       {
+        "name": "INT",
+        "type": "INT",
+        "links": [
+         50,
+         53
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "PrimitiveInt"
+      },
+      "widgets_values": [
+       4096,
+       "fixed"
+      ],
+      "title": "Texture size"
+     },
+     {
+      "id": 7,
+      "type": "RemoveBackground",
+      "pos": [
+       880,
+       0
+      ],
+      "size": [
+       340,
+       118
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "bg_removal_model",
+        "type": "BACKGROUND_REMOVAL",
+        "link": 1
+       },
+       {
+        "name": "image",
+        "type": "IMAGE",
+        "link": 2
+       }
+      ],
+      "outputs": [
+       {
+        "name": "mask",
+        "type": "MASK",
+        "links": [
+         4
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "RemoveBackground"
+      },
+      "widgets_values": [],
+      "title": "The object alone"
+     },
+     {
+      "id": 10,
+      "type": "CFGOverride",
+      "pos": [
+       2560,
+       0
+      ],
+      "size": [
+       340,
+       172
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 7
+       }
+      ],
+      "outputs": [
+       {
+        "name": "MODEL",
+        "type": "MODEL",
+        "links": [
+         8
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "CFGOverride"
+      },
+      "widgets_values": [
+       1,
+       0.667,
+       1
+      ]
+     },
+     {
+      "id": 16,
+      "type": "CFGOverride",
+      "pos": [
+       4640,
+       0
+      ],
+      "size": [
+       340,
+       172
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 16
+       }
+      ],
+      "outputs": [
+       {
+        "name": "MODEL",
+        "type": "MODEL",
+        "links": [
+         17
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "CFGOverride"
+      },
+      "widgets_values": [
+       1,
+       0.769,
+       1
+      ]
+     },
+     {
+      "id": 8,
+      "type": "ImageCropToMask",
+      "pos": [
+       1280,
+       0
+      ],
+      "size": [
+       340,
+       262
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "images",
+        "type": "IMAGE",
+        "link": 3
+       },
+       {
+        "name": "masks",
+        "type": "MASK",
+        "link": 4
+       }
+      ],
+      "outputs": [
+       {
+        "name": "images",
+        "type": "IMAGE",
+        "links": [
+         6
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "ImageCropToMask"
+      },
+      "widgets_values": [
+       1024,
+       1024,
+       1.1,
+       0,
+       "#000000"
+      ],
+      "title": "The object, centred"
+     },
+     {
+      "id": 11,
+      "type": "RescaleCFG",
+      "pos": [
+       2960,
+       0
+      ],
+      "size": [
+       340,
+       118
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 8
+       }
+      ],
+      "outputs": [
+       {
+        "name": "MODEL",
+        "type": "MODEL",
+        "links": [
+         9
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "RescaleCFG"
+      },
+      "widgets_values": [
+       0.7
+      ]
+     },
+     {
+      "id": 17,
+      "type": "RescaleCFG",
+      "pos": [
+       5040,
+       0
+      ],
+      "size": [
+       340,
+       118
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 17
+       }
+      ],
+      "outputs": [
+       {
+        "name": "MODEL",
+        "type": "MODEL",
+        "links": [
+         21,
+         29
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "RescaleCFG"
+      },
+      "widgets_values": [
+       0.5
+      ]
+     },
+     {
+      "id": 9,
+      "type": "Trellis2Conditioning",
+      "pos": [
+       1680,
+       0
+      ],
+      "size": [
+       340,
+       142
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "clip_vision_model",
+        "type": "CLIP_VISION",
+        "link": 5
+       },
+       {
+        "name": "image",
+        "type": "IMAGE",
+        "link": 6
+       }
+      ],
+      "outputs": [
+       {
+        "name": "positive",
+        "type": "CONDITIONING",
+        "links": [
+         11,
+         18
+        ],
+        "slot_index": 0
+       },
+       {
+        "name": "negative",
+        "type": "CONDITIONING",
+        "links": [
+         12,
+         19
+        ],
+        "slot_index": 1
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "Trellis2Conditioning"
+      },
+      "widgets_values": []
+     },
+     {
+      "id": 12,
+      "type": "ModelSamplingSD3",
+      "pos": [
+       3360,
+       0
+      ],
+      "size": [
+       340,
+       118
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 9
+       }
+      ],
+      "outputs": [
+       {
+        "name": "MODEL",
+        "type": "MODEL",
+        "links": [
+         10
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "ModelSamplingSD3"
+      },
+      "widgets_values": [
+       5
+      ]
+     },
+     {
+      "id": 14,
+      "type": "KSampler",
+      "pos": [
+       3760,
+       0
+      ],
+      "size": [
+       340,
+       346
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 10
+       },
+       {
+        "name": "positive",
+        "type": "CONDITIONING",
+        "link": 11
+       },
+       {
+        "name": "negative",
+        "type": "CONDITIONING",
+        "link": 12
+       },
+       {
+        "name": "latent_image",
+        "type": "LATENT",
+        "link": 13
+       },
+       {
+        "name": "seed",
+        "type": "INT",
+        "widget": {
+         "name": "seed"
+        },
+        "link": 71
+       }
+      ],
+      "outputs": [
+       {
+        "name": "LATENT",
+        "type": "LATENT",
+        "links": [
+         14
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "KSampler"
+      },
+      "widgets_values": [
+       0,
+       "randomize",
+       12,
+       7.5,
+       "euler",
+       "normal",
+       1.0
+      ]
+     },
+     {
+      "id": 15,
+      "type": "VaeDecodeStructureTrellis2",
+      "pos": [
+       4160,
+       0
+      ],
+      "size": [
+       340,
+       142
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "samples",
+        "type": "LATENT",
+        "link": 14
+       },
+       {
+        "name": "vae",
+        "type": "VAE",
+        "link": 15
+       }
+      ],
+      "outputs": [
+       {
+        "name": "voxel",
+        "type": "VOXEL",
+        "links": [
+         20
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "VaeDecodeStructureTrellis2"
+      },
+      "widgets_values": [
+       "32"
+      ]
+     },
+     {
+      "id": 18,
+      "type": "Trellis2ShapeStage",
+      "pos": [
+       5440,
+       0
+      ],
+      "size": [
+       340,
+       190
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "positive",
+        "type": "CONDITIONING",
+        "link": 18
+       },
+       {
+        "name": "negative",
+        "type": "CONDITIONING",
+        "link": 19
+       },
+       {
+        "name": "voxel",
+        "type": "VOXEL",
+        "link": 20
+       }
+      ],
+      "outputs": [
+       {
+        "name": "positive",
+        "type": "CONDITIONING",
+        "links": [
+         22,
+         25
+        ],
+        "slot_index": 0
+       },
+       {
+        "name": "negative",
+        "type": "CONDITIONING",
+        "links": [
+         23,
+         26
+        ],
+        "slot_index": 1
+       },
+       {
+        "name": "LATENT",
+        "type": "LATENT",
+        "links": [
+         24
+        ],
+        "slot_index": 2
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "Trellis2ShapeStage"
+      },
+      "widgets_values": []
+     },
+     {
+      "id": 19,
+      "type": "KSampler",
+      "pos": [
+       5840,
+       0
+      ],
+      "size": [
+       340,
+       346
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 21
+       },
+       {
+        "name": "positive",
+        "type": "CONDITIONING",
+        "link": 22
+       },
+       {
+        "name": "negative",
+        "type": "CONDITIONING",
+        "link": 23
+       },
+       {
+        "name": "latent_image",
+        "type": "LATENT",
+        "link": 24
+       },
+       {
+        "name": "seed",
+        "type": "INT",
+        "widget": {
+         "name": "seed"
+        },
+        "link": 72
+       }
+      ],
+      "outputs": [
+       {
+        "name": "LATENT",
+        "type": "LATENT",
+        "links": [
+         27
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "KSampler"
+      },
+      "widgets_values": [
+       0,
+       "randomize",
+       20,
+       7.5,
+       "euler",
+       "normal",
+       1.0
+      ],
+      "title": "Shape"
+     },
+     {
+      "id": 20,
+      "type": "Trellis2UpsampleStage",
+      "pos": [
+       6240,
+       0
+      ],
+      "size": [
+       340,
+       238
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "positive",
+        "type": "CONDITIONING",
+        "link": 25
+       },
+       {
+        "name": "negative",
+        "type": "CONDITIONING",
+        "link": 26
+       },
+       {
+        "name": "shape_latent",
+        "type": "LATENT",
+        "link": 27
+       },
+       {
+        "name": "vae",
+        "type": "VAE",
+        "link": 28
+       }
+      ],
+      "outputs": [
+       {
+        "name": "positive",
+        "type": "CONDITIONING",
+        "links": [
+         30,
+         35
+        ],
+        "slot_index": 0
+       },
+       {
+        "name": "negative",
+        "type": "CONDITIONING",
+        "links": [
+         31,
+         36
+        ],
+        "slot_index": 1
+       },
+       {
+        "name": "LATENT",
+        "type": "LATENT",
+        "links": [
+         32
+        ],
+        "slot_index": 2
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "Trellis2UpsampleStage"
+      },
+      "widgets_values": [
+       1536
+      ]
+     },
+     {
+      "id": 21,
+      "type": "KSampler",
+      "pos": [
+       6640,
+       0
+      ],
+      "size": [
+       340,
+       346
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 29
+       },
+       {
+        "name": "positive",
+        "type": "CONDITIONING",
+        "link": 30
+       },
+       {
+        "name": "negative",
+        "type": "CONDITIONING",
+        "link": 31
+       },
+       {
+        "name": "latent_image",
+        "type": "LATENT",
+        "link": 32
+       },
+       {
+        "name": "seed",
+        "type": "INT",
+        "widget": {
+         "name": "seed"
+        },
+        "link": 73
+       }
+      ],
+      "outputs": [
+       {
+        "name": "LATENT",
+        "type": "LATENT",
+        "links": [
+         33,
+         37
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "KSampler"
+      },
+      "widgets_values": [
+       0,
+       "randomize",
+       12,
+       7.5,
+       "euler",
+       "simple",
+       1.0
+      ],
+      "title": "Shape, finer"
+     },
+     {
+      "id": 22,
+      "type": "VaeDecodeShapeTrellis",
+      "pos": [
+       7040,
+       0
+      ],
+      "size": [
+       340,
+       142
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "samples",
+        "type": "LATENT",
+        "link": 33
+       },
+       {
+        "name": "vae",
+        "type": "VAE",
+        "link": 34
+       }
+      ],
+      "outputs": [
+       {
+        "name": "mesh",
+        "type": "MESH",
+        "links": [
+         45,
+         54
+        ],
+        "slot_index": 0
+       },
+       {
+        "name": "shape_subdivides",
+        "type": "SHAPE_SUBDIVIDES",
+        "links": [
+         44
+        ],
+        "slot_index": 1
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "VaeDecodeShapeTrellis"
+      },
+      "widgets_values": []
+     },
+     {
+      "id": 23,
+      "type": "Trellis2TextureStage",
+      "pos": [
+       7520,
+       0
+      ],
+      "size": [
+       340,
+       190
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "positive",
+        "type": "CONDITIONING",
+        "link": 35
+       },
+       {
+        "name": "negative",
+        "type": "CONDITIONING",
+        "link": 36
+       },
+       {
+        "name": "shape_latent",
+        "type": "LATENT",
+        "link": 37
+       }
+      ],
+      "outputs": [
+       {
+        "name": "positive",
+        "type": "CONDITIONING",
+        "links": [
+         39
+        ],
+        "slot_index": 0
+       },
+       {
+        "name": "negative",
+        "type": "CONDITIONING",
+        "links": [
+         40
+        ],
+        "slot_index": 1
+       },
+       {
+        "name": "LATENT",
+        "type": "LATENT",
+        "links": [
+         41
+        ],
+        "slot_index": 2
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "Trellis2TextureStage"
+      },
+      "widgets_values": []
+     },
+     {
+      "id": 24,
+      "type": "KSampler",
+      "pos": [
+       7920,
+       0
+      ],
+      "size": [
+       340,
+       346
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 38
+       },
+       {
+        "name": "positive",
+        "type": "CONDITIONING",
+        "link": 39
+       },
+       {
+        "name": "negative",
+        "type": "CONDITIONING",
+        "link": 40
+       },
+       {
+        "name": "latent_image",
+        "type": "LATENT",
+        "link": 41
+       },
+       {
+        "name": "seed",
+        "type": "INT",
+        "widget": {
+         "name": "seed"
+        },
+        "link": 74
+       }
+      ],
+      "outputs": [
+       {
+        "name": "LATENT",
+        "type": "LATENT",
+        "links": [
+         42
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "KSampler"
+      },
+      "widgets_values": [
+       0,
+       "randomize",
+       12,
+       1.0,
+       "euler",
+       "normal",
+       1.0
+      ],
+      "title": "Colours"
+     },
+     {
+      "id": 26,
+      "type": "RemeshMesh",
+      "pos": [
+       9200,
+       0
+      ],
+      "size": [
+       340,
+       428
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "mesh",
+        "type": "MESH",
+        "link": 45
+       }
+      ],
+      "outputs": [
+       {
+        "name": "mesh",
+        "type": "MESH",
+        "links": [
+         46,
+         56,
+         58
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "RemeshMesh"
+      },
+      "widgets_values": [
+       768,
+       "solid",
+       20.0,
+       false,
+       1.0,
+       0.0,
+       false,
+       20,
+       0.01,
+       20000000
+      ],
+      "title": "One closed surface"
+     },
+     {
+      "id": 25,
+      "type": "VaeDecodeTextureTrellis",
+      "pos": [
+       8320,
+       0
+      ],
+      "size": [
+       340,
+       142
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "samples",
+        "type": "LATENT",
+        "link": 42
+       },
+       {
+        "name": "vae",
+        "type": "VAE",
+        "link": 43
+       },
+       {
+        "name": "shape_subdivides",
+        "type": "SHAPE_SUBDIVIDES",
+        "link": 44
+       }
+      ],
+      "outputs": [
+       {
+        "name": "voxel_colors",
+        "type": "VOXEL",
+        "links": [
+         52
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "VaeDecodeTextureTrellis"
+      },
+      "widgets_values": []
+     },
+     {
+      "id": 28,
+      "type": "DecimateMesh",
+      "pos": [
+       9600,
+       0
+      ],
+      "size": [
+       340,
+       142
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "mesh",
+        "type": "MESH",
+        "link": 46
+       },
+       {
+        "name": "target_face_count",
+        "type": "INT",
+        "link": 47,
+        "widget": {
+         "name": "target_face_count"
+        }
+       }
+      ],
+      "outputs": [
+       {
+        "name": "mesh",
+        "type": "MESH",
+        "links": [
+         48
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "DecimateMesh"
+      },
+      "widgets_values": [
+       200000,
+       "midpoint"
+      ],
+      "title": "Fewer triangles"
+     },
+     {
+      "id": 29,
+      "type": "MeshSmoothNormals",
+      "pos": [
+       10000,
+       0
+      ],
+      "size": [
+       340,
+       118
+      ],
+      "flags": {},
+      "order": 13,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "mesh",
+        "type": "MESH",
+        "link": 48
+       }
+      ],
+      "outputs": [
+       {
+        "name": "mesh",
+        "type": "MESH",
+        "links": [
+         49
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "MeshSmoothNormals"
+      },
+      "widgets_values": [
+       180
+      ]
+     },
+     {
+      "id": 31,
+      "type": "UnwrapMesh",
+      "pos": [
+       10880,
+       0
+      ],
+      "size": [
+       340,
+       204
+      ],
+      "flags": {},
+      "order": 14,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "mesh",
+        "type": "MESH",
+        "link": 49
+       },
+       {
+        "name": "resolution",
+        "type": "INT",
+        "link": 50,
+        "widget": {
+         "name": "resolution"
+        }
+       }
+      ],
+      "outputs": [
+       {
+        "name": "mesh",
+        "type": "MESH",
+        "links": [
+         51,
+         55,
+         57,
+         59
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "UnwrapMesh"
+      },
+      "widgets_values": [
+       "pec",
+       1024,
+       1,
+       0.0002
+      ],
+      "title": "The surface laid flat"
+     },
+     {
+      "id": 32,
+      "type": "BakeTextureFromVoxel",
+      "pos": [
+       11280,
+       0
+      ],
+      "size": [
+       340,
+       214
+      ],
+      "flags": {},
+      "order": 15,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "mesh",
+        "type": "MESH",
+        "link": 51
+       },
+       {
+        "name": "voxel_colors",
+        "type": "VOXEL",
+        "link": 52
+       },
+       {
+        "name": "texture_size",
+        "type": "INT",
+        "link": 53,
+        "widget": {
+         "name": "texture_size"
+        }
+       },
+       {
+        "name": "reference_mesh",
+        "type": "MESH",
+        "link": 54
+       }
+      ],
+      "outputs": [
+       {
+        "name": "base_color",
+        "type": "IMAGE",
+        "links": [
+         60
+        ],
+        "slot_index": 0
+       },
+       {
+        "name": "metallic",
+        "type": "IMAGE",
+        "links": [
+         61
+        ],
+        "slot_index": 1
+       },
+       {
+        "name": "roughness",
+        "type": "IMAGE",
+        "links": [
+         62
+        ],
+        "slot_index": 2
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "BakeTextureFromVoxel"
+      },
+      "widgets_values": [
+       2048
+      ]
+     },
+     {
+      "id": 33,
+      "type": "BakeNormalMapFromMesh",
+      "pos": [
+       11280,
+       264
+      ],
+      "size": [
+       340,
+       198
+      ],
+      "flags": {},
+      "order": 15,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "low_poly",
+        "type": "MESH",
+        "link": 55
+       },
+       {
+        "name": "high_poly",
+        "type": "MESH",
+        "link": 56
+       }
+      ],
+      "outputs": [
+       {
+        "name": "normal_map",
+        "type": "IMAGE",
+        "links": [
+         64
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "BakeNormalMapFromMesh"
+      },
+      "widgets_values": [
+       2048,
+       0.05,
+       true
+      ]
+     },
+     {
+      "id": 34,
+      "type": "BakeAmbientOcclusion",
+      "pos": [
+       11280,
+       512
+      ],
+      "size": [
+       340,
+       262
+      ],
+      "flags": {},
+      "order": 15,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "low_poly",
+        "type": "MESH",
+        "link": 57
+       },
+       {
+        "name": "high_poly",
+        "type": "MESH",
+        "link": 58
+       }
+      ],
+      "outputs": [
+       {
+        "name": "occlusion",
+        "type": "IMAGE",
+        "links": [
+         63
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "BakeAmbientOcclusion"
+      },
+      "widgets_values": [
+       1024,
+       64,
+       0.71,
+       1.0,
+       0.01
+      ]
+     },
+     {
+      "id": 35,
+      "type": "ApplyTextureToMesh",
+      "pos": [
+       11680,
+       0
+      ],
+      "size": [
+       340,
+       214
+      ],
+      "flags": {},
+      "order": 16,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "mesh",
+        "type": "MESH",
+        "link": 59
+       },
+       {
+        "name": "base_color",
+        "type": "IMAGE",
+        "link": 60
+       },
+       {
+        "name": "metallic",
+        "type": "IMAGE",
+        "link": 61
+       },
+       {
+        "name": "roughness",
+        "type": "IMAGE",
+        "link": 62
+       },
+       {
+        "name": "occlusion",
+        "type": "IMAGE",
+        "link": 63
+       },
+       {
+        "name": "normal_map",
+        "type": "IMAGE",
+        "link": 64
+       }
+      ],
+      "outputs": [
+       {
+        "name": "mesh",
+        "type": "MESH",
+        "links": [
+         65
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "ApplyTextureToMesh"
+      },
+      "widgets_values": []
+     },
+     {
+      "id": 36,
+      "type": "MeshSmoothNormals",
+      "pos": [
+       12080,
+       0
+      ],
+      "size": [
+       340,
+       118
+      ],
+      "flags": {},
+      "order": 17,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "mesh",
+        "type": "MESH",
+        "link": 65
+       }
+      ],
+      "outputs": [
+       {
+        "name": "mesh",
+        "type": "MESH",
+        "links": [
+         66
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "MeshSmoothNormals"
+      },
+      "widgets_values": [
+       180
+      ]
+     },
+     {
+      "id": 37,
+      "type": "SaveGLB",
+      "pos": [
+       12560,
+       0
+      ],
+      "size": [
+       340,
+       140
+      ],
+      "flags": {},
+      "order": 18,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "mesh",
+        "type": "MESH,FILE_3D_GLB,FILE_3D_GLTF,FILE_3D_OBJ,FILE_3D_FBX,FILE_3D_STL,FILE_3D_USDZ,FILE_3D_PLY,FILE_3D_SPLAT,FILE_3D_SPZ,FILE_3D_KSPLAT,FILE_3D_SPLAT_ANY,FILE_3D_POINT_CLOUD_ANY,FILE_3D",
+        "link": 66
+       }
+      ],
+      "outputs": [],
+      "properties": {
+       "Node name for S&R": "SaveGLB"
+      },
+      "widgets_values": [
+       "ComfyShelf",
+       ""
+      ]
+     }
+    ],
+    "groups": [
+     {
+      "title": "Models",
+      "bounding": [
+       -30,
+       -70,
+       400,
+       724
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Picture",
+      "bounding": [
+       450,
+       -70,
+       1600,
+       402
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Where it is",
+      "bounding": [
+       2130,
+       -70,
+       2400,
+       456
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Shape",
+      "bounding": [
+       4610,
+       -70,
+       2800,
+       456
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Colours",
+      "bounding": [
+       7490,
+       -70,
+       1200,
+       456
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Surface",
+      "bounding": [
+       8770,
+       -70,
+       1600,
+       538
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Textures",
+      "bounding": [
+       10450,
+       -70,
+       2000,
+       884
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Save",
+      "bounding": [
+       12530,
+       -70,
+       400,
+       250
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     }
+    ],
+    "links": [
+     {
+      "id": 1,
+      "origin_id": 6,
+      "origin_slot": 0,
+      "target_id": 7,
+      "target_slot": 0,
+      "type": "BACKGROUND_REMOVAL"
+     },
+     {
+      "id": 2,
+      "origin_id": -10,
+      "origin_slot": 0,
+      "target_id": 7,
+      "target_slot": 1,
+      "type": "IMAGE"
+     },
+     {
+      "id": 3,
+      "origin_id": -10,
+      "origin_slot": 0,
+      "target_id": 8,
+      "target_slot": 0,
+      "type": "IMAGE"
+     },
+     {
+      "id": 4,
+      "origin_id": 7,
+      "origin_slot": 0,
+      "target_id": 8,
+      "target_slot": 1,
+      "type": "MASK"
+     },
+     {
+      "id": 5,
+      "origin_id": 2,
+      "origin_slot": 0,
+      "target_id": 9,
+      "target_slot": 0,
+      "type": "CLIP_VISION"
+     },
+     {
+      "id": 6,
+      "origin_id": 8,
+      "origin_slot": 0,
+      "target_id": 9,
+      "target_slot": 1,
+      "type": "IMAGE"
+     },
+     {
+      "id": 7,
+      "origin_id": 1,
+      "origin_slot": 0,
+      "target_id": 10,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 8,
+      "origin_id": 10,
+      "origin_slot": 0,
+      "target_id": 11,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 9,
+      "origin_id": 11,
+      "origin_slot": 0,
+      "target_id": 12,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 10,
+      "origin_id": 12,
+      "origin_slot": 0,
+      "target_id": 14,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 11,
+      "origin_id": 9,
+      "origin_slot": 0,
+      "target_id": 14,
+      "target_slot": 1,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 12,
+      "origin_id": 9,
+      "origin_slot": 1,
+      "target_id": 14,
+      "target_slot": 2,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 13,
+      "origin_id": 13,
+      "origin_slot": 0,
+      "target_id": 14,
+      "target_slot": 3,
+      "type": "LATENT"
+     },
+     {
+      "id": 14,
+      "origin_id": 14,
+      "origin_slot": 0,
+      "target_id": 15,
+      "target_slot": 0,
+      "type": "LATENT"
+     },
+     {
+      "id": 15,
+      "origin_id": 3,
+      "origin_slot": 0,
+      "target_id": 15,
+      "target_slot": 1,
+      "type": "VAE"
+     },
+     {
+      "id": 16,
+      "origin_id": 1,
+      "origin_slot": 0,
+      "target_id": 16,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 17,
+      "origin_id": 16,
+      "origin_slot": 0,
+      "target_id": 17,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 18,
+      "origin_id": 9,
+      "origin_slot": 0,
+      "target_id": 18,
+      "target_slot": 0,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 19,
+      "origin_id": 9,
+      "origin_slot": 1,
+      "target_id": 18,
+      "target_slot": 1,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 20,
+      "origin_id": 15,
+      "origin_slot": 0,
+      "target_id": 18,
+      "target_slot": 2,
+      "type": "VOXEL"
+     },
+     {
+      "id": 21,
+      "origin_id": 17,
+      "origin_slot": 0,
+      "target_id": 19,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 22,
+      "origin_id": 18,
+      "origin_slot": 0,
+      "target_id": 19,
+      "target_slot": 1,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 23,
+      "origin_id": 18,
+      "origin_slot": 1,
+      "target_id": 19,
+      "target_slot": 2,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 24,
+      "origin_id": 18,
+      "origin_slot": 2,
+      "target_id": 19,
+      "target_slot": 3,
+      "type": "LATENT"
+     },
+     {
+      "id": 25,
+      "origin_id": 18,
+      "origin_slot": 0,
+      "target_id": 20,
+      "target_slot": 0,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 26,
+      "origin_id": 18,
+      "origin_slot": 1,
+      "target_id": 20,
+      "target_slot": 1,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 27,
+      "origin_id": 19,
+      "origin_slot": 0,
+      "target_id": 20,
+      "target_slot": 2,
+      "type": "LATENT"
+     },
+     {
+      "id": 28,
+      "origin_id": 3,
+      "origin_slot": 0,
+      "target_id": 20,
+      "target_slot": 3,
+      "type": "VAE"
+     },
+     {
+      "id": 29,
+      "origin_id": 17,
+      "origin_slot": 0,
+      "target_id": 21,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 30,
+      "origin_id": 20,
+      "origin_slot": 0,
+      "target_id": 21,
+      "target_slot": 1,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 31,
+      "origin_id": 20,
+      "origin_slot": 1,
+      "target_id": 21,
+      "target_slot": 2,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 32,
+      "origin_id": 20,
+      "origin_slot": 2,
+      "target_id": 21,
+      "target_slot": 3,
+      "type": "LATENT"
+     },
+     {
+      "id": 33,
+      "origin_id": 21,
+      "origin_slot": 0,
+      "target_id": 22,
+      "target_slot": 0,
+      "type": "LATENT"
+     },
+     {
+      "id": 34,
+      "origin_id": 3,
+      "origin_slot": 0,
+      "target_id": 22,
+      "target_slot": 1,
+      "type": "VAE"
+     },
+     {
+      "id": 35,
+      "origin_id": 20,
+      "origin_slot": 0,
+      "target_id": 23,
+      "target_slot": 0,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 36,
+      "origin_id": 20,
+      "origin_slot": 1,
+      "target_id": 23,
+      "target_slot": 1,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 37,
+      "origin_id": 21,
+      "origin_slot": 0,
+      "target_id": 23,
+      "target_slot": 2,
+      "type": "LATENT"
+     },
+     {
+      "id": 38,
+      "origin_id": 1,
+      "origin_slot": 0,
+      "target_id": 24,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 39,
+      "origin_id": 23,
+      "origin_slot": 0,
+      "target_id": 24,
+      "target_slot": 1,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 40,
+      "origin_id": 23,
+      "origin_slot": 1,
+      "target_id": 24,
+      "target_slot": 2,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 41,
+      "origin_id": 23,
+      "origin_slot": 2,
+      "target_id": 24,
+      "target_slot": 3,
+      "type": "LATENT"
+     },
+     {
+      "id": 42,
+      "origin_id": 24,
+      "origin_slot": 0,
+      "target_id": 25,
+      "target_slot": 0,
+      "type": "LATENT"
+     },
+     {
+      "id": 43,
+      "origin_id": 4,
+      "origin_slot": 0,
+      "target_id": 25,
+      "target_slot": 1,
+      "type": "VAE"
+     },
+     {
+      "id": 44,
+      "origin_id": 22,
+      "origin_slot": 1,
+      "target_id": 25,
+      "target_slot": 2,
+      "type": "SHAPE_SUBDIVIDES"
+     },
+     {
+      "id": 45,
+      "origin_id": 22,
+      "origin_slot": 0,
+      "target_id": 26,
+      "target_slot": 0,
+      "type": "MESH"
+     },
+     {
+      "id": 46,
+      "origin_id": 26,
+      "origin_slot": 0,
+      "target_id": 28,
+      "target_slot": 0,
+      "type": "MESH"
+     },
+     {
+      "id": 47,
+      "origin_id": 27,
+      "origin_slot": 0,
+      "target_id": 28,
+      "target_slot": 1,
+      "type": "INT"
+     },
+     {
+      "id": 48,
+      "origin_id": 28,
+      "origin_slot": 0,
+      "target_id": 29,
+      "target_slot": 0,
+      "type": "MESH"
+     },
+     {
+      "id": 49,
+      "origin_id": 29,
+      "origin_slot": 0,
+      "target_id": 31,
+      "target_slot": 0,
+      "type": "MESH"
+     },
+     {
+      "id": 50,
+      "origin_id": 30,
+      "origin_slot": 0,
+      "target_id": 31,
+      "target_slot": 1,
+      "type": "INT"
+     },
+     {
+      "id": 51,
+      "origin_id": 31,
+      "origin_slot": 0,
+      "target_id": 32,
+      "target_slot": 0,
+      "type": "MESH"
+     },
+     {
+      "id": 52,
+      "origin_id": 25,
+      "origin_slot": 0,
+      "target_id": 32,
+      "target_slot": 1,
+      "type": "VOXEL"
+     },
+     {
+      "id": 53,
+      "origin_id": 30,
+      "origin_slot": 0,
+      "target_id": 32,
+      "target_slot": 2,
+      "type": "INT"
+     },
+     {
+      "id": 54,
+      "origin_id": 22,
+      "origin_slot": 0,
+      "target_id": 32,
+      "target_slot": 3,
+      "type": "MESH"
+     },
+     {
+      "id": 55,
+      "origin_id": 31,
+      "origin_slot": 0,
+      "target_id": 33,
+      "target_slot": 0,
+      "type": "MESH"
+     },
+     {
+      "id": 56,
+      "origin_id": 26,
+      "origin_slot": 0,
+      "target_id": 33,
+      "target_slot": 1,
+      "type": "MESH"
+     },
+     {
+      "id": 57,
+      "origin_id": 31,
+      "origin_slot": 0,
+      "target_id": 34,
+      "target_slot": 0,
+      "type": "MESH"
+     },
+     {
+      "id": 58,
+      "origin_id": 26,
+      "origin_slot": 0,
+      "target_id": 34,
+      "target_slot": 1,
+      "type": "MESH"
+     },
+     {
+      "id": 59,
+      "origin_id": 31,
+      "origin_slot": 0,
+      "target_id": 35,
+      "target_slot": 0,
+      "type": "MESH"
+     },
+     {
+      "id": 60,
+      "origin_id": 32,
+      "origin_slot": 0,
+      "target_id": 35,
+      "target_slot": 1,
+      "type": "IMAGE"
+     },
+     {
+      "id": 61,
+      "origin_id": 32,
+      "origin_slot": 1,
+      "target_id": 35,
+      "target_slot": 2,
+      "type": "IMAGE"
+     },
+     {
+      "id": 62,
+      "origin_id": 32,
+      "origin_slot": 2,
+      "target_id": 35,
+      "target_slot": 3,
+      "type": "IMAGE"
+     },
+     {
+      "id": 63,
+      "origin_id": 34,
+      "origin_slot": 0,
+      "target_id": 35,
+      "target_slot": 4,
+      "type": "IMAGE"
+     },
+     {
+      "id": 64,
+      "origin_id": 33,
+      "origin_slot": 0,
+      "target_id": 35,
+      "target_slot": 5,
+      "type": "IMAGE"
+     },
+     {
+      "id": 65,
+      "origin_id": 35,
+      "origin_slot": 0,
+      "target_id": 36,
+      "target_slot": 0,
+      "type": "MESH"
+     },
+     {
+      "id": 66,
+      "origin_id": 36,
+      "origin_slot": 0,
+      "target_id": 37,
+      "target_slot": 0,
+      "type": "MESH"
+     },
+     {
+      "id": 68,
+      "origin_id": -10,
+      "origin_slot": 1,
+      "target_id": 1,
+      "target_slot": 0,
+      "type": "COMBO"
+     },
+     {
+      "id": 69,
+      "origin_id": -10,
+      "origin_slot": 2,
+      "target_id": 27,
+      "target_slot": 0,
+      "type": "INT"
+     },
+     {
+      "id": 70,
+      "origin_id": -10,
+      "origin_slot": 3,
+      "target_id": 30,
+      "target_slot": 0,
+      "type": "INT"
+     },
+     {
+      "id": 71,
+      "origin_id": -10,
+      "origin_slot": 4,
+      "target_id": 14,
+      "target_slot": 4,
+      "type": "INT"
+     },
+     {
+      "id": 72,
+      "origin_id": -10,
+      "origin_slot": 4,
+      "target_id": 19,
+      "target_slot": 4,
+      "type": "INT"
+     },
+     {
+      "id": 73,
+      "origin_id": -10,
+      "origin_slot": 4,
+      "target_id": 21,
+      "target_slot": 4,
+      "type": "INT"
+     },
+     {
+      "id": 74,
+      "origin_id": -10,
+      "origin_slot": 4,
+      "target_id": 24,
+      "target_slot": 4,
+      "type": "INT"
+     }
+    ],
+    "extra": {}
+   }
+  ]
+ }
+}

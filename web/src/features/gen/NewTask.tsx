@@ -366,7 +366,8 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
     </> : batch ? (p.editable ? <>
         {p.kind === 'gl' ? <>{batchPrompt('g', 'Prompt G', [3, 8])}{batchPrompt('l', 'Prompt L', [2, 6])}</> : batchPrompt('positive', tt.prompt_label ?? 'Prompt', [4, 10])}
         {p.negative_used ? batchPrompt('negative', 'Negative', [2, 6]) : <SectionTitle as="h4" aside={`Not used by ${tt.family_label}`}>Negative</SectionTitle>}
-      </> : <Text size="sm" c="dimmed" mt="sm">Each {jobs ? 'job' : 'image'} keeps its own prompt. The prompt of this workflow cannot be changed.</Text>) : !p.editable
+      </> : <Text size="sm" c="dimmed" mt="sm">{p.wordless ? WORDLESS : `Each ${jobs ? 'job' : 'image'} keeps its own prompt. The prompt of this workflow cannot be changed.`}</Text>) : p.wordless
+      ? <Text size="sm" c="dimmed" mt="sm">{WORDLESS}</Text> : !p.editable
       ? <><SectionTitle as="h4" aside="Read-only in this workflow">Prompt</SectionTitle><TextBlock>{p.positive}</TextBlock></>
       : <>
         {p.kind === 'gl' ? <>{prompt('g', 'Prompt G', [3, 8], true)}{prompt('l', 'Prompt L', [2, 6], true)}</> : prompt('positive', tt.prompt_label ?? 'Prompt', [4, 10])}
@@ -502,6 +503,9 @@ const windows = openedWindows<GenSource>('new-task');
 
 /** Closes the New task window shown (a failure inside it: its report's Close). */
 export const closeNewTask = windows.closeShown;
+
+/** In place of the prompt, for a workflow that takes none. */
+const WORDLESS = 'This workflow takes no prompt. The picture says what to make.';
 
 export function NewTask() {
   const src = useSession(x => x.gen), set = useSession(x => x.set);

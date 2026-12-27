@@ -5276,6 +5276,41 @@
     "title": "Fact",
     "type": "object"
    },
+   "Facts": {
+    "properties": {
+     "colours": {
+      "title": "Colours",
+      "type": "boolean"
+     },
+     "points": {
+      "title": "Points",
+      "type": "integer"
+     },
+     "textures": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Textures"
+     },
+     "triangles": {
+      "title": "Triangles",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "points",
+     "triangles",
+     "textures",
+     "colours"
+    ],
+    "title": "Facts",
+    "type": "object"
+   },
    "FailedDone": {
     "additionalProperties": false,
     "properties": {
@@ -6337,6 +6372,11 @@
      "starts_empty": {
       "default": false,
       "title": "Starts Empty",
+      "type": "boolean"
+     },
+     "wordless": {
+      "default": false,
+      "title": "Wordless",
       "type": "boolean"
      }
     },
@@ -28210,6 +28250,46 @@
      }
     },
     "summary": "Merge"
+   }
+  },
+  "/api/x/models3d/models/{id}": {
+   "get": {
+    "description": "What a 3D model of the gallery is made of.",
+    "operationId": "facts_api_x_models3d_models__id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Facts"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Facts"
    }
   },
   "/api/x/movies/choices": {

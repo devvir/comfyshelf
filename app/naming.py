@@ -12,7 +12,7 @@ import json
 import re
 from pathlib import Path
 
-from . import media
+from . import kinds, media
 
 SHORT = 8
 _BAD = re.compile(r'[/\\\x00-\x1f]')
@@ -100,7 +100,15 @@ HASH_LEN = 16
 
 def kind(path: Path) -> str:
     ext = path.suffix.lower()
+    mine = kinds.of(path)  # a kind an extension added is filed under its own name
+    if mine is not None and mine.owner:
+        return mine.id
     return next((k for k, exts in KINDS.items() if ext in exts), "images")
+
+
+def folders() -> tuple[str, ...]:
+    """Every folder files are filed under, by kind: those a file already in one of them need not be moved from."""
+    return tuple(dict.fromkeys(("images", *KINDS, *(k.id for k in kinds.all() if k.owner))))
 
 
 def place(root: Path, path: Path, collection: str | None) -> Path:

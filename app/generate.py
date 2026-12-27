@@ -215,7 +215,7 @@ def _same_loras(want: list[dict], have: list[dict]) -> bool:
 def _own_label(a: Anatomy) -> str | None:
     """The prompt's name when its words are a plain text that the workflow writes its prompts from (a template's
     "Your words", read by the prompt helper): typing there is not typing a prompt. None for an ordinary prompt."""
-    first = next(iter(a.text["positive"].values()), None)
+    first = next(iter((a.text["positive"] or {}).values()), None)  # (None: its prompt is no text at all: a picture, for a 3D model)
     n = a.nodes.get(first.node, {}) if first else {}
     title = ((n.get("_meta") or {}).get("title") or "").strip()
     return title if n.get("class_type", "").startswith("PrimitiveString") and title else None
@@ -244,6 +244,8 @@ def _fields(s: Source, ch: Choice) -> dict:
         "anatomy": a,
         "prompt": {"kind": "gl" if _gl(a) else "text",
                    "editable": bool(a.text["positive"]), "negative_used": bool(a.text["negative"]),
+                   # no words at all: a picture says what to make (a 3D model of what it shows)
+                   "wordless": not a.text["positive"] and comfymeta.is_link(a.positive_link) and bool(comfymeta.pictures_of(a.g, a.positive_link)),
                    "positive": pos["text"] if "text" in pos else sm["positive"], "g": pos.get("g", pos.get("text", "")), "l": pos.get("l", pos.get("text", "")),
                    "negative": neg_typed.get("text", neg_typed.get("g")) if neg_typed else (sm["negative"] or ""), "hash": sm["prompt_hash"]},
         "size": list(size), "resizable": a.size is not None,

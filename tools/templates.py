@@ -10,6 +10,9 @@ The graph is laid out for the canvas (app/canvas.to_workflow), its stages framed
 model file named in it given its download link (properties.models, as ComfyUI's own templates carry them). Each
 gets a card picture beside it (<name>.webp): its title, stages and model families.
 
+An extension of ours has its specs in extensions/<id>/template_specs/<Group>/<name>.py, named "<id>:<Group>/<name>"
+here, and built into its own templates/ folder.
+
 Node definitions come from the engine's (--comfy) or, without one, from the fixture tests read
 (tests/fixtures/engine_object_info.json.gz), so a template can be built without an engine running.
 tests/test_templates.py checks every template against those definitions."""
@@ -33,6 +36,7 @@ from app.graph import Graph, Node, Out  # noqa: E402
 
 SPECS = Path(__file__).resolve().parent / "template_specs"
 OUT = ROOT / "templates"
+EXTENSIONS = ROOT / "extensions"
 FIXTURE = ROOT / "tests" / "fixtures" / "engine_object_info.json.gz"
 HF = "https://huggingface.co"
 
@@ -45,6 +49,8 @@ MODELS: dict[str, tuple[str, str]] = {
     "4x-UltraSharp.safetensors": ("upscale_models", f"{HF}/Kim2091/UltraSharp/resolve/main/4x-UltraSharp.safetensors"),
     "face_yolov8m.pt": ("ultralytics/bbox", f"{HF}/Bingsu/adetailer/resolve/main/face_yolov8m.pt"),
     "hand_yolov8s.pt": ("ultralytics/bbox", f"{HF}/Bingsu/adetailer/resolve/main/hand_yolov8s.pt"),
+    "dino_v3_L_naf_fp32.safetensors": ("clip_vision", f"{HF}/Comfy-Org/Pixal3D/resolve/main/clip_vision/dino_v3_L_naf_fp32.safetensors"),
+    "moge_2_vitl_normal_fp16.safetensors": ("geometry_estimation", f"{HF}/Comfy-Org/MoGe/resolve/main/geometry_estimation/moge_2_vitl_normal_fp16.safetensors"),
     "birefnet.safetensors": ("background_removal", f"{HF}/Comfy-Org/BiRefNet/resolve/main/background_removal/birefnet.safetensors"),
     "qwen_image_edit_2511_fp8mixed.safetensors": ("diffusion_models", f"{HF}/Comfy-Org/Qwen-Image-Edit_ComfyUI/resolve/main/split_files/diffusion_models/qwen_image_edit_2511_fp8mixed.safetensors"),
     "qwen_2.5_vl_7b_fp8_scaled.safetensors": ("text_encoders", f"{HF}/Comfy-Org/Qwen-Image_ComfyUI/resolve/main/split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors"),
@@ -155,7 +161,8 @@ def _finish(wf: dict, defs, links: dict[str, tuple[str, str]]) -> None:
 
 def build(name: str, defs, **options) -> tuple[Path, dict]:
     """options: what the spec's build takes besides the builder (parts: how many parts a video is made in)."""
-    mod = importlib.import_module(f"tools.template_specs.{name.replace('/', '.')}")
+    theirs, _, rest = name.rpartition(":")  # "<extension>:<Group>/<name>": an extension's own
+    mod = _their_spec(theirs, rest) if theirs else importlib.import_module(f"tools.template_specs.{name.replace('/', '.')}")
     b = Builder()
     mod.build(b, **options)
     wf = canvas.to_workflow(b.g.api(), defs)
@@ -165,10 +172,20 @@ def build(name: str, defs, **options) -> tuple[Path, dict]:
     kept = [n["inputs"]["label"] for n in b.g.nodes.values() if n["class_type"] == "ShelfArtifact"]
     wf["extra"] = {"ds": {"scale": 0.6, "offset": [60, 120]}, "shelf": {**spec, "stages": b.stages, **({"artifacts": kept} if kept else {}),
                                                                    **({"spec": name} if spec.get("parts") or spec.get("choose_parts") or spec.get("together") else {})}}  # built again for each file, or for the parts chosen
-    group = name.split("/")[0].capitalize()  # the folder; the Templates window shows "_" as a space
+    group = rest.split("/")[0] if theirs else name.split("/")[0].capitalize()  # the folder; the Templates window shows "_" as a space
     if group not in PLAIN:
         wf = subgraphs.pack(wf, defs, name, spec["title"], b.stage_of)
-    return OUT / group / f"{name.split('/')[1]}.json", wf
+    return (EXTENSIONS / theirs / "templates" if theirs else OUT) / group / f"{rest.split('/')[1]}.json", wf
+
+
+def _their_spec(extension: str, rest: str):
+    """A spec kept in an extension: a module read from its file (the extension's folders are not packages of the app)."""
+    import importlib.util
+    path = EXTENSIONS / extension / "template_specs" / f"{rest}.py"
+    spec = importlib.util.spec_from_file_location(f"template_specs_{extension}_{rest.replace('/', '_')}", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
 PLAIN = {"Basics"}  # left unpacked: every node in sight, for learning how a workflow is made (and the Start page reads them)
@@ -223,7 +240,9 @@ def picture(path: Path, shelf: dict) -> None:
 
 
 def names() -> list[str]:
-    return sorted(f"{p.parent.name}/{p.stem}" for p in SPECS.glob("*/*.py") if not p.name.startswith("_"))
+    ours = sorted(f"{p.parent.name}/{p.stem}" for p in SPECS.glob("*/*.py") if not p.name.startswith("_"))
+    theirs = sorted(f"{p.parents[2].name}:{p.parent.name}/{p.stem}" for p in EXTENSIONS.glob("*/template_specs/*/*.py") if not p.name.startswith("_"))
+    return ours + theirs
 
 
 def main() -> None:

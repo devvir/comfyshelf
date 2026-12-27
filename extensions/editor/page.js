@@ -5,7 +5,7 @@ import { API, mediaFor, require__given_comfyshelf, require__given_react, require
 var import__given_react = require__given_react();
 var import__given_comfyshelf = require__given_comfyshelf();
 var import_jsx_runtime = require_jsx_runtime();
-var EditorPage = (0, import__given_react.lazy)(() => import("./chunks/EditorPage-pdduB04Y.js"));
+var EditorPage = (0, import__given_react.lazy)(() => import("./chunks/EditorPage-xz8tWwaM.js"));
 var Editor = (p) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_react.Suspense, {
 	fallback: null,
 	children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EditorPage, { ...p })

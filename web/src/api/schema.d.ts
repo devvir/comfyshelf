@@ -4488,6 +4488,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/x/models3d/models/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Facts
+         * @description What a 3D model of the gallery is made of.
+         */
+        get: operations["facts_api_x_models3d_models__id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/x/movies/choices": {
         parameters: {
             query?: never;
@@ -6897,6 +6917,17 @@ export interface components {
             /** Value */
             value: string;
         };
+        /** Facts */
+        Facts: {
+            /** Colours */
+            colours: boolean;
+            /** Points */
+            points: number;
+            /** Textures */
+            textures: number | null;
+            /** Triangles */
+            triangles: number;
+        };
         /** FailedDone */
         FailedDone: {
             /** N */
@@ -7231,6 +7262,11 @@ export interface components {
              * @default false
              */
             starts_empty?: boolean;
+            /**
+             * Wordless
+             * @default false
+             */
+            wordless?: boolean;
         };
         /** GenSetting */
         GenSetting: {
@@ -18328,6 +18364,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Merged"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    facts_api_x_models3d_models__id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Facts"];
                 };
             };
             /** @description Validation Error */

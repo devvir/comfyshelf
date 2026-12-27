@@ -18,6 +18,15 @@ const given = {
   resolveId: id => id in GIVEN ? `\0given:${id}.cjs` : null,
   load: id => id.startsWith('\0given:') ? `module.exports = window.ComfyShelf.${GIVEN[id.slice(7, -4)]};` : null,
 };
+// a package one of our extensions brings in its page code (three) is installed here, with the tools that build it: found
+// from here, since the extension's own folder has no node_modules
+const fromHere = {
+  name: 'packages-from-here', enforce: 'pre',
+  async resolveId(id, importer) {
+    if (!importer || id in GIVEN || /^[./\0]/.test(id) || !importer.startsWith(root)) return null;
+    return (await this.resolve(id, join(web, 'index.html'), { skipSelf: true })) ?? null;
+  },
+};
 // its styles, put in the page by the module itself: page.js is all there is to fetch
 const styles = {
   name: 'styles-inside', enforce: 'post',
@@ -33,12 +42,13 @@ const styles = {
 /** What an extension's page code is built into: { 'page.js': text, 'chunks/Large-1a2b3c.js': text }. */
 export async function built(id) {
   const [out] = [await build({
-    root: web, configFile: false, logLevel: 'error', mode: 'production', oxc: { jsx: { runtime: 'automatic', development: false } }, plugins: [given, styles], publicDir: false,
+    root: web, configFile: false, logLevel: 'error', mode: 'production', oxc: { jsx: { runtime: 'automatic', development: false } }, plugins: [given, fromHere, styles], publicDir: false,
     css: { modules: { generateScopedName: `${id}_[local]` } },
     resolve: { alias: {} },
     build: { write: false, minify: false, cssMinify: true, target: 'es2023', lib: { entry: join(root, id, 'page/index.tsx'), formats: ['es'], fileName: () => 'page.js' }, rolldownOptions: { output: { chunkFileNames: 'chunks/[name]-[hash].js', minifyInternalExports: false,
       // what two parts share is a part of its own: one that imported page.js would run it again (its address has its version)
-      codeSplitting: { groups: [{ name: 'shared', minShareCount: 2 }, { name: 'shared', test: /rolldown[/:]runtime/ }] } } } },
+      // (a package of others' is a part of its own too: made small below, where the extension's own code stays readable)
+      codeSplitting: { groups: [{ name: 'packages', test: /[\\/]node_modules[\\/]/, priority: 2 }, { name: 'shared', minShareCount: 2 }, { name: 'shared', test: /rolldown[/:]runtime/ }] } } } },
   })].flat();
   const parts = Object.fromEntries(out.output.filter(f => f.type === 'chunk').map(f => [f.fileName, f]));
   for (const f of Object.values(parts)) if (!f.isEntry && [...f.imports, ...f.dynamicImports].includes('page.js')) throw new Error(`${id}: ${f.fileName} imports page.js`);

@@ -55,7 +55,7 @@ def plan(sorted_dir: Path, roots: list[Path], min_age: int, ids: list[int] | Non
     if ids is not None:
         rows = c.execute(f"{cols} AND id IN ({','.join('?' * len(ids))}) ORDER BY made_at, id", ids).fetchall() if ids else []
     else:
-        filed = [f"{str(d).rstrip('/')}/{k}/%" for d in spaces.values() for k in ("images", *naming.KINDS)]
+        filed = [f"{str(d).rstrip('/')}/{k}/%" for d in spaces.values() for k in naming.folders()]
         rows = c.execute(f"{cols} AND {' AND '.join('path NOT LIKE ?' for _ in filed)} ORDER BY made_at, id", filed).fetchall()
     hidden = lambda p: p.startswith(".") and p != STAGING  # .trash and the like stay; .staging is where new files wait
     rows = [r for r in rows if any(r["path"].startswith(rs) for rs in root_strs) and not any(hidden(p) for p in Path(r["path"]).parts)]

@@ -65,6 +65,7 @@ class MissingFile(Out):
 class GenPrompt(Out):
     kind: Literal["gl", "text"]
     editable: bool
+    wordless: bool = False  # the workflow takes no words: a picture says what to make
     negative_used: bool
     positive: str
     g: str

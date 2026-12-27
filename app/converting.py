@@ -9,7 +9,7 @@ import json
 import os
 import time
 
-from . import db, media, templates, traits
+from . import db, kinds, media, templates, traits
 from .media import IMAGE_IN, VIDEO_IN, VIDEO_OUT  # noqa: F401 (the tables are media's; named here too)
 
 KIND = "kind:"          # New task opened for a kind alone ("kind:i2v"): the best template of that kind, any family (by_kind)
@@ -18,7 +18,21 @@ FAMILY = "?family="    # "kind:i2v?family=wan": that kind's window, starting on 
 PARTS = "?parts="       # "template:<path>?parts=N" for one made in as many parts as chosen (its shelf's choose_parts)
 
 _types = media.node_types
-KINDS = {"t2i": "Text to image", "i2i": "Image to image", "t2v": "Text to video", "i2v": "Image to video", "v2v": "Video to video"}
+KINDS: dict[str, str] = {}  # what is made from what, as the windows name it: {"t2i": "Text to image", "i2v": "Image to video"...}
+
+
+def _kinds_now() -> None:
+    """Every "from to" the kinds of file there are allow (kinds.py: a kind an extension adds has its letter too), the
+    usual ones first, in the order the windows list them."""
+    have = [k for k in kinds.all() if k.letter]
+    names = {"t": "Text", **{k.letter: k.one[:1].upper() + k.one[1:] for k in have}}
+    first = ["t2i", "i2i", "t2v", "i2v", "v2v"]
+    every = first + [f"{a}2{k.letter}" for k in have for a in names if f"{a}2{k.letter}" not in first]
+    KINDS.clear()
+    KINDS.update({key: f"{names[key[0]]} to {by.one}" for key in every if (by := kinds.by_letter(key[-1])) and key[0] in names})
+
+
+kinds.on_change(_kinds_now)
 
 
 def kind_of(wf: dict) -> str:
@@ -27,8 +41,7 @@ def kind_of(wf: dict) -> str:
     text to image whatever picture guides it (a ControlNet's: made.from_text). The one answer: the Queue's task
     names, New task's kind and the templates' all read it."""
     types = _types(wf)
-    out = "v" if any(t in VIDEO_OUT for t in types) else "i"
-    into = "v" if any(t in VIDEO_IN for t in types) else "i" if any(t in IMAGE_IN for t in types) else "t"
+    out, into = kinds.made_letter(types), kinds.read_letter(types)
     if (into, out) == ("i", "i") and not isinstance(wf.get("nodes"), list):
         from .made import from_text
         if from_text(wf):

@@ -2942,7 +2942,7 @@ function Viewer() {
 				v.src = url;
 				v.onloadedmetadata = begin;
 			} else {
-				const { default: Hls } = await import("./hls-DFljuJ_c.js");
+				const { default: Hls } = await import("./packages-DFljuJ_c.js");
 				if (stop) return;
 				const h = new Hls({
 					maxBufferLength: 10,

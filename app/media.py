@@ -364,5 +364,5 @@ def _fitted(frame, w: int, h: int, fit: str):
 
 
 # the core's own kinds, in the list as an extension's are (kinds.py)
-kinds.add(kinds.Kind("images", "Images", "image", IMAGE_EXT, IMAGE_OUT, _picture_info, _own_picture, load="LoadImage", load_input="image"))
-kinds.add(kinds.Kind("videos", "Videos", "video", VIDEO_EXT, VIDEO_OUT, _video_info, _video_picture, slow=True, load="LoadVideo"))
+kinds.add(kinds.Kind("images", "Images", "image", IMAGE_EXT, IMAGE_OUT, _picture_info, _own_picture, letter="i", ins=IMAGE_IN, load="LoadImage", load_input="image"))
+kinds.add(kinds.Kind("videos", "Videos", "video", VIDEO_EXT, VIDEO_OUT, _video_info, _video_picture, slow=True, letter="v", ins=VIDEO_IN, load="LoadVideo"))

@@ -14,6 +14,7 @@ The same pages are in the app, under Documentation in the menu.
 - [Enhancing images](guide/enhance.md)
 - [Video](guide/video.md)
 - [Movies](../extensions/movies/docs/movies.md)
+- [3D models](../extensions/models3d/docs/3d-models.md)
 - [Video editor](../extensions/editor/docs/editor.md)
 
 ## Library

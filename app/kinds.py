@@ -28,6 +28,10 @@ class Kind:
     # the file as a picture, to make its thumbnail from: a context manager that gives a PIL image. at: how far into
     # it, 0 to 1, where that means something. OSError: no picture can be made of it
     picture: Callable[[Path, float], contextlib.AbstractContextManager] | None = None
+    # what a workflow makes from what is said in letters ("i2v": image to video, converting.kind_of): this kind's letter,
+    # and the nodes that read one into a workflow. "": never part of that name
+    letter: str = ""
+    ins: frozenset = frozenset()
     # the node a workflow reads one with, and that node's input which names the file: a template that says it applies to
     # this kind is given the file there (the Enhance menu of such a file lists it). "": no template works on one
     load: str = ""
@@ -111,6 +115,24 @@ def made_by(node_types) -> str:
     types = set(node_types)
     found = [k for k in _kinds.values() if k.out & types]
     return next((k.id for k in found if k.id != DEFAULT), DEFAULT)
+
+
+def made_letter(node_types) -> str:
+    """The letter of what a workflow makes (made_by)."""
+    k = _kinds.get(made_by(node_types))
+    return k.letter if k and k.letter else "i"
+
+
+def read_letter(node_types) -> str:
+    """The letter of what a workflow starts from, by the nodes that read a file into it: a kind that is not a picture
+    first (a video's workflow often reads a picture too), then a picture, else "t" (words alone)."""
+    types = set(node_types)
+    found = [k for k in _kinds.values() if k.letter and k.ins & types]
+    return next((k.letter for k in found if k.id != DEFAULT), found[0].letter if found else "t")
+
+
+def by_letter(letter: str) -> Kind | None:
+    return next((k for k in _kinds.values() if k.letter == letter), None)
 
 
 @contextlib.contextmanager

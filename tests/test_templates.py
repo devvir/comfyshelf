@@ -12,7 +12,7 @@ from tools import templates as builder
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFS = json.loads(gzip.decompress((Path(__file__).parent / "fixtures" / "engine_object_info.json.gz").read_bytes())).get
-FILES = sorted((ROOT / "templates").rglob("*.json"))
+FILES = sorted([*(ROOT / "templates").rglob("*.json"), *(ROOT / "extensions").glob("*/templates/**/*.json")])  # ours, and our extensions'
 MODEL = (".safetensors", ".ckpt", ".pt", ".pth", ".bin", ".gguf", ".sft")
 
 
@@ -74,7 +74,7 @@ def test_a_packed_template_makes_the_same_job_as_its_nodes_unpacked(name, monkey
     """Packing a template into a subgraph changes what the canvas shows, never what runs."""
     import random
     _, packed = builder.build(name, DEFS)
-    monkeypatch.setattr(builder, "PLAIN", {name.split("/")[0].capitalize()})
+    monkeypatch.setattr(builder, "PLAIN", {name.split("/")[0].capitalize(), name.rpartition(":")[2].split("/")[0]})
     _, plain = builder.build(name, DEFS)
     assert _plain_ids(canvas.to_api(packed, DEFS, random.Random(0))) == canvas.to_api(plain, DEFS, random.Random(0))
 

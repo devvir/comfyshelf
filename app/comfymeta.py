@@ -211,6 +211,23 @@ def _words(t: dict | None) -> str | None:
     return gg if (not ll or normalize_text(gg) == normalize_text(ll)) else f"g: {gg}\nl: {ll}"
 
 
+def pictures_of(g: Graph, link) -> list[str]:
+    """The picture files read into what a link carries, by name, in order: everything upstream of it."""
+    from . import media
+    found, seen, todo = [], set(), [link]
+    while todo:
+        nid = str(todo.pop(0)[0])
+        n = g.nodes.get(nid)
+        if nid in seen or n is None:
+            continue
+        seen.add(nid)
+        inp = n.get("inputs") or {}
+        if n.get("class_type") in media.IMAGE_IN and isinstance(inp.get("image"), str):
+            found.append(inp["image"])
+        todo += [v for v in inp.values() if _is_link(v)]
+    return found
+
+
 def parse_graph(graph: dict) -> dict:
     """Flatten an API-format graph into the fields we index (any sampler layout, see anatomy)."""
     from .anatomy import Anatomy
@@ -219,8 +236,14 @@ def parse_graph(graph: dict) -> dict:
     model, loras = g.model_chain(a.model_link)
     pos = g.text_for(a.positive_link, "positive")
     neg = g.text_for(a.negative_link, "negative")
+    shown = None  # the pictures that say what to make, where no words do
     if pos is None:
-        raise ParseError("positive prompt not found")
+        # no words: what is made is said by a picture (a 3D model of what it shows). The job is described all the same,
+        # with an empty prompt, and its files are grouped by that picture as others are by their words
+        if not _is_link(a.positive_link):
+            raise ParseError("positive prompt not found")
+        shown = pictures_of(g, a.positive_link)
+        pos = {"text": ""}
     num = lambda v, t: t(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
     if pos.get("text") is not None:
         positive = pos["text"]
@@ -248,8 +271,8 @@ def parse_graph(graph: dict) -> dict:
         "positive_g": pos.get("g"),
         "positive_l": pos.get("l"),
         "negative": negative,
-        "prompt_hash": prompt_hash(pos, neg, [(g.text_for(ps["positive_link"], "positive"), g.text_for(ps["negative_link"], "negative"))
-                                              for ps in a.prompts[1:]]),
+        "prompt_hash": hashlib.sha256(("picture: " + "\n".join(shown)).encode("utf-8")).hexdigest() if shown else
+        prompt_hash(pos, neg, [(g.text_for(ps["positive_link"], "positive"), g.text_for(ps["negative_link"], "negative")) for ps in a.prompts[1:]]),
         "warnings": a.warnings,
         "passes": a.pass_info() if len(a.passes) > 1 else [],  # a schedule split in passes: each one's settings
         "prompts": [{"label": ps["label"], "positive": _words(g.text_for(ps["positive_link"], "positive")),

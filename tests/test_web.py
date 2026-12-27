@@ -1380,6 +1380,8 @@ def test_templates_of_our_own_beside_the_engines(monkeypatch, tmp_path):
     (shipped / "Upscaling" / "2x.json").write_text(json.dumps({"nodes": []}))
     (shipped / "broken.json").write_text("{")
     monkeypatch.setattr(templates, "APP", shipped)
+    from app import extensions
+    monkeypatch.setattr(extensions, "folders", lambda name: [])  # (our extensions bring templates of their own: not these)
     with TestClient(web.app) as c:
         local = c.get("/api/canvas/templates").json()["local"]
         assert [(g["title"], [t["title"] for t in g["templates"]]) for g in local] == [("ComfyShelf", ["A simple image"]), ("ComfyShelf: Upscaling", ["2x"])]
