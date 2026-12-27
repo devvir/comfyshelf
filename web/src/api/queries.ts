@@ -7,7 +7,7 @@ import { K, type Key } from './keys';
 export { K };
 import type { paths } from './schema';
 import type { Card, ComfyStatus, ImagesPage } from './types';
-import { isVideo } from '../lib/format';
+import { kindOf } from '../lib/format';
 import { session } from '../store/session';
 import { live } from '../lib/events';
 
@@ -69,8 +69,7 @@ export function narrowed(prev: ImagesPage | undefined, was: Record<string, unkno
       continue;
     }
     if (k === 'kind' && a[0] === 'all' && b[0] !== 'all') {  // every type, then one: the other type's files go (a job's card: the server's)
-      const videos = b[0] === 'videos';
-      keep.push(c => !!c.making || isVideo(c.path) === videos);
+      keep.push(c => !!c.making || kindOf(c.path).id === b[0]);
       continue;
     }
     if (k in PICKED && b.length && (!a.length || b.every(v => a.includes(v))) && !b.some(v => RANGE.test(v))) {

@@ -50,6 +50,7 @@ On the page (exports of `page.js`):
 | `apps` | A program of its own that opens as work tabs (the video editor, the Movie Builder) |
 | `imageMenu` | Entries in the menu of a picture or video, for one or for a selection |
 | `sections` | Groups of the side panel |
+| `kinds` | How a kind of file is named and shown (its viewer), for a kind the server's `KINDS` adds |
 | `tools` | Pages under Tools or Library |
 | `windows` | Windows over the page |
 | `status` | Items of the status bar |
@@ -67,6 +68,7 @@ On the server (names in `server.py`):
 | `MODULE`, `TYPES` | Attributes and types of attributes: filters, sorting, automatic values |
 | `ORDERS` | Kinds of work asked for the library's files |
 | `WORKERS` | What runs behind |
+| `KINDS` | Kinds of file the library holds, beside pictures and videos (`app/kinds.py`: the core's two are entries of the same list) |
 | `MIGRATIONS` | Its own tables, numbered by itself |
 | `SETTINGS` | A page of settings, drawn from their description |
 | `@events.on(...)` | Reactions to what happens: a file arrived, a job ended |

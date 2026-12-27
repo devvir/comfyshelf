@@ -18,7 +18,7 @@ import secrets
 import time
 from pathlib import Path
 
-from . import media, whole
+from . import kinds, whole
 from .config import STAGING
 
 PICTURES = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".gif")
@@ -72,11 +72,11 @@ def add(root: Path, slug: str, name: str, data: bytes, collection: str | None = 
     if ext in PICTURES:
         dest = folder / f"cs-added_{mark}_.png"
         data = _png(data, said)
-    elif ext in media.VIDEO_EXT:
-        stem = re.sub(r"[^A-Za-z0-9._-]+", "-", Path(name).stem).strip("-.")[:60] or "video"
+    elif (kind := kinds.of(name)) is not None:  # a video, or a kind an extension added: kept as it is
+        stem = re.sub(r"[^A-Za-z0-9._-]+", "-", Path(name).stem).strip("-.")[:60] or kind.one.replace(" ", "-")
         dest = folder / f"{stem}-{mark}{ext}"
     else:
-        raise NotAdded(f"{ext or 'This kind of file'} is not a picture or a video ComfyShelf keeps.")
+        raise NotAdded(f"{ext or 'This kind of file'} is not a kind of file ComfyShelf keeps.")
     folder.mkdir(parents=True, exist_ok=True)
     whole.write(dest, data)  # whole or not there: the watcher never reads half a file
     return dest.name, hashlib.sha256(data).hexdigest()

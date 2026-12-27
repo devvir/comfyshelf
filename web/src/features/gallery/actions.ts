@@ -8,7 +8,7 @@ import { client, ok } from '../../api/client';
 import { lookOnly, refresh } from '../../api/queries';
 import type { Card } from '../../api/types';
 import { ask, copy, copyPicture, isTouch, type MenuEntry, type MenuEvent, reading, showMenu, toast, toastError, working } from '../../ui';
-import { count, isVideo, noun, num, plural, shortHash, stars, things } from '../../lib/format';
+import { count, isPicture, isVideo, kindOf, noun, num, plural, shortHash, stars, things } from '../../lib/format';
 import { convertMenu } from '../convert/menu';
 import { applicable, applicableNow, applicableRead, applyEntries } from '../apply/applying';
 import { known } from '../attributes/api';
@@ -338,7 +338,7 @@ export function workOn(it: Card, sel: Card[]): { extend: MenuEntry[]; enhance: M
   if (it.making || lookOnly()) return { extend: [], enhance: [] };
   const video = isVideo(it.path), many = sel.length > 1 && sel.some(x => x.id === it.id);
   const applied = applyEntries(applicableNow(), it, sel, video ? it.extended_from ?? undefined : undefined);  // templates that work on it
-  if (video || !(it.has_meta && it.prompt_hash)) return applied;
+  if (!isPicture(it.path) || !(it.has_meta && it.prompt_hash)) return applied;  // (a video, or a kind an extension added: the templates made for it)
   const step = (kind: 'all' | 'face' | 'hands' | 'people' | 'textures' | 'upscale', label: string): MenuEntry => ({
     id: `image.enhance.${kind}`, label, title: 'Ctrl+click: queue now · Shift+click: at the top',
     run: ev => session().set({ enhance: { kind, it, sel, now: ev.shiftKey ? 'top' : ev.ctrlKey || ev.metaKey ? 'end' : null } }),
@@ -365,25 +365,25 @@ function actionsFor(it: Card, given: Card[], more: boolean): MenuEntry[] {
   const all = picked, sel = picked.filter(c => !c.making);  // New task takes an image being made too (its job); the rest act on files
   const ids = sel.map(s => s.id), n = ids.length, many = n > 1 && ids.includes(it.id), E: MenuEntry[] = [];
   const look = lookOnly();  // root in another user's own space: nothing here that changes it, except deleting
-  const video = isVideo(it.path);
+  const video = isVideo(it.path), picture = isPicture(it.path);  // (neither: a kind an extension added, with the entries that extension brings)
   const applied = workOn(it, sel);
   // the templates not read yet (the page just opened): the entries are there, and fill in while the menu is open
   const wait = !look && !it.making && !applicableRead(), what = (w: 'extend' | 'enhance', label: string): MenuEntry[] =>
     wait ? [reading(`image.${w}`, label, applicable().then(() => workOn(it, sel)[w]))] : applied[w].length ? [{ id: `image.${w}`, label, sub: applied[w] }] : [];
-  const files = many ? `${n} ${video ? 'videos' : 'images'}` : '', enhance = `Enhance ${files}`.trim();
+  const files = many ? plural(n, kindOf(it.path).one) : '', enhance = `Enhance ${files}`.trim();
   if (video) {
     const both = [...what('extend', `Extend ${files}`.trim()), ...what('enhance', enhance)];  // (a picture's steps don't apply)
     if (both.length) E.push(...both, '-');
   }
   const toVideo = look ? null : convertMenu(it, all);  // any picture, made here or not
   // a picture nothing is known about (a scanned photograph): the templates that work on any picture
-  if (!video && !(it.has_meta && it.prompt_hash)) E.push(...what('enhance', enhance));
+  if (picture && !(it.has_meta && it.prompt_hash)) E.push(...what('enhance', enhance));
   if (toVideo && !(it.has_meta && it.prompt_hash)) E.push(toVideo, '-');
   if (it.has_meta && it.prompt_hash) {
     const cat = it.prompt_alias?.includes('/') ? it.prompt_alias.split('/')[0] : null;
     const forAll = all.length > 1 && all.includes(it);
     if (!look) E.push({ id: 'image.new_task', label: forAll ? `New task for ${things(all)}...` : 'New task...', run: () => newTask(it, forAll ? all : [it]) },
-      ...(video ? [] : [{ id: 'image.enhance', label: enhance, sub: applied.enhance }]),
+      ...(picture ? [{ id: 'image.enhance', label: enhance, sub: applied.enhance }] : []),
       ...(toVideo ? [toVideo] : []),
       '-');
     E.push(
@@ -409,7 +409,7 @@ function actionsFor(it: Card, given: Card[], more: boolean): MenuEntry[] {
     ...(it.making ? [{ id: 'image.canvas', label: 'Open in canvas', run: () => openJob(it.making!) }]  // being made: its job, followed as it runs
       : it.has_meta ? [{ id: 'image.canvas', label: 'Open in canvas', run: () => openImage(it.id) }] : []),
     { id: 'image.open_file', label: 'Open full size', run: () => window.open(it.file, '_blank', 'noopener') },
-    ...(video || it.making ? [] : [{ id: 'image.copy_image', label: 'Copy image', run: () => void copyPicture(it.file) }]),
+    ...(!picture || it.making ? [] : [{ id: 'image.copy_image', label: 'Copy image', run: () => void copyPicture(it.file) }]),
     { id: 'image.copy_path', label: 'Copy file path', run: async () => copy((await ok(client.GET('/api/images/{iid}', { params: { path: { iid: it.id } } }))).full_path, 'Path') },
     '-',
     ...(inTrash(sel) ? [{ id: 'image.restore', label: n > 1 ? `Restore ${things(sel)}` : `Restore ${noun(sel)}`, run: () => restoreImages(sel) }]

@@ -107,9 +107,10 @@ def run(d: Path, id: str) -> ModuleType | None:
 
 def forget(id: str) -> None:
     """Its code as it last ran, let go, with its listeners."""
-    from .. import events
+    from .. import events, kinds
     name = f"{CODE}.{id}"
     events.forget(name)
+    kinds.drop_of(id)
     for k in [k for k in sys.modules if k == name or k.startswith(name + ".")]:
         sys.modules.pop(k, None)
 
@@ -127,6 +128,12 @@ def _start(e: Extension, types: dict) -> None:
             e.code = run(e.dir, e.id)
         from . import tables
         tables.migrate(e)
+        import dataclasses
+
+        from .. import kinds
+        for k in getattr(e.code, "KINDS", ()) or ():  # the kinds of file it adds to the library (kinds.py)
+            if isinstance(k, kinds.Kind):
+                kinds.add(dataclasses.replace(k, owner=e.id))
         e.error = None
     except Exception as x:  # noqa: BLE001 - whatever its code raises
         log.exception("extension %s left out", e.id)

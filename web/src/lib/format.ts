@@ -1,3 +1,4 @@
+import { kindOf } from './kinds';
 // How numbers, times and names are shown.
 
 /** A setting's value: whole numbers as they are, others to 3 decimals; nothing: NA. */
@@ -64,12 +65,13 @@ export const shortHash = (h: string | null | undefined) => h ? '#' + h.slice(0, 
 export const light = (file: string) => file.replace(/^\/file\//, '/preview/');
 /** A size in short form: 2.1 GB, 340 MB, 12 KB. */
 export const bytes = (n: number | null | undefined) => n == null ? '' : n >= 1e12 ? `${(n / 1e12).toFixed(1)} TB` : n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`;
+export { isPicture, kindOf } from './kinds';
 /** A video, by its file's name: shown playing where an image is shown still. */
 export const isVideo = (path: string | null | undefined) => !!path && VIDEO_FILE.test(path);
 /** What gallery files are called in a sentence, by what they are: "image", "video", or "file" for some of each. */
 export const noun = (files: { path?: string | null }[]) => {
-  const videos = files.filter(f => isVideo(f.path)).length;
-  return !videos ? 'image' : videos === files.length ? 'video' : 'file';
+  const ones = new Set(files.map(f => kindOf(f.path).one));
+  return ones.size === 1 ? [...ones][0] : !ones.size ? 'image' : 'file';
 };
 /** Gallery files counted by what they are: "1 image", "3 videos", "5 files". n: a count other than the list's (a
  *  server's answer for them). */

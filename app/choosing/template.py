@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
-from .. import canvas, comfymeta, converting, defaults, families, media, saved, templates
+from .. import canvas, comfymeta, converting, defaults, families, kinds, saved, templates
 from ..anatomy import Anatomy
 from ._base import Ask, Offered, Way, loras_in
 
@@ -117,7 +117,7 @@ def _way(ask: Ask, name: str) -> Way:
     if pictures and not (way.custom and converting.kind_of(graph).startswith("t")):  # (a picture that only guides it stays the workflow's own)
         row = ask.row
         path = Path(row["path"]) if "path" in row.keys() and row["path"] else None  # a task (a job, no file yet) has none
-        if not row["id"] or path is None or media.is_video(path):
+        if not row["id"] or path is None or kinds.id_of(path) != kinds.DEFAULT:
             way.problem = (f"This {what} starts from an image. Press + and choose Image or video, then choose the workflow under More settings."
                            if way.custom else "This template works on pictures.")
             return way

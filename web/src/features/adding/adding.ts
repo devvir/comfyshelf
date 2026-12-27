@@ -6,7 +6,11 @@ import { onEvent } from '../../lib/events';
 import { askText, toast, toastError, working } from '../../ui';
 import { setParam, ui } from '../../store/ui';
 import { plural } from '../../lib/format';
+import { kinds } from '../../lib/kinds';
 
+/** What the gallery takes from a device: pictures, videos, and the files of the kinds extensions add. */
+export const accepted = () => [ACCEPT, ...kinds.all().filter(k => k.id !== 'images' && k.id !== 'videos').flatMap(k => k.ext)].join(',');
+/** Pictures and videos: what a task starts from. */
 export const ACCEPT = 'image/png,image/jpeg,image/webp,image/bmp,image/tiff,image/gif,video/mp4,video/webm,video/quicktime,video/x-matroska,.mkv,.mov';
 
 async function send(f: File, collection: string): Promise<string> {

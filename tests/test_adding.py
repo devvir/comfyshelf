@@ -56,7 +56,7 @@ def test_a_png_keeps_what_it_carries_and_a_video_its_bytes(tmp_path):
 
 
 def test_what_is_not_a_picture_or_a_video_is_refused_with_a_sentence(tmp_path):
-    for name, data, said in (("notes.txt", b"hello", ".txt is not a picture or a video ComfyShelf keeps."),
+    for name, data, said in (("notes.txt", b"hello", ".txt is not a kind of file ComfyShelf keeps."),
                              ("empty.png", b"", "The file is empty."),
                              ("broken.jpg", b"not a jpeg at all", "The file is not a picture ComfyShelf can read.")):
         with pytest.raises(adding.NotAdded) as e:
@@ -78,12 +78,12 @@ def test_a_photograph_added_arrives_in_the_gallery_in_its_collection():
         r = c.post("/api/images/add", params={"name": "beach.jpg", "collection": "holidays"}, content=_jpeg())
         assert r.status_code == 200, r.text
         assert c.get(f"/api/images/added/{'0' * 64}").json() == {"id": None}
-        assert c.post("/api/images/add", params={"name": "notes.txt"}, content=b"x").json()["detail"] == ".txt is not a picture or a video ComfyShelf keeps."
+        assert c.post("/api/images/add", params={"name": "notes.txt"}, content=b"x").json()["detail"] == ".txt is not a kind of file ComfyShelf keeps."
         c.post("/api/jobs/scan")
         for _ in range(200):
             got = c.get("/api/images", params={"collection": ["holidays"]}).json()
-            if got["total"] > before and not c.get("/api/jobs").json()["running"]:
-                break
+            if got["total"] > before and not c.get("/api/jobs").json()["running"] and ".staging" not in got["items"][0]["path"]:
+                break  # (read, and then filed: the two are not one step)
             time.sleep(0.05)
         assert got["total"] == before + 1, got["total"]
         it = got["items"][0]

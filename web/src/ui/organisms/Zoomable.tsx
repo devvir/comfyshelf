@@ -21,6 +21,7 @@ interface Props extends React.HTMLAttributes<HTMLDivElement> {
   full?: string | null;  // the full-size file, when src is a lighter picture of it: fetched once zoomed in, then shown in its place
   placeholder?: string | null;  // a small picture of src, shown until src has loaded (a new src then starts empty, not on the last one)
   beside?: { left?: Beside | null; right?: Beside | null };  // what a swipe would bring in from each side (shown while dragging)
+  own?: React.ReactNode;  // what is shown in place of the picture or the player, by a kind of file that shows itself (a 3D model, turned by hand): its gestures are its own
   onSingleClick?: () => void;  // a click on the image that isn't a pan, nor the first of a double-click (that's onDoubleClick's)
   bare?: boolean;  // the picture alone: no zoom controls
   tools?: React.ReactNode;  // more controls for this picture, in the bar with the zoom's (top right)
@@ -42,7 +43,7 @@ const HOLD_MS = 450, FAST = 2, SLOW = 0.5, CONTROLS_PX = 64;  // a long press on
 const QUIET_MS = 2000;  // how long a paused video's large play button stays
 const inFrame = typeof CSS !== 'undefined' && CSS.supports('object-view-box', 'inset(0)');
 
-export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full, alt = '', imgStyle, onImgLoad, onSingleClick, onSwipe, onSwipeUpDown, beside, placeholder, bare, tools, docked, video, play = { autoplay: true, loop: true }, children, className, ...rest }, ref) {
+export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full, own, alt = '', imgStyle, onImgLoad, onSingleClick, onSwipe, onSwipeUpDown, beside, placeholder, bare, tools, docked, video, play = { autoplay: true, loop: true }, children, className, ...rest }, ref) {
   const down = useRef<{ x: number; y: number } | null>(null), sweep = useRef<{ x: number; y: number; t: number } | null>(null), single = useRef<ReturnType<typeof setTimeout>>(undefined);
   const edge = useRef({ dx: 0, t: 0 });  // zoomed in: how far a finger has pulled past the image's edge, and since when
   const box = useRef<HTMLDivElement>(null), img = useRef<HTMLImageElement>(null);
@@ -311,7 +312,7 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full
         clearTimeout(single.current);
         if (e.detail === 1) single.current = setTimeout(onSingleClick, DBL_MS);
       }}>
-      {show && video ? <video ref={img as unknown as React.Ref<HTMLVideoElement>} key={show} src={show} controls loop={play.loop} preload="auto"
+      {own ? <div className={s.own} data-nozoom data-main>{own}</div> : show && video ? <video ref={img as unknown as React.Ref<HTMLVideoElement>} key={show} src={show} controls loop={play.loop} preload="auto"
         muted={!soundOn()} playsInline style={imgStyle} data-main
         controlsList="nofullscreen"  // the page's full screen keeps its own buttons and keys (the next picture...); the browser's would not
         onVolumeChange={e => keepSound(e.currentTarget)} onLoadedMetadata={() => { apply(); onImgLoad?.(); }} />

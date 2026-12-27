@@ -3236,7 +3236,7 @@ var imageMenu = [{
 	label: "Start a movie with it",
 	order: 60,
 	inside: "video",
-	entry: (it, picked) => !(0, import__given_comfyshelf.isVideo)(it.path) ? {
+	entry: (it, picked) => (0, import__given_comfyshelf.isPicture)(it.path) ? {
 		label: "Movie...",
 		title: "A story in scenes, with who is in the pictures",
 		run: () => beginWith(picked.filter((c) => !c.making && !(0, import__given_comfyshelf.isVideo)(c.path)))

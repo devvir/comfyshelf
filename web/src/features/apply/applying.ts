@@ -4,7 +4,7 @@
 import { client, ok } from '../../api/client';
 import { queryClient } from '../../api/queries';
 import type { Applicable, Card } from '../../api/types';
-import { isVideo } from '../../lib/format';
+import { kindOf } from '../../lib/format';
 import { create } from 'zustand';
 import { toastError, type MenuEntry, type MenuEvent, type Seeds } from '../../ui';
 import { customNow } from '../convert/menu';
@@ -60,7 +60,7 @@ export async function queue(req: ApplyRequest, front: boolean, values: Record<st
   keep = false) {
   const { path, menu, ids, artifact, retry } = req;
   const r = await ok(client.POST('/api/apply', { body: { path, image_ids: ids, artifact, retry: !!retry, front, values, seeds, keep_original: keep } }));
-  asked(r, `${menu} job`, isVideo(req.it.path) ? 'video' : 'image', front);
+  asked(r, `${menu} job`, kindOf(req.it.path).one, front);
 }
 
 const go = (req: ApplyRequest) => (ev: MenuEvent) => {
@@ -113,8 +113,8 @@ export function togetherEntries(pictures: Card[]): MenuEntry[] {
  * templates that make a video longer (with Retry extension and Undo extension after them, when the card has a version
  * before its last extension: before), and enhance, the rest, with Retry after them for a file one of them made. */
 export function applyEntries(list: Applicable[], it: Card, sel: Card[], before?: number): { extend: MenuEntry[]; enhance: MenuEntry[] } {
-  const kind = isVideo(it.path) ? 'videos' : 'images';
-  const same = sel.filter(c => isVideo(c.path) === (kind === 'videos')).map(c => c.id), many = same.length > 1 && same.includes(it.id);
+  const kind = kindOf(it.path).id;
+  const same = sel.filter(c => kindOf(c.path).id === kind).map(c => c.id), many = same.length > 1 && same.includes(it.id);
   const ids = many ? [it.id, ...same.filter(x => x !== it.id)] : [it.id];
   const mine = list.filter(t => t.applies_to === kind && !t.together);  // (those for several pictures together: Convert to video)
   const extend = before != null && !many ? extendedWith(mine.filter(t => t.keeps_source), it) : [];

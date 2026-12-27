@@ -1,5 +1,5 @@
 // Movies: a story in somebody's own words made into a movie. Each opens in a tab of its own.
-import { Button, call, isVideo, openDoc, openTexts, openWork, reading, toastError, type AppDef, type ImageAction, type ImageDetail, type MenuEntry, type PanelSection, type WindowDef } from 'comfyshelf';
+import { Button, call, isVideo, openDoc, openTexts, openWork, reading, toastError, type AppDef, type ImageAction, type ImageDetail, type MenuEntry, type PanelSection, type WindowDef, isPicture } from 'comfyshelf';
 import { Home } from './Home';
 import { begin, beginWith, listPath, nameOf, useVideos } from './movies';
 import { MovieView } from './MovieView';
@@ -31,7 +31,7 @@ export const apps: AppDef[] = [{ id: 'movies', label: 'Movies', icon: 'theater',
 
 export const imageMenu: ImageAction[] = [
   { id: 'movie', label: 'Start a movie with it', order: 60, inside: 'video',
-    entry: (it, picked) => !isVideo(it.path) ? { label: 'Movie...', title: 'A story in scenes, with who is in the pictures', run: () => beginWith(picked.filter(c => !c.making && !isVideo(c.path))) } : null },
+    entry: (it, picked) => isPicture(it.path) ? { label: 'Movie...', title: 'A story in scenes, with who is in the pictures', run: () => beginWith(picked.filter(c => !c.making && !isVideo(c.path))) } : null },
   { id: 'its_movie', label: 'Open its movie', order: 30,
     stands: it => useVideos.getState().open.has(it.id) ? { label: 'A scene of a movie not finished', icon: 'theater' } : null,
     entry: (it, picked) => { const id = picked.length > 1 && picked.includes(it) ? undefined : useVideos.getState().of[it.id]; return id != null ? { label: 'Open its movie', run: () => openWork('movies', String(id)) } : null; } },

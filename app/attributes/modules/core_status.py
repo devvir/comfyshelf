@@ -72,7 +72,17 @@ def _meta_where(attr, f):
 
 
 from ..filtering import DEFAULT_KIND  # noqa: E402
-KINDS = {"images": "Images", "videos": "Videos", "all": "All"}  # images.kind (media.py), or every kind
+KINDS: dict[str, str] = {}  # the kinds of file there are (kinds.py: the core's, and those extensions add), or every kind: as the gallery's switch names them
+
+
+def _kinds_now() -> None:
+    from ... import kinds
+    KINDS.clear()
+    KINDS.update({**{k.id: k.label for k in kinds.all()}, "all": "All"})
+
+
+def kinds_shown() -> dict[str, str]:
+    return KINDS
 
 
 def _kind_where(attr, f):
@@ -82,8 +92,8 @@ def _kind_where(attr, f):
 
 def _check_kind(v: str) -> None:
     from fastapi import HTTPException
-    if v and v not in KINDS:
-        raise HTTPException(400, f"There is no kind of file named {v}. The kinds are {', '.join(KINDS)}.")
+    if v and v not in kinds_shown():
+        raise HTTPException(400, f"There is no kind of file named {v}. The kinds are {', '.join(kinds_shown())}.")
 
 
 def _auto_counts():
@@ -102,3 +112,11 @@ MODULE = Module("core_status", "Status", builtin=True, required=True, attributes
     Attribute("meta", "Files", "choice", S, required=True, options={"choices": {"with": "with metadata", "without": "without", "": "all"}, "default": "with"},
               show=Show(sidebar=130), hooks=Hooks(where=_meta_where, picks=False, params=(Param("meta"), Param("kept", "1"), Param("queued"), Param("trashed")))),
 ))
+
+
+def _watch_kinds() -> None:
+    from ... import kinds, media  # noqa: F401 - media adds the core's own
+    kinds.on_change(_kinds_now)
+
+
+_watch_kinds()

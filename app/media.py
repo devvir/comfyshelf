@@ -11,6 +11,8 @@ from pathlib import Path
 
 from PIL import Image
 
+from . import kinds
+
 IMAGE_EXT = (".png",)
 VIDEO_EXT = (".mp4", ".webm", ".mov", ".mkv")
 MEDIA_EXT = IMAGE_EXT + VIDEO_EXT
@@ -46,14 +48,14 @@ def is_video(path: str | Path) -> bool:
 
 
 def kind(path: str | Path) -> str:
-    """A file's kind (images.kind), by its name."""
-    return "videos" if is_video(path) else "images"
+    """A file's kind (images.kind), by its name (kinds.py: a picture, a video, or one an extension added)."""
+    return kinds.id_of(path)
 
 
 def kind_of_graph(graph: dict | None) -> str:
     """What a workflow or a job makes (a job's card while it waits or runs): "videos" or "images", by the node that
     saves its result."""
-    return "videos" if any(t in VIDEO_OUT for t in node_types(graph)) else "images"
+    return kinds.made_by(node_types(graph))
 
 
 @contextlib.contextmanager
@@ -68,10 +70,17 @@ def opened(file) -> Iterator[Image.Image]:
 
 
 def info(path: str | Path) -> tuple[dict[str, str], int, int]:
-    """(what the file carries, by name: prompt, workflow, comfyshelf...; its width; its height)."""
-    if not is_video(path):
-        with opened(path) as im:
-            return {k: v for k, v in im.info.items() if isinstance(v, str)}, *im.size
+    """(what the file carries, by name: prompt, workflow, comfyshelf...; its width; its height), read as its kind reads it."""
+    k = kinds.of(path)
+    return (k.info if k and k.info else _picture_info)(Path(path))
+
+
+def _picture_info(path: Path) -> tuple[dict[str, str], int, int]:
+    with opened(path) as im:
+        return {k: v for k, v in im.info.items() if isinstance(v, str)}, *im.size
+
+
+def _video_info(path: Path) -> tuple[dict[str, str], int, int]:
     import av
     try:  # a video still being written (no index yet, no codec) cannot be read: said as such, like any unreadable file
         with av.open(str(path)) as c:
@@ -99,10 +108,24 @@ def duration(path: str | Path) -> float | None:
 
 @contextlib.contextmanager
 def picture(path: str | Path, at: float = FRAME_AT) -> Iterator[Image.Image]:
-    """The file as a picture: an image itself; a video's frame this far into it (0: the start, 1: the end)."""
-    if is_video(path):
-        yield _frame(path, at)
+    """The file as a picture, as its kind makes one: an image itself; a video's frame this far into it (0: the start,
+    1: the end); for a kind an extension added, what that kind draws."""
+    k = kinds.of(path)
+    if k is not None and k.picture is not None:
+        with k.picture(Path(path), at) as im:
+            yield im
         return
+    with opened(path) as im:
+        yield im
+
+
+@contextlib.contextmanager
+def _video_picture(path: Path, at: float) -> Iterator[Image.Image]:
+    yield _frame(path, at)
+
+
+@contextlib.contextmanager
+def _own_picture(path: Path, at: float) -> Iterator[Image.Image]:
     with opened(path) as im:
         yield im
 
@@ -338,3 +361,8 @@ def _fitted(frame, w: int, h: int, fit: str):
     canvas.paste(im, ((w - size[0]) // 2, (h - size[1]) // 2))
     import av
     return av.VideoFrame.from_image(canvas).reformat(format="yuv420p")
+
+
+# the core's own kinds, in the list as an extension's are (kinds.py)
+kinds.add(kinds.Kind("images", "Images", "image", IMAGE_EXT, IMAGE_OUT, _picture_info, _own_picture, load="LoadImage", load_input="image"))
+kinds.add(kinds.Kind("videos", "Videos", "video", VIDEO_EXT, VIDEO_OUT, _video_info, _video_picture, slow=True, load="LoadVideo"))

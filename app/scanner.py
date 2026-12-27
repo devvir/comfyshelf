@@ -16,22 +16,21 @@ from pathlib import Path
 from typing import Callable
 
 from . import arrival, db, events, hashes, media
-from .media import MEDIA_EXT
+from . import kinds
 from .states import IMG
 
-IMAGE_EXT = MEDIA_EXT  # the files the library holds: PNG images and videos (media.py)
 Log = Callable[[str], None]
 
 
 def walk(roots: list[Path], exclude: list[str]) -> list[Path]:
-    out = []
+    out, held = [], kinds.endings()  # the files the library holds: pictures, videos, and the kinds extensions add (kinds.py)
     for root in roots:
         if not root.is_dir():
             continue
         for dirpath, dirnames, filenames in os.walk(root):
             # in name order: files are numbered (their ids) the same on every machine, not in the filesystem's own order
             dirnames[:] = sorted(d for d in dirnames if d not in exclude and not d.startswith("."))
-            out += [Path(dirpath) / f for f in sorted(filenames) if f.lower().endswith(IMAGE_EXT)]
+            out += [Path(dirpath) / f for f in sorted(filenames) if f.lower().endswith(held)]
     return out
 
 
@@ -40,7 +39,6 @@ STILL_WRITING_S = 3.0  # a video in the staging folder changed this recently is 
 
 def _one(c, i, p, files, seen, stats, told, space, log, progress, quick) -> None:
     """One file looked at: new, moved, copied, changed or as it was."""
-    from .media import is_video
     if progress and (i % 25 == 0 or i == len(files)):
         progress(i, len(files))
     sp = str(p)
@@ -49,7 +47,7 @@ def _one(c, i, p, files, seen, stats, told, space, log, progress, quick) -> None
         st = p.stat()
     except FileNotFoundError:
         return
-    if quick and is_video(p) and time.time() - st.st_mtime < STILL_WRITING_S:  # the engine is still writing it
+    if quick and (k := kinds.of(p)) is not None and k.slow and time.time() - st.st_mtime < STILL_WRITING_S:  # the engine is still writing it
         return
     row = c.execute("SELECT id,sha256,size,mtime_ns,missing FROM images WHERE path=?", (sp,)).fetchone()
     if row and row["size"] == st.st_size and row["mtime_ns"] == st.st_mtime_ns:
@@ -170,7 +168,7 @@ def adopt_trash(c, trash: Path) -> int:
         dirnames[:] = sorted(d for d in dirnames if d != "duplicates")
         for f in sorted(filenames):
             p = Path(dirpath) / f
-            if not f.lower().endswith(IMAGE_EXT) or str(p) in known:
+            if not f.lower().endswith(kinds.endings()) or str(p) in known:
                 continue
             try:
                 st = p.stat()

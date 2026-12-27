@@ -153,6 +153,7 @@ MIGRATIONS = [first]
 | `MIGRATIONS` | Its tables: a list of functions of the database, each run once, in order. A later version adds to the end |
 | `WORKERS` | What runs behind the server |
 | `ORDERS` | Kinds of work that make jobs, by name (below) |
+| `KINDS` | Kinds of file the gallery holds, beside pictures and videos (below) |
 | `HOLDS` | Functions given a list of jobs, that say which ones still need their artifacts though their result is deleted |
 | `TEXTS` | What it tells a model, for the user to read and change (below) |
 | `@events.on(name)` | A reaction to something that happened. `app/events.py` lists the events. An extension's own are named `x.<id>.<what>` |
@@ -235,6 +236,55 @@ def ask(body: Ask):
 `queue.states(jobs)` says how jobs are doing, and `library.made_by(jobs)` gives the files they made. On the page,
 `asked(answer, ...)` tells the user what became of the request.
 
+### A kind of file
+
+The gallery holds pictures and videos. `KINDS` adds a kind beside them, such as 3D models. Files with its endings are
+then found in the library's folders, can be added from a device, and are listed under their own choice of the
+gallery's Type.
+
+```python
+import contextlib
+from app.extension import Kind
+
+def info(path):
+    """What the file carries by name (prompt, workflow), its width and its height."""
+    return {}, 1024, 1024
+
+@contextlib.contextmanager
+def picture(path, at):
+    """The file as a PIL image. Its thumbnail is made from this."""
+    yield drawn(path)
+
+KINDS = [Kind("models", "3D models", "3D model", (".glb",), out=frozenset({"SaveGLB"}), info=info, picture=picture,
+              load="Load3D", load_input="model_file")]
+```
+
+| Field | What it says |
+|---|---|
+| `id`, `label`, `one` | Its name in addresses, in the gallery's Type, and for one file in a sentence |
+| `ext` | The endings of its files, in lower case. An ending belongs to one kind |
+| `out` | The nodes that save such a file. A workflow with one of them makes this kind |
+| `info` | What a file carries, and its size. `OSError` when the file cannot be read |
+| `picture` | The file as a picture, for its thumbnail. `at` is how far into the file, from 0 to 1, where that means something |
+| `slow` | An engine writes the file over some time, so a file that just changed is left alone until it is finished |
+| `load`, `load_input` | The node a workflow reads such a file with, and that node's input. A template whose `applies_to` is the kind's `id` is then offered for these files |
+
+On the page, `kinds` says the same endings, and may bring the view that shows a file in the side panel and over the
+whole screen. Without a view, the file's thumbnail is shown.
+
+```tsx
+import type { PageKind } from 'comfyshelf';
+
+export const kinds: PageKind[] = [{ id: 'models', one: '3D model', ext: ['.glb'], mark: '3D', View: Turned }];
+```
+
+`View` is given the address of the file, its thumbnail, a text for it, and whether it has the whole screen. What happens inside the
+view is the view's: zooming and dragging are not handled for it. `isPicture(path)` and `kindOf(path)` tell an entry
+of `imageMenu` what it was opened on.
+
+When the extension is switched off, its kinds go with it. The files stay where they are and are the gallery's again
+when the extension is back.
+
 ## Adding on the page
 
 `page.js` is an ES module. It adds by exporting lists.
@@ -243,6 +293,7 @@ def ask(body: Ask):
 |---|---|
 | `imageMenu` | Entries of the menu of a picture or video, and buttons of the bar under a selection. `stands` says what a click on a card opens instead of the side panel; call `standsChanged()` when that changes |
 | `sections` | Groups of the side panel |
+| `kinds` | How the page names and shows the files of a kind the server code adds (below) |
 | `apps` | A program of its own, which opens as work tabs beside ComfyShelf's (below) |
 | `tools` | Pages under Tools or Library |
 | `windows` | Windows over the page |

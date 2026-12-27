@@ -4,7 +4,7 @@
 import { client, ok } from '../../api/client';
 import { K, queryClient } from '../../api/queries';
 import type { Card, Pref, VideoMenuEntry } from '../../api/types';
-import { isVideo } from '../../lib/format';
+import { isPicture } from '../../lib/format';
 import { reading, type MenuEntry } from '../../ui';
 import { applicable, applicableRead, togetherEntries } from '../apply/applying';
 import { newTask } from '../gallery/actions';
@@ -34,8 +34,8 @@ export function arranged(setting: string[], keys: string[]): { key: string; show
 
 /** The submenu for a picture (it) and the cards picked with it; none for a video, an image being made, or an empty menu. */
 export function convertMenu(it: Card, picked: Card[]): MenuEntry | null {
-  if (it.making || isVideo(it.path)) return null;
-  const pictures = picked.includes(it) ? picked.filter(c => !c.making && !isVideo(c.path)) : [it], n = pictures.length, label = n > 1 ? `Convert ${n} to video` : 'Convert to video';
+  if (it.making || !isPicture(it.path)) return null;
+  const pictures = picked.includes(it) ? picked.filter(c => !c.making && isPicture(c.path)) : [it], n = pictures.length, label = n > 1 ? `Convert ${n} to video` : 'Convert to video';
   // not read yet (the page just opened): the entry is there, and its families come while the menu is open
   if (!queryClient.getQueryData(familiesQuery.queryKey) || !applicableRead()) return reading('image.convert', label, Promise.all([queryClient.ensureQueryData(familiesQuery), applicable()]).then(() => submenu(it, pictures)));
   readMenu();

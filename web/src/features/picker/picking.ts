@@ -4,7 +4,7 @@ import type { Card } from '../../api/types';
 
 export interface PickRequest {
   title: string;
-  kind: 'videos' | 'images' | 'all';
+  kind: 'videos' | 'images' | 'all' | (string & {});  // a kind's id (an extension's too: lib/kinds.ts), or pictures and videos both
   many: boolean;
   most?: number;  // with many: no more than this
   /** An extension that keeps pictures of its own (app/owned.py): the window lists them beside the gallery's, a file from

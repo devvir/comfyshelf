@@ -18,7 +18,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import anatomy, canvas, comfy, nodes_needed, comfymeta, context, converting, cutting, db, encoders, engine_files, extending, families, inpaint, jobqueue, loading, made, may, media, orders, sending, templates, traits, users, workflow
+from .. import anatomy, canvas, comfy, nodes_needed, comfymeta, context, converting, cutting, db, encoders, engine_files, extending, families, inpaint, jobqueue, kinds, loading, made, may, media, orders, sending, templates, traits, users, workflow
 from .. import graph as graph_mod
 from .. import schemas as S
 from ..states import IMG
@@ -27,7 +27,15 @@ from .canvas import _as_workflow, _defs
 
 router = APIRouter(dependencies=[may.anyone, may.adds])
 
-LOADERS = {"images": "LoadImage", "videos": "LoadVideo"}  # where a template reads the file it applies to
+LOADERS: dict[str, str] = {}  # where a template reads the file it applies to, by the file's kind (the kind says it)
+
+
+def _loaders_now() -> None:
+    LOADERS.clear()
+    LOADERS.update({k.id: k.load for k in kinds.all() if k.load})
+
+
+kinds.on_change(_loaders_now)
 
 
 def _template(path: str, any_: bool = False) -> tuple[dict, str]:
@@ -48,7 +56,7 @@ def _template(path: str, any_: bool = False) -> tuple[dict, str]:
     if kind not in LOADERS and any_:
         return wf, "images"
     if kind not in LOADERS:
-        raise HTTPException(422, "This template does not work on a picture or a video.")
+        raise HTTPException(422, "This template does not work on a file of the gallery.")
     return wf, kind
 
 
@@ -209,7 +217,7 @@ def _with_file(c, wf: dict, kind: str, iid: int, artifact: int | None = None, up
             break
         time.sleep(wait)
     if r["kind"] != kind:
-        raise HTTPException(422, f"This template works on {kind}." if kind == "videos" else "This template works on pictures.")
+        raise HTTPException(422, "This template works on pictures." if kind == kinds.DEFAULT else f"This template works on {kinds.get(kind).label.lower()}.")
     if artifact is not None:
         r = _artifact(c, iid, artifact)
     path = Path(r["path"])
@@ -228,7 +236,7 @@ def _with_file(c, wf: dict, kind: str, iid: int, artifact: int | None = None, up
         except comfy.ComfyError as e:
             raise HTTPException(503, str(e)) from None
         engine_files.record(c, "input", [uploaded], users.profile_id(), source=str(path))
-    at = next((i for i, w in enumerate(canvas.widgets(_defs().get(loader["type"]) or {})) if w.get("input") in ("file", "image", "video")), 0)
+    at = next((i for i, w in enumerate(canvas.widgets(_defs().get(loader["type"]) or {})) if w.get("input") in ("file", "image", "video", kinds.get(kind).load_input)), 0)
     loader["widgets_values"][at] = uploaded
     return wf, (str(path), uploaded)
 

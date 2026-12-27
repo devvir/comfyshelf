@@ -20,7 +20,8 @@ export { create as createStore } from 'zustand';                         // a sm
 export * from '../ui';                                                     // the components, toast, ask, showMenu...
 export { refresh };                                                        // lists read again: refresh.images(), refresh.queue()...
 export { useImage } from '../api/queries';                                 // everything known of a file, by its id
-export { counted, dur, isVideo, plural } from '../lib/format';
+export { counted, dur, isPicture, isVideo, kindOf, plural } from '../lib/format';
+export type { PageKind } from '../lib/kinds';                                  // kinds: a kind of file the gallery holds, and how one is shown
 export { errorText } from '../api/client';
 export { download } from '../features/manager/actions';                    // a model file downloaded: download(url, folder, name)
 export { WrittenSoFar, useWritten } from '../features/prompting/Written';       // what a language model has written so far (writing.ask's id)

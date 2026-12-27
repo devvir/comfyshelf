@@ -5,7 +5,8 @@ import { Group, Text } from '../../ui';
 import { client, errorText, ok } from '../../api/client';
 import { refresh, useImage, useIsRunning, usePref, useTask } from '../../api/queries';
 import type { Card, ImageDetail } from '../../api/types';
-import { dateTime, isVideo, light } from '../../lib/format';
+import { dateTime, isVideo, kindOf, light } from '../../lib/format';
+import { kinds } from '../../lib/kinds';
 import { session, usePanelSubject, useSession } from '../../store/session';
 import { ui, useUi } from '../../store/ui';
 import {
@@ -196,6 +197,7 @@ export function DetailPanel() {
     return onPinch(el, { in: () => { if ((zoom.current?.scale() ?? 1) <= 1) setBare(true); } });
   }, [phone, target]);
   useEffect(() => { setDetailZoom(target ? zoom : null); return () => setDetailZoom(null); }, [target]);
+  kinds.use();  // (an extension's kinds, with their views, come while the page is open)
   // the live preview sits left of the panel while it is open, so it never covers its buttons
   useEffect(() => {
     const el = panel.current;
@@ -215,6 +217,7 @@ export function DetailPanel() {
   const file = job ? null : here ? here.file : d ? d.file : null;
   const trashed = target.kind === 'image' && !!(here ? here.trashed : d?.trashed);  // greyed, as on its card; in colour under the pointer
   const video = !job && isVideo(here?.path ?? d?.path);
+  const Own = job ? undefined : kindOf(here?.path ?? d?.path).View;  // a kind that shows its files itself (an extension's: a 3D model)
   const src = job ? frame : file && phone && !video ? light(file) : file;  // a phone: a screen-sized picture, the file itself once zoomed in
   const side = (dir: 'left' | 'right') => { const it = at < 0 ? null : peek(dir); return it?.file ? { src: light(it.file), thumb: it.thumb } : null; };  // where a swipe leads (through a stack's images too)
   // what a right click on the picture shows (More actions, too): the same menu as its card, for this image alone; a running task's own
@@ -249,7 +252,7 @@ export function DetailPanel() {
           : { gridTemplateRows: `min(${dh}dvh + 80px, 100dvh - 90px) auto minmax(0, 1fr)` }  // (80: the rows of buttons over and under the picture)
         : { width, gridTemplateColumns: `minmax(0,1fr) 6px ${metaW}px` }}>
       <Resizer className={s.edge} label="Resize panel" get={() => panel.current?.offsetWidth || dw} set={w => setUi({ dw: clamp(w, 560, innerWidth) })} reset={980} sign={-1} />
-      <Zoomable ref={zoom} data-viewer src={src} video={video} play={viewer} full={phone && !video ? file : undefined} className={s.img} data-trashed={trashed || undefined} imgStyle={phone ? undefined : { maxHeight: '100dvh' }} docked={phone}
+      <Zoomable ref={zoom} data-viewer src={src} video={video} own={Own && file ? <Own file={file} thumb={here?.thumb ?? d?.thumb ?? ''} alt={(here?.path ?? d?.path ?? '').split('/').pop() ?? ''} full={full} /> : undefined} play={viewer} full={phone && !video ? file : undefined} className={s.img} data-trashed={trashed || undefined} imgStyle={phone ? undefined : { maxHeight: '100dvh' }} docked={phone}
         onSingleClick={phone && (bare || (full && !video)) ? () => setBare(b => !b) : undefined}  // a tap: the buttons back; in full screen, away again too
         onSwipe={target.kind === 'image' ? to => walk(to === 'left' ? 'right' : 'left', false) : undefined}  // swept away to the left: the next one
         onSwipeUpDown={target.kind === 'image' ? to => walk(to === 'up' ? 'down' : 'up', false) : undefined}  // swept up: the one below, as the arrows

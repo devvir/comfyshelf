@@ -126,6 +126,59 @@ with TestClient(web.app) as c:
     assert out.strip().endswith("ok")
 
 
+def test_a_kind_of_file_an_extension_adds(tmp_path):
+    """KINDS: files of its ending are the library's, of its kind, with what the kind reads from them and the picture it
+    draws; the gallery's Type lists it, and it is taken from a device. Off: the kind is gone, at once."""
+    x = tmp_path / "x"
+    _write(x, "dots", """
+import contextlib
+from app.extension import Kind
+
+def info(path):
+    w, h = path.read_text().split()[:2]
+    return {}, int(w), int(h)
+
+@contextlib.contextmanager
+def picture(path, at):
+    from PIL import Image
+    w, h = path.read_text().split()[:2]
+    yield Image.new("RGB", (int(w), int(h)), "teal")
+
+KINDS = [Kind("dots", "Dots", "dot file", (".dot",), info=info, picture=picture, load="LoadDots", load_input="dots")]
+""")
+    out = _in_a_process(tmp_path, START.format(shipped=str(x)) + """
+import time
+from app import kinds, scanner
+from app.routes import applying
+(context.settings.scan_dirs[0] / "one.dot").write_text("30 20 .")
+def scanned(c):
+    c.post("/api/jobs/scan")
+    for _ in range(600):
+        if not c.get("/api/jobs").json()["running"]: break
+        time.sleep(0.1)
+with TestClient(web.app) as c:
+    assert kinds.get("dots").owner == "dots" and ".dot" in kinds.endings() and applying.LOADERS["dots"] == "LoadDots"
+    scanned(c)
+    got = c.get("/api/images", params={"kind": "dots"}).json()["items"]
+    assert [(i["path"].rsplit("/", 1)[-1], i["width"], i["height"]) for i in got] == [("one.dot", 30, 20)], got
+    assert all(not i["path"].endswith(".dot") for i in c.get("/api/images", params={"kind": "images"}).json()["items"])
+    thumb = c.get(got[0]["thumb"])
+    assert thumb.status_code == 200 and thumb.headers["content-type"].startswith("image/"), thumb.status_code
+    assert c.get(f"/api/images/{got[0]['id']}").status_code == 200
+    added = c.post("/api/images/add", params={"name": "two.dot"}, content=b"8 4 .")
+    assert added.status_code == 200, added.text
+    assert c.post("/api/images/add", params={"name": "notes.txt"}, content=b"x").status_code == 400
+    c.put("/api/extensions/dots", json={"enabled": False})
+    assert kinds.get("dots") is None and ".dot" not in kinds.endings() and "dots" not in applying.LOADERS
+    assert c.get("/api/images", params={"kind": "dots"}).status_code == 400
+    assert c.post("/api/images/add", params={"name": "three.dot"}, content=b"8 4 .").status_code == 400
+    c.put("/api/extensions/dots", json={"enabled": True})
+    assert c.get("/api/images", params={"kind": "dots"}).status_code == 200
+    print("ok")
+""")
+    assert out.strip().endswith("ok")
+
+
 @pytest.mark.parametrize("d", OURS, ids=lambda d: d.name)
 def test_ours_use_only_what_any_extension_may(d):
     """Our extensions are written as anybody's: of the app's code they import app.extension, and nothing else. (The

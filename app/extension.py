@@ -18,6 +18,7 @@ from .attributes.kit import attribute
 from .attributes.types.text import by_name
 from .choosing import GenError as Refused  # what a kind of work raises when it cannot be done, with a sentence for the user
 from .db import connect as database
+from .kinds import Kind  # a kind of file the library holds, added with a KINDS list (app/kinds.py)
 from .orders import Outcome
 from .services import forward  # a request passed on to a service of the extension's own (app/services.py)
 from . import texts
@@ -26,7 +27,7 @@ from .texts import Field as TextField
 from .texts import Texts
 from .workers import Loop
 
-__all__ = ["APIRouter", "Attribute", "BaseModel", "HTTPException", "Hooks", "Loop", "Module", "Outcome", "Refused", "Request", "Response", "Show", "TextEntry", "TextField", "Texts", "Type", "attribute",
+__all__ = ["APIRouter", "Attribute", "BaseModel", "HTTPException", "Hooks", "Kind", "Loop", "Module", "Outcome", "Refused", "Request", "Response", "Show", "TextEntry", "TextField", "Texts", "Type", "attribute",
            "by_name", "database", "events", "forward", "library", "may", "media", "needs", "queue", "spaces", "templates", "texts", "writing"]
 
 

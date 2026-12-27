@@ -1,7 +1,8 @@
 // One image in the gallery: the picture (its own aspect), stars (yours, else predicted, outlined), and its settings.
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Card as CardT } from '../../api/types';
-import { clockDur, isVideo, num, stars } from '../../lib/format';
+import { clockDur, num, stars, kindOf } from '../../lib/format';
+import { titleOf } from '../../lib/kinds';
 import { onCards, useOnCards } from '../attributes/api';
 import { textOf } from '../attributes/ui';
 import { useStandsFor } from '../../app/imageMenu';
@@ -26,7 +27,7 @@ function Making({ id }: { id: string }) {
   return <>{frame ? <img src={frame} alt="" draggable={false} data-ok /> : <div className={s.blank} />}<span className={s.making}>In progress</span></>;
 }
 
-const labelOf = (it: CardT) => `${isVideo(it.path) ? 'Video' : 'Image'} ${it.prompt_alias || '#' + (it.prompt_hash || '').slice(0, 8)}, ${it.model_alias || it.model || 'no metadata'}, seed ${num(it.seed)}`;
+const labelOf = (it: CardT) => `${titleOf(it.path)} ${it.prompt_alias || '#' + (it.prompt_hash || '').slice(0, 8)}, ${it.model_alias || it.model || 'no metadata'}, seed ${num(it.seed)}`;
 const ratio = (it: CardT) => it.width && it.height ? { '--ar': `${it.width}/${it.height}` } as React.CSSProperties : undefined;
 
 /** A card far from view (ui/Near): its place and size only, as light as can be. Named and numbered as the card is,
@@ -74,7 +75,7 @@ export const Card = memo(function Card({ it, i, current, picked, tag }: { it: Ca
       style={ratio(it)}>
       {it.making ? waiting ? <Queued /> : <Making id={it.making} /> : <img loading="lazy" src={it.thumb} alt="" draggable={false} data-ok={loaded || undefined} onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />}
       {stands ? <span className={s.stands} title={stands.label} data-stands><Icon name={stands.icon} size={20} /></span>
-        : !it.making && isVideo(it.path) && <span className={s.video} aria-label="Video">▶</span>}
+        : !it.making && kindOf(it.path).mark && <span className={s.video} aria-label={titleOf(it.path)}>{kindOf(it.path).mark}</span>}
       {/* the top left corner, one under the other: a video's length, the stars, the sort's value */}
       <div className={s.corner}>
         {!it.making && it.duration != null && <span className={s.length} aria-label="Length">{clockDur(it.duration)}</span>}

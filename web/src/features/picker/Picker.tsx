@@ -5,10 +5,11 @@ import { client, ok } from '../../api/client';
 import { useImages } from '../../api/queries';
 import type { Card as GalleryCard } from '../../api/types';
 import { useEvent } from '../../lib/events';
-import { isVideo } from '../../lib/format';
+import { kindOf } from '../../lib/format';
 import { ask, Button, Clickable, Dialog, Group, Hint, IconButton, Segmented, TextField, toastError, useDebouncedValue } from '../../ui';
 import { useLookOnly } from '../access/AccessGate';
 import { ACCEPT, addOne } from '../adding/adding';
+import { kinds } from '../../lib/kinds';
 import { usePicking } from './picking';
 import s from './Picker.module.css';
 
@@ -76,13 +77,13 @@ export function Picker() {
   // that is not of the kind asked for, or is refused, is said; the others are taken.
   const fromDevice = async (files: File[]) => {
     if (!files.length) return;
-    const wanted = (c: Card) => shown === (isVideo(c.path) ? 'videos' : 'images') || req.kind === 'all';
+    const wanted = (c: Card) => shown === kindOf(c.path).id || req.kind === 'all';
     const got: Card[] = [];
     setAdding(files.length);
     for (const f of req.many ? files : files.slice(0, 1)) {
       try {
         const c = own ? { ...(await keepOwn(own.id, f)), owned: true } : await ok(client.GET('/api/images/{iid}', { params: { path: { iid: await addOne(f) } } })) as Card;
-        if (wanted(c)) got.push(c); else toastError(new Error(`${f.name} was added to ${own ? own.label : 'the gallery'}. It is not a ${shown === 'videos' ? 'video' : 'picture'}, so it was not chosen.`));
+        if (wanted(c)) got.push(c); else toastError(new Error(`${f.name} was added to ${own ? own.label : 'the gallery'}. It is not a ${shown === 'images' ? 'picture' : kinds.all().find(k => k.id === shown)?.one ?? 'file of that kind'}, so it was not chosen.`));
       } catch (e) { toastError(e); }
     }
     setAdding(0);
@@ -91,7 +92,8 @@ export function Picker() {
     if (!req.many) { setPicked([]); return void done([got[0]]); }
     setPicked(p => { const all = [...p, ...got.filter(c => !p.some(x => x.id === c.id))]; return req.most ? all.slice(0, req.most) : all; });
   };
-  const accept = ACCEPT.split(',').filter(t => req.kind === 'all' || (req.kind === 'videos') === (t.startsWith('video/') || t === '.mkv' || t === '.mov')).join(',');
+  const theirs = kinds.all().find(k => k.id === req.kind && k.id !== 'images' && k.id !== 'videos');  // a kind an extension added: its own endings
+  const accept = theirs ? theirs.ext.join(',') : ACCEPT.split(',').filter(t => req.kind === 'all' || (req.kind === 'videos') === (t.startsWith('video/') || t === '.mkv' || t === '.mov')).join(',');
   const text = query.trim().toLowerCase();
   const items = mine ? (owned.data ?? []).map(c => ({ ...c, owned: true })).filter(c => !text || c.path.toLowerCase().includes(text) || c.v.startsWith(text)) : list.data?.items ?? [];
   const loading = mine ? owned.isFetching : list.isFetching;

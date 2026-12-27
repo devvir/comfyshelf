@@ -2893,7 +2893,7 @@ test('Add files: a photograph from the device goes into the gallery, in the coll
   await ask.getByLabel('Collection').fill('scans');
   await ask.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByText('1 file added. It shows in the gallery in a moment. The gallery now shows files without metadata too.')).toBeVisible();
-  await expect(page.getByText(/notes\.txt: \.txt is not a picture or a video ComfyShelf keeps\./)).toBeVisible();  // the one refused, and why
+  await expect(page.getByText(/notes\.txt: \.txt is not a kind of file ComfyShelf keeps\./)).toBeVisible();  // the one refused, and why
   await expect.poll(total, { timeout: 30_000 }).toBe(before + 1);  // it arrived, as a new result does
   await expect(cards(page).filter({ hasText: 'scans' }).first()).toBeVisible({ timeout: 20_000 });  // and it is there to see, though it has no metadata
   const got = await (await page.request.get('/api/images', { params: { collection: 'scans', meta: 'all' } })).json();
