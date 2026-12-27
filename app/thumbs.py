@@ -83,7 +83,7 @@ def arrivals(thumb_dir: Path, batch: int = 20) -> int:
     while _wanted and seen < batch:
         iid = _wanted.pop()
         seen += 1
-        r = c.execute(f"SELECT path, sha256 FROM images WHERE id = ? AND missing IN ({IMG.PRESENT}, {IMG.TRASHED})", (iid,)).fetchone()
+        r = c.execute(f"SELECT path, sha256 FROM images WHERE id = ? AND missing IN ({IMG.PRESENT}, {IMG.TRASHED}, {IMG.OWNED})", (iid,)).fetchone()
         if r:
             try:
                 make(thumb_dir, Path(r["path"]), r["sha256"])
@@ -97,7 +97,7 @@ def backfill(thumb_dir: Path, batch: int = 20) -> int:
     got to (a setting), so one walk over the library suffices, and a new rescan starts another."""
     c = db.connect()
     before = db.get_setting(c, "thumbs_before")
-    rows = c.execute(f"SELECT id, path, sha256 FROM images WHERE missing IN ({IMG.PRESENT}, {IMG.TRASHED}) AND (? IS NULL OR id < ?) ORDER BY id DESC LIMIT ?",
+    rows = c.execute(f"SELECT id, path, sha256 FROM images WHERE missing IN ({IMG.PRESENT}, {IMG.TRASHED}, {IMG.OWNED}) AND (? IS NULL OR id < ?) ORDER BY id DESC LIMIT ?",
                      (before, before, batch * 5)).fetchall()
     made, last = 0, None
     for r in rows:

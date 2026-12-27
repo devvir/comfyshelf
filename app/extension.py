@@ -35,10 +35,11 @@ class library:  # noqa: N801 - used as a module is: library.file(id)
 
     @staticmethod
     def file(id: int):
-        """A file's row (path, sha256, prompt_hash, width, height, job...). 404 when this space has no such file."""
+        """A file's row (path, sha256, prompt_hash, width, height, job...): one of the gallery, or one of an extension's own
+        (pictures). 404 when this space has no such file."""
         from . import users
         from .states import IMG
-        r = database().execute(f"SELECT * FROM images WHERE id = ? AND profile = ? AND missing = {IMG.PRESENT}", (id, users.profile_id())).fetchone()
+        r = database().execute(f"SELECT * FROM images WHERE id = ? AND profile = ? AND missing IN ({IMG.PRESENT}, {IMG.OWNED})", (id, users.profile_id())).fetchone()
         if r is None:
             raise HTTPException(404, "That file is no longer in the gallery.")
         return r
@@ -65,11 +66,12 @@ class library:  # noqa: N801 - used as a module is: library.file(id)
 
     @staticmethod
     def files(ids) -> dict:
-        """Those of these files that are in the gallery: {id: row}, whatever their space (the caller knows whose they are)."""
+        """Those of these files that are in the gallery, or an extension's own: {id: row}, whatever their space (the caller
+        knows whose they are)."""
         from .states import IMG
         ids = list(ids)
         return {r["id"]: r for i in range(0, len(ids), 500) for r in database().execute(
-            f"SELECT id, sha256, path, kind, profile FROM images WHERE missing = {IMG.PRESENT} AND id IN ({','.join('?' * len(ids[i:i + 500]))})", ids[i:i + 500])}
+            f"SELECT id, sha256, path, kind, profile FROM images WHERE missing IN ({IMG.PRESENT}, {IMG.OWNED}) AND id IN ({','.join('?' * len(ids[i:i + 500]))})", ids[i:i + 500])}
 
     @staticmethod
     def made_by(jobs) -> dict:
@@ -191,6 +193,46 @@ class library:  # noqa: N801 - used as a module is: library.file(id)
         from . import context
         from .replacing import take_place
         return take_place(database(), context.settings, id, new, label, keep)
+
+
+class pictures:  # noqa: N801
+    """Pictures that are the extension's own (app/owned.py): kept and read like any picture (library.file, library.url,
+    library.part, templates.job take their ids), and not in the gallery. owner: the extension's id."""
+
+    NotKept = None  # set below: why a picture was not kept, as a sentence
+
+    @staticmethod
+    def keep(owner: str, name: str, data: bytes) -> int:
+        """A picture from the user's device, kept as the extension's. Its id. Raises pictures.NotKept."""
+        from . import context, owned, users
+        return owned.keep(database(), context.settings, users.profile_id(), owner, name, data)
+
+    @staticmethod
+    def copy(owner: str, id: int) -> int | None:
+        """A picture of the gallery made the extension's own too: another picture from then on (the gallery's stays, and
+        each has a life of its own). Its id; one that is the extension's already is itself. None: no such picture."""
+        from . import context, owned, users
+        return owned.copy(database(), context.settings, users.profile_id(), owner, id)
+
+    @staticmethod
+    def of(owner: str, limit: int = 200) -> list:
+        """The extension's pictures in the space the request is in, the newest first: rows (id, sha256, path, width, height)."""
+        from . import owned, users
+        return owned.of(database(), users.profile_id(), owner, limit=limit)
+
+    @staticmethod
+    def drop(owner: str, id: int) -> bool:
+        """One of the extension's pictures gone for good."""
+        from . import owned, users
+        return owned.drop(database(), users.profile_id(), owner, id)
+
+
+def _not_kept():
+    from . import owned
+    return owned.NotKept
+
+
+pictures.NotKept = _not_kept()
 
 
 class spaces:  # noqa: N801

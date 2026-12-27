@@ -13,6 +13,7 @@ class IMG(IntEnum):
     MISSING = 1   # its file is gone (moved or deleted outside ComfyShelf)
     TRASHED = 2   # in the trash (its file in .trash, where it can be restored from)
     QUEUED = 3    # a job's image, not generated yet (placeholders.py)
+    OWNED = 4     # an extension's own (owned.py): kept and read like any picture, and not in the gallery, its counts or its search
 
 
 class JOB(StrEnum):

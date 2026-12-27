@@ -28480,6 +28480,44 @@
     "summary": "Back"
    }
   },
+  "/api/x/movies/movies/{id}/copy": {
+   "post": {
+    "description": "Another movie, written as this one is and with nothing made yet.",
+    "operationId": "copy_api_x_movies_movies__id__copy_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Copy"
+   }
+  },
   "/api/x/movies/movies/{id}/direct": {
    "delete": {
     "operationId": "stop_api_x_movies_movies__id__direct_delete",

@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS images (
   mtime_ns    INTEGER NOT NULL,
   path        TEXT NOT NULL UNIQUE,
   missing     INTEGER NOT NULL DEFAULT 0, -- 1: the file is gone; 2: in the trash (path is there; origin where it was)
+  owner       TEXT,                       -- an extension's own (missing = 4, owned.py): which extension's
   trashed     REAL,
   origin      TEXT,
   width       INTEGER, height INTEGER,
@@ -102,6 +103,7 @@ CREATE INDEX IF NOT EXISTS ix_images_sampler ON images(sampler, missing, has_met
 CREATE INDEX IF NOT EXISTS ix_images_scheduler ON images(scheduler, missing, has_meta, made_at);
 CREATE INDEX IF NOT EXISTS ix_images_loras ON images(lora_names, missing, has_meta, made_at);
 CREATE INDEX IF NOT EXISTS ix_images_sig ON images(gen_sig);
+CREATE INDEX IF NOT EXISTS images_owner ON images(profile, owner, id) WHERE owner IS NOT NULL;
 CREATE INDEX IF NOT EXISTS ix_images_model_family ON images(model_file, family);  -- which family each model file is, read from the index alone
 
 
