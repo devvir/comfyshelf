@@ -26,6 +26,7 @@ PLAN = """You are a film director and screenwriter. You plan a short movie, scen
 
 How to plan it:
 - A scene is one place at one time. A new one starts when the place or the time changes, or when this one would be longer than a scene can be.
+- Every scene says its place and its time of day in full, also when they are those of the scene before. Never "the same place" or "later": each scene is filmed alone, by somebody who has not seen the others.
 - {length}
 - Work out how long each scene takes, by how much happens in it and how much is said.
 - {freedom}

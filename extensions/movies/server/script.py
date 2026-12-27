@@ -34,6 +34,26 @@ PLACES = re.compile(r"""\b(?:place|room|\w+room|street|road|cafe|café|restauran
     lugar|calle|casa|escuela|pasillo|oficina|cocina|jardín|parque|plaza|playa|bosque)\b""", re.I | re.X)
 
 
+# a place that only points at the scene before: "Same place and time", "El mismo lugar", "As before"
+_BACK = re.compile(r"\b(same|ditto|idem|ídem|unchanged|mism[oa]s?|igual|mesm[oa]s?|même|stess[oa]|gleiche[rn]?|derselbe|dieselbe|dasselbe)\b|\bas (before|above)\b", re.I)
+_EMPTY = set("""the a an and as at in of to that this it is still again before above previous last earlier scene place location
+    setting spot time moment hour day el la los las un una y e en de del que como aún todavía antes anterior escena lugar sitio
+    hora momento tiempo día le les et au du lieu endroit heure temps scène précédente o os as no na lugar mesmo tempo cena
+    il lo luogo posto ora scena der die das und ort zeit szene wie zuvor continues continued continúa sigue""".split())
+
+
+def places(told: list[str]) -> list[str]:
+    """Each scene's place, said in full. A scene is made alone: the video model never sees the scene before it, so
+    "Same place and time" tells it nothing, and no picture of the place is found for it. A place that only points
+    back takes the place of the scene before. One that adds something ("The same cafe, an hour later") is left."""
+    out: list[str] = []
+    for p in told:
+        p = (p or "").strip()
+        points = bool(_BACK.search(p)) and not [w for w in re.findall(r"[^\W\d_]+", _BACK.sub(" ", p).lower()) if w not in _EMPTY]
+        out.append(out[-1] if points and out and out[-1] else p)
+    return out
+
+
 def alone(member: dict) -> bool:
     """Whether somebody is cut out of their picture, so what is behind them there does not come into the scene. A place is
     its whole picture. cut: said by hand, "yes" or "no"."""

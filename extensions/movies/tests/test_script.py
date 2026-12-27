@@ -316,3 +316,12 @@ def test_a_scene_is_asked_for_with_the_others_around_it():
     asked = director.scene_asked({"story": "S"}, told, 0)
     assert "1. The cafe | Paula waits.   <- this one\n2. The street | Paula runs." in asked and "It lasts about 8 seconds." in asked and "The story" not in asked
     assert director.scene_asked({"story": "S"}, told, 1, "make it tense").endswith("SHOT 5s | Wide shot | Paula runs.\n\nWrite it again with this change, and leave the rest as it is: make it tense")
+
+
+def test_a_place_that_only_points_at_the_scene_before_is_that_scenes_place():
+    """A scene is made alone, so "Same place and time" would tell the video model nothing and find no picture of the place."""
+    from extensions.movies.server import script as s
+    assert s.places(["The cafe, at dusk", "Same place and time", "same place.", "El mismo lugar, a la misma hora", "As before"]) == ["The cafe, at dusk"] * 5
+    told = ["The cafe, at dusk", "The same cafe, an hour later", "Same place, at night", "A street", "", "Same place"]
+    assert s.places(told) == told  # what adds something is left as written; with no place before it, as written too
+    assert s.places(["Same place"]) == ["Same place"] and s.places([]) == []

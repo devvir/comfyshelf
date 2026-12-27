@@ -16,6 +16,7 @@ import logging
 import random
 import re
 import time
+from pathlib import Path
 import uuid
 
 from app.extension import Loop, Outcome, Refused, database, events, library, queue, spaces, templates
@@ -111,10 +112,11 @@ def _put_scenes(c, id: int, told: list[dict]) -> None:
     with them. A field a scene does not say stays as it is."""
     had = {r["id"]: dict(r) for r in c.execute("SELECT * FROM x_movie_scenes WHERE movie = ?", (id,))}
     kept, left = set(), []  # left: the jobs nothing waits for any more
+    where = script.places([s["place"] for s in told])  # "Same place and time": the place itself, as a scene is made alone
     for n, s in enumerate(told, 1):
         was = had.get(s.get("id")) if s.get("id") not in kept else None
         now = {k: s[k] if k in s else (was or {}).get(k) for k in ("about", "around", "seconds", "still", "own")}
-        vals = (n, s["place"].strip(), (now["about"] or "").strip(), (now["around"] or "").strip(), now["seconds"], now["still"], (now["own"] or "").strip() or None, _shots(s["shots"]))
+        vals = (n, where[n - 1], (now["about"] or "").strip(), (now["around"] or "").strip(), now["seconds"], now["still"], (now["own"] or "").strip() or None, _shots(s["shots"]))
         if was:
             kept.add(was["id"])
             c.execute("UPDATE x_movie_scenes SET n = ?, place = ?, about = ?, around = ?, seconds = ?, still = ?, own = ?, shots = ?, seed = coalesce(?, seed) WHERE id = ?", (*vals, s.get("seed"), was["id"]))
@@ -439,10 +441,16 @@ def join(id: int) -> int | None:
             break
         except (ValueError, OSError, PermissionError) as e:
             c.rollback()
-            now = scenes(m)
-            if more and [s["video"] and s["video"]["path"] for s in now] != [s["video"]["path"] for s in told] and all(s["video"] for s in now):
-                told = now  # a scene was being filed into its folder this very moment: from where it is now
+            # a scene was being filed into its folder this very moment: its file is gone from where it was, and where it
+            # is now is said a moment after (the file moves first). Read again then, and from where it is
+            moving = any(not Path(s["video"]["path"]).is_file() for s in told)
+            if more and moving:
                 time.sleep(more)
+            now = scenes(m)
+            if more and all(s["video"] for s in now) and (moving or [s["video"]["path"] for s in now] != [s["video"]["path"] for s in told]):
+                told = now
+                if not moving:
+                    time.sleep(more)
                 continue
             log.warning("movie %s: %s", id, e)
             c.execute("UPDATE x_movies SET error = ? WHERE id = ?", (f"The scenes could not be joined. {e}", id))
