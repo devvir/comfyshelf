@@ -6,6 +6,7 @@
 .bar[data-line] { padding: 0; gap: 0; }
 .line { flex: 1; display: flex; align-items: center; gap: 12px; height: 100%; min-width: 0; padding: 0 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; overflow: hidden; }
 .bar[data-line] > .link { flex: none; max-width: 55%; height: 100%; padding: 0 12px; border-left: 1px solid var(--cs-line); }
+.shown { display: contents; }
 .space { flex: 1; }
 .more { color: var(--cs-muted); }
 .item { display: inline-flex; align-items: center; gap: 6px; min-width: 0; flex: 0 1 auto; overflow: hidden; }

@@ -30,7 +30,7 @@ test('full screen: the picture alone on black, as large as fits; a tap hides its
 });
 
 test('while a picture loads, its small one stands in for it once, not as tiles', async ({ page }) => {
-  await page.route(/\/(file|preview)\//, () => {});  // the large ones never come
+  await page.route(/^https?:\/\/[^/]+\/(file|preview)\/\d/, () => {});  // the large ones never come (the pictures' own addresses: not the page's files in a folder of that name)
   await page.reload();
   await page.locator('[data-i]').first().tap();
   await panel(page).getByRole('button', { name: 'Full screen' }).tap();

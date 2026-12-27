@@ -11,12 +11,14 @@ import s from './StatusBar.module.css';
 export function StatusBar() {
   useJobToasts(useJobs().data);  // here, once: the bar is always there
   const phone = usePhone(), items = statusItems.use();
+  const open = () => { const { log, set } = useSession.getState(); set({ log: log ? '' : 'status' }); };
   if (phone) return <div className={s.bar} data-line>
-    <button type="button" className={s.line} aria-label="Status" onClick={() => {
-      const { log, set } = useSession.getState(); set({ log: log ? '' : 'status' });
-    }}>
-      {items.filter(i => i.phone === 'line').map(i => <i.View key={i.id} />)}<span className={s.more} aria-hidden>▴</span>
-    </button>
+    {/* the whole line opens the status page. What the line shows is only shown here: an item that is a button elsewhere
+        (the queue's state) is not one inside this button, which would be two actions for one tap */}
+    <div role="button" tabIndex={0} className={s.line} aria-label="Status" onClick={open}
+      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } }}>
+      <span className={s.shown} inert>{items.filter(i => i.phone === 'line').map(i => <i.View key={i.id} />)}</span><span className={s.more} aria-hidden>▴</span>
+    </div>
     {items.filter(i => i.phone === 'button').map(i => <i.View key={i.id} />)}
   </div>;
   return <footer className={s.bar} aria-label="Status">
