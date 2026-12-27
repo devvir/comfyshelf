@@ -102,6 +102,7 @@ class GenTemplate(Out):
     origin: str = ""  # the workflow the window first opened with: sent back with each change (keeps kind and family)
     kind: str = "t2i"  # what the workflow makes from what: t2i, i2i, t2v, i2v, v2v
     kind_label: str = ""
+    sound: bool = False  # the workflow takes a sound file (a voice, a song): the window asks for one
     source_family: str
     source_video: bool = False  # the image it opened from is a video
     family: str

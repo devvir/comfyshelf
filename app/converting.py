@@ -112,17 +112,22 @@ SOUND_IN = {"LoadAudio", "VHS_LoadAudio", "VHS_LoadAudioUpload"}  # a sound file
 
 
 def needs_a_sound(wf: dict) -> bool:
-    """Whether the workflow loads a sound file. New task has a place for the picture and none for a sound, so such a
-    template is used on the canvas, where its Load Audio node takes the file."""
+    """Whether the workflow loads a sound file (a voice, a song): New task then has a field for the file."""
     return any(t in SOUND_IN for t in _types(wf))
 
 
+def sounds_in(graph: dict) -> list[tuple[dict, str]]:
+    """A job's nodes that load a sound file, each with the input that names the file."""
+    return [(n, "audio" if "audio" in (n.get("inputs") or {}) else "audio_file") for n in (graph or {}).values()
+            if isinstance(n, dict) and n.get("class_type") in SOUND_IN]
+
+
 def usable(wf: dict) -> bool:
-    """Whether New task can fill in all a workflow needs: at most one picture (the one it opens from), no video, no
-    sound, and no mask painted on the picture (Inpaint's: that is done on the canvas)."""
+    """Whether New task can fill in all a workflow needs: at most one picture (the one it opens from), at most one
+    sound (its Sound field), no video, and no mask painted on the picture (Inpaint's: that is done on the canvas)."""
     types = _types(wf)
-    return (sum(t in IMAGE_IN for t in types) <= 1 and not any(t in VIDEO_IN for t in types) and not needs_a_sound(wf)
-            and not _painted(wf))
+    return (sum(t in IMAGE_IN for t in types) <= 1 and not any(t in VIDEO_IN for t in types)
+            and sum(t in SOUND_IN for t in types) <= 1 and not _painted(wf))
 
 
 def _painted(wf: dict) -> bool:
@@ -292,8 +297,6 @@ def read(path: str) -> dict:
         if f is None:
             raise ValueError("That template no longer exists.")
         wf = json.loads(f.read_text())
-    if needs_a_sound(wf):  # an entry kept in a menu from before
-        raise ValueError("This template needs a sound file as well as the picture. Open the template on the Canvas and choose the file in its Load Audio node.")
     if not usable(wf):
         raise ValueError("That template needs more than New task can give it. Open the template on the Canvas.")
     return wf

@@ -45,11 +45,14 @@ its number: "The man in picture 1 walks into the cafe in picture 2 and orders a 
 
 The pictures stay in the gallery, and the video's artifacts list them.
 
-### Templates that need a sound file
+### Templates that take a sound file
 
 Some templates take a sound you give as well as the picture: a voice to speak in, a recording to lip-sync, a song.
-Convert to video does not list them, because New task has no place for the sound file. Open one from the Canvas
-tab's templates and choose the file in its **Load Audio** node.
+Convert to video lists them with the others. New task then has a **Sound** row: press **Choose a file...** and pick
+the sound from your device. It takes MP3, WAV, FLAC, OGG, Opus, M4A and AAC.
+
+The file is kept by ComfyShelf, so the same task can be queued again without choosing the file a second time. A sound
+not used for 30 days is removed.
 
 The other LTX and MiniMax H3 templates make the sound themselves from the prompt, and need no file.
 

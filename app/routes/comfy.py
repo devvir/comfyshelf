@@ -40,6 +40,7 @@ class GenIn(BaseModel):
     loras: list[LoraIn] | None = None  # the workflow's LoRAs made these (None: as they are)
     loras_mode: Literal["set", "add"] = "set"  # a batch: add puts them on top of each image's own
     enhance: list[Literal["face", "hands", "people", "textures", "upscale"]] = []  # Then enhance: these steps after the generation, in the same job
+    sound: str | None = None    # the sound file given to a workflow that takes one (its id, /api/sounds)
     seed_mode: str = "list"     # same | random | list
     seed_spec: str = ""
     count: int = 10

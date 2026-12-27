@@ -345,6 +345,7 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
         "source_family": s.anatomy.family, "source_video": is_video(row), "family": ch.family, "family_label": families.label(ch.family),
         "model": ch.model, "models": groups,
         "workflow": ch.name, "workflows": ch.workflows, "missing": ch.missing, "problem": ch.problem, "parts": ch.parts, "length": converting.length_of(ch.name),
+        "sound": bool(ch.graph) and bool(converting.sounds_in(ch.graph)),  # it takes a sound file: the window has a field for one
         # Then enhance: offered for a picture made from text; what each step lacks, how much it enlarges, and the
         # steps the source image was enhanced with (As the image was)
         **_enhancing(c, row, ch, client if opts else None),
@@ -461,6 +462,16 @@ def _prepare(c, row, req: dict, client: comfy.Client | None, o: Offer) -> dict:
         built = workflow.build(graph, seed=0 if seedable else None, anatomy=a, **edits)  # every job: this, with its own seed
     except ValueError as e:
         raise GenError(str(e)) from None
+    sound = None
+    loads = converting.sounds_in(built)
+    if loads:  # a template that takes a sound: the file given in the window's Sound field, sent to the engine with the job
+        from . import context, sounds
+        f = sounds.path(context.settings, users.profile_id(), req.get("sound") or "")
+        if f is None:
+            raise GenError("Choose a sound file." if not req.get("sound") else "The sound file is no longer kept. Choose the file again.")
+        sound = (str(f), sounds.upload_name(f.name))
+        for n, key in loads:
+            n["inputs"][key] = sound[1] if key == "audio" else f"input/{sound[1]}"
     if req.get("enhance"):  # Then enhance: the steps after the generation, in the same job (its seed's node stays where it is)
         if client is None:
             raise GenError("Enhancing in the same job needs the engine.")
@@ -474,7 +485,7 @@ def _prepare(c, row, req: dict, client: comfy.Client | None, o: Offer) -> dict:
             dyn = canvas.dynamic_inputs(built, o.defs.get)
         except comfy.ComfyError:
             pass  # the engine's node definitions not to be had: the text as written
-    out = {"built": built, "slot": a.slots.get("seed"), "seedable": seedable, "edits": sorted(edits), "mode": mode, "upload": ch.upload, "dyn": dyn,
+    out = {"built": built, "slot": a.slots.get("seed"), "seedable": seedable, "edits": sorted(edits), "mode": mode, "upload": ch.upload, "sound": sound, "dyn": dyn,
            "count": max(1, min(int(req.get("count") or 1), MAX_SEEDS)), "next": (s.meta["seed"] or 0) + 1, "tried": 0,
            "send": [], "exist": [], "trashed": [], "queued": []}
     if mode == "same":
@@ -552,7 +563,7 @@ def _finish(p: dict, client: comfy.Client | None) -> dict:
             problems = []  # ComfyUI unreachable: it says so when the jobs are sent
         if problems and not any(m.startswith("/object_info/") for m in client.missed):  # a node never described yet can't be checked
             raise GenError("; ".join(problems[:3]))
-    return {k: p[k] for k in ("send", "exist", "trashed", "queued", "edits", "upload")}
+    return {k: p.get(k) for k in ("send", "exist", "trashed", "queued", "edits", "upload", "sound")}
 
 
 def plan(c, row, req: dict, client: comfy.Client | None = None, shelf: Shelf | None = None, seen: set | None = None) -> dict:
@@ -668,7 +679,7 @@ def queue(c, worked: dict, req: dict) -> dict:
     worked out (Queue pressed twice) is left out."""
     chosen, batch, jobs = Chosen(req.get("attributes")), req.get("batch") or uuid.uuid4().hex, []
     for row, p in worked["plans"]:
-        given = [tuple(p["upload"])] if p.get("upload") else []  # the files a job loads go to the engine with it (jobqueue.hand_in), not now
+        given = [tuple(p[k]) for k in ("upload", "sound") if p.get(k)]  # the files a job loads go to the engine with it (jobqueue.hand_in), not now
         # a source's jobs differ by their seed alone: one prompt, given its values once, before any of the jobs
         # exists (each is handed over with its prompt's values); what is left is each job's own
         own = functools.cache(functools.partial(lambda row, graph: _own(c, row, graph, chosen), row, p["send"][0]["graph"])) if p["send"] else None

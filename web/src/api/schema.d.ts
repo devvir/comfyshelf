@@ -4132,6 +4132,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep
+         * @description A sound file kept for the tasks of the space the user is in. ComfyShelf's own work: no engine is asked.
+         */
+        post: operations["keep_api_sounds_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/texts": {
         parameters: {
             query?: never;
@@ -7035,6 +7055,8 @@ export interface components {
             };
             /** Size */
             size?: number[] | null;
+            /** Sound */
+            sound?: string | null;
             /** Task Id */
             task_id?: string | null;
             /** Task Ids */
@@ -7250,6 +7272,11 @@ export interface components {
             settings: components["schemas"]["GenSetting"][];
             /** Size */
             size: number[];
+            /**
+             * Sound
+             * @default false
+             */
+            sound?: boolean;
             /** Source Family */
             source_family: string;
             /**
@@ -9908,6 +9935,13 @@ export interface components {
             name?: string;
             /** Password */
             password: string;
+        };
+        /** SoundKept */
+        SoundKept: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
         };
         /** Speed */
         Speed: {
@@ -17567,6 +17601,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Near"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_api_sounds_post: {
+        parameters: {
+            query: {
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoundKept"];
                 };
             };
             /** @description Validation Error */

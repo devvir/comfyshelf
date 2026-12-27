@@ -64,7 +64,7 @@ export const keep = (t: GenTemplate, form: Form, touched: Set<string>): Kept => 
 export interface Draft {
   scope: Scope; given: Record<string, any>; pick: { model: string; workflow: string; shelfFirst: boolean; by: null | 'model' | 'workflow' }; origin: string;
   form: Form; base: Form; baseT: GenTemplate; family: string; kept: [string, Omit<Kept, 'touched'> & { touched: string[] }][]; filledParts: string[]; group: string;
-  touched: string[]; seedPicked: boolean; batchModel: boolean; adds: Record<string, { before?: string; after?: string }>; sentKey: string | null;
+  touched: string[]; seedPicked: boolean; batchModel: boolean; adds: Record<string, { before?: string; after?: string }>; sound?: { id: string; label: string } | null; sentKey: string | null;
 }
 /** The template a window started from, with only what its form is compared with: the lists to choose from are large, and read again. */
 export const slim = (t: GenTemplate): GenTemplate => ({ model: t.model, workflow: t.workflow, prompt: t.prompt, loras: t.loras,

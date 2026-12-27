@@ -103,8 +103,8 @@ opens in the same form as ComfyShelf's own: the prompt, the size, the settings, 
 the ones that suit the model's family and the kind of task, such as text to video. They are yours alone. Other users
 see their own.
 
-A saved workflow is not listed when it needs something New task has no place for. That is a video, a sound file, more
-than one picture, or a mask. Nor is one that uses the models of two families, or a model whose family ComfyShelf does
+A saved workflow is not listed when it needs something New task has no place for. That is a video, more than one
+sound file, more than one picture, or a mask. Nor is one that uses the models of two families, or a model whose family ComfyShelf does
 not know. Open those on the Canvas.
 
 **Workflow files.** The 📂 button opens any API-format workflow from ComfyUI's `user/default/workflows/` folder. A

@@ -7,7 +7,7 @@ from tests.test_generate import _template, env  # noqa: F401 - the fixture
 
 FILES = {"Wan/wan2.2_t2v_high_noise_14B_fp8_scaled.safetensors": "diffusion", "Wan/wan2.2_t2v_low_noise_14B_fp8_scaled.safetensors": "diffusion",
          "LTX/ltx-2-19b-distilled.safetensors": "checkpoint", "Wan/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors": "diffusion",
-         "Wan/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors": "diffusion"}
+         "Wan/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors": "diffusion", "Wan/wan2.2_s2v_14B_fp8_scaled.safetensors": "diffusion"}
 
 
 @pytest.fixture
@@ -96,3 +96,27 @@ def test_a_longer_video_is_the_same_window_made_in_parts(videos):
     p = generate.plan(c, row, {"model": info["model"], "workflow": way, "settings": {"seconds": 7}, "seed_mode": "list", "seed_spec": "7", "prompt": {"positive": "x", "negative": ""}}, videos)
     lengths = {v for n in p["send"][0]["graph"].values() for v in n["inputs"].values() if v in (81, 113) and isinstance(v, int)}
     assert lengths == {113}  # 7 s at 16 a second, on Wan's 4 x n + 1
+
+
+def test_a_template_that_takes_a_sound_asks_for_the_file_and_its_job_is_given_it(videos, tmp_path, monkeypatch):
+    """Sound to video: the window says a sound is taken; queued without one, it says to choose one; with one, the job's
+    Load Audio node names the file, which goes to the engine with the job (not the template's example name)."""
+    from app import context, sounds, users
+    monkeypatch.setattr(context.settings, "data_dir", tmp_path, raising=False)
+    c, row, way = db.connect(), _template(), "template:local:shelf/Video/wan22_sound_to_video.json"
+    info = generate.template_info(c, row, videos, workflow=way)
+    assert info["sound"] and not info["problem"], info["problem"]
+    assert not generate.template_info(c, row, videos, workflow="template:local:shelf/Video/wan22_image_to_video.json")["sound"]
+    req = {"model": info["model"], "workflow": way, "seed_mode": "list", "seed_spec": "7", "prompt": {"positive": "x", "negative": ""}}
+    with pytest.raises(generate.GenError, match="Choose a sound file"):
+        generate.plan(c, row, req, videos)
+    with pytest.raises(sounds.NotKept):
+        sounds.keep(context.settings, users.profile_id(), "notes.txt", b"x")
+    kept = sounds.keep(context.settings, users.profile_id(), "My song.MP3", b"ID3 not really a song")
+    assert kept == sounds.keep(context.settings, users.profile_id(), "again.mp3", b"ID3 not really a song")  # the same file: the same one
+    p = generate.plan(c, row, {**req, "sound": kept}, videos)
+    loads = [n for n in p["send"][0]["graph"].values() if n["class_type"] == "LoadAudio"]
+    assert [n["inputs"]["audio"] for n in loads] == [f"shelf-sound-{kept}"]
+    assert tuple(p["sound"]) == (str(sounds.folder(context.settings, users.profile_id()) / kept), f"shelf-sound-{kept}")
+    with pytest.raises(generate.GenError, match="no longer kept"):
+        generate.plan(c, row, {**req, "sound": "0123456789abcdef.mp3"}, videos)

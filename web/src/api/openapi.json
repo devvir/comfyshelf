@@ -6047,6 +6047,17 @@
       ],
       "title": "Size"
      },
+     "sound": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sound"
+     },
      "task_id": {
       "anyOf": [
        {
@@ -6638,6 +6649,11 @@
       },
       "title": "Size",
       "type": "array"
+     },
+     "sound": {
+      "default": false,
+      "title": "Sound",
+      "type": "boolean"
      },
      "source_family": {
       "title": "Source Family",
@@ -14679,6 +14695,25 @@
      "password"
     ],
     "title": "SignIn",
+    "type": "object"
+   },
+   "SoundKept": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "label"
+    ],
+    "title": "SoundKept",
     "type": "object"
    },
    "Speed": {
@@ -27310,6 +27345,46 @@
      }
     },
     "summary": "Near"
+   }
+  },
+  "/api/sounds": {
+   "post": {
+    "description": "A sound file kept for the tasks of the space the user is in. ComfyShelf's own work: no engine is asked.",
+    "operationId": "keep_api_sounds_post",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SoundKept"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Keep"
    }
   },
   "/api/texts": {

@@ -29,6 +29,7 @@ import { isVideo, plural, shortName } from '../../lib/format';
 import { again as changesAgain, carry, filled, formFrom, keep, slim, type Draft, type Kept, lorasOut, promptChanged, sameLoras, type Form } from './form';
 import { lengthened, workflowFor } from './length';
 import { LengthRow } from './LengthRow';
+import { SoundRow, type Sound } from './SoundRow';
 import { OpenWorkflow, PassSettings, PlanLine, ThumbOrPreview } from './parts';
 import { useInMore } from '../task/more';
 import { PromptPager } from '../detail/prompt';
@@ -93,6 +94,7 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
   const touched = useRef(new Set<string>(had?.touched)), seedPicked = useRef(had?.seedPicked ?? false);
   const [batchModel, setBatchModel] = useState(had?.batchModel ?? !!src.workflow);  // batch: one model for all (else each image's own); a template is for all
   const [adds, setAdds] = useState<Adds>(had?.adds ?? {});           // batch: text before and after each image's own prompt
+  const [sound, setSound] = useState<Sound | null>(had?.sound ?? null);  // the sound file given to a workflow that takes one
   // a batch made with a template (Convert to video): one workflow for all, of its own family, so the images' LoRAs are
   // not its own; it takes the LoRAs listed here
   const forAll = (x: GenTemplate) => batch && batchModel && x.workflow.startsWith('template:');
@@ -143,6 +145,7 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
         loras: form.lorasMode === 'own' && !forAll(t) ? null : lorasOut(form.loras, t.lora_clip),
         loras_mode: form.lorasMode === 'add' && !forAll(t) ? 'add' as const : 'set' as const,
         seed_mode: seeds.mode, seed_spec: seeds.spec, count: seeds.count, enhance: t.can_enhance ? form.enhance as Step[] : [],
+        sound: t.sound ? sound?.id ?? null : null,
       };
     }
     return {
@@ -150,8 +153,9 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
       prompt: p.editable ? (p.kind === 'gl' ? { g: form.prompt.g, l: form.prompt.l, negative: form.prompt.negative } as Record<string, string> : { positive: form.prompt.positive, negative: form.prompt.negative }) : null,
       size: t.resizable ? form.size : null, settings: form.settings, loras: lorasOut(form.loras, t.lora_clip),
       seed_mode: seeds.mode, seed_spec: seeds.spec, count: seeds.count, enhance: t.can_enhance ? form.enhance as Step[] : [],
+      sound: t.sound ? sound?.id ?? null : null,
     };
-  }, [t, form, batch, batchModel, blank, adds]);  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [t, form, batch, batchModel, blank, adds, sound]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   // anything changed from the image: "this same seed" is for comparing. Unchanged, it would be the image itself: other seeds then.
   const changed = useMemo(() => {
@@ -230,8 +234,8 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
     if (!form || !base.current || !baseT.current) return;
     saveDraft(!changed && !touched.current.size && !sentKey ? undefined : { scope, given, pick, origin: origin.current, form, base: base.current, baseT: slim(baseT.current),
       family: family.current, kept: [...kept.current].map(([m, k]) => [m, { ...k, touched: [...k.touched] }]), filledParts: [...filledParts.current], group,
-      touched: [...touched.current], seedPicked: seedPicked.current, batchModel, adds, sentKey });
-  }, [form, changed, scope, given, pick, group, batchModel, adds, sentKey, saveDraft]);
+      touched: [...touched.current], seedPicked: seedPicked.current, batchModel, adds, sound, sentKey });
+  }, [form, changed, scope, given, pick, group, batchModel, adds, sound, sentKey, saveDraft]);
 
   // closing by hand: changes made (prompt, model, settings...) would be lost, so ask first
   const close = async () => {
@@ -435,6 +439,7 @@ function Window({ src, closer, onDone }: { src: GenSource; closer: React.Mutable
               secondsNext.current = way === 'one_go' ? s : null;
               reload({ model: pick.model || tt.model, workflow: next, by: 'workflow' });
             }} />}
+          {tt.sound && <SoundRow value={sound} onChange={setSound} />}
           {tt.parts && !tt.length && (() => {
             // a long video made in parts: their number makes its length (the template is built again with them)
             const ps = tt.parts, base = tt.workflow.split('?parts=')[0];
