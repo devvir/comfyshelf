@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import time
 
-from . import db, events, jobqueue, jobvalues, live, prefs, queue
+from . import db, events, jobqueue, jobvalues, live, prefs, queue, side
 from .states import ACTIVE, JOB, sql_in
 
 # what a job failed of, as its group is named: its error's first line, cut
@@ -16,9 +16,10 @@ NO_SPACE = "The disk was full."
 FIRST = f"CASE WHEN {_LINE} LIKE '%No space left on device%' THEN '{NO_SPACE}' ELSE {_LINE} END"
 
 
-# the failed jobs that are kept: the cards' own. A quick job of the side engines, a prompt helper's or a preview's
-# made nothing to keep: asked for again from where it was asked.
-KEPT = f"state = '{JOB.FAILED}' AND lane IS NULL AND coalesce(source, '') NOT IN ('{jobqueue.TEXT_ONLY}', '{jobqueue.PREVIEW}')"
+# the failed jobs that are kept: the cards' own, an Inspect job among them (it holds a card, and says why it could not
+# look). A quick job of the side engines, a prompt helper's or a preview's made nothing to keep: asked for again from
+# where it was asked.
+KEPT = f"state = '{JOB.FAILED}' AND coalesce(lane, '') != '{side.LANE}' AND coalesce(source, '') NOT IN ('{jobqueue.TEXT_ONLY}', '{jobqueue.PREVIEW}')"
 
 
 def _where(only: int | None, error: str | None = None) -> tuple[str, list]:

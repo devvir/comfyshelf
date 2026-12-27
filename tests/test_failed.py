@@ -120,6 +120,17 @@ def test_a_side_job_that_failed_is_not_kept(env, monkeypatch):  # noqa: F811
     assert failed.ids(c, None) == [b] and not c.execute("SELECT 1 FROM queue WHERE id = ?", (a,)).fetchone()
 
 
+def test_an_inspect_job_that_failed_is_kept(env):  # noqa: F811
+    """An Inspect job has a lane of its own (the card kept for Inspect). It failed like any job of a card: listed
+    among the failed jobs, queued again from there."""
+    c, fc, client = env
+    a = jobqueue.add(c, graph(1), task="Inspect", lane="inspect")
+    _fail(c, a, "boom", at=1)
+    c.commit()
+    assert failed.ids(c, None) == [a] and failed.count(c, None) == 1
+    assert failed.again(c, [a]) == 1 and c.execute("SELECT state FROM queue WHERE id = ?", (a,)).fetchone()[0] == "waiting"
+
+
 def test_finished_jobs_are_trimmed_while_the_queue_never_runs_empty_and_the_run_is_still_counted(env, monkeypatch):  # noqa: F811
     """With jobs always waiting the queue was never empty, so no finished job was ever removed: the table grew by
     every job, and each job's end read them all. What the run made is counted beside, for when the queue does empty."""

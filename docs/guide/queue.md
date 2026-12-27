@@ -152,6 +152,9 @@ Each button works on one job, on a group, or on every failed job.
 A job queued again is the same job. When the job was made from an image, such as an enhancement, its result still
 goes to that image.
 
+An Inspect job that fails is listed here too. Queued again, it checks the same pictures, and what it finds is shown
+on them as usual.
+
 ComfyShelf keeps 5,000 failed jobs and removes the oldest beyond that. Change the number with **Failed jobs kept** in
 Settings, ComfyUI. Each user sees the failed jobs of their own space only. That includes root.
 
