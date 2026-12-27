@@ -535,3 +535,27 @@ test('what the models are told is read and changed, for every movie or for one, 
     for (const set of await (await request.get('/api/texts')).json()) for (const e of set.entries) if (e.own || e.changed) await request.delete(`/api/texts/${set.id}/${e.id}`);
   }
 });
+
+test('a picture that is not in the gallery: added from the device in the window that chooses pictures, and chosen', async ({ page, request }) => {
+  const m = await (await request.post('/api/x/movies/movies', { data: { title: 'From the device' } })).json();
+  let added: { id: number; v: string } | null = null;
+  try {
+    await page.goto(`/#tab=movies%2F${m.id}`);
+    await page.getByRole('button', { name: 'Add from pictures...' }).click();
+    const picker = page.getByRole('dialog', { name: 'Add to the cast' });
+    await expect(picker.getByRole('button', { name: 'From your device...' })).toBeVisible();
+    // a picture of this test's own: drawn by the page, so no other test's file is the same
+    const png = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 96; c.height = 64; const g = c.getContext('2d')!; g.fillStyle = '#2a6'; g.fillRect(0, 0, 96, 64); g.fillStyle = '#fff'; g.fillText(String(Math.random()), 4, 30); return c.toDataURL('image/png').split(',')[1]; });
+    await picker.getByLabel('Files from your device').setInputFiles({ name: 'uncle.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+    await expect(picker.locator('button[aria-pressed="true"]')).toHaveCount(1, { timeout: 30_000 });  // added, and chosen
+    await picker.getByRole('button', { name: 'Add', exact: true }).click();
+    const win = page.getByRole('dialog', { name: 'Who is in the picture?' });
+    await expect(win.getByRole('img', { name: 'The picture' })).toBeVisible();
+    const found = (await (await request.get('/api/images?meta=&sort=made&desc=true&limit=1')).json()).items[0];
+    expect(found.width).toBe(96);
+    added = { id: found.id, v: found.v };
+  } finally {
+    if (added) await request.post('/api/images/delete', { data: { items: [added], for_good: true } });
+    await request.delete(`/api/x/movies/movies/${m.id}`);
+  }
+});

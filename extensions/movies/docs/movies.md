@@ -49,6 +49,9 @@ people speak, and the shape of the picture.
 Use names. "Paula looks at George, and George pretends not to notice" is all you write. The video model has never heard
 of Paula, so ComfyShelf tells it "the woman in picture 1" wherever you say her name, and gives it her picture.
 
+The pictures come from the gallery. For a picture that is not there yet, such as a photograph on your phone, press
+**From your device...** in the window that chooses pictures. The picture is added to the gallery and chosen.
+
 | In the cast | What it is |
 |---|---|
 | Picture | What they look like. Press it to cut somebody out of it, or to choose another |
