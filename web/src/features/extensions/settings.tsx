@@ -13,9 +13,16 @@ function NeedsLine({ name, label, optional }: { name: string; label: string; opt
   return missing.length ? <Group gap="xs" mt={4}><Text size="sm" c="dimmed">{label}{optional ? ' (optional)' : ''}</Text><Needs of={name} size="compact-xs" /></Group> : null;
 }
 
+/** Extensions by their names, as a sentence lists them: "3D models", "Movies and 3D models". */
+const names = (all: Extension[], ids: string[]) => { const n = ids.map(id => all.find(x => x.id === id)?.label ?? id); return n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : n[0]; };
+
 function List({ all }: { all: Extension[] }) {
   // shown at once (api/hopeful.ts): refused, the switch is back and the reason is said
   const turn = async (e: Extension, enabled: boolean) => {
+    // those that cannot work without it stop with it: said before, since nothing else on the page would say why
+    const stop = enabled ? [] : all.filter(x => x.enabled && !x.error && x.requires?.includes(e.id)).map(x => x.label);
+    if (stop.length && !await ask({ title: `Switch ${e.label} off?`, action: 'Switch off',
+      message: `${stop.join(' and ')} cannot work without ${e.label}. Switching ${e.label} off stops ${stop.length > 1 ? 'them' : stop[0]} too, until ${e.label} is switched on again.` })) return;
     try {
       const now = await hopeful([over<Extension[] | undefined>('extensions', d => d?.map(x => x.id === e.id ? { ...x, enabled } : x))],
         () => ok(client.PUT('/api/extensions/{id}', { params: { path: { id: e.id } }, body: { enabled } })));
@@ -38,6 +45,8 @@ function List({ all }: { all: Extension[] }) {
     <tbody>{all.map(e => <tr key={e.id}>
       <td><Group gap="xs"><Text size="sm" fw={600}>{e.label}</Text>{e.version && <Text size="xs" c="dimmed">{e.version}</Text>}{!e.shipped && <Tag>installed</Tag>}</Group>
         {e.description && <Text size="sm" c="dimmed">{e.description}</Text>}
+        {!!e.requires?.length && <Text size="sm" c="dimmed">Needs {names(all, e.requires)}.</Text>}
+        {!!e.uses?.some(id => all.some(x => x.id === id)) && <Text size="sm" c="dimmed">Does more with {names(all, e.uses.filter(id => all.some(x => x.id === id)))}.</Text>}
         {e.enabled && e.needs?.map(n => <NeedsLine key={n.name} name={n.name} label={n.label} optional={n.optional} />)}
         {e.enabled && e.containers === 'starting' && <Group gap="xs" mt={4}><Loader size={14} /><Text size="sm" c="dimmed">Setting up its containers. This can take a few minutes.</Text></Group>}
         {e.enabled && e.containers === 'failed' && <Group gap="xs" mt={4}><Text size="sm" c="red">{e.containers_error}</Text><Button size="compact-xs" onClick={() => again(e)}>Try again</Button></Group>}

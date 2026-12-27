@@ -10,6 +10,10 @@ An extension is a folder with a manifest.json ({"id", "label", "version", "descr
 Ours are in extensions/ beside app/, those root installs in the data folder's modules/ (installing.py). Both are read
 here, the same way. Whoever has a point others add to asks for the list by its name: of("ORDERS") is every extension's.
 
+An extension may build on another: its manifest names those it cannot work without ("requires") and those it does
+more with ("uses"). Those are started before it. Without one it requires, it does not run and says which one and why.
+What one offers the others is its OFFERS (app.extension.others).
+
 The code of an extension runs once: when it is first seen on, and again when its files change. Off, removed or replaced,
 its listeners go, and those who hold its other parts (routes, workers) are told (on_change)."""
 from __future__ import annotations
@@ -44,6 +48,9 @@ class Extension:
     mark: tuple                      # its files as they were when it was read: changed, it is read again
     on: bool = True
     needs: dict[str, dict] = field(default_factory=dict)  # what it needs to work, by name (app/needs)
+    requires: tuple[str, ...] = ()   # the extensions it cannot work without, by id
+    uses: tuple[str, ...] = ()       # those it does more with, and works without
+    built_on: tuple = ()             # those of either kind as they were when its code ran: changed, it is run again
     code: ModuleType | None = None
     error: str | None = None         # why its code does not run
 
@@ -53,6 +60,7 @@ class Extension:
 
 
 _known: dict[str, Extension] = {}
+_starting: dict[str, Extension] | None = None  # while they are being started: those started so far (one's code may ask for another's)
 _told: list[Callable[[], None]] = []
 _lock = threading.RLock()
 
@@ -141,6 +149,49 @@ def _start(e: Extension, types: dict) -> None:
         e.code, e.error = None, f"{type(x).__name__}: {x}"
 
 
+def _ids(said) -> tuple[str, ...]:
+    return tuple(dict.fromkeys(str(x) for x in said if isinstance(x, str) and ID.match(x))) if isinstance(said, list) else ()
+
+
+def _in_order(found: list[tuple[Path, dict, bool]]) -> list[tuple[Path, dict, bool]]:
+    """Each after those it builds on. Two that build on each other keep their places: neither comes first, and each is
+    told so when it is started (_lacking)."""
+    by = {m["id"]: (d, m, ours) for d, m, ours in found}
+    out: list[str] = []
+
+    def place(id: str, above: tuple[str, ...]) -> None:
+        if id in out or id in above or id not in by:
+            return
+        for other in (*_ids(by[id][1].get("requires")), *_ids(by[id][1].get("uses"))):
+            place(other, (*above, id))
+        out.append(id)
+
+    for id in by:
+        place(id, ())
+    return [by[id] for id in out]
+
+
+def _lacking(e: Extension, now: dict[str, Extension], found: dict[str, dict]) -> str | None:
+    """Why it cannot run for want of an extension it requires. None: every one of them runs."""
+    for id in e.requires:
+        other = now.get(id)
+        name = str((found.get(id) or {}).get("label") or id)
+        if id not in found:
+            return f"It needs the extension {id}, which is not installed."
+        if e.id in (*_ids(found[id].get("requires")), *_ids(found[id].get("uses"))):
+            return f"It needs the extension {name}, and {name} needs it. One of the two must work without the other."
+        if other is None or not other.on:
+            return f"It needs the extension {name}, which is switched off."
+        if other.error is not None:
+            return f"It needs the extension {name}, which does not run."
+    return None
+
+
+def _built_on(e: Extension, now: dict[str, Extension]) -> tuple:
+    """Those it builds on, as they are: whether each runs, and its files."""
+    return tuple((id, bool(o and o.on and o.error is None), o.mark if o else ()) for id in (*e.requires, *e.uses) for o in [now.get(id)])
+
+
 def load(off: set[str], types: dict) -> None:
     """The extensions there are, those switched off without running their code. types: the types of attributes known,
     to which theirs are added (the registry of attributes asks for this: app/attributes)."""
@@ -148,30 +199,41 @@ def load(off: set[str], types: dict) -> None:
     changed = False
     with _lock:
         now: dict[str, Extension] = {}
-        for d, m, ours in _found():
-            id, mark, old = m["id"], _mark(d), _known.get(m["id"])
-            on = id not in off
-            if old and old.on == on and old.mark == mark and old.dir == d:
-                now[id] = old
-                for t in getattr(old.code, "TYPES", ()) or ():
-                    if isinstance(t, Type):
-                        types.setdefault(t.id, t)
-                continue
-            changed = True
-            forget(id)
-            e = now[id] = Extension(id, str(m.get("label") or id), str(m.get("version") or ""), str(m.get("description") or ""), d, ours, mark, on,
-                                      {str(k): v for k, v in needs.items() if isinstance(v, dict)} if isinstance(needs := m.get("needs"), dict) else {})
-            if not on:
-                continue
-            if m.get("api", API) != API:
-                e.error = "It was made for another version of ComfyShelf."
-                continue
-            _start(e, types)
-        for id in _known.keys() - now.keys():
-            changed = True
-            forget(id)
-        _known.clear()
-        _known.update(now)
+        global _starting
+        found = _found()
+        manifests = {m["id"]: m for _, m, _ in found}
+        _starting = now
+        try:
+            for d, m, ours in _in_order(found):
+                id, mark, old = m["id"], _mark(d), _known.get(m["id"])
+                on = id not in off
+                if old and old.on == on and old.mark == mark and old.dir == d and old.built_on == _built_on(old, now):
+                    now[id] = old
+                    for t in getattr(old.code, "TYPES", ()) or ():
+                        if isinstance(t, Type):
+                            types.setdefault(t.id, t)
+                    continue
+                changed = True
+                forget(id)
+                e = now[id] = Extension(id, str(m.get("label") or id), str(m.get("version") or ""), str(m.get("description") or ""), d, ours, mark, on,
+                                          {str(k): v for k, v in needs.items() if isinstance(v, dict)} if isinstance(needs := m.get("needs"), dict) else {},
+                                          _ids(m.get("requires")), tuple(x for x in _ids(m.get("uses")) if x not in _ids(m.get("requires"))))
+                e.built_on = _built_on(e, now)
+                if not on:
+                    continue
+                if m.get("api", API) != API:
+                    e.error = "It was made for another version of ComfyShelf."
+                    continue
+                e.error = _lacking(e, now, manifests)
+                if e.error is None:
+                    _start(e, types)
+            for id in _known.keys() - now.keys():
+                changed = True
+                forget(id)
+            _known.clear()
+            _known.update(now)
+        finally:
+            _starting = None
     if changed:
         for tell in list(_told):
             tell()
@@ -208,6 +270,12 @@ def of(name: str) -> list[tuple[Extension, Any]]:
         if got is not None:
             out += [(e, x) for x in (got if isinstance(got, (list, tuple)) else [got])]
     return out
+
+
+def offered(id: str) -> Any:
+    """What a running extension offers the others (its OFFERS). None: it is not running, or offers nothing."""
+    e = (_starting if _starting is not None else _known).get(id)
+    return getattr(e.code, "OFFERS", None) if e and e.on and e.error is None else None
 
 
 def folders(name: str) -> list[tuple[Extension, Path]]:

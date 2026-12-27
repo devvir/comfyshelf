@@ -25,18 +25,32 @@ window.ComfyShelf = { React, jsx, dom, app, ui: app, version: 1,
 
 const running = new Map<string, string>();  // the page code that runs, by extension: its address, which changes with it
 
-/** What runs brought in line with what is on. One that fails is left out (the console says why). */
+/** What runs brought in line with what is on. One that fails is left out (the console says why). Each is run after
+ *  those it builds on (its manifest's requires and uses), so what they offer is there when its code first runs. */
 async function run(list: Extension[]) {
   const on = new Map(list.flatMap(e => e.page ? [[e.id, e.page] as const] : []));
   for (const id of contributing()) if (!on.has(id)) { contribute(id, null); running.delete(id); }
-  await Promise.all([...on].filter(([id, page]) => running.get(id) !== page).map(async ([id, page]) => {
-    running.set(id, page);
-    try {
-      const m = await import(/* @vite-ignore */ page) as Record<string, unknown> & { ui?: TypeUI | ModuleUI; uis?: (TypeUI | ModuleUI)[] };
-      for (const x of [...(m.uis ?? []), ...(m.ui ? [m.ui] : [])]) register(x);
-      contribute(id, m);
-    } catch (e) { running.delete(id); console.error(`the page code of ${id} left out`, e); }  // eslint-disable-line no-console
-  }));
+  const done = new Map<string, Promise<void>>();
+  const one = (e: Extension, above: string[]): Promise<void> => {
+    const page = on.get(e.id);
+    if (!page || above.includes(e.id)) return Promise.resolve();
+    let p = done.get(e.id);
+    if (!p) {
+      p = (async () => {
+        await Promise.all([...(e.requires ?? []), ...(e.uses ?? [])].flatMap(id => { const o = list.find(x => x.id === id); return o ? [one(o, [...above, e.id])] : []; }));
+        if (running.get(e.id) === page) return;
+        running.set(e.id, page);
+        try {
+          const m = await import(/* @vite-ignore */ page) as Record<string, unknown> & { ui?: TypeUI | ModuleUI; uis?: (TypeUI | ModuleUI)[] };
+          for (const x of [...(m.uis ?? []), ...(m.ui ? [m.ui] : [])]) register(x);
+          contribute(e.id, m);
+        } catch (x) { running.delete(e.id); console.error(`the page code of ${e.id} left out`, x); }  // eslint-disable-line no-console
+      })();
+      done.set(e.id, p);
+    }
+    return p;
+  };
+  await Promise.all(list.map(e => one(e, [])));
 }
 
 const KEY = ['extensions'];

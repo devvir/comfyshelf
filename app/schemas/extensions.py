@@ -22,4 +22,6 @@ class Extension(Out):
     containers_error: str | None = None  # why they do not run
     page: str | None = None   # its page code's address, with a mark of its version
     needs: list[ExtensionNeed] = []  # what it needs to work, by name (app/needs)
+    requires: list[str] = []  # the extensions it cannot work without, by id
+    uses: list[str] = []      # those it does more with
     docs: list[str]           # its pages of the documentation and their pictures (docs/): their addresses

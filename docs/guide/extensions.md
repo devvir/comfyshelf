@@ -23,6 +23,12 @@ only extensions from people you trust.
 Some extensions run a program of their own beside ComfyShelf. Its setup starts when the extension is installed and can take a
 few minutes. The list says when it is under way, and offers **Try again** if it could not be completed.
 
+Some extensions build on others. The list says so under the extension's name:
+
+- **Needs** names the extensions it cannot work without. Switching one of those off stops it too, and ComfyShelf asks
+  first. It works again as soon as the other is switched on.
+- **Does more with** names extensions that add to what it can do. It works without them.
+
 When an extension cannot run, its line in the list says why, and everything else goes on working.
 
 ComfyUI's node packs are not extensions. They are installed in Library > [Node packs](models.md) and work as they do in

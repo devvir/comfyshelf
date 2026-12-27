@@ -28,7 +28,19 @@ from .texts import Texts
 from .workers import Loop
 
 __all__ = ["APIRouter", "Attribute", "BaseModel", "HTTPException", "Hooks", "Kind", "Loop", "Module", "Outcome", "Refused", "Request", "Response", "Show", "TextEntry", "TextField", "Texts", "Type", "attribute",
-           "by_name", "database", "events", "forward", "library", "may", "media", "needs", "queue", "spaces", "templates", "texts", "writing"]
+           "by_name", "database", "events", "forward", "library", "may", "media", "needs", "others", "queue", "spaces", "templates", "texts", "writing"]
+
+
+class others:  # noqa: N801
+    """The other extensions: what one offers is what it names OFFERS. An extension that asks names the other in its
+    manifest, under "requires" (it cannot work without) or "uses" (it does more with)."""
+
+    @staticmethod
+    def get(id: str):
+        """What the extension offers, to be asked each time it is needed. None: it is switched off, not installed, or does
+        not run. One that is required is always there while the asking one runs."""
+        from . import extensions
+        return extensions.offered(id)
 
 
 class library:  # noqa: N801 - used as a module is: library.file(id)

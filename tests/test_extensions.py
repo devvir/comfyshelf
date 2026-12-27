@@ -179,6 +179,62 @@ with TestClient(web.app) as c:
     assert out.strip().endswith("ok")
 
 
+def test_an_extension_builds_on_another(tmp_path):
+    """requires: it runs only while the other does, and says which one it lacks and why. uses: it runs either way, and is
+    given what the other offers while that one runs. Each is started after those it builds on, whatever their names."""
+    x = tmp_path / "x"
+    _write(x, "zbase", """
+STARTED = []
+class OFFERS:
+    @staticmethod
+    def greet(name): return f"hello {name}"
+""")
+    _write(x, "atop", """
+from app.extension import APIRouter, may, others
+assert others.get("zbase") is not None, "started before what it requires"
+router = APIRouter(dependencies=[may.anyone])
+
+@router.get("/greet")
+def greet():
+    extra = others.get("extra")
+    return {"said": others.get("zbase").greet("you"), "extra": extra.more() if extra else None}
+""", requires=["zbase"], uses=["extra", "zbase", 7])
+    _write(x, "lonely", "", requires=["nowhere"])
+    _write(x, "one", "", requires=["two"])
+    _write(x, "two", "", uses=["one"])
+    out = _in_a_process(tmp_path, START.format(shipped=str(x)) + """
+import json
+with TestClient(web.app) as c:
+    by = lambda: {e["id"]: e for e in c.get("/api/extensions").json()}
+    now = by()
+    assert list(now).index("zbase") < list(now).index("atop")
+    assert now["atop"]["error"] is None and now["atop"]["requires"] == ["zbase"] and now["atop"]["uses"] == ["extra"], now["atop"]
+    assert c.get("/api/x/atop/greet").json() == {"said": "hello you", "extra": None}
+    assert now["lonely"]["error"] == "It needs the extension nowhere, which is not installed."
+    assert now["one"]["error"] == "It needs the extension Two, and Two needs it. One of the two must work without the other." and now["two"]["error"] is None
+    c.put("/api/extensions/zbase", json={"enabled": False})
+    now = by()
+    assert now["atop"]["enabled"] and now["atop"]["error"] == "It needs the extension Zbase, which is switched off.", now["atop"]
+    assert c.get("/api/x/atop/greet").status_code == 404
+    c.put("/api/extensions/zbase", json={"enabled": True})
+    assert by()["atop"]["error"] is None and c.get("/api/x/atop/greet").json()["said"] == "hello you"
+    # what it only uses arrives: it is run again, and has it
+    d = Path({shipped!r}) / "extra"
+    d.mkdir()
+    (d / "manifest.json").write_text(json.dumps({{"id": "extra", "label": "Extra", "version": "1", "api": 1}}))
+    (d / "server.py").write_text("class OFFERS:\\n    more = staticmethod(lambda: 'more')\\n")
+    from app import attributes
+    attributes.reload() if hasattr(attributes, "reload") else None
+    c.put("/api/extensions/extra", json={{"enabled": True}})
+    assert c.get("/api/x/atop/greet").json() == {{"said": "hello you", "extra": "more"}}
+    (d / "server.py").write_text("raise RuntimeError('broken')")
+    c.put("/api/extensions/extra", json={{"enabled": True}})
+    assert c.get("/api/x/atop/greet").json()["extra"] is None  # broken: done without
+    print("ok")
+""".replace("{shipped!r}", repr(str(x))).replace("{{", "{").replace("}}", "}"))
+    assert out.strip().endswith("ok")
+
+
 @pytest.mark.parametrize("d", OURS, ids=lambda d: d.name)
 def test_ours_use_only_what_any_extension_may(d):
     """Our extensions are written as anybody's: of the app's code they import app.extension, and nothing else. (The
@@ -190,6 +246,24 @@ def test_ours_use_only_what_any_extension_may(d):
             names = [a.name for a in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) and not n.level else []
             wrong = [x for x in names if (x == "app" or x.startswith("app.")) and x != "app.extension"]
             assert not wrong, f"{f.relative_to(ROOT)}:{n.lineno} imports {wrong[0]}. Import it from app.extension, adding it there if it is missing."
+
+
+@pytest.mark.parametrize("d", OURS, ids=lambda d: d.name)
+def test_ours_name_the_extensions_they_build_on(d):
+    """What one asks of another (others.get on the server, offered or useOffered on the page) is in its manifest, under
+    requires or uses: that is what starts the other first, and says why when it is missing."""
+    import re
+    m = json.loads((d / "manifest.json").read_text())
+    named = {*m.get("requires", []), *m.get("uses", [])}
+    asked = set()
+    for f in [d / "server.py", *(d / "server").rglob("*.py")]:
+        if f.is_file():
+            asked |= set(re.findall(r"others\.get\(\s*[\"']([a-z0-9_]+)[\"']", f.read_text()))
+    for f in (d / "page").rglob("*.ts*") if (d / "page").is_dir() else []:
+        asked |= set(re.findall(r"(?:useOffered|offered)(?:<[^>]*>)?\(\s*[\"']([a-z0-9_]+)[\"']", f.read_text()))
+    asked.discard(d.name)  # (its own name, where it says how it is asked for)
+    assert asked <= named, f"{d.name} asks for {sorted(asked - named)}, which its manifest does not name"
+    assert named <= {x.name for x in OURS}, f"{d.name} builds on {sorted(named)}: not all of them are ours"
 
 
 @pytest.mark.parametrize("d", OURS, ids=lambda d: d.name)

@@ -154,6 +154,7 @@ MIGRATIONS = [first]
 | `WORKERS` | What runs behind the server |
 | `ORDERS` | Kinds of work that make jobs, by name (below) |
 | `KINDS` | Kinds of file the gallery holds, beside pictures and videos (below) |
+| `OFFERS` | What it lets other extensions use (below) |
 | `HOLDS` | Functions given a list of jobs, that say which ones still need their artifacts though their result is deleted |
 | `TEXTS` | What it tells a model, for the user to read and change (below) |
 | `@events.on(name)` | A reaction to something that happened. `app/events.py` lists the events. An extension's own are named `x.<id>.<what>` |
@@ -287,6 +288,57 @@ The `models3d` extension is written this way, and is the example to read.
 When the extension is switched off, its kinds go with it. The files stay where they are and are the gallery's again
 when the extension is back.
 
+## Building on another extension
+
+An extension can use what another one does. Its manifest names the other by its id:
+
+```json
+{ "id": "films", "requires": ["models3d"], "uses": ["notes"] }
+```
+
+| Key | What it means |
+|---|---|
+| `requires` | It cannot work without these. While one of them is switched off, not installed or does not run, this extension does not run either, and **Settings > Extensions** says which one it needs and why |
+| `uses` | It does more with these, and works without them |
+
+An extension is started after those it names, on the server and on the page. When one of them is switched on or
+off, the extensions that name it are started again.
+
+What an extension lets the others use is what it offers, and nothing else of its code:
+
+```python
+# models3d/server/__init__.py
+class OFFERS:
+    drawn = staticmethod(glb.drawn)   # a picture of a 3D model, from a side
+```
+
+```python
+# films/server.py
+from app.extension import others
+
+def poster(path):
+    models = others.get("models3d")   # None while it does not run
+    return models.drawn(path) if models else None
+```
+
+On the page it is the same, with the export `offers`, and `offered(id)` or, in a component, `useOffered(id)`:
+
+```tsx
+// models3d/page/index.tsx
+export const offers = { View, make };
+
+// films/page/index.tsx
+import { useOffered } from 'comfyshelf';
+
+function Place({ file }: { file: string }) {
+  const models = useOffered<{ View: ComponentType<{ file: string }> }>('models3d');
+  return models ? <models.View file={file} /> : null;
+}
+```
+
+Ask each time the other is needed, not once when the code first runs: an extension that is only used can be switched
+off while yours runs. Two extensions cannot require each other.
+
 ## Adding on the page
 
 `page.js` is an ES module. It adds by exporting lists.
@@ -296,6 +348,7 @@ when the extension is back.
 | `imageMenu` | Entries of the menu of a picture or video, and buttons of the bar under a selection. `stands` says what a click on a card opens instead of the side panel; call `standsChanged()` when that changes |
 | `sections` | Groups of the side panel |
 | `kinds` | How the page names and shows the files of a kind the server code adds (below) |
+| `offers` | What it lets the page code of other extensions use (above) |
 | `apps` | A program of its own, which opens as work tabs beside ComfyShelf's (below) |
 | `tools` | Pages under Tools or Library |
 | `windows` | Windows over the page |

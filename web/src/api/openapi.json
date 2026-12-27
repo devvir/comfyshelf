@@ -5115,9 +5115,25 @@
       ],
       "title": "Page"
      },
+     "requires": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Requires",
+      "type": "array"
+     },
      "shipped": {
       "title": "Shipped",
       "type": "boolean"
+     },
+     "uses": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Uses",
+      "type": "array"
      },
      "version": {
       "title": "Version",

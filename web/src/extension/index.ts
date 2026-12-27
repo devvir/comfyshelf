@@ -4,13 +4,14 @@
 // Every name here is a promise (docs/dev/extensions.md). One that changes or goes raises the number an extension's
 // manifest says ("api": app/extensions), and extensions made for the one before are switched off with a sentence saying
 // so. Something missing is added here, on purpose.
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ApiError, request } from '../api/client';
 import { queryClient, refresh } from '../api/queries';
 import { detailZoom } from '../features/detail/zoomRef';
 import { applicable, applicableNow } from '../features/apply/applying';
 import { onEvent } from '../lib/events';
+import { offeredBy, onPoints, pointsVersion } from '../lib/points';
 import { useShownArtifact } from '../features/artifacts/artifacts';
 import { session } from '../store/session';
 import { ui } from '../store/ui';
@@ -46,6 +47,16 @@ export type { MenuDef } from '../app/menu';                                // me
 export type { Command } from '../app/commands';                            // commands
 export type { SettingsPageDef } from '../app/settingsPages';               // settingsPages
 export type { ModuleUI, TypeUI } from '../features/attributes/ui';         // uis
+
+/** What another extension offers (the `offers` its page code exports), asked each time it is needed. null: that
+ *  extension is switched off, not installed, or has not run yet. The asking one names it in its manifest, under
+ *  "requires" or "uses". */
+export const offered = <T>(extension: string): T | null => offeredBy(extension) as T | null;
+/** The same in a component: shown again when that extension comes or goes. */
+export function useOffered<T>(extension: string): T | null {
+  useSyncExternalStore(onPoints, pointsVersion);
+  return offered<T>(extension);
+}
 
 /** A page of Settings, by its name. */
 export const openSettings = (page: string) => session().set({ settings: true, settingsPage: page });

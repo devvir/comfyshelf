@@ -17,6 +17,10 @@ export function contribute(extension: string, lists: Record<string, unknown> | n
 export const contributing = () => [...theirs.keys()];
 export const onPoints = (f: () => void) => { heard.add(f); return () => { heard.delete(f); }; };
 
+/** What an extension offers the others (its page code's `offers`), while it runs. */
+export const offeredBy = (extension: string): unknown => theirs.get(extension)?.offers ?? null;
+export const pointsVersion = () => version;
+
 export interface Point<T> {
   /** The list as it is now. */
   all: () => T[];

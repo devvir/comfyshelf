@@ -44,6 +44,12 @@ var imageMenu = [{
 		};
 	}
 }];
+/** What another extension may ask of this one (offered('models3d')): the view that turns a model, and New task
+*  opened to make a 3D model of pictures. */
+var offers = {
+	View,
+	make: (it, picked = [it]) => (0, import__given_comfyshelf.newTask)(it, picked, "kind:i2m")
+};
 var count = (n) => n.toLocaleString("en-US");
 /** In the side panel of a 3D model: what it is made of. */
 function Made({ d }) {
@@ -84,4 +90,4 @@ var sections = [{
 	when: (d) => (0, import__given_comfyshelf.kindOf)(d.path).id === KIND,
 	View: Made
 }];
-export { imageMenu, kinds, sections };
+export { imageMenu, kinds, offers, sections };

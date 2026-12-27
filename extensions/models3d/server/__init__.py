@@ -29,6 +29,13 @@ def picture(path: Path, at: float):
 KINDS = [Kind("3d", "3D models", "3D model", (".glb",), out=frozenset({"SaveGLB"}), info=info, picture=picture, letter="m")]
 
 
+class OFFERS:  # what another extension may ask of this one (app.extension.others.get("models3d"))
+    """A 3D model's file, read: drawn(path, turn, tilt) is a picture of it from a side, in degrees; facts(path) is what
+    it is made of. Both raise OSError for a file that cannot be read."""
+    drawn = staticmethod(glb.drawn)
+    facts = staticmethod(glb.facts)
+
+
 class Facts(BaseModel):
     points: int
     triangles: int

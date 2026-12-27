@@ -1,7 +1,7 @@
 // 3D models in the gallery: how one is named and shown (a view that can be turned), what it is made of in the side
 // panel, and a picture's way to a 3D model of what it shows (New task, on the templates in ../templates).
 import { lazy, Suspense } from 'react';
-import { isPicture, kindOf, newTask, useServer, type ImageAction, type ImageDetail, type PageKind, type PanelSection } from 'comfyshelf';
+import { isPicture, kindOf, newTask, useServer, type Card, type ImageAction, type ImageDetail, type PageKind, type PanelSection } from 'comfyshelf';
 
 const KIND = '3d';
 const Turned = lazy(() => import('./Turned'));  // (with the 3D library: fetched when a model is first shown)
@@ -21,6 +21,13 @@ export const imageMenu: ImageAction[] = [
       return { label: pictures.length > 1 ? `Make ${pictures.length} 3D models...` : 'Make a 3D model...', title: 'A 3D model of what the picture shows', run: () => newTask(it, pictures, 'kind:i2m') };
     } },
 ];
+
+/** What another extension may ask of this one (offered('models3d')): the view that turns a model, and New task
+ *  opened to make a 3D model of pictures. */
+export const offers = {
+  View,
+  make: (it: Card, picked: Card[] = [it]) => newTask(it, picked, 'kind:i2m'),
+};
 
 interface Facts { points: number; triangles: number; textures: number | null; colours: boolean }
 const count = (n: number) => n.toLocaleString('en-US');

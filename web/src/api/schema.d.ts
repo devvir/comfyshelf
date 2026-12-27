@@ -6861,8 +6861,18 @@ export interface components {
             needs?: components["schemas"]["ExtensionNeed"][];
             /** Page */
             page?: string | null;
+            /**
+             * Requires
+             * @default []
+             */
+            requires?: string[];
             /** Shipped */
             shipped: boolean;
+            /**
+             * Uses
+             * @default []
+             */
+            uses?: string[];
             /** Version */
             version: string;
         };
