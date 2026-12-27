@@ -3004,7 +3004,7 @@ test('a template window: a missing model drops away when another is picked for i
   await ctx.close();
 });
 
-test('a video plays in the side panel, fits it, and zooms as a picture does', async ({ browser }) => {
+test('a video plays in the side panel, fits it, and zooms inside its player', async ({ browser }) => {
   test.setTimeout(75_000);  // many steps: about 25 seconds on a quiet machine
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 },  // the page's requests, seen by the test (not by the app's worker)
     storageState: { cookies: [], origins: [{ origin: new URL(test.info().project.use.baseURL!).origin, localStorage: [{ name: 'comfyshelf', value: '{"state":{"tab":"gallery"},"version":0}' }] }] } });
@@ -3036,8 +3036,12 @@ test('a video plays in the side panel, fits it, and zooms as a picture does', as
   expect(box.width).toBeLessThanOrEqual(area + 1);  // it fits the panel
   await video.hover();
   await panel.getByRole('button', { name: 'Zoom in' }).click();
-  await expect(video).toHaveAttribute('style', /scale\(/);
+  // the frame is enlarged inside the player: the player, and so its controls, stays where it was and as large
+  const before = (await video.boundingBox())!;
+  await expect(video).toHaveAttribute('style', /object-view-box: inset\(/);
+  expect(await video.boundingBox()).toEqual(before);
   await page.keyboard.press('0');
+  await expect(video).not.toHaveAttribute('style', /inset\(/);
   // a server that does not answer what the menu asks: the menu opens anyway, at once, without what it could not learn
   const hang = async (r: import('@playwright/test').Route) => { await new Promise(ok => setTimeout(ok, 5000)); await r.fallback().catch(() => {}); };
   await page.route(/\/api\/images\/\d+\/artifacts$/, hang);
@@ -3941,4 +3945,27 @@ test('the gallery scrolled: what a card puts on itself (its stars, its marks) go
   expect(layers.marks).toBeGreaterThan(0);  // (the stars are there)
   expect(layers.toolbar).toBeGreaterThan(layers.cards);
   await request.post('/api/images/rate', { data: { ids, stars: 0 } });
+});
+
+test('a double click on a card: the picture over the whole screen at once, and back to the gallery; in the side panel, over the whole screen and back to the panel', async ({ page }) => {
+  await page.goto('/');
+  const card = cards(page).first(), panel = page.getByRole('complementary', { name: 'Details' }), exit = page.getByRole('button', { name: 'Exit full screen', exact: true }).last();
+  await card.dblclick({ position: { x: 24, y: 24 } });
+  await expect(exit).toBeVisible();
+  await page.keyboard.press('Escape');  // one Esc: the gallery, with no side panel between
+  await expect(panel).toHaveCount(0);
+  await card.dblclick({ position: { x: 24, y: 24 } });
+  await expect(exit).toBeVisible();
+  await panel.locator('[data-viewer]').dblclick({ position: { x: 200, y: 200 } });  // and a double click there
+  await expect(panel).toHaveCount(0);
+  await card.click({ position: { x: 24, y: 24 } });  // from the side panel: back to the panel
+  await expect(panel).toBeVisible();
+  await panel.locator('[data-viewer]').dblclick({ position: { x: 100, y: 100 } });
+  await expect(exit).toBeVisible();
+  await expect(page.getByRole('dialog', { name: /New task/ })).toHaveCount(0);  // (a double click no longer starts a task)
+  await panel.locator('[data-viewer]').dblclick({ position: { x: 200, y: 200 } });
+  await expect(exit).toHaveCount(0);
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
 });

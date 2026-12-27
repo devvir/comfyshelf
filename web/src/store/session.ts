@@ -29,6 +29,7 @@ interface Session {
   current: number | null;    // the outlined card (id): arrows move it, the side panel shows it
   detail: DetailTarget;
   full: boolean;             // the side panel's picture over the whole screen (its buttons and keys still work)
+  fullOnly: boolean;         // ...opened straight from the gallery (a double click, F): leaving it goes back to the gallery, with no side panel
   stack: Pin | null;         // the stack pinned over the gallery (lib/stack.ts): its cards are the gallery's for now; Esc unpins
   stackZoom: number | null;  // the pinned stack's card width, once changed (else the gallery's, scaled up)
   gen: GenSource | null;
@@ -55,7 +56,7 @@ interface Session {
 }
 
 export const useSession = create<Session>()(set => ({
-  picked: new Set(), pickedAll: false, except: new Set(), stale: new Set(), anchor: null, current: null, detail: null, full: false, stack: null, stackZoom: null,
+  picked: new Set(), pickedAll: false, except: new Set(), stale: new Set(), anchor: null, current: null, detail: null, full: false, fullOnly: false, stack: null, stackZoom: null,
   gen: null, enhance: null, inspect: null, compare: null, edit: null, settings: false, shortcuts: false, settingsPage: null, filters: false, selecting: false, clean: false, alias: null, creating: false, updates: false, log: '', logEngine: '',
   preview: { active: false }, previewJob: null,
   // another selection: not "all" any more (a few cards taken out of everything, or put back, say so: gallery/actions.ts repick)

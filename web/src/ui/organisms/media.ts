@@ -5,6 +5,7 @@ export const player = {
   toggle: (v: HTMLVideoElement) => { if (v.paused) void v.play().catch(() => {}); else v.pause(); },
   mute: (v: HTMLVideoElement) => { v.muted = !v.muted; },
   second: (v: HTMLVideoElement, by: 1 | -1) => seek(v, by),
+  seconds: (v: HTMLVideoElement, by: number) => seek(v, by),
   start: (v: HTMLVideoElement) => seek(v, -Infinity),
 };
 

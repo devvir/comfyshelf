@@ -1,5 +1,5 @@
 // Movies: a story in somebody's own words made into a movie. Each opens in a tab of its own.
-import { call, isVideo, openDoc, openTexts, openWork, reading, toastError, type AppDef, type ImageAction, type MenuEntry, type WindowDef } from 'comfyshelf';
+import { Button, call, isVideo, openDoc, openTexts, openWork, reading, toastError, type AppDef, type ImageAction, type ImageDetail, type MenuEntry, type PanelSection, type WindowDef } from 'comfyshelf';
 import { Home } from './Home';
 import { begin, beginWith, listPath, nameOf, useVideos } from './movies';
 import { MovieView } from './MovieView';
@@ -33,6 +33,15 @@ export const imageMenu: ImageAction[] = [
   { id: 'movie', label: 'Start a movie with it', order: 60, inside: 'video',
     entry: (it, picked) => !isVideo(it.path) ? { label: 'Movie...', title: 'A story in scenes, with who is in the pictures', run: () => beginWith(picked.filter(c => !c.making && !isVideo(c.path))) } : null },
   { id: 'its_movie', label: 'Open its movie', order: 30,
-    stands: it => useVideos.getState().open.has(it.id) ? { label: 'Open its movie', icon: 'theater', run: () => openWork('movies', String(useVideos.getState().of[it.id])) } : null,
+    stands: it => useVideos.getState().open.has(it.id) ? { label: 'A scene of a movie not finished', icon: 'theater' } : null,
     entry: (it, picked) => { const id = picked.length > 1 && picked.includes(it) ? undefined : useVideos.getState().of[it.id]; return id != null ? { label: 'Open its movie', run: () => openWork('movies', String(id)) } : null; } },
+];
+
+/** In the side panel of a movie's video: the way to its movie. */
+function ItsMovie({ d }: { d: ImageDetail }) {
+  const id = useVideos(v => v.of[d.id]);
+  return id == null ? null : <Button size="xs" onClick={() => openWork('movies', String(id))}>Open the movie</Button>;
+}
+export const sections: PanelSection[] = [
+  { id: 'movie', title: 'Movie', order: 6, when: d => useVideos.getState().of[d.id] != null, View: ItsMovie },
 ];

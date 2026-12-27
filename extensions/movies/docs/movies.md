@@ -270,8 +270,9 @@ can watch each as soon as it is done. When the last one is there they are joined
 
 ### Where the scenes are
 
-While the movie is being made, its scenes are in the gallery. A click on one opens its movie. A double click, or **Show
-details** in its menu, opens the side panel as usual.
+While the movie is being made, its scenes are in the gallery, each marked with the Movies icon. A click on one opens the
+side panel, as for any video. **Open the movie** in the side panel takes you to its movie, and so does **Open its movie**
+in the menu of the card.
 
 Once the movie is finished, its scenes leave the gallery and are kept with it, as its [artifacts](../../../docs/guide/gallery.md#artifacts).
 Earlier takes of a scene are there too. You can still watch each from the movie's own tab, or put one back with **Add to

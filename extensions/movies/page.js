@@ -3207,9 +3207,8 @@ var imageMenu = [{
 	label: "Open its movie",
 	order: 30,
 	stands: (it) => useVideos.getState().open.has(it.id) ? {
-		label: "Open its movie",
-		icon: "theater",
-		run: () => (0, import__given_comfyshelf.openWork)("movies", String(useVideos.getState().of[it.id]))
+		label: "A scene of a movie not finished",
+		icon: "theater"
 	} : null,
 	entry: (it, picked) => {
 		const id = picked.length > 1 && picked.includes(it) ? void 0 : useVideos.getState().of[it.id];
@@ -3219,4 +3218,20 @@ var imageMenu = [{
 		} : null;
 	}
 }];
-export { apps, imageMenu, windows };
+/** In the side panel of a movie's video: the way to its movie. */
+function ItsMovie({ d }) {
+	const id = useVideos((v) => v.of[d.id]);
+	return id == null ? null : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
+		size: "xs",
+		onClick: () => (0, import__given_comfyshelf.openWork)("movies", String(id)),
+		children: "Open the movie"
+	});
+}
+var sections = [{
+	id: "movie",
+	title: "Movie",
+	order: 6,
+	when: (d) => useVideos.getState().of[d.id] != null,
+	View: ItsMovie
+}];
+export { apps, imageMenu, sections, windows };

@@ -266,7 +266,15 @@ sorted newest first, so they move the others down. Sort oldest first to keep the
 
 **Full screen** shows the image or video over the whole screen. Previous, Next and the other buttons stay, and so
 do the keys, so you can go through many images or videos without leaving it. Esc or **Exit full screen** returns to
-the panel. Full screen fills the monitor. To fill only the browser window, turn off **Full screen fills the
+the panel. A double click on the image or video does the same, both ways.
+
+A double click on a card in the gallery opens the image or video in full screen at once. Esc or a double click
+there returns to the gallery.
+
+Zooming a video enlarges its picture inside the player. The player's controls stay where they are. In Firefox and
+Safari the whole player is enlarged.
+
+Full screen fills the monitor. To fill only the browser window, turn off **Full screen fills the
 monitor** in Settings › Gallery › Viewer.
 
 A video's card shows a frame from a third of the way in, so a video made from a picture shows its motion, not the

@@ -28,6 +28,8 @@ export const commands: Command[] = [
   { id: 'panel.mute', label: 'Sound on or off', area: 'panel', group: 'Video', keys: ['M'], run: video(player.mute) },
   { id: 'panel.back', label: 'A second back', area: 'panel', group: 'Video', keys: ['Shift+ArrowLeft'], run: video(v => player.second(v, -1)) },
   { id: 'panel.forward', label: 'A second forward', area: 'panel', group: 'Video', keys: ['Shift+ArrowRight'], run: video(v => player.second(v, 1)) },
+  { id: 'panel.back5', label: 'Five seconds back', area: 'panel', group: 'Video', keys: ['Ctrl+ArrowLeft'], run: video(v => player.seconds(v, -5)) },
+  { id: 'panel.forward5', label: 'Five seconds forward', area: 'panel', group: 'Video', keys: ['Ctrl+ArrowRight'], run: video(v => player.seconds(v, 5)) },
   { id: 'panel.frame_back', label: 'A frame back', area: 'panel', group: 'Video', keys: [','], run: frame(-1) },
   { id: 'panel.frame_forward', label: 'A frame forward', area: 'panel', group: 'Video', keys: ['.'], run: frame(1) },
   { id: 'panel.start', label: 'Back to the start', area: 'panel', group: 'Video', keys: ['Home'], run: video(player.start) },

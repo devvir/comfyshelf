@@ -13,7 +13,7 @@ import {
   toastError,
 } from '../../ui';
 import { InspectJobView } from '../inspect/JobView';
-import { closeDetail, imageMenu, peek, rateItems, toggleFull, walk } from '../gallery/actions';
+import { closeDetail, imageMenu, leaveFull, peek, rateItems, toggleFull, walk } from '../gallery/actions';
 import { Place } from '../gallery/Place';
 import { galleryItems, useGalleryPage } from '../gallery/useGallery';
 import { cancelTask, taskMenu } from '../preview/comfy';
@@ -164,7 +164,7 @@ function useNeighboursLoaded(id: number | null) {
 }
 
 export function DetailPanel() {
-  const target = usePanelSubject(), set = useSession(x => x.set), look = useLookOnly();
+  const target = usePanelSubject();
   useBackCloses(!!target, closeDetail);  // the browser's Back closes the panel
   const dw = useUi(u => u.dw), mw = useUi(u => u.mw), dh = useUi(u => u.dh), setUi = useUi(u => u.set), phone = usePhone(), sideways = useSideways();
   const imageId = target?.kind === 'image' ? target.id : null;
@@ -182,11 +182,11 @@ export function DetailPanel() {
   const viewer = { fill: usePref<boolean>('gallery.viewer.fill_screen') ?? true, autoplay: usePref<boolean>('gallery.viewer.autoplay') ?? true,
     loop: usePref<boolean>('gallery.viewer.loop') ?? true };
   useEffect(() => { if (!target) setBare(false); }, [target]);
-  useBackCloses(full, () => session().set({ full: false }));  // Back leaves the full screen first, then closes the panel
+  useBackCloses(full, leaveFull);  // Back leaves the full screen first, then closes the panel
   useEffect(() => {  // the monitor too (a setting): leaving it (Esc, the browser's own way out) leaves the full screen
     if (!full || !viewer.fill) return;
     let entered = false;  // a way out counts once this one is in (the last one's, still under way, doesn't)
-    const changed = () => { if (document.fullscreenElement) entered = true; else if (entered) session().set({ full: false }); };
+    const changed = () => { if (document.fullscreenElement) entered = true; else if (entered && session().full) leaveFull(); };
     document.addEventListener('fullscreenchange', changed);
     void document.documentElement.requestFullscreen?.().catch(() => {});
     return () => { document.removeEventListener('fullscreenchange', changed); if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); };
@@ -261,7 +261,7 @@ export function DetailPanel() {
         onDoubleClick={e => {
           if ((e.target as Element).closest('[data-nozoom]')) return;
           if (phone) setBare(b => !b);  // a phone: the picture alone, or with its buttons and details again
-          else if (!look) set({ gen: job ? { task: job } : { image: (target as { id: number }).id } });  // nothing new in a space only looked at
+          else toggleFull();  // over the whole screen, and back (to the gallery, when it was opened from there)
         }}
         onContextMenu={e => { if (menu(e.clientX, e.clientY, heldForMore(e))) e.preventDefault(); }}>
         {!(phone && bare) && <Group gap={6} className={s.nav} data-nozoom>

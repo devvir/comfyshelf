@@ -36,6 +36,10 @@ const FADE_MS = 160;  // the neighbour's layer fading off the image that has bec
 interface Slide { dx: number; settle?: boolean; taken?: 'left' | 'right'; from?: string | null; fade?: boolean;
   nb?: Beside }  // taken: the neighbour that came in, kept as it was then (beside moves on to the new image's neighbours)
 
+// Whether the browser can show a part of a video inside its own box (Chrome, Edge). Where it cannot, a zoomed video is
+// enlarged whole, controls included, as a picture is.
+const inFrame = typeof CSS !== 'undefined' && CSS.supports('object-view-box', 'inset(0)');
+
 export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full, alt = '', imgStyle, onImgLoad, onSingleClick, onSwipe, onSwipeUpDown, beside, placeholder, bare, tools, docked, video, play = { autoplay: true, loop: true }, children, className, ...rest }, ref) {
   const down = useRef<{ x: number; y: number } | null>(null), sweep = useRef<{ x: number; y: number; t: number } | null>(null), single = useRef<ReturnType<typeof setTimeout>>(undefined);
   const edge = useRef({ dx: 0, t: 0 });  // zoomed in: how far a finger has pulled past the image's edge, and since when
@@ -101,8 +105,13 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full
   };
   const apply = () => {
     const i = img.current, v = z.current; if (!i || !box.current) return;
-    if (v.s <= 1) { v.s = 1; v.x = 0; v.y = 0; } else clampPan(i);
-    i.style.transform = v.s === 1 ? '' : `translate(${v.x}px,${v.y}px) scale(${v.s})`;
+    if (v.s <= 1) { v.s = 1; v.x = 0; v.y = 0; } else if (!(inFrame && i instanceof HTMLVideoElement)) clampPan(i);
+    if (inFrame && i instanceof HTMLVideoElement) {
+      // a video: the frame is zoomed inside the player, whose controls stay where they are and as large as they were
+      const w = i.offsetWidth || 1, h = i.offsetHeight || 1, pc = (n: number) => `${Math.max(0, n * 100).toFixed(3)}%`;
+      v.x = Math.min(0, Math.max(w * (1 - v.s), v.x)); v.y = Math.min(0, Math.max(h * (1 - v.s), v.y));
+      i.style.setProperty('object-view-box', v.s === 1 ? 'none' : `inset(${pc(-v.y / v.s / h)} ${pc(1 - (w - v.x) / v.s / w)} ${pc(1 - (h - v.y) / v.s / h)} ${pc(-v.x / v.s / w)})`);
+    } else i.style.transform = v.s === 1 ? '' : `translate(${v.x}px,${v.y}px) scale(${v.s})`;
     setPct((v.s < 10 ? v.s.toFixed(1).replace(/\.0$/, '') : String(Math.round(v.s))) + '×');
     setZoomed(v.s > 1);
   };

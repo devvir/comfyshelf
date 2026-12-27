@@ -19,9 +19,9 @@ export interface ImageAction {
   entry: (it: Card, picked: Card[]) => MenuEntry | MenuEntry[] | null;
   /** In a submenu of the menu instead: video, Convert to video. */
   inside?: 'video';
-  /** What a click on its card opens instead of the side panel: it stands for something that is worked on elsewhere (a scene of a
-   *  movie not finished yet). The card shows the icon. A double click, and Show details in its menu, open the side panel. */
-  stands?: (it: Card) => { label: string; icon: IconName; run: () => void } | null;
+  /** What its card stands for: something that is worked on elsewhere (a scene of a movie not finished yet). The card shows
+   *  the icon, and no more: a click opens the side panel as for any card. Opening the other thing is the entry's. */
+  stands?: (it: Card) => { label: string; icon: IconName } | null;
   /** A button of the bar under the selection, for these files. */
   button?: (picked: Card[]) => { label: string; run: () => void } | null;
   /** It changes nothing: offered in another user's space too. */

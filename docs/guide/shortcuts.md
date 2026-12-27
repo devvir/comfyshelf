@@ -66,6 +66,7 @@ the arrows and Enter.
 | Space or K | Play or pause |
 | M | Sound on or off |
 | Shift+← and Shift+→ | A second back or forward |
+| Ctrl+← and Ctrl+→ | Five seconds back or forward |
 | , and . | A frame back or forward |
 
 | Key | In the Queue |

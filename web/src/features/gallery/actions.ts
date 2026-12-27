@@ -22,7 +22,7 @@ import { settle } from '../../app/settle';
 import { destroyImages } from '../../app/destroy';
 import { openImage, openInpaint, openJob } from '../canvas/actions';
 import { runEntry } from '../../app/entries';
-import { entriesFor, standsFor } from '../../app/imageMenu';
+import { entriesFor } from '../../app/imageMenu';
 import { taskActions, taskMenu } from '../preview/comfy';
 import { cellBeyond, cellOf, line, neighbour, rect, scrollToCard } from './nav';
 
@@ -109,13 +109,19 @@ export function openDetail(i: number) {
 export const detailOpen = () => session().detail !== null;
 /** The side panel closed. A stack the arrows or a swipe opened on the way (not pinned by hand) closes with it: it was
  * only open for the walk, and left behind it would be one more thing for Back to close. */
-export const closeDetail = () => { const s = session(); s.set({ detail: null, full: false, ...(s.stack?.passing ? { stack: null } : {}) }); };
-/** The side panel's picture over the whole screen, or back in the panel; the panel opens on the current card first. */
+export const closeDetail = () => { const s = session(); s.set({ detail: null, full: false, fullOnly: false, ...(s.stack?.passing ? { stack: null } : {}) }); };
+/** The picture over the whole screen, or back. From the side panel it goes back to the panel. From the gallery (F on the
+ * current card, a double click on a card) it goes back to the gallery: the side panel was never asked for. */
 export function toggleFull() {
   const s = session();
-  if (!s.detail) { const i = galleryItems().findIndex(x => x.id === s.current); if (i < 0) return; openDetail(i); }
-  s.set({ full: !s.full });
+  if (s.full) return leaveFull();
+  if (s.detail) return s.set({ full: true, fullOnly: false });
+  const i = galleryItems().findIndex(x => x.id === s.current); if (i < 0) return;
+  openDetail(i);
+  session().set({ full: true, fullOnly: true });
 }
+/** Out of the whole screen: to the side panel, or to the gallery when the picture was opened from there. */
+export function leaveFull() { const s = session(); if (s.fullOnly) closeDetail(); else s.set({ full: false }); }
 
 /** What Shift takes between two cards: the rectangle of cells, or everything in reading order (the selection bar's switch). */
 const span = (a: number, b: number) => ui().shift === 'line' ? line(a, b) : rect(a, b);
@@ -211,15 +217,8 @@ export function clickCard(i: number, e: { shiftKey: boolean; ctrlKey: boolean; m
     return repick(picked, { anchor: i });
   }
   s.set({ anchor: i });  // the selection stays as it is: opening an image is not picking it
-  const stands = standsFor(it);
-  if (!stands) return openDetail(i);
-  // it opens something else: once it is known not to be the first click of a double click, which opens the side panel
-  setCurrent(i);
-  clearTimeout(opening);
-  opening = setTimeout(stands.run, DOUBLE_MS);
+  openDetail(i);
 }
-const DOUBLE_MS = 250;
-let opening: ReturnType<typeof setTimeout> | undefined;
 
 /** The card's Select button: its cell added to the selection, or taken out of it. With Shift, the cells from where
  * the selection started to here are added. */
@@ -228,9 +227,9 @@ export const selectCard = (i: number, e: { shiftKey: boolean }) => clickCard(i, 
 /** A click in the gallery that is on no card: nothing is selected any more. */
 export const clickOutside = () => session().set({ detail: null, anchor: null, ...(session().picked.size ? { picked: new Set() } : {}) });
 
-/** A double click on a card: its side panel, as a click (the first click of the two opened it already, but for a card that
- * stands for something else). */
-export const doubleClickCard = (i: number) => { clearTimeout(opening); openDetail(i); };
+/** A double click on a card: the picture or the video over the whole screen, at once. Esc or a double click there goes
+ * back to the gallery. (The first click of the two opened the side panel: it is under the picture, and closes with it.) */
+export const doubleClickCard = (i: number) => { openDetail(i); if (!galleryItems()[i]?.making) session().set({ full: true, fullOnly: true }); };  // (a picture not made yet: its side panel, where its job is)
 
 /** New task from a card, or from several (it: the one acted on). An image being made is its job: New task from that
  *  job, as from the live preview; picked with images, it is one more of the batch. */
@@ -404,7 +403,6 @@ function actionsFor(it: Card, given: Card[], more: boolean): MenuEntry[] {
         { id: 'image.copy_seed', label: 'Copy seed', run: () => copy(it.seed, 'Seed') }] },
       '-');
   }
-  if (!many && standsFor(it)) E.push({ id: 'image.details', label: 'Show details', run: () => openDetail(indexOf(it.id)) });  // (a click opens what it stands for)
   E.push(...entriesFor(it, many ? sel : [it], look), '-');  // each feature's own (app/imageMenu.ts)
   if (!look) E.push(...imageEntries(many ? sel : [it]), '-');
   E.push({ id: 'gallery.select_all', label: 'Select all', run: selectAll }, '-',

@@ -122,7 +122,7 @@ test('a scene that has its video shows it in the side panel, and the movie is op
   } finally { await request.delete(`/api/x/movies/movies/${m.id}`); }
 });
 
-test('the card of a scene opens its movie while the movie is not finished: a click its tab, a double click the side panel', async ({ page, request }) => {
+test('the card of a scene of a movie not finished: a click its side panel as any card, its movie from the panel and from its menu', async ({ page, request }) => {
   const picture = (await (await request.get('/api/images?limit=1')).json()).items[0], m = await (await request.post('/api/x/movies/movies', { data: { title: 'Not finished' } })).json();
   let open = [picture.id];
   try {
@@ -130,17 +130,17 @@ test('the card of a scene opens its movie while the movie is not finished: a cli
     await page.goto('/#tab=gallery');
     const card = page.locator('[data-gallery] [data-i="0"]'), panel = page.getByRole('complementary', { name: 'Details' }), title = page.getByLabel('Title', { exact: true });
     await expect(card.locator('[data-stands]')).toBeVisible();
-    await card.dblclick({ position: { x: 24, y: 24 } });
+    await card.click({ position: { x: 24, y: 24 } });
     await expect(panel).toBeVisible();
-    await page.waitForTimeout(400);  // (longer than a click waits to know it is not a double one)
-    await expect(title).toHaveCount(0);
-    await panel.getByRole('button', { name: 'Close', exact: true }).click();
-    await card.click({ position: { x: 24, y: 24 } });
+    await page.waitForTimeout(400);
+    await expect(title).toHaveCount(0);  // the click opened nothing else
+    await panel.getByRole('button', { name: 'Open the movie' }).click();
     await expect(title).toHaveValue('Not finished');
-    await expect(panel).toHaveCount(0);
-    // open already: the same tab
+    // open already: the same tab, from the card's menu
     await page.getByRole('tab', { name: 'Gallery' }).click();
-    await card.click({ position: { x: 24, y: 24 } });
+    await page.keyboard.press('Escape');
+    await card.click({ button: 'right', position: { x: 24, y: 24 } });
+    await page.getByRole('menuitem', { name: 'Open its movie' }).click();
     await expect(title).toHaveValue('Not finished');
     await expect(page.locator('[role=tab][data-tab^="movies"]')).toHaveCount(1);
     // finished: a card as any other

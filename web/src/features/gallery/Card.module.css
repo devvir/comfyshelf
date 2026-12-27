@@ -59,7 +59,7 @@
 .video { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
   padding-left: 3px; background: rgba(0, 0, 0, .55); color: #fff; font-size: 16px; pointer-events: none; }  /* a video: its card shows a frame */
 
-.stands { composes: video; padding: 0; color: var(--cs-acc); pointer-events: auto; }  /* a click opens something else than the picture */
+.stands { composes: video; padding: 0; color: var(--cs-acc); pointer-events: auto; }  /* (its title is read on hover) */
 
 /* a card far from view (ui/Near): its picture's shape and a caption's height, no more. Drawn before, it fills the
    box its card had (data-shaped). */
