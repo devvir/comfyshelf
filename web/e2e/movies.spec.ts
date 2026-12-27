@@ -33,6 +33,7 @@ test('a movie: begun from pictures, written by name, queued a job a scene, and f
     if (await asks.count()) {
       await asks.click();
       const win = page.getByRole('dialog', { name: 'Who is in the pictures?' });
+      await expect(win.locator('[data-unknown]').first()).toBeVisible();  // (its questions come a moment after the window: counted once they are there)
       for (let left = await win.locator('[data-unknown]').count(); left > 0; left--) { await win.getByRole('button', { name: 'Nobody real' }).first().click(); await expect(win.locator('[data-unknown]')).toHaveCount(left - 1); }
     }
     await expect(asks).toHaveCount(0);
