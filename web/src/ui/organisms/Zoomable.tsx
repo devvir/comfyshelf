@@ -38,6 +38,7 @@ interface Slide { dx: number; settle?: boolean; taken?: 'left' | 'right'; from?:
 
 // Whether the browser can show a part of a video inside its own box (Chrome, Edge). Where it cannot, a zoomed video is
 // enlarged whole, controls included, as a picture is.
+const HOLD_MS = 450, FAST = 2, SLOW = 0.5, CONTROLS_PX = 64;  // a long press on a playing video: how long, and the speeds
 const QUIET_MS = 2000;  // how long a paused video's large play button stays
 const inFrame = typeof CSS !== 'undefined' && CSS.supports('object-view-box', 'inset(0)');
 
@@ -79,6 +80,33 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full
       area.removeEventListener('pointerdown', down); area.removeEventListener('pointerup', up); area.removeEventListener('contextmenu', shown);
       window.removeEventListener('keydown', key); };
   }, [video, src, over?.src, sharp]);  // (the element is another one for each file shown)
+  // A long press on a playing video changes its speed while it is held: the right half twice as fast, the left half at
+  // half speed, as in the players of phones. Let go, and it plays as it did. A press that moves is a drag of the picture.
+  const [held, setHeld] = useState<number | null>(null);
+  useEffect(() => {
+    const v = img.current as unknown as HTMLVideoElement | null, area = box.current;
+    if (!video || !v || !area || !(v instanceof HTMLVideoElement)) return;
+    let t: ReturnType<typeof setTimeout> | undefined, from: { x: number; y: number } | null = null, was = 1, on = false, just = 0;
+    const end = () => { clearTimeout(t); from = null; if (on) { on = false; just = Date.now(); v.playbackRate = was; setHeld(null); } };
+    const down = (e: PointerEvent) => {
+      const r = v.getBoundingClientRect();
+      if (e.button !== 0 || e.target !== v || v.paused || e.clientY > r.bottom - CONTROLS_PX) return;  // (its own controls are along the bottom)
+      from = { x: e.clientX, y: e.clientY };
+      const rate = e.clientX > r.left + r.width / 2 ? FAST : SLOW;
+      clearTimeout(t);
+      t = setTimeout(() => { if (!from || v.paused) return; was = v.playbackRate; on = true; v.playbackRate = rate; setHeld(rate); }, HOLD_MS);
+    };
+    const move = (e: PointerEvent) => { if (from && !on && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 8) { clearTimeout(t); from = null; } };
+    // letting go would be a click, which pauses: not after a hold. Nor does a long touch open a menu while it is held
+    const click = (e: Event) => { if (e.target === v && Date.now() - just < 400) { e.preventDefault(); e.stopPropagation(); } };
+    const menu = (e: Event) => { if (on) { e.preventDefault(); e.stopPropagation(); } };
+    area.addEventListener('pointerdown', down, true); area.addEventListener('pointermove', move, true);
+    for (const n of ['pointerup', 'pointercancel', 'pointerleave'] as const) area.addEventListener(n, end, true);
+    area.addEventListener('click', click, true); area.addEventListener('contextmenu', menu, true);
+    return () => { end(); area.removeEventListener('pointerdown', down, true); area.removeEventListener('pointermove', move, true);
+      for (const n of ['pointerup', 'pointercancel', 'pointerleave'] as const) area.removeEventListener(n, end, true);
+      area.removeEventListener('click', click, true); area.removeEventListener('contextmenu', menu, true); };
+  }, [video, src, over?.src, sharp]);
   useEffect(() => {
     if (!zoomed || !full || full === src || sharp === full) return;
     const i = new Image();
@@ -289,6 +317,7 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full
         onVolumeChange={e => keepSound(e.currentTarget)} onLoadedMetadata={() => { apply(); onImgLoad?.(); }} />
         : show && <img ref={img} src={show} referrerPolicy="no-referrer" alt={alt} draggable={false} style={imgStyle} data-main key={small ? light : undefined}
         onLoad={() => { setReady(light); apply(); onImgLoad?.(); if (slide?.taken && !slide.fade && slide.from !== show) landed(); }} />}
+      {held != null && <span className={s.speed} role="status">{held}×</span>}
       {slide && slide.dx !== 0 && (() => {  // the neighbour, beside the image: the small picture at once, the full one over it
         const b = slide.taken ? slide.nb : incoming(slide.dx);
         return b && <div className={s.beside} data-side={slide.dx < 0 ? 'right' : 'left'} style={b.thumb ? { backgroundImage: `url("${b.thumb}")` } : undefined}>

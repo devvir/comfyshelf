@@ -274,6 +274,9 @@ there returns to the gallery.
 A paused video is paused to be looked at. The player's large play button goes away after two seconds, and zooming or
 dragging the picture does not bring it back. A tap, a click or a key does.
 
+While a video plays, press and hold its right half to play it twice as fast, or its left half to play it at half
+speed. It plays as before when you let go.
+
 Zooming a video enlarges its picture inside the player. The player's controls stay where they are. In Firefox and
 Safari the whole player is enlarged.
 

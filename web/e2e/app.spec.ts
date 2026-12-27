@@ -3053,6 +3053,17 @@ test('a video plays in the side panel, fits it, and zooms inside its player', as
   await expect(video).toHaveAttribute('data-quiet', '', { timeout: 4000 });  // and goes again
   await video.evaluate((v: HTMLVideoElement) => v.play());
   await expect(video).not.toHaveAttribute('data-quiet');
+  // a long press while it plays: twice as fast on the right half, half speed on the left, and as it was once let go, still playing
+  const held = (await video.boundingBox())!, rate = () => video.evaluate((v: HTMLVideoElement) => v.playbackRate);
+  for (const [x, speed] of [[0.8, 2], [0.2, 0.5]] as const) {
+    await page.mouse.move(held.x + held.width * x, held.y + held.height * 0.4);
+    await page.mouse.down();
+    await expect.poll(rate).toBe(speed);
+    await expect(page.getByRole('status').filter({ hasText: `${speed}×` })).toBeVisible();
+    await page.mouse.up();
+    await expect.poll(rate).toBe(1);
+    expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(false);  // (letting go is not a click)
+  }
   // a server that does not answer what the menu asks: the menu opens anyway, at once, without what it could not learn
   const hang = async (r: import('@playwright/test').Route) => { await new Promise(ok => setTimeout(ok, 5000)); await r.fallback().catch(() => {}); };
   await page.route(/\/api\/images\/\d+\/artifacts$/, hang);
