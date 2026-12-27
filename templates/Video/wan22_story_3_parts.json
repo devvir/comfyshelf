@@ -1,6 +1,6 @@
 {
  "last_node_id": 56,
- "last_link_id": 123,
+ "last_link_id": 120,
  "config": {},
  "extra": {
   "ds": {
@@ -13,7 +13,7 @@
   "shelf": {
    "title": "A story in 3 parts, from your words (Wan 2.2, 4 steps)",
    "purpose": "Tell a 15-second story in your own language. It is split into 3 parts, each with its own prompt.",
-   "description": "Write the whole story in any language. The prompt helper splits it into 3 parts of about five seconds each, with about the same amount of action in each, then writes a Wan 2.2 prompt for every part. The video starts from the first picture and is made one part at a time, each part from the last frame of the part before. The parts are joined into one video of 241 frames, 15 seconds at 16 frames a second. The split and every prompt show on the canvas. Each part's colours are matched to the first picture's, so they do not drift; when the story moves to other light, lower colour strength. Detail can still drift a little over many parts.",
+   "description": "Write the whole story in any language. The prompt helper splits it into 3 parts of about five seconds each, with about the same amount of action in each, then writes a Wan 2.2 prompt for every part. The video starts from the first picture and is made one part at a time, each part from the last frame of the part before. The parts are joined into one video of 241 frames, 15 seconds at 16 frames a second. The split and every prompt show on the canvas. Each part goes on in the colours of the part before, so they do not drift; when the story moves to other light, lower colour strength. Detail can still drift a little over many parts.",
    "tags": [
     "Video",
     "Image to Video",
@@ -86,7 +86,7 @@
    ],
    "size": [
     440,
-    546
+    514
    ],
    "flags": {},
    "order": 1,
@@ -135,14 +135,6 @@
      "type": "FLOAT",
      "widget": {
       "name": "megapixels"
-     },
-     "link": null
-    },
-    {
-     "name": "colour method",
-     "type": "COMBO",
-     "widget": {
-      "name": "colour method"
      },
      "link": null
     },
@@ -207,7 +199,6 @@
     "wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors",
     81,
     0.38,
-    "mkl_lab",
     1.0,
     0
    ]
@@ -454,7 +445,7 @@
     "state": {
      "lastGroupId": 10,
      "lastNodeId": 54,
-     "lastLinkId": 123,
+     "lastLinkId": 120,
      "lastRerouteId": 0
     },
     "inputNode": {
@@ -463,7 +454,7 @@
       -260,
       0,
       120,
-      220
+      200
      ]
     },
     "outputNode": {
@@ -533,23 +524,12 @@
       "id": "474a3d60-b424-57c5-a94f-32a75fe9b39b"
      },
      {
-      "name": "colour method",
-      "type": "COMBO",
+      "name": "colour strength",
+      "type": "FLOAT",
       "linkIds": [
        115,
        116,
        117
-      ],
-      "label": "colour method",
-      "id": "0f9fe586-0dc4-5125-ba9b-63d8182e38dd"
-     },
-     {
-      "name": "colour strength",
-      "type": "FLOAT",
-      "linkIds": [
-       118,
-       119,
-       120
       ],
       "label": "colour strength",
       "id": "45704561-fe68-56a4-b0ba-f3a18f0c7d43"
@@ -558,9 +538,9 @@
       "name": "seed",
       "type": "INT",
       "linkIds": [
-       121,
-       122,
-       123
+       118,
+       119,
+       120
       ],
       "label": "seed",
       "id": "5168fb15-aaa3-5af1-b796-9103d62ed386"
@@ -2124,7 +2104,7 @@
         "widget": {
          "name": "noise_seed"
         },
-        "link": 121
+        "link": 118
        }
       ],
       "outputs": [
@@ -2263,7 +2243,7 @@
      },
      {
       "id": 37,
-      "type": "ColorTransfer",
+      "type": "ShelfContinueColours",
       "pos": [
        8240,
        0
@@ -2277,22 +2257,14 @@
       "mode": 0,
       "inputs": [
        {
-        "name": "image_target",
+        "name": "part",
         "type": "IMAGE",
         "link": 49
        },
        {
-        "name": "image_ref",
+        "name": "video",
         "type": "IMAGE",
         "link": 50
-       },
-       {
-        "name": "method",
-        "type": "COMBO",
-        "widget": {
-         "name": "method"
-        },
-        "link": 115
        },
        {
         "name": "strength",
@@ -2300,12 +2272,12 @@
         "widget": {
          "name": "strength"
         },
-        "link": 118
+        "link": 115
        }
       ],
       "outputs": [
        {
-        "name": "image",
+        "name": "IMAGE",
         "type": "IMAGE",
         "links": [
          51,
@@ -2315,15 +2287,14 @@
        }
       ],
       "properties": {
-       "Node name for S&R": "ColorTransfer"
+       "Node name for S&R": "ShelfContinueColours"
       },
       "widgets_values": [
-       "mkl_lab",
-       "target_frame",
        1,
+       4,
        1.0
       ],
-      "title": "Part 1: colours of its first picture"
+      "title": "Part 1: the colours of the picture it starts from"
      },
      {
       "id": 38,
@@ -2516,7 +2487,7 @@
         "widget": {
          "name": "noise_seed"
         },
-        "link": 122
+        "link": 119
        }
       ],
       "outputs": [
@@ -2655,7 +2626,7 @@
      },
      {
       "id": 43,
-      "type": "ColorTransfer",
+      "type": "ShelfContinueColours",
       "pos": [
        10720,
        0
@@ -2669,22 +2640,14 @@
       "mode": 0,
       "inputs": [
        {
-        "name": "image_target",
+        "name": "part",
         "type": "IMAGE",
         "link": 68
        },
        {
-        "name": "image_ref",
+        "name": "video",
         "type": "IMAGE",
         "link": 69
-       },
-       {
-        "name": "method",
-        "type": "COMBO",
-        "widget": {
-         "name": "method"
-        },
-        "link": 116
        },
        {
         "name": "strength",
@@ -2692,12 +2655,12 @@
         "widget": {
          "name": "strength"
         },
-        "link": 119
+        "link": 116
        }
       ],
       "outputs": [
        {
-        "name": "image",
+        "name": "IMAGE",
         "type": "IMAGE",
         "links": [
          70,
@@ -2707,15 +2670,14 @@
        }
       ],
       "properties": {
-       "Node name for S&R": "ColorTransfer"
+       "Node name for S&R": "ShelfContinueColours"
       },
       "widgets_values": [
-       "mkl_lab",
-       "target_frame",
        1,
+       4,
        1.0
       ],
-      "title": "Part 2: colours of its first picture"
+      "title": "Part 2: the colours of the picture it starts from"
      },
      {
       "id": 44,
@@ -2948,7 +2910,7 @@
         "widget": {
          "name": "noise_seed"
         },
-        "link": 123
+        "link": 120
        }
       ],
       "outputs": [
@@ -3087,7 +3049,7 @@
      },
      {
       "id": 50,
-      "type": "ColorTransfer",
+      "type": "ShelfContinueColours",
       "pos": [
        13200,
        0
@@ -3101,22 +3063,14 @@
       "mode": 0,
       "inputs": [
        {
-        "name": "image_target",
+        "name": "part",
         "type": "IMAGE",
         "link": 88
        },
        {
-        "name": "image_ref",
+        "name": "video",
         "type": "IMAGE",
         "link": 89
-       },
-       {
-        "name": "method",
-        "type": "COMBO",
-        "widget": {
-         "name": "method"
-        },
-        "link": 117
        },
        {
         "name": "strength",
@@ -3124,12 +3078,12 @@
         "widget": {
          "name": "strength"
         },
-        "link": 120
+        "link": 117
        }
       ],
       "outputs": [
        {
-        "name": "image",
+        "name": "IMAGE",
         "type": "IMAGE",
         "links": [
          90,
@@ -3139,15 +3093,14 @@
        }
       ],
       "properties": {
-       "Node name for S&R": "ColorTransfer"
+       "Node name for S&R": "ShelfContinueColours"
       },
       "widgets_values": [
-       "mkl_lab",
-       "target_frame",
        1,
+       4,
        1.0
       ],
-      "title": "Part 3: colours of its first picture"
+      "title": "Part 3: the colours of the picture it starts from"
      },
      {
       "id": 51,
@@ -4275,7 +4228,7 @@
       "origin_slot": 6,
       "target_id": 37,
       "target_slot": 2,
-      "type": "COMBO"
+      "type": "FLOAT"
      },
      {
       "id": 116,
@@ -4283,7 +4236,7 @@
       "origin_slot": 6,
       "target_id": 43,
       "target_slot": 2,
-      "type": "COMBO"
+      "type": "FLOAT"
      },
      {
       "id": 117,
@@ -4291,52 +4244,28 @@
       "origin_slot": 6,
       "target_id": 50,
       "target_slot": 2,
-      "type": "COMBO"
+      "type": "FLOAT"
      },
      {
       "id": 118,
       "origin_id": -10,
       "origin_slot": 7,
-      "target_id": 37,
-      "target_slot": 3,
-      "type": "FLOAT"
-     },
-     {
-      "id": 119,
-      "origin_id": -10,
-      "origin_slot": 7,
-      "target_id": 43,
-      "target_slot": 3,
-      "type": "FLOAT"
-     },
-     {
-      "id": 120,
-      "origin_id": -10,
-      "origin_slot": 7,
-      "target_id": 50,
-      "target_slot": 3,
-      "type": "FLOAT"
-     },
-     {
-      "id": 121,
-      "origin_id": -10,
-      "origin_slot": 8,
       "target_id": 34,
       "target_slot": 4,
       "type": "INT"
      },
      {
-      "id": 122,
+      "id": 119,
       "origin_id": -10,
-      "origin_slot": 8,
+      "origin_slot": 7,
       "target_id": 40,
       "target_slot": 4,
       "type": "INT"
      },
      {
-      "id": 123,
+      "id": 120,
       "origin_id": -10,
-      "origin_slot": 8,
+      "origin_slot": 7,
       "target_id": 47,
       "target_slot": 4,
       "type": "INT"

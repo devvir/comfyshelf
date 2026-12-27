@@ -7,7 +7,7 @@ SPEC = {
                    "each, with about the same amount of action in each, then writes a Wan 2.2 prompt for every part. The video "
                    "starts from the first picture and is made one part at a time, each part from the last frame of the part "
                    "before. The parts are joined into one video of 801 frames, 50 seconds at 16 frames a second. "
-                   "The split and every prompt show on the canvas. Each part's colours are matched to the first picture's, so "
+                   "The split and every prompt show on the canvas. Each part goes on in the colours of the part before, so "
                    "they do not drift; when the story moves to other light, lower colour strength. Detail can still drift "
                    "a little over many parts.",
     "tags": ["Video", "Image to Video", "Prompt helper", "Wan 2.2"],
