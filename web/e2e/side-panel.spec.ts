@@ -105,16 +105,18 @@ test('the zoom keys and buttons: in, out and back to fit', async ({ page }) => {
   await expect.poll(scale).toBeCloseTo(fit, 2);
 });
 
-test("the panel's New task button and a double click on the picture open New task for the image; More actions opens its menu", async ({ page }) => {
+test("the panel's New task button opens New task for the image, a double click on the picture shows it over the whole screen; More actions opens its menu", async ({ page }) => {
   await open(page, 0);
   await panel(page).getByRole('button', { name: 'New task...' }).click();
   const task = page.getByRole('dialog', { name: /New task/ });
   await expect(task.getByRole('radiogroup', { name: 'Seeds' })).toBeVisible();  // the window read and drawn (its Queue button's name follows the plan)
   await task.getByRole('button', { name: 'Close' }).click();
   await expect(task).toBeHidden();
+  await pic(page).dblclick();  // a double click: over the whole screen and back, and no task opened
+  await expect(page.getByRole('button', { name: 'Exit full screen', exact: true }).last()).toBeVisible();
   await pic(page).dblclick();
-  await expect(task).toBeVisible();
-  await task.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('button', { name: 'Exit full screen', exact: true })).toHaveCount(0);
+  await expect(task).toHaveCount(0);
   await panel(page).getByRole('button', { name: 'More actions' }).click();
   const menu = page.getByRole('menu').first();
   await expect(menu.getByRole('menuitem', { name: 'New task...' })).toBeVisible();

@@ -414,7 +414,8 @@ test('a phone: a field taken to type in is brought to a size one can read', asyn
   expect(b.x).toBeGreaterThanOrEqual(0);
   expect(b.x + b.width).toBeLessThanOrEqual(v.width);       // the whole field across the screen
   expect(b.y).toBeLessThan(v.height / 2);                    // and in the upper part: the keyboard takes the lower
-  const was = await zoom();
+  let was = 0;
+  await expect.poll(async () => { const z = await zoom(), same = z === was; was = z; return same; }).toBe(true);  // the move over (it takes a moment)
   await page.locator('.react-flow__node textarea').nth(2).fill('a dog');
   expect(await zoom()).toBe(was);                            // already readable: typing moves nothing
 });
