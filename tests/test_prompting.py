@@ -118,9 +118,13 @@ def test_a_workflows_language_model_is_told_what_was_learned_when_it_asks():
 def test_one_in_the_engine_that_only_repeats_itself_is_stopped_with_the_reason(app, monkeypatch):
     from app.prompting import peek
     c, fc = app
-    fc.paused = True
+    monkeypatch.setattr(fc, "run_seconds", 30)  # it would write for long
     try:
         r = c.post("/api/prompting/rewrite", json={"text": "una historia", "family": "zimage"}).json()
+        for _ in range(400):
+            if fc.running and fc.running[0] == r["job"]:
+                break
+            time.sleep(0.02)
         peek.engine_wrote(r["job"], ", " * 100, 100)
         assert not peek.stopped(r["id"])
         peek.engine_wrote(r["job"], ", " * 300, 300)
@@ -128,7 +132,7 @@ def test_one_in_the_engine_that_only_repeats_itself_is_stopped_with_the_reason(a
         got = _answered(c, r["id"])
         assert got["state"] == "failed" and got["error"] == peek.REPEATS
     finally:
-        fc.paused = False
+        monkeypatch.undo()
 
 
 def test_many_prompts_rewritten_in_their_order(app):

@@ -46,6 +46,7 @@ FACE_DETAILER = {"image": ["IMAGE"], "model": ["MODEL"], "clip": ["CLIP"], "vae"
 # derived (tests/make_object_info.py: the other packs the test images use); with the files and lists of this ComfyUI
 REAL = json.loads(gzip.decompress((Path(__file__).parent / "fixtures" / "engine_object_info.json.gz").read_bytes()))
 DEFS = json.loads((Path(__file__).parent / "fixtures" / "object_info.json").read_text())
+_WRITTEN: dict[str, str] = {}  # the definitions no test changes, as JSON
 SAMPLING_LISTS = {"KSampler": ("sampler_name", "scheduler"), "KSamplerAdvanced": ("sampler_name", "scheduler"), "FaceDetailer": ("sampler_name", "scheduler"),
                   "KSamplerSelect": ("sampler_name",), "BasicScheduler": ("scheduler",)}
 
@@ -250,7 +251,9 @@ class FakeComfy:
                 pass
 
             def _json(self, code, obj):
-                b = json.dumps(obj).encode()
+                self._bytes(code, json.dumps(obj).encode())
+
+            def _bytes(self, code, b):
                 self.send_response(code)
                 self.send_header("content-type", "application/json")
                 self.send_header("content-length", str(len(b)))
@@ -262,7 +265,7 @@ class FakeComfy:
                 from urllib.parse import parse_qs, unquote
                 qs = {k: v[0] for k, v in parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "").items()}
                 if p == "/object_info":
-                    return self._json(200, {k: d for k in dict.fromkeys([*REAL, *DEFS, *OPTIONS, "FaceDetailer", *fake.installed]) if (d := fake.node_def(k))})
+                    return self._bytes(200, fake.every_node())
                 if p == "/templates/index.json":  # ComfyUI's workflow templates: one, with its workflow and thumbnail
                     return self._json(200, [{"moduleName": "default", "title": "Basics", "type": "image", "templates": [
                         {"name": "default", "title": "Image generation", "description": "Text to image", "mediaType": "image", "mediaSubtype": "webp"}]}])
@@ -440,6 +443,19 @@ class FakeComfy:
                 self._json(200, {"prompt_id": pid, "number": number, "node_errors": {}})
 
         return H
+
+    def every_node(self) -> bytes:
+        """/object_info's answer, 2.5 MB. What no test changes is written once: each app a test starts asks for all of it."""
+        changing = {*OPTIONS, *SAMPLING_LISTS, *self.installed, "UpscaleModelLoader", "LoadImage", "UltralyticsDetectorProvider"}
+        said = []
+        for k in dict.fromkeys([*REAL, *DEFS, *OPTIONS, "FaceDetailer", *self.installed]):
+            if k in changing:
+                text = json.dumps(self.node_def(k))
+            else:
+                text = _WRITTEN.get(k) or _WRITTEN.setdefault(k, json.dumps(self.node_def(k)))
+            if text != "null":
+                said.append(f"{json.dumps(k)}: {text}")
+        return ("{" + ", ".join(said) + "}").encode()
 
     def node_def(self, node: str) -> dict | None:
         """A node's definition, None when this ComfyUI lacks it (the Impact Pack switched off)."""

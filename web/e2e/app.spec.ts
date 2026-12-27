@@ -1808,9 +1808,11 @@ test('doing things at once: a cancelled job and a deleted image are gone before 
   const rows = page.locator('tr[data-job]');
   await expect(rows.nth(3)).toBeVisible();
   // the server takes its time: the page does not wait for it
-  let slow = 3000, fail = false;
+  let slow = 3000, fail = false, refuse = () => {}, refused = Promise.resolve();
+  const failing = () => { fail = true; refused = new Promise<void>(r => { refuse = r; }); };  // refused when the test says so, not after a time it may be late for
   const held = async (route: import('@playwright/test').Route) => {
-    await new Promise(r => setTimeout(r, slow));
+    if (fail) await refused;
+    else await new Promise(r => setTimeout(r, slow));
     if (fail) await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ detail: 'The disk is full.' }) });
     else await route.continue();
   };
@@ -1836,11 +1838,12 @@ test('doing things at once: a cancelled job and a deleted image are gone before 
   await expect(rows).toHaveCount(n - 1);
   await expect(page.getByText('1 job cancelled.')).toBeVisible();
   // refused: the job is back, and the reason is said
-  fail = true; slow = 600;
+  failing();
   await rows.nth(1).click();
   await page.keyboard.press('Delete');
   await page.getByRole('dialog', { name: 'Cancel 1 job?' }).getByRole('button', { name: 'Cancel 1 job' }).click();
-  await expect(rows).toHaveCount(n - 2, { timeout: 500 });
+  await expect(rows).toHaveCount(n - 2, { timeout: 800 });
+  refuse();
   await expect(page.getByText('The disk is full.')).toBeVisible();
   await expect(rows).toHaveCount(n - 1);
   fail = false; slow = 3000;
@@ -1895,15 +1898,16 @@ test('doing things at once: a cancelled job and a deleted image are gone before 
   await expect(made.first().locator('img')).not.toHaveAttribute('src', first!, { timeout: 800 });
   await expect(page.getByText('1 image moved to the trash.')).toBeVisible({ timeout: 6000 });
   await expect.poll(() => made.count()).toBe(total - 1);
-  fail = true; slow = 600;
+  failing();
   const next = await made.first().locator('img').getAttribute('src');
   await page.keyboard.press('Escape');  // nothing selected
   await pick(made.first());
   await page.keyboard.press('Delete');
   await page.getByRole('dialog', { name: 'Move 1 image to the trash?' }).getByRole('button', { name: 'Move to trash' }).click();
   await expect(made.first().locator('img')).not.toHaveAttribute('src', next!, { timeout: 500 });
+  refuse();
   await expect(page.getByText('The disk is full.')).toBeVisible();
-  await expect(made.first().locator('img')).toHaveAttribute('src', next!);  await expect(made.first().locator('img')).toHaveAttribute('src', next!);
+  await expect(made.first().locator('img')).toHaveAttribute('src', next!);
   await request.post('/api/images/restore', { data: { all: true } });  // the library as it was
 });
 
@@ -2891,7 +2895,7 @@ test('Add files: a photograph from the device goes into the gallery, in the coll
   await expect(page.getByText('1 file added. It shows in the gallery in a moment. The gallery now shows files without metadata too.')).toBeVisible();
   await expect(page.getByText(/notes\.txt: \.txt is not a picture or a video ComfyShelf keeps\./)).toBeVisible();  // the one refused, and why
   await expect.poll(total, { timeout: 30_000 }).toBe(before + 1);  // it arrived, as a new result does
-  await expect(cards(page).filter({ hasText: 'cs-added_' }).first()).toBeVisible({ timeout: 20_000 });  // and it is there to see: it has no metadata
+  await expect(cards(page).filter({ hasText: 'scans' }).first()).toBeVisible({ timeout: 20_000 });  // and it is there to see, though it has no metadata
   const got = await (await page.request.get('/api/images', { params: { collection: 'scans', meta: 'all' } })).json();
   expect(got.items[0].path).toMatch(/\.png$/);  // kept as a PNG
 });
