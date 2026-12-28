@@ -568,14 +568,14 @@ test('the server gone mid-session (an update): the page stays as it is and says 
   const shown = await cards(page).count();
   await page.route('**/api/**', r => r.fulfill({ status: 502, contentType: 'text/html', body: '<html><body>502 Bad Gateway</body></html>' }));  // the web proxy's own answer
   await page.getByRole('tab', { name: 'Queue' }).click();  // anything that asks the server
-  await expect(page.getByRole('status').filter({ hasText: 'The server is restarting' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'ComfyShelf is not reachable' })).toBeVisible();
   await expect(page.getByText('Connecting to ComfyShelf')).toHaveCount(0);  // the page is not taken away
   await expect(page.getByText(/^502/)).toHaveCount(0);
   await page.getByRole('tab', { name: 'Gallery' }).click();  // what was loaded is still there, and the tabs still work
   await expect(cards(page).first()).toBeVisible();
   expect(await cards(page).count()).toBe(shown);
   await page.unroute('**/api/**');  // back
-  await expect(page.getByRole('status').filter({ hasText: 'The server is restarting' })).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByRole('status').filter({ hasText: 'ComfyShelf is not reachable' })).toHaveCount(0, { timeout: 15_000 });
   await expect(cards(page).first()).toBeVisible();
   await ctx.close();
 });
@@ -593,8 +593,8 @@ test('the server away for a few seconds (an update): a list being loaded arrives
     return r.fulfill({ status: 502, contentType: 'text/html', body: '<html><body>502 Bad Gateway</body></html>' });
   });
   await openMenu(page, 'Tools');  // a view not loaded yet: what it reads is asked for while the server is away
-  await expect(page.getByRole('status').filter({ hasText: 'The server is restarting' })).toBeVisible();
-  await expect(page.getByRole('status').filter({ hasText: 'The server is restarting' })).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByRole('status').filter({ hasText: 'ComfyShelf is not reachable' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'ComfyShelf is not reachable' })).toHaveCount(0, { timeout: 15_000 });
   expect(refused).toBeGreaterThan(0);
   await expect(page.getByText(/not answering|^502/)).toHaveCount(0);  // nothing failed: it was asked again
   await page.getByRole('tab', { name: 'Gallery' }).click();
@@ -1533,13 +1533,20 @@ test('the side panel is its tab\'s own: a queued job\'s has no picture box, open
   }
 });
 
-test('a server that is restarting: the page says it is trying again, and comes up by itself', async ({ page, context }) => {
+test('a server that does not answer: the page says it is trying again, without guessing why, and comes up by itself', async ({ page, context }) => {
   let down = true, asked = 0;
   await context.route(/\/api\/access(\?.*)?$/, r => { asked++; return down ? r.fulfill({ status: 502, body: 'Bad Gateway' }) : r.continue(); });
   await page.reload();  // the page starts while the server is away
   await expect(page.getByText('Connecting to ComfyShelf')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('ComfyShelf is not reachable. Trying again…')).toBeVisible();  // what is known, and no guess at why
+  await expect(page.getByText(/restarting|starting/)).toHaveCount(0);
   await expect(page.getByText("Can't reach ComfyShelf")).toHaveCount(0);
   expect(asked).toBeGreaterThan(0);
+  // this device's own connection gone: the one cause the page can know, and says
+  await context.setOffline(true);
+  await expect(page.getByText('This device is offline. Trying again…')).toBeVisible();
+  await context.setOffline(false);
+  await expect(page.getByText('ComfyShelf is not reachable. Trying again…')).toBeVisible();
   down = false;
   await expect(cards(page).first()).toBeVisible({ timeout: 15_000 });  // no button pressed
 });

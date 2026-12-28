@@ -92,9 +92,23 @@ export async function switchProfile(id: number) {
 
 const RETRY_MS = 1500, RETRIES = 8;  // twelve seconds: a server restarting (an update) is back within that
 
-/** The server does not answer. Most often it is restarting: asked again by itself for a while, saying so, before
- * the page gives up and leaves it to a button. */
+/** Whether the browser says this device has a connection at all. The one cause of an unreachable server the page can
+ * know: every other one (the server, the network between) looks the same from here, and is not guessed at. */
+function useOnline(): boolean {
+  const [on, setOn] = useState(() => navigator.onLine);
+  useEffect(() => {
+    const f = () => setOn(navigator.onLine);
+    window.addEventListener('online', f); window.addEventListener('offline', f);
+    return () => { window.removeEventListener('online', f); window.removeEventListener('offline', f); };
+  }, []);
+  return on;
+}
+const AWAY = 'ComfyShelf is not reachable. Trying again…', OFFLINE = 'This device is offline. Trying again…';
+
+/** The server does not answer: asked again by itself for a while, saying so, before the page gives up and leaves it
+ * to a button. */
 function Unreachable({ error }: { error: unknown }) {
+  const online = useOnline();
   const [tries, setTries] = useState(0);
   const waiting = tries < RETRIES;
   useEffect(() => {
@@ -102,19 +116,20 @@ function Unreachable({ error }: { error: unknown }) {
     const t = setTimeout(() => { void again().finally(() => setTries(n => n + 1)); }, RETRY_MS);
     return () => clearTimeout(t);
   }, [tries, waiting]);
-  if (waiting) return <Card title="Connecting to ComfyShelf"><Hint>The server is not answering yet. It may be starting. Trying again…</Hint><ProgressBar value={100} animated aria-label="Trying again" /></Card>;
+  if (waiting) return <Card title="Connecting to ComfyShelf"><Hint>{online ? AWAY : OFFLINE}</Hint><ProgressBar value={100} animated aria-label="Trying again" /></Card>;
   return <Card title="Can't reach ComfyShelf"><Hint>{errorText(error)}</Hint><Button onClick={() => setTries(0)}>Try again</Button></Card>;
 }
 
-/** The server stopped answering in the middle of a session (an update restarts it). The page stays as it is: what
+/** The server stopped answering in the middle of a session (an update restarts it, a network drops). The page stays as it is: what
  * is loaded, open and typed is the page's own. A small notice floats over it, pushing nothing, and the server is
  * asked again until it answers; then everything shown is read again. */
 function Away() {
+  const online = useOnline();
   useEffect(() => {
     const t = setInterval(() => void again(), RETRY_MS);
     return () => { clearInterval(t); void queryClient.invalidateQueries(); };  // back: what is shown may be old
   }, []);
-  return <div className={s.away} role="status">The server is restarting. Reconnecting…</div>;
+  return <div className={s.away} role="status">{online ? AWAY : OFFLINE}</div>;
 }
 
 export function AccessGate({ children }: { children: ReactNode }) {

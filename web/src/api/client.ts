@@ -9,8 +9,8 @@ export class ApiError extends Error {
 }
 
 /** Said in place of a proxy's bare status (502...) or a request that got no answer: ComfyShelf's server is not
- * answering, most often because it is restarting (an update). */
-export const UNREACHABLE = "ComfyShelf's server is not answering. It may be restarting.";
+ * answering. Why is not known here (the server, the network between, this device's connection), so none is given. */
+export const UNREACHABLE = "ComfyShelf's server is not answering.";
 /** Called when the server stops answering in the middle of a session: the page then waits for it as it does when it
  * opens (AccessGate), instead of an error for each request that failed meanwhile. */
 export const serverDown = new Set<() => void>();
