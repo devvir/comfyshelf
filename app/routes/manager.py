@@ -235,6 +235,8 @@ def engine_action(action: Literal["start", "stop", "restart"], engine: str | Non
     if action != "stop":
         engines.set_stopped(c, engine, False)
         all_[at].aside_until, all_[at].failed = 0.0, 0  # started by hand: tried again now
+        if all_[at].stuck_times > 1:  # left alone after getting stuck twice: root's start gives it another try
+            all_[at].stuck_times, all_[at].stuck_since, all_[at].why = 1, 0.0, ""
         jobqueue.wake()
     return {"ok": True}
 

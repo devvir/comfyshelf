@@ -27,8 +27,8 @@ def get_engines():
     out = []
     for i, e in enumerate(all_):
         job = next((r["id"] for r in runs if all_.of(r) is e), None)
-        state = "stopped" if e.id in off else "aside" if e.aside else "silent" if e.silent_since else "running" if job else "waiting" if e.waits else "idle"
-        out.append({"id": e.id, "label": engines.name(e, i, ask=False) if len(all_) > 1 else e.label or e.id, "state": state, "job": job, "why": e.why if e.aside else None,
+        state = "stopped" if e.id in off else "stuck" if e.stuck_since else "aside" if e.aside else "silent" if e.silent_since else "running" if job else "waiting" if e.waits else "idle"
+        out.append({"id": e.id, "label": engines.name(e, i, ask=False) if len(all_) > 1 else e.label or e.id, "state": state, "job": job, "why": e.why if e.aside or e.stuck_since else None,
                     "again": e.aside_until if e.aside else None, "again_in": round(e.aside_until - time.time()) if e.aside else None, "models": sorted(e.models or ()), "free": e.free, "total": e.total})
     return out
 

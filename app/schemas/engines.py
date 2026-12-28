@@ -7,7 +7,7 @@ from ._base import Out
 class CardEngine(Out):
     id: str                  # gpu0, gpu1...
     label: str               # the card's name
-    state: str               # running | idle | waiting (for the machine's memory) | aside | silent | stopped (by root)
+    state: str               # running | idle | waiting (for the machine's memory) | aside | silent | stuck (it stopped working on a job, and is being restarted) | stopped (by root)
     job: str | None = None   # the job it runs
     why: str | None = None   # set aside: what it failed on
     again: float | None = None  # set aside: when it is tried again

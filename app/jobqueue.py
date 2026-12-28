@@ -397,6 +397,11 @@ stopping: dict[str, float] = {}  # running jobs that were cancelled, and when: t
 _told: dict[str, float] = {}  # those jobs -> when their engine was last told to stop (told again while they run: tick)
 TELL_AGAIN = 10  # seconds
 
+CANCEL_PATIENCE = 120  # seconds an engine has to stop a cancelled job, when it says nothing meanwhile
+STALLED = "Its engine stopped working on it: no step, no preview and no log line for {minutes} minutes. The job went back in line {times} times and stalled each time."
+STUCK = "The engine stopped working on a job and did not answer when told to stop. ComfyShelf is restarting it. If it stays like this, the card's driver has failed: restart the machine."
+STUCK_AGAIN = "The engine stopped working on a job again, right after it was restarted. The card's driver has most likely failed: restart the machine. The card gets no jobs until its engine is started by hand."
+ON_TRIAL = 10  # minutes of silence allowed to the first job of an engine that was just restarted for being stuck
 LOST_AT_MOST = 2  # times a job goes back in line after its engine restarted under it; once more, and it has failed
 _lost: dict[str, int] = {}  # job -> how often its engine restarted while running it (since this server started)
 _lost_ram: dict[str, tuple[int, int, str | None]] = {}  # job -> the most memory its engine, and the other engines together, were seen to hold then, and its node then
@@ -973,6 +978,89 @@ def _silent(c, eng: engines.Engine) -> None:
             c.commit()
 
 
+def _stall_minutes() -> int:
+    """Root's setting: minutes without a sign of work after which a job is taken back. 0: never."""
+    try:
+        from . import prefs
+        return int(getattr(prefs.now().comfy.cards, "stalled", 30) or 0)
+    except Exception:  # noqa: BLE001 - no settings yet (a test without a database)
+        return 30
+
+
+def _stalled(run: dict, eng: engines.Engine) -> str | None:
+    """Whether the engine has stopped working on its job: "cancelled" when the job was cancelled and the engine neither
+    stopped it nor said anything since, "stalled" when it has said nothing at all (no step, no node, no preview, no
+    log line) for as long as the setting allows. An engine whose doings are not heard here is not judged."""
+    m = eng.monitor
+    if m is None or not getattr(m, "connected", False):
+        return None
+    now = time.time()
+    quiet = now - max(m.heard, m.connected_at, run["started_at"] or 0)
+    asked = stopping.get(run["id"])
+    if asked is not None and now - asked > CANCEL_PATIENCE and quiet > CANCEL_PATIENCE:
+        return "cancelled"
+    minutes = _stall_minutes()
+    if minutes and eng.stuck_times:  # restarted for being stuck, and nothing ended well on it since: a card whose driver failed stalls again at once
+        minutes = min(minutes, ON_TRIAL)
+    return "stalled" if minutes and quiet > minutes * 60 else None
+
+
+def _stuck(c, run: dict, eng: engines.Engine, all_: engines.Engines, cancelled: bool) -> None:
+    """The engine stopped working on its job. The job is settled here, since the engine never will: cancelled if that
+    was asked, else back first in line for any card (and failed once it has stalled too often). The engine gets no
+    more jobs and is restarted, beside the queue: a restart that does not come back holds nothing up."""
+    minutes = _stall_minutes()
+    with _lock:
+        if not c.execute(f"SELECT 1 FROM queue WHERE id = ? AND state = '{JOB.RUNNING}'", (run["id"],)).fetchone():
+            return
+        stopping.pop(run["id"], None)
+        if cancelled:
+            _finish(c, run["id"], JOB.CANCELLED, "cancelled")
+        else:
+            _lost[run["id"]] = _lost.get(run["id"], 0) + 1
+            if _lost[run["id"]] > LOST_AT_MOST:
+                _finish(c, run["id"], JOB.FAILED, STALLED.format(minutes=minutes, times=LOST_AT_MOST))
+            else:
+                c.execute(f"UPDATE queue SET state = '{JOB.WAITING}', position=?, engine=NULL, why=NULL, started_at=NULL WHERE id=?", (_top(c), run["id"]))
+        c.commit()
+        eng.stuck_times += 1
+        again = eng.stuck_times > 1
+        eng.stuck_since, eng.why, eng.models = time.time(), STUCK_AGAIN if again else STUCK, frozenset()
+    import logging
+    log = logging.getLogger(__name__)
+    log.warning("engine %s stopped working on its job (%s): the job is settled here, the engine is restarted", eng.id, "cancelled, not obeyed" if cancelled else f"silent for {minutes} minutes")
+    events.emit("job.queued", run["profile"], ids=[run["id"]])
+    events.emit("queue.changed")
+    if again:
+        return  # restarting it did not help: left as it is, for root
+    at = next((i for i, e in enumerate(all_) if e is eng), None)
+
+    def restart() -> None:
+        from . import manager
+        try:
+            manager.engine("restart", engines.service(at) if at is not None and len(all_) > 1 else None)
+        except Exception as e:  # noqa: BLE001 - said, and the card stays as it is: stuck, with why
+            log.warning("engine %s could not be restarted: %s", eng.id, e)
+        wake()
+    threading.Thread(target=restart, name="restart-stuck-engine", daemon=True).start()
+
+
+def _restarted(eng: engines.Engine) -> bool:
+    """A stuck engine that answers again with nothing in its queue has been restarted (by ComfyShelf, by root, with the
+    machine): it is the queue's again."""
+    if time.time() - eng.stuck_since < 5 or eng.stuck_times > 1:
+        return False
+    try:
+        running, pending = eng.client.queue()
+    except comfy.ComfyError:
+        return False
+    if running or pending:
+        return False
+    eng.stuck_since, eng.why, eng.failed, eng.aside_until = 0.0, "", 0, 0.0
+    eng.answered()
+    return True
+
+
 def _no_room(error: str | None) -> str | None:
     """A job failed for want of disk space, not for a fault of its own: why, in a sentence. A video's encoder may only
     say that it saved nothing: that counts while a disk is short."""
@@ -1001,6 +1089,9 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
     client, alone = eng.client, len(all_) == 1 and lane is None
     if lane is None and not alone and eng.id in engines.stopped(c):
         return  # root stopped this card's engine: nothing to settle (its job went back in line), nothing to hand it
+    if eng.stuck_since:  # it stopped working on a job (_stuck): nothing is handed to it until it has been restarted
+        if not _restarted(eng):
+            return
     if eng.silent_since and not alone:  # not answering: asked beside the queue, so the other cards are fed meanwhile
         engines.probe(eng)
         _silent(c, eng)
@@ -1029,6 +1120,8 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
                 client.interrupt(run["id"])
             except comfy.ComfyError:
                 pass  # the next round tells it again
+        if queued and not ended and (how := _stalled(run, eng)):
+            return _stuck(c, run, eng, all_, how == "cancelled")
         if queued and not ended:  # at work: how much of the machine's memory its process holds, the most seen kept (_learn, _seen)
             st = client.state() or {}  # (not engines.look: an engine still loading holds nothing yet, which look takes for models let go)
             ram, most = st.get("ram"), st.get("ram_most") or {}
@@ -1180,7 +1273,7 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             # the machine's free memory shows them. Kept for good, a card running job after job with the same models,
             # as Inspect does, held back memory it never took, and the line's first job waited for nothing)
             now = time.time()
-            others = {e.id: dispatch.Card(_holds(c, e), e.room, e.id in jobs_of, usable=not (e.id in away or e.aside or e.silent_since or e is keep),
+            others = {e.id: dispatch.Card(_holds(c, e), e.room, e.id in jobs_of, usable=not (e.id in away or e.aside or e.silent_since or e.stuck_since or e is keep),
                                           alone=e.id in jobs_of and care.ALONE in _care(c, jobs_of[e.id]), ram_now=e.ram, ram_job=_ram(c, jobs_of[e.id], where) if e.id in jobs_of and e.loading_until > now else None)
                       for e in all_ if e is not eng}
             mem = _memory(policy_margin=_margin())

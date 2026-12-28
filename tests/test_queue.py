@@ -2277,3 +2277,106 @@ def test_a_picture_that_cannot_be_copied_is_not_said_to_be_gone(env, tmp_path, m
         jobqueue.hand_in(c, job, client)
     with pytest.raises(comfy.ComfyError, match="none.png is gone from the library"):
         jobqueue.hand_in(c, {"inputs": json.dumps([[str(tmp_path / "none.png"), "shelf-none.png"]]), "profile": 1}, client)
+
+
+class Heard:
+    """An engine's live side as the queue reads it (monitor.Monitor): connected, and when it last said anything."""
+    def __init__(self, heard):
+        self.connected, self.heard, self.connected_at = True, heard, 0.0
+
+
+def test_an_engine_that_stops_working_on_its_job_gives_it_back_and_is_restarted(two, monkeypatch):
+    """A card's driver failed: its engine still answers, and its job never moves again. After the time the setting
+    allows with no sign of work, the job is first in line for the other card, the engine is left alone and restarted,
+    and it is the queue's again once it answers with nothing in its queue."""
+    from app import manager
+    c, fcs, all_ = two
+    for fc in fcs:
+        fc.run_seconds = 60
+    asked: list = []
+    monkeypatch.setattr(manager, "engine", lambda action, service=None: asked.append((action, service)))
+    monkeypatch.setattr(jobqueue, "_stall_minutes", lambda: 30)
+    a, b = (jobqueue.add(c, graph(s)) for s in (1, 2))
+    jobqueue.set_paused(c, False)
+    jobqueue.tick(c, all_)
+    stuck = next(r for r in jobqueue.running_jobs(c) if r["engine"] == "gpu1")
+    c.execute("UPDATE queue SET started_at = ? WHERE id = ?", (time.time() - 3600, stuck["id"]))
+    c.commit()
+    jobqueue.set_paused(c, True)
+    all_.all[0].monitor, all_.all[1].monitor = Heard(time.time()), Heard(time.time() - 20 * 60)
+    jobqueue.tick(c, all_)
+    assert len(jobqueue.running_jobs(c)) == 2 and not all_.all[1].stuck_since  # 20 minutes: a long step, a slow disk
+    all_.all[1].monitor = Heard(time.time() - 31 * 60)
+    jobqueue.tick(c, all_)
+    assert [r["engine"] for r in jobqueue.running_jobs(c)] == ["gpu0"]
+    assert jobqueue.waiting_ids(c)[0] == stuck["id"] and on(c, stuck["id"]) is None  # first in line, for any card
+    eng = all_.all[1]
+    assert eng.stuck_since and "restart the machine" in eng.why
+    t0 = time.time()
+    while not asked:
+        assert time.time() - t0 < 5
+        time.sleep(0.02)
+    assert asked == [("restart", engines.service(1))]
+    # still holding the job it never ends: left alone, whatever waits
+    jobqueue.set_paused(c, False)
+    eng.stuck_since -= 10
+    jobqueue.tick(c, all_)
+    assert eng.stuck_since and all(r["engine"] == "gpu0" for r in jobqueue.running_jobs(c))
+    # restarted: it knows nothing, and takes the job
+    with fcs[1].lock:
+        fcs[1].pending.clear()
+    fcs[1].interrupted.add(stuck["id"]); fcs[1].forget = True
+    t0 = time.time()
+    while fcs[1].running is not None:
+        assert time.time() - t0 < 5
+        time.sleep(0.02)
+    fcs[1].interrupted.discard(stuck["id"]); fcs[1].history.pop(stuck["id"], None)
+    eng.monitor = Heard(time.time())
+    jobqueue.tick(c, all_)
+    assert not eng.stuck_since and on(c, stuck["id"]) == "gpu1"
+    # stuck again on its first job since: the restart did not help. Sooner this time, and it is left alone for root
+    c.execute("UPDATE queue SET started_at = ? WHERE id = ?", (time.time() - 3600, stuck["id"]))
+    c.commit()
+    eng.monitor = Heard(time.time() - 11 * 60)
+    jobqueue.tick(c, all_)
+    assert eng.stuck_since and "started by hand" in eng.why and asked == [("restart", engines.service(1))]  # not restarted a second time
+    with fcs[1].lock:
+        fcs[1].pending.clear()
+    eng.stuck_since -= 10
+    jobqueue.tick(c, all_)
+    assert eng.stuck_since and on(c, stuck["id"]) != "gpu1"
+
+
+def test_a_cancelled_job_its_engine_never_stops_is_cancelled_all_the_same(two, monkeypatch):
+    """Cancel pressed, and the engine neither stops the job nor says anything for two minutes: the job is cancelled in
+    the queue, not "Cancelling" for ever, and its engine is restarted."""
+    from app import manager
+    c, fcs, all_ = two
+    for fc in fcs:
+        fc.run_seconds = 60
+    asked: list = []
+    monkeypatch.setattr(manager, "engine", lambda action, service=None: asked.append((action, service)))
+    a = jobqueue.add(c, graph(1))
+    jobqueue.set_paused(c, False)
+    jobqueue.tick(c, all_)
+    run = jobqueue.running_jobs(c)[0]
+    eng = all_.of(run)
+    eng.monitor = Heard(time.time())
+    monkeypatch.setattr(eng.client, "interrupt", lambda pid: None)  # told, and deaf
+    jobqueue.cancel(c, all_, [a], wait=False)
+    jobqueue.tick(c, all_)
+    assert jobqueue.running_jobs(c) and not eng.stuck_since  # just told: given time
+    jobqueue.stopping[a] = time.time() - 200
+    c.execute("UPDATE queue SET started_at = ? WHERE id = ?", (time.time() - 3600, a))
+    c.commit()
+    eng.monitor = Heard(time.time() - 30)
+    jobqueue.tick(c, all_)
+    assert jobqueue.running_jobs(c)  # it still says something: stopping in its own time (a long node)
+    eng.monitor = Heard(time.time() - 200)
+    jobqueue.tick(c, all_)
+    assert not jobqueue.running_jobs(c) and not jobqueue.waiting_ids(c) and eng.stuck_since
+    assert c.execute("SELECT state FROM queue WHERE id = ?", (a,)).fetchone()[0] == "cancelled"
+    t0 = time.time()
+    while not asked:
+        assert time.time() - t0 < 5
+        time.sleep(0.02)

@@ -51,6 +51,8 @@ class Monitor:
         self.lock = threading.Lock()
         self._told: set[str] = set()  # jobs whose end the queue was told of (ended): once each
         self.connected = False
+        self.heard = 0.0       # when the engine last said anything here (a step, a node, a preview, a log line): a sign that it works
+        self.connected_at = 0.0
         self.error: str | None = None
         self.task: dict | None = None    # the running task of ours: prompt_id, started, node, value, max, steps
         self.frame: dict | None = None   # latest preview: n, prompt_id, mime, data
@@ -92,7 +94,7 @@ class Monitor:
             try:
                 with connect(self.ws_url, open_timeout=5, max_size=2 ** 25, additional_headers=shelf_token.headers()) as ws:
                     with self.lock:
-                        self.connected, self.error = True, None
+                        self.connected, self.error, self.connected_at = True, None, time.time()
                     wait = 1.0
                     self._logs_on()
                     if self._down:
@@ -104,6 +106,7 @@ class Monitor:
                             msg = ws.recv(timeout=1)
                         except TimeoutError:
                             continue
+                        self.heard = time.time()
                         if isinstance(msg, bytes):
                             self._binary(msg)
                         else:

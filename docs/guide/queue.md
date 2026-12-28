@@ -254,6 +254,22 @@ with the reason when the pointer is on it.
 
 A card whose engine keeps failing is set aside and tried again later. Its jobs go to the other cards meanwhile.
 
+### A card that stops working
+
+A graphics driver can fail in a way that leaves a job running for ever: the engine still answers, and the job never
+moves. ComfyShelf watches for that. A running job whose engine reports no step, no preview and no log line for 30
+minutes goes back first in line, for another card. The card shows **Stuck**, gets no more jobs, and its
+engine is restarted. When the engine answers again, the card takes jobs as before.
+
+A cancelled job is not left at "Cancelling" either. If its engine neither stops it nor reports anything for two
+minutes, the job is cancelled and the engine is restarted.
+
+The first job after such a restart is given 10 minutes. If the engine stops working on that one too, the restart did
+not help: the card's driver has most likely failed. The card then gets no jobs until root starts its engine, and its
+line says so. Restart the machine. A job that stalls three times has failed, and says so.
+
+The setting **Take a job back after**, with the other settings of the cards, sets the 30 minutes. 0 turns this off.
+
 To keep a card for other programs, write the numbers of the cards to use in `.shelf/engine/cards` (for example
 `1`), then run `./shelf` again.
 

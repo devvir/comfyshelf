@@ -45,6 +45,8 @@ class Engine:
     failed: int = 0               # its own failures in a row
     aside_until: float = 0.0
     silent_since: float = 0.0     # 0: answering
+    stuck_times: int = 0          # times in a row it got stuck with no job ended well in between. Twice: restarting it did not help, and it is left alone until root starts it
+    stuck_since: float = 0.0      # 0: working. Else: it stopped working on a job and did not obey (jobqueue._stuck); left alone until it has been restarted
     why: str = ""                 # why it is set aside, in a sentence
     models: frozenset[str] | None = None  # the models it has loaded (those of the last job it took); None: not known yet
     room: int | None = None       # bytes a job can have on its card now (free, plus what the engine holds); None: not known
@@ -79,7 +81,7 @@ class Engine:
 
     def fine(self) -> None:
         """A job ended well on it."""
-        self.failed, self.why, self.short = 0, "", None
+        self.failed, self.why, self.short, self.stuck_times = 0, "", None, 0
 
     def ran_short(self, models: str, why: str, alone: bool) -> None:
         """A job ran out of memory here, and no card has more room. That is the job's failure when the job before it
