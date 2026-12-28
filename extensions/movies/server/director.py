@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 
-from . import camera, script, words
+from . import camera, enforced, script, words
 from .makers import Maker
 
 SMALL = 20  # billions of parameters: a model with fewer gets the notes on the craft
@@ -77,7 +77,7 @@ def _camera(movie: dict) -> str:
 # ---------------------------------------------------------------- what is asked
 def _told(movie: dict, maker: Maker, size: float | None, id: str, /, **holes) -> str:
     """One of the instructions, whole, and what is added whatever they say."""
-    return words.say(movie, words.WRITER, id, movie=brief(movie, maker, size), cast=_cast(movie), language=_speech(movie), **holes) + f"\n\n{words.AUDIENCE}"
+    return words.say(movie, words.WRITER, id, movie=brief(movie, maker, size), cast=_cast(movie), language=_speech(movie), **holes) + f"\n\n{enforced.AUDIENCE}"
 
 
 def plan(movie: dict, maker: Maker, size: float | None = None) -> str:

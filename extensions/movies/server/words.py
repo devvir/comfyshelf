@@ -13,9 +13,7 @@ from app.extension import TextEntry as Entry
 from app.extension import TextField as Field
 from app.extension import Texts, texts
 
-from . import camera, files
-
-AUDIENCE = "The movie is for a general audience, with no adult content."  # said to the writer whatever its instructions say
+from . import camera, enforced, files
 
 # ---------------------------------------------------------------- what the writer is told
 PLAN = """You are a film director and screenwriter. You plan a short movie, scene by scene. Somebody else writes the shots after you.
@@ -320,7 +318,7 @@ def _camera() -> list[Entry]:
 _TEXT = (Field("text", "Text", "What is said. Empty: nothing is."),)
 _TOLD = (Field("text", "Instructions", "What the language model is told. A word in braces is where ComfyShelf puts what the list below says."),)
 _G = "Movies"
-WRITER = Texts("movies.writer", "Instructions for the writer", _G, _TOLD, _writer, order=200, always=lambda: AUDIENCE, why="Part of the Movie Builder. It cannot be changed here.")
+WRITER = Texts("movies.writer", "Instructions for the writer", _G, _TOLD, _writer, order=200, always=lambda: enforced.AUDIENCE, why="Part of the Movie Builder. It cannot be changed here.")
 CHOICES = Texts("movies.choices", "What each choice says", _G, _TEXT, _choices, tip="Said to the language model for a choice made in the movie's settings.", order=210)
 KINDS = Texts("movies.kinds", "Types of movie", _G, (
     Field("text", "Notes for the writer", "The craft of this type: how people talk, how it is filmed, lit and cut. The language model is told all of it, or only the type's name, as Guidance in the settings says."),
