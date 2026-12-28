@@ -82,7 +82,9 @@ export function Picker() {
       } catch (e) { toastError(e); }
     }
     setAdding(0);
-    if (own) { void qc.invalidateQueries({ queryKey: ['owned', own.id] }); setFrom('own'); } else void list.refetch();
+    // (shown among the extension's own, and that stands: a list of them that arrives late, read before this one was kept,
+    // said there were none and showed the gallery instead, where the picture just added is not)
+    if (own) { opened.current = req; void qc.invalidateQueries({ queryKey: ['owned', own.id] }); setFrom('own'); } else void list.refetch();
     if (!got.length || usePicking.getState().request !== req) return;  // (the window was closed meanwhile: only added)
     if (!req.many) { setPicked([]); return void done([got[0]]); }
     setPicked(p => { const all = [...p, ...got.filter(c => !p.some(x => x.id === c.id))]; return req.most ? all.slice(0, req.most) : all; });
