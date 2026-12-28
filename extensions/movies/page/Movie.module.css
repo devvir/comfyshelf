@@ -1,5 +1,7 @@
 .space { flex: 1; }
 .title { width: 260px; }
+/* a movie's own row, under the bar every page of Movies has: its title, how it stands, its settings and Queue */
+.own { flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-bottom: 1px solid #1e232c; color: var(--cs-muted); min-width: 0; }
 .status { font-size: 13px; color: var(--cs-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 /* who is in it, the story, its scenes: as tall as the page, each scrolling by itself. In a narrower page (the side panel
    open, a small screen) the story goes under the cast; in the narrowest, everything is one column */
@@ -88,6 +90,7 @@
 }
 @media (max-width: 48em) {
   .title { width: 130px; flex: 1 1 100px; }
+  .own { flex-wrap: wrap; gap: 6px; padding: 6px 8px; }
   .status { display: none; }
   .video { width: 76px; }
 }

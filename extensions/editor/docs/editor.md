@@ -27,8 +27,8 @@ The project takes its picture size and frame rate from the first video. You can 
 saved as you work.
 
 **Each open project has a tab of its own**, beside the tabs of ComfyShelf. It stays there while you go to the gallery or
-the queue, and it is still there after a reload. Its cross closes the tab, and the project is kept. The film icon goes
-back to the project you used last. With none open, it shows the list of all projects, newest first. On a phone, the open
+the queue, and it is still there after a reload. Its cross closes the tab, and the project is kept. The film icon
+shows the list of all projects, newest first, where a new one is begun. On a phone, the open
 projects are behind the last button of the tab bar.
 
 ## The editor

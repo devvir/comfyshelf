@@ -474,7 +474,7 @@ test('the movies from their icon: a menu to begin one, open one, and set what ne
     // the same from their first page
     await icon.click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'All movies' }).click();
-    await page.getByRole('button', { name: 'Settings...' }).click();
+    await page.getByRole('button', { name: 'Settings for new movies...' }).click();
     await expect(win).toBeVisible();
     await win.getByRole('button', { name: 'Reset' }).click();
     await page.getByRole('dialog', { name: 'Reset the settings for new movies?' }).getByRole('button', { name: 'Reset' }).click();

@@ -278,7 +278,9 @@ test('work tabs: each project has its own beside the fixed ones; going elsewhere
   await expect(river).toHaveAttribute('aria-selected', 'false');  // still there
   await page.reload();
   await expect(river).toBeVisible();
-  await page.getByRole('button', { name: 'Video editor' }).click();  // its icon: the one used last
+  await page.getByRole('button', { name: 'Video editor' }).click();  // its icon: the list of projects, whatever is open
+  await expect(page).toHaveURL(/tab=editor$/);
+  await river.click();
   await expect(page).toHaveURL(new RegExp(`tab=editor/${b}$`));
   await page.getByRole('button', { name: 'Close A walk by the river at night' }).click();
   await expect(river).toHaveCount(0);

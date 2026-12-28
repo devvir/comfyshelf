@@ -27,7 +27,7 @@ const menu = (): MenuEntry[] => [
 export const windows: WindowDef[] = [{ name: 'The settings for new movies', View: DefaultSettings, order: 60, close: closeDefaults }];
 
 export const apps: AppDef[] = [{ id: 'movies', label: 'Movies', icon: 'theater', order: 20, menu,
-  View: ({ item, turn, rename }) => /^\d+$/.test(item) ? <MovieView key={item} id={Number(item)} rename={rename} home={() => turn('')} /> : <Home open={(id, title) => turn(String(id), title)} /> }];
+  View: ({ item, turn, rename }) => /^\d+$/.test(item) ? <MovieView key={item} id={Number(item)} rename={rename} home={() => turn('')} open={(id, title) => openWork('movies', String(id), title)} /> : <Home open={(id, title) => turn(String(id), title)} /> }];
 
 export const imageMenu: ImageAction[] = [
   { id: 'movie', label: 'Start a movie with it', order: 60, inside: 'video',

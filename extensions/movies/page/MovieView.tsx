@@ -11,13 +11,14 @@ import { Scenes } from './Scenes';
 import { Settings } from './Settings';
 import { Story } from './Story';
 import type { Movie } from './types';
+import { Bar } from './Bar';
 import s from './Movie.module.css';
 
-export function MovieView({ id, rename, home }: { id: number; rename: (title: string) => void; home: () => void }) {
+export function MovieView({ id, rename, home, open }: { id: number; rename: (title: string) => void; home: () => void; open: (id: number, title: string) => void }) {
   const w = useMovie(id), title = w.draft?.title;
   useEffect(() => { if (title !== undefined) rename(nameOf({ title })); }, [title, rename]);
-  if (!w.draft || !w.movie) return <TabView tools={<Button size="compact-sm" onClick={home}>All movies</Button>}>{w.error ? <Hint tone="error">{errorText(w.error)}</Hint> : <Hint>Loading…</Hint>}</TabView>;
-  return <Written w={w} movie={w.movie} home={home} />;
+  if (!w.draft || !w.movie) return <TabView tools={<Bar home={home} open={open} />}>{w.error ? <Hint tone="error">{errorText(w.error)}</Hint> : <Hint>Loading…</Hint>}</TabView>;
+  return <Written w={w} movie={w.movie} home={home} open={open} />;
 }
 
 const STORY = 34, KEPT = 'comfyshelf.movies.story';  // the story's share of the page beside its scenes, in %, as left on this device
@@ -26,7 +27,7 @@ function useStoryShare() {
   return [share, (v: number) => { set(v); try { localStorage.setItem(KEPT, String(v)); } catch { /* not kept */ } }] as const;
 }
 
-function Written({ w, movie, home }: { w: Writing; movie: Movie; home: () => void }) {
+function Written({ w, movie, home, open }: { w: Writing; movie: Movie; home: () => void; open: (id: number, title: string) => void }) {
   const draft = w.draft!, all = useChoices(), [settings, setSettings] = useState(false), [busy, setBusy] = useState(false);
   const { change } = w, page = useRef<HTMLDivElement>(null), [share, setShare] = useStoryShare(), split = draft.scenes.length > 0;
   useEffect(() => { if (all && !makerOf(all, draft.path)) void readyWay(all.makers[0]).then(x => change({ path: x.path })); }, [all, draft.path, change]);  // (none, or one that is gone)
@@ -43,8 +44,7 @@ function Written({ w, movie, home }: { w: Writing; movie: Movie; home: () => voi
   const says = w.failed ? <span className="bad">Not saved. {w.failed}</span> : movie.error ? <span className="bad">{movie.error}</span>
     : movie.joining ? 'The scenes are being joined'
     : wrong ? wrong : !movie.scenes.length ? '' : movie.scenes.length < 2 ? 'Joined from two scenes on' : n ? '' : movie.scenes.some(x => x.state !== 'done') ? 'Being made' : 'Made';
-  return <TabView flush tools={<>
-    <Button size="compact-sm" onClick={home}>All movies</Button>
+  return <TabView flush tools={<Bar home={home} open={open} />} strip={<div className={s.own}>
     <TextField className={s.title} size="xs" value={draft.title} onChange={v => change({ title: v })} placeholder="Untitled movie" aria-label="Title" />
     <span className={s.status} data-status>{says}</span>
     {needs.length > 0 && <Needs of={needs} />}
@@ -53,7 +53,7 @@ function Written({ w, movie, home }: { w: Writing; movie: Movie; home: () => voi
     {movie.video && <Button size="compact-sm" onClick={() => panel.open(movie.video!.id)}>Show the movie</Button>}
     <Button size="compact-sm" onClick={() => setSettings(true)}>Settings...</Button>
     <QueueButton label={n ? `Queue ${n}` : 'Queue'} busy={busy} disabled={!n || missing || movie.asks.some(a => a.what !== 'review')} onQueue={f => void make(f)} />
-  </>}>
+  </div>}>
     <div className={s.fits}><div ref={page} className={s.page} data-alone={!split || undefined} style={{ '--story': `${share}%` } as React.CSSProperties}>
       <div className={s.side}><People movie={movie} /><Brief w={w} onMore={() => setSettings(true)} /><Cast w={w} there={new Set(movie.scenes.flatMap(x => x.who))} /></div>
       <Story w={w} />

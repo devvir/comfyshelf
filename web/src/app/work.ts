@@ -62,11 +62,9 @@ export function openWork(app: string, item = '', title?: string) {
   set({ tab: idOfWork({ app, item }),
     work: had ? title ? work.map(w => w === had ? { ...w, title } : w) : work : [...work, { app, item, title: title ?? labelOf(app), space: spaceNow() }] });
 }
-/** An app from its icon: its tab used last, or its first page when none is open. */
-export function openApp(app: string) {
-  const mine = workNow().filter(w => w.app === app).map(idOfWork), last = visited.findLast(t => mine.includes(t)) ?? mine.at(-1);
-  if (last) ui().set({ tab: last }); else openWork(app);
-}
+/** An app from its icon: its first page (the list of what there is, and the way to begin something new). What is
+ *  open in it has a tab of its own to go back to. */
+export const openApp = (app: string) => openWork(app);
 export function closeWork(id: string) {
   const { app, item } = parts(id), list = workNow().map(idOfWork), at = list.indexOf(id), left = list.filter(x => x !== id);
   ui().set({ work: ui().work.filter(w => !same(w, app, item)),

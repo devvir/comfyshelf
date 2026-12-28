@@ -23,10 +23,12 @@ You need to know nothing about film to use it. If you do know, everything it wri
 5. Read the scenes, change what you like, and press **Queue**.
 
 The story has the page until there are scenes, then the two share it. Drag the line between them to give either more room.
-What you write is saved as you type. Each movie has a tab of its own beside ComfyShelf's, and **All movies** lists them.
+What you write is saved as you type. Each movie has a tab of its own beside ComfyShelf's. The **Movies** icon always
+opens the list of your movies, where **New movie** begins another.
 
-A right click on the **Movies** icon begins a movie, opens a recent one, and has the settings new movies start with. The
-list of movies has the same as buttons.
+A bar stays at the top of the list and of every movie. It has **All movies**, **Settings for new movies...**,
+**Instructions...** and **New movie**. A movie has a row of its own under the bar, with its title, its own
+**Settings...** and **Queue**. A right click on the **Movies** icon has the same entries, and opens a recent movie.
 
 ## What kind of movie
 
