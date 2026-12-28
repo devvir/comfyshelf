@@ -20,9 +20,9 @@ describe('playFromStart', () => {
 
   it('waits for the start of the video', () => {
     const { v } = started();
-    v.now(1, 0, 'loadeddata'); v.now(3, 0.6, 'canplay');
+    v.now(1, 0, 'loadeddata'); v.now(3, 0.2, 'canplay');
     expect(v.plays).toBe(0);
-    v.now(3, 2.1);
+    v.now(3, 0.6);  // half a second of it: not two, which over a slow connection was a long while of nothing
     expect(v.plays).toBe(1);
     v.now(4, 5, 'canplaythrough');
     expect(v.plays).toBe(1);
@@ -47,10 +47,10 @@ describe('playFromStart', () => {
     expect([a.plays, v.plays, a.at]).toEqual([0, 0, 3]);
   });
   it('a browser that loads no more until it plays is not waited for', () => {
-    const a = started().v; a.now(3, 0.5, 'suspend');
+    const a = started().v; a.now(3, 0.3, 'suspend');
     const { v } = started(); v.now(1, 0, 'suspend');
     expect([a.plays, v.plays]).toEqual([1, 0]);
-    vi.advanceTimersByTime(6000);
+    vi.advanceTimersByTime(3000);
     expect(v.plays).toBe(1);
   });
 });

@@ -154,5 +154,5 @@ export function AccessGate({ children }: { children: ReactNode }) {
   if (!data.signed_in) return <SignIn guest={data.guest} open={!data.protected} />;
   if (!data.protected && !data.asked) return <FirstVisit />;
   if (data.user?.must_set) return <OwnPassword name={data.user.name} />;
-  return <>{children}{error ? <Away /> : null}</>;
+  return <>{children}{error || data.away ? <Away /> : null}</>;
 }

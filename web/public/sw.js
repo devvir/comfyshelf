@@ -1,5 +1,6 @@
-// ComfyShelf's service worker: notifications (Web Push, app/notify.py) and opening the app from one. It caches
-// nothing: the page is always what the server has now.
+// ComfyShelf's service worker: notifications (Web Push, app/notify.py) and opening the app from one, and the page
+// without a connection (sw-offline.js: what was read stays readable, and the network is always asked first).
+importScripts('/sw-offline.js');
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 

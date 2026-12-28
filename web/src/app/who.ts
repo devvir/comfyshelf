@@ -2,8 +2,21 @@
 import { useQuery } from '@tanstack/react-query';
 import { client, ok } from '../api/client';
 import { queryClient } from '../api/queries';
+import { keepAccess, keptAccess } from './offline';
 
-export const accessQuery = { queryKey: ['access'], queryFn: () => ok(client.GET('/api/access')), staleTime: 60_000 };
+const fresh = () => ok(client.GET('/api/access'));
+type Fresh = Awaited<ReturnType<typeof fresh>>;
+
+/** Who this is, as the server says. When it cannot be asked (no connection) and it answered on this device before,
+ *  its last word, marked away: the page opens on what it has, and says the server is not reachable (AccessGate). */
+async function asked(): Promise<Fresh & { away?: true }> {
+  try { return keepAccess(await fresh()); } catch (e) {
+    const was = keptAccess<Fresh>();
+    if (!was) throw e;
+    return { ...was, away: true };
+  }
+}
+export const accessQuery = { queryKey: ['access'], queryFn: asked, staleTime: 60_000 };
 export const useAccess = () => useQuery(accessQuery);
 
 export type Access = Awaited<ReturnType<typeof accessQuery.queryFn>>;

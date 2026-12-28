@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 from typing import Callable
 
-from . import arrival, db, events, hashes, media
+from . import arrival, db, events, hashes, media, quickstart
 from . import kinds
 from .states import IMG, JOB
 
@@ -58,6 +58,8 @@ def _one(c, i, p, files, seen, stats, told, space, log, progress, quick) -> None
     if quick and (k := kinds.of(p)) is not None and k.slow and (time.time() - st.st_mtime < STILL_WRITING_S or _job_runs(c, p.name)):
         return  # the engine is still writing it, or may yet: a job can leave its video alone for longer than that and come back to it
     row = c.execute("SELECT id,sha256,size,mtime_ns,missing FROM images WHERE path=?", (sp,)).fetchone()
+    if quick and row is None and k is not None and k.slow and quickstart.make(p):  # a video just made: so that it plays from its first bytes
+        st = p.stat()
     if row and row["size"] == st.st_size and row["mtime_ns"] == st.st_mtime_ns:
         if row["missing"]:
             c.execute(f"UPDATE images SET missing = {IMG.PRESENT} WHERE id=?", (row["id"],))

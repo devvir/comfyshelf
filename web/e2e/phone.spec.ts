@@ -419,3 +419,36 @@ test('a phone: a field taken to type in is brought to a size one can read', asyn
   await page.locator('.react-flow__node textarea').nth(2).fill('a dog');
   expect(await zoom()).toBe(was);                            // already readable: typing moves nothing
 });
+
+test('a finger held on a playing video changes its speed, and lets it go as it was', async ({ page }) => {
+  const clip = await import('fs').then(fs => fs.readFileSync(new URL('./files/clip.webm', import.meta.url)));
+  await page.route('**/clip.webm*', r => {
+    const m = /bytes=(\d+)-(\d*)/.exec(r.request().headers()['range'] ?? ''), from = m ? +m[1] : 0, to = m?.[2] ? +m[2] : clip.length - 1;
+    return r.fulfill({ status: m ? 206 : 200, body: clip.subarray(from, to + 1), contentType: 'video/webm',
+      headers: { 'Accept-Ranges': 'bytes', ...(m ? { 'Content-Range': `bytes ${from}-${to}/${clip.length}` } : {}) } });
+  });
+  await page.route(/\/api\/images\?/, async r => {  // the first card is a video (this library has none)
+    const res = await r.fetch().catch(() => null); if (!res) return;
+    const body = await res.json();
+    if (body.items?.[0]) body.items[0] = { ...body.items[0], path: 'videos/default/clip.webm', file: '/clip.webm', width: 640, height: 360 };
+    await r.fulfill({ response: res, json: body });
+  });
+  await page.goto('/#tab=gallery');
+  await page.locator('[data-i]').first().tap();
+  const video = page.getByRole('complementary', { name: 'Details' }).locator('video');
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused && v.currentTime > 0), { timeout: 15_000 }).toBe(true);
+  const b = (await video.boundingBox())!, rate = () => video.evaluate((v: HTMLVideoElement) => v.playbackRate);
+  const cdp = await page.context().newCDPSession(page);
+  // the finger's press is taken over by the picture's dragging at once, which ended the hold before it began: no
+  // finger ever changed the speed, though a mouse did
+  for (const [x, speed] of [[0.8, 2], [0.2, 0.5]] as const) {
+    const at = { x: b.x + b.width * x, y: b.y + b.height * 0.4 };
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: at.x + 1, y: at.y }] });  // (a finger is never quite still)
+    await expect.poll(rate).toBe(speed);
+    await expect(page.getByRole('status').filter({ hasText: `${speed}×` })).toBeVisible();
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(rate).toBe(1);
+    expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(false);
+  }
+});

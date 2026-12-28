@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from . import kinds
+from . import kinds, quickstart
 
 IMAGE_EXT = (".png",)
 VIDEO_EXT = (".mp4", ".webm", ".mov", ".mkv")
@@ -197,7 +197,7 @@ def trim(src: str | Path, dest: str | Path, start: float, end: float) -> int:
         rate = vin.average_rate or vin.guessed_rate or 16
         first, last = int(start * float(rate)), int(end * float(rate))  # the frames kept, by number (start, end: inside them)
         ain = i.streams.audio[0] if i.streams.audio else None
-        out = av.open(str(dest), mode="w", options={"movflags": "use_metadata_tags"})
+        out = av.open(str(dest), mode="w", options={"movflags": quickstart.FLAGS})
         try:
             for k, v in i.metadata.items():
                 out.metadata[k] = v
@@ -267,7 +267,7 @@ def merge(parts: list[tuple[str | Path, float | None, float | None]], dest: str 
     for path, _, _ in parts:
         with av.open(str(path)) as i:
             sound.append(bool(i.streams.audio))
-    out = av.open(str(dest), mode="w", options={"movflags": "use_metadata_tags"})
+    out = av.open(str(dest), mode="w", options={"movflags": quickstart.FLAGS})
     n = 0
     try:
         for k, v in metadata.items():

@@ -24,6 +24,7 @@ interface Props extends React.HTMLAttributes<HTMLDivElement> {
   own?: React.ReactNode;  // what is shown in place of the picture or the player, by a kind of file that shows itself (a 3D model, turned by hand): its gestures are its own
   onSingleClick?: () => void;  // a click on the image that isn't a pan, nor the first of a double-click (that's onDoubleClick's)
   bare?: boolean;  // the picture alone: no zoom controls
+  idle?: boolean;  // nothing done for a moment (full screen): the controls and whatever buttons are laid over the picture fade away, in their place
   tools?: React.ReactNode;  // more controls for this picture, in the bar with the zoom's (top right)
   docked?: boolean;  // a phone: the children in a row over the picture and the controls in one under it, so neither covers it (nor a video's own controls)
   video?: boolean;  // src is a video: it plays, with its own controls; it fits, zooms and pans as an image does
@@ -43,7 +44,7 @@ const HOLD_MS = 450, FAST = 2, SLOW = 0.5, CONTROLS_PX = 64;  // a long press on
 const QUIET_MS = 2000;  // how long a paused video's large play button stays
 const inFrame = typeof CSS !== 'undefined' && CSS.supports('object-view-box', 'inset(0)');
 
-export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full, own, alt = '', imgStyle, onImgLoad, onSingleClick, onSwipe, onSwipeUpDown, beside, placeholder, bare, tools, docked, video, play = { autoplay: true, loop: true }, children, className, ...rest }, ref) {
+export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full, own, alt = '', imgStyle, onImgLoad, onSingleClick, onSwipe, onSwipeUpDown, beside, placeholder, bare, idle, tools, docked, video, play = { autoplay: true, loop: true }, children, className, ...rest }, ref) {
   const down = useRef<{ x: number; y: number } | null>(null), sweep = useRef<{ x: number; y: number; t: number } | null>(null), single = useRef<ReturnType<typeof setTimeout>>(undefined);
   const edge = useRef({ dx: 0, t: 0 });  // zoomed in: how far a finger has pulled past the image's edge, and since when
   const box = useRef<HTMLDivElement>(null), img = useRef<HTMLImageElement>(null);
@@ -102,10 +103,12 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full
     const click = (e: Event) => { if (e.target === v && Date.now() - just < 400) { e.preventDefault(); e.stopPropagation(); } };
     const menu = (e: Event) => { if (on) { e.preventDefault(); e.stopPropagation(); } };
     area.addEventListener('pointerdown', down, true); area.addEventListener('pointermove', move, true);
-    for (const n of ['pointerup', 'pointercancel', 'pointerleave'] as const) area.addEventListener(n, end, true);
+    // (not when the pointer leaves: a finger's press is taken over by the picture's own dragging, which is told as leaving
+    // the video at once. The press ended before it began, and no finger ever changed the speed)
+    for (const n of ['pointerup', 'pointercancel'] as const) area.addEventListener(n, end, true);
     area.addEventListener('click', click, true); area.addEventListener('contextmenu', menu, true);
     return () => { end(); area.removeEventListener('pointerdown', down, true); area.removeEventListener('pointermove', move, true);
-      for (const n of ['pointerup', 'pointercancel', 'pointerleave'] as const) area.removeEventListener(n, end, true);
+      for (const n of ['pointerup', 'pointercancel'] as const) area.removeEventListener(n, end, true);
       area.removeEventListener('click', click, true); area.removeEventListener('contextmenu', menu, true); };
   }, [video, src, over?.src, sharp]);
   useEffect(() => {
@@ -249,7 +252,7 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full
   </div>;
   const picture = (
     <div ref={box} className={`${s.box} ${docked ? '' : className || ''}`} data-zoomed={zoomed || undefined} data-panning={panning || undefined} {...rest}
-      data-slide={slide ? (slide.fade ? 'fade' : slide.settle ? 'settle' : 'drag') : undefined} data-holder={holder && !slide ? '' : undefined}
+      data-slide={slide ? (slide.fade ? 'fade' : slide.settle ? 'settle' : 'drag') : undefined} data-holder={holder && !slide ? '' : undefined} data-idle={idle || undefined}
       style={{ ...rest.style, '--dx': (slide?.dx ?? 0) + 'px', ...(holder && !slide ? { background: `#000 url("${holder}") center / contain no-repeat` } : {}) } as React.CSSProperties}
       onPointerDown={e => {
         down.current = { x: e.clientX, y: e.clientY };

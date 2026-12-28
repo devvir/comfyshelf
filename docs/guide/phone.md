@@ -114,6 +114,19 @@ Notifications travel through the push service of each device's browser: Google's
 Mozilla's for Firefox. They are encrypted for that device, so the push service cannot read them. Root can turn
 this off for everyone: For everyone, Push services.
 
+## Without a connection
+
+What you have already looked at stays readable when the connection drops. This works where the app can be
+installed: over HTTPS, or on the machine itself.
+
+- The page opens, with the gallery as it was last read. A notice says the device is offline.
+- Images, thumbnails and videos you opened before are shown from the browser's own storage. One you never opened
+  cannot be shown.
+- Nothing can be changed or queued until the connection is back. The page then reads everything again by itself.
+
+What is kept is yours alone. When someone else signs in on the same browser, or you sign out, what was kept is
+thrown away.
+
 ## Staying in the app
 
 While you work, the browser's own keys and gestures should not take you out of ComfyShelf. Settings > App and

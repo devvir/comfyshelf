@@ -1,7 +1,7 @@
 // The side panel: one image (its prompts and graph load only here), or the task running in ComfyUI.
 import { shownIn } from '../attributes/api';
 import { useEffect, useRef, useState } from 'react';
-import { Group, Text } from '../../ui';
+import { Group, Text, useIdle } from '../../ui';
 import { client, errorText, ok } from '../../api/client';
 import { refresh, useImage, useIsRunning, usePref, useTask } from '../../api/queries';
 import type { Card, ImageDetail } from '../../api/types';
@@ -180,6 +180,7 @@ export function DetailPanel() {
   // a tap brings them back. For looking through the images, swiping, with nothing over them
   const [bare, setBare] = useState(false);
   const full = useSession(x => x.full) && !!target;  // the picture over the whole screen: the same player, buttons and keys
+  const quiet = useIdle(full);  // full screen is for the picture: its buttons go after a moment with nothing done, and come back at the first move
   const viewer = { fill: usePref<boolean>('gallery.viewer.fill_screen') ?? true, autoplay: usePref<boolean>('gallery.viewer.autoplay') ?? true,
     loop: usePref<boolean>('gallery.viewer.loop') ?? true };
   useEffect(() => { if (!target) setBare(false); }, [target]);
@@ -256,7 +257,7 @@ export function DetailPanel() {
         onSingleClick={phone && (bare || (full && !video)) ? () => setBare(b => !b) : undefined}  // a tap: the buttons back; in full screen, away again too
         onSwipe={target.kind === 'image' ? to => walk(to === 'left' ? 'right' : 'left', false) : undefined}  // swept away to the left: the next one
         onSwipeUpDown={target.kind === 'image' ? to => walk(to === 'up' ? 'down' : 'up', false) : undefined}  // swept up: the one below, as the arrows
-        beside={beside} placeholder={phone && here ? here.thumb : undefined} bare={phone && bare}
+        beside={beside} placeholder={phone && here ? here.thumb : undefined} bare={phone && bare} idle={quiet}
         tools={file && <>
           <IconButton icon="fullscreen" iconSize={15} size="sm" label={full ? 'Exit full screen' : 'Full screen'} command="panel.full" onClick={toggleFull} />
           <IconButton icon="external" iconSize={15} size="sm" label="Open in a new tab" href={file} />

@@ -2,6 +2,8 @@
 // address, and Settings > App and notifications: what each user is told about.
 import { expect, test, menu } from './fixtures';
 
+test.use({ serviceWorkers: 'allow' });
+
 test('installable: the manifest and the service worker', async ({ page, request }) => {
   const m = await (await request.get('/manifest.webmanifest')).json();
   expect(m.name).toBe('ComfyShelf');

@@ -24,8 +24,11 @@ let sound = false;
 export const soundOn = () => sound;
 export const keepSound = (v: HTMLVideoElement) => { sound = !v.muted; };
 
-const AHEAD = 2;  // seconds loaded before it starts (the whole of a shorter one)
-const PATIENCE = 6000;  // a browser that loads no more until it is played (saving data)
+// Seconds loaded before it starts (the whole of a shorter one). Half a second: enough for the first frames to be there
+// when the clock starts, which is what this is for. It was two, and over a slow connection two seconds of a video are
+// megabytes: nothing moved for a long while. What stops for want of data after that waits, as any video does.
+const AHEAD = 0.5;
+const PATIENCE = 3000;  // a browser that loads no more until it is played (saving data)
 const LATE = 0.2;  // seconds in: the first frame shown was not the first one
 type Framed = { mediaTime: number };
 

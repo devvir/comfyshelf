@@ -269,8 +269,9 @@ the gallery lists with your filters. The list counts every page. When you have t
 note the number. A click on it asks for a number and takes you to that image. New images go to the top of a list
 sorted newest first, so they move the others down. Sort oldest first to keep the numbers as they are.
 
-**Full screen** shows the image or video over the whole screen. Previous, Next and the other buttons stay, and so
-do the keys, so you can go through many images or videos without leaving it. Esc or **Exit full screen** returns to
+**Full screen** shows the image or video over the whole screen. Previous, Next and the other buttons are there, and
+so are the keys, so you can go through many images or videos without leaving it. After a moment with nothing done,
+the buttons fade away and leave the picture alone. Move the pointer, tap or press a key to bring them back. Esc or **Exit full screen** returns to
 the panel. A double click on the image or video does the same, both ways.
 
 A double click on a card in the gallery opens the image or video in full screen at once. Esc or a double click
@@ -278,6 +279,10 @@ there returns to the gallery.
 
 A paused video is paused to be looked at. The player's large play button goes away after two seconds, and zooming or
 dragging the picture does not bring it back. A tap, a click or a key does.
+
+A video starts as soon as its first half second has loaded. A video made with this version or later starts from
+the first bytes that arrive. An older one needs a little longer over a slow connection, because the browser has to
+read the end of its file first.
 
 While a video plays, press and hold its right half to play it twice as fast, or its left half to play it at half
 speed. It plays as before when you let go.

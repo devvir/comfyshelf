@@ -20,6 +20,9 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${WEB}`,
     channel: process.env.PW_CHANNEL || undefined,
     viewport: { width: 1440, height: 900 },
+    // the app's worker answers the page's requests (the page without a connection): a test that stands in for the server
+    // would not see them. Off, but for the tests of the worker itself (offline.spec, notify.spec).
+    serviceWorkers: 'block',
     // windows and menus are where they end up at once: on a busy runner a click aimed at a button still sliding into
     // place landed beside it. (A test about something that moves asks for motion itself.)
     contextOptions: { reducedMotion: 'reduce' },

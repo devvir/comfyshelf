@@ -196,3 +196,28 @@ test("a file's name: its hash until it has one, edited where it is read, copied,
     await expect(row).toContainText(sha256.slice(0, 16));
   } finally { await request.put('/api/attributes/name/values', { data: { images: [id], value: null } }); }
 });
+
+test('full screen is for the picture: its buttons go after a moment with nothing done, and come back at the first move', async ({ page }) => {
+  await open(page, 0);
+  const exit = panel(page).getByRole('button', { name: 'Exit full screen' }).first(), tools = panel(page).locator('[data-ztools]');
+  const seen = (l: typeof exit) => l.evaluate(el => { let n: Element | null = el, o = 1; while (n) { o *= Number(getComputedStyle(n).opacity); n = n.parentElement; } return o; });
+  // not in the panel: there the buttons stay
+  await page.mouse.move(600, 500);
+  await page.waitForTimeout(3200);
+  expect(await seen(tools)).toBe(1);
+  await page.keyboard.press('f');
+  await expect(panel(page)).toHaveAttribute('data-full', 'true');
+  const where = (await panel(page).locator('img[data-main]').boundingBox())!, was = { ...where };
+  await page.mouse.move(700, 500);
+  await expect.poll(() => seen(exit)).toBe(1);
+  await expect.poll(() => seen(exit), { timeout: 6000 }).toBe(0);     // nothing done: the buttons over the picture, and its zoom bar, are gone
+  expect(await seen(tools)).toBe(0);
+  expect(await panel(page).locator('img[data-main]').boundingBox()).toEqual(was);  // and the picture did not move for it
+  await page.mouse.move(720, 520);
+  await expect.poll(() => seen(exit)).toBe(1);                         // a move: back
+  await exit.hover();
+  await page.waitForTimeout(3200);
+  expect(await seen(exit)).toBe(1);                                    // and not from under the pointer that rests on them
+  await exit.click();
+  await expect(panel(page)).not.toHaveAttribute('data-full', 'true');
+});

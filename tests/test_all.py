@@ -127,6 +127,12 @@ def test_a_video_still_being_written_is_left_for_the_next_look(lib):
     old = time.time() - 60
     os.utime(v, (old, old))
     assert scanner.scan([lib], [], log=lambda *_: None, quick=True)["new"] == 1
+    # taken, it was made to start at once (quickstart.py): the same video, the prompt it was made with still read from it
+    from app import quickstart
+    c = db.connect()
+    r = c.execute("SELECT graph_json, size FROM images WHERE path = ?", (str(v),)).fetchone()
+    assert quickstart.ready(v) and '"class_type": "X"' in r["graph_json"] and r["size"] == v.stat().st_size
+    assert scanner.scan([lib], [], log=lambda *_: None, quick=True)["new"] == 0  # and it is not a new file at the next look
 
 
 def test_a_video_is_its_jobs_own_until_the_job_has_ended(lib):
