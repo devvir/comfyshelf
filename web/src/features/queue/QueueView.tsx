@@ -17,7 +17,7 @@ import { FullGraph } from '../detail/FullGraph';
 import { session } from '../../store/session';
 import { useUi } from '../../store/ui';
 import {
-  AliasText, ask, Button, EngineNotice, dragGhost, Dropdown, ExpandButton, IconButton, Pager, ProgressBar, SectionTitle, SelectionBar, showMenu, type MenuEntry, SortControl, Table, tableText, TabView, Tag, TextField, Tip, toast, toastError, ToolbarField, usePhone } from '../../ui';
+  AliasText, ask, Button, EngineNotice, dragGhost, useSortable, Dropdown, ExpandButton, IconButton, Pager, ProgressBar, SectionTitle, SelectionBar, showMenu, type MenuEntry, SortControl, Table, tableText, TabView, Tag, TextField, Tip, toast, toastError, ToolbarField, usePhone } from '../../ui';
 import { SelectMode } from '../shell/SelectMode';
 import { hopeful, type Layer } from '../../api/hopeful';
 import { jobsGone, jobsMoved, queuePaused } from './hopeful';
@@ -212,6 +212,7 @@ export function QueueView() {
   const sums = useQueueTotals().data, done = useQueueFinished().data;
   const shownPage = useMemo(() => read ?? (kept ? { ...kept.data, running: Date.now() - kept.at < 60_000 ? kept.data.running : [] } : undefined), [read, kept]);  // eslint-disable-line react/purity -- how old what was kept is
   // the page, with the whole queue's sums and the finished jobs once they are read (until then: none said)
+  const waitingIds = useMemo(() => (shownPage?.pending ?? []).map(j => j.id), [shownPage]);
   const d = useMemo(() => shownPage && { ...shownPage, ...(sums ? { dups: sums.dups, repeats: sums.repeats, done_at: sums.done_at, unknown: sums.unknown, now: sums.now } : {}),
     finished: done?.finished ?? shownPage.finished }, [shownPage, sums, done]);
   qState.at = read ? dataUpdatedAt : kept?.at ?? 0;
@@ -303,6 +304,20 @@ export function QueueView() {
   }, [offset]);
 
   // nothing to show yet (the first time here): the tab as it will be, the cards as they are, and a line that says it is being read
+  // A phone has no dragging of the mouse's kind: a finger held on a row takes it, and it goes where it is let go (the
+  // same held finger, lifted without moving, is the row's menu). The row alone, or the selection it is in, as one block.
+  const byFinger = useSortable(waitingIds, next => {
+    const was = waitingIds, at = next.findIndex((id, i) => id !== was[i]);
+    if (at < 0) return;
+    const without = (ids: string[], x: string) => ids.filter(id => id !== x).join();
+    const id = [next[at], was[at]].find(x => without(next, x) === without(was, x));
+    if (!id) return;
+    const i = next.indexOf(id), ref = next[i + 1] ?? next[i - 1], to = i + 1 < next.length ? 'before' : 'after';
+    if (!ref) return;
+    const sel = useSel.getState().sel;
+    if (sel.has(id) && sel.size > 1 && !sel.has(ref)) void moveSelected(to, ref); else void move([id], to, ref);
+  });
+  const byHand = phone && runsQueue();
   if (!d) return <TabView tools={error ? <EngineNotice conn={{ ok: false, error: String((error as Error).message), starting: !!engine?.starting }} /> : <Text size="sm" c="dimmed">Reading the queue…</Text>}>
     <CardStrip cards={cards} coming={cardsComing} />{!error && <ProgressBar value={100} animated aria-label="Reading the queue" mt={8} />}</TabView>;
 
@@ -369,8 +384,9 @@ export function QueueView() {
               {head && <tr className={s.group} onClick={e => {  // a group header selects its jobs, on every page (Ctrl: adds them)
                 void selectAll(e.ctrlKey || e.metaKey, head.key);
               }}><td colSpan={phone ? 5 : 15}><b>{head.key}</b> <small className="muted">{plural(head.count, 'job')}{head.seconds != null ? ` · ${dur(head.seconds)}` : ''}</small></td></tr>}
-              <tr data-job data-id={j.id} className={s.job} aria-selected={st.sel.has(j.id)} data-sel={st.sel.has(j.id) || undefined} data-moving={(dragging && st.sel.has(j.id)) || undefined}
-                data-drop={drop?.id === j.id ? drop.to : undefined} draggable={!phone}
+              <tr data-job data-id={j.id} {...(byHand ? { ...byFinger.row(j.id), ...byFinger.grab(j.id) } : {})} className={s.job} aria-selected={st.sel.has(j.id)} data-sel={st.sel.has(j.id) || undefined}
+                data-moving={(dragging && st.sel.has(j.id)) || (byHand && byFinger.row(j.id)['data-sorting']) || undefined}
+                data-drop={drop?.id === j.id ? drop.to : byHand ? byFinger.row(j.id)['data-drop'] as string | undefined : undefined} draggable={!phone}
                 onClick={e => pick(j.id, e)} onDoubleClick={() => { if (twice(j.id)) session().set({ gen: { task: j.id } }); }}
                 onContextMenu={e => { e.preventDefault(); menu(j, e.clientX, e.clientY); }}
                 onMouseDown={e => { if (e.shiftKey) e.preventDefault(); }}

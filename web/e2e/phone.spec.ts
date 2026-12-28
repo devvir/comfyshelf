@@ -452,3 +452,38 @@ test('a finger held on a playing video changes its speed, and lets it go as it w
     expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(false);
   }
 });
+
+test('a job waiting is put elsewhere in the queue with a finger held on its row; lifted without moving, the same finger is its menu', async ({ page, request }) => {
+  await request.put('/api/queue/paused', { data: { paused: true } });
+  const it = (await (await request.get('/api/images?limit=1&meta=with')).json()).items[0];
+  const made = await (await request.post('/api/gen/submit', { data: { image_id: it.id, seed_mode: 'list', seed_spec: '52001-52004' } })).json();
+  const order = async () => ((await (await request.get('/api/queue')).json()).pending as { id: string }[]).map(j => j.id);
+  try {
+    await page.goto('/#tab=queue');
+    const rows = page.locator('tr[data-job]');
+    await expect(rows).toHaveCount(4);
+    const was = await order();
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', p?: { x: number; y: number }) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
+    const mid = async (i: number, dy = 0) => { const b = (await rows.nth(i).boundingBox())!; return { x: b.x + b.width * 0.4, y: b.y + b.height / 2 + dy }; };
+    // the last one, held, then taken above the first
+    const from = await mid(3), to = await mid(0, -6);
+    await touch('touchStart', from);
+    await page.waitForTimeout(650);  // held: from now it is carried, not a scroll
+    for (let k = 1; k <= 6; k++) await touch('touchMove', { x: from.x, y: from.y + (to.y - from.y) * k / 6 });
+    await expect(rows.nth(0)).toHaveAttribute('data-drop', 'before');  // the line says where it would go
+    await touch('touchEnd');
+    await expect.poll(order).toEqual([was[3], was[0], was[1], was[2]]);
+    await expect(page.getByRole('menu')).toHaveCount(0);  // carried: not its menu
+    // held and lifted where it is: its menu, as before
+    const here = await mid(1);
+    await touch('touchStart', here);
+    await page.waitForTimeout(650);
+    await touch('touchEnd');
+    await expect(page.getByRole('menu').first()).toBeVisible();
+    expect(await order()).toEqual([was[3], was[0], was[1], was[2]]);
+  } finally {
+    await request.post('/api/queue/cancel', { data: { ids: made.ids ?? await order() } });
+    await request.put('/api/queue/paused', { data: { paused: false } });
+  }
+});

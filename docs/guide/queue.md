@@ -178,7 +178,8 @@ Settings, ComfyUI. Each user sees the failed jobs of their own space only. That 
 - ▶/⏸ pauses after the running job is done. ■ stops now, and the running job goes back to the top.
   A paused queue still runs the quick jobs a window is waiting for, such as a prompt rewritten in New task.
 - Top, Up, Down, Bottom, a drag or Alt+↑/↓ move the selected jobs. The selection moves as one block. On a phone the
-  four moves are in the menu that **More...** opens.
+  four moves are in the menu that **More...** opens. To drag on a phone, hold a finger on a job until it dims, then
+  take it where it should go. A line shows the place. Lifting the finger without moving opens the job's menu.
 - Each job shows how long it should take and when it should start. The estimates come from how long earlier jobs
   with the same model, size and steps took. A job with nothing to go by shows `?`.
 
