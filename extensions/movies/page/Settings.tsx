@@ -97,16 +97,18 @@ function Written({ value: v, change, w, movie, leave }: Set_ & { leave: () => vo
 const WRITER = ['movies.writer', 'movies.choices', 'movies.models', 'movies.kinds'], WORDING = ['movies.said', 'movies.gestures', 'movies.camera', 'movies.styles', 'movies.forms'];
 
 /** One window for both. */
-function All({ title, opened, onClose, foot, ...x }: Set_ & { title: string; opened: boolean; onClose: () => void; foot?: React.ReactNode }) {
+function All({ title, reach, opened, onClose, foot, ...x }: Set_ & { title: string; reach: string /* what a change here reaches, beside the title */; opened: boolean; onClose: () => void; foot?: React.ReactNode }) {
   const [page, setPage] = useState('video');
-  const own: OwnTexts | undefined = x.movie && { label: 'This movie', all: 'Every movie', values: x.value.brief.texts, onChange: texts => x.change({ brief: { ...x.value.brief, texts } }) };
+  const own: OwnTexts | undefined = x.movie && { label: 'This movie', all: 'Every movie', values: x.value.brief.texts, onChange: texts => x.change({ brief: { ...x.value.brief, texts } }),
+    says: { own: 'A change here is for this movie only. Reset puts back what every movie uses.', all: 'A change here is for every movie you have and every new one. A movie with a text of its own keeps that text.' } };
+  const shared = x.movie ? undefined : 'These texts are shared by every movie you have and every new one. A movie can have texts of its own, in its own settings.';
   const pages: SidebarPage[] = [
     { key: 'video', label: 'Video', icon: 'video', content: <Video {...x} /> },
     { key: 'templates', label: 'Templates', icon: 'canvas', content: <Templates {...x} leave={onClose} /> },
     { key: 'writing', label: 'Writing', icon: 'edit', content: <Written {...x} leave={onClose} /> },
-    { key: 'instructions', label: 'Instructions', icon: 'log', content: <div className={s.texts}><TextsEditor of="movies" sets={WRITER} own={own} tools={x.w && <AskingButton w={x.w} />} /></div> },
-    { key: 'wording', label: 'Prompt wording', icon: 'palette', content: <div className={s.texts}><TextsEditor of="movies" sets={WORDING} own={own} /></div> }];
-  return <Dialog opened={opened} onClose={onClose} title={title} size={1080} flush>
+    { key: 'instructions', label: 'Instructions', icon: 'log', content: <div className={s.texts}><TextsEditor of="movies" sets={WRITER} own={own} note={shared} tools={x.w && <AskingButton w={x.w} />} /></div> },
+    { key: 'wording', label: 'Prompt wording', icon: 'palette', content: <div className={s.texts}><TextsEditor of="movies" sets={WORDING} own={own} note={shared} /></div> }];
+  return <Dialog opened={opened} onClose={onClose} title={title} subtitle={reach} size={1080} flush>
     <SidebarLayout pages={pages.map(p => ({ ...p, content: opened && p.key === page ? p.content : null }))} value={page} onChange={setPage} />
     <div className={s.foot}>{foot}<span className={s.space} /><Button tone="primary" onClick={onClose}>Done</Button></div>
   </Dialog>;
@@ -115,12 +117,14 @@ function All({ title, opened, onClose, foot, ...x }: Set_ & { title: string; ope
 export function Settings({ w, movie, opened, onClose }: { w: Writing; movie: Movie; opened: boolean; onClose: () => void }) {
   const d = w.draft!, value: Defaults = { look: d.look, language: d.language, path: d.path, settings: d.settings, music: d.music, keep: d.keep, longest: d.longest, official: d.official, brief: d.brief };
   const keep = async () => {
+    if (!await ask({ title: 'Start new movies with these settings?', action: 'Use for new movies',
+      message: 'New movies will start with the video model, the templates and the writing settings of this movie. What this movie is after, its length and its own instructions stay with this movie. Movies you already have do not change.' })) return;
     // what belongs to this movie alone stays with it: its story's tone and length, and its texts
     const said = { ...value, look: '', brief: { ...value.brief, tone: '', seconds: null, texts: {} } };
     try { setServer(defaultsPath, await call<Defaults>('PUT', defaultsPath, said)); toast('New movies start with these settings.'); } catch (e) { toastError(e); }
   };
-  return <All title="Movie settings" opened={opened} onClose={onClose} value={value} change={w.change} all={useChoices()} w={w} movie={movie}
-    foot={<Button size="compact-sm" title="The video model, the templates and how it is written" onClick={() => void keep()}>Use for new movies</Button>} />;
+  return <All title="Movie settings" reach={`Only ${d.title.trim() || 'this movie'} changes`} opened={opened} onClose={onClose} value={value} change={w.change} all={useChoices()} w={w} movie={movie}
+    foot={<Button size="compact-sm" title="New movies start with the video model, the templates and the writing settings of this movie" onClick={() => void keep()}>Use for new movies...</Button>} />;
 }
 
 // ---- what new movies start with: opened from the menu of Movies and from its first page
@@ -143,6 +147,6 @@ export function DefaultSettings() {
     try { setServer(defaultsPath, await call<Defaults>('DELETE', defaultsPath)); setEdits({}); } catch (e) { toastError(e); }
   };
   if (!value) return null;
-  return <All title="Settings for new movies" opened={open} onClose={close} value={value} change={x => setEdits(e => ({ ...e, ...x }))} all={all}
+  return <All title="Settings for new movies" reach="Movies you already have do not change" opened={open} onClose={close} value={value} change={x => setEdits(e => ({ ...e, ...x }))} all={all}
     foot={<Button size="compact-sm" disabled={!data?.own} onClick={() => void reset()}>Reset</Button>} />;
 }

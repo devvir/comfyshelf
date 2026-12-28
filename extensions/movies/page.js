@@ -1320,7 +1320,7 @@ var WORDING = [
 	"movies.forms"
 ];
 /** One window for both. */
-function All({ title, opened, onClose, foot, ...x }) {
+function All({ title, reach, opened, onClose, foot, ...x }) {
 	const [page, setPage] = (0, import__given_react.useState)("video");
 	const own = x.movie && {
 		label: "This movie",
@@ -1329,8 +1329,13 @@ function All({ title, opened, onClose, foot, ...x }) {
 		onChange: (texts) => x.change({ brief: {
 			...x.value.brief,
 			texts
-		} })
+		} }),
+		says: {
+			own: "A change here is for this movie only. Reset puts back what every movie uses.",
+			all: "A change here is for every movie you have and every new one. A movie with a text of its own keeps that text."
+		}
 	};
+	const shared = x.movie ? void 0 : "These texts are shared by every movie you have and every new one. A movie can have texts of its own, in its own settings.";
 	const pages = [
 		{
 			key: "video",
@@ -1366,6 +1371,7 @@ function All({ title, opened, onClose, foot, ...x }) {
 					of: "movies",
 					sets: WRITER,
 					own,
+					note: shared,
 					tools: x.w && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AskingButton, { w: x.w })
 				})
 			})
@@ -1379,7 +1385,8 @@ function All({ title, opened, onClose, foot, ...x }) {
 				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.TextsEditor, {
 					of: "movies",
 					sets: WORDING,
-					own
+					own,
+					note: shared
 				})
 			})
 		}
@@ -1388,6 +1395,7 @@ function All({ title, opened, onClose, foot, ...x }) {
 		opened,
 		onClose,
 		title,
+		subtitle: reach,
 		size: 1080,
 		flush: true,
 		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.SidebarLayout, {
@@ -1424,6 +1432,11 @@ function Settings({ w, movie, opened, onClose }) {
 		brief: d.brief
 	};
 	const keep = async () => {
+		if (!await (0, import__given_comfyshelf.ask)({
+			title: "Start new movies with these settings?",
+			action: "Use for new movies",
+			message: "New movies will start with the video model, the templates and the writing settings of this movie. What this movie is after, its length and its own instructions stay with this movie. Movies you already have do not change."
+		})) return;
 		const said = {
 			...value,
 			look: "",
@@ -1443,6 +1456,7 @@ function Settings({ w, movie, opened, onClose }) {
 	};
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(All, {
 		title: "Movie settings",
+		reach: `Only ${d.title.trim() || "this movie"} changes`,
 		opened,
 		onClose,
 		value,
@@ -1452,9 +1466,9 @@ function Settings({ w, movie, opened, onClose }) {
 		movie,
 		foot: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
 			size: "compact-sm",
-			title: "The video model, the templates and how it is written",
+			title: "New movies start with the video model, the templates and the writing settings of this movie",
 			onClick: () => void keep(),
-			children: "Use for new movies"
+			children: "Use for new movies..."
 		})
 	});
 }
@@ -1499,6 +1513,7 @@ function DefaultSettings() {
 	if (!value) return null;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(All, {
 		title: "Settings for new movies",
+		reach: "Movies you already have do not change",
 		opened: open,
 		onClose: close,
 		value,

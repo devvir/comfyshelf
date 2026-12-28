@@ -2,6 +2,8 @@
 .window { height: min(680px, calc(100dvh - 180px)); }
 .bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .bar:empty { display: none; }
+/* what a change here reaches: said under the bar, where it is not plain */
+.reach { margin: 0; font-size: 13px; color: var(--cs-muted); }
 .search { flex: 1; min-width: 160px; max-width: 320px; }
 .split { flex: 1; min-height: 0; display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 20px; }
 .list { overflow-y: auto; padding-right: 8px; border-right: 1px solid #222832; }

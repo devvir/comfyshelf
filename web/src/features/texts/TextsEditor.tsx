@@ -9,13 +9,16 @@ import { askText, ask, Button, Collapsible, Dropdown, FormRow, Hint, IconButton,
 import { addText, dropText, keyOf, saveText, useTexts, type Over, type TextEntry, type TextSet, type Values } from './texts';
 import s from './Texts.module.css';
 
-/** Changes for one thing only, on top of the space's. label, all: what the two are called ("This movie", "Every movie"). */
-export interface OwnTexts { label: string; all: string; values: Over; onChange: (v: Over) => void }
+/** Changes for one thing only, on top of the space's. label, all: what the two are called ("This movie", "Every movie").
+ *  The window opens on the one thing's own. says: a sentence for each, on what a change there reaches. */
+export interface OwnTexts { label: string; all: string; values: Over; onChange: (v: Over) => void; says?: { own: string; all: string } }
 
-interface Props { of?: string; sets?: string[] /* only these */; own?: OwnTexts; search?: string; at?: string /* the one open first: "set/entry" */; tools?: React.ReactNode }
+interface Props { of?: string; sets?: string[] /* only these */; own?: OwnTexts; search?: string; at?: string /* the one open first: "set/entry" */; tools?: React.ReactNode;
+  /** A sentence under the bar on what a change here reaches, where that is not plain (with own: own.says). */
+  note?: string }
 
-export function TextsEditor({ of = '', sets, own, search, at, tools }: Props) {
-  const { data, error } = useTexts(of), phone = usePhone(), [open, setOpen] = useState(at ?? ''), [typed, setTyped] = useState(''), [mine, setMine] = useState(false);
+export function TextsEditor({ of = '', sets, own, search, at, tools, note }: Props) {
+  const { data, error } = useTexts(of), phone = usePhone(), [open, setOpen] = useState(at ?? ''), [typed, setTyped] = useState(''), [mine, setMine] = useState(!!own);
   if (error) return <Hint tone="error">{errorText(error)}</Hint>;
   if (!data) return <Hint>Loading…</Hint>;
   const q = search ?? typed, all = sets ? sets.flatMap(id => data.find(x => x.id === id) ?? []) : data;
@@ -28,13 +31,15 @@ export function TextsEditor({ of = '', sets, own, search, at, tools }: Props) {
     try { setOpen(keyOf(set.id, await addText(set.id, label, from?.values ?? {}))); setTyped(''); } catch (e) { toastError(e); }
   };
   const parts = [...new Set(found.map(x => x.group))], grow = own && mine ? [] : found.filter(x => x.grows);
+  const says = own?.says ? own.says[mine ? 'own' : 'all'] : note;
   const groups = (x: TextSet) => [...new Set(x.entries.map(e => e.group))];
   return <div className={s.root} data-texts>
     <div className={s.bar}>
-      {own && <Segmented size="xs" data={[['all', own.all], ['own', own.label]]} value={mine ? 'own' : 'all'} onChange={v => setMine(v === 'own')} aria-label="Changes are for" />}
+      {own && <Segmented size="xs" data={[['own', own.label], ['all', own.all]]} value={mine ? 'own' : 'all'} onChange={v => setMine(v === 'own')} aria-label="Changes are for" />}
       {search === undefined && <TextField size="xs" className={s.search} type="search" value={typed} onChange={setTyped} placeholder="Search the texts" aria-label="Search the texts" />}
       {tools}
     </div>
+    {says && <p className={s.reach} data-reach>{says}</p>}
     <div className={s.split}>
       {phone ? <div className={s.pick}><Dropdown value={now?.key ?? null} onChange={setOpen} searchable aria-label="Text" style={{ flex: 1 }}
           data={found.flatMap(x => [{ group: x.label, items: x.entries.map(e => ({ value: keyOf(x.id, e.id), label: e.label })) }])} />

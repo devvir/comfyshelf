@@ -276,10 +276,23 @@ Everything between your story and the video can be changed in **Settings...**. N
 | Instructions | What the language model is told: to plan, to write shots, to change and to look over, and the notes on each type of movie |
 | Prompt wording | What the video model is told beside your script: looks, camera words, who is still there after a cut, voices, gestures, and the order of it all |
 
-**Instructions** and **Prompt wording** can be changed for every movie, or with **This movie** for the one you are in. See
-**Instructions** in the documentation for how to write them.
+### What a change reaches
 
-**Use for new movies** makes the model, the templates and the way of writing of this movie what new ones start with.
+There are two windows of settings, and each says beside its title what it changes.
+
+| Window | Opened with | What changes |
+|---|---|---|
+| Movie settings | **Settings...** in a movie | Only that movie |
+| Settings for new movies | **Settings for new movies...** in the bar | What a new movie starts with. Movies you already have do not change |
+
+**Instructions** and **Prompt wording** are texts that every movie shares. In a movie's settings they open on **This
+movie**: a change there is for that movie only, and **Reset** puts back the shared text. Choose **Every movie** to
+change the shared text itself, for every movie you have and every new one. A line under the choice says which of
+the two you are changing. See **Instructions** in the documentation for how to write them.
+
+**Use for new movies...** in a movie's settings makes the video model, the templates and the writing settings of
+that movie what new movies start with. It asks first. What the movie is after, its length and its own instructions
+stay with that movie.
 
 ### A template of your own
 
