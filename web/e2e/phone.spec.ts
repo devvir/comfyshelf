@@ -515,3 +515,26 @@ test('what a window says beside Queue has a line of its own on a phone: the foot
     expect(whole, name).toBe(true);  // and its buttons are read whole
   }
 });
+
+test('a prompt in the side panel is text to take: a finger held on it brings no menu of ours, and a button copies all of it', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/');
+  await page.locator('[data-i]').first().tap();
+  const panel = page.getByRole('complementary', { name: 'Details' });
+  const text = panel.locator('[data-press="own"]').first();  // the positive prompt
+  await expect(text).not.toHaveText('');
+  const positive = (await text.textContent())!;
+  await text.scrollIntoViewIfNeeded();
+  const b = (await text.boundingBox())!;
+  await text.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true, clientX: b.x + 20, clientY: b.y + 8 });
+  await page.waitForTimeout(700);  // held: the browser's own selection, not our menu
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await text.dispatchEvent('pointerup', { pointerType: 'touch', isPrimary: true, clientX: b.x + 20, clientY: b.y + 8 });
+  // the menu event the phone sends of its own accord goes no further than the text (the browser shows its Copy)
+  expect(await text.evaluate(el => { let got = false; const f = () => { got = true; }; document.body.addEventListener('contextmenu', f);
+    el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); document.body.removeEventListener('contextmenu', f); return got; })).toBe(false);
+  expect(await text.evaluate(el => getComputedStyle(el.closest('[data-press="own"]')!).userSelect)).toBe('text');
+  await page.waitForTimeout(400);
+  await panel.getByRole('button', { name: 'Copy the positive prompt' }).tap();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(positive);
+});

@@ -261,6 +261,8 @@ that differ only in those fields become one stack, with the first image on top.
 
 A click on an image, or Enter, opens the side panel, over the right side of the page. It shows the image and what is known about it.
 
+The prompt is text you can select and copy. Beside **Positive** and **Negative** is a button that copies the whole text.
+
 The image zooms with the wheel or a pinch and pans with a drag. Its top right corner has the −, + and Reset
 buttons, **Full screen** and **Open in a new tab** (the image file itself).
 

@@ -8,7 +8,7 @@
   vertical-align: 1px; white-space: nowrap; }
 .tag[data-tone="info"] { color: var(--cs-acc2); border-color: #1d4a63; }
 .tag[data-tone="warn"] { color: #f0b429; border-color: #5c4513; }
-.block { background: #11151b; border: 1px solid var(--cs-line); border-radius: 8px; padding: 8px; font: 12.5px/1.5 var(--cs-mono);
+.block { -webkit-user-select: text; user-select: text; background: #11151b; border: 1px solid var(--cs-line); border-radius: 8px; padding: 8px; font: 12.5px/1.5 var(--cs-mono);
   white-space: pre-wrap; word-break: break-word; max-height: 150px; overflow: auto; color: #cfd4dc; }
 .link { color: var(--mantine-color-sky-4); font-size: inherit; }
 .link:hover { text-decoration: underline; }

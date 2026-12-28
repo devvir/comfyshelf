@@ -29,7 +29,10 @@ const FILL: React.CSSProperties = { flex: 1, minHeight: 0, maxHeight: 'none' };
 export function TextBlock({ children, maxHeight, follow, fill }: { children: React.ReactNode; maxHeight?: number | string; follow?: boolean; fill?: boolean }) {
   const el = useRef<HTMLDivElement>(null), atEnd = useRef(true);
   useLayoutEffect(() => { if (follow && atEnd.current && el.current) el.current.scrollTop = el.current.scrollHeight; }, [follow, children]);
+  // text to read, and to take: a finger held on it selects it, and the menu is the browser's own (Copy), never the
+  // one of what the block is in (lib/press.ts leaves it alone; a right click or a phone's own menu event stops here)
   return <div ref={el} className={s.block} style={fill ? FILL : maxHeight ? { maxHeight } : undefined}
+    data-press="own" onContextMenu={e => e.stopPropagation()}
     onScroll={follow ? e => { const d = e.currentTarget; atEnd.current = d.scrollHeight - d.scrollTop - d.clientHeight < 24; } : undefined}>{children}</div>;
 }
 

@@ -9,10 +9,18 @@ import { axisLabel } from '../../lib/compare';
 import { setFilters } from '../gallery/actions';
 import { useGalleryPage } from '../gallery/useGallery';
 
+/** One of the two texts under its small label, with a button that copies all of it (none for a text that is not there). */
+const One = ({ name, text }: { name: string; text: string }) => <>
+  <Group gap={6} mt={8} mb={4}>
+    <Text size="xs" c="dimmed">{name}</Text>
+    {text.trim() && text !== '—' && <IconButton icon="copy" iconSize={15} size="sm" label={`Copy the ${name.toLowerCase()} prompt`} onClick={() => copy(text, 'Prompt')} />}
+  </Group>
+  <TextBlock maxHeight="50vh">{text}</TextBlock>
+</>;
+
 /** Positive and negative, each under its own small label. */
 export const Prompts = ({ positive, negative }: { positive: string; negative: string }) => <>
-  <Text size="xs" c="dimmed" mt={8} mb={4}>Positive</Text><TextBlock maxHeight="50vh">{positive}</TextBlock>
-  <Text size="xs" c="dimmed" mt={8} mb={4}>Negative</Text><TextBlock maxHeight="50vh">{negative}</TextBlock>
+  <One name="Positive" text={positive} /><One name="Negative" text={negative} />
 </>;
 
 /** One of a workflow's prompts at a time: "‹ 2 of 3 · Second pass ›" (the side panel, New task). */

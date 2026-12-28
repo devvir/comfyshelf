@@ -40,8 +40,16 @@ export function working(message: string): () => void {
   return () => { clearTimeout(t); if (id) notifications.hide(id); };
 }
 
+/** The way that still works where the page has no clipboard of its own (opened over plain http from another device). */
+function copyOld(text: string): boolean {
+  const t = document.createElement('textarea');
+  t.value = text; t.readOnly = true; t.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+  document.body.appendChild(t); t.select();
+  try { return document.execCommand('copy'); } catch { return false; } finally { t.remove(); }
+}
+
 export async function copy(text: unknown, what: string) {
-  try { await navigator.clipboard.writeText(String(text)); toast(`${what} copied`); } catch { toast('Copy failed'); }
+  try { await navigator.clipboard.writeText(String(text)); toast(`${what} copied`); } catch { toast(copyOld(String(text)) ? `${what} copied` : 'Copy failed'); }
 }
 
 /** A picture of any kind as a PNG, the one kind every clipboard takes. */
