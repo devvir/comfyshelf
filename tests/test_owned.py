@@ -111,3 +111,26 @@ def test_a_picture_a_job_made_for_an_extension_is_its_own_as_it_arrives_and_neve
         assert pictures.drop("movies", mine[0]["id"])
         # asked for an extension there is not: refused
         assert c.post("/api/gen/submit", json={"blank": True, "owner": "nothing"}).status_code == 404
+
+
+def test_a_quick_jobs_picture_that_is_there_before_it_is_said_whose_it_is_is_taken_all_the_same():
+    """The jobs are queued, then said to be an extension's: a picture can arrive in between."""
+    from app import web
+    from app.extension import pictures
+    with TestClient(web.app) as c:
+        had = {r["id"] for r in pictures.of("movies")}
+        sha = c.post("/api/images/add", params={"name": "early.jpg"}, content=_picture((200, 30, 90))).json()["sha256"]
+        iid = None
+        for _ in range(200):
+            iid = c.get(f"/api/images/added/{sha}").json()["id"]
+            if iid is not None:
+                break
+            time.sleep(0.05)
+        con = db.connect()
+        con.execute("UPDATE images SET job = 'an-early-job' WHERE id = ?", (iid,))  # arrived, as its job's
+        con.commit()
+        owned.expect(con, ["an-early-job", "another"], "movies", users.profile_id())
+        mine = [r for r in pictures.of("movies") if r["id"] not in had]
+        assert len(mine) == 1 and mine[0]["sha256"] == sha
+        assert con.execute("SELECT 1 FROM images WHERE id = ?", (iid,)).fetchone() is None  # not the gallery's
+        assert pictures.drop("movies", mine[0]["id"])

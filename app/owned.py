@@ -89,9 +89,15 @@ def copy(c: sqlite3.Connection, settings, profile: int, owner: str, iid: int) ->
 
 def expect(c: sqlite3.Connection, jobs, owner: str, profile: int) -> None:
     """These jobs make pictures for the extension: each one, when it arrives, is the extension's own (arrived)."""
+    jobs = list(jobs)
     c.executemany("INSERT OR REPLACE INTO owned_jobs (job, owner, profile, at) VALUES (?,?,?,?)", [(j, owner, profile, time.time()) for j in jobs])
     c.execute("DELETE FROM owned_jobs WHERE at < ?", (time.time() - 30 * 86400,))  # (a job long gone)
     c.commit()
+    # a quick job's picture can be there before this is said (the jobs are queued first): taken now, as it would have been
+    from . import context
+    marks = ",".join("?" * len(jobs))
+    for r in c.execute(f"SELECT id, job FROM images WHERE profile = ? AND missing = {IMG.PRESENT} AND job IN ({marks})", (profile, *jobs)).fetchall() if jobs else []:
+        arrived(c, context.settings, profile, r["id"], r["job"])
 
 
 def arrived(c: sqlite3.Connection, settings, profile: int, iid: int, job: str | None) -> bool:
