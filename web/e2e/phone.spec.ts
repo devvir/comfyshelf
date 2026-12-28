@@ -163,11 +163,16 @@ test('the queue on a phone: the running job and the list fit the screen; the res
   await bar.getByRole('button', { name: 'New task...' }).click();
   await expect(page.getByRole('dialog', { name: 'New task' })).toBeVisible();
   await page.getByRole('dialog', { name: 'New task' }).getByRole('button', { name: 'Close' }).click();
-  // a finger held on a job: its menu (what a right click shows)
-  const box = (await rows.nth(2).boundingBox())!;
-  await rows.nth(2).dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true, clientX: box.x + 60, clientY: box.y + 10 });
+  // a finger held on a job and lifted where it is: its menu (what a right click shows). Held and moved, it carries the
+  // job to another place in the queue instead, so the menu waits for the finger to lift
+  const box = (await rows.nth(2).boundingBox())!, at = { pointerType: 'touch', isPrimary: true, pointerId: 7, clientX: box.x + 60, clientY: box.y + 10 };
+  await rows.nth(2).dispatchEvent('pointerdown', at);
+  await page.waitForTimeout(650);
+  await expect(page.getByRole('menuitem', { name: 'New task...' })).toHaveCount(0);
+  await rows.nth(2).dispatchEvent('pointerup', at);
   await expect(page.getByRole('menuitem', { name: 'New task...' })).toBeVisible();
   await page.keyboard.press('Escape');
+  await page.waitForTimeout(400);  // (the lift that ended the press is not a tap, nor is what follows it at once)
   await rows.nth(1).tap();
   await page.getByRole('button', { name: 'Select', exact: true }).click();
   await rows.nth(0).tap();
