@@ -1537,6 +1537,13 @@ test('a server that does not answer: the page says it is trying again, without g
   let down = true, asked = 0;
   await context.route(/\/api\/access(\?.*)?$/, r => { asked++; return down ? r.fulfill({ status: 502, body: 'Bad Gateway' }) : r.continue(); });
   await page.reload();  // the page starts while the server is away
+  // it answered on this device before: the page opens on what it has, and says the server is away (app/offline.ts)
+  await expect(page.getByRole('tab', { name: 'Gallery' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('status').filter({ hasText: 'ComfyShelf is not reachable. Trying again…' })).toBeVisible();
+  await expect(page.getByText('Connecting to ComfyShelf')).toHaveCount(0);
+  // a device it never answered on has no page to open: it waits, saying so
+  await page.evaluate(() => localStorage.removeItem('comfyshelf.access'));
+  await page.reload();
   await expect(page.getByText('Connecting to ComfyShelf')).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText('ComfyShelf is not reachable. Trying again…')).toBeVisible();  // what is known, and no guess at why
   await expect(page.getByText(/restarting|starting/)).toHaveCount(0);
