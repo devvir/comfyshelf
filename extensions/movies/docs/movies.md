@@ -207,6 +207,9 @@ people and places the shots name still decide which pictures are given.
 
 ## Written by a language model
 
+While a movie is written, the Queue lists one job for its plan and one for each scene, named **Movie · Plan** and
+**Movie · Scene**. The scenes are written in their order.
+
 **Write the movie** gives your story, the cast and the kind of movie to a language model on your own machine. It plans the
 scenes first, then writes the shots of each. It fills in what a movie has to show and a story leaves out: how somebody
 gets there, the sounds, what they say when they fall off a bicycle. People in the story who are not in the cast are added
