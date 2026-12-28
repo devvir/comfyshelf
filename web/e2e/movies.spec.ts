@@ -497,25 +497,25 @@ test('what the models are told is read and changed, for every movie or for one, 
     await expect(win.getByRole('button', { name: 'Open in canvas' })).toHaveCount(3);
     // the wording: for every movie, then for this one
     await win.getByRole('tab', { name: 'Prompt wording' }).click();
-    await expect(win.locator('[data-reach]')).toHaveText('A change here is for this movie only. Reset puts back what every movie uses.');  // it opens on this movie's own
-    await win.getByText('Every movie', { exact: true }).click();
-    await expect(win.locator('[data-reach]')).toContainText('every movie you have and every new one');
+    await expect(win.locator('[data-reach]:visible')).toHaveText('A change here is for this movie only. Reset puts back what every movie uses.');  // it opens on this movie's own
+    await win.getByText('Every movie', { exact: true }).locator('visible=true').click();
+    await expect(win.locator('[data-reach]:visible')).toContainText('every movie you have and every new one');
     await win.getByRole('button', { name: 'Nobody speaks' }).click();
     const text = win.locator('[data-text="movies.said/voices.none"]');
     await text.getByLabel('Text').fill('Not a word.');
     await expect(text.getByText('Saved')).toBeVisible();
     expect(await told()).toContain('Not a word.');
     await expect(text.getByText('Changed')).toBeVisible();
-    await win.getByText('This movie', { exact: true }).click();
+    await win.getByText('This movie', { exact: true }).locator('visible=true').click();
     await text.getByLabel('Text').fill('Silence.');
     await expect.poll(() => told()).toContain('Silence.');
-    await win.getByText('Every movie', { exact: true }).click();
+    await win.getByText('Every movie', { exact: true }).locator('visible=true').click();
     await expect(text.getByLabel('Text')).toHaveValue('Not a word.');
     await text.getByRole('button', { name: 'Reset' }).click();
     await expect(text.getByLabel('Text')).toHaveValue('Nobody speaks.');
     // a type of movie of one's own, there to choose at once
     await win.getByRole('tab', { name: 'Instructions' }).click();
-    await win.getByText('Every movie', { exact: true }).click();  // a type of movie is for every movie
+    await win.getByText('Every movie', { exact: true }).locator('visible=true').click();  // a type of movie is for every movie
     await win.locator('[data-set="movies.kinds"]').getByRole('button', { name: 'Add' }).click();
     const name = page.getByRole('dialog', { name: 'New type of movie' });
     await name.getByLabel('Name').fill('Telenovela');
