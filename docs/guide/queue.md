@@ -204,8 +204,12 @@ run in the order shown:
   ones back. A job of a size never run before is counted as the nearest larger one that ran.
 - That figure is a peak, which a job holds only for a moment. So on its first try, a job starts when 85% of it is
   free (**Room needed on a first try**). A job that ran out of memory is tried again only with all of it free.
-- Memory is set aside for a job on another card only while that job may still be loading its models, up to three
-  minutes. After that, the machine's free memory already shows what the job took.
+- ComfyShelf also learns where in a job the memory is taken: loading a model, sampling, or decoding at the end. A
+  running job is kept room for the steps it has still to run. A video that takes the most while decoding keeps that
+  room until the decode is over, and needs none after it.
+- A job of a kind never run before has no steps to go by. Memory is set aside for such a job only while it may
+  still be loading its models, up to three minutes. After that, the machine's free memory already shows what the
+  job took.
 - A card with nothing of its own to run takes Inspect jobs, even when another card is kept for Inspect. This happens
   when no other job waits, or when the first job waits for memory and no job behind it fits. The waiting job still
   comes first: the card takes it as soon as there is room.

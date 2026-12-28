@@ -21,7 +21,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import care, comfy, db, dispatch, engines, events, measures, room
+from . import care, comfy, db, dispatch, engines, events, measures, room, steps
 from .states import ACTIVE, ENDED, IMG, JOB, sql_in
 
 KEEP_FINISHED = 300
@@ -776,14 +776,15 @@ def _need(c, pid: str, models_dir) -> int | None:
     return _cards[pid]
 
 
-def _seen(c, pid: str, ram: int) -> None:
+def _seen(c, pid: str, ram: int, ran=None) -> None:
     """The machine's memory an engine's process held while running this job (the most seen), kept for the job's
     models. Also for a job whose engine was stopped under it: killed for memory, what it held just before is the
     least such a job takes, and the only time it is ever seen."""
     measures.seen(c, _models(c, pid), _size(c, pid), ram)
+    steps.kept_for(c, pid, _models(c, pid), _size(c, pid), ran)  # and where in the job it held it
 
 
-def _learn(c, s: dict | None, pid: str, ram_seen: int = 0) -> None:
+def _learn(c, s: dict | None, pid: str, ram_seen: int = 0, ran=None) -> None:
     """A job ended well: the most memory it took on the card (s: what the engine said after it, asked before the
     queue's lock is taken), kept for its models. ram_seen: the most of the machine's memory seen held meanwhile."""
     peak, models = ((s or {}).get("card") or {}).get("peak"), _models(c, pid)
@@ -792,7 +793,18 @@ def _learn(c, s: dict | None, pid: str, ram_seen: int = 0) -> None:
     # and of the machine's memory: what the engine's process holds with them loaded, or held at most meanwhile, as the
     # engine itself saw it (ram_most: also for a job this server did not watch from its start, after a restart)
     ram = [x for x in ((s or {}).get("ram"), ((s or {}).get("ram_most") or {}).get("ram")) if isinstance(x, int)]
-    _seen(c, pid, max([*ram, ram_seen]))
+    _seen(c, pid, max([*ram, ram_seen]), (s or {}).get("steps") or ran)
+
+
+def _to_come(c, e, pid: str, where, now: float) -> int | None:
+    """What the job an engine runs, or was just handed, will hold at most from here on: other jobs leave it that
+    room. From its steps where the last such job's are kept (steps.py): a job that takes the most at its end is kept
+    room for until then, and one past that step for nothing. Not known: what the whole job takes, while it may still
+    be reading its models in. After that the machine's free memory shows them."""
+    known = steps.to_come(c, pid, _models(c, pid), _size(c, pid), e.job_node, e.job_steps) if e.job_node is not None else None
+    if known is not None:
+        return known
+    return _ram(c, pid, where) if e.loading_until > now else None
 
 
 def _ram_of(c, models: frozenset[str], models_dir, cls: int | None = None) -> int | None:
@@ -1152,6 +1164,8 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             st = client.state() or {}  # (not engines.look: an engine still loading holds nothing yet, which look takes for models let go)
             ram, most = st.get("ram"), st.get("ram_most") or {}
             eng.job_ram = max(eng.job_ram, ram if isinstance(ram, int) else 0)
+            if isinstance(st.get("steps"), list):  # where in the job it is: what it has still to take is kept room for (steps.py)
+                eng.job_node, eng.job_steps = st.get("node"), st["steps"]
             if isinstance(most.get("ram"), int) and most["ram"] >= eng.job_ram and most.get("node") is not None:
                 eng.job_ram, eng.job_ram_at = most["ram"], str(most["node"])  # the engine saw more, between two looks
         # what the ending needs from the engines is asked now, before the queue's lock: never while holding it
@@ -1203,7 +1217,7 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             if ended:
                 if ended[0] == JOB.DONE:
                     eng.fine()
-                    _learn(c, said, run["id"], eng.job_ram)
+                    _learn(c, said, run["id"], eng.job_ram, eng.job_steps)
                 elif ended[0] == JOB.FAILED and engines.its_own(ended[1]):
                     eng.models = frozenset()  # what it held is gone with the failure, or in doubt
                     if settle_only:  # on every card: tried once on one card instead (speed.py)
@@ -1236,7 +1250,7 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             elif not queued:  # the engine forgot it: restarted. Back first in line, for any engine
                 eng.fault("The engine restarted while a job was running.", alone)
                 eng.models = frozenset()  # restarted: it holds nothing
-                _seen(c, run["id"], eng.job_ram)  # what it held when last seen: the job is not run beside another again without room for that
+                _seen(c, run["id"], eng.job_ram, eng.job_steps)  # what it held when last seen: the job is not run beside another again without room for that
                 _lost[run["id"]] = _lost.get(run["id"], 0) + 1
                 busy = {r[0] for r in c.execute(f"SELECT engine FROM queue WHERE state = '{JOB.RUNNING}' AND id != ?", (run["id"],))}
                 others = sum(e.job_ram for e in [*all_, *all_.side] if e is not eng and e.id in busy)  # those running a job now
@@ -1300,7 +1314,7 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             # as Inspect does, held back memory it never took, and the line's first job waited for nothing)
             now = time.time()
             others = {e.id: dispatch.Card(_holds(c, e), e.room, e.id in jobs_of, usable=not (e.id in away or e.aside or e.silent_since or e.stuck_since or e is keep),
-                                          alone=e.id in jobs_of and care.ALONE in _care(c, jobs_of[e.id]), ram_now=e.ram, ram_job=_ram(c, jobs_of[e.id], where) if e.id in jobs_of and e.loading_until > now else None)
+                                          alone=e.id in jobs_of and care.ALONE in _care(c, jobs_of[e.id]), ram_now=e.ram, ram_job=_to_come(c, e, jobs_of[e.id], where, now) if e.id in jobs_of else None)
                       for e in all_ if e is not eng}
             mem = _memory(policy_margin=_margin())
             took = dispatch.pick(line, eng.id, _holds(c, eng), others, policy, eng.room, mem, eng.ram)
@@ -1338,7 +1352,7 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             # (it runs a job; the job it waits for, if it took another meanwhile, still says so)
             eng.waits, eng.waits_for = False, (eng.waits_for if eng.waits and nxt["id"] != eng.waits_for else None)
             held, eng.models = eng.models, _models(c, nxt["id"])  # and know what it will hold
-            eng.job_ram, eng.job_ram_at = 0, None
+            eng.job_ram, eng.job_ram_at, eng.job_node, eng.job_steps = 0, None, None, []
             eng.loading_until = 0.0 if eng.models and eng.models <= (held or frozenset()) else time.time() + LOADING  # models it holds already: nothing to read in
     if not nxt:
         return None

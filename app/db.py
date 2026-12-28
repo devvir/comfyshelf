@@ -295,6 +295,11 @@ CREATE TABLE IF NOT EXISTS needs (       -- the most memory a set of models took
   at     REAL,
   ram         INTEGER                   -- the machine's memory its engine's process held after it, in bytes (NULL: not seen yet)
 );
+CREATE TABLE IF NOT EXISTS steps_seen (  -- where in a job the machine's memory is taken (steps.py): the steps of the last job with these models at this size
+  models TEXT PRIMARY KEY,               -- as in needs
+  steps  TEXT NOT NULL,                  -- JSON: each node's id and kind, when it began, what the engine held then and at most meanwhile
+  at     REAL
+);
 CREATE INDEX IF NOT EXISTS ix_queue_state ON queue(state, position);
 CREATE INDEX IF NOT EXISTS ix_queue_line ON queue(state, position, id);  -- the jobs in line, their ids from the index alone (the rows hold workflows; these columns come before them, so building it reads no workflow)
 -- the line with what each job's time depends on: a job's place in line and the work ahead of it, counted from this index alone (queue._ahead)

@@ -61,6 +61,8 @@ class Engine:
     job_ram: int = 0              # the most of the machine's memory its process was seen to hold while running its job (jobqueue learns it)
     loading_until: float = 0.0    # until when the job it was handed may still be reading its models into memory (jobqueue: what it will take is kept for it till then)
     job_ram_at: str | None = None # the job's node that ran when its process held the most (the engine says, comfyshelf_live/state.py)
+    job_node: str | None = None   # the node its job is at, as the engine says (None: not said, or no job)
+    job_steps: list = field(default_factory=list)  # the job's steps so far, as the engine says them (steps.py)
     short: str | None = None      # the models of the last job that ran out of memory on it (no card had more room)
     probe_at: float = 0.0         # while not answering: when it is asked again, beside the queue (probe)
     probing: bool = False

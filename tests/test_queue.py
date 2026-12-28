@@ -2381,3 +2381,24 @@ def test_a_cancelled_job_its_engine_never_stops_is_cancelled_all_the_same(two, m
     while not asked:
         assert time.time() - t0 < 5
         time.sleep(0.02)
+
+
+def test_a_running_job_is_kept_room_for_the_steps_it_has_still_to_run(env):
+    """The last such job took the most at its decode, at the very end. Three minutes after it started, the one running
+    now was taken to hold all it ever would, and a second job was started beside it: both ran out of memory at their
+    decodes. It is kept room for until it is past that step, and for nothing after."""
+    from app import steps
+    c, fc, client = env
+    g = graph(1)
+    a = jobqueue.add(c, g)
+    sampler = next(k for k, n in g.items() if n["class_type"] == "KSampler")
+    decode = next(k for k, n in g.items() if n["class_type"] == "VAEDecode")
+    ran = [{"node": sampler, "at": 5, "ram": 20 * GB, "most": 22 * GB}, {"node": decode, "at": 300, "ram": 21 * GB, "most": 48 * GB}]
+    steps.kept_for(c, a, jobqueue._models(c, a), jobqueue._size(c, a), ran)
+    eng = engines.Engine("gpu0", client)
+    long_ago = time.time() + 1000  # (well past the time a job may take to read its models in)
+    assert jobqueue._to_come(c, eng, a, None, long_ago) is None           # the engine has not said where the job is: as before
+    eng.job_node, eng.job_steps = sampler, ran[:1]
+    assert jobqueue._to_come(c, eng, a, None, long_ago) == 48 * GB        # sampling: the decode is still to come
+    eng.job_node, eng.job_steps = "999", ran                               # past the decode, at a node never seen: nothing more
+    assert jobqueue._to_come(c, eng, a, None, long_ago) == 0

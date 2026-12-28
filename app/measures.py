@@ -36,9 +36,10 @@ def size_class(graph: dict) -> int | None:
     return round(math.log2(area * max(1, frames) / 2 ** 20)) if area else None
 
 
-def _rows(c: sqlite3.Connection, models: frozenset[str], what: str) -> dict[int | None, int]:
+def rows(c: sqlite3.Connection, models: frozenset[str], what: str, table: str = "needs") -> dict:
+    """What is kept for these models, by size class (None: without one)."""
     base, out = key(models), {}
-    for k, v in c.execute(f"SELECT models, {what} FROM needs WHERE models = ? OR (models >= ? AND models < ?)", (base, base + "\n@", base + "\n@\uffff")):
+    for k, v in c.execute(f"SELECT models, {what} FROM {table} WHERE models = ? OR (models >= ? AND models < ?)", (base, base + "\n@", base + "\n@\uffff")):
         if v:
             tail = k[len(base):]
             if not tail:
@@ -52,7 +53,13 @@ def measured(c: sqlite3.Connection, models: frozenset[str], what: str, cls: int 
     """What these models were seen to take for a job of this size: of a card's memory ("peak"), or of the machine's
     ("ram"). Not seen at that size: what the nearest larger size took (never less than this one will), else the
     nearest smaller, else what was seen before sizes were kept. None: never seen."""
-    got = _rows(c, models, what)
+    return nearest(rows(c, models, what), cls)
+
+
+def nearest(got: dict, cls: int | None):
+    """Of what was kept by size class, what counts for a job of this one: its own, else the nearest larger size's
+    (never less than this one will take), else the nearest smaller, else what was kept without a size. A job with no
+    size takes the largest. None: nothing kept."""
     if cls is None or cls in got:
         return got.get(cls) or (max(got.values()) if cls is None and got else None)
     sized = sorted(k for k in got if k is not None)
@@ -60,7 +67,8 @@ def measured(c: sqlite3.Connection, models: frozenset[str], what: str, cls: int 
     return got[larger[0]] if larger else got[smaller[-1]] if smaller else got.get(None)
 
 
-def _at(models: frozenset[str], cls: int | None) -> str:
+def at(models: frozenset[str], cls: int | None) -> str:
+    """The key of what is kept for these models at this size class."""
     return key(models) if cls is None else f"{key(models)}\n@{cls}"
 
 
@@ -69,11 +77,11 @@ def seen(c: sqlite3.Connection, models: frozenset[str], cls: int | None, ram: in
     ever, so one that was too large (its engine still held another job's models) is put right by the next run."""
     if models and ram > 0:
         c.execute("INSERT INTO needs (models, peak, at, ram) VALUES (?, 0, ?, ?) ON CONFLICT(models) DO UPDATE SET ram = excluded.ram",
-                  (_at(models, cls), time.time(), int(ram)))
+                  (at(models, cls), time.time(), int(ram)))
 
 
 def learned(c: sqlite3.Connection, models: frozenset[str], cls: int | None, peak: int) -> None:
     """The most of a card's memory such a job took: the largest seen."""
     if models and peak:
         c.execute("INSERT INTO needs (models, peak, at) VALUES (?,?,?) ON CONFLICT(models) DO UPDATE SET peak = MAX(peak, excluded.peak), at = excluded.at",
-                  (_at(models, cls), int(peak), time.time()))
+                  (at(models, cls), int(peak), time.time()))

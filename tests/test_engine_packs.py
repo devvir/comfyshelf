@@ -69,7 +69,6 @@ def test_the_engine_tells_comfyshelf_about_every_task(monkeypatch):
 def test_the_engine_says_what_it_holds(monkeypatch):
     """engine/comfyshelf_live/state.py: the models loaded, the card's memory as its runtime reports it for the whole
     card, and a job's peak. A figure the runtime does not give is left out, not guessed."""
-    import importlib.util
     import sys
     import types
 
@@ -96,10 +95,11 @@ def test_the_engine_says_what_it_holds(monkeypatch):
     monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(xpu=xpu))
     monkeypatch.setitem(sys.modules, "comfy", types.SimpleNamespace(model_management=mm))
     monkeypatch.setitem(sys.modules, "comfy.model_management", mm)
-    spec = importlib.util.spec_from_file_location("state", ROOT / "engine/comfyshelf_live/state.py")
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
+    from tests import engine_pack
+    m = engine_pack.load(monkeypatch, "state")
     got = m.read()
+    assert got["ram_most"] is None and got["node"] is None and got["steps"] == []  # no job yet
+    got = {k: got[k] for k in ("card", "loaded")}
     assert got["card"] == {"kind": "xpu", "total": 32 * 2**30, "free": 20 * 2**30, "peak": 9 * 2**30, "own": 11 * 2**30, "card_wide": True}
     assert got["loaded"] == [{"name": "SDXL", "size": 5 * 2**30, "on_card": 4 * 2**30}, {"name": None, "size": None, "on_card": None}]
     m.new_job()

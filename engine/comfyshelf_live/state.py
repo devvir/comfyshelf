@@ -1,6 +1,6 @@
 """What this engine holds, for ComfyShelf's queue to choose by (notes/multi-gpu.md): GET /comfyshelf/state says which
 models are loaded and how much of the card's memory they take, how much of the card is free (whoever uses the rest),
-and the most memory the last job took. ComfyUI's own /system_stats does not say what is loaded, and on some cards
+the most memory the last job took, and that job's steps (steps.py). ComfyUI's own /system_stats does not say what is loaded, and on some cards
 counts only its own use.
 
 Everything here reads ComfyUI's and PyTorch's own figures. A figure a release or a card does not give is left out
@@ -54,59 +54,19 @@ def _loaded(mm) -> list[dict]:
     return out
 
 
-def _memory() -> dict:
-    """The machine's memory this process holds, in bytes, by kind (/proc/self/status):
-    - own: what only this process holds and the system cannot take back (anonymous and shared memory, and what of
-      it was swapped out). A model copied into memory is this; it is what a second engine cannot also have.
-    - file: pages of files read through the system's cache (a model file mapped, not copied). Every engine reading
-      the same file shares them, and the system takes them back when memory is short: never a reason to wait.
-    {} where the system does not say (not Linux)."""
-    try:
-        kb = {}
-        with open("/proc/self/status") as f:
-            for line in f:
-                k, _, v = line.partition(":")
-                if k in ("RssAnon", "RssFile", "RssShmem", "VmSwap"):
-                    kb[k] = int(v.split()[0]) * 1024
-        if "RssAnon" not in kb:
-            return {}
-        return {"own": kb["RssAnon"] + kb.get("RssShmem", 0) + kb.get("VmSwap", 0), "file": kb.get("RssFile", 0)}
-    except Exception:  # noqa: BLE001 - not Linux
-        return {}
-
-
-# the job's node that ran when this process held the most of the machine's memory, and that much: what says which
-# step of a job that ran out of memory took it (a model moved off the card, a decode's frames, a text encoder)
-_most: dict = {"node": None, "ram": 0}
-_node: list = [None]  # the node running now, as the engine says (its "executing" event)
-
-
-def _note(own: int | None) -> None:
-    if isinstance(own, int) and _node[0] is not None and own > _most["ram"]:
-        _most.update(node=_node[0], ram=own)
-
-
-def _watch() -> None:
-    """While a job runs, what this process holds is looked at four times a second: a step can take memory and give it
-    back between two of the engine's events, and a job killed for memory leaves nothing else to learn from."""
-    import time
-    while True:
-        time.sleep(0.25)
-        if _node[0] is not None:
-            _note(_memory().get("own"))
-
-
 def read() -> dict:
     import torch
 
     import comfy.model_management as mm
+
+    from . import steps
     device = mm.get_torch_device()
-    m = _memory()
-    _note(m.get("own"))
+    m = steps.held()
+    steps.note(m.get("own"))
     # ram: what counts against the machine's memory for this engine (own). Not the files it reads through the cache:
     # counted, two engines on the same mapped model looked twice as large as the machine.
     return {"card": _card(torch, device), "loaded": _loaded(mm), "ram": m.get("own"), "ram_file": m.get("file"),
-            "ram_most": dict(_most) if _most["node"] is not None else None}
+            "ram_most": steps.most(), **steps.said()}
 
 
 def new_job() -> None:
@@ -136,19 +96,5 @@ def serve(prompt_server) -> None:
         except Exception as e:  # noqa: BLE001
             return web.json_response({"error": str(e)}, status=500)
 
-    import threading
-    threading.Thread(target=_watch, daemon=True, name="comfyshelf-memory").start()
-    send = prompt_server.send_sync
-
-    def send_sync(event, data, sid=None):
-        if event == "execution_start":
-            new_job()
-            _most.update(node=None, ram=0)
-            _node[0] = None
-        elif event in ("executing", "progress") and isinstance(data, dict):
-            _note(_memory().get("own"))  # what the node that ran until now took, before the next one starts
-            if event == "executing":
-                _node[0] = data.get("node")
-        send(event, data, sid)
-
-    prompt_server.send_sync = send_sync
+    from . import steps
+    steps.follow(prompt_server, on_begin=new_job)  # the peak is counted per job, and its steps followed
