@@ -291,9 +291,10 @@ def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None,
 
 
 def hand_in(c, job, client: comfy.Client) -> None:
-    """The pictures a job needs, put into the input folder of the engine about to run it (its LoadImage nodes name
-    them). One already there is left as it is (the name says what it holds: shelf-<its hash>). A picture gone from
-    the library fails the job, saying which."""
+    """The files a job needs (pictures, videos), put into the input folder of the engine about to run it (its loader
+    nodes name them). One already there is left as it is (the name says what it holds: shelf-<its hash>). One that
+    moved within the library since the job was queued is taken from where it is now. One gone from the library fails
+    the job, saying which."""
     from . import engine_files, input_folder
     try:
         input_folder.put_back(c, json.loads(job["graph"] or "{}"), client)  # removed after an earlier job: back from its source
@@ -310,14 +311,19 @@ def hand_in(c, job, client: comfy.Client) -> None:
         if own and (own / name).is_file():
             continue
         p = Path(path)
+        if not p.is_file():
+            # moved since the job was queued: another job made of the same video finished first, and the video is
+            # now the earlier version of what that one made. It is the same file, found by what it holds
+            from . import generate
+            p = Path(generate.library_file(c, name, job["profile"]) or path)
         try:
             engine_files.record(c, "input", [client.upload_image(p, name)], job["profile"], source=str(p))
             c.commit()  # never held while the next picture is sent: other engines' hand-overs write too
         except OSError as e:
             if not p.is_file():  # gone from the library (deleted, moved, its drive not there)
-                raise comfy.ComfyError(f"The picture {p.name} is gone from the library. Rescan it, then queue the job again.") from None
+                raise comfy.ComfyError(f"The file {p.name} is gone from the library. Rescan the library, then queue the job again.") from None
             # the picture is there: it is the engine's input folder that could not be written (full, not allowed)
-            raise comfy.ComfyError(f"The picture {p.name} could not be copied into the engine's input folder. {e.strerror or e}.") from None
+            raise comfy.ComfyError(f"The file {p.name} could not be copied into the engine's input folder. {e.strerror or e}.") from None
 
 
 def _rows(c, states: tuple[str, ...]) -> list[dict]:

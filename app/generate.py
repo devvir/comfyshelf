@@ -645,6 +645,22 @@ def _own(c, row, graph: dict, chosen: Chosen) -> dict:
 _UPLOADED = re.compile(r"shelf-([0-9a-f]{16})\.\w+")  # a library file in the engine's input folder (inpaint.upload_name)
 
 
+def library_file(c, name: str, profile: int) -> str | None:
+    """Where the library's file an engine knows by this name (shelf-<its hash>) is now: in the gallery, or among the
+    artifacts (a video that was extended is the earlier version of the one made from it). None: not one of the
+    library's, or nowhere."""
+    m = isinstance(name, str) and _UPLOADED.fullmatch(name)
+    if not m:
+        return None
+    lo, hi = m[1], m[1] + "g"  # every hash that starts so (an index range, not LIKE)
+    for r in c.execute(f"""SELECT path FROM images WHERE sha256 >= ? AND sha256 < ? AND missing != {IMG.QUEUED} AND profile = ?
+                           UNION ALL SELECT path FROM artifacts WHERE sha256 >= ? AND sha256 < ? AND profile = ?""",
+                       (lo, hi, profile, lo, hi, profile)):
+        if Path(r["path"]).is_file():
+            return r["path"]
+    return None
+
+
 def library_inputs(c, graph: dict) -> list[tuple[str, str]]:
     """The library's files a job loads from the engine's input folder, as (path here, name there): a video's earlier
     version (an artifact), the picture an image-to-image job started from. They go to the engine with the job
@@ -652,16 +668,8 @@ def library_inputs(c, graph: dict) -> list[tuple[str, str]]:
     out = {}
     for n in graph.values():
         for v in (n.get("inputs") or {}).values():
-            m = isinstance(v, str) and _UPLOADED.fullmatch(v)
-            if not m or v in out:
-                continue
-            lo, hi = m[1], m[1] + "g"  # every hash that starts so (an index range, not LIKE)
-            for r in c.execute(f"""SELECT path FROM images WHERE sha256 >= ? AND sha256 < ? AND missing != {IMG.QUEUED} AND profile = ?
-                                   UNION ALL SELECT path FROM artifacts WHERE sha256 >= ? AND sha256 < ? AND profile = ?""",
-                               (lo, hi, users.profile_id(), lo, hi, users.profile_id())):
-                if Path(r["path"]).is_file():
-                    out[v] = r["path"]
-                    break
+            if isinstance(v, str) and v not in out and (p := library_file(c, v, users.profile_id())):
+                out[v] = p
     return [(p, name) for name, p in out.items()]
 
 

@@ -2245,7 +2245,7 @@ def test_what_the_nodes_are_is_asked_of_another_engine_when_the_first_does_not_a
 def test_two_engines_handed_the_same_picture_at_once_both_get_it(tmp_path):
     """Inspect with several checkers makes several jobs of one picture, and several engines take them at the same
     moment. Written under one shared name before the rename, the second writer lost its file to the first and its job
-    failed: "The picture ... is gone from the library", of a picture that was there."""
+    failed: "The file ... is gone from the library", of a picture that was there."""
     import threading
 
     from app import whole
@@ -2402,3 +2402,36 @@ def test_a_running_job_is_kept_room_for_the_steps_it_has_still_to_run(env):
     assert jobqueue._to_come(c, eng, a, None, long_ago) == 48 * GB        # sampling: the decode is still to come
     eng.job_node, eng.job_steps = "999", ran                               # past the decode, at a node never seen: nothing more
     assert jobqueue._to_come(c, eng, a, None, long_ago) == 0
+
+
+def test_a_video_that_became_an_earlier_version_since_the_job_was_queued_is_taken_from_where_it_is(tmp_path, monkeypatch):
+    """Two jobs made of one video. The first to finish moves the video beside what it made (its earlier version). The
+    second, on an engine that never had the video, used to fail: "gone from the library"."""
+    import sqlite3
+    from app import comfy, engine_files
+    monkeypatch.setattr(engine_files, "record", lambda *a, **k: None)
+    c = sqlite3.connect(":memory:")
+    c.row_factory = sqlite3.Row
+    c.execute("CREATE TABLE images (path TEXT, sha256 TEXT, missing INT, profile INT)")
+    c.execute("CREATE TABLE artifacts (path TEXT, sha256 TEXT, profile INT)")
+    sha = "6577beecb4fee2c8" + "0" * 48
+    now = tmp_path / "artifacts" / "original-6577beecb4fee2c8.mp4"
+    now.parent.mkdir()
+    now.write_bytes(b"video")
+    c.execute("INSERT INTO artifacts VALUES (?,?,?)", (str(now), sha, 3))
+    sent = []
+
+    class Engine:
+        def _own(self, folder):
+            return tmp_path / "input"
+
+        def upload_image(self, path, name):
+            path.read_bytes()
+            sent.append((path, name))
+            return name
+    (tmp_path / "input").mkdir()
+    job = {"inputs": json.dumps([[str(tmp_path / "gallery" / "clip.mp4"), "shelf-6577beecb4fee2c8.mp4"]]), "profile": 3}
+    jobqueue.hand_in(c, job, Engine())
+    assert sent == [(now, "shelf-6577beecb4fee2c8.mp4")]
+    with pytest.raises(comfy.ComfyError, match="The file clip.mp4 is gone from the library"):
+        jobqueue.hand_in(c, {**job, "profile": 4}, Engine())  # another space's: not theirs to take
