@@ -11,13 +11,14 @@ Rows whose files are gone are marked missing (kept, so a later scan can find the
 from __future__ import annotations
 
 import os
+import re
 import time
 from pathlib import Path
 from typing import Callable
 
 from . import arrival, db, events, hashes, media
 from . import kinds
-from .states import IMG
+from .states import IMG, JOB
 
 Log = Callable[[str], None]
 
@@ -37,6 +38,13 @@ def walk(roots: list[Path], exclude: list[str]) -> list[Path]:
 STILL_WRITING_S = 3.0  # a video in the staging folder changed this recently is still being written by the engine: left for the next look
 
 
+def _job_runs(c, name: str) -> bool:
+    """Whether the job that saved this file (its name says which: cs-<node>~<the job's first 8 characters>_...) is
+    still running. Its files are its own until it has ended: filed sooner, the engine finds its file gone."""
+    m = re.search(r"~([0-9a-f]{8})_\d+_\.", name)
+    return bool(m and c.execute(f"SELECT 1 FROM queue WHERE id >= ? AND id < ? AND state = '{JOB.RUNNING}' LIMIT 1", (m.group(1), m.group(1) + "\uffff")).fetchone())
+
+
 def _one(c, i, p, files, seen, stats, told, space, log, progress, quick) -> None:
     """One file looked at: new, moved, copied, changed or as it was."""
     if progress and (i % 25 == 0 or i == len(files)):
@@ -47,8 +55,8 @@ def _one(c, i, p, files, seen, stats, told, space, log, progress, quick) -> None
         st = p.stat()
     except FileNotFoundError:
         return
-    if quick and (k := kinds.of(p)) is not None and k.slow and time.time() - st.st_mtime < STILL_WRITING_S:  # the engine is still writing it
-        return
+    if quick and (k := kinds.of(p)) is not None and k.slow and (time.time() - st.st_mtime < STILL_WRITING_S or _job_runs(c, p.name)):
+        return  # the engine is still writing it, or may yet: a job can leave its video alone for longer than that and come back to it
     row = c.execute("SELECT id,sha256,size,mtime_ns,missing FROM images WHERE path=?", (sp,)).fetchone()
     if row and row["size"] == st.st_size and row["mtime_ns"] == st.st_mtime_ns:
         if row["missing"]:

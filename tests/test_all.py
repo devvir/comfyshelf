@@ -129,6 +129,24 @@ def test_a_video_still_being_written_is_left_for_the_next_look(lib):
     assert scanner.scan([lib], [], log=lambda *_: None, quick=True)["new"] == 1
 
 
+def test_a_video_is_its_jobs_own_until_the_job_has_ended(lib):
+    """A job can leave its video untouched for longer than a moment and come back to it (a long step between two
+    writes): filed meanwhile, the engine found its file gone. While the job runs, its video stays where it is."""
+    from tests.samples import write_mp4
+    c = db.connect()
+    c.execute("INSERT INTO queue (id, position, state, graph, created_at) VALUES ('abcdef12-0000-4000-8000-000000000001', 1, 'running', '{}', ?)", (time.time(),))
+    c.commit()
+    mine = write_mp4(lib / "cs-6~abcdef12_00001_.mp4", {"1": {"class_type": "X", "inputs": {}}})
+    other = write_mp4(lib / "cs-6~0123abcd_00001_.mp4", {"1": {"class_type": "Y", "inputs": {}}})  # a job that is not running: nobody's any more
+    old = time.time() - 60
+    os.utime(mine, (old, old)); os.utime(other, (old, old))
+    assert scanner.scan([lib], [], log=lambda *_: None, quick=True)["new"] == 30  # the pictures and the other video
+    assert not c.execute("SELECT 1 FROM images WHERE path = ?", (str(mine),)).fetchone()
+    c.execute("UPDATE queue SET state = 'done' WHERE id LIKE 'abcdef12%'")
+    c.commit()
+    assert scanner.scan([lib], [], log=lambda *_: None, quick=True)["new"] == 1
+
+
 def test_scan_detects_moved_file_by_hash(lib):
     scanner.scan([lib], [], log=lambda *_: None)
     src = lib / "ComfyUI_00001_.png"
