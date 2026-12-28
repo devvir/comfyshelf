@@ -19,3 +19,8 @@ test('the development page starts', async ({ page }) => {
     expect(wrong).toEqual([]);
   } finally { process.kill(-vite.pid!); }
 });
+
+test('until the page\'s code has run, the page says it is starting: never blank', async ({ request }) => {
+  const html = await (await request.get('/')).text();
+  expect(html).toMatch(/<div id="root"><p [^>]*>Starting ComfyShelf…<\/p><\/div>/);
+});
