@@ -11,8 +11,9 @@ and values that are not numbers count as nothing, so the preview always shows wh
 
 A small decoder for previews (TAESD, when its file is in vae_approx) decodes a video's first frame only, and where
 it answers nothing but black the whole preview is black (seen with MiniMax H3 on Intel cards, for every model of
-the family and every length). So a video's preview is always the formula's frames here, and the small decoder keeps
-the pictures.
+the family and every length). So the preview of a video model's latent is always the formula's frames here, also when
+it holds one frame (MiniMax H3's image models make a picture as a video of one frame: it went to the small decoder,
+and was black). The small decoder keeps the latents of picture models.
 
 The first preview of each job says in the engine's log what it was made from: the latent's shape and the range of
 its values, nothing of the job itself.
@@ -99,11 +100,18 @@ def frames_across_a_video() -> None:
         def _own(self, x0):
             return self.own.decode_latent_to_preview(x0) if self.own is not None else super().decode_latent_to_preview(x0)
 
+        def _plain(self, x0):
+            """ComfyUI's own formula (the first frame): for a video model's latent this could not lay out."""
+            try:
+                return super().decode_latent_to_preview(x0)
+            except Exception:  # noqa: BLE001 - nor that: whatever previewer ComfyUI chose
+                return self._own(x0)
+
         def decode_latent_to_preview(self, x0):
             try:
                 x = self.latent_rgb_factors_reshape(x0) if self.latent_rgb_factors_reshape is not None else x0
-                if getattr(x, "ndim", 0) != 5 or x.shape[2] < 2:
-                    return self._own(x0)
+                if getattr(x, "ndim", 0) != 5:
+                    return self._own(x0)  # a picture model's latent
                 chosen = x[0][:, places(int(x.shape[2]))].movedim(1, 0).float().cpu().numpy()  # only these leave the card
                 if not self.said:
                     self.said = True
@@ -117,7 +125,7 @@ def frames_across_a_video() -> None:
                 if not self.said:
                     self.said = True
                     print(f"comfyshelf_live: a video's preview is ComfyUI's own ({type(e).__name__}: {e})", flush=True)
-                return self._own(x0)
+                return self._plain(x0) if getattr(x0, "ndim", 0) == 5 else self._own(x0)
 
     get = latent_preview.get_previewer
 

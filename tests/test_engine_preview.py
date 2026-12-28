@@ -94,11 +94,14 @@ def test_comfyuis_quick_previewer_gives_the_frames_of_a_video_and_its_own_for_a_
     img = p.decode_latent_to_preview(_T(np.random.default_rng(2).normal(0, 1, (1, 2, 60, 30, 54)).astype(np.float32)))
     assert img.size == (369, 512)  # nine tiles of 54 × 30, two to a row (as near a square as they go), enlarged
     assert p.decode_latent_to_preview(_T(np.zeros((1, 2, 30, 54), dtype=np.float32))) == "its own"      # a picture
-    assert p.decode_latent_to_preview(_T(np.zeros((1, 2, 1, 30, 54), dtype=np.float32))) == "its own"   # one frame
+    one = p.decode_latent_to_preview(_T(np.random.default_rng(4).normal(0, 1, (1, 2, 1, 30, 54)).astype(np.float32)))
+    assert one.size == (512, 284)  # a video model's latent of one frame (MiniMax H3's image models): the formula's too, one tile
     assert p.decode_latent_to_preview("not a tensor") == "its own"
     assert type(fake.get_previewer(None, "tae")) is Other  # a picture's small decoder (TAESD) is left alone
     assert fake.get_previewer(None, "none") is None       # no previews asked for
     # a video's small decoder: the formula's frames across the video all the same, and the decoder for a still
     d = fake.get_previewer(None, video_fmt)
     assert d.decode_latent_to_preview(_T(np.random.default_rng(3).normal(0, 1, (1, 2, 60, 30, 54)).astype(np.float32))).size == (369, 512)
-    assert d.decode_latent_to_preview(_T(np.zeros((1, 2, 1, 30, 54), dtype=np.float32))) == "decoded"
+    # and never the decoder for a video model's latent, even of one frame: it is the one that answers black
+    assert d.decode_latent_to_preview(_T(np.random.default_rng(5).normal(0, 1, (1, 2, 1, 30, 54)).astype(np.float32))).size == (512, 284)
+    assert d.decode_latent_to_preview(_T(np.zeros((1, 2, 30, 54), dtype=np.float32))) == "decoded"  # a picture model's
