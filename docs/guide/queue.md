@@ -199,6 +199,11 @@ run in the order shown:
   aside when a card takes the job. When the first job in line has no room yet, the cards take only jobs that leave
   room for it, or wait. The waiting job is marked *Waiting*, and its tooltip says how much memory it needs and how
   much is free. **Memory kept free** sets the reserve.
+- How much memory a job takes is learned from the jobs that ran: for its models, and for how much it makes. A
+  5-second video and a 30-second one with the same models are counted apart, so the long one does not hold the short
+  ones back. A job of a size never run before is counted as the nearest larger one that ran.
+- That figure is a peak, which a job holds only for a moment. So on its first try, a job starts when 85% of it is
+  free (**Room needed on a first try**). A job that ran out of memory is tried again only with all of it free.
 - Memory is set aside for a job on another card only while that job may still be loading its models, up to three
   minutes. After that, the machine's free memory already shows what the job took.
 - A card with nothing of its own to run takes Inspect jobs, even when another card is kept for Inspect. This happens
@@ -245,6 +250,8 @@ with the reason when the pointer is on it.
 | Prefer the loaded model | On |
 | Wait for a card with room | On |
 | Memory kept free | 6% of the machine's memory |
+| Room needed on a first try | 85% of what the job was seen to take |
+| Take a job back after | 30 minutes without a sign of work |
 | Look ahead | 20 jobs |
 | Passed over at most | 10 times |
 | Set a card aside after | 3 failures in a row |

@@ -40,6 +40,7 @@ class Job:
     skips: int = 0                     # how often a job behind it was taken first
     need: int | None = None            # bytes of a card's memory it takes (learned, else its files' sizes); None: not known
     ram: int | None = None             # bytes of the machine's memory an engine's process holds while running it: measured, else worked out from its files (ram.py); None: not known
+    tried: bool = False                # it ran before and its engine was stopped under it, or it failed for lack of memory: this time it is given all it was seen to take
     alone: bool = False                # it runs with no other card at work (care.ALONE)
     urgent: bool = False               # someone waits for it in the middle of what they are doing (the prompt helper's text): the next free card takes it first
 
@@ -88,6 +89,7 @@ class Memory:
     free: int      # what can still be taken (MemAvailable)
     total: int
     margin: int = 0
+    first: float = 1.0  # the share of what a job was seen to take that must be free for its first try (a setting): the figure is a peak, held for a moment
 
 
 def _left(mem: Memory, cards: dict[str, Card]) -> int:
@@ -103,7 +105,8 @@ def fits_now(j: Job, engine: str, mem: Memory | None, cards: dict[str, Card], ra
     alone on the machine is the most room there is."""
     if mem is None or j.ram is None or ram_held is None or j.pin == engine or not any(c.busy for c in cards.values()):
         return True
-    return j.ram - ram_held <= _left(mem, cards)
+    need = j.ram - ram_held
+    return (need if j.tried else need * mem.first) <= _left(mem, cards)
 
 
 def fits_beside(j: Job, head: Job, mem: Memory, cards: dict[str, Card], ram_held: int | None) -> bool:

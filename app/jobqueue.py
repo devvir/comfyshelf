@@ -21,7 +21,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import care, comfy, db, dispatch, engines, events, room
+from . import care, comfy, db, dispatch, engines, events, measures, room
 from .states import ACTIVE, ENDED, IMG, JOB, sql_in
 
 KEEP_FINISHED = 300
@@ -717,16 +717,28 @@ _files: dict = {}
 
 
 def _key(models: frozenset[str]) -> str:
-    return "\n".join(sorted(models))
+    return measures.key(models)
+
+
+_sizes: dict[str, int | None] = {}  # a job's size class (measures.size_class), worked out once
+
+
+def _size(c, pid: str) -> int | None:
+    if pid not in _sizes:
+        r = c.execute("SELECT graph FROM queue WHERE id = ?", (pid,)).fetchone()
+        _sizes[pid] = measures.size_class(json.loads(r["graph"] or "{}")) if r else None
+        for k in list(_sizes)[:-2000]:
+            _sizes.pop(k)
+    return _sizes[pid]
 
 
 _cards: dict[str, int | None] = {}  # a job's estimate, worked out once: neither its graph nor its files change while it waits
 
 
-def _measured(c, models: frozenset[str], what: str) -> int | None:
-    """What these models were seen to take: of a card's memory (peak), or of the machine's (ram). None: not seen yet."""
-    r = c.execute(f"SELECT {what} FROM needs WHERE models = ?", (_key(models),)).fetchone()
-    return (r[0] or None) if r else None  # 0: only the other one was seen (_seen)
+def _measured(c, models: frozenset[str], what: str, cls: int | None = None) -> int | None:
+    """What these models were seen to take for a job of this size class (measures.py): of a card's memory (peak), or of
+    the machine's (ram). None: not seen yet."""
+    return measures.measured(c, models, what, cls)
 
 
 def _worked_out(c, models: frozenset[str], graph: dict, models_dir) -> int | None:
@@ -741,7 +753,8 @@ def _worked_out(c, models: frozenset[str], graph: dict, models_dir) -> int | Non
 
 def needs_of(c, models: frozenset[str], graph: dict, models_dir) -> tuple[int | None, int | None]:
     """(the card memory, the machine's memory) a workflow not queued yet takes: measured, else worked out."""
-    return (_measured(c, models, "peak") or _worked_out(c, models, graph, models_dir), _ram_of(c, models, models_dir))
+    cls = measures.size_class(graph)
+    return (_measured(c, models, "peak", cls) or _worked_out(c, models, graph, models_dir), _ram_of(c, models, models_dir, cls))
 
 
 def _need(c, pid: str, models_dir) -> int | None:
@@ -750,7 +763,7 @@ def _need(c, pid: str, models_dir) -> int | None:
     models = _models(c, pid)
     if not models:
         return None
-    if seen := _measured(c, models, "peak"):
+    if seen := _measured(c, models, "peak", _size(c, pid)):
         return seen
     if pid not in _cards:
         g = c.execute("SELECT graph FROM queue WHERE id = ?", (pid,)).fetchone()
@@ -767,12 +780,7 @@ def _seen(c, pid: str, ram: int) -> None:
     """The machine's memory an engine's process held while running this job (the most seen), kept for the job's
     models. Also for a job whose engine was stopped under it: killed for memory, what it held just before is the
     least such a job takes, and the only time it is ever seen."""
-    models = _models(c, pid)
-    if models and ram > 0:
-        # the figure of the last run, not the largest ever: one that was too large (its engine still held another
-        # job's models) is put right by the next run, and can never hold a job back for good
-        c.execute("INSERT INTO needs (models, peak, at, ram) VALUES (?, 0, ?, ?) ON CONFLICT(models) DO UPDATE SET ram = excluded.ram",
-                  (_key(models), time.time(), int(ram)))
+    measures.seen(c, _models(c, pid), _size(c, pid), ram)
 
 
 def _learn(c, s: dict | None, pid: str, ram_seen: int = 0) -> None:
@@ -780,24 +788,23 @@ def _learn(c, s: dict | None, pid: str, ram_seen: int = 0) -> None:
     queue's lock is taken), kept for its models. ram_seen: the most of the machine's memory seen held meanwhile."""
     peak, models = ((s or {}).get("card") or {}).get("peak"), _models(c, pid)
     if peak and models:
-        c.execute("INSERT INTO needs (models, peak, at) VALUES (?,?,?) ON CONFLICT(models) DO UPDATE SET peak = MAX(peak, excluded.peak), at = excluded.at",
-                  (_key(models), int(peak), time.time()))
+        measures.learned(c, models, _size(c, pid), peak)
     # and of the machine's memory: what the engine's process holds with them loaded, or held at most meanwhile, as the
     # engine itself saw it (ram_most: also for a job this server did not watch from its start, after a restart)
     ram = [x for x in ((s or {}).get("ram"), ((s or {}).get("ram_most") or {}).get("ram")) if isinstance(x, int)]
     _seen(c, pid, max([*ram, ram_seen]))
 
 
-def _ram_of(c, models: frozenset[str], models_dir) -> int | None:
+def _ram_of(c, models: frozenset[str], models_dir, cls: int | None = None) -> int | None:
     from . import ram
-    return _measured(c, models, "ram") or (ram.estimate([_file(models_dir, m) for m in sorted(models)]) if models_dir else None)
+    return _measured(c, models, "ram", cls) or (ram.estimate([_file(models_dir, m) for m in sorted(models)]) if models_dir else None)
 
 
 def _ram(c, pid: str, models_dir=None) -> int | None:
     """What an engine's process holds of the machine's memory while running this job: as measured for its models
     (_seen), else worked out from its model files (ram.estimate). None: neither is known."""
     models = _models(c, pid)
-    return _ram_of(c, models, models_dir) if models else None
+    return _ram_of(c, models, models_dir, _size(c, pid)) if models else None
 
 
 def _with_care(c, run: dict, eng: engines.Engine, all_: engines.Engines) -> tuple[str, str | None] | None:
@@ -895,6 +902,23 @@ def _margin() -> float:
     return float(prefs.now().comfy.cards.margin) / 100
 
 
+def _tried(r) -> bool:
+    """Whether a job of the line ran before and went back for lack of memory, or with its engine stopped under it."""
+    try:
+        return bool(r["retried"]) or r["id"] in _lost
+    except (IndexError, KeyError):  # (a row read without it)
+        return False
+
+
+def _first_try() -> float:
+    """Root's setting: the share of what a job was seen to take that must be free for its first try."""
+    try:
+        from . import prefs
+        return min(1.0, max(0.5, float(getattr(prefs.now().comfy.cards, "first_try", 100)) / 100))
+    except Exception:  # noqa: BLE001 - no settings (a test's bare database)
+        return 1.0
+
+
 def _memory(policy_margin: float = 0.0):
     """The machine's memory as it is now (dispatch.Memory); None where the system does not say."""
     v = {}
@@ -908,7 +932,7 @@ def _memory(policy_margin: float = 0.0):
         return None
     if len(v) < 2:
         return None
-    return dispatch.Memory(free=v["MemAvailable"], total=v["MemTotal"], margin=int(v["MemTotal"] * policy_margin))
+    return dispatch.Memory(free=v["MemAvailable"], total=v["MemTotal"], margin=int(v["MemTotal"] * policy_margin), first=_first_try())
 
 
 def _ram_free() -> int | None:
@@ -1265,7 +1289,7 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
                                                    (len(_taking) + len(held) + 1,)) if r["id"] not in _taking and r["id"] not in held), None)
                 if first and care.ALONE in care.of(first["care"]) and (ok(first["engine"]) or ok(first["pin"])) not in (None, eng.id):
                     rows = [r for r in rows if r["source"] == TEXT_ONLY]
-            line = [dispatch.Job(r["id"], ok(r["engine"]), _models(c, r["id"]), ok(r["pin"]), r["skips"], _need(c, r["id"], where), _ram(c, r["id"], where),
+            line = [dispatch.Job(r["id"], ok(r["engine"]), _models(c, r["id"]), ok(r["pin"]), r["skips"], _need(c, r["id"], where), _ram(c, r["id"], where), _tried(r),
                                  alone=care.ALONE in care.of(r["care"]), urgent=r["source"] == TEXT_ONLY) for r in rows]  # the prompt helper's: someone waits for the answer
             # each other engine: what it holds, and the job it runs or was just handed with what that job will take
             jobs_of = {all_.of(r).id: r["id"] for r in running_jobs(c)} | {e: p for p, e in _taking.items()}
@@ -1305,7 +1329,7 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
                                                  ORDER BY position, created_at LIMIT ?""", (INSPECT_LANE, *theirs, *theirs, policy.window + len(_taking) + len(held)))
                         if r["id"] not in _taking and r["id"] not in held][:policy.window]
                 if more and not on_hold(c):
-                    spare = [dispatch.Job(r["id"], ok(r["engine"]), _models(c, r["id"]), ok(r["pin"]), r["skips"], _need(c, r["id"], where), _ram(c, r["id"], where)) for r in more]
+                    spare = [dispatch.Job(r["id"], ok(r["engine"]), _models(c, r["id"]), ok(r["pin"]), r["skips"], _need(c, r["id"], where), _ram(c, r["id"], where), _tried(r)) for r in more]
                     took = dispatch.pick(([wait[0]] if wait else []) + spare, eng.id, _holds(c, eng), others, policy, eng.room, mem, eng.ram)
         nxt = took and c.execute(f"SELECT * FROM queue WHERE id = ? AND state = '{JOB.WAITING}'", (took.job.id,)).fetchone()
         nxt = dict(nxt) if nxt else None

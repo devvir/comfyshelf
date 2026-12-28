@@ -1056,7 +1056,8 @@ def test_cards_are_chosen_by_the_room_they_have_now(two, monkeypatch):
     for fc in fcs:  # what each took at most, as the engine counted it
         fc.state = card(free=8 if fc is fcs[0] else 8, loaded=[5] if fc is fcs[0] else [22], peak=7 if fc is fcs[0] else 23)
     wait_done(c, all_, 2)
-    assert dict(c.execute("SELECT models, peak FROM needs").fetchall()) == {big: 23 * GB, small: 7 * GB}  # more than was thought: kept
+    # more than was thought: kept, for jobs of that size (what was known before sizes were kept stays, for the other sizes)
+    assert dict(c.execute("SELECT models, peak FROM needs").fetchall()) == {big: 20 * GB, small: 6 * GB, big + "\n@0": 23 * GB, small + "\n@0": 7 * GB}
     assert all_.all[1].room == 30 * GB and all_.all[1].models == {big}  # what is free, and what it holds itself
     fcs[1].state = card(free=30)  # root freed its memory: it holds nothing now
     for e in all_:
