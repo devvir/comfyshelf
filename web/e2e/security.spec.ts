@@ -91,8 +91,8 @@ test('root\'s password, other devices, a user with a space of their own, a share
   await p3.getByTitle('Street Realism XL').click();
   await expect(p3.getByText('street_realism_v4.safetensors')).toBeVisible();
   await expect(p3.getByRole('button', { name: 'Download', exact: true })).toHaveCount(0);
-  await settings.getByRole('switch', { name: `${BEA} may download models` }).click({ force: true });
-  await expect(settings.getByRole('switch', { name: `${BEA} may download models` })).toBeChecked();
+  await settings.getByRole('switch', { name: `${BEA}: Downloads` }).click({ force: true });
+  await expect(settings.getByRole('switch', { name: `${BEA}: Downloads` })).toBeChecked();
   await p3.reload();
   await p3.getByTitle('Street Realism XL').click();
   await expect(p3.getByRole('button', { name: 'Download', exact: true })).toBeVisible();

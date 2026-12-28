@@ -8953,6 +8953,29 @@
     "title": "Labels",
     "type": "object"
    },
+   "LimitOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "tip": {
+      "title": "Tip",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "tip"
+    ],
+    "title": "LimitOut",
+    "type": "object"
+   },
    "LinkIn": {
     "properties": {
      "on": {
@@ -15771,6 +15794,14 @@
        }
       ],
       "title": "Disabled"
+     },
+     "limits": {
+      "additionalProperties": {
+       "type": "boolean"
+      },
+      "default": {},
+      "title": "Limits",
+      "type": "object"
      }
     },
     "title": "UserIn",
@@ -15791,6 +15822,14 @@
      "id": {
       "title": "Id",
       "type": "integer"
+     },
+     "limits": {
+      "additionalProperties": {
+       "type": "boolean"
+      },
+      "default": {},
+      "title": "Limits",
+      "type": "object"
      },
      "must_set": {
       "title": "Must Set",
@@ -23804,6 +23843,29 @@
      }
     },
     "summary": "Output State"
+   }
+  },
+  "/api/limits": {
+   "get": {
+    "description": "What root can let each user do: the columns of the Users page.",
+    "operationId": "all_limits_api_limits_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/LimitOut"
+         },
+         "title": "Response All Limits Api Limits Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "All Limits"
    }
   },
   "/api/machine": {

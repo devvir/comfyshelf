@@ -132,6 +132,8 @@ function AccessPage() {
 
 // ---------------------------------------------------------------- Users (root)
 const useUsers = () => useQuery({ queryKey: ['users'], queryFn: () => ok(client.GET('/api/users')) });
+/** What root can let each user do (the server's limits.py): one column each. */
+const useLimits = () => useQuery({ queryKey: ['limits'], staleTime: Infinity, queryFn: () => ok(client.GET('/api/limits')) });
 const useProfiles = () => useQuery({ queryKey: ['profiles'], queryFn: () => ok(client.GET('/api/profiles')) });
 
 /** A one-time password, shown once: root passes it on. */
@@ -140,7 +142,7 @@ function shown(name: string, password: string) {
 }
 
 function Users() {
-  const { data: users } = useUsers();
+  const { data: users } = useUsers(), { data: limits } = useLimits();
   const [name, setName] = useState(''), [err, setErr] = useState('');
   const add = async () => {
     setErr('');
@@ -151,17 +153,17 @@ function Users() {
     if (!await ask({ title: `A new password for ${who}?`, action: 'Reset', message: `${who}'s current password will stop working. ${who} gets a one-time password and chooses a new one at the next sign-in.` })) return;
     try { const r = await ok(client.POST('/api/users/{uid}/reset', { params: { path: { uid: id } } })); shown(who, r.password); refresh(); } catch (e) { toast(errorText(e)); }
   };
-  const change = async (id: number, body: { disabled?: boolean; can_download?: boolean }) => {
+  const change = async (id: number, body: { disabled?: boolean; limits?: Record<string, boolean> }) => {
     try { await ok(client.PUT('/api/users/{uid}', { params: { path: { uid: id } }, body })); refresh(); } catch (e) { toast(errorText(e)); }
   };
   return <FormSection title="Users"><FormRow full><Stack gap="sm">
     <Table>
-      <thead><tr><th>Name</th><th>Shared spaces</th><th>Downloads</th><th></th></tr></thead>
+      <thead><tr><th>Name</th><th>Shared spaces</th>{(limits ?? []).map(l => <th key={l.id} title={l.tip}>{l.label}</th>)}<th></th></tr></thead>
       <tbody>{(users || []).filter(u => u.role !== 'guest').map(u => <tr key={u.id}>
         <td>{u.name}{u.role === 'root' && <Tag>root</Tag>}{u.disabled && <Tag>disabled</Tag>}{u.must_set && <Tag title="One-time password unused">not signed in yet</Tag>}</td>
         <td>{u.role === 'root' ? <Text size="sm" c="dimmed">all</Text> : u.profiles.join(', ') || <Text size="sm" c="dimmed">none</Text>}</td>
-        <td>{u.role === 'root' ? <Text size="sm" c="dimmed">always</Text>
-          : <Toggle label={`${u.name} may download models`} checked={!!u.can_download} onChange={v => change(u.id, { can_download: v })} />}</td>
+        {(limits ?? []).map(l => <td key={l.id} title={l.tip}>{u.role === 'root' ? <Text size="sm" c="dimmed">always</Text>
+          : <Toggle label={`${u.name}: ${l.label}`} checked={!!u.limits?.[l.id]} onChange={v => change(u.id, { limits: { [l.id]: v } })} />}</td>)}
         <td>{u.role === 'user' && <Group gap={4} wrap="nowrap">
           <Button size="compact-xs" onClick={() => reset(u.id, u.name)}>Reset password</Button>
           <Button size="compact-xs" tone={u.disabled ? 'default' : 'danger'} onClick={() => change(u.id, { disabled: !u.disabled })}>{u.disabled ? 'Enable' : 'Disable'}</Button>

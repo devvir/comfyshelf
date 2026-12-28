@@ -327,6 +327,12 @@ CREATE TABLE IF NOT EXISTS users (   -- who may sign in (users.py): root (the ow
   created_at  REAL,
   can_download INTEGER NOT NULL DEFAULT 0     -- may download models (root always may, the guest never: users.py)
 );
+CREATE TABLE IF NOT EXISTS user_limits (   -- what root lets each user do (limits.py): a row per switch root has set
+  user  INTEGER NOT NULL,
+  what  TEXT NOT NULL,                     -- the limit's id: download, adult, cloud
+  may   INTEGER NOT NULL,
+  PRIMARY KEY (user, what)
+);
 CREATE TABLE IF NOT EXISTS profiles (   -- the spaces images live in: a folder under output/ each
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
   slug        TEXT NOT NULL UNIQUE,            -- the folder's name under output/: :name: for a user's own space, else a shared one

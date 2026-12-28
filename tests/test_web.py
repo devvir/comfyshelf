@@ -1979,7 +1979,31 @@ def test_explorer(monkeypatch):
             assert c.put(f"/api/users/{u['user']['id']}", json={"can_download": True}).json() == {"ok": True}
             c.cookies.set(access.COOKIE, dana)
             assert c.get("/api/explore/options").json()["can_download"] is True and c.post("/api/explore/downloads", json=body).status_code == 200
+            # what root lets a user do (limits.py): adult content, on for a user until root says no; cloud models, off until root says yes
+            uid, as_ = u["user"]["id"], lambda who: c.cookies.set(access.COOKIE, who)  # noqa: E731
+            assert c.get("/api/explore/options").json()["adult"] is True and c.get("/api/limits").status_code == 403  # (the columns are root's to see)
+            as_(root_cookie)
+            assert [x["id"] for x in c.get("/api/limits").json()] == ["download", "adult", "cloud"]
+            mine = next(x for x in c.get("/api/users").json() if x["id"] == uid)
+            assert mine["limits"] == {"download": True, "adult": True, "cloud": False}
+            assert c.put(f"/api/users/{uid}", json={"limits": {"adult": False}}).json() == {"ok": True}
+            assert c.put(f"/api/users/{uid}", json={"limits": {"flying": True}}).status_code == 400
+            for k, v in (("cloud_server", "http://127.0.0.1:9/v1"), ("cloud_models", "big-one"), ("cloud", True)):
+                assert c.put("/api/prefs", json={"key": f"comfy.writing.{k}", "value": v}).status_code == 200
+            assert [w["file"] for w in c.get("/api/prompting").json()["writers"] if w["cloud"]] == ["cloud:big-one"]  # root: always
+            as_(dana)
+            assert c.get("/api/explore/options").json()["adult"] is False  # no switch is offered, and asking for it does nothing
+            assert c.get("/api/explore/models", params={"source": "civitai", "nsfw": True}).status_code == 200 and "civitai.com/" in asked[-1] and "nsfw=false" in asked[-1]
+            assert c.get("/api/access").json()["user"]["limits"] == {"download": True, "adult": False, "cloud": False}
+            assert not [w for w in c.get("/api/prompting").json()["writers"] if w["cloud"]]  # not given to this user: never seen
+            assert c.post("/api/prompting/rewrite", json={"text": "a red car", "writer": "cloud:big-one"}).status_code == 422  # nor used by its name
+            as_(root_cookie)
+            assert c.put(f"/api/users/{uid}", json={"limits": {"cloud": True}}).json() == {"ok": True}
+            as_(dana)
+            assert [w["file"] for w in c.get("/api/prompting").json()["writers"] if w["cloud"]] == ["cloud:big-one"]
             c.cookies.set(access.COOKIE, root_cookie)
+            for k, v in (("cloud", False), ("cloud_server", ""), ("cloud_models", "")):
+                c.put("/api/prefs", json={"key": f"comfy.writing.{k}", "value": v})
     finally:
         access.forget()
         prefs.put("comfy.explore.adult", None)

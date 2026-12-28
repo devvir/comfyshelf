@@ -89,6 +89,18 @@ the system settings belong to the machine.
 password of their own at the first sign-in. From the same page root can reset a user's password or disable the
 user.
 
+**What each user may do.** The table of users has one switch per user for each of these. Root always may.
+
+| Switch | On | For a new user |
+|---|---|---|
+| Downloads | The user may download models | Off |
+| Adult content | The user sees adult models and pictures in Explore, where **Adult content** is on for the machine | On |
+| Cloud models | The user may choose a cloud language model, where the machine offers one | Off |
+
+With **Adult content** off for a user, Explore shows that user nothing marked adult and no **NSFW** switch, and
+language models are told to write nothing sexual. The switch covers what ComfyShelf shows and writes. It does not
+judge what a model draws from a prompt the user types.
+
 **Shared spaces.** Add a shared space and give it to any users. Those users all see the same images there.
 
 **Switching.** A user with more than one space switches between them from the header. Root can switch to any

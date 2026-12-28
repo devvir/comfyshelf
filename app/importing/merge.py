@@ -105,6 +105,8 @@ class Merge:
         slug = self._free(lambda x: bool(self.c.execute("SELECT 1 FROM profiles WHERE slug = ?", (users.own_slug(x),)).fetchone()), name)
         cur = self.c.execute("INSERT INTO users (name, role, pw_hash, key, must_set, disabled, created_at, can_download) VALUES (?, 'user', ?, ?, ?, ?, ?, ?)",
                              (name, r["pw_hash"], secrets.token_hex(32), r["must_set"], r["disabled"], r["created_at"], r.get("can_download") or 0))
+        if r.get("can_download"):  # (what root let them do there, as it is kept here: limits.py)
+            self.c.execute("INSERT OR REPLACE INTO user_limits (user, what, may) VALUES (?, 'download', 1)", (cur.lastrowid,))
         uid = cur.lastrowid
         self.c.execute("INSERT INTO profiles (slug, name, owner, created_at) VALUES (?, ?, ?, ?)", (users.own_slug(slug), name, uid, time.time()))
         self.c.commit()

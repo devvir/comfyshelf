@@ -2540,6 +2540,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * All Limits
+         * @description What root can let each user do: the columns of the Users page.
+         */
+        get: operations["all_limits_api_limits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/machine": {
         parameters: {
             query?: never;
@@ -8102,6 +8122,15 @@ export interface components {
             /** Tags */
             tags: components["schemas"]["LabelCount"][];
         };
+        /** LimitOut */
+        LimitOut: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Tip */
+            tip: string;
+        };
         /** LinkIn */
         LinkIn: {
             /** On */
@@ -10423,6 +10452,13 @@ export interface components {
             can_download?: boolean | null;
             /** Disabled */
             disabled?: boolean | null;
+            /**
+             * Limits
+             * @default {}
+             */
+            limits?: {
+                [key: string]: boolean;
+            };
         };
         /** UserOut */
         UserOut: {
@@ -10435,6 +10471,13 @@ export interface components {
             disabled: boolean;
             /** Id */
             id: number;
+            /**
+             * Limits
+             * @default {}
+             */
+            limits?: {
+                [key: string]: boolean;
+            };
             /** Must Set */
             must_set: boolean;
             /** Name */
@@ -15137,6 +15180,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OutputFolder"];
+                };
+            };
+        };
+    };
+    all_limits_api_limits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitOut"][];
                 };
             };
         };

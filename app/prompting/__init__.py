@@ -308,6 +308,8 @@ def submit(c: sqlite3.Connection, profile: int, text: str, style: Style, max_tok
     system = system_prompt(style, shown)
     rid = c.execute("INSERT INTO prompt_rewrites (profile, style, source, examples, at, told) VALUES (?, ?, ?, ?, ?, ?)",
                     (profile, style.id, text, len(shown), time.time(), system)).lastrowid
+    if model[1] == servers.TYPE and model[0].startswith(f"{servers.CLOUD}:") and model[0] not in {m["file"] for m in servers.cloud_models()}:
+        raise ValueError("That cloud language model is not offered to you.")  # (asked by its name alone: nothing is sent)
     if model[1] == servers.TYPE:  # a server writes it, beside the queue
         c.commit()
         servers.write(rid, profile, model[0], system, text, max_tokens)

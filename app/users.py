@@ -86,10 +86,8 @@ def is_root() -> bool:
 
 def may_download() -> bool:
     """Models are the machine's, and its disk: root always may, the guest never, a user when root said so."""
-    w = who.get()
-    if w is None or w.root:
-        return True
-    return not w.guest and bool(db.connect().execute("SELECT can_download FROM users WHERE id = ?", (w.user["id"],)).fetchone()[0])
+    from . import limits
+    return limits.allows("download")
 
 
 def sees_job(c: sqlite3.Connection, prompt_id: str | None) -> bool:

@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from ..importing import nearby
-from .. import access, db, manager, may, prefs, users
+from .. import access, db, limits, manager, may, prefs, users
 from .. import schemas as S
 from ..words import plural
 
@@ -47,7 +47,7 @@ def _profile_out(c, p: dict, w: users.Who | None) -> dict:
 def _user_out(c, u: dict) -> dict:
     shared = [r["name"] for r in c.execute("SELECT p.name FROM user_profiles up JOIN profiles p ON p.id = up.profile_id WHERE up.user_id = ? ORDER BY lower(p.name)", (u["id"],))]
     return {"id": u["id"], "name": u["name"], "role": u["role"], "disabled": bool(u["disabled"]), "must_set": bool(u["must_set"]), "profiles": shared,
-            "can_download": u["role"] == users.ROOT or (u["role"] == "user" and bool(u.get("can_download")))}
+            "can_download": (may := limits.of(c, u))["download"], "limits": may}
 
 
 def me() -> users.Who:

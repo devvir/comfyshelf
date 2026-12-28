@@ -101,9 +101,9 @@ def _cloud_read(base: str) -> None:
 def cloud_models() -> list[dict]:
     """The models of the service on the internet, when root offers one: those root named, else those it lists (read
     beside: nobody waits for the internet to see the models of this machine)."""
-    from .. import prefs
+    from .. import limits, prefs
     base, _ = _where(cloud=True)
-    if not base:
+    if not base or not limits.allows("cloud"):  # (root's word for this user: a user it was not given to never sees one)
         return []
     names = [n.strip() for n in prefs.now().comfy.writing.cloud_models.split(",") if n.strip()]
     if not names:

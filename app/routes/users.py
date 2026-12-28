@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from .. import db, may, users
+from .. import db, limits, may, users
 from .. import schemas as S
 from .access import _profile_out, _user_out, root_only
 
@@ -58,7 +58,8 @@ def reset(uid: int):
 
 class UserIn(BaseModel):
     disabled: bool | None = None
-    can_download: bool | None = None
+    can_download: bool | None = None  # (the limit "download", as it was asked before there were others)
+    limits: dict[str, bool] = {}      # what root lets the user do, by the limit's id (app/limits.py)
 
 
 @router.put("/api/users/{uid}", response_model=S.Ok, dependencies=[may.root])
@@ -69,14 +70,24 @@ def update(uid: int, body: UserIn):
     try:
         if body.disabled is not None:
             users.set_disabled(c, u, body.disabled)
-        if body.can_download is not None:
-            if u["role"] != "user":
-                raise ValueError("The download permission is for users only.")
-            c.execute("UPDATE users SET can_download = ? WHERE id = ?", (int(body.can_download), uid))
-            c.commit()
+        for what, may_ in {**({"download": body.can_download} if body.can_download is not None else {}), **body.limits}.items():
+            limits.put(c, u, what, may_)
     except ValueError as e:
         raise HTTPException(400, str(e)) from None
     return {"ok": True}
+
+
+class LimitOut(BaseModel):
+    id: str
+    label: str
+    tip: str
+
+
+@router.get("/api/limits", response_model=list[LimitOut], dependencies=[may.root])
+def all_limits():
+    """What root can let each user do: the columns of the Users page."""
+    root_only()
+    return [{"id": x.id, "label": x.label, "tip": x.tip} for x in limits.ALL.values()]
 
 
 @router.get("/api/profiles", response_model=list[S.ProfileOut], dependencies=[may.root])

@@ -86,14 +86,17 @@ def follow(prompt_server, on_begin=None, read=None) -> None:
     send = prompt_server.send_sync
 
     def send_sync(event, data, sid=None):
-        if event == "execution_start":
-            if on_begin:
-                on_begin()
-            begin()
-        elif event == "executing" and isinstance(data, dict):
-            step(data.get("node"), read().get("own"))
-        elif event == "progress":
-            note(read().get("own"))
+        try:
+            if event == "execution_start":
+                if on_begin:
+                    on_begin()
+                begin()
+            elif event == "executing" and isinstance(data, dict):
+                step(data.get("node"), read().get("own"))
+            elif event == "progress":
+                note(read().get("own"))
+        except Exception:  # noqa: BLE001 - following a job must never be what stops it
+            pass
         send(event, data, sid)
 
     prompt_server.send_sync = send_sync

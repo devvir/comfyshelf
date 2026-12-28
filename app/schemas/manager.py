@@ -88,6 +88,7 @@ class UserOut(Out):
     disabled: bool
     must_set: bool           # still on the password root gave them
     can_download: bool = False  # may download models (root always, the guest never)
+    limits: dict[str, bool] = {}  # what root lets this user do (app/limits.py), by the limit's id
     profiles: list[str]      # the shared spaces given to them
 
 
