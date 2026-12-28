@@ -10,7 +10,11 @@ For people who change the code. What the app does for its users is in the [guide
 
 ## Working on ComfyShelf
 
-`./shelf dev` starts the same containers with the code mounted live: a change in `app/` restarts the API, a change in `web/` shows in the open page without a reload (Vite's dev server stands in for nginx). `./shelf` afterwards puts the built images back. The engine and the builder run as always.
+`./shelf dev` starts the same containers with the code mounted from the repository: a change in `app/` restarts the API. The page is built from `web/` each time `./shelf dev` starts, and served as built. That is the page to use the machine with, from a phone too: it is one file of code, and it stays the same until the next start.
+
+`WEB_LIVE=1 ./shelf dev` serves the page with Vite's dev server instead: a change in `web/` shows in the open page without a reload. Use it while you write the page, and only then. It compiles on request, sends hundreds of small files, and reloads every open page when a file changes, so a page opened through an update comes and goes.
+
+`./shelf` afterwards puts the built images back. The engine and the builder run as always.
 
 ## The containers
 

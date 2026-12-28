@@ -11,7 +11,7 @@ addEventListener('error', function (e) {
   if (!t || t.tagName !== 'SCRIPT' || t.type !== 'module' || window.comfyshelfTrying) return;
   window.comfyshelfTrying = true;
   var say = function () {
-    var p = document.querySelector('#root > p');
+    var p = document.querySelector('#root p');
     if (p) p.textContent = navigator.onLine ? 'ComfyShelf is not reachable. Trying again…' : 'This device is offline. Trying again…';
   };
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', say); else say();
@@ -32,7 +32,7 @@ addEventListener('error', function (e) {
 </head>
 <body>
 <!-- what is seen until the page's code has run (a development server builds it on the first visit, which can take a minute): never a blank page -->
-<div id="root"><p style="margin:0;padding:40vh 16px 0;min-height:100vh;box-sizing:border-box;text-align:center;font:16px system-ui,sans-serif;color:#9aa3ad;background:#0e1014">Starting ComfyShelf…</p></div>
+<div id="root"><div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:16px;box-sizing:border-box;background:#0e1014"><img src="/icons/icon-192.png" alt="" width="96" height="96"><p style="margin:0;text-align:center;font:16px system-ui,sans-serif;color:#9aa3ad">Starting ComfyShelf…</p></div></div>
 <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

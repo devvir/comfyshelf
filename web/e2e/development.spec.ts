@@ -22,7 +22,7 @@ test('the development page starts', async ({ page }) => {
 
 test('until the page\'s code has run, the page says it is starting: never blank', async ({ request }) => {
   const html = await (await request.get('/')).text();
-  expect(html).toMatch(/<div id="root"><p [^>]*>Starting ComfyShelf…<\/p><\/div>/);
+  expect(html).toMatch(/<div id="root"><div [^>]*><img [^>]*icon-192[^>]*><p [^>]*>Starting ComfyShelf…<\/p><\/div><\/div>/);  // its mark, and what it is doing
 });
 
 test('the page\'s code cannot be fetched: the page says the server is not reachable and tries again, until it is', async ({ page }) => {

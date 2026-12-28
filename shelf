@@ -992,8 +992,8 @@ up() {  # [-d]: start it; without -d, stay and show what it does until Ctrl+C, w
   fi
   setenv SHELF_DEV "${DEV:-0}"   # ./shelf dev: the code mounted live (compose.dev.yml, added by dc); ./shelf: the built images
   dc up -d --build --remove-orphans $(core_services)
-  # development: the page's server is started afresh. Left running through an update (its files change under it, and so
-  # may its packages), it went on serving a page that never got past "Starting ComfyShelf"
+  # development: the page's server is started afresh, which builds the page again from the files as they are now
+  # (web/docker/dev-start.sh). Left running through an update it went on serving the page of before
   if [ "${DEV:-0}" = 1 ]; then dc restart web > /dev/null 2>&1 || true; fi
   tidy_builds
   start_extensions
@@ -1002,7 +1002,7 @@ up() {  # [-d]: start it; without -d, stay and show what it does until Ctrl+C, w
   address="http://$( [ "$(port WEB_HOST)" = 0.0.0.0 ] && lan || echo localhost):$(port PORT)"
   if [ "$1" = -d ]; then say "ComfyShelf: $address (./shelf stop stops it)"; return; fi
   trap 'say; say "Stopping ComfyShelf..."; stop_all > /dev/null 2>&1; say "Stopped."; exit 0' INT TERM HUP
-  say; say "ComfyShelf${DEV:+ (development: the code in app/ and web/ runs as it is edited)}: $address"; say "Ctrl+C stops it."; say
+  say; say "ComfyShelf${DEV:+ (development: the code in app/ runs as it is edited; the page is built at each start, or served as it is edited with WEB_LIVE=1)}: $address"; say "Ctrl+C stops it."; say
   follow
 }
 

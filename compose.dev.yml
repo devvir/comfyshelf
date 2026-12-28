@@ -18,6 +18,7 @@ services:
     environment:
       WEB_HOST: ${WEB_HOST:-127.0.0.1}
       WEB_PORT: ${PORT:-8865}
+      WEB_LIVE: ${WEB_LIVE:-0}   # 1: the page served as it is edited (Vite's development server), for writing it
     volumes:
       - ./web:/web
       - ./docs:/docs:ro   # Help's pages, beside the page's folder as in the repository
