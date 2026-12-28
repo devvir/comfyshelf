@@ -108,6 +108,7 @@ function Window({ req, close }: { req: ApplyRequest; close: () => void }) {
         busy={busy} onQueue={send} onClose={close}
         action={(both || req.ids.length === 1) && <GhostButton size="compact-sm" onClick={() => { close(); void openApplied(ids[0], req.path, req.artifact, ids.slice(1)); }}>Open in canvas</GhostButton>}
         status={failed ? <span className="bad">{failed}</span>
+          : plan?.pieces ? <small>This video is long: it is made in {plan.pieces} pieces, each a job, and the pieces are joined at the end.</small>
           : plan?.memory ? <MemoryNote note={plan.memory} can={(f, u) => !!holds(f)?.options?.includes(u)} onUse={lighter} />
           : !both && req.ids.length > 1 ? <small>The same settings for each video</small>
           : req.artifact != null ? <small>{req.retry ? 'From the video before this extension' : 'From this earlier version'}</small> : null} />

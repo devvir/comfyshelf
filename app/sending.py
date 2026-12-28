@@ -35,6 +35,7 @@ class Job:
     prompt_less: bool = False        # its workflow has no prompt: the values are the job's own
     twice: bool = False              # queued though the same job is made or queued already
     also: Callable[[str], None] | None = None  # writes that belong with it, given its id
+    card: bool = True                # the gallery shows what it is making while it waits and runs (False: a piece of a long video, segments.py)
     more: list[tuple[str, int]] = field(default_factory=list)  # other files in the same job: (sig, image), each a submission of its own
 
 
@@ -85,7 +86,7 @@ def queue(c, jobs: list[Job], front: bool = False, batch: str | None = None) -> 
                               [(pid, sig, source, j.artifact, j.seed, time.time(), j.kind, batch, profile, int(j.keep), j.what) for sig, source in [(j.sig, j.source), *j.more]])
                 if j.also:
                     j.also(pid)
-            pid = jobqueue.add(c, j.graph, workflow=j.workflow, extra=j.extra, inputs=j.inputs, lane=j.lane, task=j.task, also=also)
+            pid = jobqueue.add(c, j.graph, workflow=j.workflow, extra=j.extra, inputs=j.inputs, lane=j.lane, task=j.task, also=also, **({} if j.card else {"source": jobqueue.PIECE}))
             jobvalues.give(c, pid, profile, values, prompt_less=j.prompt_less)
             ids[n] = pid
             breathe()

@@ -18,7 +18,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import anatomy, canvas, comfy, nodes_needed, comfymeta, context, converting, cutting, db, encoders, engine_files, extending, families, inpaint, jobqueue, kinds, loading, made, may, media, orders, sending, templates, traits, users, workflow
+from .. import anatomy, canvas, comfy, nodes_needed, comfymeta, context, converting, cutting, db, encoders, engine_files, extending, families, inpaint, jobqueue, kinds, loading, made, may, media, orders, segments, sending, templates, traits, users, workflow
 from .. import graph as graph_mod
 from .. import schemas as S
 from ..states import IMG
@@ -622,7 +622,8 @@ def plan(body: ApplyIn):
         job = _job(c, wf, defs)
     except (HTTPException, IndexError):  # it cannot be queued as it is: the window says why
         return {"memory": None}
-    return {"memory": forecast.of(c, job, context.comfy_client.models_dir, shelf.model_files(context.comfy_client))}
+    cut = _in_pieces(c, (template.get("extra") or {}).get("shelf") or {}, kind, job, iid, body)
+    return {"memory": forecast.of(c, job, context.comfy_client.models_dir, shelf.model_files(context.comfy_client)), "pieces": len(cut[0]) if cut else None}
 
 
 def _seeds(body: ApplyIn) -> list[int | None]:
@@ -674,6 +675,21 @@ def described(video: str, text: str) -> dict[str, str]:
     return out
 
 
+def _in_pieces(c, shelf_: dict, kind: str, job: dict, iid: int | None, body: ApplyIn):
+    """For a template that says how long a piece it takes at a time ("segments": frames, overlap) and a video of the
+    gallery longer than that: (its pieces, its frame rate, the node that loads it, where it is). None: worked whole."""
+    seg = shelf_.get("segments")
+    if not seg or kind != "videos" or iid is None or body.artifact:
+        return None
+    path = _path_of(c, iid)
+    rate, frames = media.timing(path) if path else (None, None)
+    loader = next((k for k, n in sorted(job.items()) if n.get("class_type") == LOADERS.get("videos")), None)
+    if not rate or not frames or loader is None:
+        return None
+    pcs = segments.pieces(frames, int(seg.get("frames") or 0), int(seg.get("overlap") or 0))
+    return (pcs, float(rate), loader, path) if len(pcs) > 1 else None
+
+
 def jobs_of(c, body: ApplyIn, groups: list[list[int]] | None = None, cuts: list[Path | None] | None = None,
             shape: float | None = None, alone: tuple[int, ...] = ()) -> tuple[list[sending.Job], int, dict[str, int]]:
     """The template's jobs for these files: (jobs, files skipped (of another kind, or gone), why others cannot be
@@ -723,11 +739,22 @@ def jobs_of(c, body: ApplyIn, groups: list[list[int]] | None = None, cuts: list[
             except HTTPException as e:
                 wrong[str(e.detail)] += 1
                 break  # its other seeds' jobs are the same but for the seed
+            extra = made.like_extra(_source_graph(c, iid)) if not body.artifact and not creation.has_prompt(job) else {}
+            name = shelf_.get("menu") or shelf_.get("title") or "Template"
+            if cut := _in_pieces(c, shelf_, kind, job, iid, body):
+                # a long video, for a template that holds every frame in memory: a piece at a time, joined at the end (segments.py)
+                pcs, rate, loader, path = cut
+                asked = segments.Asked(c, profile, iid, str(path), shelf_.get("menu") or shelf_.get("title") or "", body.keep_original, len(pcs))
+                for k, (first, count, head, kept) in enumerate(pcs):
+                    piece = segments.sliced(job, loader, first / rate, count / rate)
+                    out.append(sending.Job(piece, workflow.signature(piece), "task", None, f"{name}: piece {k + 1} of {len(pcs)}", inputs=given, workflow=wf, extra=extra,
+                                           prompt_less=not creation.has_prompt(job), twice=True, card=False, also=asked.piece(k, head, kept, rate)))
+                continue
             out.append(sending.Job(
                 job, workflow.signature(job), how, iid if body.retry or not body.artifact else None, shelf_.get("menu") or shelf_.get("title") or "Template",
                 what=shelf_.get("menu") or None, artifact=body.artifact, keep=body.keep_original, inputs=given, workflow=wf,
                 # a template with no prompt of its own (Fix colours, Smoother motion): its result is described as its source
-                extra=made.like_extra(_source_graph(c, iid)) if not body.artifact and not creation.has_prompt(job) else {},
+                extra=extra,
                 values=functools.partial(lambda job, iid: creation.to_prompt(c, job, creation.of_image(c, iid, profile) if iid else {}, profile, fill=True), job, iid),
                 prompt_less=not creation.has_prompt(job), twice=True))
     return out, skipped, dict(wrong)

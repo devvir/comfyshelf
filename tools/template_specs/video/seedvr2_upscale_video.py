@@ -10,6 +10,10 @@ SPEC = {
                    "a hand with six fingers stays one.",
     "tags": ["Video", "Upscale"],
     "applies_to": "videos", "menu": "Upscale 2×, more detail",  # the Enhance menu of a video
+    # every frame of the larger video is held in the machine's memory several times at once: a long video is given a
+    # piece at a time, each a job of its own, and the pieces are joined (app/segments.py). A few frames more are read
+    # at each end of a piece than are kept, so the detail does not jump where two pieces meet
+    "segments": {"frames": 120, "overlap": 8},
     "vram": 16,
     "tips": {  # what each setting of the window does, shown on its name
         "SeedVR2 model": "The model that draws the detail. The 3B models are the fastest. The 7B ones draw more detail and take about twice as long.",

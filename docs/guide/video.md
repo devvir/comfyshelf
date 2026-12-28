@@ -217,6 +217,13 @@ the pixels of a full HD screen. Three entries help, from the fastest to the slow
 
 It is quicker to make several small videos, keep the best one, and upscale only that one.
 
+**A long video is upscaled in pieces.** Upscale 2×, more detail holds every frame of the larger video in the machine's
+memory, so a video longer than about 150 frames (nine seconds at 16 frames a second) is given to it a piece at a time.
+The window says how many pieces. Each piece is a job in the Queue, named "piece 2 of 4", and makes no card in the
+gallery. When the last piece is done, the pieces are joined into one video with its sound, and that video takes the
+place of the one it was made from, which becomes its artifact. If a piece fails or is cancelled, the other pieces are
+cancelled too and nothing is joined.
+
 Redraw needs a low-noise Wan 2.2 model, the
 kind that draws detail. For a video whose colours faded, use Fix colours before Redraw.
 

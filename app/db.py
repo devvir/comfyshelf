@@ -80,6 +80,11 @@ CREATE TABLE IF NOT EXISTS prompt_rewrites (   -- the prompt helper's rewrites (
   at        REAL,
   told      TEXT                    -- the instructions the language model was given
 );
+CREATE TABLE IF NOT EXISTS segmented (id INTEGER PRIMARY KEY AUTOINCREMENT, profile INTEGER NOT NULL, source INTEGER, beside TEXT NOT NULL,  -- a long video worked on in pieces (segments.py)
+    what TEXT, keep INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL, state TEXT NOT NULL, created_at REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS segmented_parts (job TEXT PRIMARY KEY, of INTEGER NOT NULL, n INTEGER NOT NULL, head INTEGER NOT NULL,  -- each piece's job: the frames dropped at its start, those kept, its video once made
+    kept INTEGER NOT NULL, rate REAL NOT NULL, image INTEGER);
+CREATE INDEX IF NOT EXISTS segmented_parts_of ON segmented_parts(of);
 CREATE TABLE IF NOT EXISTS owned_jobs (job TEXT PRIMARY KEY, owner TEXT NOT NULL, profile INTEGER NOT NULL, at REAL NOT NULL);  -- jobs that make a picture for an extension (owned.py)
 CREATE TABLE IF NOT EXISTS texts (             -- what a space changed of the texts ComfyShelf tells a model (app/texts)
     profile INTEGER NOT NULL, of TEXT NOT NULL, entry TEXT NOT NULL,   -- of: the set's id

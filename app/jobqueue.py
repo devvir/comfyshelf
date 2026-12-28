@@ -76,7 +76,9 @@ def _bottom(c) -> float:
 
 TEXT_ONLY = "Prompt helper"  # the source of jobs that make text, no image (app/prompting): no card in the gallery
 PREVIEW = "Preview"          # the source of jobs that show something in a window and keep nothing (who a point picks): no card
-MAKES_CARD = f"coalesce(source, '') NOT IN ('{TEXT_ONLY}', '{PREVIEW}')"  # a queue row's condition: its job gets a card while it waits and runs
+PIECE = "Piece of a video"   # the source of jobs that make one piece of a long video (app/segments): no card, the joined video is what arrives
+MAKES_CARD = f"coalesce(source, '') NOT IN ('{TEXT_ONLY}', '{PREVIEW}', '{PIECE}')"
+WAITED_FOR = f"coalesce(source, '') IN ('{TEXT_ONLY}', '{PREVIEW}')"  # a queue row's condition: somebody waits for it at a window (it runs though the queue is paused)  # a queue row's condition: its job gets a card while it waits and runs
 
 
 def mark(node_id) -> str:
@@ -1241,7 +1243,7 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
         policy = _policy()
         lanes = _lanes(lane, all_, eng, c)
         if on_hold(c):  # nothing is handed over but what someone waits for at a window (a prompt rewritten, a preview): seconds of work, and held back it would keep its window waiting for as long as the queue is paused
-            lanes += f" AND NOT ({MAKES_CARD})"
+            lanes += f" AND {WAITED_FOR}"
         from . import archive
         held = archive.holding(c) | clear  # waiting for a model to come back from the archive, or for this card to be free of other programs
         # a job kept or held for a card that is stopped or not one of the machine's any more is any card's

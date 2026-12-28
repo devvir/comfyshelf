@@ -8955,6 +8955,8 @@ export interface components {
          */
         Planned: {
             memory?: components["schemas"]["MemoryNote"] | null;
+            /** Pieces */
+            pieces?: number | null;
         };
         /** PlannedMove */
         PlannedMove: {

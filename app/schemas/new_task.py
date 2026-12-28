@@ -154,6 +154,7 @@ class MemoryNote(Out):
 class Planned(Out):
     """What Queue would do, for the windows that only need to know what it asks of the machine."""
     memory: MemoryNote | None = None
+    pieces: int | None = None  # a long video: how many pieces it is made in, each a job (segments.py)
 
 
 class GenPlan(Out):

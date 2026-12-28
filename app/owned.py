@@ -122,7 +122,7 @@ def arrived(c: sqlite3.Connection, settings, profile: int, iid: int, job: str | 
     if row is not None:
         trash.delete(c, settings, profile, [(iid, row["sha256"][:12])])
         trash.destroy(c, settings, profile, [iid])
-    events.emit("owned.changed", profile, owner=r["owner"])
+    events.emit("owned.changed", profile, owner=r["owner"], job=job, id=new)  # (made by a job: which one, and what it made)
     return True
 
 

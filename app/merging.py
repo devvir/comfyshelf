@@ -19,8 +19,6 @@ def merge(c: sqlite3.Connection, profile: int, parts: list[tuple[int | str, floa
     its end), in the order they follow each other. name: the new file's (without it, the first video's, merged).
     metadata: what it says it was made with, in place of the first video's. job: what its artifacts are found by. like: the
     hash of the file whose stars, tags and other values it is given, in place of the first video's."""
-    from . import arrival
-    from . import hashes
     if len(parts) < 2:
         raise ValueError("Choose at least two videos to merge.")
     if fit not in FITS:
@@ -44,10 +42,19 @@ def merge(c: sqlite3.Connection, profile: int, parts: list[tuple[int | str, floa
     while dest.exists():
         dest, k = src.with_name(f"{stem} {k}.mp4"), k + 1
     media.merge([(r["path"], start, end) for r, (_, start, end) in zip(rows, parts)], dest, fit, metadata)
+    return filed(c, profile, dest, like or rows[0]["sha256"], job)
+
+
+def filed(c: sqlite3.Connection, profile: int, dest: Path, like: str | None, job: str | None) -> int:
+    """A video ComfyShelf wrote itself (several merged, the pieces of one joined) taken into the gallery where it is. Its id.
+    like: the hash of the file whose stars, tags and other values it is given. job: what its artifacts are found by."""
+    from . import arrival
+    from . import hashes
     sha = hashes.of_file(dest)
-    c.execute("""INSERT OR IGNORE INTO attribute_values(profile, attr, kind, target, value, at)
-                 SELECT profile, attr, kind, ?, value, at FROM attribute_values WHERE kind = 'image' AND target = ? AND profile = ?""",
-              (sha, like or rows[0]["sha256"], profile))
+    if like:
+        c.execute("""INSERT OR IGNORE INTO attribute_values(profile, attr, kind, target, value, at)
+                     SELECT profile, attr, kind, ?, value, at FROM attribute_values WHERE kind = 'image' AND target = ? AND profile = ?""",
+                  (sha, like, profile))
     told = events.Batch()
     new, _ = arrival.new_image(c, dest, sha, dest.stat(), profile, told)
     if job:

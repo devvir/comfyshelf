@@ -11560,6 +11560,17 @@
         "type": "null"
        }
       ]
+     },
+     "pieces": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pieces"
      }
     },
     "title": "Planned",

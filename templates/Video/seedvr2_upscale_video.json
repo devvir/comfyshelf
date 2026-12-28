@@ -20,6 +20,10 @@
    ],
    "applies_to": "videos",
    "menu": "Upscale 2×, more detail",
+   "segments": {
+    "frames": 120,
+    "overlap": 8
+   },
    "vram": 16,
    "tips": {
     "SeedVR2 model": "The model that draws the detail. The 3B models are the fastest. The 7B ones draw more detail and take about twice as long.",
