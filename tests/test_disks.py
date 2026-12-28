@@ -35,3 +35,14 @@ def test_the_route_answers_the_disks(monkeypatch):
     monkeypatch.setattr(disks, "last", [{"holds": ["Output"], "total": 10, "free": 4}])
     with TestClient(web.app) as c:
         assert c.get("/api/machine/disks").json() == [{"holds": ["Output"], "total": 10, "free": 4}]
+
+
+def test_the_system_disk_is_one_of_them_and_holds_the_queue_when_it_is_full(monkeypatch):
+    """Docker keeps every container and image on the system disk. Full, no engine can start, and nothing ComfyShelf
+    showed said so: the bar had the data disk, with room to spare."""
+    from app import room
+    assert (disks.SYSTEM, disks.Path("/")) in disks._places()
+    monkeypatch.setattr(disks, "last", [{"holds": [disks.SYSTEM], "total": 100 * 2**30, "free": 0}, {"holds": ["Output", "ComfyShelf data"], "total": 800 * 2**30, "free": 220 * 2**30}])
+    monkeypatch.setattr(room, "_held", None)
+    assert "the system (where Docker keeps the engines) is almost full: 0.0 GB free" in room.look()
+    monkeypatch.setattr(room, "_held", None)

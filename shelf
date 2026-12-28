@@ -37,6 +37,10 @@ set -e
 cd "$(dirname "$0")"
 
 say() { printf '%s\n' "$*"; }
+# Every build leaves what it was made from in Docker's build cache, on the system disk: rebuilt often (./shelf dev), it
+# grew to tens of gigabytes and filled a disk, and no engine could start. What no build used for three days is let go.
+# Images, containers and volumes are not touched, and a build that needs a step again makes it again.
+tidy_builds() { docker builder prune -f --filter until=72h > /dev/null 2>&1 || true; }
 die() { say "$*" >&2; exit 1; }
 
 # The host: Linux, macOS (Docker Desktop; the engine runs as a program here, on Apple's GPU) or Windows through WSL2
@@ -988,6 +992,7 @@ up() {  # [-d]: start it; without -d, stay and show what it does until Ctrl+C, w
   fi
   setenv SHELF_DEV "${DEV:-0}"   # ./shelf dev: the code mounted live (compose.dev.yml, added by dc); ./shelf: the built images
   dc up -d --build --remove-orphans $(core_services)
+  tidy_builds
   start_extensions
   built
   if [ -n "${FIRST_PW:-}" ]; then root_password "$FIRST_PW"; FIRST_PW=; fi

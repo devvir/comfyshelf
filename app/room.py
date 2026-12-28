@@ -12,8 +12,8 @@ from . import disks, events, prefs
 
 GB = 10 ** 9
 LIFT = 0.25  # GB more than what is kept before the queue goes on, so that it does not stop and go at the limit
-NEEDED = ("Output", "ComfyShelf data")  # what a job writes to, as disks.py names it (a full disk of models stops no job)
-NAMES = {"Output": "the output folder", "ComfyShelf data": "ComfyShelf's data"}
+NEEDED = ("Output", "ComfyShelf data", disks.SYSTEM)  # what a job writes to, as disks.py names it (a full disk of models stops no job)
+NAMES = {"Output": "the output folder", "ComfyShelf data": "ComfyShelf's data", disks.SYSTEM: "the system (where Docker keeps the engines)"}
 # how Python, PIL, FFmpeg, safetensors and SQLite say it. (30: a disk the system made read-only, after an error on it)
 _ERROR = re.compile(r"no space left on device|\berrno 28\b|os error 28\b|disk quota exceeded|\berrno 122\b|read-only file system|\berrno 30\b|database or disk is full", re.I)
 UNKNOWN = ("The engine could not save a file because its disk is full or cannot be written. The queue was paused, and the job is first in line. "

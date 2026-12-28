@@ -100,6 +100,15 @@ to the top of the queue.
 By default 2 GB are kept free. Change it with **Keep free on the disk** in Settings, ComfyUI. Model downloads leave
 this much free too: a download that would not fit says so before it starts.
 
+### The system disk
+
+The system disk counts too. With Docker, this is the disk where Docker keeps the engines and everything it built
+them from, which is often not the disk of your images. It can fill up without a single image being made, and an
+engine cannot start once it is full. The status bar shows the fullest disk, so a full system disk shows there.
+
+`./shelf` lets go of what Docker has not used to build anything for three days, each time it starts. To free more
+at once, run `docker builder prune`. It removes nothing ComfyShelf needs to run.
+
 ## When a job runs out of memory
 
 A job that runs out of memory is not failed at once. ComfyShelf changes what may have caused it and runs the job again.

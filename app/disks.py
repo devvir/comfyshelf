@@ -2,13 +2,16 @@
 folders on the same disk (the output and the models, in one partition) are one entry, named by both.
 
 What ComfyShelf keeps where: the output (generated images and videos, the folders it scans), its own data (the
-database and the thumbnails), and the model folders (the built-in one, folders 2 and 3, by their role)."""
+database and the thumbnails), the model folders (the built-in one, folders 2 and 3, by their role), and the system
+(SYSTEM): where ComfyShelf's own programs are, which in Docker is where Docker keeps every container, image and what
+it built them from. That one fills without ComfyShelf writing a file, and an engine cannot start once it is full."""
 from __future__ import annotations
 
 import os
 from pathlib import Path
 
 last: list[dict] | None = None
+SYSTEM = "The system"  # the disk the programs themselves are on (in Docker: its containers and images)
 
 
 def _places() -> list[tuple[str, Path]]:
@@ -18,6 +21,7 @@ def _places() -> list[tuple[str, Path]]:
     out: list[tuple[str, Path]] = [("Output", d) for d in s.move_dirs]
     out += [("Older images", d) for d in s.read_only]
     out.append(("ComfyShelf data", s.data_dir))
+    out.append((SYSTEM, Path("/")))
     try:
         for f in folders.every():
             if f.path is not None and f.reachable():
