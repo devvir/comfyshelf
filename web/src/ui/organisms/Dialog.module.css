@@ -8,3 +8,12 @@
 
 /* Put aside, beside the window's X */
 .hold { margin-left: auto; margin-right: 4px; display: flex; }
+
+/* a phone: what the footer says has a line of its own over the buttons. Beside them it had a few pixels left: a
+   sentence there broke at every letter, and the footer grew as tall as the sentence was long */
+@media (max-width: 48em) {
+  .foot { flex-wrap: wrap; justify-content: flex-end; }
+  .status { flex: 1 0 100%; }
+  .status:empty { display: none; }
+  .foot > :not(.status) { flex: none; }
+}

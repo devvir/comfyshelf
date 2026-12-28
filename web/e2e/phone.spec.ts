@@ -487,3 +487,26 @@ test('a job waiting is put elsewhere in the queue with a finger held on its row;
     await request.put('/api/queue/paused', { data: { paused: false } });
   }
 });
+
+test('what a window says beside Queue has a line of its own on a phone: the footer stays a footer', async ({ page }) => {
+  const long = 'This video needs about 48 GB of memory at its decode and the machine has 31 GB free, so it waits for the other card to finish before it starts.';
+  await page.route(/\/api\/(apply|enhance)\/plan/, r => r.fulfill({ json: { memory: { text: long, short: true }, pieces: null } }));
+  await page.goto('/#tab=gallery');
+  await page.getByRole('button', { name: 'New task' }).first().tap();
+  const win = page.getByRole('dialog', { name: 'New task' });
+  await win.getByText('Image or video', { exact: true }).tap();
+  await win.getByRole('button', { name: 'Choose from the gallery...' }).tap();
+  await page.getByRole('dialog', { name: 'Choose an image or a video' }).locator('button[aria-pressed]').first().tap();
+  await win.getByRole('button', { name: 'Continue' }).tap();
+  await win.getByRole('button', { name: 'Face...' }).tap();
+  const foot = page.getByRole('dialog', { name: /^Enhance · Face/ }).locator('footer');
+  await expect(foot.getByText(long)).toBeVisible();
+  // the sentence has the footer's width to itself (beside the buttons it had what they left: with a third button, nothing)
+  expect((await foot.getByText(long).boundingBox())!.width).toBeGreaterThan((await foot.boundingBox())!.width * 0.8);
+  const box = (await foot.boundingBox())!;
+  expect(box.height).toBeLessThan(200);  // (it was as tall as the sentence was long, a letter to a line)
+  for (const name of ['Close', 'Queue']) {
+    const whole = await foot.getByRole('button', { name, exact: true }).evaluate(el => el.scrollWidth <= el.clientWidth + 1);
+    expect(whole, name).toBe(true);  // and its buttons are read whole
+  }
+});

@@ -992,6 +992,9 @@ up() {  # [-d]: start it; without -d, stay and show what it does until Ctrl+C, w
   fi
   setenv SHELF_DEV "${DEV:-0}"   # ./shelf dev: the code mounted live (compose.dev.yml, added by dc); ./shelf: the built images
   dc up -d --build --remove-orphans $(core_services)
+  # development: the page's server is started afresh. Left running through an update (its files change under it, and so
+  # may its packages), it went on serving a page that never got past "Starting ComfyShelf"
+  if [ "${DEV:-0}" = 1 ]; then dc restart web > /dev/null 2>&1 || true; fi
   tidy_builds
   start_extensions
   built

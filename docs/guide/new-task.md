@@ -20,7 +20,8 @@ A file chosen from the gallery stays in the gallery. An image you upload here is
 
 - You tick **Also keep the image in the gallery**.
 - You choose to enhance the image itself. The enhanced image is then in the gallery, with the original kept behind it.
-- The file is a video. A video is always added to the gallery.
+- The file is a video. A video is always added to the gallery, and the box says so. What is made from the video
+  (a longer one, an upscaled one) takes its place there, and the original is kept behind it.
 
 An uploaded image that no task was started from is deleted after a week.
 

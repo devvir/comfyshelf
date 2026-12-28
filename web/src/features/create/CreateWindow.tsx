@@ -112,6 +112,8 @@ function Steps({ close }: { close: () => void }) {
   };
 
   const can = (k: PageKind) => from === 'text' ? !!k.from?.text : it ? !!k.from?.[video ? 'video' : 'image'] : !!(k.from?.image || k.from?.video);
+  // a video, or a file chosen from the gallery, is in the gallery: the box says so, and is not a choice
+  const inGalleryNow = !!it && (video || (own.current == null && !keep));
   if (pick) return <div className={s.body}>
     {!pick.length && <Hint>Nothing here works on this {video ? 'video' : 'image'} yet. The templates that do need the engine to be running.</Hint>}
     {pick.map(g => <section key={g.group}><h3 className={s.group}>{g.group}</h3>
@@ -128,11 +130,11 @@ function Steps({ close }: { close: () => void }) {
           ...more.map(k => ({ value: k.id, label: cap(k.one), disabled: !can(k) }))]} /></FormRow>
     </FormGrid>
     <div className={s.file} data-on={from === 'file' || undefined} inert={from !== 'file'}>
-      {it ? <img src={it.thumb} alt={video ? 'Your video' : 'Your image'} /> : adding ? <div className={s.wait}><Hint>{adding}</Hint><ProgressBar w={160} value={100} animated /></div> : <Hint>{keep ? 'A file you upload is added to your gallery.' : 'An image you upload is used for this task only, and kept with what is made from it. A video is added to your gallery.'}</Hint>}
+      {it ? <img src={it.thumb} alt={video ? 'Your video' : 'Your image'} /> : adding ? <div className={s.wait}><Hint>{adding}</Hint><ProgressBar w={160} value={100} animated /></div> : <Hint>{keep ? 'A file you upload is added to your gallery.' : 'An image you upload is used for this task only, and kept with what is made from it. A video you upload is added to your gallery: what is made from it takes its place there.'}</Hint>}
       <Group gap="xs"><Button onClick={() => void fromGallery()} disabled={!!adding}>Choose from the gallery...</Button>
         <Button onClick={() => input.current?.click()} disabled={!!adding}>{it ? 'Upload another...' : 'Upload...'}</Button></Group>
       <input ref={input} type="file" hidden accept={ACCEPT} aria-label="Image or video" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void take(f); }} />
-      <Check label="Also keep an uploaded image in the gallery" checked={keep} disabled={!!adding || video}
+      <Check label={inGalleryNow ? 'This file is in the gallery' : 'Also keep an uploaded image in the gallery'} checked={keep || inGalleryNow} disabled={!!adding || inGalleryNow}
         onChange={v => { setKeep(v); if (file.current && it && !video) void take(file.current, v); }} />
     </div>
     <Group justify="flex-end" mt="md"><Button onClick={close}>Cancel</Button>

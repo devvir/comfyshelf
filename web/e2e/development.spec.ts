@@ -24,3 +24,15 @@ test('until the page\'s code has run, the page says it is starting: never blank'
   const html = await (await request.get('/')).text();
   expect(html).toMatch(/<div id="root"><p [^>]*>Starting ComfyShelf…<\/p><\/div>/);
 });
+
+test('the page\'s code cannot be fetched: the page says the server is not reachable and tries again, until it is', async ({ page }) => {
+  let down = true, asked = 0;
+  await page.route(/\/(src\/main\.tsx|assets\/index-[^/]+\.js)(\?.*)?$/, r => { asked++; return down ? r.abort() : r.continue(); });
+  await page.goto('/');
+  await expect(page.getByText('ComfyShelf is not reachable. Trying again…')).toBeVisible();
+  await expect(page.getByText('Starting ComfyShelf…')).toHaveCount(0);
+  expect(await page.evaluate(() => getComputedStyle(document.body).margin)).toBe('0px');  // and no white edge around it
+  await expect.poll(() => asked, { timeout: 15_000 }).toBeGreaterThan(1);  // asked again by itself
+  down = false;
+  await expect(page.getByRole('tab', { name: 'Gallery' })).toBeVisible({ timeout: 30_000 });
+});

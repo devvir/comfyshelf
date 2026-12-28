@@ -15,13 +15,13 @@ append = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(append)
 
 
-def _encode(frames: int, fps: float, start: int = 0, size=(64, 48), audio=False, crf="18") -> io.BytesIO:
+def _encode(frames: int, fps: float, start: int = 0, size=(64, 48), audio=False, crf="18", more=None) -> io.BytesIO:
     """A clip as ComfyUI's Create video makes one: H.264, yuv420p, the rate rounded to three decimals."""
     out = io.BytesIO()
     with av.open(out, mode="w", format="mp4") as c:
         v = c.add_stream("libx264", rate=Fraction(round(fps * 1000), 1000))
         v.width, v.height, v.pix_fmt = size[0], size[1], "yuv420p"
-        v.options = {"crf": crf}
+        v.options = {"crf": crf, **(more or {})}
         a = c.add_stream("aac", rate=48000, layout="stereo") if audio else None
         for i in range(frames):
             img = np.full((size[1], size[0], 3), (start + i) * 7 % 256, dtype=np.uint8)
@@ -211,3 +211,26 @@ def test_a_part_at_another_rate_lasts_as_long_and_leaves_out_the_frame_the_two_s
     cut = append.after_first(np.arange(48000, dtype=np.float32)[None], 48000, 24, 0.5)
     assert cut.shape == (1, 24000) and cut[0, 0] == 2000
     assert append.after_first(np.ones((2, 100), np.float32), 48000, 24, 0.5).shape == (2, 24000)  # sound shorter than the picture: silent after it
+
+
+@pytest.mark.parametrize("how", [{"bf": "0"}, {"profile": "baseline"}])
+def test_a_video_from_a_phone_or_a_camera_is_extended_too(how):
+    """Their frames are stored in the order they show. A part stored as ComfyUI's are started before the video's own
+    last frame, and the join was refused: Invalid argument: '<none>' returned 22."""
+    src = _encode(48, 30, audio=True, more=how)
+    part = append.encode_like(src, (np.full((48, 64, 3), i * 5 % 256, dtype=np.uint8) for i in range(24)), append.rate_of(src))
+    for sound in (None, (np.zeros((2, 44100), dtype=np.float32), 44100)):
+        out = append.append(src, part, sound)
+        assert _frames(out) == 72
+        assert _video_packets(out)[:48] == _video_packets(src)[:48]  # the video itself, as it was
+        out.seek(0)
+        with av.open(out) as c:
+            shown = sorted(float(f.pts * f.time_base) for f in c.decode(video=0))
+        assert max(b - a for a, b in zip(shown, shown[1:])) < 1.5 / 30  # and no frame held where they meet
+
+
+def test_a_part_stored_out_of_order_still_comes_after_a_video_that_is_not():
+    """A part encoded some other way than encode_like does (an older job's): later by the frame or two it takes."""
+    src = _encode(48, 30, more={"bf": "0"})
+    part = _encode(24, 30, start=100)  # (with frames out of order, as ComfyUI's own)
+    assert _frames(append.append(src, part)) == 72

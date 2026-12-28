@@ -75,11 +75,15 @@ def encode_like(source, frames, rate: float) -> io.BytesIO:
             raise Mismatch(f"codec ({s.codec.canonical_name})")
         tags = (cc.color_primaries, cc.color_trc, cc.colorspace, cc.color_range)
         pix = cc.pix_fmt
+        # a video whose frames are stored in the order they show (what a phone or a camera records) is continued the
+        # same way. A part stored out of order starts a moment before it shows: before the video's own last frame,
+        # which no file can hold (the join was refused: "Invalid argument")
+        plain = not cc.has_b_frames
     frames = iter(frames)
     first = next(frames)
     with av.open(out, mode="w", format="mp4") as dst:
         v = dst.add_stream(name, rate=Fraction(rate).limit_denominator(1001000))
-        v.width, v.height, v.pix_fmt, v.options = first.shape[1], first.shape[0], pix, {"crf": CRF}
+        v.width, v.height, v.pix_fmt, v.options = first.shape[1], first.shape[0], pix, {"crf": CRF, **({"bf": "0"} if plain else {})}
         v.codec_context.color_primaries, v.codec_context.color_trc, v.codec_context.colorspace, v.codec_context.color_range = tags
         for img in itertools.chain((first,), frames):
             f = av.VideoFrame.from_ndarray(img, format="rgb24")
@@ -244,24 +248,30 @@ def append(source, part, sound: tuple[np.ndarray, int] | None = None) -> io.Byte
                     q.stream = oa
                     dst.mux(q)
                     coming = next(waiting, None)
-            end = Fraction(0)
+            end, last = Fraction(0), None  # where the video's picture ends, and when its last packet is stored
             for p in src.demux(*streams):  # the video's packets, picture and sound, as they are
                 if p.dts is None:
                     continue
+                if p.stream is sv:
+                    last = Fraction(p.dts) * p.time_base
                 if p.stream is sv and p.pts is not None:
                     end = max(end, Fraction(p.pts + (p.duration or 0)) * p.time_base)
                 if not kept and p.stream is sv:
                     heard(Fraction(p.dts) * p.time_base)
                 p.stream = streams[p.stream]
                 dst.mux(p)
-            origin = None
+            origin = late = None
             for p in _packets(add, pv):  # then the part's, from where the video ends
                 tb = p.time_base
                 if origin is None:
                     origin = Fraction(p.pts if p.pts is not None else p.dts) * tb
+                    # a part that is stored from before the moment it shows, after a video stored to its very end: put
+                    # as much later as it takes to come after the video's last packet (a frame or two, held)
+                    first = Fraction(p.dts) * tb - origin + end
+                    late = max(Fraction(0), last + tb - first) if last is not None else Fraction(0)
                 if p.pts is not None:
-                    p.pts = round((Fraction(p.pts) * tb - origin + end) / tb)
-                p.dts = round((Fraction(p.dts) * tb - origin + end) / tb)
+                    p.pts = round((Fraction(p.pts) * tb - origin + end + late) / tb)
+                p.dts = round((Fraction(p.dts) * tb - origin + end + late) / tb)
                 if inband and p.is_keyframe:
                     q = av.Packet(inband + bytes(p))
                     q.pts, q.dts, q.duration, q.time_base, q.is_keyframe = p.pts, p.dts, p.duration, p.time_base, True

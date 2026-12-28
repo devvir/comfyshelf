@@ -2,6 +2,22 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- The page's code could not be fetched (the server is restarting after an update, or away): said, and tried again.
+     Kept for use without a connection, this page opens even then, and must not sit on "Starting" for good.
+     (Listened for from here: the built page's script tag is written by the build, and loads from the head.) -->
+<script>
+addEventListener('error', function (e) {
+  var t = e.target;
+  if (!t || t.tagName !== 'SCRIPT' || t.type !== 'module' || window.comfyshelfTrying) return;
+  window.comfyshelfTrying = true;
+  var say = function () {
+    var p = document.querySelector('#root > p');
+    if (p) p.textContent = navigator.onLine ? 'ComfyShelf is not reachable. Trying again…' : 'This device is offline. Trying again…';
+  };
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', say); else say();
+  setTimeout(function () { location.reload(); }, 5000);
+}, true);
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0e1014">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -11,6 +27,8 @@
 <link rel="icon" href="/icons/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <title>ComfyShelf</title>
+<!-- before the page's own styles: no white edge around what is shown meanwhile -->
+<style>html, body { margin: 0; background: #0e1014; }</style>
 </head>
 <body>
 <!-- what is seen until the page's code has run (a development server builds it on the first visit, which can take a minute): never a blank page -->
