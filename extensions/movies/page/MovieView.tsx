@@ -4,7 +4,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { asked, Button, errorText, Hint, Needs, panel, QueueButton, Resizer, TabView, TextField, toast, useNeeds, type Need, type Queued } from 'comfyshelf';
 import { Brief } from './Brief';
-import { Cast } from './Cast';
+import { ALL } from './kinds';
+import { Members } from './Members';
 import { makerOf, nameOf, readyWay, useChoices, useMovie, type Writing } from './movies';
 import { People } from './People';
 import { Scenes } from './Scenes';
@@ -44,6 +45,7 @@ function Written({ w, movie, home, open }: { w: Writing; movie: Movie; home: () 
   const says = w.failed ? <span className="bad">Not saved. {w.failed}</span> : movie.error ? <span className="bad">{movie.error}</span>
     : movie.joining ? 'The scenes are being joined'
     : wrong ? wrong : !movie.scenes.length ? '' : movie.scenes.length < 2 ? 'Joined from two scenes on' : n ? '' : movie.scenes.some(x => x.state !== 'done') ? 'Being made' : 'Made';
+  const there = new Set(movie.scenes.flatMap(x => x.who));
   return <TabView flush tools={<Bar home={home} open={open} />} strip={<div className={s.own}>
     <TextField className={s.title} size="xs" value={draft.title} onChange={v => change({ title: v })} placeholder="Untitled movie" aria-label="Title" />
     <span className={s.status} data-status>{says}</span>
@@ -55,7 +57,7 @@ function Written({ w, movie, home, open }: { w: Writing; movie: Movie; home: () 
     <QueueButton label={n ? `Queue ${n}` : 'Queue'} busy={busy} disabled={!n || missing || movie.asks.some(a => a.what !== 'review')} onQueue={f => void make(f)} />
   </div>}>
     <div className={s.fits}><div ref={page} className={s.page} data-alone={!split || undefined} style={{ '--story': `${share}%` } as React.CSSProperties}>
-      <div className={s.side}><People movie={movie} /><Brief w={w} onMore={() => setSettings(true)} /><Cast w={w} there={new Set(movie.scenes.flatMap(x => x.who))} /></div>
+      <div className={s.side}><People movie={movie} /><Brief w={w} onMore={() => setSettings(true)} />{ALL.map(kind => <Members key={kind} w={w} kind={kind} there={there} />)}</div>
       <Story w={w} />
       {split && <Resizer className={s.divider} label="Resize the story" sign={1} reset={innerWidth * STORY / 100} get={() => page.current?.querySelector<HTMLElement>('[data-story]')?.offsetWidth ?? 0}
         set={px => { const whole = page.current?.offsetWidth; if (whole) setShare(Math.max(15, Math.min(65, px / whole * 100))); }} />}

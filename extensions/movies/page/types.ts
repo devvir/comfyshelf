@@ -1,7 +1,10 @@
 // A movie as the server says it (server/routes.py).
 import type { Box } from 'comfyshelf';
 
-export interface Member { name: string; also: string[]; what: string; look: string; voice: string; picture: number | null;
+import type { Is } from './kinds';
+
+/** kind: somebody of the cast, a place or a thing (the server says it for a movie written before they were told apart). */
+export interface Member { kind: Is; name: string; also: string[]; what: string; look: string; voice: string; picture: number | null;
   /** Cut out of the picture, so what is behind them there is not used. '': yes, but for a place. */
   cut: string;
   /** The part of the picture that is them: left, top, width, height, as shares of it. None: all of it. */

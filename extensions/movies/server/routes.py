@@ -16,6 +16,7 @@ router = APIRouter(dependencies=[may.anyone])
 class Member(BaseModel):
     name: str = Field("", max_length=60)
     also: list[str] = []            # other names for them in the story
+    kind: str = Field("", pattern="^(person|place|thing|)$")  # of the cast, a place, or a thing (script.kind_of); "": told by what it is, as before they were told apart
     what: str = Field("", max_length=30)
     look: str = Field("", max_length=400)
     voice: str = Field("", max_length=200)
@@ -140,7 +141,7 @@ def _shown(id: int) -> dict:
     ready = len(told) > 1 and all(s["state"] == "done" and not s["stale"] for s in told)
     return {"id": m["id"], "rev": m["rev"], "title": m["title"], "story": m["story"], "look": m["look"], "language": m["language"], "path": m["path"], "settings": json.loads(m["settings"]),
             "music": bool(m["music"]), "keep": bool(m["keep"]), "longest": m["longest"], "brief": {**Brief().model_dump(), **of["brief"]}, "official": of["official"], "every": script.kind_says(of),
-            "cast": [{**x, **_face(x, here.get(x.get("picture")))} for x in of["cast"]], "scenes": out, "video": _video(here.get(m["video"])), "error": m["error"], "note": m["note"],
+            "cast": [{**x, "kind": script.kind_of(x), **_face(x, here.get(x.get("picture")))} for x in of["cast"]], "scenes": out, "video": _video(here.get(m["video"])), "error": m["error"], "note": m["note"],
             "maker": maker.id, "cuts": cuts, "uses": sorted(set(uses)) or [m["path"]] if m["path"] else [], "asks": writer.asks(m["id"]), "review": json.loads(m["review"]) if m["review"] else None,
             "unknown": [{"id": i, "thumb": library.url("thumb", here[i]), "file": library.url("file", here[i])} for i in here if i in asked and i != m["video"]],
             "back": next((v["why"] for v in movies.versions(m["id"])), None),

@@ -54,11 +54,21 @@ def places(told: list[str]) -> list[str]:
     return out
 
 
+THINGS = re.compile(r"\b(?:thing|object|car|bicycle|bike|letter|ring|bag|book|phone|objeto|cosa|coche|carta|anillo)\b", re.I)
+
+
+def kind_of(member: dict) -> str:
+    """What a member is: "person" (somebody of the cast, an animal too), "place" or "thing". Said with it (its list in
+    the movie's page); for a movie written before they were told apart, by the word for what it is."""
+    said, what = member.get("kind") or "", member.get("what") or ""
+    return said if said in ("person", "place", "thing") else "place" if PLACES.search(what) else "thing" if THINGS.search(what) else "person"
+
+
 def alone(member: dict) -> bool:
     """Whether somebody is cut out of their picture, so what is behind them there does not come into the scene. A place is
     its whole picture. cut: said by hand, "yes" or "no"."""
     said = member.get("cut") or ""
-    return said == "yes" or said != "no" and not PLACES.search(member.get("what") or "")
+    return said == "yes" or said != "no" and kind_of(member) != "place"
 
 
 def _names(member: dict) -> list[str]:

@@ -18,7 +18,8 @@ You need to know nothing about film to use it. If you do know, everything it wri
 1. Open **Movies** with its icon at the top right, and press **New movie**. You can also select pictures in the gallery
    and choose **Convert to video** > **Movie...** in the menu of one of them.
 2. Choose the **Type** of movie, its **Look** and its **Length**. All of them can be left as they are.
-3. Add the **cast**: a picture, a name and one word for what it is, such as *Paula, woman* or *the cafe, place*.
+3. Add the **cast**: a picture, a name and one word for what each is, such as *Paula, woman*. Add the **places** the
+   same way, such as *the cafe*.
 4. Write the **story**, in any language, and press **Write the movie**. With no story in mind, press **Surprise me**.
 5. Read the scenes, change what you like, and press **Queue**.
 
@@ -46,7 +47,17 @@ thick brush strokes*.
 **More...** opens the rest of the settings. Among them are the pace, how much may be added to your story, the language
 people speak, and the shape of the picture.
 
-## The cast
+## The cast, the places and the things
+
+A movie has three lists, each with its own **Add...** button:
+
+| List | What goes in it |
+|---|---|
+| Cast | Who is in the story: people and animals |
+| Places | Where the story happens |
+| Things | What must look the same in every scene, such as a car or a ring |
+
+**Add...** offers three ways: from pictures, from a picture created from your words, or with no picture at all.
 
 Use names. "Paula looks at George, and George pretends not to notice" is all you write. The video model has never heard
 of Paula, so ComfyShelf tells it "the woman in picture 1" wherever you say her name, and gives it her picture.
@@ -64,12 +75,12 @@ Movies keeps the pictures of its casts apart from the gallery. The window that c
 
 ### Creating a picture
 
-**Create a picture...** under the cast opens New task for a picture made from your words: a place, a person or a
+**Add...** > **Create a picture...** opens New task for a picture made from your words: a place, a person or a
 thing. Describe it, choose the model, and queue as many takes as you like. For a place, say that it is empty, so
 nobody of the picture turns up in every scene.
 
 What is made goes to Movies' pictures, not to the gallery. Choose it under **Movies** in the window that chooses
-pictures, and give it a name and a word for what it is, such as *the cafe, place*.
+pictures, and give it a name and a word for what it is, such as *the cafe, room*.
 
 | In the cast | What it is |
 |---|---|
@@ -103,7 +114,8 @@ When a picture has more than one person in it, drag a box around each in the win
 is somebody of the cast, and the model is given only that part. With no box, the whole picture is used. The picture in
 the gallery is not changed.
 
-Places and things can be in the cast too. A place with a picture looks the same in every scene.
+A place with a picture looks the same in every scene. A place keeps its whole picture. The cast and things are cut
+out of theirs.
 
 Names are found as you write them, with their capitals. A name inside quotes is somebody being talked about, so "Where is
 Paula?" does not bring Paula into the scene.

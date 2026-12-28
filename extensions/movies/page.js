@@ -10,26 +10,71 @@ var require__given_comfyshelf = /* @__PURE__ */ __commonJSMin(((exports, module)
 var require__given_react = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	module.exports = window.ComfyShelf.React;
 }));
-// ../extensions/movies/page/draft.ts
+// ../extensions/movies/page/kinds.ts
 var import__given_comfyshelf = require__given_comfyshelf();
 var import__given_react = require__given_react();
+var KINDS = {
+	person: {
+		title: "Cast",
+		hint: "Who is in the story: people and animals, by the names the story gives them.",
+		one: "Person",
+		nobody: "somebody",
+		what: [
+			"woman",
+			"man",
+			"girl",
+			"boy",
+			"person",
+			"dog",
+			"cat"
+		],
+		asked: "Who is in the picture?",
+		add: "Add to the cast"
+	},
+	place: {
+		title: "Places",
+		hint: "Where the story happens. A place with a picture looks the same in every scene.",
+		one: "Place",
+		nobody: "a place",
+		what: [
+			"room",
+			"kitchen",
+			"hallway",
+			"cafe",
+			"street",
+			"house",
+			"garden",
+			"beach"
+		],
+		asked: "Which place is in the picture?",
+		add: "Add to the places"
+	},
+	thing: {
+		title: "Things",
+		hint: "What must look the same in every scene: a car, a letter, a ring.",
+		one: "Thing",
+		nobody: "a thing",
+		what: [
+			"car",
+			"bicycle",
+			"letter",
+			"ring",
+			"bag",
+			"object"
+		],
+		asked: "What is in the picture?",
+		add: "Add to the things"
+	}
+};
+var ALL = [
+	"person",
+	"place",
+	"thing"
+];
+// ../extensions/movies/page/draft.ts
 var made$1 = 0;
 var key = () => `new-${++made$1}`;
 /** What somebody or something can be, offered as the word is typed. */
-var WHAT = [
-	"woman",
-	"man",
-	"girl",
-	"boy",
-	"person",
-	"dog",
-	"cat",
-	"place",
-	"room",
-	"street",
-	"car",
-	"object"
-];
 var newShot = (text = "") => ({
 	text,
 	seconds: null,
@@ -46,6 +91,7 @@ var newScene = (place = "") => ({
 	shots: [newShot()]
 });
 var newMember = (x = {}) => ({
+	kind: "person",
 	name: "",
 	also: [],
 	what: "",
@@ -137,6 +183,7 @@ function castOf(base, mine, theirs) {
 			file: 0
 		}) ? [] : [m];
 		return [{
+			kind: three(b.kind, m.kind, t.kind),
 			name: m.name,
 			also: three(b.also, m.also, t.also),
 			what: three(b.what, m.what, t.what),
@@ -245,9 +292,9 @@ function renamed(d, was, now) {
 		}))
 	};
 }
-/** The cast with who was taken from pictures (Cut.tsx): somebody of it as they are now, the others added. Somebody left
-*  without a name gets one of their own: Person 3. */
-function taken(d, all) {
+/** The cast, the places or the things with what was taken from pictures (Cut.tsx): one of them as it is now, the others
+*  added as that kind. One left without a name gets one of its own: Person 3, Place 2. */
+function taken(d, all, kind = "person") {
 	let next = d;
 	for (const t of all) {
 		const look = {
@@ -269,14 +316,16 @@ function taken(d, all) {
 				} : m)
 			};
 		} else {
-			let n = next.cast.length + 1;
-			while (next.cast.some((m) => m.name === `Person ${n}`)) n++;
+			const one = KINDS[kind].one;
+			let n = next.cast.filter((m) => m.kind === kind).length + 1;
+			while (next.cast.some((m) => m.name === `${one} ${n}`)) n++;
 			next = {
 				...next,
 				cast: [...next.cast, newMember({
 					...look,
-					name: t.name || `Person ${n}`,
-					what: t.what || (t.name ? "" : "person")
+					kind,
+					name: t.name || `${one} ${n}`,
+					what: t.what || (t.name || kind !== "person" ? "" : "person")
 				})]
 			};
 		}
@@ -1737,13 +1786,13 @@ var row = (x = {}) => ({
 	box: null,
 	...x
 });
-function Cut({ pictures, member, onDone, onClose }) {
+function Cut({ pictures, member, kind, onDone, onClose }) {
 	const [all, setAll] = (0, import__given_react.useState)(() => pictures.map((picture, i) => ({
 		picture,
 		rows: [row(i === 0 && member ? member : {})]
 	})));
 	const [k, setK] = (0, import__given_react.useState)(0), [active, setActive] = (0, import__given_react.useState)(null);
-	const { picture, rows } = all[k], last = k === all.length - 1, named = (r, i) => r.name.trim() || `Person ${i + 1}`;
+	const { picture, rows } = all[k], last = k === all.length - 1, of = KINDS[kind], named = (r, i) => r.name.trim() || `${of.one} ${i + 1}`;
 	const setRows = (f) => setAll((was) => was.map((x, i) => i === k ? {
 		...x,
 		rows: f(x.rows)
@@ -1786,7 +1835,7 @@ function Cut({ pictures, member, onDone, onClose }) {
 		opened: true,
 		onClose,
 		size: 980,
-		title: member?.name ? `Picture of ${member.name}` : "Who is in the picture?",
+		title: member?.name ? `Picture of ${member.name}` : of.asked,
 		subtitle: all.length > 1 ? `${k + 1} of ${all.length}` : void 0,
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.DialogBody, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			className: Movie_module_default.cut,
@@ -1824,10 +1873,10 @@ function Cut({ pictures, member, onDone, onClose }) {
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Suggest, {
 							size: "xs",
-							data: WHAT,
+							data: of.what,
 							value: r.what,
 							onChange: (v) => set(r.key, { what: v }),
-							placeholder: "woman",
+							placeholder: of.what[0],
 							"aria-label": `What ${named(r, i)} is`
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.IconButton, {
@@ -1869,7 +1918,7 @@ function Cut({ pictures, member, onDone, onClose }) {
 						box: r.box,
 						picture: x.picture
 					})))),
-					children: member ? "Done" : "Add to the cast"
+					children: member ? "Done" : of.add
 				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
 					tone: "primary",
 					onClick: () => setK(k + 1),
@@ -1879,9 +1928,9 @@ function Cut({ pictures, member, onDone, onClose }) {
 		})] })
 	});
 }
-// ../extensions/movies/page/Cast.tsx
-function Cast({ w, there }) {
-	const { draft, change } = w, [open, setOpen] = (0, import__given_react.useState)(null), cast = draft.cast;
+// ../extensions/movies/page/Members.tsx
+function Members({ w, kind, there }) {
+	const { draft, change } = w, [open, setOpen] = (0, import__given_react.useState)(null), cast = draft.cast, of = KINDS[kind];
 	const set = (i, x) => change((d) => ({
 		...d,
 		cast: d.cast.map((m, k) => k === i ? {
@@ -1906,7 +1955,7 @@ function Cast({ w, there }) {
 			}]
 		});
 		const [c] = await (0, import__given_comfyshelf.pick)({
-			title: `Choose a picture of ${m.name || "them"}`,
+			title: `Choose a picture of ${m.name || of.nobody}`,
 			kind: "images",
 			own: OWN,
 			many: false
@@ -1918,7 +1967,7 @@ function Cast({ w, there }) {
 	};
 	const add = async () => {
 		const cards = await (0, import__given_comfyshelf.pick)({
-			title: "Add to the cast",
+			title: of.add,
 			kind: "images",
 			own: OWN,
 			many: true
@@ -1930,21 +1979,47 @@ function Cast({ w, there }) {
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
 		className: Movie_module_default.part,
 		children: [
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("header", {
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", {
 				className: Movie_module_default.head,
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", { children: "Cast" })
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", { children: of.title }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: Movie_module_default.space }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
+						size: "compact-xs",
+						"aria-label": of.add,
+						onClick: (e) => (0, import__given_comfyshelf.showMenuAt)(e.currentTarget, [
+							{
+								label: "From pictures...",
+								run: () => void add()
+							},
+							{
+								label: "Create a picture...",
+								title: "Drawn from your words, and kept with the pictures of Movies",
+								run: () => (0, import__given_comfyshelf.makeOwnPicture)(OWN)
+							},
+							{
+								label: "Without a picture",
+								run: () => change((d) => ({
+									...d,
+									cast: [...d.cast, newMember({ kind })]
+								}))
+							}
+						]),
+						children: "Add..."
+					})
+				]
 			}),
-			!cast.length && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Hint, { children: "People, places and things, by the names the story gives them." }),
+			!cast.some((m) => m.kind === kind) && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Hint, { children: of.hint }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", {
 				className: Movie_module_default.cast,
-				children: cast.map((m, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
+				children: cast.map((m, i) => m.kind !== kind ? null : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
 					className: Movie_module_default.member,
 					"data-member": m.name,
 					children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Clickable, {
 							className: Movie_module_default.face,
 							title: m.picture != null ? "Cut out or change the picture" : "Choose a picture",
-							"aria-label": `Picture of ${m.name || "somebody"}`,
+							"aria-label": `Picture of ${m.name || of.nobody}`,
 							onClick: () => void picture(i),
 							children: m.thumb ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
 								src: m.thumb,
@@ -1970,15 +2045,15 @@ function Cast({ w, there }) {
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Suggest, {
 							size: "xs",
 							className: Movie_module_default.what,
-							data: WHAT,
+							data: of.what,
 							value: m.what,
 							onChange: (v) => set(i, { what: v }),
-							placeholder: "woman",
+							placeholder: of.what[0],
 							"aria-label": `What ${m.name || "it"} is`
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.IconButton, {
 							icon: "settings",
-							label: `Look and voice of ${m.name || "somebody"}`,
+							label: `${kind === "person" ? "Look and voice" : "Look"} of ${m.name || of.nobody}`,
 							size: 26,
 							iconSize: 15,
 							"data-on": !!(m.look || m.voice || m.also.length) || void 0,
@@ -1986,7 +2061,7 @@ function Cast({ w, there }) {
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.IconButton, {
 							icon: "trash",
-							label: `Remove ${m.name || "somebody"}`,
+							label: `Remove ${m.name || of.nobody}`,
 							size: 26,
 							iconSize: 15,
 							onClick: () => change((d) => ({
@@ -2001,31 +2076,8 @@ function Cast({ w, there }) {
 					]
 				}, i))
 			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.Group, {
-				gap: 6,
-				children: [
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
-						size: "compact-sm",
-						onClick: () => void add(),
-						children: "Add from pictures..."
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
-						size: "compact-sm",
-						title: "A place, a person or a thing drawn from your words",
-						onClick: () => (0, import__given_comfyshelf.makeOwnPicture)(OWN),
-						children: "Create a picture..."
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
-						size: "compact-sm",
-						onClick: () => change((d) => ({
-							...d,
-							cast: [...d.cast, newMember()]
-						})),
-						children: "Add without a picture"
-					})
-				]
-			}),
 			cutting && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Cut, {
+				kind,
 				pictures: cutting.pictures,
 				member: cutting.at != null ? {
 					at: cutting.at,
@@ -2033,19 +2085,19 @@ function Cast({ w, there }) {
 				} : void 0,
 				onClose: () => setCutting(null),
 				onDone: (all) => {
-					change((d) => taken(d, all));
+					change((d) => taken(d, all, kind));
 					setCutting(null);
 				}
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Dialog, {
 				opened: !!shown,
 				onClose: () => setOpen(null),
-				title: shown?.name || "Look and voice",
+				title: shown?.name || (kind === "person" ? "Look and voice" : "Look"),
 				size: 520,
 				children: shown && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.DialogBody, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.FormGrid, { children: [
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
 						label: "Other names",
-						tip: "What else the story calls them, such as the waitress. Each means the same person.",
+						tip: kind === "person" ? "What else the story calls them, such as the waitress. Each means the same person." : "What else the story calls it. Each means the same one.",
 						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.TagsField, {
 							value: shown.also,
 							onChange: (v) => set(open, { also: v }),
@@ -2054,17 +2106,17 @@ function Cast({ w, there }) {
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
 						label: "Look",
-						tip: "How they look, for somebody without a picture: a tall man in a grey suit. It is said in every scene they are in. With a picture, the picture is what counts.",
+						tip: kind === "person" ? "How they look, for somebody without a picture: a tall man in a grey suit. It is said in every scene they are in. With a picture, the picture is what counts." : "How it looks, without a picture. It is said in every scene it is in. With a picture, the picture is what counts.",
 						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.TextArea, {
 							minRows: 2,
 							maxRows: 6,
 							value: shown.look,
 							onChange: (v) => set(open, { look: v }),
-							placeholder: "a tall man in a grey suit",
+							placeholder: LOOKS[kind],
 							"aria-label": "Look"
 						})
 					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
+					kind === "person" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
 						label: "Voice",
 						tip: "How they sound when they speak. It is said in every scene they speak in, so the voice changes less from one scene to the next.",
 						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.TextField, {
@@ -2076,9 +2128,9 @@ function Cast({ w, there }) {
 					}),
 					shown.picture != null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
 						label: "Background",
-						tip: "What is behind somebody in their picture can turn up in the scene. Cut out: only they are taken from it. By default everybody is cut out, and a place stays whole.",
+						tip: "What is behind somebody in their picture can turn up in the scene. Cut out: only they are taken from the picture. The cast and things are cut out unless you say otherwise. A place keeps its whole picture.",
 						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Dropdown, {
-							auto: "Cut out, but for a place",
+							auto: kind === "place" ? "Keep the whole picture" : "Cut out",
 							value: shown.cut,
 							onChange: (v) => set(open, { cut: v }),
 							data: [{
@@ -2104,6 +2156,11 @@ function Cast({ w, there }) {
 		]
 	});
 }
+var LOOKS = {
+	person: "a tall man in a grey suit",
+	place: "a narrow hallway with green tiles",
+	thing: "an old red bicycle"
+};
 /** A name, changed everywhere once it is whole: not at each letter. */
 function NameField({ value, bad, onCommit }) {
 	const [typed, setTyped] = (0, import__given_react.useState)(null);
@@ -3096,6 +3153,7 @@ function Written({ w, movie, home, open }) {
 		className: "bad",
 		children: movie.error
 	}) : movie.joining ? "The scenes are being joined" : wrong ? wrong : !movie.scenes.length ? "" : movie.scenes.length < 2 ? "Joined from two scenes on" : n ? "" : movie.scenes.some((x) => x.state !== "done") ? "Being made" : "Made";
+	const there = new Set(movie.scenes.flatMap((x) => x.who));
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.TabView, {
 		flush: true,
 		tools: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Bar, {
@@ -3160,10 +3218,11 @@ function Written({ w, movie, home, open }) {
 								w,
 								onMore: () => setSettings(true)
 							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Cast, {
+							ALL.map((kind) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Members, {
 								w,
-								there: new Set(movie.scenes.flatMap((x) => x.who))
-							})
+								kind,
+								there
+							}, kind))
 						]
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Story, { w }),

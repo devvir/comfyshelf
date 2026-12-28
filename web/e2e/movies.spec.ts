@@ -209,7 +209,8 @@ test('two people cut out of one picture: a box dragged around each, and only tha
   const m = await (await request.post('/api/x/movies/movies', { data: { title: 'Two of them' } })).json();
   try {
     await page.goto(`/#tab=movies%2F${m.id}`);
-    await page.getByRole('button', { name: 'Add from pictures...' }).click();
+    await page.getByRole('button', { name: 'Add to the cast' }).click();
+    await page.getByRole('menuitem', { name: 'From pictures...' }).click();
     const picker = page.getByRole('dialog', { name: 'Add to the cast' });
     await picker.locator('button[aria-pressed]').first().click();
     await picker.getByRole('button', { name: 'Add', exact: true }).click();
@@ -545,7 +546,8 @@ test('Movies keeps pictures of its own: one from the device never goes to the ga
   const before = await total(), had = (await mine()).map(x => x.id);
   try {
     await page.goto(`/#tab=movies%2F${m.id}`);
-    await page.getByRole('button', { name: 'Add from pictures...' }).click();
+    await page.getByRole('button', { name: 'Add to the cast' }).click();
+    await page.getByRole('menuitem', { name: 'From pictures...' }).click();
     const picker = page.getByRole('dialog', { name: 'Add to the cast' }), from = picker.getByRole('radiogroup', { name: 'Pictures of' });
     await expect(from).toBeVisible();
     // a picture of this test's own: drawn by the page, so no other test's file is the same
@@ -596,7 +598,8 @@ test('a picture created for Movies: New task from words, and what is made is kep
   try {
     await request.post('/api/test/engine?paused=false&seconds=0.1');
     await page.goto(`/#tab=movies%2F${m.id}`);
-    await page.getByRole('button', { name: 'Create a picture...' }).click();
+    await page.getByRole('button', { name: 'Add to the places' }).click();
+    await page.getByRole('menuitem', { name: 'Create a picture...' }).click();
     const task = page.getByRole('dialog', { name: /New task/ });
     await expect(task.getByText('a picture for Movies')).toBeVisible();
     await expect(task.getByText('The pictures are made for Movies. They are kept there, not in the gallery.')).toBeVisible();
@@ -608,7 +611,8 @@ test('a picture created for Movies: New task from words, and what is made is kep
     await expect.poll(total, { timeout: 15_000 }).toBe(before);  // made, and not the gallery's
     // and it is there to choose, under Movies
     await task.getByRole('button', { name: 'Close' }).click();
-    await page.getByRole('button', { name: 'Add from pictures...' }).click();
+    await page.getByRole('button', { name: 'Add to the cast' }).click();
+    await page.getByRole('menuitem', { name: 'From pictures...' }).click();
     const picker = page.getByRole('dialog', { name: 'Add to the cast' });
     await expect(picker.getByRole('radiogroup', { name: 'Pictures of' }).getByRole('radio', { name: 'Movies' })).toBeChecked();
     await expect(picker.locator('button[aria-pressed]').first()).toBeVisible();

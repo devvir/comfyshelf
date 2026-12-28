@@ -1,4 +1,5 @@
 // A movie's script as it is being written on the page: plain functions, no server.
+import { KINDS, type Is } from './kinds';
 import type { Brief, Member, Movie, Shot } from './types';
 
 /** key: this page's own name for it, which stays while it is moved, saved and given its id. */
@@ -11,10 +12,9 @@ export interface Draft {
 let made = 0;
 const key = () => `new-${++made}`;
 /** What somebody or something can be, offered as the word is typed. */
-export const WHAT = ['woman', 'man', 'girl', 'boy', 'person', 'dog', 'cat', 'place', 'room', 'street', 'car', 'object'];
 export const newShot = (text = ''): Shot => ({ text, seconds: null, fixed: false });
 export const newScene = (place = ''): DraftScene => ({ key: key(), place, about: '', around: '', seconds: null, still: null, own: null, shots: [newShot()] });
-export const newMember = (x: Partial<Member> = {}): Member => ({ name: '', also: [], what: '', look: '', voice: '', picture: null, cut: '', box: null, ...x });
+export const newMember = (x: Partial<Member> = {}): Member => ({ kind: 'person', name: '', also: [], what: '', look: '', voice: '', picture: null, cut: '', box: null, ...x });
 
 const shotOf = ({ lasts: _l, ...x }: Shot): Shot => x;
 /** The server's movie as it is written on. had: the draft there was, whose names for the scenes stay (what is being typed in
@@ -50,7 +50,7 @@ function castOf(base: Member[], mine: Member[], theirs: Member[]): Member[] {
     const b = by(base, m.name), t = by(theirs, m.name);
     if (!b) return [m];
     if (!t) return same({ ...m, thumb: 0, file: 0 }, { ...b, thumb: 0, file: 0 }) ? [] : [m];
-    return [{ name: m.name, also: three(b.also, m.also, t.also), what: three(b.what, m.what, t.what), look: three(b.look, m.look, t.look), voice: three(b.voice, m.voice, t.voice), cut: three(b.cut, m.cut, t.cut),
+    return [{ kind: three(b.kind, m.kind, t.kind), name: m.name, also: three(b.also, m.also, t.also), what: three(b.what, m.what, t.what), look: three(b.look, m.look, t.look), voice: three(b.voice, m.voice, t.voice), cut: three(b.cut, m.cut, t.cut),
       ...(same([b.picture, b.box], [m.picture, m.box]) ? { picture: t.picture, box: t.box, thumb: t.thumb, file: t.file } : { picture: m.picture, box: m.box, thumb: m.thumb, file: m.file }) }];
   }), ...theirs.filter(x => !known.has(x.name))];
 }
@@ -99,9 +99,9 @@ export function renamed(d: Draft, was: string, now: string): Draft {
   return { ...d, look: put(d.look), story: put(d.story), scenes: d.scenes.map(s => ({ ...s, place: put(s.place), shots: s.shots.map(x => ({ ...x, text: put(x.text) })) })) };
 }
 
-/** The cast with who was taken from pictures (Cut.tsx): somebody of it as they are now, the others added. Somebody left
- *  without a name gets one of their own: Person 3. */
-export function taken(d: Draft, all: { at: number | null; name: string; what: string; box: Member['box']; picture: { id: number; thumb: string | null; file: string } }[]): Draft {
+/** The cast, the places or the things with what was taken from pictures (Cut.tsx): one of them as it is now, the others
+ *  added as that kind. One left without a name gets one of its own: Person 3, Place 2. */
+export function taken(d: Draft, all: { at: number | null; name: string; what: string; box: Member['box']; picture: { id: number; thumb: string | null; file: string } }[], kind: Is = 'person'): Draft {
   let next = d;
   for (const t of all) {
     const look = { picture: t.picture.id, box: t.box, thumb: faceOf(t.picture, t.box), file: t.picture.file };
@@ -110,9 +110,10 @@ export function taken(d: Draft, all: { at: number | null; name: string; what: st
       const name = t.name || was.name;
       next = { ...renamed(next, was.name, name), cast: next.cast.map((m, i) => i === t.at ? { ...m, ...look, name, what: t.what } : m) };
     } else {
-      let n = next.cast.length + 1;
-      while (next.cast.some(m => m.name === `Person ${n}`)) n++;
-      next = { ...next, cast: [...next.cast, newMember({ ...look, name: t.name || `Person ${n}`, what: t.what || (t.name ? '' : 'person') })] };
+      const one = KINDS[kind].one;
+      let n = next.cast.filter(m => m.kind === kind).length + 1;
+      while (next.cast.some(m => m.name === `${one} ${n}`)) n++;
+      next = { ...next, cast: [...next.cast, newMember({ ...look, kind, name: t.name || `${one} ${n}`, what: t.what || (t.name || kind !== 'person' ? '' : 'person') })] };
     }
   }
   return next;

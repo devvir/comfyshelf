@@ -325,3 +325,14 @@ def test_a_place_that_only_points_at_the_scene_before_is_that_scenes_place():
     told = ["The cafe, at dusk", "The same cafe, an hour later", "Same place, at night", "A street", "", "Same place"]
     assert s.places(told) == told  # what adds something is left as written; with no place before it, as written too
     assert s.places(["Same place"]) == ["Same place"] and s.places([]) == []
+
+
+def test_the_cast_places_and_things_are_told_apart():
+    """A hallway is not somebody of the cast. What a member is, is said with it (its list in the movie's page). A movie
+    written before they were told apart says it by the word for what it is, as it always did."""
+    assert script.kind_of({"kind": "place", "what": "woman"}) == "place"       # said: that counts
+    assert script.kind_of({"what": "hallway"}) == "place" and script.kind_of({"what": "car"}) == "thing"
+    assert script.kind_of({"what": "woman"}) == "person" and script.kind_of({"what": ""}) == "person" and script.kind_of({"kind": "", "what": "dog"}) == "person"
+    # a place keeps its whole picture, whatever it is called; the cast and things are cut out of theirs
+    assert not script.alone({"kind": "place", "what": "the old one"}) and script.alone({"kind": "thing", "what": "red"}) and script.alone({"kind": "person", "what": "room service"})
+    assert script.alone({"kind": "place", "cut": "yes"}) and not script.alone({"kind": "person", "cut": "no"})  # said by hand
