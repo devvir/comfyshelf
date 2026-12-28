@@ -367,9 +367,10 @@ def test_a_story_is_planned_then_each_scene_is_written_on_its_own(app, writes):
     assert "Write scene 2: The cafe, at the door | John enters." in writes.told(1) and "1. The cafe, at dusk | Paula looks" in writes.told(1)
     # in the queue they are the movie's, not seven jobs called "Prompt helper", and wait in the order of the scenes
     from app import db
-    ids = [a["id"] for a in m["asks"]]
-    line = [db.connect().execute("SELECT q.task, q.position, q.state FROM prompt_rewrites p JOIN queue q ON q.id = p.job WHERE p.id = ?", (i,)).fetchone() for i in ids]
-    assert [r["task"] for r in line] == ["Movie · Scene", "Movie · Scene"] and (line[0]["position"] < line[1]["position"] or line[0]["state"] != "waiting")  # (the first before the second, unless it is being written already)
+    # (each is asked to come after the one before it: writing.ask's after. Where they stand is the queue's to test: here
+    # another test's engine may have taken the first already)
+    tasks = [db.connect().execute("SELECT q.task FROM prompt_rewrites p JOIN queue q ON q.id = p.job WHERE p.id = ?", (a["id"],)).fetchone()[0] for a in m["asks"]]
+    assert tasks == ["Movie · Scene", "Movie · Scene"]
     # what is changed by hand while they come stays
     m = _save(c, m, look="black and white")
     m = writes.answer(m, "AROUND: two waiters pass\nSHOT 4s | wide shot | Paula looks at George. | cups\nSHOT 3s | close-up, push in | George looks away.", "SHOT 5s | medium shot, low angle | John enters.")

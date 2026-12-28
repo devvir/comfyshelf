@@ -252,3 +252,18 @@ def test_the_prompt_helper_offers_the_writers_and_a_rewrite_is_written_by_the_on
         assert _done(r.json()["id"])["result"] == "Two teachers meet." and cloud.asked[-1][1]["model"] == "small-one"
         assert c.post("/api/prompting/rewrite", json={"text": "a red car", "writer": "cloud:not-offered"}).status_code == 422  # a name alone sends nothing
         assert c.post(f"/api/prompting/rewrite/{r.json()['id']}/stop").json() == {"ok": True}
+
+
+def test_rewrites_asked_one_after_another_wait_in_that_order_under_the_name_given(tmp_path):
+    """An extension asks for several at once (a movie's scenes). Each went to the front of the queue, so the last was
+    written first, and all were called "Prompt helper"."""
+    from app import jobqueue, users
+    c = db.connect()
+    style = prompting.split_style(2)
+    one = prompting.submit(c, users.profile_id(), "scene one", style, task="Movie · Scene")
+    two = prompting.submit(c, users.profile_id(), "scene two", style, task="Movie · Scene", after=one["job"])
+    rows = {r["id"]: r for r in c.execute("SELECT id, position, task, state FROM queue WHERE id IN (?, ?)", (one["job"], two["job"]))}
+    assert rows[one["job"]]["task"] == rows[two["job"]]["task"] == "Movie · Scene"
+    assert rows[one["job"]]["state"] != jobqueue.JOB.WAITING or rows[one["job"]]["position"] < rows[two["job"]]["position"]
+    c.execute("DELETE FROM queue WHERE id IN (?, ?)", (one["job"], two["job"]))
+    c.commit()
