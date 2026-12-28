@@ -9,9 +9,19 @@ order: 10
 **New task** queues new images and videos. The **+** beside ComfyShelf's name starts one from nothing, in a step or two:
 
 1. Choose what it starts **From** and what it goes **To**. **Text** needs only a prompt. For **Image or video**, upload
-   a file. ComfyShelf sees which of the two it is, and adds it to your gallery. A video can only become another video.
+   a file. ComfyShelf sees which of the two it is. A video can only become another video. An extension can add to
+   **To**: with the 3D models extension, an image can become a **3D model**.
 2. For a file, choose what to do with it, such as change it with a prompt, enhance it, or extend a video. This step is
    skipped when there is only one choice.
+
+An image you upload here is for this task. It does not go to your gallery. What is made from it keeps it, under
+**Started from** in the side panel. The image does go to the gallery in three cases:
+
+- You tick **Also keep the image in the gallery**.
+- You choose to enhance the image itself. The enhanced image is then in the gallery, with the original kept behind it.
+- The file is a video. A video is always added to the gallery.
+
+An uploaded image that no task was started from is deleted after a week.
 
 New task then opens for that kind of job. It offers every model that can do it, whatever its family, and picking a
 model brings the workflow that suits it. It starts on a model you have. When you have none, it offers the files to

@@ -12,6 +12,9 @@ export interface PageKind {
   /** How a file of this kind is shown in the side panel and over the whole screen, in place of the picture or the
    *  player. file: its address. Without one, its thumbnail is shown. */
   View?: ComponentType<{ file: string; thumb: string; alt: string; full: boolean }>;
+  /** What New task opens with to make one of them, by what it is made from: { image: 'kind:i2m' }. The top bar's New
+   *  task then offers the kind under "To", for those. */
+  from?: Partial<Record<'text' | 'image' | 'video', string>>;
 }
 
 const OWN: PageKind[] = [

@@ -13,7 +13,7 @@ router = APIRouter(dependencies=[may.member])
 
 
 def _owner(owner: str) -> str:
-    if owner not in {x.id for x in extensions.known()}:
+    if owner not in owned.CORE and owner not in {x.id for x in extensions.known()}:
         raise HTTPException(404, "There is no such extension.")
     return owner
 

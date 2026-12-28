@@ -13,7 +13,11 @@ This is the **3D models** extension. It is switched on and off under **Settings 
 
 ## Making a model from a picture
 
-1. Right-click a picture in the gallery and choose **Make a 3D model...**. **New task** opens.
+1. Start in one of two ways. **New task** opens either way.
+   - A picture that is not in the gallery: press the **+** beside ComfyShelf's name, choose **From: Image or video**
+     and **To: 3D model**, upload the picture, and press **Continue**. The picture does not go to the gallery. The
+     model keeps it.
+   - A picture in the gallery: right-click it and choose **Make a 3D model...**.
 2. If the window lists missing files, press **Download all** and wait for the downloads to end.
 3. Press **Queue**.
 

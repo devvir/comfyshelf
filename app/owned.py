@@ -18,6 +18,10 @@ from . import events, whole
 from .states import IMG
 
 
+TASKS = "tasks"  # the owner of pictures brought from a device for one task (the top bar's New task): what is made keeps them as what it started from
+CORE = (TASKS,)  # owners that are ComfyShelf's own, not an extension's
+
+
 class NotKept(ValueError):
     """Why a picture was not kept, as a sentence."""
 
@@ -144,3 +148,22 @@ def drop(c: sqlite3.Connection, profile: int, owner: str, iid: int) -> bool:
     return True
 
 
+
+
+KEPT_FOR = 7 * 86400  # seconds a picture brought for one task is kept: long enough to queue it again from the window
+
+
+def spent(c: sqlite3.Connection, now: float | None = None) -> int:
+    """Pictures brought for one task (TASKS) that no task needs any more, let go: brought more than a week ago, and
+    not a picture a waiting or running job was given. What was made from one keeps its own copy, as what it started
+    from (artifacts.keep_input). How many went."""
+    from .states import ACTIVE, sql_in
+    now, gone = now or time.time(), 0
+    rows = c.execute(f"SELECT id, path, profile FROM images WHERE owner = ? AND missing = {IMG.OWNED} AND first_seen < ?", (TASKS, now - KEPT_FOR)).fetchall()
+    if not rows:
+        return 0
+    given = " ".join(r[0] or "" for r in c.execute(f"SELECT inputs FROM queue WHERE state IN {sql_in(ACTIVE)} AND inputs IS NOT NULL"))
+    for r in rows:
+        if Path(r["path"]).name not in given:
+            gone += drop(c, r["profile"], TASKS, r["id"])
+    return gone

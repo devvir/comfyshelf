@@ -28,7 +28,8 @@ var kinds = [{
 	one: "3D model",
 	ext: [".glb"],
 	mark: "3D",
-	View
+	View,
+	from: { image: "kind:i2m" }
 }];
 var imageMenu = [{
 	id: "model3d",

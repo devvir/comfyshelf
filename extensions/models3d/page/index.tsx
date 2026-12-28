@@ -11,7 +11,7 @@ function View(p: { file: string; thumb: string; alt: string; full: boolean }) {
   return <Suspense fallback={still}><Turned {...p} /></Suspense>;
 }
 
-export const kinds: PageKind[] = [{ id: KIND, one: '3D model', ext: ['.glb'], mark: '3D', View }];
+export const kinds: PageKind[] = [{ id: KIND, one: '3D model', ext: ['.glb'], mark: '3D', View, from: { image: 'kind:i2m' } }];
 
 export const imageMenu: ImageAction[] = [
   { id: 'model3d', label: 'Make a 3D model of it', order: 58,

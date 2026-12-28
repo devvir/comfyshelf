@@ -1,21 +1,31 @@
 // A new task from the top bar, in at most two steps before the usual New task. First, from what (words, or a file of
-// yours: the file says whether it is an image or a video) and to what (an image or a video; a video stays a video).
-// Then, for a file that several things can be done with, which one: the image menu's own list (gallery/actions,
-// workOn). New task opens for that kind alone (workflow "kind:..."), and the model picked there decides the rest.
+// yours: the file says whether it is an image or a video) and to what (an image, a video, or a kind an extension adds:
+// a 3D model; a video stays a video). Then, for a file that several things can be done with, which one: the image
+// menu's own list (gallery/actions, workOn). New task opens for that kind alone (workflow "kind:..."), and the model
+// picked there decides the rest.
+//
+// An image brought here is for this task: it is kept apart from the gallery (adding/own.ts), and what is made keeps
+// it as what it started from. It goes to the gallery when the person says so, or chooses to work on the image
+// itself (an enhancement's result takes its place there).
 import { useRef, useState } from 'react';
-import type { ImageDetail } from '../../api/types';
+import type { Card, ImageDetail } from '../../api/types';
 import { client, ok } from '../../api/client';
 import { isVideo } from '../../lib/format';
+import { kinds, type PageKind } from '../../lib/kinds';
 import { useSession } from '../../store/session';
-import { Button, Dialog, FormGrid, FormRow, Group, Hint, ProgressBar, Segmented, toastError, type MenuEntry } from '../../ui';
+import { Button, Dialog, FormGrid, FormRow, Group, Hint, ProgressBar, Segmented, toastError, Check, type MenuEntry } from '../../ui';
 import { ACCEPT, addOne } from '../adding/adding';
+import { dropOwn, keepOwn, TASKS } from '../adding/own';
 import { applicable } from '../apply/applying';
 import { newTask, workOn } from '../gallery/actions';
 import s from './CreateWindow.module.css';
 
 type From = 'text' | 'file';
-type To = 'image' | 'video';
-type Choice = { label: string; run: () => void };
+type To = string;  // 'image', 'video', or the id of a kind an extension adds
+type Choice = { label: string; run: () => void | Promise<void> };
+type Source = Card | ImageDetail;
+const PICTURE = /\.(png|jpe?g|webp|bmp|tiff?|gif)$/i;
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const PLAIN = { shiftKey: false, ctrlKey: false, metaKey: false };
 
 /** What a menu's entries offer, in groups: its own, then each submenu's under its name (Extend: LTX). */
@@ -23,44 +33,68 @@ const grouped = (group: string, list: MenuEntry[]) => [{ group, items: only(list
   ...list.flatMap(e => typeof e === 'object' && 'sub' in e ? [{ group: `${group}: ${e.label}`, items: only(e.sub) }] : [])];
 const only = (list: MenuEntry[]): Choice[] => list.flatMap(e => typeof e === 'object' && 'run' in e && !e.disabled ? [{ label: e.label, run: () => e.run(PLAIN) }] : []);
 
-/** What can be made of a file, by group: what the image menu offers for it that ends in that kind of file. */
-function choicesFor(it: ImageDetail, to: To): { group: string; items: Choice[] }[] {
+/** What can be made of a file, by group: what the image menu offers for it that ends in that kind of file. made: the
+ *  kind an extension adds, when that is what is asked for. */
+function choicesFor(it: Source, to: To, made?: PageKind): { group: string; items: Choice[] }[] {
+  const video = isVideo(it.path), kind = made?.from?.[video ? 'video' : 'image'];
+  if (made) return kind ? [{ group: 'New', items: [{ label: `${cap(made.one)} of this ${video ? 'video' : 'image'}...`, run: () => newTask(it, [it], kind) }] }] : [];
   const { extend, enhance } = workOn(it, [it]);
-  const groups = isVideo(it.path) ? [...grouped('Extend', extend), { group: 'Enhance', items: only(enhance) }]
+  const groups = video ? [...grouped('Extend', extend), { group: 'Enhance', items: only(enhance) }]
     : to === 'video' ? [{ group: 'New', items: [{ label: 'A video that starts from this image...', run: () => newTask(it, [it], 'kind:i2v') }] }]
     : [{ group: 'New', items: [{ label: 'Change the image with a prompt...', run: () => newTask(it, [it], 'kind:i2i') },
-        ...(it.has_meta && it.prompt_hash ? [{ label: 'New task from its settings...', run: () => newTask(it) }] : [])] },
+        ...('has_meta' in it && it.has_meta && it.prompt_hash ? [{ label: 'New task from its settings...', run: () => newTask(it) }] : [])] },
       { group: 'Enhance', items: only(enhance) }];
   return groups.filter(g => g.items.length);
 }
 
 function Steps({ close }: { close: () => void }) {
   const [from, setFrom] = useState<From>('text'), [to, setTo] = useState<To>('image');
-  const [it, setIt] = useState<ImageDetail | null>(null), [adding, setAdding] = useState<string | null>(null);  // the file, once it is in the gallery; its name on its way
+  const [it, setIt] = useState<Source | null>(null), [adding, setAdding] = useState<string | null>(null);  // the file, once the server has it; its name on its way
+  const [keep, setKeep] = useState(false), file = useRef<File | null>(null), own = useRef<number | null>(null);  // keep: the image goes to the gallery. own: it was kept apart, under this id
+  const more = kinds.use().filter(k => k.from), made = more.find(k => k.id === to);
   const [pick, setPick] = useState<{ group: string; items: Choice[] }[] | null>(null);  // the second step
   const input = useRef<HTMLInputElement>(null), turn = useRef(0);
   const video = !!it && isVideo(it.path);
 
-  const take = async (f: File | undefined) => {
+  const inGallery = async (f: File) => {
+    const id = await addOne(f);
+    const [d] = await Promise.all([ok(client.GET('/api/images/{iid}', { params: { path: { iid: id } } })), applicable()]);
+    return d;
+  };
+  const take = async (f: File | undefined, toGallery = keep) => {
     if (!f) return;
-    const mine = ++turn.current;  // another file chosen meanwhile: this one is only added to the gallery
+    const mine = ++turn.current;  // another file chosen meanwhile: this one is only kept
+    if (own.current != null) { void dropOwn(TASKS, own.current); own.current = null; }  // the one before, kept apart for a task that was not begun
+    file.current = f;
     setFrom('file'); setIt(null); setAdding(f.name);
     try {
-      const id = await addOne(f);
-      const [d] = await Promise.all([ok(client.GET('/api/images/{iid}', { params: { path: { iid: id } } })), applicable()]);
+      const apart = !toGallery && PICTURE.test(f.name);  // (a video is worked on where it is: it goes to the gallery)
+      const d = apart ? (await Promise.all([keepOwn(TASKS, f), applicable()]))[0] : await inGallery(f);
       if (mine !== turn.current) return;
+      own.current = apart ? d.id : null;
       setIt(d);
-      if (isVideo(d.path)) setTo('video');
+      if (isVideo(d.path)) setTo(t => more.find(k => k.id === t)?.from?.video ? t : 'video');
     } catch (e) { if (mine === turn.current) toastError(e); }
     if (mine === turn.current) setAdding(null);
   };
-  const go = (c: Choice) => { close(); c.run(); };
+  /** A choice that works on the image itself (an enhancement): the image goes to the gallery first, where its
+   *  result takes its place. */
+  const onItself = (label: string): Choice => ({ label, run: async () => {
+    try {
+      const d = await inGallery(file.current!);
+      if (own.current != null) { void dropOwn(TASKS, own.current); own.current = null; }
+      await choicesFor(d, to).flatMap(g => g.items).find(c => c.label === label)?.run();
+    } catch (e) { toastError(e); }
+  } });
+  const choices = (x: Source) => choicesFor(x, to, made).map(g => own.current != null && g.group !== 'New' ? { ...g, items: g.items.map(c => onItself(c.label)) } : g);
+  const go = (c: Choice) => { own.current = null; close(); void c.run(); };  // (the task has the image now: it is not dropped)
   const next = () => {
-    if (from === 'text') { close(); useSession.getState().set({ gen: to === 'image' ? {} : { workflow: 'kind:t2v' } }); return; }
-    const groups = choicesFor(it!, to), all = groups.flatMap(g => g.items);
+    if (from === 'text') { close(); useSession.getState().set({ gen: made?.from?.text ? { workflow: made.from.text } : to === 'image' ? {} : { workflow: 'kind:t2v' } }); return; }
+    const groups = choices(it!), all = groups.flatMap(g => g.items);
     if (all.length === 1) go(all[0]); else setPick(groups);
   };
 
+  const can = (k: PageKind) => from === 'text' ? !!k.from?.text : it ? !!k.from?.[video ? 'video' : 'image'] : !!(k.from?.image || k.from?.video);
   if (pick) return <div className={s.body}>
     {!pick.length && <Hint>Nothing here works on this {video ? 'video' : 'image'} yet. The templates that do need the engine to be running.</Hint>}
     {pick.map(g => <section key={g.group}><h3 className={s.group}>{g.group}</h3>
@@ -71,14 +105,17 @@ function Steps({ close }: { close: () => void }) {
     onDragOver={e => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); }}
     onDrop={e => { if (e.dataTransfer.files.length) { e.preventDefault(); void take(e.dataTransfer.files[0]); } }}>
     <FormGrid>
-      <FormRow label="From"><Segmented aria-label="From" value={from} onChange={v => setFrom(v as From)} data={[['text', 'Text'], ['file', 'Image or video']]} /></FormRow>
+      <FormRow label="From"><Segmented aria-label="From" value={from} onChange={v => { setFrom(v as From); if (v === 'text' && made && !made.from?.text) setTo('image'); }} data={[['text', 'Text'], ['file', 'Image or video']]} /></FormRow>
       <FormRow label="To"><Segmented aria-label="To" value={to} onChange={v => setTo(v as To)}
-        data={[{ value: 'image', label: 'Image', disabled: from === 'file' && video }, { value: 'video', label: 'Video' }]} /></FormRow>
+        data={[{ value: 'image', label: 'Image', disabled: from === 'file' && video }, { value: 'video', label: 'Video' },
+          ...more.map(k => ({ value: k.id, label: cap(k.one), disabled: !can(k) }))]} /></FormRow>
     </FormGrid>
     <div className={s.file} data-on={from === 'file' || undefined} inert={from !== 'file'}>
-      {it ? <img src={it.thumb} alt={video ? 'Your video' : 'Your image'} /> : adding ? <div className={s.wait}><Hint>Adding {adding}…</Hint><ProgressBar w={160} value={100} animated /></div> : <Hint>The file is added to your gallery.</Hint>}
+      {it ? <img src={it.thumb} alt={video ? 'Your video' : 'Your image'} /> : adding ? <div className={s.wait}><Hint>Adding {adding}…</Hint><ProgressBar w={160} value={100} animated /></div> : <Hint>{keep ? 'The file is added to your gallery.' : 'An image is used for this task only, and kept with what is made from it. A video is added to your gallery.'}</Hint>}
       <Button onClick={() => input.current?.click()} disabled={!!adding}>{it ? 'Upload another...' : 'Upload...'}</Button>
       <input ref={input} type="file" hidden accept={ACCEPT} aria-label="Image or video" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void take(f); }} />
+      <Check label="Also keep the image in the gallery" checked={keep} disabled={!!adding || video}
+        onChange={v => { setKeep(v); if (file.current && it && !video) void take(file.current, v); }} />
     </div>
     <Group justify="flex-end" mt="md"><Button onClick={close}>Cancel</Button>
       <Button tone="primary" disabled={from === 'file' && !it} onClick={next}>Continue</Button></Group>

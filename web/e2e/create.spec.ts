@@ -29,12 +29,15 @@ test('from text: straight to New task, for an image or for a video', async ({ pa
 });
 
 test('from a file: uploaded, then what to do with it; the same choices as its menu', async ({ page, request }) => {
+  const total = async () => (await (await request.get('/api/images?meta=all&limit=1')).json()).total as number;
+  const before = await total();
   const win = await start(page);
   await expect(win.getByRole('button', { name: 'Upload...' })).toBeHidden();
   await option(win, 'Image or video').click();
   await expect(win.getByRole('button', { name: 'Continue' })).toBeDisabled();
   await win.getByLabel('Image or video', { exact: true }).last().setInputFiles({ name: 'beach.jpg', mimeType: 'image/jpeg', buffer: await photo(page) });
   await expect(win.getByRole('img', { name: 'Your image' })).toBeVisible({ timeout: 20_000 });
+  expect(await total()).toBe(before);  // brought for this task: not the gallery's
   await win.getByRole('button', { name: 'Continue' }).click();
   await expect(win.getByRole('button', { name: 'Restore photograph...' })).toBeVisible();
   await win.getByRole('button', { name: 'Back' }).click();
@@ -55,6 +58,35 @@ test('from a file: uploaded, then what to do with it; the same choices as its me
   await video.getByRole('button', { name: 'Continue' }).click();
   await asked;
   expect(id).toBeGreaterThan(0);
+  expect(await total()).toBe(before);  // neither image went to the gallery
+});
+
+test('an image brought for a task goes to the gallery when asked, or when the image itself is worked on', async ({ page, request }) => {
+  const total = async () => (await (await request.get('/api/images?meta=all&limit=1')).json()).total as number;
+  const before = await total();
+  const win = await start(page);
+  await option(win, 'Image or video').click();
+  await win.getByLabel('Image or video', { exact: true }).last().setInputFiles({ name: 'old.jpg', mimeType: 'image/jpeg', buffer: await photo(page) });
+  await expect(win.getByRole('img', { name: 'Your image' })).toBeVisible({ timeout: 20_000 });
+  expect(await total()).toBe(before);
+  await win.getByRole('checkbox', { name: 'Also keep the image in the gallery' }).check();
+  await expect.poll(total, { timeout: 20_000 }).toBe(before + 1);
+  await expect(win.getByRole('img', { name: 'Your image' })).toBeVisible();
+});
+
+test('what an extension adds is under To: a 3D model of an image, not of words', async ({ page, request }) => {
+  const total = async () => (await (await request.get('/api/images?meta=all&limit=1')).json()).total as number;
+  const before = await total();
+  const win = await start(page);
+  await expect(win.getByRole('radio', { name: '3D model', exact: true })).toBeDisabled();  // from words: no template makes one
+  await option(win, 'Image or video').click();
+  await option(win, '3D model').click();
+  await win.getByLabel('Image or video', { exact: true }).last().setInputFiles({ name: 'chair.jpg', mimeType: 'image/jpeg', buffer: await photo(page) });
+  await expect(win.getByRole('img', { name: 'Your image' })).toBeVisible({ timeout: 20_000 });
+  const asked = page.waitForRequest(r => r.url().includes('/api/gen/template') && r.url().includes('kind%3Ai2m'));
+  await win.getByRole('button', { name: 'Continue' }).click();
+  await asked;
+  expect(await total()).toBe(before);  // the image is for the model: it is kept with it, not in the gallery
 });
 
 test('a video uploaded can only become a video, and offers what works on videos', async ({ page }) => {

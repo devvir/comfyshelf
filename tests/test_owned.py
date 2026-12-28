@@ -134,3 +134,28 @@ def test_a_quick_jobs_picture_that_is_there_before_it_is_said_whose_it_is_is_tak
         assert len(mine) == 1 and mine[0]["sha256"] == sha
         assert con.execute("SELECT 1 FROM images WHERE id = ?", (iid,)).fetchone() is None  # not the gallery's
         assert pictures.drop("movies", mine[0]["id"])
+
+
+def test_a_picture_brought_for_one_task_is_kept_apart_from_the_gallery_and_let_go_once_no_task_needs_it():
+    """The top bar's New task: an image from the device is for that task. It never shows in the gallery, New task
+    reads it like any picture, and a week later it goes, unless a job that still waits was given it."""
+    from app import web
+    with TestClient(web.app) as c:
+        before = c.get("/api/images", params={"meta": "all"}).json()["total"]
+        r = c.post(f"/api/owned/{owned.TASKS}", params={"name": "old car.jpg"}, content=_picture((200, 30, 30)))
+        assert r.status_code == 200, r.text
+        iid = r.json()["id"]
+        assert c.get("/api/images", params={"meta": "all"}).json()["total"] == before
+        assert c.post("/api/owned/nobody", params={"name": "a.jpg"}, content=_picture()).status_code == 404  # an owner that is neither ComfyShelf's nor an extension
+        d = db.connect()
+        path = d.execute("SELECT path FROM images WHERE id = ?", (iid,)).fetchone()["path"]
+        assert owned.spent(d) == 0  # just brought
+        week = time.time() + owned.KEPT_FOR + 60
+        d.execute("INSERT INTO queue (id, position, state, graph, created_at, inputs) VALUES ('waits', 1, 'waiting', '{}', 0, ?)", (f'[["{path}", "x.png"]]',))
+        d.commit()
+        assert owned.spent(d, week) == 0  # a job in line was given it
+        d.execute("DELETE FROM queue WHERE id = 'waits'")
+        d.commit()
+        assert owned.spent(d, week) == 1 and d.execute("SELECT 1 FROM images WHERE id = ?", (iid,)).fetchone() is None
+        from pathlib import Path
+        assert not Path(path).exists()

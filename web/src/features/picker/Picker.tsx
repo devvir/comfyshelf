@@ -9,6 +9,7 @@ import { kindOf } from '../../lib/format';
 import { ask, Button, Clickable, Dialog, Group, Hint, IconButton, Segmented, TextField, toastError, useDebouncedValue } from '../../ui';
 import { useLookOnly } from '../access/AccessGate';
 import { ACCEPT, addOne } from '../adding/adding';
+import { keepOwn } from '../adding/own';
 import { kinds } from '../../lib/kinds';
 import { usePicking } from './picking';
 import s from './Picker.module.css';
@@ -16,13 +17,6 @@ import s from './Picker.module.css';
 type Kind = 'videos' | 'images' | 'all';
 
 type Card = GalleryCard & { owned?: boolean };  // owned: one of the asking extension's own pictures
-
-async function keepOwn(owner: string, f: File): Promise<Card> {
-  const r = await fetch(`/api/owned/${encodeURIComponent(owner)}?${new URLSearchParams({ name: f.name })}`, { method: 'POST', body: f, headers: { 'content-type': f.type || 'application/octet-stream' } });
-  const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(typeof body.detail === 'string' ? body.detail : `${r.status} ${r.statusText}`);
-  return body as Card;
-}
 
 export function Picker() {
   const req = usePicking(x => x.request);
