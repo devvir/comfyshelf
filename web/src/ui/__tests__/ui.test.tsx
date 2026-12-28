@@ -22,6 +22,18 @@ function render(ui: React.ReactNode) {
 const frame = () => act(() => new Promise(r => requestAnimationFrame(() => r(null))));
 
 describe('Dropdown', () => {
+  it('under a finger, a short list is chosen from and brings up no keyboard; a list long enough to narrow still takes typing', () => {
+    const was = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ ...was(q), matches: q.includes('pointer: coarse') })) as typeof window.matchMedia;
+    try {
+      const short = render(<Dropdown searchable value="a" onChange={() => {}} data={['a', 'b']} aria-label="short" />);
+      expect(short.querySelector('input[aria-label="short"]')!.getAttribute('inputmode')).toBe('none');
+      const long = render(<Dropdown value="m0" onChange={() => {}} data={Array.from({ length: 400 }, (_, i) => `m${i}`)} aria-label="long" />);
+      expect(long.querySelector('input[aria-label="long"]')!.getAttribute('inputmode')).toBeNull();
+    } finally { window.matchMedia = was; }
+    const mouse = render(<Dropdown searchable value="a" onChange={() => {}} data={['a', 'b']} aria-label="mouse" />);
+    expect(mouse.querySelector('input[aria-label="mouse"]')!.getAttribute('inputmode')).toBeNull();
+  });
   it('selects its text on click when searchable, so typing replaces it', async () => {
     const el = render(<Dropdown searchable value="juggernautXL" onChange={() => {}} data={['juggernautXL', 'sdxl_base']} aria-label="m" />);
     const input = el.querySelector('input[aria-label="m"]') as HTMLInputElement;

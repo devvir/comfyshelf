@@ -43,6 +43,7 @@ In the side panel:
 - Double tap the picture to show it alone on the whole screen, without buttons or details. Pinching in at its
   natural size does the same. Swiping still moves between images, and a tap brings the details back.
 - In full screen, a tap hides the buttons, and another tap brings them back.
+- A list to choose from opens without the keyboard. Only a list of more than 300 entries takes typing, to narrow it.
 
 Zoomed in, a finger moves the picture. Keep going past its edge and the next image comes in, at its whole size. The
 **More actions** button beside Close holds everything a right click on the picture offers.

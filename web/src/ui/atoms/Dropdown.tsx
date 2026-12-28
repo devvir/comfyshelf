@@ -12,6 +12,7 @@
 // onChange may return a promise: the new value shows at once, with a spinner, until it is done (pending.ts).
 import { useMemo, useState } from 'react';
 import { Loader, Select, type ComboboxData, type ComboboxItem, type OptionsFilter, type SelectProps } from '@mantine/core';
+import { isTouch } from '../phone';
 import { usePending } from './pending';
 import s from './Dropdown.module.css';
 
@@ -73,6 +74,9 @@ export function Dropdown({ value: given, onChange, data, auto, searchable, busy:
     classNames={{ dropdown: s.list, option: s.option, ...(p.classNames as object) }}
     comboboxProps={{ position: 'bottom-start', ...p.comboboxProps }}
     renderOption={p.renderOption ?? (({ option, checked }) => <span className={s.name} data-on={checked || undefined} title={option.label}>{option.label}</span>)}
+    // a finger on a short list is choosing, not typing: the keyboard stays away (it covered the list it was meant to
+    // narrow, and resized the window under it). A list long enough to need narrowing still takes typing
+    inputMode={isTouch() && !many ? 'none' : p.inputMode}
     selectFirstOptionOnChange={searchable || many}
     onChange={v => { if (v != null) change(v === AUTO ? '' : v); else if (p.clearable) change(''); }}
     onFocus={e => { if (searchable || many) selectAll(e.currentTarget); p.onFocus?.(e); }}
