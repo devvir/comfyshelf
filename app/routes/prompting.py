@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import PlainTextResponse
 
 from .. import comfy, context, db, may, media, prompting, users
+from ..prompting import servers
 from .. import schemas as S
 
 router = APIRouter(dependencies=[may.anyone])
@@ -38,6 +39,7 @@ def helper():
     learned = c.execute("SELECT COUNT(*) FROM prompt_rewrites WHERE profile = ? AND final IS NOT NULL", (users.profile_id(),)).fetchone()[0]
     return {"styles": [{"id": s.id, "label": s.label, "about": s.for_, "families": list(s.families)} for s in prompting.styles().values()],
             "model": {"name": prompting.MODEL, "here": _here(), "url": prompting.MODEL_URL, "folder": prompting.MODEL_FOLDER},
+            "writers": [{"file": m["file"], "label": m["label"], "cloud": bool(m.get("cloud"))} for m in servers.models()],
             "vision": _vision(), "learned": learned}
 
 
@@ -64,15 +66,30 @@ def describe(body: S.DescribeBody):
 
 @router.post("/api/prompting/rewrite", response_model=S.PromptRewrite, dependencies=[may.adds])
 def rewrite(body: S.RewriteBody):
-    """A rewrite queued at the front of the queue: read it back with GET (prompt.rewritten says when it is there)."""
-    if not _here():
+    """A rewrite queued at the front of the queue, or asked of the writer the person chose (a language model server,
+    a cloud service): read it back with GET (prompt.rewritten says when it is there)."""
+    by = {}
+    if body.writer:  # only one that is offered now: a name alone never sends a text anywhere
+        if body.writer not in {m["file"] for m in servers.models()}:
+            raise HTTPException(422, "That language model is no longer offered. Choose another.")
+        by = {"model": (body.writer, servers.TYPE)}
+    elif not _here():
         raise HTTPException(422, f"The prompt helper needs the model {prompting.MODEL}. Download it from the prompt helper.")
     if body.parts:  # a story split into numbered parts, for a video made a part at a time
         return prompting.submit(db.connect(), users.profile_id(), body.text.strip(), prompting.split_style(body.parts),
-                                max_tokens=min(4096, 150 + 90 * body.parts))
+                                max_tokens=min(4096, 150 + 90 * body.parts), **by)
     all_ = prompting.styles()
     style = all_.get(body.style or "") or prompting.style_for(body.family)
-    return prompting.submit(db.connect(), users.profile_id(), body.text.strip(), style)
+    return prompting.submit(db.connect(), users.profile_id(), body.text.strip(), style, **by)
+
+
+@router.post("/api/prompting/rewrite/{rid}/stop", response_model=S.Ok, dependencies=[may.adds])
+def stop(rid: int):
+    """One a server or a cloud service is writing, stopped (one the engine writes is a job: cancelled in the queue)."""
+    if prompting.get(db.connect(), users.profile_id(), rid) is None:
+        raise HTTPException(404, "There is no such rewrite.")
+    servers.stop(rid)
+    return {"ok": True}
 
 
 @router.post("/api/prompting/rewrites", response_model=list[S.PromptRewrite], dependencies=[may.adds])

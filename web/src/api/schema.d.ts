@@ -3570,7 +3570,8 @@ export interface paths {
         put?: never;
         /**
          * Rewrite
-         * @description A rewrite queued at the front of the queue: read it back with GET (prompt.rewritten says when it is there).
+         * @description A rewrite queued at the front of the queue, or asked of the writer the person chose (a language model server,
+         *     a cloud service): read it back with GET (prompt.rewritten says when it is there).
          */
         post: operations["rewrite_api_prompting_rewrite_post"];
         delete?: never;
@@ -3590,6 +3591,26 @@ export interface paths {
         get: operations["read_api_prompting_rewrite__rid__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prompting/rewrite/{rid}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop
+         * @description One a server or a cloud service is writing, stopped (one the engine writes is a job: cancelled in the queue).
+         */
+        post: operations["stop_api_prompting_rewrite__rid__stop_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8264,6 +8285,11 @@ export interface components {
              */
             cut?: string;
             /**
+             * Kind
+             * @default
+             */
+            kind?: string;
+            /**
              * Look
              * @default
              */
@@ -9086,6 +9112,11 @@ export interface components {
             /** Styles */
             styles: components["schemas"]["PromptStyle"][];
             vision: components["schemas"]["PromptModel"];
+            /**
+             * Writers
+             * @default []
+             */
+            writers?: components["schemas"]["PromptWriter"][];
         };
         /** PromptItem */
         PromptItem: {
@@ -9183,6 +9214,18 @@ export interface components {
             families: string[];
             /** Id */
             id: string;
+            /** Label */
+            label: string;
+        };
+        /** PromptWriter */
+        PromptWriter: {
+            /**
+             * Cloud
+             * @default false
+             */
+            cloud?: boolean;
+            /** File */
+            file: string;
             /** Label */
             label: string;
         };
@@ -9512,6 +9555,11 @@ export interface components {
             style?: string | null;
             /** Text */
             text: string;
+            /**
+             * Writer
+             * @default
+             */
+            writer?: string;
         };
         /** RewritesBody */
         RewritesBody: {
@@ -16938,6 +16986,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PromptRewrite"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_api_prompting_rewrite__rid__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
                 };
             };
             /** @description Validation Error */

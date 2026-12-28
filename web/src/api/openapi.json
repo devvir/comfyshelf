@@ -9617,6 +9617,12 @@
       "title": "Cut",
       "type": "string"
      },
+     "kind": {
+      "default": "",
+      "pattern": "^(person|place|thing|)$",
+      "title": "Kind",
+      "type": "string"
+     },
      "look": {
       "default": "",
       "maxLength": 400,
@@ -11924,6 +11930,14 @@
      },
      "vision": {
       "$ref": "#/components/schemas/PromptModel"
+     },
+     "writers": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/PromptWriter"
+      },
+      "title": "Writers",
+      "type": "array"
      }
     },
     "required": [
@@ -12293,6 +12307,30 @@
      "families"
     ],
     "title": "PromptStyle",
+    "type": "object"
+   },
+   "PromptWriter": {
+    "additionalProperties": false,
+    "properties": {
+     "cloud": {
+      "default": false,
+      "title": "Cloud",
+      "type": "boolean"
+     },
+     "file": {
+      "title": "File",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file",
+     "label"
+    ],
+    "title": "PromptWriter",
     "type": "object"
    },
    "PromptWritten": {
@@ -13485,6 +13523,12 @@
       "maxLength": 4000,
       "minLength": 1,
       "title": "Text",
+      "type": "string"
+     },
+     "writer": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Writer",
       "type": "string"
      }
     },
@@ -26317,7 +26361,7 @@
   },
   "/api/prompting/rewrite": {
    "post": {
-    "description": "A rewrite queued at the front of the queue: read it back with GET (prompt.rewritten says when it is there).",
+    "description": "A rewrite queued at the front of the queue, or asked of the writer the person chose (a language model server,\na cloud service): read it back with GET (prompt.rewritten says when it is there).",
     "operationId": "rewrite_api_prompting_rewrite_post",
     "requestBody": {
      "content": {
@@ -26391,6 +26435,46 @@
      }
     },
     "summary": "Read"
+   }
+  },
+  "/api/prompting/rewrite/{rid}/stop": {
+   "post": {
+    "description": "One a server or a cloud service is writing, stopped (one the engine writes is a job: cancelled in the queue).",
+    "operationId": "stop_api_prompting_rewrite__rid__stop_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "rid",
+      "required": true,
+      "schema": {
+       "title": "Rid",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Stop"
    }
   },
   "/api/prompting/rewrite/{rid}/use": {

@@ -77,9 +77,9 @@ function Templates({ value: v, change, all, movie, w, leave }: Set_ & { leave: (
 function Written({ value: v, change, w, movie, leave }: Set_ & { leave: () => void }) {
   const b = v.brief, set = (x: Partial<Brief>) => change({ brief: { ...b, ...x } }), { data: writers } = useWriters(), [chosen, setChosen] = useState(chosenWriter), here = writers?.filter(x => x.here) ?? [];
   return <FormGrid>
-    <FormRow label="Language model" tip="The model that writes. Larger ones follow long instructions better. Those of a language model server, such as Ollama, are listed too."
+    <FormRow label="Language model" tip="The model that writes. Larger ones follow long instructions better. Those of a language model server, such as Ollama, are listed too. A cloud model answers without waiting for a card, and your story is sent to that service."
       action={<Button size="compact-xs" onClick={() => { leave(); openSettings('ComfyUI'); }}>Model settings...</Button>}>
-      <Dropdown data={here.map(x => ({ value: x.file, label: x.label }))} value={(here.find(x => x.file === chosen) ?? here[0])?.file ?? null} onChange={x => { setChosen(x); chooseWriter(x); }} placeholder="None is installed" aria-label="Language model" /></FormRow>
+      <Dropdown data={here.map(x => ({ value: x.file, label: x.label }))} value={(here.find(x => x.file === chosen) ?? here.find(x => !x.cloud))?.file ?? null} onChange={x => { setChosen(x); chooseWriter(x); }} placeholder="None is installed" aria-label="Language model" /></FormRow>
     <FormRow label="Pace" tip="How often it cuts. Custom: say it in your own words.">
       <Preset label="Pace" size="sm" none="Default of the type" options={PACES} value={b.pace} onChange={pace => set({ pace })} text={b.pace_text} onText={pace_text => set({ pace_text })} placeholder="Slow at first, frantic by the end" /></FormRow>
     <FormRow label="Changes to the story" tip="How much the language model may add to your story. A film shows things a story leaves out, such as how somebody gets there or what they say when they fall.">

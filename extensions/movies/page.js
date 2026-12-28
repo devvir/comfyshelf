@@ -1210,7 +1210,7 @@ function Written$1({ value: v, change, w, movie, leave }) {
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import__given_comfyshelf.FormGrid, { children: [
 		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.FormRow, {
 			label: "Language model",
-			tip: "The model that writes. Larger ones follow long instructions better. Those of a language model server, such as Ollama, are listed too.",
+			tip: "The model that writes. Larger ones follow long instructions better. Those of a language model server, such as Ollama, are listed too. A cloud model answers without waiting for a card, and your story is sent to that service.",
 			action: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import__given_comfyshelf.Button, {
 				size: "compact-xs",
 				onClick: () => {
@@ -1224,7 +1224,7 @@ function Written$1({ value: v, change, w, movie, leave }) {
 					value: x.file,
 					label: x.label
 				})),
-				value: (here.find((x) => x.file === chosen) ?? here[0])?.file ?? null,
+				value: (here.find((x) => x.file === chosen) ?? here.find((x) => !x.cloud))?.file ?? null,
 				onChange: (x) => {
 					setChosen(x);
 					chooseWriter(x);
@@ -2402,7 +2402,7 @@ var HERE = {
 };
 function Story({ w }) {
 	const { draft, change, movie } = w, { data: writers } = useWriters(), [chosen, setChosen] = (0, import__given_react.useState)(chosenWriter);
-	const here = writers?.filter((x) => x.here) ?? [], model = here.find((x) => x.file === chosen) ?? here[0], whole = wholeAsk(movie?.asks), mine = whole && HERE[whole.what] ? whole : void 0;
+	const here = writers?.filter((x) => x.here) ?? [], model = here.find((x) => x.file === chosen) ?? here.find((x) => !x.cloud), whole = wholeAsk(movie?.asks), mine = whole && HERE[whole.what] ? whole : void 0;
 	const told = !!draft.story.trim(), free = !!model && !movie?.asks.length;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
 		className: Movie_module_default.story,

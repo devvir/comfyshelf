@@ -28,7 +28,7 @@ def asks(id: int) -> list[dict]:
 
 def _model(wanted: str | None) -> dict:
     every = writing.models()
-    got = next((x for x in every if x["here"] and x["file"] == wanted), None) or next((x for x in every if x["here"]), None)
+    got = next((x for x in every if x["here"] and x["file"] == wanted), None) or next((x for x in every if x["here"] and not x.get("cloud")), None)  # (a cloud model writes only when it is chosen: a text never leaves by default)
     if got is None:
         raise Refused(f"Writing needs a language model, such as {every[0]['file']}.")
     return got

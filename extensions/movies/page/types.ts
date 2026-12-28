@@ -61,4 +61,5 @@ export interface Maker { id: string; label: string; tip: string; least: number; 
 export interface Choices { rules: string; kinds: Guide[]; styles: Guide[]; camera: Record<Filmed, Term[]>; makers: Maker[] }
 export interface Listed { id: number; title: string; scenes: number; done: number; changed_at: number; thumb: string | null; video: number | null }
 /** A language model that can write the scenes. */
-export interface Writer { file: string; label: string; url: string; folder: string; here: boolean; slow: boolean; size?: number }
+/** cloud: a service on the internet. It writes only when it is chosen. */
+export interface Writer { file: string; label: string; url: string; folder: string; here: boolean; slow: boolean; size?: number; cloud?: boolean }

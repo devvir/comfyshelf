@@ -23,6 +23,8 @@ export const useHelper = (on: boolean) => useQuery({ queryKey: [KEY], enabled: o
 export const styleFor = (h: Helper | undefined, family: string | null | undefined) =>
   h?.styles.find(s => family && s.families.includes(family))?.id ?? h?.styles.find(s => s.families.includes('*'))?.id ?? null;
 
+const WRITER = 'comfyshelf.prompting.writer', ENGINE = 'engine';
+
 function useRewrite(id: number | null) {
   useEvent('prompt.rewritten', e => { if (e.data?.id === id) void queryClient.invalidateQueries({ queryKey: [KEY, 'rewrite', id] }); });
   return useQuery({ queryKey: [KEY, 'rewrite', id], enabled: id != null,
@@ -39,6 +41,11 @@ export function RewriteWindow({ opened, text, family, picture, parts, onUse, onC
   const { data: helper } = useHelper(opened);
   const [words, setWords] = useState(text), [style, setStyle] = useState<string | null>(null);
   const [showTold, setShowTold] = useState(false);
+  // who writes: the engine's model unless the person chose another that is offered (a language model server's, a cloud
+  // service's). Kept for the next time on this device. A cloud model is never chosen for them.
+  const [kept, setKept] = useState(() => { try { return localStorage.getItem(WRITER) ?? ENGINE; } catch { return ENGINE; } });
+  const others = picture ? [] : helper?.writers ?? [], by = others.find(w => w.file === kept);
+  const choose = (v: string) => { setKept(v); try { localStorage.setItem(WRITER, v); } catch { /* not kept */ } };
   const [id, setId] = useState<number | null>(null), [edited, setEdited] = useState<string | null>(null);
   const { data: rw } = useRewrite(id);
   const chosen = style ?? styleFor(helper, family);
@@ -48,7 +55,7 @@ export function RewriteWindow({ opened, text, family, picture, parts, onUse, onC
   const ask = async () => {
     try {
       const r = picture ? await ok(client.POST('/api/prompting/describe', { body: { image_id: picture.id, video: picture.video } }))
-        : await ok(client.POST('/api/prompting/rewrite', { body: parts ? { text: words, parts } : { text: words, style: chosen } }));
+        : await ok(client.POST('/api/prompting/rewrite', { body: { text: words, ...(parts ? { parts } : { style: chosen }), ...(by ? { writer: by.file } : {}) } }));
       setEdited(null); setId(r.id);
     } catch (e) { toastError(e); }
   };
@@ -64,11 +71,12 @@ export function RewriteWindow({ opened, text, family, picture, parts, onUse, onC
   // closed before the language model answered: its job is cancelled, so it does not hold a card for nothing
   const close = () => {
     if (writing && rw?.job) void ok(client.POST('/api/queue/cancel', { body: { ids: [rw.job] } })).catch(() => {});
+    else if (writing && id != null) void ok(client.POST('/api/prompting/rewrite/{rid}/stop', { params: { path: { rid: id } } })).catch(() => {});
     onClose();
   };
   const m = picture ? helper?.vision : helper?.model;
   return <Dialog opened={opened} onClose={close} title={picture ? 'Describe the picture' : parts ? `Split the story into ${parts} parts` : 'Rewrite the prompt'} size={720} onTop>
-    {m && !m.here && <Notice tone="warn" title={picture ? 'No language model that can see is installed' : 'The language model is not installed'}>
+    {m && !m.here && !by && <Notice tone="warn" title={picture ? 'No language model that can see is installed' : 'The language model is not installed'}>
       {picture ? `Describing a picture needs ${m.name} in the ${m.folder} folder. LTX-2 uses the same file.`
         : `The prompt helper needs ${m.name} in the ${m.folder} folder. Z-Image uses the same file.`}
       <Group mt="xs"><Button size="xs" tone="primary" onClick={() => download(m.url, m.folder, m.name)}>Download</Button></Group>
@@ -84,8 +92,10 @@ export function RewriteWindow({ opened, text, family, picture, parts, onUse, onC
       <Group mt="sm" justify="space-between">
         <Group gap="xs">{parts ? <Hint>One part for each stretch of the video</Hint>
           : <Dropdown w={220} data={styles} value={chosen} onChange={v => setStyle(v)} aria-label="Style" />}
+          {others.length > 0 && <Dropdown w={260} value={by?.file ?? ENGINE} onChange={v => choose(v ?? ENGINE)} aria-label="Written by"
+            data={[{ value: ENGINE, label: 'On this machine, waits for a card' }, ...others.map(w => ({ value: w.file, label: w.label }))]} />}
           <Button size="compact-sm" title="What the language model is told" onClick={() => openTexts('prompting', parts ? 'prompting.tasks/parts' : `prompting.styles/${chosen}`)}>Instructions...</Button></Group>
-        <Button tone={rw?.result ? 'default' : 'primary'} loading={writing} disabled={!words.trim() || !m?.here} onClick={ask}>
+        <Button tone={rw?.result ? 'default' : 'primary'} loading={writing} disabled={!words.trim() || !(by || m?.here)} onClick={ask}>
           {parts ? (rw?.result ? 'Split again' : 'Split') : rw?.result ? 'Rewrite again' : 'Rewrite'}</Button>
       </Group>
     </>}

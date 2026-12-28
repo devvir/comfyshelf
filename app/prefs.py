@@ -237,6 +237,13 @@ class Writing(Section):  # language models that write (app/prompting/servers.py)
                           tip="The address of a language model server, such as Ollama, llama.cpp, LM Studio or vLLM. Its models are offered wherever a language model writes. "
                               "The address shown at first is where Ollama answers on this machine. What is written is sent to that server.")
     key: Text = S("", "Server key", "secret", "if it asks for one", needs=".server", tip="The key the language model server asks for. A server on your own machine rarely needs one.")
+    cloud: Bool = S(False, "Cloud language models", "bool", "text leaves this machine", ask="Anyone who chooses a cloud model sends the prompt or the story to that service. Offer cloud models?",
+                    tip="Offers a service's models wherever a language model writes. No card is waited for. Whoever chooses one sends the prompt or the story to that service, and nothing else. The models of this machine stay offered.")
+    cloud_server: ServerUrl = S("", "Cloud address", "text", "a service that answers as OpenAI's API does", needs=".cloud",
+                                tip="The address of the service, as the service gives it for OpenAI's API. Most end in /v1.")
+    cloud_key: Text = S("", "Cloud key", "secret", "", needs=".cloud", tip="The key the service gave you. Only ComfyShelf's server reads the key. The pages of other users never get it.")
+    cloud_models: Text = S("", "Cloud models", "text", "names, separated by commas", needs=".cloud",
+                           tip="Which of the service's models are offered, by the names the service uses. With none named, every model the service lists is offered, which can be hundreds.")
     temperature: float = S(0.4, "Temperature", "float", "0 = the same each time", ge=0, le=2, tip="How freely a language model chooses its words. Low values keep to the instructions. High values surprise more, and break the form of an answer more often.")
     top_p: float = S(0.9, "Top P", "float", "", ge=0.05, le=1, tip="Only the likeliest words are chosen from, until they add up to this share. Lower is safer and plainer.")
     top_k: int = S(40, "Top K", "int", "words", ge=1, le=1000, tip="How many of the likeliest words each word is chosen from. OpenAI's API has no such setting, so servers that use it ignore this.")

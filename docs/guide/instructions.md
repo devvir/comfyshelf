@@ -48,3 +48,30 @@ keeps everything asked for it, with the answers.
 
 **Settings** > **ComfyUI** > **Language models** has the address of a language model server, and how models write: the
 temperature, how long answers may get, whether they think first.
+
+## Who writes
+
+Three kinds of language model can write a prompt or a movie. Root decides which exist. Each person then chooses one
+where something is written, and the choice is kept on that device.
+
+| Model | Where it runs | What to weigh |
+|---|---|---|
+| ComfyShelf's own | On a card of this machine | Nothing leaves the machine. It waits until a card is free |
+| A language model server | On this machine or your network, such as Ollama | Nothing leaves your network. It does not wait for a card |
+| A cloud model | At a service on the internet | It answers at once. Your prompt or your story is sent to that service |
+
+A cloud model says so in its name wherever it is offered: *cloud: your text leaves ComfyShelf*. It is never chosen
+for you. Only the instructions and your text are sent. Your user name, your files and this machine's address are not.
+
+### Offering cloud models
+
+Root turns on **Cloud language models** under **Settings** > **ComfyUI** > **Language models**, and gives:
+
+| Setting | What to enter |
+|---|---|
+| Cloud address | The address the service gives for OpenAI's API. Most end in `/v1` |
+| Cloud key | The key the service gave you. Other users never see it |
+| Cloud models | The names of the models to offer, separated by commas |
+
+Any service that answers as OpenAI's API does can be used. What the service keeps of the texts sent to it is in that
+service's own terms. Read them before you offer its models to other people.

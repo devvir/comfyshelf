@@ -171,6 +171,10 @@ language model in the engine writes the English prompt the model family reads be
 The language model is Qwen3-4B, from the file `qwen_3_4b.safetensors` in `text_encoders`. Z-Image uses the same
 file. When it is missing, the prompt helper offers to download it.
 
+When root offers other language models, the prompt helper has a second list, **Written by**. *On this machine*
+waits for a card to be free. A language model server answers without that wait. A cloud model answers at once, and
+sends your words to a service on the internet. See [Who writes](instructions.md#who-writes).
+
 **In New task**, pick **Rewrite...** in **Start from**, beside the prompt, and click **Apply**. Type your words,
 check the style, and click **Rewrite**. Edit the result if you like, then click **Use** to put it in the prompt.
 

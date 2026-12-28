@@ -200,3 +200,55 @@ def test_on_docker_desktop_this_machine_is_the_computer(server, monkeypatch):
     monkeypatch.setenv("SHELF_DESKTOP", "1")
     prefs.put("comfy.writing.server", "http://localhost:11434/v1/")
     assert servers._where()[0] == "http://host.docker.internal:11434"
+
+
+@pytest.fixture
+def cloud(server):
+    """The same stand as a service on the internet: its own address and key, offered only when root says so."""
+    server.ollama = False
+    at = f"http://127.0.0.1:{server.server_address[1]}/v1"
+    prefs.put("comfy.writing.server", "")
+    prefs.put("comfy.writing.cloud_server", at); prefs.put("comfy.writing.cloud_key", "sk-123"); prefs.put("comfy.writing.cloud_models", "big-one, small-one")
+    servers._cloud.clear()
+    yield server
+    for k in ("cloud", "cloud_server", "cloud_key", "cloud_models"):
+        prefs.put(f"comfy.writing.{k}", False if k == "cloud" else "")
+    servers._cloud.clear()
+
+
+def test_a_cloud_service_is_offered_only_when_root_says_so_and_says_that_the_text_leaves(cloud):
+    assert servers.models() == []  # an address and a key are not enough: root has not offered it
+    with pytest.raises(servers.ServerError):
+        servers._open("/v1/models", cloud=True)  # and nothing is sent there meanwhile
+    prefs.put("comfy.writing.cloud", True)
+    got = servers.models()
+    assert [m["file"] for m in got] == ["cloud:big-one", "cloud:small-one"] and all(m["cloud"] for m in got)
+    assert got[0]["label"] == "big-one, cloud: your text leaves ComfyShelf"
+    assert _done(_ask("cloud:big-one", "A story about Ana.")["id"])["result"] == "Two teachers meet."
+    path, body, key = cloud.asked[0]
+    assert path == "/v1/chat/completions" and key == "Bearer sk-123" and body["model"] == "big-one"
+    # what goes is the instructions and the text, and nothing of who asked or of this machine
+    assert set(body) == {"model", "messages", "stream", "max_tokens", "temperature", "top_p"}
+    assert [m["role"] for m in body["messages"]] == ["system", "user"] and body["messages"][1]["content"] == "A story about Ana."
+    # with no model named, those the service lists, read beside (nobody waits for the internet)
+    prefs.put("comfy.writing.cloud_models", "")
+    assert servers.cloud_models() == []
+    for _ in range(300):
+        if servers.cloud_models():
+            break
+        time.sleep(0.01)
+    assert [m["file"] for m in servers.cloud_models()] == ["cloud:mistral"]
+
+
+def test_the_prompt_helper_offers_the_writers_and_a_rewrite_is_written_by_the_one_chosen(cloud):
+    from fastapi.testclient import TestClient
+
+    from app import web
+    prefs.put("comfy.writing.cloud", True)
+    with TestClient(web.app) as c:
+        assert [(w["file"], w["cloud"]) for w in c.get("/api/prompting").json()["writers"]] == [("cloud:big-one", True), ("cloud:small-one", True)]
+        r = c.post("/api/prompting/rewrite", json={"text": "a red car", "writer": "cloud:small-one"})
+        assert r.status_code == 200, r.text
+        assert _done(r.json()["id"])["result"] == "Two teachers meet." and cloud.asked[-1][1]["model"] == "small-one"
+        assert c.post("/api/prompting/rewrite", json={"text": "a red car", "writer": "cloud:not-offered"}).status_code == 422  # a name alone sends nothing
+        assert c.post(f"/api/prompting/rewrite/{r.json()['id']}/stop").json() == {"ok": True}

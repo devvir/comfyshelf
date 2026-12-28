@@ -835,3 +835,17 @@ def test_a_movie_copied_starts_as_the_other_is_written_with_nothing_made(app):
     assert (_get(c, m)["title"], _states(_get(c, m)), _get(c, m)["video"]["id"]) == ("Coffee: a film", ["done"] * 3, m["video"]["id"])
     assert sorted(x["title"] for x in c.get("/api/x/movies/movies").json()) == ["Coffee: a film", "Tea"]
     assert c.post("/api/x/movies/movies/999999/copy").status_code == 404
+
+
+def test_a_cloud_model_writes_only_when_it_is_chosen(app, monkeypatch):
+    """With no model of this machine installed, writing is refused: a story is never sent to a service nobody chose."""
+    from app.extension import Refused, writing
+    writer = __import__("sys").modules[app.movies.__name__.replace(".movies.movies", ".movies.writer")]
+    ours = {"file": "ours.safetensors", "type": "qwen", "label": "Ours", "here": False}
+    cloud = {"file": "cloud:big-one", "type": "server", "label": "big-one, cloud: your text leaves ComfyShelf", "here": True, "cloud": True}
+    monkeypatch.setattr(writing, "models", staticmethod(lambda: [ours, cloud]))
+    with pytest.raises(Refused):
+        writer._model(None)
+    with pytest.raises(Refused):
+        writer._model("ours.safetensors")  # the one chosen is not installed: not the cloud's in its place
+    assert writer._model("cloud:big-one") is cloud

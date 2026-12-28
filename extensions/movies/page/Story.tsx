@@ -13,7 +13,7 @@ const HERE = { movie: 'Planning the movie', plan: 'Planning the movie', idea: 'W
 
 export function Story({ w }: { w: Writing }) {
   const { draft, change, movie } = w, { data: writers } = useWriters(), [chosen, setChosen] = useState(chosenWriter);
-  const here = writers?.filter(x => x.here) ?? [], model = here.find(x => x.file === chosen) ?? here[0], whole = wholeAsk(movie?.asks), mine = whole && HERE[whole.what] ? whole : undefined;
+  const here = writers?.filter(x => x.here) ?? [], model = here.find(x => x.file === chosen) ?? here.find(x => !x.cloud), whole = wholeAsk(movie?.asks), mine = whole && HERE[whole.what] ? whole : undefined;
   const told = !!draft!.story.trim(), free = !!model && !movie?.asks.length;
   return <section className={s.story} data-story>
     <header className={s.head}><h3>Story</h3><span className="muted">Any language</span><span className={s.space} />
