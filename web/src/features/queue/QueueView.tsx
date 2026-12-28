@@ -90,7 +90,8 @@ function Playback({ d }: { d: QueueData }) {
 function actionsFor(j: QueueJob): MenuEntry[] {
   const n = useSel.getState().sel.size;
   return [
-    ...(runsQueue() ? [{ id: 'queue.top', label: 'Move to top', run: () => moveSelected('top') }, { id: 'queue.bottom', label: 'Move to bottom', run: () => moveSelected('bottom') }, ...runOnEntries(selected()), '-' as const] : []),
+    ...(runsQueue() ? [{ id: 'queue.top', label: 'Move to top', run: () => moveSelected('top') }, { id: 'queue.move_up', label: 'Move up', run: () => moveSelected('up') },
+      { id: 'queue.move_down', label: 'Move down', run: () => moveSelected('down') }, { id: 'queue.bottom', label: 'Move to bottom', run: () => moveSelected('bottom') }, ...runOnEntries(selected()), '-' as const] : []),
     ...(j.anyway ? [{ id: 'queue.anyway', label: 'Send anyway', title: 'Do not wait for free memory', run: () => void sendAnyway(selected()) }] : []),
     // one entry, for what is selected (as in the gallery): the job alone, or every job picked
     // (a job that makes nothing, an Inspect job, has nothing New task could show)
@@ -98,6 +99,7 @@ function actionsFor(j: QueueJob): MenuEntry[] {
       : [{ id: 'queue.new_task', label: 'New task...', run: () => session().set({ gen: { task: j.id } }) }]),
     ...jobEntries(selected()),
     { id: 'queue.canvas', label: 'Open in canvas', run: () => openJob(j.id) },
+    { id: 'queue.select_all', label: 'Select all', run: selectPage },
     { id: 'queue.cancel', label: `Cancel ${n > 1 ? `${n} jobs` : 'this job'}`, danger: true, run: () => cancel(selected()) }];
 }
 
@@ -128,6 +130,9 @@ async function listed(key = ''): Promise<string[]> {
   const u = useUi.getState();
   return (await ok(client.GET('/api/queue/ids', { params: { query: { q: u.qq, group: u.qgroup, sort: u.qsort, desc: u.qdesc, key } } }))).ids;
 }
+/** Every job on the page. Those of the other pages are offered then (the bar: Select all N), as in the gallery. */
+function selectPage() { useSel.setState({ sel: new Set(order()) }); }
+/** Every job listed, on every page (Select all N); key: one group's; add: beside what is selected. */
 async function selectAll(add = false, key = '') {
   // the page's own rows at once; the other pages' when the server has listed them
   if (!key) { const sel = add ? new Set(useSel.getState().sel) : new Set<string>(); order().forEach(i => sel.add(i)); useSel.setState({ sel }); }
@@ -407,13 +412,20 @@ export function QueueView() {
           </Table>
         </>}
       </div>
-      {st.sel.size > 0 && <SelectionBar count={st.sel.size} actions={[
-        ...(runsQueue() ? [{ label: 'Top', title: 'Run first', run: () => moveSelected('top') }, { label: 'Up', run: () => moveSelected('up') },
+      {st.sel.size > 0 && <SelectionBar count={st.sel.size >= d.shown && d.shown > d.pending.length ? `All ${count(d.shown)}` : st.sel.size}
+        // a whole page selected and more listed: every job offered, as the gallery offers every image
+        offer={d.shown <= d.pending.length || !d.pending.every(j => st.sel.has(j.id)) ? null
+          : st.sel.size >= d.shown ? { text: `All ${count(d.shown)} jobs are selected.`, action: 'Select this page only', run: selectPage }
+            : { text: `All ${d.pending.length} on this page are selected.`, action: `Select all ${count(d.shown)}`, run: () => void selectAll() }}
+        actions={[
+        // the few that matter most; everything else is in the jobs' menu, which More... opens (a phone has no right click)
+        ...(runsQueue() && !phone ? [{ label: 'Top', title: 'Run first', run: () => moveSelected('top') }, { label: 'Up', run: () => moveSelected('up') },
           { label: 'Down', run: () => moveSelected('down') }, { label: 'Bottom', title: 'Run last', run: () => moveSelected('bottom') }] : []),
         { label: 'New task...', run: () => session().set({ gen: st.sel.size > 1 ? { task: selected()[0], tasks: selected() } : { task: selected()[0] } }) },
-        ...jobEntries(selected()), { label: 'Cancel', danger: true, run: () => cancel(selected()) },
-        ...(st.sel.size < d.shown ? [{ label: 'Select all', run: () => void selectAll() }] : []),
-        { label: 'Clear selection', run: () => useSel.setState({ sel: new Set() }) }]} />}
+        { label: 'Cancel', danger: true, run: () => cancel(selected()) },
+        ...(d.pending.some(j => !st.sel.has(j.id)) ? [{ label: 'Select all', run: selectPage }] : []),
+        { label: 'Clear selection', run: () => useSel.setState({ sel: new Set() }) }]}
+        more={(x, y) => showMenu(x, y, actionsFor(d.pending.find(j => st.sel.has(j.id)) ?? { ...d.pending[0], id: selected()[0], anyway: false } as QueueJob))} />}
     </TabView>
   );
 }
@@ -426,7 +438,8 @@ const some = () => useSel.getState().sel.size > 0;
 export const queueKeys = {
   walk: (by: number, extend: boolean) => some() && walkTo ? walkTo(by, extend) : false,
   move: (to: 'top' | 'up' | 'down' | 'bottom') => some() && runsQueue() ? void moveSelected(to) : false,
-  selectAll: () => void selectAll(),
+  selectAll: () => selectPage(),
+  selectEverything: () => void selectAll(),
   clear: () => { useSel.setState({ sel: new Set() }); },
   some,
   details: () => { const j = chosen(); return j ? session().set({ detail: { kind: 'task', id: j.id } }) : false; },

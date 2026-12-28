@@ -1,5 +1,5 @@
-// A phone has no right click: the selection bar holds what the image menu does. Picked in Select mode, images are
-// given attributes, moved to the trash, restored from it and deleted for good from the bar.
+// A phone has no right click: the selection bar holds the few actions used most, and More... opens the image menu with
+// the rest. Picked in Select mode, images are given attributes, moved to the trash and restored from it.
 import { devices } from '@playwright/test';
 import { expect, test, type APIRequestContext, type Page } from './fixtures';
 
@@ -23,7 +23,10 @@ const trashed = async (request: APIRequestContext) => (await (await request.get(
 
 test("the phone's selection bar: Attributes... opens the window for the images picked", async ({ page }) => {
   await pickTwo(page);
-  await bar(page).getByRole('button', { name: 'Attributes...' }).click();
+  // the bar holds the few that matter most; the rest is in the selection's menu, behind More...
+  await expect(bar(page).getByRole('button')).toHaveText(['New task...', 'Move to trash...', 'Select all', 'Clear selection', 'More...']);
+  await bar(page).getByRole('button', { name: 'More...' }).click();
+  await page.getByRole('menuitem', { name: 'Attributes...' }).click();
   const win = page.getByRole('dialog', { name: 'Attributes' });
   await expect(win).toBeVisible();
   await expect(win.getByText('2 images')).toBeVisible();
@@ -47,7 +50,9 @@ test("the phone's selection bar: Move to trash asks, then the images are in the 
   await page.locator('[data-i]').nth(0).tap();  // still in Select mode: a tap picks
   await page.locator('[data-i]').nth(1).tap();
   await expect(bar(page).getByRole('button', { name: 'Move to trash...' })).toHaveCount(0);
-  await expect(bar(page).getByRole('button', { name: 'Delete...' })).toBeVisible();
+  await bar(page).getByRole('button', { name: 'More...' }).click();
+  await expect(page.getByRole('menuitem', { name: /^Delete/ })).toBeVisible();  // for good: in the menu, not one tap away
+  await page.keyboard.press('Escape');
   await bar(page).getByRole('button', { name: 'Restore' }).click();
   await expect(page.getByText('2 images restored.')).toBeVisible({ timeout: 15_000 });  // a toast: shown once the server answers
   await expect.poll(() => trashed(request)).toBe(0);

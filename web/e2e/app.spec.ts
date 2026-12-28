@@ -3867,6 +3867,7 @@ test('Select all takes the page; everything listed is offered, read from the ser
     await page.getByLabel('Group by').first().click();
     await page.getByRole('option', { name: 'prompt', exact: true }).click();
     const total = (await (await page.request.get('/api/images', { params: { limit: '1', meta: 'with' } })).json()).total as number;
+    await expect(cards(page).first()).toBeVisible();  // (the page regrouped, and its cards there again: none for a moment is fewer than all too)
     await expect.poll(() => cards(page).count()).toBeLessThan(total);
     const onPage = await cards(page).count();
     await cards(page).first().click({ modifiers: ['Control'] });

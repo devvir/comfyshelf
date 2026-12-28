@@ -30,7 +30,8 @@ Images show two across unless changed. The side panel and every window fill the 
 
 The line above the tabs says what the queue is doing. A tap on it opens the status page, with the processors, the memory
 and the disk, and **Preview** at its end opens the live preview. While something is selected, the actions for the selection take the place of that line and the
-tabs. **Clear selection** brings them back.
+tabs. The bar holds the few used most. **More...** opens the menu with everything else that can be done with the
+selection. **Clear selection** brings the line and the tabs back.
 
 Held sideways, the side panel shows the picture beside its details, and the gallery's toolbar scrolls with the images.
 

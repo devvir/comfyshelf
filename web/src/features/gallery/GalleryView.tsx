@@ -3,7 +3,6 @@ import { count } from '../../lib/format';
 import { buttonsFor } from '../../app/imageMenu';
 import { JOB_DRAG } from '../canvas/actions';
 import { useFind } from '../../app/find';
-import { imageEntries } from '../attributes/Edit';
 import { useEffect, useRef, useState } from 'react';
 import type { Card as CardT } from '../../api/types';
 import { narrowing } from '../attributes/api';
@@ -16,7 +15,7 @@ import { Card } from './Card';
 import { useStackZoom } from './Stack';
 import { StackPanel, ZOOM } from './StackPanel';
 import { Toolbar, Pager } from './Toolbar';
-import { Button, Segmented, SelectionBar, dragGhost, isTouch, toast, usePhone } from '../../ui';
+import { Button, Segmented, SelectionBar, dragGhost, toast, usePhone } from '../../ui';
 import { cardMenu, clickCard, closeDetail, selectCard, clickOutside, deleteImages, doubleClickCard, inTrash, keepEverything, newTask, onPicked, restoreImages, selectAll, selectEverything, setFilters, trashOnly } from './actions';
 import { galleryItems, useGallery, useGalleryItems, useGalleryPage } from './useGallery';
 import { Clean } from './Clean';
@@ -163,15 +162,13 @@ export function GalleryView() {
       <Clean items={g.items} more={g.page + 1 < g.pages} />
       {g.pages > 1 && <div className={s.pager}><Pager size={g.size} rows={g.rows} /></div>}
       {sel.length > 0 && <SelectionBar count={all ? left.size ? count(Math.max(0, g.total - left.size)) : `All ${count(g.total)}` : sel.length} offer={offer} actions={[
+        // the few that matter most; everything else is in the selection's menu, which More... opens (a phone has no right click)
         ...(!look && sel.some(x => x.has_meta || x.making) ? [{ label: 'New task...', run: onPicked(sel, c => newTask(c[0], c)) }] : []),
-        ...(all ? [] : buttonsFor(made, look)),
-        // a phone has no right click: what the image menu holds is here too (everything selected: read when used)
-        ...(phone ? [...(look ? [] : all ? imageEntries(made).map(e => ({ ...e, run: onPicked(made, c => imageEntries(c.filter(x => !x.making)).find(x => x.label === e.label)?.run()) })) : imageEntries(made)),
-          ...(inTrash(sel) ? [{ label: 'Restore', run: onPicked(sel, restoreImages) }, { label: 'Delete...', danger: true, run: onPicked(sel, c => deleteImages(c, true)) }]
-          : [{ label: 'Move to trash...', danger: true, run: onPicked(sel, c => deleteImages(c)) },
-            ...(isTouch() ? [{ label: 'Delete...', danger: true, run: onPicked(sel, c => deleteImages(c, true)) }] : [])])] : []),
+        ...(all || phone ? [] : buttonsFor(made, look)),
+        ...(inTrash(sel) ? [{ label: 'Restore', run: onPicked(sel, restoreImages) }] : [{ label: 'Move to trash...', danger: true, run: onPicked(sel, c => deleteImages(c)) }]),
         ...(sel.length < g.items.length ? [{ label: 'Select all', run: selectAll }] : []),
-        { label: 'Clear selection', run: () => useSession.getState().set({ picked: new Set() }) }]}>
+        { label: 'Clear selection', run: () => useSession.getState().set({ picked: new Set() }) }]}
+        more={(x, y) => cardMenu(g.items.indexOf(made[0] ?? sel[0]), x, y)}>
         {!phone && <label className={s.shift} title="What Shift+click selects">Multi-select:
           <Segmented size="xs" aria-label="Multi-select" value={shift} onChange={v => setUi({ shift: v })} data={[['block', 'Block'], ['line', 'Rows']]} /></label>}
       </SelectionBar>}

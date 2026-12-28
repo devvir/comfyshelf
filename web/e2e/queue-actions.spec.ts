@@ -265,3 +265,39 @@ test('a job waiting for a card another program uses says so, and is sent anyway'
   await expect(page.getByText(why)).toHaveCount(0);
   await expect.poll(() => sent.length).toBe(1);
 });
+
+test('Select all takes the page; every page is offered, as in the gallery; the bar keeps the few actions and More... opens the rest', async ({ page, request }) => {
+  await request.put('/api/queue/paused', { data: { paused: true } });
+  try {
+    await queue(request, '46001-46104');  // two pages
+    await open(page);
+    await expect(rows(page)).toHaveCount(100);
+    await rows(page).first().click();
+    await expect(bar(page).getByText('1 selected')).toBeVisible();
+    await bar(page).getByRole('button', { name: 'Select all', exact: true }).click();
+    await expect(bar(page).getByText('100 selected')).toBeVisible();
+    await expect(bar(page).getByText('All 100 on this page are selected.')).toBeVisible();
+    await bar(page).getByRole('button', { name: 'Select all 104' }).click();
+    await expect(bar(page).getByText('All 104 selected')).toBeVisible();
+    await expect(bar(page).getByText('All 104 jobs are selected.')).toBeVisible();
+    await bar(page).getByRole('button', { name: 'Select this page only' }).click();
+    await expect(bar(page).getByText('100 selected')).toBeVisible();
+    // the keys: the page, then every page
+    await page.keyboard.press('Escape');
+    await rows(page).first().click();
+    await page.keyboard.press('Control+a');
+    await expect(bar(page).getByText('100 selected')).toBeVisible();
+    await page.keyboard.press('Control+Shift+A');
+    await expect(bar(page).getByText('All 104 selected')).toBeVisible();
+    // the rest of what can be done is in the jobs' menu
+    await expect(bar(page).getByRole('button', { name: 'Attributes...' })).toHaveCount(0);
+    await bar(page).getByRole('button', { name: 'More...' }).click();
+    const menu = page.getByRole('menu');
+    for (const name of ['Move to top', 'Move up', 'Move down', 'Move to bottom', 'New task for 104 jobs...', 'Attributes...', 'Cancel 104 jobs'])
+      await expect(menu.getByRole('menuitem', { name, exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await bar(page).getByRole('button', { name: 'Cancel' }).click();
+    await page.getByRole('dialog', { name: 'Cancel 104 jobs?' }).getByRole('button', { name: 'Cancel 104 jobs' }).click();
+    await expect(page.getByText('The queue is empty.')).toBeVisible({ timeout: 20_000 });
+  } finally { await request.put('/api/queue/paused', { data: { paused: false } }); }
+});

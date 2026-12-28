@@ -43,13 +43,19 @@ click opens New task from the job.
 
 | To | Use |
 |---|---|
-| Select jobs | Click, Ctrl+click, Shift+click, Ctrl+A, or a group's header |
+| Select jobs | Click, Ctrl+click, Shift+click, Ctrl+A for the page, Ctrl+Shift+A for every page, or a group's header |
 | New task from jobs | Space, a double click, or **New task...** in the selection bar |
 | Cancel jobs | Delete, or Cancel in the selection bar |
 | Sort the list | Order, or a column header. Sorting changes the list, not the queue |
 | Filter and group | By prompt, model, LoRA, family or seed |
 | Remove duplicates | **Remove N duplicates**. A job that repeats a job ahead of it is marked *repeat* |
-| Give a collection and tags | **Attributes...** |
+| Give a collection and tags | **Attributes...**, in a job's menu or behind **More...** in the selection bar |
+
+The list shows 100 jobs a page. **Select all**, in the bar or with Ctrl+A, selects the jobs on this page. When more
+jobs are listed, a message above the bar offers **Select all N**, which takes the jobs of every page.
+
+The selection bar holds **New task...**, **Cancel**, **Select all** and **Clear selection**. **More...** opens the
+jobs' menu for the selection, with everything else. A right click on a selected job opens the same menu.
 
 **The running jobs** are at the top, one line each. The line fills as its job goes on, and says the step and about how
 long is left. Its icons show what the job does and why it was taken ahead of others. Click the line, or tap it, for the
@@ -162,7 +168,8 @@ Settings, ComfyUI. Each user sees the failed jobs of their own space only. That 
 
 - ▶/⏸ pauses after the running job is done. ■ stops now, and the running job goes back to the top.
   A paused queue still runs the quick jobs a window is waiting for, such as a prompt rewritten in New task.
-- Top, Up, Down, Bottom, a drag or Alt+↑/↓ move the selected jobs. The selection moves as one block.
+- Top, Up, Down, Bottom, a drag or Alt+↑/↓ move the selected jobs. The selection moves as one block. On a phone the
+  four moves are in the menu that **More...** opens.
 - Each job shows how long it should take and when it should start. The estimates come from how long earlier jobs
   with the same model, size and steps took. A job with nothing to go by shows `?`.
 

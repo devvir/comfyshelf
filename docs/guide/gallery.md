@@ -226,9 +226,14 @@ With all of them selected, Ctrl+click an image, or use its Select button, to lea
 selected, and the message says how many are. The images of the other pages stay selected as you move between pages,
 and so do images that arrive while you work.
 
-The bar that appears with a selection has
-**Multi-select: Block or Rows**. Rows makes Shift+click select everything from the first image to the one clicked, in
-reading order. Attributes, Collection and Delete are on the right click. A right click opens the image menu:
+The bar that appears with a selection holds what is used most: **New task...**, **Move to trash...**, **Select all**
+and **Clear selection**. **More...** opens the image menu for the selection, with everything else. A right click on a
+selected image opens the same menu.
+
+The bar also has **Multi-select: Block or Rows**. Rows makes Shift+click select everything from the first image to the
+one clicked, in reading order.
+
+The image menu:
 
 | Entry | What it does |
 |---|---|
