@@ -1,5 +1,6 @@
 """A result's artifacts are what its job loaded, each with the way to it (artifacts.keep_input): New task made again
 from a video brings what that video was made from, never the video it was opened from."""
+from pathlib import Path
 from types import SimpleNamespace
 
 from app import artifacts, db
@@ -142,3 +143,41 @@ def test_a_sound_the_task_was_given_is_kept_after_the_picture_to_be_heard(tmp_pa
     song.unlink()  # the sound removed from where it was kept: the video's own stays
     kept = c.execute("SELECT path FROM artifacts WHERE job = 'vid' AND label = 'Sound'").fetchone()["path"]
     assert open(kept, "rb").read() == b"ID3 a song"
+
+
+def _two_extensions(tmp_path, keeps):
+    """One video in the gallery, and two extensions of it queued (a, b); keeps: which asked to keep the original."""
+    c, settings, out = _setup(tmp_path)
+    vid = out / "clip.mp4"
+    vid.write_bytes(b"video")
+    iid = c.execute("INSERT INTO images (sha256, size, mtime_ns, path) VALUES ('vv', 5, 1, ?)", (str(vid),)).lastrowid
+    for n, job in enumerate("ab"):
+        c.execute("INSERT INTO queue (id, position, state, graph) VALUES (?, ?, 'waiting', '{}')", (job, n))
+        c.execute("INSERT INTO submissions (prompt_id, gen_sig, source_id, kind, keep_source) VALUES (?, 's', ?, 'extend', ?)", (job, iid, int(job in keeps)))
+    return c, settings, vid, iid
+
+
+def _finish(c, settings, iid, job):
+    stay = bool(c.execute("SELECT keep_source FROM submissions WHERE prompt_id = ?", (job,)).fetchone()[0])  # (as the listener reads it)
+    artifacts.keep_original(c, settings, iid, job, "extended", "Before extending", artifacts.EXTENDING, stay=stay)
+    c.execute("UPDATE queue SET state = 'done' WHERE id = ?", (job,))
+
+
+def test_two_extensions_of_one_video_the_video_stays_until_the_last_finishes_then_leaves(tmp_path):
+    c, settings, vid, iid = _two_extensions(tmp_path, keeps="")
+    _finish(c, settings, iid, "a")
+    assert vid.is_file() and c.execute("SELECT 1 FROM images WHERE id = ?", (iid,)).fetchone()  # b has yet to load it
+    assert [x[:2] for x in _list(c, "a")] == [x[:2] for x in _list(c, "b")] == [("Before extending", "extended")]
+    _finish(c, settings, iid, "b")
+    assert not vid.exists() and not c.execute("SELECT 1 FROM images WHERE id = ?", (iid,)).fetchone()  # none asked to keep it
+    assert all(Path(r["path"]).read_bytes() == b"video" for r in c.execute("SELECT path FROM artifacts"))  # each still has it
+
+
+def test_two_extensions_of_one_video_it_is_kept_if_either_asked_whichever_finishes_first(tmp_path):
+    for keeps, order in (("a", "ab"), ("a", "ba"), ("b", "ab")):
+        (tmp_path / (keeps + order)).mkdir()
+        c, settings, vid, iid = _two_extensions(tmp_path / (keeps + order), keeps)
+        for job in order:
+            _finish(c, settings, iid, job)
+        assert vid.is_file() and c.execute("SELECT 1 FROM images WHERE id = ?", (iid,)).fetchone(), (keeps, order)
+        assert len(_list(c, "a")) == len(_list(c, "b")) == 1

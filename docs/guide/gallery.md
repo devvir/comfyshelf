@@ -500,6 +500,8 @@ Every window that changes a file, such as Enhance, Extend, Smoother motion or Tr
 off by default: the original leaves the gallery and stays as the result's artifact. Turned on, the original stays in
 the gallery too. Auto enhance has the same choice in Tools > Auto enhance, **Keep the originals**.
 
+When several jobs are queued from the same file, the file stays in the gallery until the last of them finishes. It leaves then only if none of them had **Keep the original** on.
+
 Right-click an artifact, hold a finger on it, or use the **⋯** under it, for what it can do:
 
 | Entry | What it does |

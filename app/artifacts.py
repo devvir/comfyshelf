@@ -37,7 +37,7 @@ import sqlite3
 import time
 from pathlib import Path
 
-from .states import IMG
+from .states import ACTIVE, IMG
 from . import hashes, media
 
 FOLDER = ".artifacts"   # under the output folder, and under a space's staging folder while they wait
@@ -238,12 +238,32 @@ def keep_original(c: sqlite3.Connection, settings, source_id: int, job: str, kin
     first. stay: it also stays in the gallery (its file forked, its artifacts shared); else its file moves beside
     the job's artifacts, its artifacts become the job's, and it leaves the gallery. Other enhancements of it still
     under way (siblings: their kinds of submission) get it too, with its artifacts. Where its file was and its job
-    are kept, so it can go back (restore()). False: it is not in the gallery (gone, or kept already)."""
+    are kept, so it can go back (restore()). While other jobs made of it have yet to finish it stays whatever was
+    asked: the last to finish decides, and it leaves only if none asked to keep it. False: it is not in the gallery
+    (gone, or kept already)."""
     r = c.execute(f"SELECT * FROM images WHERE id = ? AND missing = {IMG.PRESENT}", (source_id,)).fetchone()
     if r is None or not Path(r["path"]).is_file():
         return False
     src = Path(r["path"])
+    # The other jobs made of it that have yet to finish. While there is one, the original stays where it is: they load
+    # it, and whether it leaves the gallery is decided when the last of them finishes. One that asked to keep it hands
+    # that on to those still to come, so the last one knows.
+    states = ",".join(f"'{x}'" for x in ACTIVE)
+    waiting = [p for (p,) in c.execute(f"""SELECT s.prompt_id FROM submissions s JOIN queue q ON q.id = s.prompt_id
+                                           WHERE s.source_id = ? AND s.prompt_id != ? AND s.kind IN {siblings} AND s.source_artifact IS NULL
+                                             AND q.state IN ({states})""", (source_id, job))]
+    if waiting and stay:
+        c.execute(f"UPDATE submissions SET keep_source = 1 WHERE prompt_id IN ({','.join('?' * len(waiting))})", waiting)
+    stay = stay or bool(waiting)
     if c.execute("SELECT 1 FROM artifacts WHERE job = ? AND source_path = ? LIMIT 1", (job, str(src))).fetchone():
+        # it has it already: a job made of the same original finished before and gave it to this one. The last of
+        # them, when none asked to keep the original: it leaves the gallery now (each has it among its artifacts)
+        if not stay:
+            src.unlink(missing_ok=True)
+            c.execute("DELETE FROM images WHERE id = ?", (source_id,))
+            c.commit()
+            from . import events
+            events.emit("image.gone", r["profile"], ids=[source_id], shas=[r["sha256"]], how="deleted")
         return False
     dest = folder(settings) / job / f"original-{r['sha256'][:16]}{src.suffix.lower()}"
     if stay:
