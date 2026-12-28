@@ -69,7 +69,7 @@ test('an image brought for a task goes to the gallery when asked, or when the im
   await win.getByLabel('Image or video', { exact: true }).last().setInputFiles({ name: 'old.jpg', mimeType: 'image/jpeg', buffer: await photo(page) });
   await expect(win.getByRole('img', { name: 'Your image' })).toBeVisible({ timeout: 20_000 });
   expect(await total()).toBe(before);
-  await win.getByRole('checkbox', { name: 'Also keep the image in the gallery' }).check();
+  await win.getByRole('checkbox', { name: 'Also keep an uploaded image in the gallery' }).check();
   await expect.poll(total, { timeout: 20_000 }).toBe(before + 1);
   await expect(win.getByRole('img', { name: 'Your image' })).toBeVisible();
 });
@@ -98,4 +98,17 @@ test('a video uploaded can only become a video, and offers what works on videos'
   await expect(win.getByRole('radio', { name: 'Image', exact: true })).toBeDisabled();
   await win.getByRole('button', { name: 'Continue' }).click();
   await expect(win.getByRole('button', { name: 'Smoother motion...' })).toBeVisible();
+});
+
+test('an image of the gallery is chosen in place of an upload, and stays where it is', async ({ page, request }) => {
+  const total = async () => (await (await request.get('/api/images?meta=all&limit=1')).json()).total as number;
+  const before = await total();
+  const win = await start(page);
+  await option(win, 'Image or video').click();
+  await win.getByRole('button', { name: 'Choose from the gallery...' }).click();
+  const picker = page.getByRole('dialog', { name: 'Choose an image or a video' });
+  await picker.locator('button[aria-pressed]').first().click();
+  await expect(win.getByRole('img', { name: /Your (image|video)/ })).toBeVisible({ timeout: 20_000 });
+  await expect(win.getByRole('button', { name: 'Continue' })).toBeEnabled();
+  expect(await total()).toBe(before);
 });

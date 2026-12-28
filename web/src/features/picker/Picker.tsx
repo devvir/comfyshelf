@@ -20,7 +20,7 @@ type Card = GalleryCard & { owned?: boolean };  // owned: one of the asking exte
 
 export function Picker() {
   const req = usePicking(x => x.request);
-  const [kind, setKind] = useState<Kind>('videos');
+  const [chosen, setKind] = useState<Kind | null>(null), kind: Kind = chosen ?? req?.first ?? 'videos';  // (the one asked to open on, until another is chosen)
   const [q, setQ] = useState('');
   const [query] = useDebouncedValue(q, 250);
   const [picked, setPicked] = useState<Card[]>([]);
@@ -41,6 +41,7 @@ export function Picker() {
     opened.current = req;
     setFrom(owned.data.length ? 'own' : 'gallery');
   }, [req, own, owned.data]);
+  useEffect(() => { setKind(null); }, [req]);  // each window that asks opens on the kind it asked for
   if (!req) return null;
   const close = () => { setPicked([]); req.done([]); };
   // what is answered to an extension with pictures of its own: each picture of the gallery taken as one of them

@@ -18,6 +18,7 @@ import { ACCEPT, addOne } from '../adding/adding';
 import { dropOwn, keepOwn, TASKS } from '../adding/own';
 import { applicable } from '../apply/applying';
 import { newTask, workOn } from '../gallery/actions';
+import { pick as pickFile } from '../picker/picking';
 import s from './CreateWindow.module.css';
 
 type From = 'text' | 'file';
@@ -49,7 +50,7 @@ function choicesFor(it: Source, to: To, made?: PageKind): { group: string; items
 
 function Steps({ close }: { close: () => void }) {
   const [from, setFrom] = useState<From>('text'), [to, setTo] = useState<To>('image');
-  const [it, setIt] = useState<Source | null>(null), [adding, setAdding] = useState<string | null>(null);  // the file, once the server has it; its name on its way
+  const [it, setIt] = useState<Source | null>(null), [adding, setAdding] = useState<string | null>(null);  // the file, once the server has it; what is said while it is on its way
   const [keep, setKeep] = useState(false), file = useRef<File | null>(null), own = useRef<number | null>(null);  // keep: the image goes to the gallery. own: it was kept apart, under this id
   const more = kinds.use().filter(k => k.from), made = more.find(k => k.id === to);
   const [pick, setPick] = useState<{ group: string; items: Choice[] }[] | null>(null);  // the second step
@@ -66,12 +67,28 @@ function Steps({ close }: { close: () => void }) {
     const mine = ++turn.current;  // another file chosen meanwhile: this one is only kept
     if (own.current != null) { void dropOwn(TASKS, own.current); own.current = null; }  // the one before, kept apart for a task that was not begun
     file.current = f;
-    setFrom('file'); setIt(null); setAdding(f.name);
+    setFrom('file'); setIt(null); setAdding(`Adding ${f.name}…`);
     try {
       const apart = !toGallery && PICTURE.test(f.name);  // (a video is worked on where it is: it goes to the gallery)
       const d = apart ? (await Promise.all([keepOwn(TASKS, f), applicable()]))[0] : await inGallery(f);
       if (mine !== turn.current) return;
       own.current = apart ? d.id : null;
+      setIt(d);
+      if (isVideo(d.path)) setTo(t => more.find(k => k.id === t)?.from?.video ? t : 'video');
+    } catch (e) { if (mine === turn.current) toastError(e); }
+    if (mine === turn.current) setAdding(null);
+  };
+  /** One of the gallery's own, chosen in the window that lists them: it stays where it is. */
+  const fromGallery = async () => {
+    const [c] = await pickFile({ title: 'Choose an image or a video', kind: 'all', first: 'images', many: false });
+    if (!c) return;
+    const mine = ++turn.current;
+    if (own.current != null) { void dropOwn(TASKS, own.current); own.current = null; }
+    file.current = null;
+    setFrom('file'); setIt(null); setAdding('Reading…');
+    try {
+      const [d] = await Promise.all([ok(client.GET('/api/images/{iid}', { params: { path: { iid: c.id } } })), applicable()]);
+      if (mine !== turn.current) return;
       setIt(d);
       if (isVideo(d.path)) setTo(t => more.find(k => k.id === t)?.from?.video ? t : 'video');
     } catch (e) { if (mine === turn.current) toastError(e); }
@@ -111,10 +128,11 @@ function Steps({ close }: { close: () => void }) {
           ...more.map(k => ({ value: k.id, label: cap(k.one), disabled: !can(k) }))]} /></FormRow>
     </FormGrid>
     <div className={s.file} data-on={from === 'file' || undefined} inert={from !== 'file'}>
-      {it ? <img src={it.thumb} alt={video ? 'Your video' : 'Your image'} /> : adding ? <div className={s.wait}><Hint>Adding {adding}…</Hint><ProgressBar w={160} value={100} animated /></div> : <Hint>{keep ? 'The file is added to your gallery.' : 'An image is used for this task only, and kept with what is made from it. A video is added to your gallery.'}</Hint>}
-      <Button onClick={() => input.current?.click()} disabled={!!adding}>{it ? 'Upload another...' : 'Upload...'}</Button>
+      {it ? <img src={it.thumb} alt={video ? 'Your video' : 'Your image'} /> : adding ? <div className={s.wait}><Hint>{adding}</Hint><ProgressBar w={160} value={100} animated /></div> : <Hint>{keep ? 'A file you upload is added to your gallery.' : 'An image you upload is used for this task only, and kept with what is made from it. A video is added to your gallery.'}</Hint>}
+      <Group gap="xs"><Button onClick={() => void fromGallery()} disabled={!!adding}>Choose from the gallery...</Button>
+        <Button onClick={() => input.current?.click()} disabled={!!adding}>{it ? 'Upload another...' : 'Upload...'}</Button></Group>
       <input ref={input} type="file" hidden accept={ACCEPT} aria-label="Image or video" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void take(f); }} />
-      <Check label="Also keep the image in the gallery" checked={keep} disabled={!!adding || video}
+      <Check label="Also keep an uploaded image in the gallery" checked={keep} disabled={!!adding || video}
         onChange={v => { setKeep(v); if (file.current && it && !video) void take(file.current, v); }} />
     </div>
     <Group justify="flex-end" mt="md"><Button onClick={close}>Cancel</Button>

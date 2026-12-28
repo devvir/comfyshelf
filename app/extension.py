@@ -384,13 +384,14 @@ class writing:  # noqa: N801
         return prompting.writers(have, comfy.on_nvidia(context.comfy_client))
 
     @staticmethod
-    def ask(name: str, instructions: str, text: str, model: dict, length: int = 2000) -> dict:
+    def ask(name: str, instructions: str, text: str, model: dict, length: int = 2000, task: str | None = None, after: str | None = None) -> dict:
         """What a language model (one of models()) writes for this text, told these instructions: a job at the front of
         the queue, or asked of a language model server. {id, job}: no job from a server. The event prompt.rewritten (id) says when it is there. name: what kind of writing it is.
-        length: the most tokens it writes."""
+        length: the most tokens it writes. task: what the Queue calls the job (Movie · Scene); none: the prompt helper's name.
+        after: the job of the one asked just before, when several are asked together: they are written in that order."""
         from . import prompting, users
         style = prompting.Style(name, name, (), "", instructions)
-        return prompting.submit(database(), users.profile_id(), text, style, max_tokens=length, model=(model["file"], model["type"]))
+        return prompting.submit(database(), users.profile_id(), text, style, max_tokens=length, model=(model["file"], model["type"]), task=task, after=after)
 
     @staticmethod
     def answer(id: int, space: int) -> dict | None:

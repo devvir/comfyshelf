@@ -34,14 +34,21 @@ def _model(wanted: str | None) -> dict:
     return got
 
 
-def _ask(m, what: str, model: dict, instructions: str, text: str, length: int, scene: int | None = None, **data) -> None:
+# what the Queue calls each thing asked of a language model: seven jobs named "Prompt helper" said nothing of whose they were
+TASKS = {"movie": "Movie · Plan", "plan": "Movie · Plan", "scene": "Movie · Scene", "change": "Movie · Change", "review": "Movie · Review", "idea": "Movie · Story"}
+
+
+def _ask(m, what: str, model: dict, instructions: str, text: str, length: int, scene: int | None = None, after: str | None = None, **data) -> str | None:
+    """One thing asked of a language model for a movie. Its job (none: a server writes it), for the next one asked
+    with it to come after."""
     c = database()
-    asked = writing.ask("movie", instructions, text, model, length)
+    asked = writing.ask("movie", instructions, text, model, length, task=TASKS.get(what), after=after)
     c.execute("INSERT INTO x_movie_asks (id, movie, what, scene, data) VALUES (?,?,?,?,?)", (asked["id"], m["id"], what, scene, json.dumps({"model": model["file"], **data})))
     c.execute("INSERT INTO x_movie_asked (id, movie, what, scene, model, wish, at) VALUES (?,?,?,?,?,?,?)", (asked["id"], m["id"], what, scene, model.get("label") or model["file"], data.get("wish") or "", time.time()))
     c.execute("DELETE FROM x_movie_asked WHERE movie = ? AND id NOT IN (SELECT id FROM x_movie_asked WHERE movie = ? ORDER BY id DESC LIMIT ?)", (m["id"], m["id"], KEPT))
     c.commit()
     catcher.wake()  # (a quick one can have answered before this was written down: nobody was told)
+    return asked.get("job")
 
 
 def direct(id: int, what: str, model: str | None = None, scene: int | None = None, wish: str = "") -> None:
@@ -55,8 +62,9 @@ def direct(id: int, what: str, model: str | None = None, scene: int | None = Non
     with_ = _model(model)
     all_ = asked_for(m, what, with_, scene, wish)
     c.execute("UPDATE x_movies SET note = NULL WHERE id = ?", (id,))
-    for a in all_:
-        _ask(m, model=with_, **a)
+    job = None
+    for a in all_:  # (each after the one before: written in their order, not the last first)
+        job = _ask(m, model=with_, after=job, **a)
     movies.changed(id, m["space"])
 
 
@@ -209,8 +217,9 @@ def _plan(c, m, of: dict, a, text: str, data: dict) -> str | None:
             if bare := [k for k, s in enumerate(told) if not _written(s)]:
                 try:
                     with_ = _model(data.get("model"))
+                    job = None
                     for x in _shots(movies.script_of(m), told, bare, makers.of(m["path"])[0], with_.get("size")):
-                        _ask(m, model=with_, **x)
+                        job = _ask(m, model=with_, after=job, **x)  # (written in their order: see direct)
                 except Refused as e:
                     return str(e)
     return None

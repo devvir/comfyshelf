@@ -299,9 +299,12 @@ def split_style(n: int) -> Style:
     return Style(PARTS, "Parts", (), "a long video made in parts", _task("parts", n=n))
 
 
-def submit(c: sqlite3.Connection, profile: int, text: str, style: Style, max_tokens: int = MAX_TOKENS, model: tuple[str, str] = (MODEL, CLIP_TYPE)) -> dict:
+def submit(c: sqlite3.Connection, profile: int, text: str, style: Style, max_tokens: int = MAX_TOKENS, model: tuple[str, str] = (MODEL, CLIP_TYPE),
+           task: str | None = None, after: str | None = None) -> dict:
     """A rewrite queued at the front (a person is waiting for it): its row, with the job that makes it. model: one of
-    writers(), as (file, type)."""
+    writers(), as (file, type). task: what the job is, as the Queue names it, when it is not the prompt helper's own
+    (an extension's writing: Movie · Scene). after: the job this one comes right after (the one asked before it, of
+    several asked together: they are written in the order they were asked, not the last first)."""
     from .. import jobqueue
     from . import servers
     shown = [] if style.id == PARTS or style.id not in styles() else examples(c, profile, style.id, text)  # a split of another length is no example, nor is an extension's own writing
@@ -314,7 +317,7 @@ def submit(c: sqlite3.Connection, profile: int, text: str, style: Style, max_tok
         c.commit()
         servers.write(rid, profile, model[0], system, text, max_tokens)
         return get(c, profile, rid)
-    job = jobqueue.add(c, graph(text, system, seed=rid, max_tokens=max_tokens, model=model), front=True, source=jobqueue.TEXT_ONLY)
+    job = jobqueue.add(c, graph(text, system, seed=rid, max_tokens=max_tokens, model=model), front=True, after=after, source=jobqueue.TEXT_ONLY, task=task)
     c.execute("UPDATE prompt_rewrites SET job = ? WHERE id = ?", (job, rid))
     c.commit()
     jobqueue.queued(c)

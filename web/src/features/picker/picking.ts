@@ -6,6 +6,7 @@ export interface PickRequest {
   title: string;
   kind: 'videos' | 'images' | 'all' | (string & {});  // a kind's id (an extension's too: lib/kinds.ts), or pictures and videos both
   many: boolean;
+  first?: 'videos' | 'images';  // with kind 'all': which of the two the window opens on (videos, unless said)
   most?: number;  // with many: no more than this
   /** An extension that keeps pictures of its own (app/owned.py): the window lists them beside the gallery's, a file from
    *  the device becomes one of them (not the gallery's), and a picture chosen from the gallery is taken as one too. What

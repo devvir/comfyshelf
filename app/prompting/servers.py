@@ -107,8 +107,8 @@ def cloud_models() -> list[dict]:
         return []
     names = [n.strip() for n in prefs.now().comfy.writing.cloud_models.split(",") if n.strip()]
     if not names:
-        at, names = _cloud.get(base, (0.0, []))
-        if time.monotonic() - at > 300:
+        at, names = _cloud.get(base, (None, []))
+        if at is None or time.monotonic() - at > 300:  # (None: never asked. The clock counts from the machine's start, so no number means that)
             _cloud[base] = (time.monotonic(), names)
             _pool.submit(_cloud_read, base)
     return [{"file": f"{CLOUD}:{n}", "type": TYPE, "label": f"{n}, {CLOUD_SAYS}", "size": _billions(n), "cloud": True} for n in names]
