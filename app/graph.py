@@ -196,8 +196,12 @@ def _from_a_pack(d: dict) -> bool:
     return module.startswith("custom_nodes.") and not module.startswith("custom_nodes.comfyshelf")
 
 
-def check(graph: dict, defs: Defs) -> list[str]:
-    """What ComfyUI would refuse in this graph, in a few words each (none: fine)."""
+NOT_THERE = " isn't in ComfyUI"  # how a model file the engine's list lacks is said (check)
+
+
+def check(graph: dict, defs: Defs, has: Callable[[str], bool] | None = None) -> list[str]:
+    """What ComfyUI would refuse in this graph, in a few words each (none: fine). has: whether a model file is in the
+    engine's folders, asked for one its list lacks (the list may be from before a download)."""
     out, seen = [], {}
     get = lambda c: seen[c] if c in seen else seen.setdefault(c, defs(c))  # noqa: E731
     for nid, n in graph.items():
@@ -243,8 +247,8 @@ def check(graph: dict, defs: Defs) -> list[str]:
                         continue
                 if _from_a_pack(d) and not (isinstance(v, str) and v.lower().endswith(media.MODEL_EXT)):
                     continue  # its page code may fill the list, and the pack then checks the value: ComfyUI's to say
-                if v not in opts and str(v) not in [str(o) for o in opts] and not (isinstance(v, str) and "." in v and _moved(v, opts)):
-                    out.append(f"{_title(nid, n)}: {k} {v} isn't in ComfyUI" if isinstance(v, str) and "." in v
+                if v not in opts and str(v) not in [str(o) for o in opts] and not (isinstance(v, str) and "." in v and (_moved(v, opts) or (has and has(v)))):
+                    out.append(f"{_title(nid, n)}: {k} {v}{NOT_THERE}" if isinstance(v, str) and "." in v
                                else f"{_title(nid, n)}: {k} can't be {v}")
                 continue
             o = spec[1] if len(spec) > 1 and isinstance(spec[1], dict) else {}

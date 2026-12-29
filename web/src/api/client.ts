@@ -17,8 +17,12 @@ export const serverDown = new Set<() => void>();
 // the web proxy's own answer (an HTML page, not ComfyShelf's JSON): the server behind it is not there
 const proxyDown = (r: Response) => [502, 503, 504].includes(r.status) && !(r.headers.get('content-type') ?? '').includes('application/json');
 
+/** Said in place of a bare 408: the request took too long to arrive, which is this device's connection and not the server. */
+export const SLOW = 'The connection is too slow. The request did not reach ComfyShelf. Try again.';
+
 const reason = (e: unknown, r: Response): string => {
   if (proxyDown(r)) return UNREACHABLE;
+  if (r.status === 408) return SLOW;
   const d = (e as { detail?: unknown } | undefined)?.detail;
   return typeof d === 'string' ? d : d !== undefined ? JSON.stringify(d) : typeof e === 'string' && e ? e : `${r.status} ${r.statusText}`;
 };
@@ -34,8 +38,8 @@ async function patient(request: Request): Promise<Response> {
     let answer: Response | undefined, failed: unknown;
     try { answer = await globalThis.fetch(request.clone()); }
     catch (e) { if (!(e instanceof TypeError) || request.signal.aborted) throw e; failed = e; }
-    if (answer && !proxyDown(answer)) return answer;
-    if (i === 0) serverDown.forEach(f => f());
+    if (answer && !proxyDown(answer) && answer.status !== 408) return answer;  // (a reading that arrived too slowly is asked again)
+    if (i === 0 && answer?.status !== 408) serverDown.forEach(f => f());
     if (i >= AGAIN_MS.length) { if (answer) return answer; throw failed; }
     await new Promise<void>((done, stop) => {
       const t = setTimeout(done, AGAIN_MS[i]);

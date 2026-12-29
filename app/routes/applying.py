@@ -391,13 +391,37 @@ def _missing(wf: dict, defs) -> list[dict]:
     return out
 
 
+def _here(m: dict) -> bool:
+    """A file said missing is in its folder all the same: downloaded, and the engine's list of that folder is from
+    before (an engine at work is slow to say its lists again, and the one kept is given meanwhile)."""
+    from .. import folders
+    where = m.get("where") or ""
+    return where.startswith("models/") and folders.has_model(m["name"], where[len("models/"):])
+
+
+def _refused(job: dict, defs: dict) -> list[str]:
+    """What the engine would refuse in a job. A file it is said not to have is looked for again before that is said:
+    in the engine's lists as they are now, then in the model folders themselves. The window's Missing files and this
+    must agree: a file the window counted as there was refused here, by a list of the engine from before."""
+    from .. import folders
+    problems = graph_mod.check(job, defs.get)
+    if any(p.endswith(graph_mod.NOT_THERE) for p in problems):
+        problems = graph_mod.check(job, _defs(fresh=True).get, has=folders.has_model)
+    return problems
+
+
+def _lacking(wf: dict, defs) -> list[dict]:
+    """_missing, without the files that are in their folders whatever the engine's list says."""
+    return [m for m in _missing(wf, defs) if not _here(m)]
+
+
 def lacks(path: str, values: dict) -> list[dict]:
     """What a template's jobs use that is not here, with these settings (by name), whatever picture they are for."""
     wf, _kind = _template(path, any_=True)
     for fresh in (False, True):  # the engine's lists may be older than a file moved or downloaded since
         defs, mine = _defs(fresh=fresh).get, copy.deepcopy(wf)
         _set(mine, values, defs)
-        got = _missing(mine, defs)
+        got = _lacking(mine, defs)
         if not got:
             break
     return got + nodes_needed.needs(nodes_needed.unknown(mine, defs))
@@ -510,7 +534,7 @@ def settings(iid: int, path: str, artifact: int | None = None, retry: bool = Fal
     if missing:  # the engine's lists may be older than a file moved or downloaded since: asked again before saying so
         defs = _defs(fresh=True).get
         mine = _followed(c, copy.deepcopy(wf), iid, artifact, defs)
-        missing = _missing(mine, defs)
+        missing = _lacking(mine, defs)
     missing += nodes_needed.needs(nodes_needed.unknown(mine, defs))  # nodes the engine lacks: its update, or a pack to install
     out, same = _starting(c, mine, defs, iid, artifact, retry, wf)
     _named(c, out)
@@ -733,7 +757,7 @@ def jobs_of(c, body: ApplyIn, groups: list[list[int]] | None = None, cuts: list[
                 if alone and not (shelf_.get("spec") and shelf_.get("cuts_out")):  # (a copy of the user's: it has no such step)
                     there = sorted(n["id"] for n in wf["nodes"] if n["type"] == LOADERS["images"])
                     job = cutting.alone(job, [str(there[k]) for k in alone if k < len(there) and str(there[k]) in job])
-                problems = graph_mod.check(job, defs.get)
+                problems = _refused(job, defs)
                 if problems:
                     raise HTTPException(422, "; ".join(problems[:5]))
             except HTTPException as e:

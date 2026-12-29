@@ -386,3 +386,37 @@ def test_a_template_saved_from_the_canvas_keeps_what_its_card_says(monkeypatch, 
     assert card["tips"] == ours["extra"]["shelf"]["tips"] and "spec" not in card
     templates.save("Longer", json.loads((ROOT / "Video" / "wan22_fix_identity.json").read_text()))  # built for each video's length
     assert "applies_to" not in next(t for t in templates.index()[0]["templates"] if t["title"] == "Longer")
+
+
+def test_a_file_in_its_folder_is_not_missing_whatever_the_engine_s_list_says(tmp_path, monkeypatch):
+    """Downloaded a moment ago, while the engine was at work: its list of the folder is the one from before. The window
+    offered the file for download again."""
+    from app import folders
+    wf = json.loads((ROOT / "Video" / "slower_video.json").read_text())
+    monkeypatch.setattr(folders, "builtin_dir", lambda: tmp_path)
+    monkeypatch.setattr(folders, "extra", lambda slot: None)
+    assert [m["name"] for m in applying._lacking(wf, DEFS)] == ["film_net_fp16.safetensors"]
+    (tmp_path / "frame_interpolation").mkdir()
+    (tmp_path / "frame_interpolation" / "film_net_fp16.safetensors.part").write_bytes(b"x")  # on its way: still missing
+    assert len(applying._lacking(wf, DEFS)) == 1
+    (tmp_path / "frame_interpolation" / "film_net_fp16.safetensors").write_bytes(b"x")
+    assert applying._lacking(wf, DEFS) == []
+
+
+def test_a_job_is_not_refused_for_a_file_that_is_in_its_folder(tmp_path, monkeypatch):
+    """The window counted the file as there, and queueing refused it: it read a list of the engine from before."""
+    from app import folders, graph
+    old = {"LoadMoGeModel": {"input": {"required": {"model_name": ["COMBO", {"options": []}]}}}}
+    job = {"9": {"class_type": "LoadMoGeModel", "inputs": {"model_name": "moge_2_vitl_normal_fp16.safetensors"}}}
+    monkeypatch.setattr(folders, "builtin_dir", lambda: tmp_path)
+    monkeypatch.setattr(folders, "extra", lambda slot: None)
+    monkeypatch.setattr(applying, "_defs", lambda fresh=False: old)  # (the engine at work: the list kept is given again)
+    assert applying._refused(job, old) == ["LoadMoGeModel (9): model_name moge_2_vitl_normal_fp16.safetensors isn't in ComfyUI"]
+    (tmp_path / "geometry_estimation").mkdir()
+    (tmp_path / "geometry_estimation" / "moge_2_vitl_normal_fp16.safetensors").write_bytes(b"x")
+    assert applying._refused(job, old) == []
+    new = {"LoadMoGeModel": {"input": {"required": {"model_name": ["COMBO", {"options": ["moge_2_vitl_normal_fp16.safetensors"]}]}}}}
+    (tmp_path / "geometry_estimation" / "moge_2_vitl_normal_fp16.safetensors").unlink()
+    monkeypatch.setattr(applying, "_defs", lambda fresh=False: new if fresh else old)
+    assert applying._refused(job, old) == []  # the engine's list as it is now has it
+    assert graph.check(job, old.get) != []

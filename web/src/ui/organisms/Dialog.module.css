@@ -14,6 +14,7 @@
 @media (max-width: 48em) {
   .foot { flex-wrap: wrap; justify-content: flex-end; }
   .status { flex: 1 0 100%; }
+  .status > * { white-space: normal; overflow-wrap: anywhere; max-height: 5.6em; overflow-y: auto; }  /* read whole: what stops a job is said here */
   .status:empty { display: none; }
   .foot > :not(.status) { flex: none; }
 }

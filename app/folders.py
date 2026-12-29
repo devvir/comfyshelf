@@ -110,6 +110,21 @@ def mains() -> list[Folder]:
     return [f for f in every() if f.role == MAIN]
 
 
+def has_model(name: str, kind: str | None = None) -> bool:
+    """Whether a model file is where the engine reads it: in a main folder, under this kind's folder (vae, loras/sdxl),
+    or under any kind's when none is given. What the disk says, whatever the engine's list of the folder says: the
+    list kept here may be from before a download, and the engine reads the folder again when a job is queued."""
+    for f in mains():
+        try:
+            if not f.reachable():
+                continue
+            if any((f.path / k / name).is_file() for k in ([kind] if kind else sorted(kinds()))):
+                return True
+        except OSError:
+            continue
+    return False
+
+
 def store() -> Folder | None:
     """The archive or backup folder, if one is set."""
     return next((f for f in every() if f.role in STORES), None)
