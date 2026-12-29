@@ -87,8 +87,11 @@ def test_a_part_at_another_rate_gets_frames_in_between_and_one_at_the_same_does_
     same = job_of(extending.for_video(base, video(tmp_path / "a.mp4", 24)))
     assert not any(n["class_type"] == "FrameInterpolate" for n in same.values())
     job = job_of(extending.for_video(base, video(tmp_path / "b.mp4", 16)))
-    more, back = one(job, "FrameInterpolate"), job[one(job, "ShelfExtendVideo")["inputs"]["part"][0]]
-    assert more["inputs"]["multiplier"] == 2 and back["inputs"]["fps"] == 48 and "audio" in back["inputs"]
+    # the join draws them itself, a stretch of the part at a time: the whole part at several times its frames is never made
+    join = one(job, "ShelfExtendVideo")
+    assert not any(n["class_type"] == "FrameInterpolate" for n in job.values())
+    assert join["inputs"]["smooth_times"] == 2 and job[join["inputs"]["smooth_model"][0]]["class_type"] == "FrameInterpolationModelLoader"
+    assert job[join["inputs"]["part"][0]]["class_type"] == "CreateVideo" and one(same, "ShelfExtendVideo")["inputs"].get("smooth_times", 1) == 1
     assert [m["name"] for m in applying._missing(extending.for_video(base, tmp_path / "b.mp4"), DEFS)].count(extending.SMOOTH) == 1  # offered for download
     # a model that takes a frame rate is given the video's
     ltx = extending.for_video(extending.template("extend:local:shelf/Video/ltx25_image_to_video.json", DEFS), video(tmp_path / "c.mp4", 30))

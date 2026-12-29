@@ -112,7 +112,8 @@ def of(wf: dict, title: str = "") -> dict:
     link = next(l for l in wf["links"] if l[0] == next(i for i in saver["inputs"] if i["name"] == "video")["link"])
     made = next(n for n in wf["nodes"] if n["id"] == link[1])
     join = top.add("ShelfExtendVideo", "The video and the next part", tuple(saver["pos"]), [("video", "VIDEO"), ("part", "VIDEO"), ("last_frame", "IMAGE")],
-                   [("VIDEO", "VIDEO")], [1.0])
+                   [("VIDEO", "VIDEO")], [1.0, 1])
+    join["inputs"].append({"name": "smooth_model", "type": "INTERP_MODEL", "link": None})
     saver["pos"] = [saver["pos"][0] + 380, saver["pos"][1]]
     top.wire(video, 0, join, "video")
     top.wire(made, link[2], join, "part")
@@ -183,23 +184,15 @@ def for_video(wf: dict, path: Path | None) -> dict:
 
 
 def _smooth(wf: dict, made: float, k: int) -> None:
-    """k times the part's frames (FILM), between the box and the join."""
+    """k times the part's frames (FILM), drawn by the join itself as it goes: a stretch of the part at a time, never
+    the whole part at k times its frames (ComfyUI's Frame Interpolation node holds all of them at once)."""
     top = _Top(wf)
     join = next(n for n in wf["nodes"] if n["type"] == "ShelfExtendVideo")
-    link = next(l for l in wf["links"] if l[0] == next(i for i in join["inputs"] if i["name"] == "part")["link"])
-    box_ = next(n for n in wf["nodes"] if n["id"] == link[1])
     x, y = join["pos"][0], join["pos"][1] + 260
     model = top.add("FrameInterpolationModelLoader", "Smoother motion model", (x, y), [], [("INTERP_MODEL", "INTERP_MODEL")], [SMOOTH])
     model["properties"]["models"] = [{"name": SMOOTH, "url": SMOOTH_URL, "directory": "frame_interpolation"}]
-    took = top.add("GetVideoComponents", "The part's frames", (x, y + 140), [("video", "VIDEO")], [("images", "IMAGE"), ("audio", "AUDIO"), ("fps", "FLOAT")], [])
-    more = top.add("FrameInterpolate", "Frames in between", (x + 340, y), [("interp_model", "INTERP_MODEL"), ("images", "IMAGE")], [("IMAGE", "IMAGE")], [k])
-    back = top.add("CreateVideo", "The part, at more frames a second", (x + 340, y + 160), [("images", "IMAGE"), ("audio", "AUDIO")], [("VIDEO", "VIDEO")], [made * k, "auto", "sRGB", "auto", "none"])
-    top.wire(box_, link[2], took, "video")
-    top.wire(model, 0, more, "interp_model")
-    top.wire(took, 0, more, "images")
-    top.wire(more, 0, back, "images")
-    top.wire(took, 1, back, "audio")
-    top.wire(back, 0, join, "part")
+    top.wire(model, 0, join, "smooth_model")
+    join["widgets_values"] = [join["widgets_values"][0], k]
     top.done()
 
 

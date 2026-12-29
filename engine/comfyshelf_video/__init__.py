@@ -173,6 +173,10 @@ class ShelfExtendVideo:
             "last_frame": ("IMAGE", {"tooltip": "The video's last frame: the colours the part goes on in."}),
             "colour_strength": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 1.0, "step": 0.05,
                                           "tooltip": "How closely the part's colours follow the colours the video ends on. 0 leaves the part as it was made."}),
+        }, "optional": {
+            "smooth_times": ("INT", {"default": 1, "min": 1, "max": 16,
+                                     "tooltip": "For a part made at another frame rate than the video's: this many times its frames, the ones in between drawn by the model. 1: its own frames."}),
+            "smooth_model": ("INTERP_MODEL", {"tooltip": "The model that draws the frames in between (Load Frame Interpolation Model)."}),
         }}
 
     RETURN_TYPES = ("VIDEO",)
@@ -181,28 +185,30 @@ class ShelfExtendVideo:
     DESCRIPTION = ("The next part after a video: brought to the video's size, frame rate and colours, and joined with its sound. "
                    "The video's own picture is copied as it is.")
 
-    def go(self, video, part, last_frame, colour_strength):
-        import torch
+    def go(self, video, part, last_frame, colour_strength, smooth_times=1, smooth_model=None):
         from comfy import model_management
 
         from .append import after_first, at_rate, rate_of
         from .resize import pieces, resize
         source, c = video.get_stream_source(), part.get_components()
-        small, made, rate = c.images[..., :3], float(c.frame_rate), rate_of(source)
+        small, rate = c.images[..., :3], rate_of(source)
+        k = smooth_times if smooth_model is not None and small.shape[0] > 1 else 1
+        made, count = float(c.frame_rate) * k, (small.shape[0] - 1) * k + 1  # with the frames in between: so many, at this rate
         h, w = last_frame.shape[1:3]
-        shown = at_rate(small.shape[0], made, rate)
+        shown = at_rate(count, made, rate)
         if not shown:
             raise ValueError("The new part has one frame, the one the video ends on. Make it longer.")
         device, held = model_management.get_torch_device(), model_management.intermediate_device()
-        # The part is never held at the video's size: a few frames at a time are brought to it, given its colours and
-        # encoded. A 20 second part after a 1080p video was held three times over at that size, tens of GB.
+        # The part is never held at the video's size, nor with its frames in between: a few frames at a time are drawn,
+        # brought to the size, given the colours and encoded. A 20 second part after a 1080p video at 30 frames a
+        # second was held at four times its frames, then three times over at 1080p: tens of GB.
         first = min(1, small.shape[0] - 1)
-        measured = resize(small[first:first + max(1, round(made / 4))], w, h, device, held)
+        measured = resize(small[first:first + max(1, round(float(c.frame_rate) / 4))], w, h, device, held)
         change = ShelfContinueColours.change(measured, last_frame, colour_strength)
 
         def frames():
             for some in pieces(shown, small.shape[2], small.shape[1], w, h):
-                piece = resize(small[torch.tensor(some, device=small.device)], w, h, device, held).float()
+                piece = resize(self._taken(small, some, k, smooth_model), w, h, device, held).float()
                 if change is not None:
                     piece = (piece @ change[0].to(piece.device).T + change[1].to(piece.device)).clamp(0, 1)
                 yield from (piece * 255).clamp(0, 255).byte().cpu().numpy()
@@ -212,6 +218,22 @@ class ShelfExtendVideo:
             heard = c.audio["waveform"][0].float().cpu().numpy()
             sound = (after_first(heard, int(c.audio["sample_rate"]), made, len(shown) / rate), int(c.audio["sample_rate"]))
         return ShelfAppendVideo().joined(video, frames(), sound)
+
+    @staticmethod
+    def _taken(small, which: list, k: int, model):
+        """These frames of the part (numbered with the frames in between counted, k to each of its own): its own as they
+        are, the ones in between drawn from the two frames either side of them, for this stretch of the part alone."""
+        import torch
+        if k == 1:
+            return small[torch.tensor(which, device=small.device)]
+        from comfy_extras.nodes_frame_interpolation import FrameInterpolate
+        a = which[0] // k
+        b = min(small.shape[0] - 1, which[-1] // k + 1)
+        if b == a:  # (the part's very last frame alone)
+            return small[a:a + 1]
+        out = FrameInterpolate.execute(model, small[a:b + 1], k)
+        more = (getattr(out, "args", None) or out.result)[0][..., :3]
+        return more[torch.tensor([i - a * k for i in which], device=more.device)]
 
 
 class ShelfContinueColours:

@@ -131,3 +131,44 @@ def test_a_part_is_brought_to_the_videos_size_a_few_frames_at_a_time_and_comes_o
     assert video.ShelfExtendVideo().go(whole, part, last, 1.0) == ("joined",)
     assert max(sizes) <= 6 and len(got) == len(shown) == 60  # (the six measured for the colours, then five at a time)
     assert np.abs(np.stack(got).astype(int) - was.astype(int)).max() <= 1
+
+
+def test_frames_in_between_are_drawn_a_stretch_at_a_time_and_are_the_ones_the_whole_part_would_give(video, monkeypatch):
+    """A part made at 24 frames a second after a video at 30: four times its frames, of which the ones shown are taken.
+    ComfyUI's node made all of them at once (1920 frames for 20 seconds). The join asks for a few frames' worth at a
+    time, and what it takes is what the whole would have given."""
+    np = pytest.importorskip("numpy")
+    mm = types.SimpleNamespace(intermediate_device=lambda: "cpu", get_torch_device=lambda: "cpu")
+    monkeypatch.setattr(sys.modules["comfy"], "model_management", mm)
+    resize_mod, append_mod = importlib.import_module(video.__name__ + ".resize"), importlib.import_module(video.__name__ + ".append")
+    monkeypatch.setattr(append_mod, "rate_of", lambda source: 30.0)
+    asked = []
+
+    class FrameInterpolate:  # (as ComfyUI's: k - 1 frames between each two, here a plain blend)
+        @classmethod
+        def execute(cls, model, images, k):
+            asked.append(images.shape[0])
+            out = [images[0]]
+            for i in range(images.shape[0] - 1):
+                out += [torch.lerp(images[i], images[i + 1], j / k) for j in range(1, k + 1)]
+            return types.SimpleNamespace(args=(torch.stack(out),))
+    extras = types.ModuleType("comfy_extras.nodes_frame_interpolation")
+    extras.FrameInterpolate = FrameInterpolate
+    monkeypatch.setitem(sys.modules, "comfy_extras", types.ModuleType("comfy_extras"))
+    monkeypatch.setitem(sys.modules, "comfy_extras.nodes_frame_interpolation", extras)
+    small, last = torch.rand(49, 48, 64, 3), torch.rand(1, 48, 64, 3)
+    part = types.SimpleNamespace(get_components=lambda: types.SimpleNamespace(images=small, frame_rate=24, audio=None))
+    whole = types.SimpleNamespace(get_stream_source=lambda: "v.mp4")
+    every = FrameInterpolate.execute(None, small, 4).args[0]  # the whole part at four times its frames: 193 of them
+    shown = append_mod.at_rate(every.shape[0], 96, 30)
+    was = (every[torch.tensor(shown)] * 255).clamp(0, 255).byte().numpy()
+    asked.clear()
+    monkeypatch.setattr(resize_mod, "CHUNK_BYTES", 5 * 2 * 48 * 64 * 3 * 4)  # five frames to a piece
+    got = []
+    monkeypatch.setattr(video.ShelfAppendVideo, "joined", lambda self, v, frames, sound=None: got.extend(frames) or ("joined",))
+    video.ShelfExtendVideo().go(whole, part, last, 0.0, 4, "model")
+    assert len(got) == len(shown) == 60 and max(asked) <= 6  # (five shown frames lie between six of the part's own at most, of its 49)
+    assert np.abs(np.stack(got).astype(int) - was.astype(int)).max() <= 1
+    got.clear(), asked.clear()
+    video.ShelfExtendVideo().go(whole, part, last, 0.0, 4, None)  # no model: the part's own frames, as before
+    assert not asked and len(got) == len(append_mod.at_rate(49, 24, 30))

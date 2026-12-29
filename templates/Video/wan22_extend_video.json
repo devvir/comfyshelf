@@ -1366,7 +1366,7 @@
       ],
       "size": [
        340,
-       166
+       218
       ],
       "flags": {},
       "order": 11,
@@ -1386,6 +1386,11 @@
         "name": "last_frame",
         "type": "IMAGE",
         "link": 32
+       },
+       {
+        "name": "smooth_model",
+        "type": "INTERP_MODEL",
+        "link": null
        }
       ],
       "outputs": [
@@ -1402,7 +1407,8 @@
        "Node name for S&R": "ShelfExtendVideo"
       },
       "widgets_values": [
-       0.0
+       0.0,
+       1
       ],
       "title": "The video and the next part"
      }
@@ -1462,7 +1468,7 @@
        6370,
        -70,
        800,
-       314
+       328
       ],
       "color": "#3f789e",
       "font_size": 24,
