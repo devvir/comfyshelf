@@ -147,11 +147,15 @@ class ShelfAppendVideo:
                    "the part encoded like the video at the rate it was made at.")
 
     def join(self, video, part, sound=None):
+        frames = ((part[i, ..., :3] * 255).clamp(0, 255).byte().cpu().numpy() for i in range(part.shape[0]))  # one at a time, as ComfyUI encodes
+        return self.joined(video, frames, sound)
+
+    def joined(self, video, frames, sound=None):
+        """frames: each an RGB uint8 array, given one after another (they need never all exist at once)."""
         from comfy_api.latest import InputImpl
 
         from .append import Mismatch, append, encode_like, rate_of
         source = video.get_stream_source()
-        frames = ((part[i, ..., :3] * 255).clamp(0, 255).byte().cpu().numpy() for i in range(part.shape[0]))  # one at a time, as ComfyUI encodes
         try:
             joined = append(source, encode_like(source, frames, rate_of(source)), sound)
         except Mismatch as e:
@@ -182,21 +186,32 @@ class ShelfExtendVideo:
         from comfy import model_management
 
         from .append import after_first, at_rate, rate_of
+        from .resize import pieces, resize
         source, c = video.get_stream_source(), part.get_components()
-        frames, made, rate = c.images[..., :3], float(c.frame_rate), rate_of(source)
+        small, made, rate = c.images[..., :3], float(c.frame_rate), rate_of(source)
         h, w = last_frame.shape[1:3]
-        if frames.shape[1:3] != (h, w):
-            from .resize import resize
-            frames = resize(frames, w, h, model_management.get_torch_device(), model_management.intermediate_device())
-        (frames,) = ShelfContinueColours().match(frames, last_frame, 1, max(1, round(made / 4)), colour_strength)
-        shown = at_rate(frames.shape[0], made, rate)
+        shown = at_rate(small.shape[0], made, rate)
         if not shown:
             raise ValueError("The new part has one frame, the one the video ends on. Make it longer.")
+        device, held = model_management.get_torch_device(), model_management.intermediate_device()
+        # The part is never held at the video's size: a few frames at a time are brought to it, given its colours and
+        # encoded. A 20 second part after a 1080p video was held three times over at that size, tens of GB.
+        first = min(1, small.shape[0] - 1)
+        measured = resize(small[first:first + max(1, round(made / 4))], w, h, device, held)
+        change = ShelfContinueColours.change(measured, last_frame, colour_strength)
+
+        def frames():
+            for some in pieces(shown, small.shape[2], small.shape[1], w, h):
+                piece = resize(small[torch.tensor(some, device=small.device)], w, h, device, held).float()
+                if change is not None:
+                    piece = (piece @ change[0].to(piece.device).T + change[1].to(piece.device)).clamp(0, 1)
+                yield from (piece * 255).clamp(0, 255).byte().cpu().numpy()
+
         sound = None
         if c.audio is not None and c.audio["waveform"].shape[-1]:
             heard = c.audio["waveform"][0].float().cpu().numpy()
             sound = (after_first(heard, int(c.audio["sample_rate"]), made, len(shown) / rate), int(c.audio["sample_rate"]))
-        return ShelfAppendVideo().join(video, frames[torch.tensor(shown, device=frames.device)], sound)
+        return ShelfAppendVideo().joined(video, frames(), sound)
 
 
 class ShelfContinueColours:
@@ -217,16 +232,28 @@ class ShelfContinueColours:
     DESCRIPTION = ("A new part of a video given the colours the video ends on: the step in contrast and colour between "
                    "the two is measured on frames that show the same thing, and taken out of every frame of the part.")
 
-    def match(self, part, video, first, frames, strength):
+    @staticmethod
+    def change(measured, video, strength):
+        """What every frame of the part is put through (a matrix and an offset, for frame @ matrix.T + offset), measured
+        on these frames of it and on the video's. None: nothing to change."""
         import torch
 
         from .colour import change, stats
-        if strength <= 0 or part.shape[0] == 0 or video.shape[0] == 0:
+        if strength <= 0 or measured.shape[0] == 0 or video.shape[0] == 0:
+            return None
+        t, offset = change(stats(measured[..., :3].float().cpu().numpy()), stats(video[..., :3].float().cpu().numpy()), strength)
+        return torch.from_numpy(t).to(torch.float32), torch.from_numpy(offset).to(torch.float32)
+
+    def match(self, part, video, first, frames, strength):
+        import torch
+
+        if part.shape[0] == 0:
             return (part,)
         first = min(first, part.shape[0] - 1)
-        measured = part[first:first + frames, ..., :3].float().cpu().numpy()
-        t, offset = change(stats(measured), stats(video[..., :3].float().cpu().numpy()), strength)
-        t, offset = torch.from_numpy(t).to(part.device, torch.float32), torch.from_numpy(offset).to(part.device, torch.float32)
+        found = self.change(part[first:first + frames], video, strength)
+        if found is None:
+            return (part,)
+        t, offset = found[0].to(part.device), found[1].to(part.device)
         out = torch.empty_like(part)
         for i in range(part.shape[0]):  # a frame at a time: a long part is never held twice over
             out[i, ..., :3] = (part[i, ..., :3].float() @ t.T + offset).clamp(0, 1).to(part.dtype)

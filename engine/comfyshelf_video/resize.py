@@ -26,6 +26,12 @@ def _frames_at_once(w: int, h: int, w2: int, h2: int, element: int, factor: floa
     return max(1, int(CHUNK_BYTES // per))
 
 
+def pieces(which: list, w: int, h: int, width: int, height: int) -> list[list]:
+    """These frames (their numbers) in pieces small enough to be resized and kept at width × height a piece at a time."""
+    k = _frames_at_once(w, h, width, height, 4)
+    return [which[i:i + k] for i in range(0, len(which), k)]
+
+
 def resize(frames, width: int, height: int, device, out_device=None):
     """(frames, h, w, c) brought to width × height, on device a piece at a time: bicubic with antialiasing (close to
     lanczos, without its ringing on hard edges). The same frames when the size is already that."""

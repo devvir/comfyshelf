@@ -104,3 +104,30 @@ def test_a_part_of_another_size_and_rate_with_sound_goes_after_the_video(video, 
     with pytest.raises(ValueError, match="one frame"):
         still = types.SimpleNamespace(get_components=lambda: types.SimpleNamespace(images=torch.rand(1, 96, 128, 3), frame_rate=24, audio=None))
         video.ShelfExtendVideo().go(whole, still, torch.rand(1, 96, 128, 3), 1.0)
+
+
+def test_a_part_is_brought_to_the_videos_size_a_few_frames_at_a_time_and_comes_out_the_same(video, monkeypatch):
+    """A 20 second part after a 1080p video was held whole at the video's size, three times over: tens of GB, and the
+    engine stopped for lack of memory. Now only a piece of it is ever that size, and the frames are what they were."""
+    np = pytest.importorskip("numpy")
+    mm = types.SimpleNamespace(intermediate_device=lambda: "cpu", get_torch_device=lambda: "cpu")
+    monkeypatch.setattr(sys.modules["comfy"], "model_management", mm)
+    resize_mod = sys.modules[video.__name__ + ".resize"] if video.__name__ + ".resize" in sys.modules else importlib.import_module(video.__name__ + ".resize")
+    append_mod = importlib.import_module(video.__name__ + ".append")
+    monkeypatch.setattr(append_mod, "rate_of", lambda source: 30.0)
+    small, last = torch.rand(49, 24, 32, 3), torch.rand(1, 48, 64, 3)
+    part = types.SimpleNamespace(get_components=lambda: types.SimpleNamespace(images=small, frame_rate=24, audio=None))
+    whole = types.SimpleNamespace(get_stream_source=lambda: "v.mp4")
+    # as it was made before: the whole part resized, given its colours, then the frames shown taken
+    big = resize_mod.resize(small, 64, 48, "cpu", "cpu")
+    (was,) = video.ShelfContinueColours().match(big, last, 1, 6, 1.0)
+    shown = append_mod.at_rate(49, 24, 30)
+    was = (was[torch.tensor(shown)] * 255).clamp(0, 255).byte().numpy()
+    monkeypatch.setattr(resize_mod, "CHUNK_BYTES", 5 * (24 * 32 + 48 * 64) * 3 * 4)  # five frames to a piece
+    sizes, real = [], resize_mod.resize
+    monkeypatch.setattr(resize_mod, "resize", lambda f, *a, **k: sizes.append(f.shape[0]) or real(f, *a, **k))
+    got = []
+    monkeypatch.setattr(video.ShelfAppendVideo, "joined", lambda self, v, frames, sound=None: got.extend(frames) or ("joined",))
+    assert video.ShelfExtendVideo().go(whole, part, last, 1.0) == ("joined",)
+    assert max(sizes) <= 6 and len(got) == len(shown) == 60  # (the six measured for the colours, then five at a time)
+    assert np.abs(np.stack(got).astype(int) - was.astype(int)).max() <= 1
