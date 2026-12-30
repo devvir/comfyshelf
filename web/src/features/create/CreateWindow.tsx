@@ -2,7 +2,8 @@
 // yours: the file says whether it is an image or a video) and to what (an image, a video, or a kind an extension adds:
 // a 3D model; a video stays a video). Then, for a file that several things can be done with, which one: the image
 // menu's own list (gallery/actions, workOn). New task opens for that kind alone (workflow "kind:..."), and the model
-// picked there decides the rest.
+// picked there decides the rest. Between the two, a file may have steps of its own (app/taskSteps.ts: a video trimmed
+// to the part to work on), each one skipped with a button.
 //
 // An image brought here is for this task: it is kept apart from the gallery (adding/own.ts), and what is made keeps
 // it as what it started from. It goes to the gallery when the person says so, or chooses to work on the image
@@ -11,6 +12,8 @@ import { useRef, useState } from 'react';
 import type { Card, ImageDetail } from '../../api/types';
 import { client, ok } from '../../api/client';
 import { isVideo } from '../../lib/format';
+import { taskSteps } from '../../app/taskSteps';
+import { extensionsRun } from '../../extension/run';
 import { kinds, type PageKind } from '../../lib/kinds';
 import { useSession } from '../../store/session';
 import { Button, Dialog, FormGrid, FormRow, Group, Hint, ProgressBar, Segmented, toastError, Check, type MenuEntry } from '../../ui';
@@ -54,6 +57,8 @@ function Steps({ close }: { close: () => void }) {
   const [keep, setKeep] = useState(false), file = useRef<File | null>(null), own = useRef<number | null>(null);  // keep: the image goes to the gallery. own: it was kept apart, under this id
   const more = kinds.use().filter(k => k.from), made = more.find(k => k.id === to);
   const [pick, setPick] = useState<{ group: string; items: Choice[] }[] | null>(null);  // the second step
+  const [step, setStep] = useState<number | null>(null);  // the file's own step being done (among those it has), before the second
+  const steps = taskSteps.use().filter(x => it && 'file' in it && x.when(it as ImageDetail));
   const input = useRef<HTMLInputElement>(null), turn = useRef(0);
   const video = !!it && isVideo(it.path);
 
@@ -107,18 +112,44 @@ function Steps({ close }: { close: () => void }) {
   const go = (c: Choice) => { own.current = null; close(); void c.run(); };  // (the task has the image now: it is not dropped)
   const next = () => {
     if (from === 'text') { close(); useSession.getState().set({ gen: made?.from?.text ? { workflow: made.from.text } : to === 'image' ? {} : { workflow: 'kind:t2v' } }); return; }
-    const groups = choices(it!), all = groups.flatMap(g => g.items);
+    // (an extension's step is there once its code has run: a moment after the page opens)
+    void extensionsRun().then(() => { if (taskSteps.all().some(x => x.when(it as ImageDetail))) setStep(0); else chosen(it!); });
+  };
+  const chosen = (x: Source) => {
+    const groups = choices(x), all = groups.flatMap(g => g.items);
     if (all.length === 1) go(all[0]); else setPick(groups);
+  };
+  /** A step done (id: the file it made, which the task goes on with) or skipped: the next one, or what to make. */
+  const after = async (id?: number) => {
+    let now = it!;
+    if (id != null && id !== now.id) {
+      try { now = await ok(client.GET('/api/images/{iid}', { params: { path: { iid: id } } })); } catch (e) { return toastError(e); }
+      setIt(now);
+    }
+    const rest = taskSteps.all().filter(x => x.when(now as ImageDetail)), at = step! + 1;
+    if (id == null && at < steps.length) return setStep(at);
+    if (id != null && rest.length > at) return setStep(at);
+    setStep(null); chosen(now);
   };
 
   const can = (k: PageKind) => from === 'text' ? !!k.from?.text : it ? !!k.from?.[video ? 'video' : 'image'] : !!(k.from?.image || k.from?.video);
   // a video, or a file chosen from the gallery, is in the gallery: the box says so, and is not a choice
   const inGalleryNow = !!it && (video || (own.current == null && !keep));
+  const doing = step != null && !pick ? steps[step] : null;
+  if (doing && it) return <div className={s.body}>
+    <h3 className={s.group}>{doing.title}</h3>
+    <doing.View key={`${doing.id} ${it.id}`} it={it as ImageDetail} next={id => void after(id)}
+      foot={primary => <Group justify="flex-end" mt="auto" pt="md" gap="sm">
+        <Button onClick={() => setStep(step! > 0 ? step! - 1 : null)}>Back</Button>
+        <Button onClick={() => void after()}>Skip</Button>
+        {primary}
+      </Group>} />
+  </div>;
   if (pick) return <div className={s.body}>
     {!pick.length && <Hint>Nothing here works on this {video ? 'video' : 'image'} yet. The templates that do need the engine to be running.</Hint>}
     {pick.map(g => <section key={g.group}><h3 className={s.group}>{g.group}</h3>
       <div className={s.choices}>{g.items.map(c => <Button key={c.label} onClick={() => go(c)}>{c.label}</Button>)}</div></section>)}
-    <Group justify="flex-end" mt="auto" pt="md"><Button onClick={() => setPick(null)}>Back</Button></Group>
+    <Group justify="flex-end" mt="auto" pt="md"><Button onClick={() => { setPick(null); setStep(steps.length ? steps.length - 1 : null); }}>Back</Button></Group>
   </div>;
   return <div className={s.body}
     onDragOver={e => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); }}

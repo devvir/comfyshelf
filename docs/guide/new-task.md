@@ -6,13 +6,16 @@ order: 10
 
 # New task
 
-**New task** queues new images and videos. The **+** beside ComfyShelf's name starts one from nothing, in a step or two:
+**New task** queues new images and videos. The **+** beside ComfyShelf's name starts one from nothing, in a few steps:
 
 1. Choose what it starts **From** and what it goes **To**. **Text** needs only a prompt. For **Image or video**, press
    **Choose from the gallery...** for a file you already have, or **Upload...** for one on your device. ComfyShelf
    sees which of the two it is. A video can only become another video. An extension can add to
    **To**: with the 3D models extension, an image can become a **3D model**.
-2. For a file, choose what to do with it, such as change it with a prompt, enhance it, or extend a video. This step is
+2. For a video, trim it first if you only want a part of it. Drag the handles on the strip of frames, then press
+   **Trim and continue**. **Skip** goes on with the whole video. The Trim extension adds this step, and
+   [Videos](video.md) describes the strip.
+3. For a file, choose what to do with it, such as change it with a prompt, enhance it, or extend a video. This step is
    skipped when there is only one choice.
 
 A file chosen from the gallery stays in the gallery. An image you upload here is for this task. It does not go to your gallery. What is made from it keeps it, under

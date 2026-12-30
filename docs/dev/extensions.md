@@ -347,6 +347,7 @@ off while yours runs. Two extensions cannot require each other.
 |---|---|
 | `imageMenu` | Entries of the menu of a picture or video, and buttons of the bar under a selection. `stands` says what a click on a card opens instead of the side panel; call `standsChanged()` when that changes |
 | `sections` | Groups of the side panel |
+| `taskSteps` | Steps of the top bar's New task, between choosing a file and choosing what to make of it: something done to the file first, which the user can skip. The step's view gets the file, `next(id)` to go on with a file it made (or `next()` to go on with the same one) and `foot(button)`, which draws Back and Skip beside its own button |
 | `kinds` | How the page names and shows the files of a kind the server code adds (below) |
 | `offers` | What it lets the page code of other extensions use (above) |
 | `apps` | A program of its own, which opens as work tabs beside ComfyShelf's (below) |

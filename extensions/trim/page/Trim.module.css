@@ -2,3 +2,5 @@
 .trim { display: flex; flex-direction: column; gap: 8px; }
 .range { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .of { color: var(--cs-muted); }
+/* New task's step: the video above its strip, no taller than leaves the strip and the buttons in view */
+.video { display: block; width: 100%; max-height: 42vh; margin-bottom: 10px; border-radius: 8px; background: #000; object-fit: contain; }

@@ -38,6 +38,7 @@ export { useTemplate, TemplateSettings, TemplateMemory, type TemplateForm } from
 export type { Applicable, Card, ImageDetail, Queued } from '../api/types';
 export { standsChanged, type ImageAction } from '../app/imageMenu';                       // imageMenu
 export type { PanelSection } from '../app/panelSections';                  // sections
+export type { TaskStep } from '../app/taskSteps';                          // taskSteps: a step of New task, before what is made of a file
 export type { AppDef, AppProps } from '../app/work';                        // apps
 export { openWork, closeWork } from '../app/work';                         // openWork('movies', '12', 'Paula and George'): its work tab
 export type { ToolDef } from '../app/tools';                               // tools

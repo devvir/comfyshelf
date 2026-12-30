@@ -161,6 +161,9 @@ The line beside the buttons says how long the kept part is.
 The trimmed video takes the original's place in the gallery, with its stars, tags and prompt. The original is kept
 as its artifact, **Before trimming**, so **Restore** in the artifact's menu brings it back.
 
+The same strip is a step of **New task** when you start it from a video with the **+** in the top bar. It is useful
+for a video you have just uploaded and only want a part of. **Skip** leaves the video whole.
+
 ## Merging videos
 
 Select two or more videos in the gallery and choose **Merge these N...** in a video's menu, or **Merge N videos...** in the selection bar. The Merge window lists the
