@@ -2435,3 +2435,38 @@ def test_a_video_that_became_an_earlier_version_since_the_job_was_queued_is_take
     assert sent == [(now, "shelf-6577beecb4fee2c8.mp4")]
     with pytest.raises(comfy.ComfyError, match="The file clip.mp4 is gone from the library"):
         jobqueue.hand_in(c, {**job, "profile": 4}, Engine())  # another space's: not theirs to take
+
+
+def test_an_engine_that_answers_nothing_any_more_gives_its_job_back_and_is_restarted(two, monkeypatch):
+    """An engine hung: it took connections and said nothing, for eight hours. Its job stayed "running", it ran alone
+    (a retry), so the other card was given nothing, and thousands of jobs waited. After the time the setting allows,
+    the job is first in line for any card and the engine is restarted."""
+    from app import manager
+    c, fcs, all_ = two
+    for fc in fcs:
+        fc.run_seconds = 60
+    asked: list = []
+    monkeypatch.setattr(manager, "engine", lambda action, service=None: asked.append((action, service)))
+    monkeypatch.setattr(jobqueue, "_stall_minutes", lambda: 30)
+    monkeypatch.setattr(engines, "probe", lambda eng: None)
+    jobqueue.add(c, graph(1)), jobqueue.add(c, graph(2)), jobqueue.add(c, graph(3))
+    jobqueue.set_paused(c, False)
+    jobqueue.tick(c, all_)
+    hung = next(r for r in jobqueue.running_jobs(c) if r["engine"] == "gpu1")
+    eng = all_.all[1]
+    eng.client.timeout = 0.3
+    eng.client.set_url("http://127.0.0.1:9")  # nothing answers there
+    jobqueue.set_paused(c, True)
+    eng.silent_since = time.time() - 20 * 60
+    jobqueue.tick(c, all_)
+    assert len(jobqueue.running_jobs(c)) == 2 and not eng.stuck_since  # 20 minutes: it may be reading a model from a slow disk
+    eng.silent_since = time.time() - 31 * 60
+    jobqueue.tick(c, all_)
+    assert [r["engine"] for r in jobqueue.running_jobs(c)] == ["gpu0"]
+    assert jobqueue.waiting_ids(c)[0] == hung["id"] and on(c, hung["id"]) is None  # first in line, for any card
+    assert eng.stuck_since and eng.why
+    t0 = time.time()
+    while not asked:
+        assert time.time() - t0 < 5
+        time.sleep(0.02)
+    assert asked == [("restart", engines.service(1))]

@@ -66,7 +66,7 @@ In Settings, ComfyUI.
 | Passed over at most | 10 times | How many times a job can be passed over by jobs behind it. After that, the next free card takes it whatever model it needs. |
 | Set a card aside after | 3 failures in a row | A card whose jobs fail this many times in a row stops taking jobs for a while, so one broken card does not fail the whole queue. |
 | Try the card again after | 60 seconds | How long a card that was set aside waits before it takes jobs again. |
-| Take a job back after | 30 | A running job whose engine reports no step, no preview and no log line for this long goes back in line, and that engine is restarted. A failed graphics driver leaves a job like that. Raise it if your longest jobs have silent stretches longer than this. |
+| Take a job back after | 30 | A running job whose engine shows no sign of work for this long, or does not answer at all, goes back in line. That engine is restarted. A failed graphics driver leaves a job like that. Raise it if your longest jobs have longer silent stretches. |
 | Every card on one job | Off | A job alone in the queue runs on every card at once, each card working part of every step. Only jobs with CFG above 1 gain from it. Experimental. |
 | Only for jobs longer than | 20 seconds | Every card on one job is used only for jobs expected to take longer than this. Shorter jobs lose more time moving models than they gain. |
 

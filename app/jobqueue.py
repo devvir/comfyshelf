@@ -1089,6 +1089,21 @@ def _stuck(c, run: dict, eng: engines.Engine, all_: engines.Engines, cancelled: 
     threading.Thread(target=restart, name="restart-stuck-engine", daemon=True).start()
 
 
+def _unheard(c, eng: engines.Engine, all_: engines.Engines) -> None:
+    """An engine that has not answered at all for as long as a job may go without a sign of work: its job is settled
+    as a stalled one's is (_stuck), and the engine restarted. An engine that hangs answers nothing, so its job was
+    never judged: it stayed "running" for good, and when it ran alone no other card was given a job either."""
+    minutes = _stall_minutes()
+    if minutes and eng.stuck_times:
+        minutes = min(minutes, ON_TRIAL)
+    if not minutes or eng.stuck_since or not eng.silent_since or time.time() - eng.silent_since < minutes * 60:
+        return
+    with _lock:
+        run = _running_on(c, eng, all_)
+    if run:
+        _stuck(c, run, eng, all_, run["id"] in stopping)
+
+
 def _restarted(eng: engines.Engine) -> bool:
     """A stuck engine that answers again with nothing in its queue has been restarted (by ComfyShelf, by root, with the
     machine): it is the queue's again."""
@@ -1139,6 +1154,7 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
     if eng.silent_since and not alone:  # not answering: asked beside the queue, so the other cards are fed meanwhile
         engines.probe(eng)
         _silent(c, eng)
+        _unheard(c, eng, all_)
         return
     with _lock:
         run = _running_on(c, eng, all_)
@@ -1154,6 +1170,7 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
                 ended = (JOB.FAILED, UNASKED)
         except comfy.ComfyError:
             eng.silent()
+            _unheard(c, eng, all_)
             return  # the engine isn't answering: nothing to settle, nothing to hand it
         eng.answered()
         if queued and not ended and run["id"] in stopping and time.time() - _told.get(run["id"], 0) > TELL_AGAIN:
