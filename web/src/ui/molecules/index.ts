@@ -16,6 +16,7 @@ export { BoxPicker, type Box, type PickedBox } from './BoxPicker';
 export { PopoverButton } from './PopoverButton';
 export { SortControl, type SortControlProps } from './SortControl';
 export { CopyWords } from './CopyWords';
+export { Secret } from './Secret';
 export { ScrubNumber, type ScrubNumberProps } from './ScrubNumber';
 export { evaluate } from './math';
 export { useChecks } from './Checks';

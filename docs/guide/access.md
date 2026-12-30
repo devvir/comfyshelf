@@ -89,6 +89,11 @@ the system settings belong to the machine.
 password of their own at the first sign-in. From the same page root can reset a user's password or disable the
 user.
 
+The one-time password is hidden when its window opens. The eye button shows it and the copy button copies it.
+
+**Signing out.** **Log out** in the menu signs you out on this device. To sign in as someone else, type the other
+name and password and press **Sign in**.
+
 **What each user may do.** The table of users has one switch per user for each of these. Root always may.
 
 | Switch | On | For a new user |

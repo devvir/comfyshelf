@@ -81,7 +81,7 @@ export function ShelfImport() {
     <SectionTitle>Import another ComfyShelf</SectionTitle>
     <Group gap="sm" align="flex-end">
       <TextField label="ComfyShelf address" placeholder="http://laptop:8865" value={address} onChange={setAddress} w={300} maw="100%" disabled={running} />
-      <TextField type="password" label="Root's password there" value={password} onChange={setPassword} onCommit={() => address.trim() && !running && !sending && check()} w={220} disabled={running} autoComplete="off" />
+      <TextField type="password" label="Root's password there" value={password} onChange={setPassword} onEnter={() => address.trim() && !running && !sending && check()} w={220} disabled={running} autoComplete="off" />
       <Button loading={stage === 'checking' || sending === 'check'} disabled={!address.trim() || (running && stage !== 'checking')} onClick={check}>Check</Button>
       {stage === 'checking' && <Button loading={sending === 'stop'} onClick={stop}>Stop</Button>}
     </Group>

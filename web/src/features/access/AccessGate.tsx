@@ -39,8 +39,10 @@ function SignIn({ guest, open }: { guest: boolean; open: boolean }) {
     <Text size="sm">Set root's password on that machine, in Settings &gt; Access, or by running <Code>./shelf password set</Code>. Then sign in here.</Text>
   </Card>;
   return <Card title="Sign in">
-    <TextField label="Name" value={name} onChange={setName} autoComplete="username" />
-    <TextField type="password" label="Password" value={pw} onChange={setPw} onCommit={() => pw && !busy && void go()} data-autofocus autoFocus
+    <TextField label="Name" value={name} onChange={setName} autoComplete="username" onFocus={e => e.currentTarget.select()} />
+    {/* Enter signs in, the button does: leaving the field never (a password the browser filled in signed root back in
+        when the name was clicked to type another) */}
+    <TextField type="password" label="Password" value={pw} onChange={setPw} onEnter={() => pw && name.trim() && !busy && void go()} data-autofocus autoFocus
       autoComplete="current-password" error={err || undefined} />
     <Group justify="space-between">
       {guest ? <Button onClick={asGuest} disabled={busy}>Continue as guest</Button> : <span />}

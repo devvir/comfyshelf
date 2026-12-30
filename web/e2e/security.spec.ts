@@ -52,9 +52,20 @@ test('root\'s password, other devices, a user with a space of their own, a share
   // a user: a one-time password, shown once
   await settings.getByRole('tab', { name: 'Users' }).click();
   await settings.getByLabel("New user's name").fill(BEA);
+  await settings.getByRole('heading', { name: 'Users' }).click();  // leaving the name adds nobody: the button does, or Enter
+  await page.waitForTimeout(300);
+  await expect(page.getByRole('dialog', { name: `${BEA}'s password` })).toHaveCount(0);
   await settings.getByRole('button', { name: 'Add user' }).click();
   const shown = page.getByRole('dialog', { name: `${BEA}'s password` });
-  const once = (await shown.textContent())!.match(/[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}/)![0];
+  // hidden until asked for (someone may be looking), then whole, on a line of its own; the button copies it and nothing else
+  await expect(shown.getByLabel('Password', { exact: true })).toHaveText(/^•+$/);
+  expect(await shown.textContent()).not.toMatch(/[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}/);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await shown.getByRole('button', { name: 'Copy the password' }).click();
+  const once = await page.evaluate(() => navigator.clipboard.readText());
+  expect(once).toMatch(/^[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}$/);
+  await shown.getByRole('button', { name: 'Show the password' }).click();
+  await expect(shown.getByLabel('Password', { exact: true })).toHaveText(once);
   await shown.getByRole('button', { name: 'Done' }).click();
   const users = settings.getByRole('table').first();
   await expect(users.getByRole('row', { name: new RegExp(BEA) })).toContainText('not signed in yet');

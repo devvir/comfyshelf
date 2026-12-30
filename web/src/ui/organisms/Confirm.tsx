@@ -12,7 +12,7 @@ export interface Ask {
   message?: React.ReactNode;
   action: string;       // the button that goes ahead ("Delete", "Cancel jobs")
   danger?: boolean;     // it removes or throws something away
-  cancel?: string;      // the other button: "Cancel" unless the action is a cancelling ("Keep")
+  cancel?: string | null;  // the other button: "Cancel" unless the action is a cancelling ("Keep"); null: none (there is nothing to go back on)
   input?: { label: string; value: string; multiline?: boolean };  // a text to give (askText); multiline: a text area
   other?: string;       // a second way ahead, beside Cancel (choose)
 }
@@ -58,7 +58,7 @@ export function ConfirmHost() {
       {q.message && <Text component="div" size="sm" c="dimmed" mb="lg">{q.message}</Text>}
       {q.input && <AskInput label={q.input.label} multiline={q.input.multiline} />}
       <Group justify="flex-end" gap="sm">
-        <Button onClick={() => q.done(false)}>{q.cancel ?? 'Cancel'}</Button>
+        {q.cancel !== null && <Button onClick={() => q.done(false)}>{q.cancel ?? 'Cancel'}</Button>}
         {q.other && <Button tone="danger" onClick={() => q.done('other')}>{q.other}</Button>}
         <Button type="submit" tone={q.danger ? 'danger' : 'primary'} data-autofocus>{q.action}</Button>
       </Group>

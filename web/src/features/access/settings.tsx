@@ -9,7 +9,7 @@ import { client, errorText, ok } from '../../api/client';
 import { SAFETY, queryClient, useBuild, usePrefs } from '../../api/queries';
 import { onEvent } from '../../lib/events';
 import type { SettingsPageDef } from '../../app/settingsPages';
-import { ask, Button, Code, Dropdown, FormRow, FormSection, Hint, NumberField, Table, Tag, TextField, toast, Toggle } from '../../ui';
+import { ask, Button, Code, Dropdown, FormRow, FormSection, Hint, NumberField, Secret, Table, Tag, TextField, toast, Toggle } from '../../ui';
 import { useAccess } from './AccessGate';
 
 const refresh = () => { for (const k of ['access', 'reach', 'tailscale', 'build', 'users', 'profiles', 'prefs']) queryClient.invalidateQueries({ queryKey: [k] }); };
@@ -136,9 +136,12 @@ const useUsers = () => useQuery({ queryKey: ['users'], queryFn: () => ok(client.
 const useLimits = () => useQuery({ queryKey: ['limits'], staleTime: Infinity, queryFn: () => ok(client.GET('/api/limits')) });
 const useProfiles = () => useQuery({ queryKey: ['profiles'], queryFn: () => ok(client.GET('/api/profiles')) });
 
-/** A one-time password, shown once: root passes it on. */
+/** A one-time password, shown once: root passes it on. Hidden until root asks to see it, and copied with a button. */
 function shown(name: string, password: string) {
-  void ask({ title: `${name}'s password`, action: 'Done', message: `Give ${name} this password. It works only once. ${name} chooses a new password at the first sign-in.\n\n${password}` });
+  void ask({ title: `${name}'s password`, action: 'Done', cancel: null, message: <Stack gap="sm">
+    <Secret value={password} what="Password" />
+    <Text size="sm" c="dimmed">Give {name} this password. It works only once. {name} chooses a new password at the first sign-in. It is not shown again.</Text>
+  </Stack> });
 }
 
 function Users() {
@@ -171,7 +174,7 @@ function Users() {
       </tr>)}</tbody>
     </Table>
     <Group gap="sm" align="flex-start">
-      <TextField w={220} placeholder="Name" value={name} onChange={setName} onCommit={() => name.trim() && void add()} aria-label="New user's name" error={err || undefined} />
+      <TextField w={220} placeholder="Name" value={name} onChange={setName} onEnter={() => name.trim() && void add()} aria-label="New user's name" error={err || undefined} />
       <Button tone="primary" disabled={!name.trim()} onClick={add}>Add user</Button>
     </Group>
   </Stack></FormRow></FormSection>;
@@ -199,7 +202,7 @@ function Spaces() {
       </tr>)}</tbody>
     </Table>}
     <Group gap="sm" align="flex-start">
-      <TextField w={220} placeholder="Name" value={name} onChange={setName} onCommit={() => name.trim() && void add()} aria-label="New space's name" error={err || undefined} />
+      <TextField w={220} placeholder="Name" value={name} onChange={setName} onEnter={() => name.trim() && void add()} aria-label="New space's name" error={err || undefined} />
       <Button tone="primary" disabled={!name.trim()} onClick={add}>Add space</Button>
     </Group>
   </Stack></FormRow></FormSection>;
