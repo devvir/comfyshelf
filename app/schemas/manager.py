@@ -79,6 +79,7 @@ class ProfileOut(Out):
     own: bool                # a user's own space (the signed-in user's, or, for root, someone's)
     owner: str | None        # whose, when a user's own
     users: list[str] = []    # who may use it, when shared (root sees this)
+    adds: bool = False       # this user may put things in it (their own, a shared one): somewhere a creation can be moved to
 
 
 class UserOut(Out):

@@ -91,6 +91,14 @@ user.
 
 The one-time password is hidden when its window opens. The eye button shows it and the copy button copies it.
 
+**Moving to another space.** With more than one space, the menu of a picture or a video has **Move to space**, and
+the selection's menu has it for all the selected files. It lists the other spaces you can put things in: your own
+and the shared ones you were given. The file leaves the space you are in and appears in the other one, in the same
+collection, with its tags and its artifacts.
+
+Two kinds of file stay where they are, and a notice says so: a file the other space already has, and a file a job
+that has not finished is being made from.
+
 **Signing out.** **Log out** in the menu signs you out on this device. To sign in as someone else, type the other
 name and password and press **Sign in**.
 

@@ -41,7 +41,8 @@ def _profile_out(c, p: dict, w: users.Who | None) -> dict:
     owner = c.execute("SELECT name FROM users WHERE id = ?", (p["owner"],)).fetchone() if p["owner"] is not None else None
     shared_with = [r["name"] for r in c.execute("SELECT u.name FROM user_profiles up JOIN users u ON u.id = up.user_id WHERE up.profile_id = ? ORDER BY lower(u.name)", (p["id"],))] \
         if p["owner"] is None and w and w.root else []
-    return {"id": p["id"], "name": p["name"], "own": p["owner"] is not None, "owner": owner["name"] if owner else None, "users": shared_with}
+    return {"id": p["id"], "name": p["name"], "own": p["owner"] is not None, "owner": owner["name"] if owner else None, "users": shared_with,
+            "adds": bool(w and users.may_add(w.user, p))}
 
 
 def _user_out(c, u: dict) -> dict:

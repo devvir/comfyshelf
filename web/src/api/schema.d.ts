@@ -4254,6 +4254,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/spaces/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move */
+        post: operations["move_api_spaces_move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/texts": {
         parameters: {
             query?: never;
@@ -9096,6 +9113,11 @@ export interface components {
         };
         /** ProfileOut */
         ProfileOut: {
+            /**
+             * Adds
+             * @default false
+             */
+            adds?: boolean;
             /** Id */
             id: number;
             /** Name */
@@ -10155,6 +10177,30 @@ export interface components {
             id: string;
             /** Label */
             label: string;
+        };
+        /** SpaceMoveIn */
+        SpaceMoveIn: {
+            /** Ids */
+            ids: number[];
+            /** To */
+            to: number;
+        };
+        /** SpaceMoved */
+        SpaceMoved: {
+            /** Moved */
+            moved: number;
+            /**
+             * Skipped
+             * @default []
+             */
+            skipped?: components["schemas"]["SpaceSkipped"][];
+        };
+        /** SpaceSkipped */
+        SpaceSkipped: {
+            /** Count */
+            count: number;
+            /** Why */
+            why: string;
         };
         /** Speed */
         Speed: {
@@ -18040,6 +18086,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SoundKept"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_api_spaces_move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpaceMoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpaceMoved"];
                 };
             };
             /** @description Validation Error */

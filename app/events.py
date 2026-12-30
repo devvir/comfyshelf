@@ -35,7 +35,7 @@ EVENTS: dict[str, str] = {
     "image.arrived": "A new image is in the library. id, sha, prompt_hash, gen_sig, job (the job of the queue that made it, when one did).",
     "image.moved": "Images' files are somewhere else now (filed, or found moved). ids.",
     "image.changed": "Images were given something: stars, a collection, tags, an attribute. ids, what (the attribute's id).",
-    "image.gone": "Images left the library. ids, how: trashed, deleted (for good: shas and their jobs too), missing, or replaced (another picture in its file). was: [card, waiting card] for a job back in line.",
+    "image.gone": "Images left the library. ids, how: trashed, deleted (for good: shas and their jobs too), missing, moved (to another space: app/spaces.py), or replaced (another picture in its file). was: [card, waiting card] for a job back in line.",
     "image.restored": "Images came back from the trash. ids.",
     "owned.changed": "An extension's own pictures changed in a space (app/owned.py): one kept, taken, made or dropped. owner (the extension's id). job, id: for one a job made, the job and the picture.",
     "image.followed": "An image was made from another, which it now stands for (an enhancement, an extension, a template's result): what shows the other one shows this one. was, now (image ids).",

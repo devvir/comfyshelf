@@ -55,8 +55,7 @@ class Who:
     @property
     def can_add(self) -> bool:
         """May this user put images in this space? Not root in another user's own space: root looks, only."""
-        owner = self.profile["owner"]
-        return owner is None or owner == self.user["id"]
+        return may_add(self.user, self.profile)
 
 
 who: ContextVar[Who | None] = ContextVar("who", default=None)
@@ -308,6 +307,11 @@ def may_use(c: sqlite3.Connection, user: dict, profile: dict) -> bool:
     if profile["owner"] == user["id"]:
         return True
     return profile["owner"] is None and bool(c.execute("SELECT 1 FROM user_profiles WHERE user_id = ? AND profile_id = ?", (user["id"], profile["id"])).fetchone())
+
+
+def may_add(user: dict, profile: dict) -> bool:
+    """May this user put things in this space? Their own, and the shared ones: not another user's own."""
+    return profile["owner"] is None or profile["owner"] == user["id"]
 
 
 def profiles_of(c: sqlite3.Connection, user: dict) -> list[dict]:

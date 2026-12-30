@@ -1572,6 +1572,32 @@ def test_users_and_spaces(monkeypatch):
                 queue_as(c, graph(seed=9))
             assert c.put("/api/access/profile", json={"id": names["Family"]["id"]}).json() == {"ok": True}
             assert seen() == ["f.png"] and c.get("/api/access").json()["can_add"] is True
+            # a creation moves to another space of yours (spaces.py): yours to move to are the spaces you may add to
+            adds = {p["id"]: p["adds"] for p in c.get("/api/access").json()["profiles"]}
+            assert adds[names["root"]["id"]] and adds[names["Family"]["id"]] and not adds[names["Alice"]["id"]]
+            go = lambda ids, to: c.post("/api/spaces/move", json={"ids": ids, "to": to})  # noqa: E731
+            assert c.put("/api/access/profile", json={"id": names["root"]["id"]}).json() == {"ok": True}
+            mine = next(i for i in c.get("/api/images", params={"limit": 1000}).json()["items"] if Path(i["path"]).name == "r.png")
+            rid = mine["id"]
+            rsha = db.connect().execute("SELECT sha256 FROM images WHERE id = ?", (rid,)).fetchone()[0]
+            assert c.put("/api/attributes/collection/values", json={"images": [rid], "value": "trips/rome"}).status_code == 200
+            assert c.put("/api/attributes/tags/values", json={"images": [rid], "value": ["sunny"]}).status_code == 200
+            assert go([rid], names["Alice"]["id"]).status_code == 403   # another user's own: nobody else adds there
+            assert go([rid], names["root"]["id"]).status_code == 403    # where it is
+            assert go([rid], names["Family"]["id"]).json() == {"moved": 1, "skipped": []}
+            assert c.get(f"/api/images/{rid}").status_code == 404 and go([rid], names["Family"]["id"]).json()["moved"] == 0  # no longer here
+            assert c.put("/api/access/profile", json={"id": names["Family"]["id"]}).json() == {"ok": True}
+            assert c.get(f"/api/images/{rid}").status_code == 200
+            there = db.connect().execute("SELECT path FROM images WHERE id = ?", (rid,)).fetchone()[0]
+            assert there.startswith(str(out / "family") + "/") and "/trips/rome/" in there and Path(there).is_file()  # filed in that space, its collection kept
+            given = lambda space: sorted((r["attr"], r["value"]) for r in db.connect().execute(  # noqa: E731
+                "SELECT attr, value FROM attribute_values WHERE profile = ? AND kind = 'image' AND target = ? AND attr IN ('collection', 'tags')", (space, rsha)))
+            assert given(names["Family"]["id"]) == [("collection", "trips/rome"), ("tags", "sunny")] and given(names["root"]["id"]) == []
+            assert go([rid], names["root"]["id"]).json() == {"moved": 1, "skipped": []}  # and back
+            assert given(names["root"]["id"]) == [("collection", "trips/rome"), ("tags", "sunny")] and seen() == ["f.png"]
+            assert c.put("/api/access/profile", json={"id": names["Alice"]["id"]}).json() == {"ok": True}
+            assert go([aid], names["root"]["id"]).status_code == 403    # root in Alice's own space: looks, and takes nothing out
+            assert c.put("/api/access/profile", json={"id": names["Family"]["id"]}).json() == {"ok": True}
             assert c.get(f"/api/images/{aid}").status_code == 404  # another space's image: not here
             wf = {"nodes": [], "extra": {}}
             assert c.post("/api/canvas/templates", json={"name": "Shared look", "workflow": wf}).status_code == 200

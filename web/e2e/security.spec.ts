@@ -114,4 +114,24 @@ test('root\'s password, other devices, a user with a space of their own, a share
   await settings.getByRole('button', { name: 'Remove' }).click();
   await expect(page.getByText('Password removed')).toBeVisible();
   await expect(settings.getByLabel('Current password')).toHaveCount(0);
+
+  // a creation moves to another space of yours: root has its own and the shared ones (never another user's own)
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+  await page.getByRole('tab', { name: /Gallery/ }).first().click();
+  await page.locator('[data-i]').first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Move to space' }).hover();
+  await expect(page.getByRole('menuitem', { name: BEA })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: FAMILY }).click();
+  await expect(page.getByText(`1 image moved to ${FAMILY}.`)).toBeVisible();
+  await page.getByRole('button', { name: 'Switch space' }).click();
+  await page.getByRole('menuitem', { name: FAMILY }).click();
+  await expect(page.locator('[data-i]')).toHaveCount(1);
+  await page.locator('[data-i]').first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Move to space' }).hover();
+  await page.getByRole('menuitem', { name: 'root', exact: true }).click();
+  await expect(page.getByText('1 image moved to root.')).toBeVisible();
+  await expect(page.getByText('No images yet')).toBeVisible();
+  await page.getByRole('button', { name: 'Switch space' }).click();
+  await page.getByRole('menuitem', { name: 'root', exact: true }).click();
 });

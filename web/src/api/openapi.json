@@ -11817,6 +11817,11 @@
    "ProfileOut": {
     "additionalProperties": false,
     "properties": {
+     "adds": {
+      "default": false,
+      "title": "Adds",
+      "type": "boolean"
+     },
      "id": {
       "title": "Id",
       "type": "integer"
@@ -14864,6 +14869,66 @@
      "label"
     ],
     "title": "SoundKept",
+    "type": "object"
+   },
+   "SpaceMoveIn": {
+    "properties": {
+     "ids": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Ids",
+      "type": "array"
+     },
+     "to": {
+      "title": "To",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "ids",
+     "to"
+    ],
+    "title": "SpaceMoveIn",
+    "type": "object"
+   },
+   "SpaceMoved": {
+    "properties": {
+     "moved": {
+      "title": "Moved",
+      "type": "integer"
+     },
+     "skipped": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/SpaceSkipped"
+      },
+      "title": "Skipped",
+      "type": "array"
+     }
+    },
+    "required": [
+     "moved"
+    ],
+    "title": "SpaceMoved",
+    "type": "object"
+   },
+   "SpaceSkipped": {
+    "properties": {
+     "count": {
+      "title": "Count",
+      "type": "integer"
+     },
+     "why": {
+      "title": "Why",
+      "type": "string"
+     }
+    },
+    "required": [
+     "why",
+     "count"
+    ],
+    "title": "SpaceSkipped",
     "type": "object"
    },
    "Speed": {
@@ -27812,6 +27877,44 @@
      }
     },
     "summary": "Keep"
+   }
+  },
+  "/api/spaces/move": {
+   "post": {
+    "operationId": "move_api_spaces_move_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SpaceMoveIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SpaceMoved"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Move"
    }
   },
   "/api/texts": {
