@@ -636,3 +636,28 @@ def test_new_task_from_an_enhanced_image_starts_from_its_generation_and_enhances
     assert not any(n["class_type"] == "FaceDetailer" for n in job(plain).values())
     assert any(n["class_type"] == "FaceDetailer" for n in job(asked).values())
     assert generate.task_of(job(asked), ["face", "textures"]) == "Text to image · then Face and Textures"
+
+
+def test_a_new_video_starts_at_the_size_its_workflow_is_made_for_not_at_its_family_s_picture_size(monkeypatch):
+    """MiniMax H3 makes pictures (2048 × 2048) and videos (864 × 480). A new text-to-video task started at 2048 × 2048:
+    the family's picture size, some twenty times the video's."""
+    from types import SimpleNamespace as NS
+
+    from app import families, generate
+    monkeypatch.setattr(families, "native_area", lambda f: 2048 * 2048)
+    monkeypatch.setattr(families, "FAMILIES", {"minimax_h3": 1, "sdxl": 1})
+    video = NS(latent_size=lambda: (864, 480), free={"seconds"}, length=None)
+    picture = lambda size: NS(latent_size=lambda: size, free=set(), length=None)  # noqa: E731
+    nothing, none = NS(latent_size=lambda: None, free=set(), length=None), {"id": None, "width": None, "height": None}
+    h3 = lambda own=False: NS(family="minimax_h3", own=own)  # noqa: E731
+    assert generate._size(video, nothing, h3(), none) == (864, 480)                              # a new task
+    square = NS(latent_size=lambda: (2048, 2048), free=set(), length=None, family="minimax_h3")
+    assert generate._size(video, square, h3(), none) == (640, 640)                               # a picture of its family, made a video
+    wide = NS(latent_size=lambda: (1536, 1024), free=set(), length=None, family="sdxl")
+    w, h = generate._size(video, wide, h3(), none)                                               # a picture of another family: its aspect
+    assert abs(w * h - 864 * 480) < 864 * 480 * 0.06 and abs(w / h - 1.5) < 0.06
+    same = NS(latent_size=lambda: (1536, 1024), free=set(), length=None, family="minimax_h3")
+    assert generate._size(picture((2048, 2048)), same, h3(), none) == (1536, 1024)               # a picture, its family: as it was
+    was = NS(latent_size=lambda: (960, 544), free={"seconds"}, length=None, family="minimax_h3")
+    assert generate._size(video, was, h3(), none) == (960, 544)                                  # a video made again: the size it was given
+    assert generate._size(picture((2048, 2048)), nothing, h3(), none) == (2048, 2048)            # a new picture: the picture's

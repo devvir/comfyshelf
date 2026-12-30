@@ -169,11 +169,27 @@ def _typed(a: Anatomy, role: str) -> dict:
     return {k: val(s) for k, s in slots.items()}
 
 
-def _native_size(family: str, w: int, h: int) -> tuple[int, int]:
-    """The same aspect at the family's native area, in steps of 16."""
-    area = families.native_area(family) if family in families.FAMILIES else 1024 * 1024
+def _native_size(family: str, w: int, h: int, own: tuple[int, int] | None = None) -> tuple[int, int]:
+    """The same aspect at the area the workflow is made for, in steps of 16. own: the size written in the workflow
+    itself, which says that best. Without one, the family's (its main recipe's: an image's, which is far too large for
+    a video of a family that makes both, as MiniMax H3 does at 2048 × 2048)."""
+    area = own[0] * own[1] if own else families.native_area(family) if family in families.FAMILIES else 1024 * 1024
     k = (area / max(1, w * h)) ** 0.5
     return max(16, round(w * k / 16) * 16), max(16, round(h * k / 16) * 16)
+
+
+def _size(a: Anatomy, sa: Anatomy, ch, row) -> tuple[int, int]:
+    """The size the window starts at. The source's own, in its own workflow or another of its family that makes the
+    same kind of thing. In a workflow of another family, or one that makes a video of a picture: the source's aspect
+    at the area that workflow is made for. With no source to take an aspect from (a new task): the workflow's own size."""
+    own = a.latent_size()
+    had = sa.latent_size() or ((row["width"], row["height"]) if row["id"] and row["width"] else None)
+    if not had:
+        return own or _native_size(ch.family, 1024, 1024)
+    video = lambda x: "seconds" in x.free or bool(x.length)  # noqa: E731
+    if ch.own or (ch.family == sa.family and (not video(a) or video(sa))):  # (a video remade keeps the size it was given)
+        return had
+    return _native_size(ch.family, *had, own=own)
 
 
 
@@ -238,8 +254,7 @@ def _fields(s: Source, ch: Choice) -> dict:
     # another family, a video template's above all, keeps its own; one of the image's family takes the image's
     neg_typed = _typed(a, "negative") if ch.own or ch.family != sa.family else {}
     row = s.row
-    w, h = sa.latent_size() or ((row["width"], row["height"]) if row["id"] and row["width"] else (1024, 1024))
-    size = (w, h) if ch.family == sa.family else _native_size(ch.family, w, h)
+    size = _size(a, sa, ch, row)
     return {
         "anatomy": a,
         "prompt": {"kind": "gl" if _gl(a) else "text",
