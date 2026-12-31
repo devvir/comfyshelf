@@ -124,9 +124,23 @@ test('root\'s password, other devices, a user with a space of their own, a share
   await expect(page.getByRole('menuitem', { name: BEA })).toHaveCount(0);
   await page.getByRole('menuitem', { name: FAMILY }).click();
   await expect(page.getByText(`1 image moved to ${FAMILY}.`)).toBeVisible();
-  await page.getByRole('button', { name: 'Switch space' }).click();
-  await page.getByRole('menuitem', { name: FAMILY }).click();
+  // each space has its own place in the page: one left is found again on the tab it was left on. A tab on something
+  // of the space left (a movie) is not shown in another: that one opens on Start, unless it was left somewhere
+  const tab = (name: RegExp) => page.getByRole('tab', { name }).first();
+  const to = async (space: string) => { await page.getByRole('button', { name: 'Switch space' }).click(); await page.getByRole('menuitem', { name: space, exact: true }).click(); };
+  await to(FAMILY);
+  await expect(tab(/Gallery/)).toHaveAttribute('aria-selected', 'true');  // not been here: the tab the page was on, which every space has
   await expect(page.locator('[data-i]')).toHaveCount(1);
+  await to('root');
+  await page.getByRole('button', { name: 'Movies' }).click();            // root's movies, in a tab of root's space
+  await expect(page.getByRole('button', { name: 'New movie' }).first()).toBeVisible();
+  await to(FAMILY);
+  await expect(tab(/Gallery/)).toHaveAttribute('aria-selected', 'true');  // where Family was left, not root's Movies tab
+  await expect(page.locator('[data-i]')).toHaveCount(1);
+  await to('root');
+  await expect(page.getByRole('button', { name: 'New movie' }).first()).toBeVisible();  // and root's is where root's was left
+  await tab(/Gallery/).click();
+  await to(FAMILY);
   await page.locator('[data-i]').first().click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Move to space' }).hover();
   await page.getByRole('menuitem', { name: 'root', exact: true }).click();

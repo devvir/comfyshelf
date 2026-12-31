@@ -121,6 +121,8 @@ space. In another user's own space root can look at the images and delete them, 
 stars, labels, names, uploads or new jobs. Root keeps deletion because root answers for what is stored on the
 machine.
 
+Each space remembers the tab you left it on, and opens there when you come back. A space you have not been in from this browser opens on the tab you are on, or on **Start** when that tab belongs to the space you left, as an open movie does.
+
 **The guest** (Settings > Access, root) exists only while the reach is Everywhere. Anyone who opens the page can
 continue as guest without a password. The guest has a space of its own and two limits, both settings: how many
 jobs can wait at once, and how many jobs can be queued per day. Turning the guest off, or lowering the reach, ends

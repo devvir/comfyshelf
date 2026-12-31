@@ -19,6 +19,7 @@ export interface OpenWork { app: string; item: string; title: string; space: num
 export interface UiState {
   tab: Tab;
   work: OpenWork[];         // the work tabs open, in the bar's order
+  tabIn: Record<string, Tab>;  // the tab each space was left on (by its id): where the page is again when you come back to it
   gtab: string;             // the gallery's open tab (features/gallery/tabs.ts): what follows, down to the view, is that tab's
   // the gallery's filters (sidebar): the values picked per attribute (f, by its key), the other values attributes'
   // filters read (p: seed ranges, all or any tags, whose stars, which images, made between two days...), the search
@@ -68,7 +69,7 @@ const axList = (v: unknown): string[] => [...new Set(Array.isArray(v) ? v : v ? 
   .filter(a => typeof a === 'string' && (AXES.some(([x]) => x === a) || FIELD.test(a))).slice(0, MAX_AXES) as string[];
 
 export const useUi = create<UiState>()(persist(set => ({
-  tab: 'start', work: [], gtab: '1', enhUpscale: false, enhKeep: false,
+  tab: 'start', work: [], tabIn: {}, gtab: '1', enhUpscale: false, enhKeep: false,
   f: {}, p: { meta: 'with' }, q: '',
   mode: 'gallery', x: ['model'], y: ['seed'], z: [], layer: null, axes: {}, group: '', focus: { gallery: '', compare: null },
   sort: 'made', desc: true, thumb: 200, across: 2, arranging: false, like: null, preview: '', rowOrder: {}, colOrder: {},
