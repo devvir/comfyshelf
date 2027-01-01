@@ -584,6 +584,15 @@ gpus() {  # each display device: vendor:device (PCI ids), one per line
   done | sort
 }
 
+nodes() {  # each card's device files as the kernel pairs them now: "card0:renderD128 card1:renderD129". Two cards of
+           # one kind are numbered at each boot in the order their driver found them, and not always the same way:
+           # compose.hardware.yml written at one boot gave an engine one card's card file and the other's render file
+  for d in "$SYS"/class/drm/card[0-9]*; do
+    case ${d##*/} in (*-*) continue ;; esac
+    printf '%s:%s ' "${d##*/}" "$(ls "$d/device/drm" 2>/dev/null | grep '^renderD' | head -1)"
+  done
+}
+
 cards_found() {  # HW: every card of this hardware that can have an engine, one per line: "cardN renderDNNN"
                  # (the names of the card's device files; "-" where it has none). Intel: only cards with memory
                  # of their own (Arc A, B and Pro B), unless the machine has none (then its integrated GPU, as one).
@@ -702,7 +711,7 @@ describe() {  # what a hardware choice means, in a few words
 LAYOUT=2  # what hardware() writes: raised when that changes (2: the side engines), so a machine set up before gets it
 
 seen_now() {  # what the choice of hardware rests on: looked at again when any of it changes
-  printf '%s' "layout=$LAYOUT side=$(port SIDE_MAX) host=$HOST_OS/$(uname -m) desktop=$(port DESKTOP) engines=$(port ENGINES) cards=$(tr -s ', \n' ' ' 2>/dev/null < .shelf/engine/cards || true) $(gpus | tr "\n" " ")$(nvidia_docker && echo "nvidia-docker driver=$(nvidia_driver) build=$(port NVIDIA_BUILD)" || true)"
+  printf '%s' "layout=$LAYOUT side=$(port SIDE_MAX) host=$HOST_OS/$(uname -m) desktop=$(port DESKTOP) engines=$(port ENGINES) cards=$(tr -s ', \n' ' ' 2>/dev/null < .shelf/engine/cards || true) $(gpus | tr "\n" " ")nodes=$(nodes)$(nvidia_docker && echo "nvidia-docker driver=$(nvidia_driver) build=$(port NVIDIA_BUILD)" || true)"
 }
 
 # The base image as this version of ComfyShelf names it, written again on every run: a base updated in the code

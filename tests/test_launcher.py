@@ -140,6 +140,19 @@ def test_two_intel_arc_cards_get_an_engine_each_that_sees_only_its_card(project)
                              capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
         return out.returncode, out.stdout + out.stderr, (p / "compose.hardware.yml").read_text()
     assert cards("--list")[1].split("\n")[:2] == ["1 used card0", "2 used card1"]
+    # after a restart of the machine the kernel numbered the cards' render files the other way round (two cards of one
+    # kind, found in another order): the engines are given each card's own files again, not the ones written before
+    for card, render in (("card0", "renderD129"), ("card1", "renderD128")):
+        d = sys / "class" / "drm" / card / "device" / "drm"
+        next(x for x in d.iterdir() if x.name.startswith("renderD")).rename(d / render)
+    code, said, compose = cards()
+    made = _services(compose)
+    assert "devices: [/dev/dri/renderD129:/dev/dri/renderD129, /dev/dri/card0:/dev/dri/card0]" in made["engine"]
+    assert "devices: [/dev/dri/renderD128:/dev/dri/renderD128, /dev/dri/card1:/dev/dri/card1]" in made["engine-2"]
+    for card, render in (("card0", "renderD128"), ("card1", "renderD129")):  # (and as it was, for what follows)
+        d = sys / "class" / "drm" / card / "device" / "drm"
+        next(x for x in d.iterdir() if x.name.startswith("renderD")).rename(d / render)
+    cards()
     # root keeps a card for something else: one engine, which sees the card chosen and not the other
     code, said, compose = cards("2")
     made = _services(compose)
