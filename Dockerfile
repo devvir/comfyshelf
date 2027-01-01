@@ -1,4 +1,4 @@
-FROM python:3.12.16-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+FROM python:3.15.3-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 # a slow or dropping network: pip waits longer and tries again more before a build fails
 ENV PIP_DEFAULT_TIMEOUT=60 PIP_RETRIES=10
